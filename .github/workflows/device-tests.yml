@@ -33,6 +33,9 @@ env:
   FILE_TIMEOUT: "600"
   FIRST_FILE_TIMEOUT: "1200"
   TESTS: integration_test/app_flow_test.dart integration_test/script_stack_depth_test.dart integration_test/download_offline_test.dart integration_test/video_download_offline_test.dart integration_test/sync_test.dart
+  # 只在 Android 模拟器上跑：随包的自建 libmpv（版本、#95 环境代理、经代理播放；architecture §6.4.6 第 2 项）。
+  # iOS 仍是 media_kit 的旧库（第 3 步再加）。
+  ANDROID_TESTS: integration_test/libmpv_version_test.dart integration_test/libmpv_env_proxy_test.dart integration_test/video_playback_test.dart
 
 jobs:
   android:
@@ -68,7 +71,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: tool/ci/run_device_tests.sh emulator-5554 ${{ env.TESTS }}
+          script: tool/ci/run_device_tests.sh emulator-5554 ${{ env.TESTS }} ${{ env.ANDROID_TESTS }}
       # 重试后通过的基础设施错误也留下诊断信息，便于定位，所以不只在失败时上传。
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

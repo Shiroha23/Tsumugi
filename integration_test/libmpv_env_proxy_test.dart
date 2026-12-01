@@ -112,6 +112,10 @@ void main() {
         connections++;
         s.destroy();
       });
+      // no_proxy / NO_PROXY 可能已排除回环地址，那样未打补丁的 FFmpeg 也不会连假代理，测试就失去意义：先清空。
+      // （进程内的环境变量，测试结束时恢复为空；测试进程启动时本来就没有这两个变量。）
+      _setEnv('no_proxy', '');
+      _setEnv('NO_PROXY', '');
       _setEnv('http_proxy', 'http://127.0.0.1:${fake.port}');
       final player = createVideoPlayer();
       final controller = createVideoController(player);

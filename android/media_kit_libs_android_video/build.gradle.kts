@@ -48,15 +48,22 @@ fun sha256(file: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-// 只用 https（GitHub 的 Release 会重定向到同为 https 的下载地址）；限制时长与大小，校验通过后才放入缓存。
-fun download(url: String, dest: File, maxBytes: Long) {
+// 只用 https（GitHub 的 Release 会重定向到同为 https 的下载地址）；限制大小与总时长（含每次重定向与整个响应体），
+// 校验通过后才放入缓存。
+fun download(url: String, dest: File, maxBytes: Long, totalMillis: Long) {
+    val deadline = System.nanoTime() + totalMillis * 1_000_000
+    fun remainingMillis(): Int {
+        val left = (deadline - System.nanoTime()) / 1_000_000
+        if (left <= 0) throw GradleException("downloading $url took longer than ${totalMillis / 1000} s")
+        return minOf(left, 60_000L).toInt()
+    }
     var current = URI(url)
     repeat(5) {
         require(current.scheme == "https") { "refusing non-https URL: $current" }
         val conn = current.toURL().openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = false
-        conn.connectTimeout = 30_000
-        conn.readTimeout = 60_000
+        conn.connectTimeout = remainingMillis()
+        conn.readTimeout = remainingMillis()
         try {
             when (val code = conn.responseCode) {
                 in 300..399 -> {
@@ -73,6 +80,7 @@ fun download(url: String, dest: File, maxBytes: Long) {
                                 if (n < 0) break
                                 total += n
                                 check(total <= maxBytes) { "$url is larger than $maxBytes bytes" }
+                                conn.readTimeout = remainingMillis()
                                 output.write(buffer, 0, n)
                             }
                         }
@@ -100,7 +108,12 @@ val fetchLibmpv = tasks.register("fetchLibmpv") {
             val tmp = File(zip.parentFile, "${zip.name}.part")
             tmp.delete()
             logger.lifecycle("Downloading $libmpvZipUrl")
-            download(libmpvZipUrl, tmp, 200L * 1024 * 1024)
+            try {
+                download(libmpvZipUrl, tmp, maxBytes = 200L * 1024 * 1024, totalMillis = 15L * 60 * 1000)
+            } catch (e: Exception) {
+                tmp.delete()
+                throw e
+            }
             val actual = sha256(tmp)
             if (actual != libmpvZipSha256) {
                 tmp.delete()
