@@ -68,8 +68,9 @@ void main() {
       });
 
       test('许可证声明中的 mpv / FFmpeg 版本与清单一致', () {
-        String version(String name) =>
-            nativeComponents.singleWhere((c) => c.name == name).versions[platform]!;
+        String version(String name) => nativeComponents
+            .singleWhere((c) => c.name == name)
+            .versions[platform]!;
         expect(version('mpv (libmpv)'), lock['mpv']);
         expect(version('FFmpeg'), lock['ffmpeg']);
         final notices = File('THIRD_PARTY_NOTICES.md').readAsStringSync();
@@ -82,9 +83,8 @@ void main() {
     final settings = File('android/settings.gradle.kts').readAsStringSync();
     expect(settings, contains('findProject(":media_kit_libs_android_video")'));
     expect(settings, contains('file("media_kit_libs_android_video")'));
-    final build = File(
-      'android/media_kit_libs_android_video/build.gradle.kts',
-    ).readAsStringSync();
+    final build = File('android/media_kit_libs_android_video/build.gradle.kts')
+        .readAsStringSync();
     expect(build, contains('rootProject.file("libmpv.lock")'));
     expect(build, contains('sha256 mismatch'));
   });

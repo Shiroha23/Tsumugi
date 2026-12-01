@@ -37,7 +37,22 @@ while IFS=$'\t' read -r platforms component version license url expected file; d
   mkdir -p "$(dirname "$dest")"
   if [ ! -s "$dest" ]; then
     echo "→ $component $version ($platforms): $url"
-    curl -fsSL --retry 3 --retry-delay 5 -o "$dest.part" "$url"
+    # 只用 https；限制单个文件的大小（300 MB）与含重试的总时长，校验通过后才放到正式文件名（失败时不留缓存）。
+    rm -f "$dest.part"
+    if ! curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-delay 5 --connect-timeout 30         --max-time 1800 --max-filesize 314572800 -o "$dest.part" "$url"; then
+      rm -f "$dest.part"
+      echo "✗ download failed: $url" >&2
+      failed=1
+      continue
+    fi
+    if ! $print_hashes && [ "$(sha256 "$dest.part")" != "$expected" ]; then
+      echo "✗ sha256 mismatch: $file" >&2
+      echo "  expected $expected" >&2
+      echo "  actual   $(sha256 "$dest.part")" >&2
+      rm -f "$dest.part"
+      failed=1
+      continue
+    fi
     mv "$dest.part" "$dest"
   fi
   actual="$(sha256 "$dest")"

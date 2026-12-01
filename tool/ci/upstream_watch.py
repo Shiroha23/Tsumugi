@@ -238,11 +238,12 @@ def check_libmpv_windows(report: Report) -> None:
         current = libmpv_windows_versions()
         mpv, ffmpeg = current["mpv"], current["ffmpeg"]
         android = libmpv_windows_versions(LIBMPV_ANDROID_LOCK)
-    except Exception as e:  # noqa: BLE001
-        report.errors.append(f"读取 {LIBMPV_WINDOWS_LOCK} / {LIBMPV_ANDROID_LOCK}：{e}")
+        android_versions = (android["mpv"], android["ffmpeg"])
+    except Exception as e:  # noqa: BLE001（含缺少 mpv / ffmpeg 键）
+        report.errors.append(f"读取 {LIBMPV_WINDOWS_LOCK} / {LIBMPV_ANDROID_LOCK}：{e!r}")
         return
     # 两个平台的自建构建用同一组版本（Tsumugi-libmpv 的 windows/、android/sources.tsv），下面只按 Windows 的版本比较。
-    if (android["mpv"], android["ffmpeg"]) != (mpv, ffmpeg):
+    if android_versions != (mpv, ffmpeg):
         report.errors.append(
             f"{LIBMPV_ANDROID_LOCK} 的 mpv / FFmpeg（{android['mpv']} / {android['ffmpeg']}）"
             f"与 {LIBMPV_WINDOWS_LOCK}（{mpv} / {ffmpeg}）不一致"

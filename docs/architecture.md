@@ -776,7 +776,9 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
 |---|---|---|---|---|---|
 | `app_flow_test.dart` | 真实路由与引擎：加载 JS 脚本源 → 搜索 → 详情 → 漫画阅读器翻页（漫画页经源的图片客户端加载）；小说阅读器翻页模式翻到下一章；导出 TXT / EPUB | ✓ | ✓（本机 + CI） | CI | — |
 | `script_stack_depth_test.dart` | QuickJS 原生库加载与栈上限；release 下测深度（文件头注释） | ✓ | ✓（本机 + CI） | CI | Android release 实测 |
-| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✓（本机，2026-12 起；见下） | — | Android |
+| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✓（本机 + CI，2026-12 起；见下） | — | Android（硬解） |
+| `libmpv_version_test.dart` | 随包 libmpv 的版本与 mpv 选项（§6.4.6 第 2 项） | ✓ | ✓（本机 + CI） | 只打印版本 | — |
+| `libmpv_env_proxy_test.dart` | 环境变量 `http_proxy` 不影响播放器（#95） | ✓ | ✓（本机 + CI） | 跳过（旧库） | — |
 | `download_offline_test.dart` | 下载漫画章节与带插图的小说章节 → mock 服务器断网 → 从书架「下载」标签离线阅读（§4.5） | ✓ | ✓（本机 + CI） | CI | — |
 | `video_download_offline_test.dart` | 视频详情「下载」一集（AES-128 HLS + 字幕轨 + 外挂字幕）→ 断网 → 本地来源会话返回明文分片与字幕；Windows 上另在播放页离线播放并选字幕（§4.5.1） | ✓ | ✓（本机 + CI，不播放） | CI（不播放） | — |
 
@@ -1371,8 +1373,8 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
        `ffmpeg-version=8.1.3`，并逐项读回 media_kit 与本项目设置的 mpv 选项（均生效）；`integration_test/` 全部用例通过；
        硬解为 `d3d11va-copy`。1080p60（H.264 8 Mbps，20 s，profile 模式，与 better_player 评估相同的方法）：raster p95 0.6 ms
        （旧版 0.8 ms，§6.4.6 better_player 对比时记为约 0.7 ms），CPU 占单核 30–32%（旧版 36–52%），丢帧 0（旧版 1）。
-     - **HLS 字幕轨的标签**：FFmpeg 8 把 `EXT-X-MEDIA` 的 `NAME` 作为轨道标题，播放页的内嵌轨标签因此在 Windows / Android 上是 NAME
-       （如「HLS Chinese（内嵌）」），iOS（FFmpeg 6）仍是 LANGUAGE；记住的选择按标签或语言匹配，两者都能选中。
+     - **HLS 字幕轨的标签**（2026-11-24 的观察，当时 HLS 字幕轨直接交给 libmpv）：FFmpeg 8 把 `EXT-X-MEDIA` 的 `NAME` 作为轨道标题，
+       FFmpeg 6 用 LANGUAGE。#92 起代理不再把字幕声明交给播放器，播放页的 HLS 字幕轨由字幕层经代理会话取得（§6.4.7），标签与 FFmpeg 版本无关。
      - **#84 在 FFmpeg 8 上仍然存在**（直接让 libmpv 读 HLS 字幕轨，mock 的 `hls/master_sub.m3u8`）：打开时已选中，第 1、2 条从不出现、
        第 3 条提前约 1.35 s 显示（旧版会显示被下一分片的 `WEBVTT` / `X-TIMESTAMP-MAP` 行污染的第 1、2 条）；播放中途选中，不显示任何字幕，
        且 6 s 的素材在约 2 s 处提前结束（与旧版相同）。换库不能代替 #84 的修复。
@@ -1391,7 +1393,9 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
        media_kit 启动时经 FFI 从 `libmpv.so` 查找 `mpv_lavc_set_java_vm`，把 JavaVM 交给静态链接的 libavcodec（MediaCodec、AudioTrack、
        Android 画面输出都要用 JNI），构建仓库的 `mpv-0.42.0-lavc-set-java-vm.patch` 导出它（接口与 media_kit 官方构建的同名补丁相同）；
        `libmediakitandroidhelper.so` 由 media-kit-android-helper（MIT，与官方构建同一提交）的单个源文件编译。
-       media_kit 官方构建的 FFmpeg 补丁 `hls_mp4_seek.patch`（seek 时重置 init section）已包含在 FFmpeg 8.1.3 中，不再需要。
+       media_kit 官方构建的 FFmpeg 补丁 `hls_mp4_seek.patch`（seek 时把 `pls->cur_init_section` 置空，让初始化段重新取用）的等效改动已在
+       FFmpeg 8.1.3 的 `libavformat/hls.c` `hls_read_seek()` 中（“Reset the init segment so it's re-fetched and served appropriately”），不再需要；
+       现有测试素材没有带 `EXT-X-MAP` 的 fMP4 播放列表，fMP4 HLS 的跳转没有自动化测试覆盖。
      - **构建时检查**（每个架构）：FFmpeg 许可证（`config.h`：LGPL v3+、无 GPL / nonfree）、mpv `gpl=false`、SONAME 不带版本、
        依赖只允许上述系统库且必须动态链接 `libz.so`、以 `--no-undefined` 链接、无文本重定位、LOAD 段 16 KB 对齐（Android 15 起的 16 KB 页设备）、
        media_kit 需要的导出符号（`libmpv.so` 只导出 `mpv_*`）。
