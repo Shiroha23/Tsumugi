@@ -111,9 +111,8 @@ void main() {
       ),
     );
     const dir = 'ios/media_kit_libs_ios_video/ios';
-    final podspec = File(
-      '$dir/media_kit_libs_ios_video.podspec',
-    ).readAsStringSync();
+    final podspec = File('$dir/media_kit_libs_ios_video.podspec')
+        .readAsStringSync();
     expect(podspec, contains("File.expand_path(__dir__), 'fetch_libmpv.sh'"));
     expect(
       podspec,

@@ -1450,7 +1450,18 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
        `test/tool/libmpv_lock_test.dart` 检查三个清单、源码清单、许可证声明与替代包的接法一致。
      - **对应源码**：`tool/release/native_sources.tsv` 收录 iOS 的 `<TAG>-sources.tar`，不再收 `libmpv-darwin-build` 存档与 2023 版的各组件源码
        （Mbed TLS、libxml2、uchardet、libpng 不再随包）。
-     - **验证**：见下方「iOS 验证」（模拟器，CI）。
+     - **验证（iOS 模拟器，GitHub Actions `device-tests.yml` 在本 PR 分支手动触发，2026-12-01，iOS 26.5 的 iPhone 模拟器，arm64）**：
+       `libmpv_version_test.dart` 读出 `mpv-version=mpv v0.42.0`、`ffmpeg-version=8.1.3`，media_kit 与本项目设置的 mpv 选项逐项读回生效；
+       `video_playback_test.dart` 13 项通过（模拟器上 media_kit_video 用软件渲染，`vo=libmpv`、`hwdec-current=no`）；`integration_test/` 其余文件全部通过，没有重试。
+       同一次运行中 Android 模拟器的全部文件也通过。`release.yml` 试跑：未签名 IPA 中的 `Mpv.framework/Mpv` 与 Release zip 的设备切片逐字节相同，
+       `native-sources` 收录 iOS 源码包（与 Release 相同），应用中不再有 Avcodec 等旧框架。
+     - **#95 在 iOS 上已修复**：`libmpv_env_proxy_test.dart` 在 iOS 上用进程中 libSystem 的 `setenv` 设置 `http_proxy`，MP4 与 HLS 都通过（假代理 0 个连接）。
+     - **#49 在 iOS 模拟器上没有出现**：`hls_direct_open_test.dart` 不经 `openVideo` 的重新打开直接打开 HLS（`hls/master.m3u8`、`hls/index.m3u8` 各 3 次），
+       6 s 的素材每次都正常播放约 6.2–7.5 s 后结束，没有跳到结尾（Android 模拟器上同样的打开方式约 0.4 s 就“播放完成”）。模拟器走软件渲染，真机的
+       OpenGL ES 输出初始化路径不同，真机上是否出现未验证；播放页仍走 `openVideo`。
+     - **体积**：Release 的 zip 17.9 MB；设备切片 `Mpv` 12.3 MB；
+       未签名 IPA 19.2 MB。
+     - **未验证**：真机（VideoToolbox 硬解与 OpenGL ES 互操作、10 位 HEVC 的 BGRA 路径、AudioUnit 输出）。
    - better_player 的观察保持不变：其 Windows 实现是 libmpv 软件渲染，1080p60 时 raster p95 约 16.5 ms（media_kit 约 0.7 ms），
      等它改用 mpv 0.42 起提供的 D3D11 渲染接口后再评估。
 3. ~~**播放页完善**~~（已完成，见 §5.2「视频播放」）：选集与线路、上一集 / 下一集（含播完自动下一集）、播放进度记忆与书架 / 历史接入、
