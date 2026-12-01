@@ -5,14 +5,20 @@
 # 只取出 <TAG>/Mpv.xcframework/，放到本目录的 Frameworks/，并建立 media_kit_video 查找框架用的
 # Frameworks/.symlinks/mpv/{ios,ios-simulator}。已是清单中的版本时什么也不做。
 #
-# - 下载只用 https（含每次重定向），限制大小（200 MB，下载后再按实际字节数检查）与时长（单次 10 分钟，含重试不超过约 20 分钟）；
-#   每次下载用独立的临时文件，校验通过后才放入缓存，失败不留下文件。
-# - 解压前按 zip 目录检查条目数与解压后总大小；先解压到临时目录并检查内容，全部成功后才换入 Frameworks/。
-# - 已安装时按安装时记录的清单（每个文件的 sha256 与两个符号链接的目标）核对，不一致就从缓存的 zip 重新安装。
-# - 同一目录的并发运行（多个 pod install）用目录锁串行化。
+# - 下载只用 https（含每次重定向），按实际写入的字节数限制大小（200 MB，与 curl 版本无关）与时长（单次 10 分钟，
+#   含重试不超过约 20 分钟）；每次下载用独立的临时文件，校验通过后才放入缓存，失败不留下文件。
+# - 用 Python 的 zipfile 按 zip 目录逐条检查（只允许 <TAG>/Mpv.xcframework/ 下的普通文件与目录，不允许符号链接、
+#   ..、绝对路径与重名；条目数与声明的解压总大小有上限），再逐个解压并累计实际写入的字节数，超限立即停止。
+#   先解到临时目录，检查齐全后才换入 Frameworks/。
+# - 已安装时按安装时记录的清单（每个文件的 sha256 与两个符号链接的目标）核对，并要求缓存的 zip 仍在且校验通过
+#   （tool/release/check_ios_libmpv.sh 要用它）；不一致就重新安装。缓存中其他修订的 zip 与中断遗留的临时文件会被清理。
+# - 同一目录的并发运行（多个 pod install）用锁串行化：只有持锁者修改缓存与 Frameworks/，等锁超时则失败。
+#
+# 环境变量 TSUMUGI_LIBMPV_LOCK_WAIT（秒，默认 1800）：等锁的最长时间，只供测试缩短。
 set -euo pipefail
 
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# 物理路径：CocoaPods 经 ios/.symlinks/plugins/media_kit_libs_ios_video（符号链接）运行本脚本，按逻辑路径取 ../.. 会落在 .symlinks 中。
+HERE=$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 LOCK=$(cd "$HERE/../.." && pwd)/libmpv.lock
 RELEASES=https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/
 
@@ -26,8 +32,11 @@ SHA=$(lock zip_sha256)
 [[ "$TAG" =~ ^libmpv-ios-[0-9.]+-ff[0-9.]+-r[0-9]+$ ]] || fail "unexpected tag: $TAG"
 [[ "$URL" == "$RELEASES$TAG/$TAG.zip" ]] || fail "unexpected zip_url: $URL"
 [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || fail "unexpected zip_sha256: $SHA"
+command -v python3 >/dev/null || fail "python3 is required"
 
 FW=$HERE/Frameworks
+CACHE=$HERE/.cache
+ZIP=$CACHE/$TAG.zip
 MANIFEST=.libmpv-manifest
 XC=Mpv.xcframework
 SLICES=(ios-arm64 ios-arm64_x86_64-simulator)
@@ -37,6 +46,35 @@ MAX_ENTRIES=200
 
 sha256_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
+# ---- 锁：mkdir 是原子操作；锁目录中记录持有者的 PID。持有者已不在（异常退出）时可以接管。 ----
+LOCK_DIR=$HERE/.fetch_libmpv.lock
+LOCK_HELD=0
+STAGING=
+PART=
+cleanup() {
+  [[ -n "$STAGING" ]] && rm -rf "$STAGING"
+  [[ -n "$PART" ]] && rm -f "$PART"
+  if (( LOCK_HELD )); then rm -rf "$LOCK_DIR"; fi
+}
+trap cleanup EXIT
+wait_s=${TSUMUGI_LIBMPV_LOCK_WAIT:-1800}
+for (( i = 0; ; i++ )); do
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    echo $$ > "$LOCK_DIR/pid"
+    LOCK_HELD=1
+    break
+  fi
+  holder=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+  if [[ "$holder" =~ ^[0-9]+$ ]] && ! kill -0 "$holder" 2>/dev/null; then
+    # 持有者已退出却没有释放：改名后删除（改名是原子的，同时等待的进程中只有一个能成功）。
+    mv "$LOCK_DIR" "$LOCK_DIR.stale.$$" 2>/dev/null && rm -rf "$LOCK_DIR.stale.$$"
+    continue
+  fi
+  (( i < wait_s )) || fail "timed out after ${wait_s}s waiting for $LOCK_DIR (held by PID ${holder:-?})"
+  sleep 1
+done
+
+# ---- 已安装？ ----
 # 清单：第一行为 zip 的 sha256，其后是两个符号链接的目标与每个文件的 sha256（相对 Frameworks/ 的路径）。
 write_manifest() { # write_manifest <Frameworks 目录>
   local d=$1
@@ -48,7 +86,7 @@ write_manifest() { # write_manifest <Frameworks 目录>
   } > "$d/$MANIFEST"
 }
 installed_ok() { # installed_ok <Frameworks 目录>：与清单完全一致，且清单对应本次的 zip
-  local d=$1 kind a b n=0
+  local d=$1 kind a b n=0 s
   [[ -f "$d/$MANIFEST" ]] || return 1
   [[ "$(head -1 "$d/$MANIFEST")" == "zip $SHA" ]] || return 1
   [[ "$(readlink "$d/.symlinks/mpv/ios" 2>/dev/null)" == "../../$XC/ios-arm64" ]] || return 1
@@ -59,41 +97,35 @@ installed_ok() { # installed_ok <Frameworks 目录>：与清单完全一致，�
       n=$((n + 1))
     fi
   done < "$d/$MANIFEST"
-  # 没有清单外的文件（例如上一个版本残留）。
+  # 没有清单外的文件（例如上一个版本的残留）。
   [[ "$(cd "$d" && find "$XC" -type f | wc -l | tr -d ' ')" == "$n" ]] || return 1
-  local s
   for s in "${SLICES[@]}"; do
     [[ -f "$d/$XC/$s/Mpv.framework/Mpv" && -f "$d/$XC/$s/Mpv.framework/Info.plist" ]] || return 1
   done
   [[ -f "$d/$XC/Info.plist" ]]
 }
+zip_ok() { [[ -f "$ZIP" && "$(sha256_of "$ZIP")" == "$SHA" ]]; }
 
-# 目录锁：mkdir 是原子操作；持有者异常退出留下的锁超过 30 分钟视为失效。
-LOCK_DIR=$HERE/.fetch_libmpv.lock
-for _ in $(seq 1 900); do
-  mkdir "$LOCK_DIR" 2>/dev/null && break
-  if [[ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +30 2>/dev/null)" ]]; then rm -rf "$LOCK_DIR"; continue; fi
-  sleep 1
-done
-[[ -d "$LOCK_DIR" ]] || fail "could not acquire $LOCK_DIR"
-STAGING=
-PART=
-cleanup() { rm -rf "$LOCK_DIR" ${STAGING:+"$STAGING"} ${PART:+"$PART"}; }
-trap cleanup EXIT
+# 缓存：只保留本修订的 zip；删除其他修订与中断遗留的下载 / 解压临时文件（持锁时进行）。
+mkdir -p "$CACHE"
+find "$CACHE" -mindepth 1 -maxdepth 1 ! -name "$TAG.zip" -exec rm -rf {} +
+find "$HERE" -mindepth 1 -maxdepth 1 -name '.Frameworks.*' -exec rm -rf {} +
 
-if installed_ok "$FW"; then
+if zip_ok && installed_ok "$FW"; then
   exit 0
 fi
 
-CACHE=$HERE/.cache
-ZIP=$CACHE/$TAG.zip
-mkdir -p "$CACHE"
-if ! { [[ -f "$ZIP" ]] && [[ "$(sha256_of "$ZIP")" == "$SHA" ]]; }; then
+# ---- 下载 ----
+if ! zip_ok; then
   rm -f "$ZIP"
-  PART=$(mktemp "$ZIP.part.XXXXXX")
+  PART=$(mktemp "$CACHE/$TAG.zip.part.XXXXXX")
   echo "fetch_libmpv.sh: downloading $URL"
+  # head -c 在写入端截断：超过上限时多写 1 个字节，下面按实际大小判定失败（curl 因管道关闭失败也按失败处理）。
   if ! curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 30 --max-time 600 \
-      --retry 2 --retry-max-time 600 --max-filesize "$MAX_ZIP_BYTES" -o "$PART" "$URL"; then
+      --retry 2 --retry-max-time 600 --max-filesize "$MAX_ZIP_BYTES" "$URL" |
+      head -c $((MAX_ZIP_BYTES + 1)) > "$PART"; then
+    size=$(wc -c < "$PART" | tr -d ' ')
+    (( size <= MAX_ZIP_BYTES )) || fail "$URL is larger than $MAX_ZIP_BYTES bytes"
     fail "download failed: $URL"
   fi
   size=$(wc -c < "$PART" | tr -d ' ')
@@ -104,39 +136,70 @@ if ! { [[ -f "$ZIP" ]] && [[ "$(sha256_of "$ZIP")" == "$SHA" ]]; }; then
   PART=
 fi
 
-# 解压前按 zip 目录检查条目数与解压后的总大小（只算要解压的 <TAG>/Mpv.xcframework/ 部分）。
-read -r entries total < <(unzip -Z -l "$ZIP" | awk -v p="$TAG/$XC/" '
-  $NF ~ "^" p { n++; t += $4 } END { printf "%d %d\n", n, t }')
-(( entries > 0 && entries <= MAX_ENTRIES )) || fail "$TAG.zip: unexpected number of entries ($entries)"
-(( total <= MAX_UNZIPPED_BYTES )) || fail "$TAG.zip: $total bytes uncompressed exceeds $MAX_UNZIPPED_BYTES"
-
+# ---- 检查并解压 ----
 STAGING=$(mktemp -d "$HERE/.Frameworks.XXXXXX")
-# 只解压 <TAG>/Mpv.xcframework/ 下的文件（按 zip 目录列出确切的文件名，不依赖 unzip 的通配符规则），
-# 不接受含 .. 的路径；输出目录由这里决定。
-names=()
-while IFS= read -r name; do
-  case "$name" in */) continue ;; *..*) fail "$TAG.zip: unexpected path $name" ;; esac
-  names+=("$name")
-done < <(unzip -Z1 "$ZIP" | grep -F "$TAG/$XC/")
-(( ${#names[@]} > 0 )) || fail "$TAG.zip: no $XC"
-unzip -q "$ZIP" "${names[@]}" -d "$STAGING/unzipped"
-if [[ -n "$(find "$STAGING/unzipped" -type l -print -quit)" ]]; then
-  fail "$TAG.zip: unexpected symbolic links"
-fi
-(( $(du -sk "$STAGING/unzipped" | cut -f1) * 1024 <= MAX_UNZIPPED_BYTES + 16777216 )) || fail "$TAG.zip: extracted tree too large"
+python3 -I - "$ZIP" "$TAG/$XC/" "$STAGING/Frameworks" "$MAX_ENTRIES" "$MAX_UNZIPPED_BYTES" <<'PY' ||
+import os, posixpath, stat, sys, zipfile
+
+zip_path, prefix, dest, max_entries, max_bytes = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+
+def die(msg):
+    sys.exit(f"fetch_libmpv.sh: {os.path.basename(zip_path)}: {msg}")
+
+with zipfile.ZipFile(zip_path) as z:
+    entries, seen, declared = [], set(), 0
+    for info in z.infolist():
+        name = info.filename
+        if not name.startswith(prefix):
+            continue
+        rel = name[len(prefix):]
+        parts = rel.rstrip("/").split("/")
+        if name.startswith("/") or "\\" in name or any(p in ("", ".", "..") for p in parts if rel):
+            die(f"unexpected path {name!r}")
+        if name in seen:
+            die(f"duplicate entry {name!r}")
+        seen.add(name)
+        mode = info.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            die(f"symbolic link {name!r}")
+        if info.is_dir():
+            continue
+        if mode and not stat.S_ISREG(mode):
+            die(f"not a regular file {name!r}")
+        declared += info.file_size
+        entries.append((info, rel))
+    if not entries:
+        die(f"no {prefix}")
+    if len(seen) > max_entries:
+        die(f"{len(seen)} entries under {prefix} (limit {max_entries})")
+    if declared > max_bytes:
+        die(f"{declared} bytes uncompressed (limit {max_bytes})")
+    written = 0
+    xc = posixpath.basename(prefix.rstrip("/"))
+    for info, rel in entries:
+        out = os.path.join(dest, xc, *rel.split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with z.open(info) as src, open(out, "xb") as dst:
+            while True:
+                chunk = src.read(1 << 16)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > max_bytes:
+                    die(f"more than {max_bytes} bytes uncompressed")
+                dst.write(chunk)
+PY
+  fail "$TAG.zip: Mpv.xcframework failed the checks"
 mkdir -p "$STAGING/Frameworks/.symlinks/mpv"
-mv "$STAGING/unzipped/$TAG/$XC" "$STAGING/Frameworks/$XC"
 # media_kit_video 的 podspec 按 .symlinks/mpv/ios 与 .symlinks/mpv/ios-simulator 查找框架（与原包相同的布局）。
 ln -s "../../$XC/ios-arm64" "$STAGING/Frameworks/.symlinks/mpv/ios"
 ln -s "../../$XC/ios-arm64_x86_64-simulator" "$STAGING/Frameworks/.symlinks/mpv/ios-simulator"
 write_manifest "$STAGING/Frameworks"
 installed_ok "$STAGING/Frameworks" || fail "$TAG.zip: Mpv.xcframework is incomplete"
 
-# 换入：先把旧目录改名，再把新目录改名到位（两次 rename）；中途中断时没有清单匹配的 Frameworks/，下次运行从缓存重装。
-OLD=
-if [[ -e "$FW" ]]; then
-  OLD="$STAGING/old"
-  mv "$FW" "$OLD"
+# 换入：先把旧目录改名，再把新目录改名到位（两次 rename）；中途中断时没有清单匹配的 Frameworks/，下次运行重新安装。
+if [[ -e "$FW" || -L "$FW" ]]; then
+  mv "$FW" "$STAGING/old"
 fi
 mv "$STAGING/Frameworks" "$FW"
 echo "fetch_libmpv.sh: $TAG ready in $FW"

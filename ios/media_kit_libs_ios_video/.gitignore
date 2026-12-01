@@ -2,4 +2,4 @@
 /ios/.cache/
 /ios/Frameworks/
 /ios/.Frameworks.*
-/ios/.fetch_libmpv.lock/
+/ios/.fetch_libmpv.lock*
