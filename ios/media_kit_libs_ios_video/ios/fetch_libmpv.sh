@@ -12,9 +12,11 @@
 #   先解到临时目录，检查齐全后才换入 Frameworks/。
 # - 已安装时按安装时记录的清单（每个文件的 sha256 与两个符号链接的目标）核对，并要求缓存的 zip 仍在且校验通过
 #   （tool/release/check_ios_libmpv.sh 要用它）；不一致就重新安装。缓存中其他修订的 zip 与中断遗留的临时文件会被清理。
-# - 同一目录的并发运行（多个 pod install）用锁串行化：只有持锁者修改缓存与 Frameworks/，等锁超时则失败。
+# - 同一目录的并发运行（多个 pod install）用 flock 串行化：内核锁随持有进程退出自动释放（没有需要“接管”的残留锁），
+#   只有持锁者修改缓存与 Frameworks/，等锁超时则失败。
 #
 # 环境变量 TSUMUGI_LIBMPV_LOCK_WAIT（秒，默认 1800）：等锁的最长时间，只供测试缩短。
+# TSUMUGI_LIBMPV_LOCK_FD 由脚本自己在取得锁后设置（持锁的文件描述符），不要手动设置。
 set -euo pipefail
 
 # 物理路径：CocoaPods 经 ios/.symlinks/plugins/media_kit_libs_ios_video（符号链接）运行本脚本，按逻辑路径取 ../.. 会落在 .symlinks 中。
@@ -46,33 +48,35 @@ MAX_ENTRIES=200
 
 sha256_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
-# ---- 锁：mkdir 是原子操作；锁目录中记录持有者的 PID。持有者已不在（异常退出）时可以接管。 ----
-LOCK_DIR=$HERE/.fetch_libmpv.lock
-LOCK_HELD=0
+# ---- 锁：用 Python 对锁文件加 flock，再以继承该文件描述符的方式重新执行本脚本；脚本（及其子进程）退出时内核自动释放。 ----
+LOCK_FILE=$HERE/.fetch_libmpv.lock
+if [[ -z "${TSUMUGI_LIBMPV_LOCK_FD:-}" ]]; then
+  exec python3 -I - "$LOCK_FILE" "${TSUMUGI_LIBMPV_LOCK_WAIT:-1800}" "$HERE/$(basename "${BASH_SOURCE[0]}")" <<'PY'
+import fcntl, os, sys, time
+path, wait_s, script = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+deadline = time.monotonic() + wait_s
+while True:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        break
+    except BlockingIOError:
+        if time.monotonic() >= deadline:
+            sys.exit(f"fetch_libmpv.sh: timed out after {wait_s}s waiting for {path}")
+        time.sleep(0.5)
+os.set_inheritable(fd, True)
+os.environ["TSUMUGI_LIBMPV_LOCK_FD"] = str(fd)
+os.execv("/bin/bash", ["/bin/bash", script])
+PY
+fi
 STAGING=
 PART=
 cleanup() {
   [[ -n "$STAGING" ]] && rm -rf "$STAGING"
   [[ -n "$PART" ]] && rm -f "$PART"
-  if (( LOCK_HELD )); then rm -rf "$LOCK_DIR"; fi
+  return 0
 }
 trap cleanup EXIT
-wait_s=${TSUMUGI_LIBMPV_LOCK_WAIT:-1800}
-for (( i = 0; ; i++ )); do
-  if mkdir "$LOCK_DIR" 2>/dev/null; then
-    echo $$ > "$LOCK_DIR/pid"
-    LOCK_HELD=1
-    break
-  fi
-  holder=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
-  if [[ "$holder" =~ ^[0-9]+$ ]] && ! kill -0 "$holder" 2>/dev/null; then
-    # 持有者已退出却没有释放：改名后删除（改名是原子的，同时等待的进程中只有一个能成功）。
-    mv "$LOCK_DIR" "$LOCK_DIR.stale.$$" 2>/dev/null && rm -rf "$LOCK_DIR.stale.$$"
-    continue
-  fi
-  (( i < wait_s )) || fail "timed out after ${wait_s}s waiting for $LOCK_DIR (held by PID ${holder:-?})"
-  sleep 1
-done
 
 # ---- 已安装？ ----
 # 清单：第一行为 zip 的 sha256，其后是两个符号链接的目标与每个文件的 sha256（相对 Frameworks/ 的路径）。

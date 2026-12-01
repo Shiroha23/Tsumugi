@@ -1444,7 +1444,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
        `fetch_libmpv.sh`，按清单下载 zip（只用 https，按实际写入字节限 200 MB，限时长）、校验 sha256；用 Python 的 `zipfile` 逐条检查
        `<TAG>/Mpv.xcframework/` 下的条目（不允许符号链接、`..`、重名，条目数与解压大小有上限，解压时按实际字节累计），先解到临时目录、检查齐全后才换入
        `Frameworks/`，并建立上述 `.symlinks`。已安装时按安装时记录的清单（每个文件的 sha256 与链接目标）核对，不一致就重装；
-       并发的 `pod install` 用锁串行化（等锁超时则失败）。`test/tool/ios_fetch_libmpv_test.dart` 用本地 zip 夹具覆盖这些错误路径。原包下载 2023 年构建的 Makefile 不再执行，也不再连接 media-kit 的 Release。
+       并发的 `pod install` 用 flock 串行化（随持锁进程退出自动释放，等锁超时则失败）。`test/tool/ios_fetch_libmpv_test.dart` 用本地 zip 夹具覆盖这些错误路径。原包下载 2023 年构建的 Makefile 不再执行，也不再连接 media-kit 的 Release。
        CI 与 `release.yml` 的 iOS 构建之后运行 `tool/release/check_ios_libmpv.sh`：`Runner.app/Frameworks/Mpv.framework/Mpv` 必须与按清单校验过的
        zip 中的设备切片逐字节相同，且应用中没有旧构建的其他框架。升级 `media_kit_libs_ios_video` 时须对照新版同步替代包。
        `test/tool/libmpv_lock_test.dart` 检查三个清单、源码清单、许可证声明与替代包的接法一致。

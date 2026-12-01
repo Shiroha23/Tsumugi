@@ -171,23 +171,43 @@ void main() {
     }, skip: skip);
   }
 
-  test('锁被仍在运行的进程占用时等待超时并失败，不删除别人的锁；持有者已退出时接管', () async {
+  test('锁被其他进程持有时等待超时并失败；持有进程退出后锁自动释放', () async {
     useZip(fixtureZip());
-    final holder = await Process.start('sleep', ['30']);
-    final lock = Directory('${pkg.path}/.fetch_libmpv.lock')..createSync();
-    File('${lock.path}/pid').writeAsStringSync('${holder.pid}');
+    // 与脚本相同的 flock：持有进程被杀后由内核释放，没有需要接管的残留锁。
+    final holder = await Process.start('python3', [
+      '-c',
+      'import fcntl, sys, time\n'
+          'f = open(sys.argv[1], "a")\n'
+          'fcntl.flock(f, fcntl.LOCK_EX)\n'
+          'print("locked", flush=True)\n'
+          'time.sleep(60)',
+      '${pkg.path}/.fetch_libmpv.lock',
+    ]);
     try {
+      await holder.stdout
+          .transform(const SystemEncoding().decoder)
+          .firstWhere((l) => l.contains('locked'));
       final r = await run(env: {'TSUMUGI_LIBMPV_LOCK_WAIT': '2'});
       expect(r.exitCode, isNot(0));
       expect(r.stderr, contains('timed out'));
-      expect(lock.existsSync(), isTrue);
       expect(fw().existsSync(), isFalse);
     } finally {
-      holder.kill();
+      holder.kill(ProcessSignal.sigkill);
       await holder.exitCode;
     }
     final r = await run(env: {'TSUMUGI_LIBMPV_LOCK_WAIT': '5'});
     expect(r.exitCode, 0, reason: '${r.stderr}');
-    expect(lock.existsSync(), isFalse);
+    expect(fw().existsSync(), isTrue);
+  }, skip: skip);
+
+  test('并发的首次安装互斥：都成功，只安装一次，不留临时文件', () async {
+    useZip(fixtureZip());
+    final results = await Future.wait([for (var i = 0; i < 4; i++) run()]);
+    for (final r in results) {
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+    }
+    expect(results.where((r) => '${r.stdout}'.contains('ready')), hasLength(1));
+    expect(stagingDirs(), isEmpty);
+    expect((await run()).stdout, isNot(contains('ready')));
   }, skip: skip);
 }
