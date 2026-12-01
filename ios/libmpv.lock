@@ -7,6 +7,6 @@ tag	libmpv-ios-0.42.0-ff8.1.3-r1
 mpv	0.42.0
 ffmpeg	8.1.3
 zip_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-ios-0.42.0-ff8.1.3-r1/libmpv-ios-0.42.0-ff8.1.3-r1.zip
-zip_sha256	0000000000000000000000000000000000000000000000000000000000000000
+zip_sha256	0f5b0d876305cec5aa0ace0f9b5f13f0408de4f9f44796b513651a8f783e36b7
 sources_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-ios-0.42.0-ff8.1.3-r1/libmpv-ios-0.42.0-ff8.1.3-r1-sources.tar
-sources_sha256	0000000000000000000000000000000000000000000000000000000000000000
+sources_sha256	414bc3a2ee16687a205d56cb5c448e906544a0990aaf8c9d4570f77d2c4dd774
