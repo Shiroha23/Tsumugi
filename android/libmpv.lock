@@ -7,6 +7,6 @@ tag	libmpv-android-0.42.0-ff8.1.3-r1
 mpv	0.42.0
 ffmpeg	8.1.3
 zip_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-android-0.42.0-ff8.1.3-r1/libmpv-android-0.42.0-ff8.1.3-r1.zip
-zip_sha256	70f7eb7b81562cdbb3e861a330bca33b3eb7e7fc6b175c64993ab88e70221831
+zip_sha256	74acc4322eefd0627fecaa83e2f5f87251a53e646646e8e8dc966c636b313ca3
 sources_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-android-0.42.0-ff8.1.3-r1/libmpv-android-0.42.0-ff8.1.3-r1-sources.tar
 sources_sha256	8677d37bd81a9e49c4c3d84fe3a79a6816281c7b5bd437c856ac242538adf143
