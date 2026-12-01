@@ -1412,8 +1412,8 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
        用 2023 版的库运行同一测试，MP4 与 HLS 都超时（请求被发给了假代理）。
      - **#49 在新版本上仍然存在**：在模拟器上不经 `openVideo` 的“重新打开”直接打开 HLS（`hls/master.m3u8`、`hls/index.m3u8` 各 5 次），
        6 s 的素材全部在约 0.4 s 内“播放完成”（跳到结尾）；同样直接打开 MP4 为正常的约 6 s。`openVideo` 的处理保留。
-     - **体积**（`flutter build apk --release --split-per-abi`，与换库前的 main 比较）：arm64-v8a 41.64 → 43.14 MB（+1.50），
-       armeabi-v7a 38.76 → 39.47 MB（+0.71），x86_64 46.76 → 48.82 MB（+2.05）。arm64 的 `libmpv.so` 12.37 → 13.72 MB（libplacebo 为 mpv 0.37 起必需，
+     - **体积**（`flutter build apk --release --split-per-abi`，与换库前的 main 比较）：arm64-v8a 41.64 → 43.47 MB（+1.82），
+       armeabi-v7a 38.76 → 39.72 MB（+0.96），x86_64 46.76 → 49.14 MB（+2.38）。arm64 的 `libmpv.so` 12.37 → 14.05 MB（libplacebo 为 mpv 0.37 起必需，
        2023 版的 mpv 没有它），`libmediakitandroidhelper.so` 0.39 → 0.24 MB。
      - **未验证**：真机（硬解 `mediacodec-copy`、AudioTrack 输出与 16 KB 页设备）；armeabi-v7a 只经构建检查，没有在设备上运行。
    - **iOS（第 3 步，未做）**：另开 PR，以 `libmpv-darwin-build` 的 nix 脚本为起点（补丁需对新版 FFmpeg 重新确认），同样应用不读取环境代理的
