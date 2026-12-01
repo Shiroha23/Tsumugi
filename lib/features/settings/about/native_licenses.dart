@@ -197,7 +197,7 @@ const nativeComponents = <NativeComponent>[
     versions: {
       _w: 'LLVM 23.1.5（llvm-mingw 20261104）',
       _a: 'Android NDK r28c（28.2.13676358）',
-      _i: 'Xcode 16.4（compiler-rt）',
+      _i: 'Xcode 26.6（compiler-rt）',
     },
     source: 'https://github.com/llvm/llvm-project',
     licenseFiles: ['llvm-runtime.txt'],

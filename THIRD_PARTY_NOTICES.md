@@ -59,7 +59,7 @@ iOS 用 media-kit 的 `libmpv-darwin-build` v0.6.0，mpv 0.36.0 + FFmpeg 6.0，�
 | fast_float | MIT OR Apache-2.0 OR BSL-1.0（按 MIT） | git `97b54ca9e75f` | git `97b54ca9e75f` | git `97b54ca9e75f` | https://github.com/fastfloat/fast_float |
 | zlib (libmpv-2.dll) | Zlib | 1.4 | —（系统库） | —（系统库） | https://zlib.net/ |
 | mingw-w64 runtime（含 winpthreads，UCRT） | ZPL-2.1 AND MIT AND BSD-3-Clause | llvm-mingw 20261104 | — | — | https://www.mingw-w64.org/ |
-| LLVM runtime (libc++ / libunwind / compiler-rt) | Apache-2.0 WITH LLVM-exception | LLVM 23.1.5（llvm-mingw 20261104） | Android NDK r28c（28.2.13676358） | Xcode 16.4（只有 compiler-rt 内建函数；libc++ 为系统库） | https://github.com/llvm/llvm-project |
+| LLVM runtime (libc++ / libunwind / compiler-rt) | Apache-2.0 WITH LLVM-exception | LLVM 23.1.5（llvm-mingw 20261104） | Android NDK r28c（28.2.13676358） | Xcode 26.6（只有 compiler-rt 内建函数；libc++ 为系统库） | https://github.com/llvm/llvm-project |
 
 最后两项是交叉编译工具链（llvm-mingw / Android NDK，版本与 sha256 见 Tsumugi-libmpv 的 `windows/toolchain.tsv` / `android/toolchain.tsv`；
 iOS 为 GitHub Actions macOS runner 上固定版本的 Xcode，版本见 `BUILD_INFO.txt`）自带的运行库。
