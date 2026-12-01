@@ -1,11 +1,13 @@
 // 进程环境变量 http_proxy 不能让 libmpv（FFmpeg 的 http 协议）把播放请求发给别的代理
-// （architecture §6.4.6 第 2 项：Windows 自建 libmpv 带补丁 ffmpeg-8.1.3-no-env-http-proxy.patch）。
+// （architecture §6.4.6 第 2 项：Windows / Android 的自建 libmpv 带补丁 ffmpeg-8.1.3-no-env-http-proxy.patch，#95）。
 //
 //   flutter test integration_test/libmpv_env_proxy_test.dart -d windows
+//   flutter test integration_test/libmpv_env_proxy_test.dart -d <Android 设备> --dart-define=TSUMUGI_MOCK_SERVER=127.0.0.1:8081
+//   （设备上先按 docs/architecture.md「设备与模拟器上的集成测试」启动 mock 服务器并 adb reverse。）
 //
-// 只在 Windows 上运行：Android / iOS 仍用 media_kit 插件固定的 FFmpeg 6.0，它会读取 http_proxy（第 2 步修复）。
-// 环境变量用 UCRT 的 _wputenv_s 设置（libmpv-2.dll 与 Dart 进程共用 ucrtbase 的环境副本）；
-// 不能在启动 flutter 前设置，因为 flutter 工具自己连接测试进程时也会走 http_proxy。
+// iOS 仍用 media_kit 插件固定的 FFmpeg 6.0，它会读取 http_proxy（第 3 步修复），跳过。
+// 环境变量要设在 libmpv 读取的那份环境里：Windows 用 UCRT 的 _wputenv_s（libmpv-2.dll 与 Dart 进程共用 ucrtbase 的环境副本），
+// Android 用 bionic 的 setenv。不能在启动 flutter 前设置，因为 flutter 工具自己连接测试进程时也会走 http_proxy。
 
 import 'dart:ffi';
 import 'dart:io';
@@ -28,6 +30,69 @@ typedef _MallocNative = Pointer<Void> Function(IntPtr);
 typedef _MallocDart = Pointer<Void> Function(int);
 typedef _FreeNative = Void Function(Pointer<Void>);
 typedef _FreeDart = void Function(Pointer<Void>);
+typedef _SetEnvNative = Int32 Function(Pointer<Uint8>, Pointer<Uint8>, Int32);
+typedef _SetEnvDart = int Function(Pointer<Uint8>, Pointer<Uint8>, int);
+
+typedef _UnsetEnvNative = Int32 Function(Pointer<Uint8>);
+typedef _UnsetEnvDart = int Function(Pointer<Uint8>);
+
+void _setEnv(String name, String value) =>
+    Platform.isWindows ? _setCrtEnv(name, value) : _setLibcEnv(name, value);
+
+/// 删除环境变量（Windows 上 `_wputenv_s` 设为空即删除；Android 用 bionic 的 unsetenv）。
+void _unsetEnv(String name) {
+  if (Platform.isWindows) return _setCrtEnv(name, '');
+  final libc = DynamicLibrary.open('libc.so');
+  final unsetenv = libc.lookupFunction<_UnsetEnvNative, _UnsetEnvDart>(
+    'unsetenv',
+  );
+  final malloc = libc.lookupFunction<_MallocNative, _MallocDart>('malloc');
+  final free = libc.lookupFunction<_FreeNative, _FreeDart>('free');
+  final units = name.codeUnits;
+  final p = malloc(units.length + 1).cast<Uint8>();
+  for (var i = 0; i < units.length; i++) {
+    p[i] = units[i];
+  }
+  p[units.length] = 0;
+  try {
+    expect(unsetenv(p), 0, reason: 'unsetenv($name)');
+  } finally {
+    free(p.cast());
+  }
+}
+
+/// 把 [names] 恢复为进程启动时的值（原本没有的删除）。
+void _restoreEnv(Map<String, String?> original) {
+  for (final MapEntry(:key, :value) in original.entries) {
+    value == null ? _unsetEnv(key) : _setEnv(key, value);
+  }
+}
+
+/// Android：bionic 的 setenv（名称与值都是 ASCII）。
+void _setLibcEnv(String name, String value) {
+  final libc = DynamicLibrary.open('libc.so');
+  final setenv = libc.lookupFunction<_SetEnvNative, _SetEnvDart>('setenv');
+  final malloc = libc.lookupFunction<_MallocNative, _MallocDart>('malloc');
+  final free = libc.lookupFunction<_FreeNative, _FreeDart>('free');
+  Pointer<Uint8> cString(String s) {
+    final units = s.codeUnits;
+    final p = malloc(units.length + 1).cast<Uint8>();
+    for (var i = 0; i < units.length; i++) {
+      p[i] = units[i];
+    }
+    p[units.length] = 0;
+    return p;
+  }
+
+  final n = cString(name);
+  final v = cString(value);
+  try {
+    expect(setenv(n, v, 1), 0, reason: 'setenv($name)');
+  } finally {
+    free(n.cast());
+    free(v.cast());
+  }
+}
 
 void _setCrtEnv(String name, String value) {
   final crt = DynamicLibrary.open('ucrtbase.dll');
@@ -80,7 +145,16 @@ void main() {
         connections++;
         s.destroy();
       });
-      _setCrtEnv('http_proxy', 'http://127.0.0.1:${fake.port}');
+      // no_proxy / NO_PROXY 可能已排除回环地址，那样未打补丁的 FFmpeg 也不会连假代理，测试就失去意义：先删除。
+      // 结束时（含失败）恢复为进程启动时的值，原本没有的删除。
+      final original = {
+        for (final name in ['http_proxy', 'no_proxy', 'NO_PROXY'])
+          name: Platform.environment[name],
+      };
+      addTearDown(() => _restoreEnv(original));
+      _unsetEnv('no_proxy');
+      _unsetEnv('NO_PROXY');
+      _setEnv('http_proxy', 'http://127.0.0.1:${fake.port}');
       final player = createVideoPlayer();
       final controller = createVideoController(player);
       try {
@@ -101,7 +175,7 @@ void main() {
         expect(connections, 0, reason: '播放器不应连接环境变量中的代理');
         session.close();
       } finally {
-        _setCrtEnv('http_proxy', '');
+        _restoreEnv(original);
         await player.dispose();
         await tester.pumpWidget(const SizedBox());
         await fake.close();
@@ -109,6 +183,6 @@ void main() {
         client.close();
         await server.close();
       }
-    }, skip: !Platform.isWindows);
+    }, skip: !(Platform.isWindows || Platform.isAndroid));
   }
 }

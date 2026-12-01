@@ -776,7 +776,9 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
 |---|---|---|---|---|---|
 | `app_flow_test.dart` | 真实路由与引擎：加载 JS 脚本源 → 搜索 → 详情 → 漫画阅读器翻页（漫画页经源的图片客户端加载）；小说阅读器翻页模式翻到下一章；导出 TXT / EPUB | ✓ | ✓（本机 + CI） | CI | — |
 | `script_stack_depth_test.dart` | QuickJS 原生库加载与栈上限；release 下测深度（文件头注释） | ✓ | ✓（本机 + CI） | CI | Android release 实测 |
-| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✗（见下） | — | Android |
+| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✓（本机 + CI，2026-12 起；见下） | — | Android（硬解） |
+| `libmpv_version_test.dart` | 随包 libmpv 的版本与 mpv 选项（§6.4.6 第 2 项） | ✓ | ✓（本机 + CI） | 只打印版本 | — |
+| `libmpv_env_proxy_test.dart` | 环境变量 `http_proxy` 不影响播放器（#95） | ✓ | ✓（本机 + CI） | 跳过（旧库） | — |
 | `download_offline_test.dart` | 下载漫画章节与带插图的小说章节 → mock 服务器断网 → 从书架「下载」标签离线阅读（§4.5） | ✓ | ✓（本机 + CI） | CI | — |
 | `video_download_offline_test.dart` | 视频详情「下载」一集（AES-128 HLS + 字幕轨 + 外挂字幕）→ 断网 → 本地来源会话返回明文分片与字幕；Windows 上另在播放页离线播放并选字幕（§4.5.1） | ✓ | ✓（本机 + CI，不播放） | CI（不播放） | — |
 
@@ -797,8 +799,10 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   `flutter test -d <设备>` 只支持 debug；profile 用 `flutter drive --profile --driver=test_driver/integration_test.dart --target=...`。
 - **导出**：系统保存界面（SAF / 文件 App）无法自动操作，测试把 `exportSaverProvider` 换成写入临时目录的实现，只校验生成的文件；
   真正的保存 / 分享界面仍需真机确认（#31）。
-- **x86_64 模拟器**（2026-11 实测，Android 37 x86_64）：QuickJS 原生库与 libmpv 都能构建并加载。但 media_kit 检测到模拟器后强制软件渲染，
-  libmpv 的视频输出无法创建 GLES 2 EGL 上下文（`Could not create EGL context for GLES 2.x`），**视频播放只能在真机上测**。
+- **x86_64 模拟器**（2026-11 实测，Android 37 x86_64）：QuickJS 原生库与 libmpv 都能构建并加载。media_kit 检测到模拟器后强制软件渲染；
+  2023 版的 libmpv 的视频输出无法创建 GLES 2 EGL 上下文（`Could not create EGL context for GLES 2.x`），视频播放只能在真机上测。
+  **2026-12 换成自建 libmpv（§6.4.6 第 2 项）后模拟器上可以播放**（`vo=gpu`），`video_playback_test.dart` 在 `Medium_Phone_API_37.0` 上通过；
+  硬解（MediaCodec）仍只能在真机上测。
 - **CI**（`.github/workflows/device-tests.yml`）：Android 模拟器（ubuntu runner + KVM，API 35 x86_64）与 iOS 模拟器（macos runner）
   各一个任务，运行上表标为 CI 的测试；mock 服务器由 `tool/ci/start_mock_server.sh` 在 runner 上启动。只在推送 main 与手动触发
   （`workflow_dispatch`）时运行，**不是必须通过的检查**，不拖慢 PR；失败时上传 mock 服务器日志。
@@ -1032,20 +1036,21 @@ media_kit 的 Dart / 插件代码都是 MIT；许可证问题在它下载的**�
 | 平台 | 随包的二进制 | mpv | FFmpeg | nonfree | 依据 |
 |---|---|---|---|---|---|
 | Windows | **本项目自建**（2026-11 起，§6.4.6 第 2 项）：`libmpv-win-0.42.0-ff8.1.3-r1.zip`（Tsumugi-libmpv 的 Release，地址与 sha256 固定在 `windows/libmpv.lock`）；此前为 `media-kit/libmpv-win32-video-build` 发布 `2023-09-24` 的 `mpv-dev-x86_64-20230924-git-652a1dd.7z` | `0.42.0`，`-Dgpl=false`（LGPL-2.1+） | `8.1.3`，`--enable-version3`，无 `--enable-gpl` / `--enable-nonfree` → **LGPL-3.0+** | 无 | Tsumugi-libmpv 的构建脚本 `windows/build.sh`；构建时的门禁检查 `libmpv-2.dll` 中的 `LGPL version 3 or later` 与 mpv 的 `gpl=false`（旧版本同样实测为 LGPL-3.0+） |
-| Android | `media-kit/libmpv-android-video-build` `v1.1.7` 的 `default-<abi>.jar`（MD5 写死在插件 build.gradle） | `-Dgpl=false` | `default` 构建脚本：`--disable-gpl --disable-nonfree --enable-version3` → **LGPL-3.0+** | 无 | **二进制实测**：APK 中 `libmpv.so`（静态包含 FFmpeg）的配置串与 `LGPL version 3 or later`；构建脚本 `buildscripts/flavors/default.sh`、`scripts/mpv.sh` 一致 |
+| Android | **本项目自建**（2026-12 起，§6.4.6 第 2 项）：`libmpv-android-0.42.0-ff8.1.3-r1.zip`（Tsumugi-libmpv 的 Release，地址与 sha256 固定在 `android/libmpv.lock`）；此前为 `media-kit/libmpv-android-video-build` `v1.1.7` 的 `default-<abi>.jar` | `0.42.0`，`-Dgpl=false`（LGPL-2.1+） | `8.1.3`，`--enable-version3`，无 `--enable-gpl` / `--enable-nonfree` → **LGPL-3.0+** | 无 | Tsumugi-libmpv 的构建脚本 `android/build.sh`；每个架构构建时检查 FFmpeg 的 `config.h`（`LGPL version 3 or later`、无 GPL / nonfree）与 mpv 的 `gpl=false`（旧版本同样实测为 LGPL-3.0+） |
 | iOS | `media-kit/libmpv-darwin-build` `v0.6.0` 的 `ios-universal-video-default`（sha256 写死在插件 Makefile） | `0.36.0`，`-Dgpl=false` | `6.0`，`default` flavor：无 `--enable-gpl` / `--enable-nonfree`，有 `--enable-version3` → **LGPL-3.0+** | 无 | **二进制实测**（M4-B，2026-11）：下载插件固定的压缩包（sha256 一致），`Avcodec.framework` 内嵌 `FFmpeg version 6.0` 与 `LGPL version 3 or later`，`Mpv.framework` 内嵌 `mpv 0.36.0` 与 `-Dgpl=false`；`v0.6.0` 标签处的 `scripts/ffmpeg/meson.build`、`downloads.lock` 一致 |
 
-三个平台带 GPL 的版本（`encoders-gpl` / `encodersgpl`，含 x264）都**没有**被插件使用。**libplacebo** 只在 Windows 自建构建中启用
-（LGPL-2.1+，mpv 0.37 起必需）；Android 的 mpv 配置为 `-Dlibplacebo=disabled`，iOS 的依赖锁文件中没有它。
+三个平台带 GPL 的版本（`encoders-gpl` / `encodersgpl`，含 x264）都**没有**被插件使用。**libplacebo** 只在 Windows / Android 自建构建中启用
+（LGPL-2.1+，mpv 0.37 起必需）；iOS 的依赖锁文件中没有它。
 
 **逐项核对（M4-B，2026-11）**：从插件固定的二进制与构建仓库的确切标签核对每个随包组件的版本、许可证与源码地址，
 结果在仓库根目录的 `THIRD_PARTY_NOTICES.md`（逐平台的表），源码下载清单在 `tool/release/native_sources.tsv`（带 sha256）。
 要点：
 
-- **Android / iOS**：构建仓库按标签固定了每个依赖的版本（`buildscripts/include/depinfo.sh` / `downloads.lock`），
-  二进制中的版本串与之一致（如 Android FriBidi 1.0.12、dav1d 1.2.0、FFmpeg n6.0；iOS libpng 1.6.40 由 FreeType 的 meson
-  回退子项目引入，不在锁文件里）。对应源码可以确切取得。
-- **Windows**（2026-11 起自建，§6.4.6 第 2 项）：每个组件都是固定版本的发布包（Tsumugi-libmpv 的 `windows/sources.tsv`，带 sha256），
+- **iOS**：构建仓库按标签固定了每个依赖的版本（`downloads.lock`），二进制中的版本串与之一致（libpng 1.6.40 由 FreeType 的 meson
+  回退子项目引入，不在锁文件里）。对应源码可以确切取得。2026-12 之前的 Android（`libmpv-android-video-build` v1.1.7，
+  `buildscripts/include/depinfo.sh`）同样如此。
+- **Windows / Android**（2026-11 / 12 起自建，§6.4.6 第 2 项）：每个组件都是固定版本的发布包（Tsumugi-libmpv 的 `windows/sources.tsv` /
+  `android/sources.tsv`，带 sha256），
   对应源码是同一 Release 中的 `<TAG>-sources.tar`（全部发布包 + 构建脚本 + `BUILD_INFO.txt`），可以确切取得。
   **此前**的 2023-09 预编译库（shinchiro/mpv-winbuild-cmake 的分支构建）对多数依赖不固定版本、不记录确切提交，media-kit 当时的定制脚本
   也不在构建仓库的 git 历史中，只能尽力提供源码；随该版本发布的 v0.1.0 / v0.2.0 的源码包仍是那时的状态。
@@ -1075,7 +1080,7 @@ Apache-2.0 与 GPL-3.0 兼容。**再分发（CI 产物、Release）需要满足
    `.github/workflows/release.yml`（推送 `v*` 标签时触发；`workflow_dispatch` 为 dry-run，只上传为构建产物）构建三平台安装包，
    并用 `tool/release/fetch_native_sources.sh` 按 `tool/release/native_sources.tsv` 下载各组件源码与构建脚本、校验 sha256、
    打成 `tsumugi-<版本>-native-sources.tar`（约 120 MB，其中两个版本的 HarfBuzz 源码各约 35 MB），与安装包上传到同一个 Release。
-   清单收录：Android / iOS 构建仓库在确切提交处的存档、Android / iOS 的 mpv / FFmpeg 与锁定的全部依赖，以及 Windows 自建 libmpv 的
+   清单收录：iOS 构建仓库在确切提交处的存档、iOS 的 mpv / FFmpeg 与锁定的全部依赖，以及 Windows / Android 自建 libmpv 的
    完整源码包（`<TAG>-sources.tar`）。**已决定（2026-11）**：
    - 2023 版 Windows 构建仓库没有许可证文件（即保留所有权利），不收其存档；改用自建 libmpv 后已不再需要它
      （此前「Windows 对应源码只能尽力提供」的状态到此结束，2026-11-24）；
@@ -1197,8 +1202,8 @@ media_kit (libmpv / FFmpeg) ── http://127.0.0.1:<port>/<token>/<编号>/<文
     扩展名（n7.1.1 / n8.0.1 `wavdec.c`），这两种分片在新版上无论叫什么都会被拒（HLS 中本不常见）。n7.1.1 的允许列表没有 `vtt`，
     HLS 字幕分片在 7.1.x 上会被拒（与本项目的命名无关，升级时应直接用 8.0+）。FFmpeg 6.0 只对 `file` 协议检查扩展名（n6.0 `hls.c`
     中没有 `test_segment()`），按内容命名对它没有影响（探测时扩展名只是加分项，与内容一致）。
-    **平台现状（2026-11-24）**：Windows 随包的自建 libmpv 为 FFmpeg 8.1.3（§6.4.6 第 2 项），上述检查已生效（`integration_test/` 的 HLS 用例通过）；
-    Android / iOS 仍为 FFmpeg 6.0。
+    **平台现状（2026-12-01）**：Windows / Android 随包的自建 libmpv 为 FFmpeg 8.1.3（§6.4.6 第 2 项），上述检查已生效（`integration_test/` 的 HLS 用例通过）；
+    iOS 仍为 FFmpeg 6.0。
 - **Range / HEAD**：媒体的 `Range` 原样转发（根地址的 `bytes=0-` 不转发，以便识别是否为播放列表；播放列表、密钥、加密分片不转发给上游）。
   HEAD 按 GET 取上游后只返回代理自己的响应头（播放列表为改写后的长度）。加密分片的 `Range` 由代理按明文处理（见上）。上游请求固定 `Accept-Encoding: identity`（`StreamRef.headers`
   不能覆盖）；上游仍压缩时只接受整段的 gzip（由 dart:io 解压，不带长度），其他编码 502。只透传 `Content-Length` / `Content-Range` /
@@ -1257,7 +1262,7 @@ media_kit (libmpv / FFmpeg) ── http://127.0.0.1:<port>/<token>/<编号>/<文
 - 新版 FFmpeg（7.1.1+）的 HLS 分片扩展名检查：代理按每个子播放列表中 FFmpeg 起播时探测的那个媒体地址的内容命名（见上）。
   同一列表中容器不一致的分片（例如 `EXT-X-DISCONTINUITY` 前后换了容器）、探测失败而实际不是 TS / fMP4 的列表、FLV / WAV 分片，
   在新版上仍会被拒（FFmpeg 本身也按起播分片的格式检查整个列表）；7.1.x 上 HLS 字幕分片会被拒（允许列表没有 `vtt`）。
-  当前三平台的 FFmpeg 为 6.0，不受影响。
+  Windows / Android 的 FFmpeg 为 8.1.3（检查已生效，见上文「平台现状」）；iOS 仍为 6.0，不受影响。
 - 代理只监听本机回环地址，其他本机程序没有令牌就无法使用。
 
 #### 6.4.4 安装包体积
@@ -1304,9 +1309,9 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 
 风险：
 
-- **Android / iOS 的预编译库陈旧**：Android（v1.1.7）与 iOS（v0.6.0）的 mpv / FFmpeg 仍是 0.36 / 6.0（2023），缺少此后的 FFmpeg 安全修复；
-  播放的是第三方源提供的内容，属于不可信输入。代理已限制来源主机与内容类型，但无法防御解码器本身的漏洞。Windows 已换成自建的
-  mpv 0.42 + FFmpeg 8.1（第 2 项）；Android / iOS 是第 2 项的第 2 步。自建版本同样需要按第 2 项跟进安全更新。
+- **iOS 的预编译库陈旧**：iOS（v0.6.0）的 mpv / FFmpeg 仍是 0.36 / 6.0（2023），缺少此后的 FFmpeg 安全修复；
+  播放的是第三方源提供的内容，属于不可信输入。代理已限制来源主机与内容类型，但无法防御解码器本身的漏洞。Windows（第 1 步）与
+  Android（第 2 步）已换成自建的 mpv 0.42 + FFmpeg 8.1（第 2 项）；iOS 是第 3 步。自建版本同样需要按第 2 项跟进安全更新。
 - **`d3dcompiler_47.dll`**：`media_kit_libs_windows_video` 随 ANGLE 打包的微软可再分发组件（非开源，按 Windows SDK 的再分发条款）。
   Windows 10 起系统目录自带同名 DLL，可视为 GPL-3.0 的“系统库”。**M4-B 起不再打包**（`windows/CMakeLists.txt` 排除），
   ANGLE 使用系统自带的。Windows 11 上验证（2026-11）：`integration_test/video_playback_test.dart` 在不含该 DLL 的构建中通过
@@ -1324,7 +1329,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
    `assets/licenses/` 与 `tool/release/native_sources.tsv`。
 2. **原生库更新**（[#56](https://github.com/Shiroha23/Tsumugi/issues/56)）：上游所有发布仍是 FFmpeg 6.0（Windows 构建仓库已归档），
    每周的 `upstream-watch.yml` 也没有发现进展。**决定（2026-11-24，取代 2026-11-18「等待 media_kit 上游」的决定）：不再等上游，
-   由本项目自己提供新版 libmpv，分两步：先 Windows，再 Android / iOS。** 理由：播放的是第三方源提供的不可信内容，解码器缺少
+   由本项目自己提供新版 libmpv：先 Windows，再 Android，最后 iOS（2026-12-01 决定三端都用 media_kit + 自建 libmpv）。** 理由：播放的是第三方源提供的不可信内容，解码器缺少
    2023 年以后的安全修复是持续的风险；上游没有升级依赖的迹象；自建还能补上 Windows 对应源码不完整的问题（§6.4.1）。
    - **Windows（已完成，见下）**：在 CI 里用公开的脚本自建，而不是取现成的第三方二进制。比较过的来源：
      shinchiro / zhongfly 的 `mpv-winbuild`（每天跟 mpv / FFmpeg 的 git master，多数依赖取 git 最新提交、不记录确切提交，
@@ -1361,25 +1366,62 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
      - **补丁**（构建仓库 `windows/patches/`，随源码包分发）：① mpv 只开 `d3d-hwaccel` 时漏编 `d3d11_helpers.c`（一行 meson 改动）；
        ② **FFmpeg 的 http 协议不再读取进程环境变量 `http_proxy`**。FFmpeg 在没有显式 `http_proxy` 选项时会取环境变量，`no_proxy` 未排除
        回环地址时，播放器对本地媒体代理的请求（地址中带会话令牌）会被发给该代理（实测：MP4 与 HLS 的首个请求都发给了假代理）。
-       这与 §6.4.3「播放器只连接本地代理」的边界相悖；FFmpeg 6.0 的代码相同，Android / iOS 在第 2 步换库前仍受影响（[#95](https://github.com/Shiroha23/Tsumugi/issues/95)）。
-       `integration_test/libmpv_env_proxy_test.dart`（Windows）在进程内设置 `http_proxy` 指向一个假代理，断言播放完成且假代理收到 0 个连接；
+       这与 §6.4.3「播放器只连接本地代理」的边界相悖；FFmpeg 6.0 的代码相同，iOS 在第 3 步换库前仍受影响（[#95](https://github.com/Shiroha23/Tsumugi/issues/95)；Android 的自建构建带同一补丁）。
+       `integration_test/libmpv_env_proxy_test.dart`（Windows / Android）在进程内设置 `http_proxy` 指向一个假代理，断言播放完成且假代理收到 0 个连接；
        对未打补丁的构建该测试失败。
      - **验证（Windows 11，2026-11-24）**：`integration_test/libmpv_version_test.dart` 读出 `mpv-version=mpv v0.42.0`、
        `ffmpeg-version=8.1.3`，并逐项读回 media_kit 与本项目设置的 mpv 选项（均生效）；`integration_test/` 全部用例通过；
        硬解为 `d3d11va-copy`。1080p60（H.264 8 Mbps，20 s，profile 模式，与 better_player 评估相同的方法）：raster p95 0.6 ms
        （旧版 0.8 ms，§6.4.6 better_player 对比时记为约 0.7 ms），CPU 占单核 30–32%（旧版 36–52%），丢帧 0（旧版 1）。
-     - **HLS 字幕轨的标签**：FFmpeg 8 把 `EXT-X-MEDIA` 的 `NAME` 作为轨道标题，播放页的内嵌轨标签因此在 Windows 上是 NAME
-       （如「HLS Chinese（内嵌）」），Android / iOS（FFmpeg 6）仍是 LANGUAGE；记住的选择按标签或语言匹配，两者都能选中。
+     - **HLS 字幕轨的标签**（2026-11-24 的观察，当时 HLS 字幕轨直接交给 libmpv）：FFmpeg 8 把 `EXT-X-MEDIA` 的 `NAME` 作为轨道标题，
+       FFmpeg 6 用 LANGUAGE。#92 起代理不再把字幕声明交给播放器，播放页的 HLS 字幕轨由字幕层经代理会话取得（§6.4.7），标签与 FFmpeg 版本无关。
      - **#84 在 FFmpeg 8 上仍然存在**（直接让 libmpv 读 HLS 字幕轨，mock 的 `hls/master_sub.m3u8`）：打开时已选中，第 1、2 条从不出现、
        第 3 条提前约 1.35 s 显示（旧版会显示被下一分片的 `WEBVTT` / `X-TIMESTAMP-MAP` 行污染的第 1、2 条）；播放中途选中，不显示任何字幕，
        且 6 s 的素材在约 2 s 处提前结束（与旧版相同）。换库不能代替 #84 的修复。
      - **行为差异**：media_kit 设置的 `osc`、`ytdl` 选项只在启用 Lua 时存在，新旧两个构建都没有 Lua，设置失败无影响（`ytdl=no` 的
        目的本来就是不调用 yt-dlp）；其余 media_kit 与本项目设置的选项在 mpv 0.42 中都存在。不带 `egl-angle`：硬解为 `d3d11va-copy`
        （旧构建实测也是 copy 模式）。
-   - **Android / iOS（第 2 步，未做）**：另开 PR。Android 以 `media-kit/libmpv-android-video-build` 的脚本为起点（需保留
-     `mpv_lavc_set_java_vm` 补丁），iOS 以 `libmpv-darwin-build` 的 nix 脚本为起点（补丁需对新版 FFmpeg 重新确认），同样应用不读取环境代理的 FFmpeg 补丁（#95），
-     产物同样固定版本 + sha256，
-     经仓库内的本地插件包或构建脚本替换。在此之前 Android / iOS 仍是 FFmpeg 6.0，风险同上。
+   - **Android（第 2 步，已完成，2026-12）**：与 Windows 相同的做法，构建脚本在 Tsumugi-libmpv 的 `android/`。
+     - **构建**：`android/build.sh` 在 Ubuntu 24.04 上用 Android NDK r28c（与 Flutter 3.47 默认的 `ndkVersion` 相同；版本与 sha256 在
+       `android/toolchain.tsv`）交叉编译 arm64-v8a / armeabi-v7a / x86_64 / x86，最低 API 24。组件与版本同 Windows（`android/sources.tsv`），
+       zlib 用系统 `libz.so`；FFmpeg 的组件列表同 Windows，另加 MediaCodec 解码器（`--enable-jni --enable-mediacodec`，mpv 的
+       `mediacodec-copy`）；mpv 只开 `egl-android`（media_kit 的 `vo=gpu`、`gpu-context=android`）、`android-media-ndk`、`audiotrack` /
+       `aaudio`（运行时 dlopen）/ `opensles`、`zlib`。32 位 x86 关闭 FFmpeg 与 libass 的汇编（会产生文本重定位），32 位 ARM 关闭 libass 的汇编（没有该架构的实现）。
+       第三方组件与 NDK 的 libc++ 全部静态链接进 `libmpv.so`，只依赖 Android 系统库（`libc` / `libm` / `libdl` / `libandroid` / `libEGL` /
+       `libOpenSLES` / `libmediandk` / `libz`）。
+     - **media_kit 的要求**：产物与 `media_kit_libs_android_video` 的原生库同名同布局（`lib/<ABI>/libmpv.so`、`lib/<ABI>/libmediakitandroidhelper.so`）。
+       media_kit 启动时经 FFI 从 `libmpv.so` 查找 `mpv_lavc_set_java_vm`，把 JavaVM 交给静态链接的 libavcodec（MediaCodec、AudioTrack、
+       Android 画面输出都要用 JNI），构建仓库的 `mpv-0.42.0-lavc-set-java-vm.patch` 导出它（接口与 media_kit 官方构建的同名补丁相同）；
+       `libmediakitandroidhelper.so` 由 media-kit-android-helper（MIT，与官方构建同一提交）的单个源文件编译。
+       media_kit 官方构建的 FFmpeg 补丁 `hls_mp4_seek.patch`（seek 时把 `pls->cur_init_section` 置空，让初始化段重新取用）的等效改动已在
+       FFmpeg 8.1.3 的 `libavformat/hls.c` `hls_read_seek()` 中（“Reset the init segment so it's re-fetched and served appropriately”），不再需要；
+       现有测试素材没有带 `EXT-X-MAP` 的 fMP4 播放列表，fMP4 HLS 的跳转没有自动化测试覆盖。
+     - **构建时检查**（每个架构）：FFmpeg 许可证（`config.h`：LGPL v3+、无 GPL / nonfree）、mpv `gpl=false`、SONAME 不带版本、
+       依赖只允许上述系统库且必须动态链接 `libz.so`、以 `--no-undefined` 链接、无文本重定位、LOAD 段 16 KB 对齐（Android 15 起的 16 KB 页设备）、
+       media_kit 需要的导出符号（`libmpv.so` 只导出 `mpv_*`）。
+     - **发布**：标签形如 `libmpv-android-<mpv>-ff<ffmpeg>-r<n>`（取自 `android/VERSION`），规则同 Windows（不可变 Release、来源证明、发版前由协调者确认），
+       附 `<TAG>.zip`、`<TAG>-sources.tar` 与 `SHA256SUMS`。
+     - **接入与校验**：本仓库的 `android/libmpv.lock` 固定标签、版本与两个产物的 URL + sha256。`android/settings.gradle.kts` 在 Flutter 的插件加载器
+       `include` 了 `:media_kit_libs_android_video` 之后，把该工程的目录改为 `android/media_kit_libs_android_video/`：其 `build.gradle.kts`
+       的 Java 源码与清单仍取自 pub 包（不改 pub 缓存），原生库由 `fetchLibmpv` 任务按清单下载（只用 https，限 200 MB）、校验 sha256、
+       只取 `<TAG>/lib/<ABI>/` 下两个固定文件名作为 `jniLibs`。原包的 build.gradle（构建配置阶段就下载 2023 年的 jar）因此不再执行，
+       也不再连接 media-kit 的 Release。本地构建、CI、`device-tests.yml` 与 `release.yml` 都走同一 Gradle 工程。升级 `media_kit_libs_android_video`
+       时须确认其 Java 代码与原生库的接口没有变化。`test/tool/libmpv_lock_test.dart` 检查两个清单、源码清单与许可证声明一致。
+     - **对应源码**：`tool/release/native_sources.tsv` 收录 Android 的 `<TAG>-sources.tar`，不再收 `libmpv-android-video-build` 存档与 2023 版的各组件源码。
+     - **验证（Android 模拟器 `Medium_Phone_API_37.0`，x86_64，2026-12-01）**：`integration_test/libmpv_version_test.dart` 读出
+       `mpv-version=mpv v0.42.0`、`ffmpeg-version=8.1.3`，media_kit 与本项目设置的 mpv 选项逐项读回生效；`integration_test/` 全部 8 个文件通过。
+       **模拟器上的视频播放现在可以测了**：2023 版在模拟器上无法创建 GLES 2 上下文（见「设备与模拟器上的集成测试」的 x86_64 模拟器说明），新版本 `vo=gpu` 正常，
+       `video_playback_test.dart` 13 项都通过。
+     - **#95 在 Android 上已修复**：`libmpv_env_proxy_test.dart` 在 Android 上用 bionic 的 `setenv` 设置 `http_proxy`，新版本通过（假代理 0 个连接）；
+       用 2023 版的库运行同一测试，MP4 与 HLS 都超时（请求被发给了假代理）。
+     - **#49 在新版本上仍然存在**：在模拟器上不经 `openVideo` 的“重新打开”直接打开 HLS（`hls/master.m3u8`、`hls/index.m3u8` 各 5 次），
+       6 s 的素材全部在约 0.4 s 内“播放完成”（跳到结尾）；同样直接打开 MP4 为正常的约 6 s。`openVideo` 的处理保留。
+     - **体积**（`flutter build apk --release --split-per-abi`，与换库前的 main 比较）：arm64-v8a 41.64 → 43.47 MB（+1.82），
+       armeabi-v7a 38.76 → 39.72 MB（+0.96），x86_64 46.76 → 49.14 MB（+2.38）。arm64 的 `libmpv.so` 12.37 → 14.05 MB（libplacebo 为 mpv 0.37 起必需，
+       2023 版的 mpv 没有它），`libmediakitandroidhelper.so` 0.39 → 0.24 MB。
+     - **未验证**：真机（硬解 `mediacodec-copy`、AudioTrack 输出与 16 KB 页设备）；armeabi-v7a 只经构建检查，没有在设备上运行。
+   - **iOS（第 3 步，未做）**：另开 PR，以 `libmpv-darwin-build` 的 nix 脚本为起点（补丁需对新版 FFmpeg 重新确认），同样应用不读取环境代理的
+     FFmpeg 补丁（#95），产物同样固定版本 + sha256。在此之前 iOS 仍是 FFmpeg 6.0，风险同上。
    - better_player 的观察保持不变：其 Windows 实现是 libmpv 软件渲染，1080p60 时 raster p95 约 16.5 ms（media_kit 约 0.7 ms），
      等它改用 mpv 0.42 起提供的 D3D11 渲染接口后再评估。
 3. ~~**播放页完善**~~（已完成，见 §5.2「视频播放」）：选集与线路、上一集 / 下一集（含播完自动下一集）、播放进度记忆与书架 / 历史接入、
@@ -1407,7 +1449,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 | | (a) Dart 取回、解析、自己渲染 ✅ | (b) 经代理交给 libmpv 作为外挂字幕（`sub-add`） |
 |---|---|---|
 | 网络边界 | 一次性请求，经该源的 `SourceHttpClient`（白名单含每跳重定向、Cookie、默认 headers、限速），与图片同一路径 | 同样经源的网络层，但代理要新增“字幕文件”这一类内容并为它定义识别规则 |
-| 解析不可信内容的代码 | Dart（内存安全），本项目自己的小解析器，有大小 / 条数上限 | FFmpeg 的 srt / webvtt / ass 解复用器与解码器 + **libass**（ASS 事件解析）；`[Fonts]` 中的内嵌字体交给 **FreeType** 解析，绘图指令（`\p`）交给 libass 光栅化。Windows 为自建的 libass 0.17.5 / FreeType 2.15.0（§6.4.6 第 2 项），Android / iOS 停在 2023 年的版本 |
+| 解析不可信内容的代码 | Dart（内存安全），本项目自己的小解析器，有大小 / 条数上限 | FFmpeg 的 srt / webvtt / ass 解复用器与解码器 + **libass**（ASS 事件解析）；`[Fonts]` 中的内嵌字体交给 **FreeType** 解析，绘图指令（`\p`）交给 libass 光栅化。Windows / Android 为自建的 libass 0.17.5 / FreeType 2.15.0（§6.4.6 第 2 项），iOS 停在 2023 年的版本 |
 | 编码 | 复用 `core/encoding`，GBK 等有确定的回退规则 | 依赖 mpv 的 `sub-codepage`（uchardet 猜测），无法套用 source-spec §5 的规则 |
 | 显示 | 纯文本；ASS 的位置 / 颜色 / 特效丢失 | media_kit 默认 `libass: false`，本来就只取 `sub-text` 的纯文本由 Flutter 显示，样式同样丢失 |
 

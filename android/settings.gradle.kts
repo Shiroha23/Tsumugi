@@ -24,3 +24,11 @@ plugins {
 }
 
 include(":app")
+
+// media_kit_libs_android_video 的原生库换成本项目自建的 libmpv（docs/architecture.md §6.4.6 第 2 项）：
+// 插件工程改用 android/media_kit_libs_android_video/build.gradle.kts（Java 源码仍取自 pub 包，原生库按 android/libmpv.lock
+// 下载并校验 sha256），原包的 build.gradle 不再执行。
+findProject(":media_kit_libs_android_video")?.let { plugin ->
+    gradle.extra["mediaKitLibsAndroidVideoPackageDir"] = plugin.projectDir
+    plugin.projectDir = file("media_kit_libs_android_video")
+} ?: error("media_kit_libs_android_video is not a Flutter plugin dependency any more; update android/settings.gradle.kts")
