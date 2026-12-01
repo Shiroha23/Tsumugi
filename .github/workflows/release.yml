@@ -133,6 +133,9 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build
       - run: flutter build ios --release --no-codesign
+      # 随包的 Mpv.framework 与 ios/libmpv.lock 固定的 Release 逐字节相同，且没有旧版构建的框架。
+      - name: Check bundled libmpv
+        run: bash tool/release/check_ios_libmpv.sh build/ios/iphoneos/Runner.app
       - name: Package unsigned IPA
         run: |
           mkdir -p Payload dist

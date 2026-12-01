@@ -1,4 +1,4 @@
-// windows/libmpv.lock 与 android/libmpv.lock（自建 libmpv 的固定地址与 sha256，architecture §6.4.6 第 2 项）与
+// windows/、android/、ios/libmpv.lock（自建 libmpv 的固定地址与 sha256，architecture §6.4.6 第 2 项）与
 // 源码清单、许可证声明一致。
 import 'dart:io';
 
@@ -19,6 +19,7 @@ void main() {
   for (final (platform, dir, prefix) in [
     (TargetPlatform.windows, 'windows', 'libmpv-win'),
     (TargetPlatform.android, 'android', 'libmpv-android'),
+    (TargetPlatform.iOS, 'ios', 'libmpv-ios'),
   ]) {
     group('$dir/libmpv.lock', () {
       final lock = readLock('$dir/libmpv.lock');
@@ -87,5 +88,41 @@ void main() {
         .readAsStringSync();
     expect(build, contains('rootProject.file("libmpv.lock")'));
     expect(build, contains('sha256 mismatch'));
+  });
+
+  test('iOS 改用本仓库的替代包（podspec 按 ios/libmpv.lock 下载，不执行原包下载旧原生库的 Makefile）', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(
+      pubspec,
+      matches(
+        RegExp(
+          r'\n  media_kit_libs_ios_video:\r?\n    path: ios/media_kit_libs_ios_video\r?\n',
+        ),
+      ),
+    );
+    final lock = File('pubspec.lock').readAsStringSync();
+    expect(
+      lock,
+      matches(
+        RegExp(
+          r'\n  media_kit_libs_ios_video:\r?\n    dependency: "direct main"\r?\n'
+          r'    description:\r?\n      path: "ios/media_kit_libs_ios_video"',
+        ),
+      ),
+    );
+    const dir = 'ios/media_kit_libs_ios_video/ios';
+    final podspec = File(
+      '$dir/media_kit_libs_ios_video.podspec',
+    ).readAsStringSync();
+    expect(podspec, contains("File.expand_path(__dir__), 'fetch_libmpv.sh'"));
+    expect(
+      podspec,
+      contains("s.vendored_frameworks = 'Frameworks/Mpv.xcframework'"),
+    );
+    expect(podspec, isNot(contains('system("make")')));
+    final fetch = File('$dir/fetch_libmpv.sh').readAsStringSync();
+    expect(fetch, contains(r'LOCK=$(cd "$HERE/../.." && pwd)/libmpv.lock'));
+    expect(fetch, contains('sha256 mismatch'));
+    expect(fetch, contains("--proto '=https' --proto-redir '=https'"));
   });
 }

@@ -65,13 +65,17 @@ void main() {
       }
     });
 
-    test('源码清单中 uchardet 只对应版本已知的 iOS', () {
+    test('源码清单不再收 media_kit 旧版 iOS 原生库的构建仓库与组件', () {
       final rows = File('tool/release/native_sources.tsv')
           .readAsLinesSync()
           .where((l) => l.isNotEmpty && !l.startsWith('#'))
-          .map((l) => l.split('\t'));
-      final uchardet = rows.singleWhere((r) => r[1] == 'uchardet');
-      expect(uchardet[0], 'ios');
+          .map((l) => l.split('\t'))
+          .toList();
+      expect(rows.where((r) => r[4].contains('libmpv-darwin-build')), isEmpty);
+      expect(
+        rows.where((r) => ['uchardet', 'libxml2', 'Mbed TLS'].contains(r[1])),
+        isEmpty,
+      );
     });
 
     test('源码清单不收没有许可证的 Windows 构建仓库', () {
@@ -119,6 +123,13 @@ void main() {
       expect(windows, containsAll(['ANGLE', 'libplacebo']));
       expect(windows, isNot(contains('uchardet')));
       expect(windows, isNot(contains('media-kit-android-helper')));
+      final ios = await nativeLicenseEntries(
+        bundle,
+        TargetPlatform.iOS,
+      ).expand((e) => e.packages).toList();
+      expect(ios, containsAll(['libplacebo', 'libass', 'dav1d']));
+      expect(ios, isNot(contains('ANGLE')));
+      expect(ios, isNot(contains('media-kit-android-helper')));
     });
   });
 
