@@ -1710,12 +1710,12 @@ abstract interface class VideoEngine {
 better_player 拿不到选中状态。
 
 **iOS 经 127.0.0.1 播放的 ATS 配置**：`ios/Runner/Info.plist` 已有 `NSAllowsArbitraryLoads = true`（源站点常为明文 http，§5.4），
-AVPlayer 经 `http://127.0.0.1` 的请求因此不受 ATS 拦截，**不需要改**。注意两点：
+AVPlayer 经 `http://127.0.0.1` 的请求因此不受 ATS 拦截，**不需要改**。
 
-- **不要**为媒体单独加 `NSAllowsArbitraryLoadsForMedia`：iOS 10 起只要出现 `NSAllowsArbitraryLoadsForMedia` / `…InWebContent`，`NSAllowsArbitraryLoads` 就被忽略，
-  反而会让源的明文 http 请求失败。
-- 另加 `NSAllowsLocalNetworking = true`：将来若收紧 `NSAllowsArbitraryLoads`，回环地址上的代理仍可用。与现有配置不冲突。
-  Android 已有 `usesCleartextTraffic="true"`，Media3 的 `HttpURLConnection` 访问 `http://127.0.0.1` 不受明文限制。
+- **不要**添加 `NSAllowsArbitraryLoadsForMedia`、`NSAllowsArbitraryLoadsInWebContent` 或 `NSAllowsLocalNetworking` 中的任何一个：
+  iOS 10 起只要出现其中之一，`NSAllowsArbitraryLoads` 就被忽略（Apple 的 `NSAllowsArbitraryLoads` 文档），源的明文 http 请求与 WebView 中的
+  明文 http 登录 / 验证页（§5.3）都会失败。实现 PR 在 `test/` 中加一项检查 `Info.plist` 不含这三个键。
+- Android 已有 `usesCleartextTraffic="true"`，Media3 的 `HttpURLConnection` 访问 `http://127.0.0.1` 不受明文限制。
 
 ##### 4. 字幕
 
@@ -1772,7 +1772,7 @@ AVPlayer 经 `http://127.0.0.1` 的请求因此不受 ATS 拦截，**不需要�
    三平台仍是 media_kit。验证：现有单元 / widget / 集成测试全部不改断言即通过。
 2. **代理配合**（与后端无关）：3 中的四项（根地址格式探测与 `MediaKind`、按容器的 `Content-Type`、去掉 `SUBTITLES` 属性、
    `bytes=0-1` 的区间探测）与 4 中的 `presentationStart()`。单元测试在 `test/core/network/media/`；Windows 集成测试比较 `presentationStart()` 与 mpv 的 `demuxer-start-time`。
-3. **系统播放器后端与切换**：加入所选的包（确切版本），实现 `SystemVideoEngine`、错误分类、`wakelock_plus`、`NSAllowsLocalNetworking`；
+3. **系统播放器后端与切换**：加入所选的包（确切版本），实现 `SystemVideoEngine`、错误分类、`wakelock_plus`、`Info.plist` 的 ATS 键检查；
    移除手机端 media_kit 原生库，`MediaKit.ensureInitialized()` 只在 Windows；APK / iOS 产物的检查加入 CI。
    同一 PR 更新 `THIRD_PARTY_NOTICES.md`、`assets/licenses/`、`native_licenses.dart`、`tool/release/native_sources.tsv`（见下）与本文档（§2、§5.2、§6.4.1–§6.4.4 改为现状）。
 4. （可选，之后）画中画、容器内字幕流、后台播放选项，各自一个 PR。
