@@ -30,7 +30,7 @@
 | JS 运行时 | [`qjs`](https://pub.dev/packages/qjs)（QuickJS-ng，MIT） | M0 已验证，三平台同一引擎；封装在 `core/engine/script`，见 §6.1 |
 | 加密 | [`crypto`](https://pub.dev/packages/crypto)（BSD-3）+ [`pointycastle`](https://pub.dev/packages/pointycastle)（MIT） | 纯 Dart；`tsumugi.crypto` 的摘要 / HMAC 与 AES（CBC / ECB / GCM） |
 | 数据库 | drift（SQLite） | |
-| 音视频 | [`media_kit`](https://pub.dev/packages/media_kit)（MIT）+ 预编译 libmpv / FFmpeg（LGPL） | M4 已验证，视频与音乐共用；所有请求经本地媒体代理走源的网络层，见 §6.4。**已决定（2026-12-01）：Android / iOS 改用系统播放器（ExoPlayer / AVPlayer），Windows 保留**，接法（推荐官方 `video_player`）与设计见 §6.4.8，待实现 |
+| 音视频 | [`media_kit`](https://pub.dev/packages/media_kit)（MIT）+ 预编译 libmpv / FFmpeg（LGPL） | M4 已验证，视频与音乐共用；所有请求经本地媒体代理走源的网络层，见 §6.4。**已决定（2026-12-01）：Android / iOS 改用系统播放器（ExoPlayer / AVPlayer），Windows 保留**，接法为 better_player，设计见 §6.4.8，待实现 |
 | WebView | [`flutter_inappwebview`](https://pub.dev/packages/flutter_inappwebview) 6.2.0-beta.3（Apache-2.0） | M3 选定：登录 / 人机验证（用户手动完成），见 §5.3 |
 | 序列化 | freezed + json_serializable | |
 | 文本编码 | 自实现 WHATWG Encoding 解码器（纯 Dart，无新依赖） | #22：GBK / GB18030 / Big5 / Shift_JIS / EUC-KR / 单字节编码，见 §6.3 |
@@ -1025,7 +1025,7 @@ RFC 9535 是目前唯一的 JSONPath 标准，选它可避免各实现间过滤�
 **结论：采用 [`media_kit`](https://pub.dev/packages/media_kit) 1.2.6（libmpv），三平台只引入视频所需的
 `media_kit_libs_{windows,android,ios}_video`；播放器的所有网络请求经本地媒体代理走该源的 `SourceHttpClient`。**
 四个关键问题（许可证、平台、请求边界、体积）都有可行答案，没有走不通的项；遗留风险与后续工作见 §6.4.6。
-**2026-12-01 起的方向**：Android / iOS 改用系统播放器（ExoPlayer / AVPlayer，接法待拍板，推荐官方 `video_player`），Windows 继续用 media_kit + 自建 libmpv，设计见 §6.4.8（待实现；
+**2026-12-01 起的方向**：Android / iOS 改用系统播放器（ExoPlayer / AVPlayer，经 better_player），Windows 继续用 media_kit + 自建 libmpv，设计见 §6.4.8（待实现；
 实现完成前，本节 §6.4.1–§6.4.7 描述的仍是三平台 media_kit 的现状）。
 
 #### 6.4.1 许可证
@@ -1482,106 +1482,108 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 超时、取消、大小上限、只请求同一会话的地址）；`video_playback_test.dart` 中 libmpv 看不到字幕轨、`demuxer-start-time` 与换算一致，
 播放页上中途选中字幕轨、下一集三条依次在各自的时间出现；`video_download_offline_test.dart` 中离线回放经本地会话取字幕轨。
 
-#### 6.4.8 手机端改用系统播放器（设计，2026-12）
+#### 6.4.8 手机端改用系统播放器：better_player（设计，2026-12）
 
-> 状态：**设计，待实现**。实现按本节「迁移与测试计划」拆成几个 PR；实现前本节末尾的待拍板选项由用户确认，**第 1 项（用哪种接法）决定后面各项的细节**。
+> 状态：**设计已拍板，待实现**（用户 2026-12-01 逐项确认，见第 8 项）。实现按「迁移与测试计划」拆成 4 个 PR。
 > 本节取代 §6.4.6 第 2 项中「Android / iOS 自建 libmpv（第 2 步）」的计划。
 
-**决定（用户，2026-12-01）**：Android / iOS 的视频播放改用**系统播放器**（Android 为 ExoPlayer（AndroidX Media3），iOS 为 AVPlayer），
-**Windows 继续用 media_kit + 自建 libmpv**（§6.4.6 第 2 项）。理由：
+**决定（用户，2026-12-01）**：
 
-- 手机端不再随包带 FFmpeg / libmpv：解码器的安全更新由系统（iOS、Android 的 MediaCodec / Media3）负责，
-  #56 在手机端不必再自建、跟进原生库；#95（FFmpeg 读取进程代理环境变量）、#49（media_kit Android 视频输出初始化与 HLS 冲突）随之不再适用于手机端。
-- 不用任何 Flutter 包的 Windows 实现：better_player 的 Windows 实现是 libmpv 软件渲染，1080p60 时 raster p95 约 16.5 ms（自建 libmpv + media_kit 为 0.6 ms，§6.4.6），不可接受；
-  官方 `video_player` 没有 Windows 实现。
-- 用户最初指定 better_player；2026-12-01 补充为“三种接法一起比较再推荐”（见 1）。2026-11-18 的评估已在 Android 真机上用 better_player 1.37.0
-  经本地媒体代理播放 MP4 / HLS / HLS 字幕 / 单个 TS，四种都通过、代理边界不变——这一结果说明 ExoPlayer 经代理可行，对三种接法同样成立。
+- Android / iOS 的视频播放改用**系统播放器**（Android 为 ExoPlayer（AndroidX Media3），iOS 为 AVPlayer），接法用 **better_player**；
+  **Windows 继续用 media_kit + 自建 libmpv**（§6.4.6 第 2 项）。
+- 一次切换：同一个 PR 移除手机端 libmpv 与对应的原生源码清单。
+- 同一 HLS 流内的多码率用系统自适应；容器内文字字幕手机端不支持（#98）；iOS 不支持的容器打开前识别并提示 `E_VIDEO_CONTAINER`。
+- 后台播放、画中画、锁屏控制**本次一起做**（单独一个 PR，见 5）。
+- #56 改为只跟踪 Windows。
 
-##### 1. 三种接法的比较与推荐
+理由：手机端不再随包带 FFmpeg / libmpv，解码器的安全更新由系统负责，#56 在手机端不必再自建、跟进原生库；#95（FFmpeg 读取进程代理环境变量）、
+#49（media_kit Android 视频输出与 HLS 冲突）不再适用于手机端。不用 better_player 的 Windows 实现：它是 libmpv 软件渲染，
+1080p60 时 raster p95 约 16.5 ms（自建 libmpv + media_kit 为 0.6 ms，§6.4.6）。
 
-三种接法底层都是 ExoPlayer / AVPlayer，差别在中间那层：
+##### 1. 接法：三种方案的比较与选择
 
-1. **better_player**：社区包，附加功能多（控件、缓存、字幕解析、清晰度 / 音轨、画中画、Android 通知栏）。
-2. **Flutter 官方 `video_player`**（`video_player_android` / `video_player_avfoundation`）：Flutter 团队维护，功能精简。
-3. **自己写平台通道**（Pigeon + Kotlin / Swift），直接调用 Media3 / AVPlayer。
+三种接法底层都是 ExoPlayer / AVPlayer：(1) better_player；(2) Flutter 官方 `video_player`（`video_player_android` / `_avfoundation`）；
+(3) 自己写平台通道（Pigeon + Kotlin / Swift）。依据为各包在 pub.dev 的最新发布包源码（2026-12-01 下载阅读）与 pub.dev API；“✓”均指在源码中找到实现。
 
-本项目已有自己的控件、字幕层（#84 / #92）、离线回放与本地媒体代理，better_player 的大部分附加功能用不上。下面逐项对照**真正需要的接口**。
-依据：各包在 pub.dev 的最新发布包源码（Kotlin / Swift / Dart，2026-12-01 下载阅读）与 pub.dev API；“✓”均指在源码中找到实现。
-
-**版本**：
-
-| 接法 | 包与版本（发布日期） | 原生依赖 | 最低系统 |
+| | better_player（**选用**） | `video_player` | 自写 |
 |---|---|---|---|
-| better_player | `better_player_platform_interface` 1.8.1、`better_player_android` 1.14.0、`better_player_ios` 1.16.0（2026-11-22）；主包 1.39.0 | Media3 **1.11.1**：`exoplayer`、`-hls`、`-dash`、`-smoothstreaming`、`-rtsp`、`-ui`、`-session`，另有 `androidx.work`、`lifecycle`；经 `jni` / `jni_flutter`。iOS 经 `ffi` / `objective_c`，SwiftPM 依赖 `hyperoslo/Cache` 6.x | Android 7.0（minSdk 24）/ iOS 13 |
-| `video_player` | `video_player` 2.14.1（2026-10-02）、`video_player_android` 2.13.0（2026-11-19）、`video_player_avfoundation` 2.12.5（2026-11-25）、`video_player_platform_interface` 6.9.0 | Media3 **1.9.2**：`exoplayer`、`-hls`、`-dash`、`-rtsp`、`-smoothstreaming`；Pigeon 平台通道；iOS 只用系统框架 | Android 7.0（minSdk 24）/ iOS 15 |
-| 自写 | — | 只引入需要的 Media3 模块（`exoplayer` + `exoplayer-hls`，版本自选）；iOS 只用系统框架 | 自定 |
+| 版本 | `better_player_platform_interface` 1.8.1、`better_player_android` 1.14.0、`better_player_ios` 1.16.0（2026-11-22）；主包 1.39.0 | `video_player` 2.14.1、`video_player_android` 2.13.0（2026-11-19）、`video_player_avfoundation` 2.12.5（2026-11-25） | — |
+| 原生依赖 | Media3 **1.11.1**（`exoplayer` / `-hls` / `-dash` / `-smoothstreaming` / `-rtsp` / `-ui` / `-session`）、`androidx.work`、`lifecycle`；经 `jni`。iOS 经 `ffi` / `objective_c`，SwiftPM 依赖 `hyperoslo/Cache` 6.x | Media3 **1.9.2**（`exoplayer` / `-hls` / `-dash` / `-rtsp` / `-smoothstreaming`）；Pigeon | 只引入需要的模块 |
+| 最低系统 | Android 7.0 / iOS 13 | Android 7.0 / iOS 15 | 自定 |
+| 打开 http 地址（可带请求头）、播放 / 暂停 / 跳转 / 倍速 | ✓ | ✓ | ✓ |
+| 缓冲 / 结束 / 播放状态 / 尺寸事件 | ✓ | ✓ | ✓ |
+| 进度 | 轮询 `getPosition` | 轮询 `getPosition` | 可推送 |
+| 列出并选择 HLS 变体 | ✗（平台层只有 `setTrackParameters` 设上限） | ✓ `getVideoTracks` / `selectVideoTrack` | ✓ |
+| 音轨 | ✓ `getAudioTracks` / `setAudioTrack` | ✓ | ✓ |
+| 错误 | `VideoError` + 文字；iOS 的 `details` 含 `NSError` 域与码 | `VideoError` + 文字（iOS 也不含码） | ✓ 结构化 |
+| 容器内文字轨 | 列不出；可按名称选，cue 经 `captionUpdate` | ✗ | ✓ |
+| 画面 | Android `Texture`；iOS **只有**平台视图（`AVPlayerLayer`） | 两端默认纹理 | 自选 |
+| 画中画 | ✓（iOS `AVPictureInPictureController`；Android 整个 Activity） | ✗ | 自写 |
+| 通知栏 / 锁屏 | Android ✓（Media3 `PlayerNotificationManager` + `MediaSession`）；iOS ✗ | ✗ | 自写 |
+| 网络超时 / 系统代理 | Media3 默认（8 s，走系统代理），不可配 | 同左 | 可配 |
+| Windows 实现 | 有（软件渲染，必须避开，见 1.4） | 没有 | — |
+| 维护 | 作者个人；2024-06 到 2026-08 停更两年，2026-08 起整体重写（约 215 次提交中 206 次出自作者本人）；2026-06 以来 android 23 个、ios 25 个版本；未关闭 issue 10 个（重写期间关闭 343 个） | Flutter 团队；2026-06 以来各 8–9 个版本；`p: video_player` 未关闭 216 个，P0 0、P1 1（macOS 测试不稳定）、`c: crash` 0 | 自己 |
+| 许可证 | Apache-2.0（`hyperoslo/Cache` MIT，`jni` / `ffi` / `objective_c` BSD-3） | BSD-3 | — |
 
-**需要的接口**（必需）：
+三者都与 GPL-3.0 兼容。包体积（未实测，实现 PR 记录）：都去掉 arm64 约 12.4 MB 的 `libmpv.so`（§6.4.4），换成经 R8 收缩的 Media3 Java 代码；
+better_player 带的 Media3 模块最多（多 `-ui` / `-session` 与 `androidx.work`），iOS 多一个小的 `Cache` 库。
 
-| 需要 | better_player（平台接口层） | `video_player` | 自写 |
-|---|---|---|---|
-| 打开经代理的 `http://127.0.0.1` 地址（可带请求头） | ✓ `DataSource(network, uri, headers)`；Android `formatHint`（hls / dash / ss / other） | ✓ `DataSource(network, uri, httpHeaders)`；`formatHint` 同样只影响 Android（转成 Media3 的 MIME） | ✓ |
-| 播放 / 暂停 / 跳转 / 倍速 | ✓ `play` / `pause` / `seekTo` / `setSpeed` | ✓ `play` / `pause` / `seekTo` / `setPlaybackSpeed` | ✓ |
-| 进度 | 无位置事件，需轮询 `getPosition` | 同样轮询 `getPosition`（主包的控制器每 100 ms 一次） | 可推送 |
-| 缓冲 / 结束 / 播放状态事件 | ✓ `bufferingStart` / `End` / `Update`、`completed`、`play` / `pause`、`changedSize`、`seek` | ✓ `bufferingStart` / `End` / `Update`、`completed`、`isPlayingStateUpdate`、`initialized`（含 `size` 与 `rotationCorrection`） | ✓ |
-| 时长、画面尺寸 | ✓ `initialized` 事件 | ✓ `initialized` 事件 | ✓ |
-| HLS 清晰度（同一流内的变体） | **列不出**：平台层只有 `setTrackParameters(width, height, bitrate)`（设上限）；列表由主包在 Dart 里自己再取一遍主播放列表解析 | ✓ `getVideoTracks` / `selectVideoTrack`（Android `TrackSelectionOverride`，iOS 设 `preferredPeakBitRate`；`null` 恢复自动） | ✓ |
-| 音轨 | ✓ `getAudioTracks` / `setAudioTrack(name, index)` | ✓ `getAudioTracks` / `selectAudioTrack(id)`（Android 按轨道组，iOS 按 `AVMediaSelectionGroup`） | ✓ |
-| 错误 | `PlatformException(code: "VideoError")`；Android 消息为 `PlaybackException.message`；iOS `details` 为 `NSError.debugDescription`（**含错误域与码**） | `PlatformException(code: "VideoError")`；Android 消息为 `PlaybackException` 的 `toString()`；iOS 消息为 `localizedDescription` / `failureReason` 拼接（**不含码**） | ✓ 结构化（Media3 `errorCode`、`NSError` 域与码） |
-| 关闭播放器自己的磁盘缓存（防明文落盘） | 默认不缓存；`cacheConfiguration` 不传即可 | 没有缓存功能 | ✓ |
-| 画面 | Android `Texture`；iOS **只有**平台视图（`UiKitView` + `AVPlayerLayer`） | Android / iOS 都默认 `Texture`（iOS 经 `AVPlayerItemVideoOutput` 拷贝像素缓冲），可选平台视图 | 自选 |
+设计阶段推荐的是 `video_player`（能列出 HLS 变体、团队维护）。**用户选 better_player**：它自带画中画与 Android 通知栏，正好用于本次一起做的后台 / 画中画 / 锁屏（5）。
+选它的后果与应对见 1.1–1.5。
 
-**可选**：
+###### 1.1 拿不到 HLS 变体列表：清晰度菜单
 
-| 可选 | better_player | `video_player` | 自写 |
-|---|---|---|---|
-| 列出 / 选择容器内文字字幕轨 | 列不出；可按名称选（`setTextTrack`），cue 文字经 `captionUpdate` 事件送出 | 不支持（只有 Dart 侧的外挂字幕文件） | ✓ |
-| 画中画 | ✓ `enablePictureInPicture` 等（iOS `AVPictureInPictureController`；Android 为整个 Activity） | ✗ | 需自己写 |
-| 锁屏 / 通知栏控制 | Android ✓（Media3 `PlayerNotificationManager` + `MediaSession`）；iOS ✗（没有 `MPNowPlayingInfoCenter` / 远程控制） | ✗ | 需自己写 |
-| 后台播放 | 平台层不管生命周期（进程存活时继续）；iOS 打开时把音频会话设为 `playback` | 只有 `VideoPlayerOptions.allowBackgroundPlayback`（让主包控制器不在进入后台时暂停）与 `setMixWithOthers`；没有后台服务 | 需自己写（Android 12+ 可靠后台需媒体前台服务，前两种都没有） |
-| 网络超时、绕过系统代理 | Media3 `DefaultHttpDataSource` 默认值（连接 / 读取各 8 s，走系统代理），不可配 | 同左，不可配 | ✓ 可设超时与 `Proxy.NO_PROXY` |
+- 第一层不变：标题栏的清晰度菜单仍列 `content.streams`（每个流一个代理会话），与播放器无关。
+- 第二层（同一 HLS 流内的多码率）：**默认“自动”**（系统 ABR，已拍板）。列表**由代理提供**：代理改写主播放列表时本来就解析每个 `EXT-X-STREAM-INF`，
+  会话记下变体的 `BANDWIDTH`、`RESOLUTION`（与字幕轨一样，`MediaProxySession.variants`，名称类文字不入列表）。有多于一个变体时，清晰度菜单在当前流下多一组
+  “自动 / 最高 1080p / 最高 720p …”（按分辨率去重；没有 `RESOLUTION` 时按带宽显示为“≤ 2.5 Mbps”）。选中某档调用
+  `setTrackParameters(width, height, bitrate)`：Android 为 `DefaultTrackSelector` 的 `setMaxVideoSize` / `setMaxVideoBitrate`，iOS 为
+  `preferredMaximumResolution` / `preferredPeakBitRate`；“自动”传 0 / 0 / 0 清除限制。
+- 这是**上限**而不是锁定：播放器仍可能在网络差时选更低的档位。菜单文案写“最高 720p”而不是“720p”，避免误解。
+- 选择不持久化（与 `content.streams` 的清晰度一致，§4.5.1）；换集时回到“自动”。mpv 后端不显示这一组（固定最高，`hls-bitrate=max`，行为不变）。
 
-**维护状况**（2026-12-01 查询）：
+###### 1.2 iOS 只能用平台视图：性能与叠加层
 
-| | better_player | `video_player` |
+- 画面是 `UiKitView`（`AVPlayerLayer`），我们的字幕层、触控控件、加载遮罩都是叠在其上的 Flutter 组件。Flutter 在 iOS 上为平台视图之上的每块
+  Flutter 内容建额外的叠加层并逐帧合成，字幕与控件变化时多一些 GPU 合成开销；画面本身由 Core Animation 直接显示，不经 Flutter 的光栅线程，
+  因此**视频帧不受 Flutter 掉帧影响**，反而比拷贝像素缓冲的纹理方案省一次拷贝。
+- 应对：叠加层尽量少——字幕层与控件放在同一个 `Stack` 里，控件隐藏时不留透明的全屏组件；加载遮罩在播放开始后移除而不是设为透明。
+  `UiKitView` 设 `gestureRecognizers` 为空，手势全部由上层的 Flutter 控件处理。
+- 页面内全屏用 `GlobalKey` 保留播放器子树（§5.2），实现 PR 确认平台视图在重新挂载时不被重建（不重建 `AVPlayer`）。
+- 验证：iOS 模拟器上的集成测试检查字幕与控件确实显示在画面之上（读 widget 树，平台视图的画面截不到图）；帧时间只能在模拟器上粗看，真机性能列为未验证（#31）。
+- 画中画因此可以直接用 `AVPlayerLayer`，这是选 better_player 的好处之一（5）。
+
+###### 1.3 错误只有文字：映射到错误码
+
+两步，见 3「用户提示」：**打开前**由代理识别容器、按平台能力表拦下不支持的（不依赖播放器的错误文字）；**播放器报错后**先看代理会话的网络错误，
+再按下表分类（纯 Dart 的 `classifySystemPlayerError`，单元测试用实测得到的消息作为数据；分不出的归入 `E_VIDEO_PLAYBACK`）：
+
+| 平台 | better_player 给的内容 | 分类规则 |
 |---|---|---|
-| 维护者 | 作者个人。2024-06 到 2026-08 **停更两年**；2026-08 起整体重写，约 215 次提交中 206 次出自作者本人 | Flutter 团队（`flutter/packages` 仓库），有代码审查与 CI |
-| 最近发布 | 2026-11-22；2026-06 以来 android 23 个版本、ios 25 个版本（1.37 → 1.39 只用了 10 天） | android 2026-11-19、avfoundation 2026-11-25；2026-06 以来各 8–9 个版本；2026-09 以来两个实现包各约 10 次提交（近期在把原生代码改写为 Kotlin / Swift） |
-| 未关闭 issue | 10 个（重写期间关闭了 343 个，2026-08 以来）；其中 1 个提到崩溃 | `flutter/flutter` 中 `p: video_player` 216 个；P0 为 0，P1 为 1（且是 macOS 测试不稳定，不是功能问题），P2 120 个；带 `c: crash` 的 0 个 |
-| API 稳定性 | 平台接口与主包仍在变 | 平台接口按语义化版本演进（6.x），新增功能（音轨 / 视频轨）以可选方法加入 |
+| Android | `PlatformException(code: "VideoError", message: "Video player had error <PlaybackException.message>")` | 含 `format_supported=NO` / `NO_UNSUPPORTED_TYPE` / `Decoder init failed` / `MediaCodec` → `E_VIDEO_CODEC`；为 `Source error`（解析与 IO 错误的共同消息）且代理会话没有网络错误 → HLS 时 `E_VIDEO_PLAYLIST`，单文件时 `E_VIDEO_CONTAINER` |
+| iOS | `message` = `Failed to load video: <localizedDescription>`，`details` = `NSError.debugDescription`（含 `Domain=… Code=…`） | 从 `details` 解析域与码：`AVFoundationErrorDomain` -11828（格式无法识别）→ `E_VIDEO_CONTAINER`；-11833（找不到解码器）/ -11821（解码失败）→ `E_VIDEO_CODEC`；`CoreMediaErrorDomain` 的播放列表解析类错误（如 -12642）→ `E_VIDEO_PLAYLIST`；`Failed to load video: playback stalled` → 先看代理网络错误，否则 `E_VIDEO_PLAYBACK` |
 
-**许可证**：三种接法都与 GPL-3.0 兼容——better_player 为 Apache-2.0，`video_player` 为 BSD-3-Clause，Media3 为 Apache-2.0，`jni` / `ffi` / `objective_c` 为 BSD-3，
-`hyperoslo/Cache` 为 MIT；better_player iOS 包里的 `GCDWebServer` / `HLSCachingReverseProxyServer` / `PINCache` 目录只是作者写的空壳（同为 Apache-2.0）。
-Apache-2.0 要求随附全文与 `NOTICE`：`assets/licenses/apache-2.0.txt` 已有，实现 PR 把 Media3 的 `NOTICE` 加进 `THIRD_PARTY_NOTICES.md` 与「关于」页。
-手机端不再有 LGPL 原生库，§6.4.1 第 3 条（用户可替换 LGPL 库）只剩 Windows。
+码值与消息以实现时在模拟器上实测为准；平台消息是英文，不直接显示给用户，只在“播放出错：…”的详情里出现。
 
-**包体积**（未实测，按依赖估计；实现 PR 记录实测）：三种接法都去掉 arm64 约 12.4 MB 的 `libmpv.so`（§6.4.4）。Android 新增的是 Media3 的 Java 代码，经 R8 收缩：
-自写只带 `exoplayer` + `-hls`，最小；`video_player` 多带 `-dash` / `-rtsp` / `-smoothstreaming`；better_player 再多 `-ui` / `-session` 与 `androidx.work`。
-iOS 三者都只用系统框架，better_player 多一个小的 `Cache` 库。
+###### 1.4 主包带 Windows 实现：怎样保证 Windows 不引入其原生部分
 
-**平台差异**：iOS 上 better_player 只能用平台视图，Flutter 的字幕层与控件叠在其上要走混合合成；`video_player` 默认纹理，与 Android、Windows 的叠加方式一致。
-错误信息上 better_player 的 iOS 更好（带 `NSError` 码），`video_player` 的 iOS 只有文字。两者在 Android 上都没有结构化错误码。
+联邦插件按“依赖图里出现的实现包”注册。具体做法：
 
-**推荐：(2) 官方 `video_player`**，并保留随时把原生部分换成自写（3）的余地：
+1. `pubspec.yaml` **只依赖三个包，且固定确切版本**：`better_player_platform_interface: 1.8.1`、`better_player_android: 1.14.0`、`better_player_ios: 1.16.0`；
+   **不依赖主包 `better_player`**（主包的 `flutter.plugin.platforms` 把 `better_player_windows` / `_macos` / `_linux` / `_web` 设为默认实现，依赖主包就会把
+   Windows 的 C++ 插件编进 Windows 构建）。两个实现包的 `pubspec` 只声明了 `android` / `ios` 平台，Windows 上不注册任何 better_player 插件。
+   Dart 侧的 `dartPluginClass`（`BetterPlayerAndroid` / `BetterPlayerIOS`）只在对应平台注册，Windows 上 `BetterPlayerPlatform.instance` 是占位实现。
+2. 主包的 Dart 部分也不用：自写约 200 行的 `BetterPlayerVideoEngine`，直接调用平台接口（主包的 `BetterPlayerController` 还会用 `package:http` 自己再取 HLS 与字幕）。
+3. 只在 Android / iOS 创建它：`createVideoEngine()` 按 `defaultTargetPlatform` 选择，Windows 永远是 `MpvVideoEngine`。
+4. CI 检查（`test/tool/` 中的单元测试 + 构建后检查）：`windows/flutter/generated_plugins.cmake` 中没有 `better_player`；Windows `Release/` 目录中没有
+   `better_player` 的 DLL；`pubspec.lock` 中没有 `better_player_windows`。以后有人误加主包时立即失败。
+5. 传递依赖 `jni`（1.x，BSD-3）是 Windows 上也注册的 FFI 插件，但它**已是现有的传递依赖**（经 `path_provider_android`，`pubspec.lock` 中为 1.1.2），
+   Windows 构建本来就带它，不新增原生库。`objective_c` / `ffi` 在 Windows 上没有原生部分。
 
-- 必需的接口它全都有，而且**比 better_player 多一项**：能列出并选择 HLS 变体（`getVideoTracks`）。better_player 平台层做不到，要靠主包在 Dart 里再取一遍播放列表。
-- 维护是三者中最稳的：团队维护、有 CI 与审查、没有 P0 / 崩溃类的未关闭 issue。better_player 停更过两年，重写才 4 个月，发布节奏快到每次升级都要重测。
-- 我们用不上 better_player 的附加功能。它的可选功能也不完整：通知栏只有 Android，iOS 没有锁屏控制，Android 可靠的后台播放还需要前台服务。
-  所以 M5 不管用哪种接法都要自己写媒体会话，这些功能不能成为选 better_player 的理由。
-- 两者共同的缺口（错误没有结构化码、不能列出文字轨、8 s 网络超时、走系统代理）用“打开前由代理识别容器”（见 3）解决或列为已知限制。
-  若实测证明这些缺口不可接受，再把 `video_player_android` / `_avfoundation`（BSD-3，Kotlin 与 Swift 各约 3500 行，含 Pigeon 生成代码）复制进仓库作为本地插件改写（即 3），
-  不必从零写。**不推荐一开始就走 3**：要长期维护两份原生代码，跟进 Media3 / iOS 更新，而 iOS 原生代码只能在模拟器上测（#31）。
+###### 1.5 维护风险的应对
 
-**依赖方式（推荐方案下）**：直接依赖主包 `video_player`。它的 `flutter.plugin.platforms` 只有 Android / iOS / macOS / Web，**没有 Windows**，
-因此 Windows 构建不含它的任何原生代码；代码保证 Windows 上不创建 `VideoPlayerController`（见 2）。
-用主包的 `VideoPlayerController`（100 ms 位置轮询、错误与状态都整理好了），关闭它自带的生命周期暂停（`VideoPlayerOptions(allowBackgroundPlayback: true)`；
-页面已自行处理进入后台时暂停，§5.2），不用 `closedCaptionFile`（字幕由我们的字幕层负责）。
-若选 better_player：只依赖 `better_player_platform_interface` / `_android` / `_ios`，**不依赖主包**（主包把 Windows 实现拉进 Windows 构建，
-其控制器还会用 `package:http` 自己再取 HLS 与字幕），自写约 200 行的薄控制器。
-
-两种情况下都：锁定确切版本（不用 `^`），每次升级重跑两个后端的集成测试；移除 `media_kit_libs_android_video` / `_ios_video`；
-`media_kit` 与 `media_kit_video`（Dart + 少量 MIT 插件代码）留给 Windows，`MediaKit.ensureInitialized()` 改为只在 Windows 调用（手机上找不到 libmpv）。
-CI 增加检查：APK 中不得有 `libmpv.so`，iOS 产物中不得有 `Mpv.framework` / `Avcodec.framework`。
+锁定确切版本，每次升级重跑两个后端的集成测试；`upstream-watch.yml` 提醒新版本（不自动升级）。只经 `VideoEngine` 使用，换实现只影响 `BetterPlayerVideoEngine`。
+上游停更或出现阻断问题时 fork 到本项目账号维护（允许 fork 上游仓库，2026-11-17），或换到 `video_player`（必需接口它都有，画中画与通知栏需另写）。
 
 ##### 2. 后端无关的播放接口
 
@@ -1592,23 +1594,26 @@ CI 增加检查：APK 中不得有 `libmpv.so`，iOS 产物中不得有 `Mpv.fra
 ```dart
 /// 一个播放实例（一个播放页一个，换集 / 换清晰度时复用）。
 abstract interface class VideoEngine {
-  ValueListenable<VideoEngineState> get state; // position / duration / buffered / playing / buffering / completed / rate / size
+  ValueListenable<VideoEngineState> get state; // position / duration / buffered / playing / buffering / completed / rate / size / pip
   Stream<VideoEngineError> get errors;
   Stream<String?> get embeddedText;            // 容器内字幕流的当前文字（只 mpv 后端有）
-  VideoEngineCapabilities get capabilities;   // 支持的容器 / 能否列出容器内字幕流 / 有无窗口全屏等，见 3
+  VideoEngineCapabilities get capabilities;   // 支持的容器、码率上限、画中画、能否列出容器内字幕流、有无窗口全屏等
 
   /// 打开并从 [start] 开始播放；返回时已真正开始播放（现在 openVideo + waitForPlaybackStart 的语义）。
-  Future<void> open(Uri proxyUrl, {Duration start, required MediaKind kind, bool Function()? stillCurrent});
+  Future<void> open(Uri proxyUrl, {Duration start, required MediaKind kind, NowPlaying? nowPlaying, bool Function()? stillCurrent});
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position);
   Future<void> setRate(double rate);
+  Future<void> setMaxQuality(QualityCap? cap); // null = 自动（1.1）；mpv 后端不支持
 
   Future<List<EmbeddedSubtitle>> embeddedSubtitleTracks(); // 不支持时为空列表
   Future<void> selectEmbeddedSubtitle(EmbeddedSubtitle? track); // null = 不选（mpv sid=no）
 
   /// 播放位置 0 对应的媒体时间戳（HLS 字幕轨对齐用，§6.4.7）。
   Future<Duration> presentationStart();
+
+  Future<void> enterPictureInPicture(); // 见 5；不支持时抛出
 
   Widget buildView({required Widget overlay, required bool desktopControls}); // 画面 + 字幕层 + 控件
   Future<void> dispose();
@@ -1617,41 +1622,37 @@ abstract interface class VideoEngine {
 
 - `MpvVideoEngine`（Windows）：把现在的 `createVideoPlayer` / `hardenVideoPlayer` / `openVideo` / `presentationStartOf` 与 `Video` 组件原样搬进去，行为不变。
   #49 的“暂停打开 → 等待输出 → 重新打开”只在这一实现中（Windows 上输出总是就绪，实际走直接打开）。
-- `SystemVideoEngine`（Android / iOS）：推荐方案下包装 `VideoPlayerController`；选 better_player 时调用 `BetterPlayerPlatform.instance`。
-- 选择：`createVideoEngine()` 按 `defaultTargetPlatform`（Windows → mpv，Android / iOS → 系统播放器），测试可覆盖（Riverpod provider）。
-- `VideoPlayback`（控件用）改由 `VideoEngine` 实现，widget 测试的假实现不变。
+- `BetterPlayerVideoEngine`（Android / iOS）：调用 `BetterPlayerPlatform.instance`（`create` → `setDataSource` → `videoEventsFor` …）。
+- `createVideoEngine()` 按平台选择（1.4），测试可覆盖（Riverpod provider）；`VideoPlayback`（控件用）改由 `VideoEngine` 实现，widget 测试的假实现不变。
 
-**现在用到的 mpv 属性与 media_kit API，逐项对应**（“系统播放器”列按推荐的 `video_player`；better_player 不同之处在括号中注明）：
+**现在用到的 mpv 属性与 media_kit API，逐项对应**：
 
-| 现在（media_kit / mpv） | 用途 | 系统播放器 | 缺口与处理 |
+| 现在（media_kit / mpv） | 用途 | better_player | 缺口与处理 |
 |---|---|---|---|
-| `Player(protocolWhitelist: [http, tcp])` | 播放器只能走 http | 无协议白名单：Media3 对 http(s) 用 `DefaultHttpDataSource`，其他协议用 `DefaultDataSource`（file / content / asset），AVPlayer 同样能读 `file:` | **边界改由代理独自承担**：交给播放器的只有 `http://127.0.0.1/<令牌>/…`，播放列表中的每个地址都被改写成代理地址，非 http(s) 地址得到总是 403 的代理地址（§6.4.3，不变）。新增单元测试：代理**从不返回 3xx**（两种包都设了 `allowCrossProtocolRedirects(true)`） |
-| `logLevel: warn`、`stream.log` | 诊断 | 无（better_player 有 `setupLogCallback`，只含插件日志） | 只影响诊断 |
-| `VideoController(hwdec)`、`TSUMUGI_HWDEC`、`describeVideoDecoder` | 硬解诊断 | 系统决定，不暴露 | 这两个诊断开关只在 Windows 生效 |
+| `Player(protocolWhitelist: [http, tcp])` | 播放器只能走 http | 无协议白名单：Android 对 http(s) 用 `DefaultHttpDataSource`，其他用 `DefaultDataSource`（file / content / asset）；AVPlayer 同样能读 `file:` | **边界由代理独自承担**：交给播放器的只有 `http://127.0.0.1/<令牌>/…`，播放列表中的地址都改写成代理地址，非 http(s) 地址得到总是 403 的代理地址（§6.4.3，不变）。新增单元测试：代理**从不返回 3xx**（插件设了 `allowCrossProtocolRedirects(true)`） |
+| `logLevel: warn`、`stream.log` | 诊断 | `setupLogCallback`（插件日志，不含解码器细节） | 只影响诊断 |
+| `VideoController(hwdec)`、`TSUMUGI_HWDEC`、`describeVideoDecoder` | 硬解诊断 | 系统决定，不暴露 | 两个诊断开关只在 Windows 生效 |
 | `sub-auto` / `audio-file-auto` / `cover-art-auto` / `ytdl` = no | 深度防御 | 系统播放器不会自动加载旁路文件，也没有 ytdl | 无 |
-| `cache-on-disk=no`，`bufferSize` 32 MB | 不把明文落盘 | `video_player` 没有磁盘缓存；缓冲用 Media3 默认值（better_player：不传 `cacheConfiguration`，否则 Android `CacheDataSourceFactory` / iOS `CachingPlayerItem` 会把解密后的内容写盘；`BufferingConfiguration` 设为 Media3 默认 50 s，而不是它默认的 `maxBufferMs` 6553600） | 无 |
-| `Media(url, start:)` + `open(play: false)` + 重新打开（#49） | 从起始位置打开 | `initialize()`（等到 `initialized`）→ `seekTo(start)` → `play()` | 不需要重新打开。`waitForPlaybackStart` 的判定照用 |
-| `stream.position` | 进度、字幕、进度记忆 | 控制器每 100 ms 轮询 `getPosition`（better_player：自己轮询，200 ms） | 与 mpv 的位置事件频率相当 |
+| `cache-on-disk=no`，`bufferSize` 32 MB | 不把明文落盘 | **不传** `cacheConfiguration`（否则 Android `CacheDataSourceFactory` / iOS `CachingPlayerItem` 把解密后的内容写盘）；`BufferingConfiguration`（只 Android）用 Media3 默认 50 s / 50 s / 2.5 s / 5 s，而不是插件默认的 `maxBufferMs` 6553600 | 单元测试检查数据源不带缓存配置 |
+| `Media(url, start:)` + `open(play: false)` + 重新打开（#49） | 从起始位置打开 | `setDataSource(network, uri, formatHint)` → 等 `initialized` → `seekTo(start)` → `play()` | 不需要重新打开；`waitForPlaybackStart` 的判定照用 |
+| `stream.position` | 进度、字幕、进度记忆 | 没有位置事件：播放中每 200 ms `getPosition()`（`jni` / `ffi` 同步调用），`seek` 事件后立即刷新 | 与 mpv 的位置事件频率相当 |
 | `stream.duration` | 时长 | `initialized` 事件；直播没有时长时记为 0 | 与 mpv 一致 |
-| `stream.playing` / `buffering` / `completed` / `rate` | 状态 | `isPlayingStateUpdate`、`bufferingStart` / `End`、`completed`；倍速本地记录 | 无 |
-| `stream.error` | 出错 | `VideoPlayerValue.errorDescription`（`PlatformException` 的消息，见 1 的错误一行） | 没有结构化的码，见 3「用户提示」 |
-| `state.width` / `height` | 全屏方向 | `initialized` 的 `size` 与 `rotationCorrection` | 无 |
-| `stream.tracks.subtitle` + `setSubtitleTrack`、`stream.subtitle`（`sub-text`） | 容器内字幕流 | 不支持（better_player：不能列出，可按名称选，cue 经 `captionUpdate`） | **缺口**：手机端不列出容器内字幕流（外挂字幕与 HLS 字幕轨不经播放器，不受影响）。见 4 |
-| `demuxer-start-time` | HLS 字幕轨时间对齐 | 不暴露 | 由代理提供，见 4 |
-| 音轨（当前未用） | — | `getAudioTracks` / `selectAudioTrack` | 不在本次范围 |
-| 同一 HLS 流内的变体（mpv `hls-bitrate=max`） | 码率 | 默认自适应；`getVideoTracks` / `selectVideoTrack` 可固定 | 见待拍板第 3 项 |
-| `Video(wakelock:)` | 屏幕常亮 | `setPreventsDisplaySleepDuringVideoPlayback` 只在 iOS / macOS 有效 | 直接用 `wakelock_plus`（已是传递依赖，BSD-3），按 `playing` 开关、销毁时释放，两个平台一致 |
-| `Video(pauseUponEnteringBackgroundMode:)` | 进入后台暂停 | 关掉控制器自带的生命周期处理 | 移动端本来就由页面的 `_background` 处理，不变 |
+| `stream.playing` / `buffering` / `completed` / `rate` | 状态 | `play` / `pause`、`bufferingStart` / `End`、`completed` 事件；倍速本地记录 | 无 |
+| `stream.error` | 出错 | 事件流的 `PlatformException` | 见 1.3 |
+| `state.width` / `height` | 全屏方向 | `initialized` / `changedSize` 的 `size`（Android 已按旋转换算） | 无 |
+| `stream.tracks.subtitle` + `setSubtitleTrack`、`sub-text` | 容器内字幕流 | 列不出文字轨 | **不支持**（#98）：打开后 `setTextTrack('', -1)` 关闭全部文字轨；外挂字幕与 HLS 字幕轨不经播放器，不受影响 |
+| `demuxer-start-time` | HLS 字幕轨对齐 | 不暴露 | 由代理提供，见 4 |
+| 同一 HLS 流内的变体（mpv `hls-bitrate=max`） | 码率 | 系统 ABR；`setTrackParameters` 设上限 | 见 1.1 |
+| `Video(wakelock:)` | 屏幕常亮 | 无（主包才用 `wakelock_plus`） | 直接用 `wakelock_plus`（已是传递依赖，BSD-3），按 `playing` 开关；后台与画中画时释放 |
+| `Video(pauseUponEnteringBackgroundMode:)` | 进入后台暂停 | 平台层不管生命周期 | 由页面按后台播放设置处理，见 5 |
 | `MaterialDesktopVideoControls`、窗口全屏路由 | 桌面控件 | — | 只在 `MpvVideoEngine.buildView` 中 |
-| `Video` 组件 | 画面 | `VideoPlayer(controller)`（纹理）（better_player：Android `Texture`，iOS 平台视图） | 选 better_player 时实现 PR 要测 iOS 1080p 下的界面帧时间 |
-| `player.dispose()` | 释放 | `controller.dispose()` | 无 |
-
-清晰度：本项目的“清晰度”是 `content.streams` 的不同流（每个流一个代理会话），与播放器无关，不变。
+| `Video` 组件 | 画面 | Android `Texture(textureId)`；iOS `UiKitView` | 见 1.2 |
+| `player.dispose()` | 释放 | `dispose(textureId)` | 无 |
 
 ##### 3. 格式与能力差异
 
 本项目只交给播放器两类东西（§6.4.3）：改写过的 HLS 播放列表，和文件头可识别的单文件 / 分片。下表的 libmpv 列为 Windows 自建构建
-（只开了播放需要的解复用器 / 解码器，见 Tsumugi-libmpv 的配置），ExoPlayer 列为不带 FFmpeg 扩展的 Media3（两种包都没带），AVPlayer 列为 iOS 15+。
+（只开了播放需要的解复用器 / 解码器，见 Tsumugi-libmpv 的配置），ExoPlayer 列为不带 FFmpeg 扩展的 Media3，AVPlayer 列为 iOS 15+。
 **“?” 表示文档未保证、需要用测试素材实测**；实现 PR 用 mock 素材逐项确认后把本表改为实测结果。
 
 | 项 | libmpv（Windows） | ExoPlayer（Android） | AVPlayer（iOS） |
@@ -1674,7 +1675,7 @@ abstract interface class VideoEngine {
 | AAC / MP3 / Opus / Vorbis / FLAC 音频 | ✓ | ✓（FLAC、Opus 由系统解码器） | AAC / MP3 ✓，其余 ? |
 | AC-3 / E-AC-3 / DTS / TrueHD 音频 | ✓ | 取决于设备；不支持时**静音播放**（Media3 跳过不支持的音轨） | AC-3 / E-AC-3 ✓，DTS / TrueHD ✗ |
 
-**代理需要配合的改动**（实现 PR 中做，§6.4.3 同步更新；与选哪种接法无关）：
+**代理需要配合的改动**（实现 PR 中做，§6.4.3 同步更新）：
 
 1. **根地址的格式提示**：现在根地址不经 HLS 时按上游扩展名命名（`media.mp4`，其余 `media.bin`），由 FFmpeg 按内容识别。
    ExoPlayer 按地址扩展名或 `formatHint` 决定用 HLS 还是单文件的媒体源，AVPlayer 按 `Content-Type` / 扩展名决定能否打开。因此打开前
@@ -1682,22 +1683,12 @@ abstract interface class VideoEngine {
    `VideoEngine.open` 据此给出 `formatHint: hls`（Android）或带对应扩展名的代理地址（`index.m3u8` / `media.mp4` / `media.ts` …）。
 2. **媒体的 `Content-Type`**：现在一律 `application/octet-stream`。AVPlayer 打开单文件时依赖 MIME，改为按识别出的容器返回（MP4 → `video/mp4`、
    MPEG-TS → `video/mp2t`、MP3 → `audio/mpeg`、ADTS → `audio/aac`，其余仍为 `application/octet-stream`）；类型仍由代理决定，不透传上游的。
-   FFmpeg 只看内容，不受影响。
 3. **`EXT-X-STREAM-INF` 的 `SUBTITLES="…"`**：#84 起主播放列表中的字幕组整行不输出，但 `SUBTITLES` 属性保留（FFmpeg 忽略找不到的组）。
-   RFC 8216 要求该属性必须对应一个存在的组，AVPlayer 可能因此拒绝整个播放列表——改为同时去掉该属性（对 FFmpeg 无影响）。本地来源会话生成的播放列表同样经过这一步。
-4. **AVPlayer 的区间探测**：AVPlayer 打开单文件时先发 `Range: bytes=0-1`。代理对“从开头开始的根地址请求”要先识别格式，需要确认
-   2 字节的区间请求也能先取 1 KB 识别、再按区间返回 206，而不是返回整段或 416（加单元测试）。
+   RFC 8216 要求该属性对应一个存在的组，AVPlayer 可能因此拒绝整个播放列表——改为同时去掉该属性。本地来源会话生成的播放列表同样经过这一步。
+4. **AVPlayer 的区间探测**：AVPlayer 打开单文件时先发 `Range: bytes=0-1`。确认 2 字节的区间请求也能先取 1 KB 识别、再按区间返回 206（加单元测试）。
+5. **变体列表**：会话记下主播放列表中各变体的 `BANDWIDTH` / `RESOLUTION`（1.1）。
 
-**用户提示（错误码与文案）**：两种包的错误都没有结构化的码（见 1），因此分两步：
-
-1. **打开前**：代理识别出容器后，`VideoEngine.capabilities` 判断当前后端能否播放；不能播放时不交给播放器，直接显示错误（不必等播放器超时）。
-   这一步覆盖了容器不支持的大部分情况，不依赖播放器的错误文字。
-2. **播放器报错后**：先看 `MediaProxySession.lastFailure`（网络 / 白名单 / 人机验证，照旧显示 `SourceErrorView`）；没有网络错误时按消息文字分类：
-   Android 含 `format_supported=NO` / `NO_UNSUPPORTED_TYPE`（Media3 渲染器错误）→ 编码不支持，含 `UnrecognizedInputFormatException` → 容器不支持；
-   iOS 按 AVFoundation 的本地化描述（`video_player` 只给文字；better_player 的 `details` 另带 `AVFoundationErrorDomain` 码：-11828 格式无法识别、-11833 找不到解码器、-11821 解码失败）。
-   分类函数是纯 Dart、有单元测试（用各平台实测得到的消息作为测试数据）；分不出的归入 `E_VIDEO_PLAYBACK`。
-
-错误码是客户端的播放错误，不是源规范的 `E_*`（不进 source-spec §6）：
+**用户提示（错误码与文案）**：打开前识别容器，不支持时直接提示；播放器报错后按 1.3 分类。错误码是客户端的播放错误，不是源规范的 `E_*`（不进 source-spec §6）：
 
 | 码 | 条件 | 文案（`{容器}` / `{平台}` 代入） |
 |---|---|---|
@@ -1706,8 +1697,7 @@ abstract interface class VideoEngine {
 | `E_VIDEO_PLAYLIST` | HLS 播放列表被播放器拒绝（AVPlayer 比 FFmpeg 更严格） | 「系统播放器无法解析这个视频的播放列表。可以换一个清晰度或线路。」 |
 | `E_VIDEO_PLAYBACK` | 其他播放器错误 | 「播放出错：{播放器消息}」（即现在的行为） |
 
-音频解码不了时 ExoPlayer 只播画面、不报错；推荐方案下可以在开始播放后用 `getAudioTracks()` 检查（有音轨但没有被选中的，提示“这台设备无法解码音频”），
-better_player 拿不到选中状态。
+音频解码不了时 ExoPlayer 只播画面、不报错，better_player 拿不到轨道选中状态，列为已知限制。
 
 **iOS 经 127.0.0.1 播放的 ATS 配置**：`ios/Runner/Info.plist` 已有 `NSAllowsArbitraryLoads = true`（源站点常为明文 http，§5.4），
 AVPlayer 经 `http://127.0.0.1` 的请求因此不受 ATS 拦截，**不需要改**。
@@ -1720,118 +1710,176 @@ AVPlayer 经 `http://127.0.0.1` 的请求因此不受 ATS 拦截，**不需要�
 ##### 4. 字幕
 
 - **外挂字幕**（`content.subtitles`）与 **HLS 字幕轨**（#84 / #92）：都由 Dart 字幕层自己取、自己解析、自己显示，播放器只负责音视频，
-  与后端无关，**照常工作**。字幕层叠在 `VideoEngine.buildView` 的画面之上。
+  与后端无关，**照常工作**。字幕层叠在 `VideoEngine.buildView` 的画面之上（iOS 为平台视图之上，1.2）。画中画窗口中不显示（窗口里只有系统渲染的画面），见 5。
 - **主播放列表中字幕轨的去除仍由代理完成**（§6.4.3「HLS 改写」），并按 3 的第 3 条同时去掉 `SUBTITLES` 属性；ExoPlayer / AVPlayer 因此看不到
   WebVTT 字幕轨，不会自己去取字幕分片。`video_playback_test.dart` 中“播放器看不到字幕轨、代理没有收到播放器的字幕请求”的断言在两个后端都保留。
 - **时间对齐**：§6.4.7 用 mpv 的 `demuxer-start-time`（媒体第一个时间戳）把 MPEG-TS 时间换算为播放位置。ExoPlayer / AVPlayer 的 HLS 点播位置
-  同样以第一个分片的开头为 0（第一个媒体样本的时间戳对应 0），但不暴露这个时间戳。改为由代理提供：`MediaProxySession.presentationStart()`
+  同样以第一个分片的开头为 0，但不暴露这个时间戳。改为由代理提供：`MediaProxySession.presentationStart()`
   在 HLS 字幕轨第一次被选中时，取起播变体第一个媒体分片的开头（TS：第一个带 PTS 的 PES 头；fMP4：初始化分片的 `mdhd` 时间刻度 + 第一个分片 `moof` 的 `tfdt`），
   按会话缓存；AES-128 分片照常先解密开头几块。只在选中 HLS 字幕轨时多一次请求（走 `media` 通道）。mpv 后端仍用 `demuxer-start-time`，
-  两者在 mock 素材（起始 1.4 s）上的结果必须一致（单元测试 + Windows 集成测试比较）。直播流的对齐（窗口不从第一个分片开始）另需实测。
-- **容器内字幕流**（MKV / MP4 内的文字字幕）：mpv 后端不变；手机端不列出（`video_player` 不支持，better_player 也列不出），记住的选择若指向内嵌轨，
-  按“找不到”处理（§5.2 的默认规则）。开 `known-limitation` issue；真有需要时走 1 中“复制原生部分改写”的路线补上。
+  两者在 mock 素材（起始 1.4 s）上的结果必须一致（单元测试 + Windows 集成测试比较）。直播流的对齐另需实测。
+- **容器内字幕流**（MKV / MP4 内的文字字幕）：mpv 后端不变；手机端不支持（已拍板，#98），记住的选择若指向内嵌轨，按“找不到”处理（§5.2 的默认规则）。
 - #54（ASS 样式）不受影响：两个后端都只显示 Dart 解析出的纯文本。
 
-##### 5. 离线回放、进度、后台
+##### 5. 离线回放、进度、后台播放 / 画中画 / 锁屏控制
 
 - **离线回放**（§4.5.1）：本地来源会话照旧给出 `http://127.0.0.1/<令牌>/…`，播放器侧没有区别。下载的 HLS 是重新生成的 TS / fMP4 播放列表，
   三个后端都能播；下载的单文件 `media.bin` 由 3 的第 1、2 条按内容给出扩展名与 `Content-Type`，iOS 上不支持的容器（MKV 等）照样提示 `E_VIDEO_CONTAINER`。
   下载对话框是否在 iOS 上提示“此清晰度在本机无法播放”：留到实现时按代理的识别结果决定（下载时已知容器）。
-- **进度记忆 / 自动下一集**：只依赖 `position` / `duration` / `completed`，接口中都有，`VideoProgressRecorder` 与换集逻辑不变。集成测试覆盖“播完自动下一集”。
-- **后台 / 画中画 / 锁屏控制**（可选，本次不做）：
+- **进度记忆 / 自动下一集**：只依赖 `position` / `duration` / `completed`，`VideoProgressRecorder` 与换集逻辑不变。
 
-  | 能力 | 推荐方案（`video_player`） | better_player | 成本评估 |
-  |---|---|---|---|
-  | 后台继续播放（视频） | `allowBackgroundPlayback` 只让控制器不暂停；iOS 另需 `UIBackgroundModes: audio` | 进程存活时继续 | 现在的设计是进入后台即暂停，保持不变；做成选项约 1 个 PR，Android 12+ 可靠后台需要媒体前台服务，两种包都没有 |
-  | 画中画 | 无，需自己写（iOS 用纹理时还要另建 `AVPlayerLayer`） | 有（iOS 基于 `AVPlayerLayer`；Android 为整个 Activity） | 自己写约 1–2 个 PR；Android 需清单 `supportsPictureInPicture`、画中画时隐藏控件与选集面板 |
-  | 锁屏 / 通知栏控制 | 无 | Android 有，iOS 无 | 两种都要自己写（至少 iOS）；与 M5 一起做 |
+**后台播放、画中画、锁屏控制（已拍板：本次做，单独一个 PR）**
 
-- **对 M5 音乐的影响**：§6.4.4 原先假设“M5 音乐复用同一 libmpv”，手机端不再成立。M5 在手机端可以用同一个 `VideoEngine`（系统播放器都能播纯音频，
-  经同一代理），但后台播放、锁屏控制、播放队列是 M5 的核心，三种接法都不提供完整的一套（better_player 只有 Android 通知栏）。
-  建议 M5 开始时单独评估手机端音频的媒体会话（自写 `MediaSessionService` / `MPNowPlayingInfoCenter`，或专门的音频插件），Windows 仍用 libmpv。
-  M5 目前暂缓，不阻塞本迁移。
+*设置与默认行为*：设置页「视频」新增两个开关，默认都**关**（保持现在“进入后台即暂停”的行为，用户主动打开）：
+
+- 「后台继续播放」：切到后台、锁屏时继续播放声音（视频画面在后台不渲染），显示通知栏 / 锁屏控制。
+- 「离开应用时进入画中画」：正在播放时按 Home / 上滑离开，自动进入画中画。播放页标题栏另有画中画按钮，不受此开关影响。
+
+两个都关时与现在完全一致（`_background` 暂停、不显示媒体通知）。
+
+*Android*：
+
+| 项 | 做法 |
+|---|---|
+| 画中画 | 清单中 `MainActivity` 加 `android:supportsPictureInPicture="true"`（已有 `configChanges` 覆盖尺寸变化）。手动进入用 better_player 的 `enablePictureInPicture`（插件内部调 `Activity.enterPictureInPictureMode`）；自动进入在 `MainActivity` 中补：Android 12+ 用 `setPictureInPictureParams(setAutoEnterEnabled(true), 宽高比)`，更早的版本在 `onUserLeaveHint` 中进入。**插件没有把 Activity 的画中画状态变化转发给播放器**（`onPictureInPictureStatusChanged` 无人调用，Android 上收不到 `pipStart` / `pipStop`）：`MainActivity.onPictureInPictureModeChanged` 经本项目的 `MethodChannel`（`io.github.tsumugi/media_session`）通知 Dart。画中画时整个 Flutter 界面缩进小窗：页面据此切换为“只有画面”的布局（隐藏控件、选集、字幕层），退出时恢复 |
+| 通知栏 / 锁屏 | better_player 的 `DataSource.notificationConfiguration`（`showNotification`、`title`、`author`、`imageUrl`、`activityName`）→ Media3 `PlayerNotificationManager` + `MediaSession`：播放 / 暂停 / 进度条，锁屏与蓝牙耳机按键由 `MediaSession` 直接控制 ExoPlayer。**`imageUrl` 只传本地 `file://` 路径**：插件的 `ImageWorker` 对网络地址直接用 `HttpURLConnection` 下载，会绕过源的网络层（白名单、Cookie、限速）。封面先经 `SourceImageLoader`（已有磁盘缓存）取到字节，写到应用缓存目录下以哈希命名的文件再传入；取不到就不传。标题为剧集标题，副标题为条目标题 |
+| 后台不被杀 | 插件只发通知、**没有前台服务**；Android 12+ 进程在后台随时可能被回收。新增本项目自己的 `PlaybackService`（前台服务，`foregroundServiceType="mediaPlayback"`，权限 `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK`），不依赖 androidx，写法同 `DownloadService`（§4.5.1）。它只负责保活：服务自己的通知用与 better_player 相同的通知渠道与“正在播放 {标题}”文字（低重要性）。**在应用仍在前台、开始播放时启动**（Android 12+ 不允许从后台启动前台服务），暂停超过 5 分钟、离开播放页、关闭“后台继续播放”时停止 |
+| 与下载前台服务并存 | `DownloadService`（`dataSync`）与 `PlaybackService`（`mediaPlayback`）是两个独立的服务，各自的通知与生命周期，可以同时运行。`mediaPlayback` 没有 Android 15 对 `dataSync` 的每日 6 小时限制；两者互不影响：下载的时限到了只停下载服务。不合并成一个服务：类型、通知文字、启停条件都不同，合并只会让两边的状态互相牵连 |
+| 上一集 / 下一集 | better_player 的播放器只有一个媒体项，通知栏不显示上一 / 下一按钮；**Android 上不提供**（已知限制）。耳机的“下一曲”键无效 |
+
+*iOS*（better_player 不提供锁屏控制，自己补）：
+
+| 项 | 做法 |
+|---|---|
+| 后台模式 | `Info.plist` 加 `UIBackgroundModes: [audio]`（后台播放与画中画都需要）。better_player 创建播放器时已把 `AVAudioSession` 设为 `.playback`（`BetterPlayer.swift`）；我们在 `AppDelegate` 中再确认一次并设为 `.moviePlayback` 模式，处理中断（来电）通知：中断结束且系统提示可恢复时才继续 |
+| Now Playing | `AppDelegate` 中的 `MethodChannel`（`io.github.tsumugi/media_session`）：Dart 送来标题、副标题、封面字节（经 `SourceImageLoader`，不交给原生代码去下载）、时长、位置、倍速，原生侧写 `MPNowPlayingInfoCenter.default().nowPlayingInfo`（`MPMediaItemPropertyTitle` / `Artist` / `Artwork` / `PlaybackDuration`、`MPNowPlayingInfoPropertyElapsedPlaybackTime` / `PlaybackRate`）。位置只在播放状态、倍速变化与跳转时更新（系统按倍速自行推算），不逐秒发送 |
+| 远程控制 | `MPRemoteCommandCenter` 的 `play` / `pause` / `togglePlayPause` / `changePlaybackPosition` / `skipForward` / `skipBackward`（15 s）/ `nextTrack` / `previousTrack`，经同一通道回到 Dart，由页面调用 `VideoEngine` 或换集（iOS 上**有**上一集 / 下一集）。离开播放页或关闭后台播放时注销命令、清空 `nowPlayingInfo` |
+| 画中画 | better_player 的 `enablePictureInPicture`（基于平台视图的 `AVPlayerLayer` 建 `AVPictureInPictureController`），`pipStart` / `pipStop` 事件照常。自动进入：iOS 14.2+ 的 `canStartPictureInPictureAutomaticallyFromInline`，插件未设置，需要在实现时确认能否经其接口设置，不能则只提供手动按钮（见风险） |
+| 后台播放声音 | Apple 的要求：应用进入后台时，若 `AVPlayer` 仍连着可见的 `AVPlayerLayer`（且不在画中画中），系统会暂停播放；要继续播放声音须在进入后台时把 `AVPlayerLayer.player` 置空、回到前台再接上。**插件没有这一步，也没有接口**（见风险与待拍板） |
+
+*后台时代理与令牌的生命周期*：
+
+- 本地媒体代理与字幕层都在 Dart 主 isolate 中运行。后台播放期间（Android 有 `PlaybackService` 保活；iOS 有 `audio` 后台模式且正在播放）进程与 isolate 都在运行，
+  代理照常服务播放器的请求。**会话不因进入后台而关闭**：会话的生命周期仍是“播放页打开到关闭”与换集 / 换清晰度（§6.4.3），令牌不变、不轮换。
+- 暂停后进入后台：Android 在 5 分钟后停止 `PlaybackService`，之后进程可能被回收；iOS 停止播放后几秒内应用被挂起，代理的监听 socket 可能被系统回收。
+  回到前台时页面先检查代理是否还在监听（向自己的回环地址发一次 `HEAD`）：仍可用则直接继续；不可用则重启代理（尽量同一端口），为当前流**重新建立会话并从当前位置打开**
+  （与换清晰度相同的路径），不复用旧令牌。进程已被回收的情况由正常的冷启动处理（详情页“继续播放”）。
+- 后台自动下一集：沿用现在的换集逻辑（新会话、关闭旧会话）；后台播放打开时不再在加载完成后暂停（§5.2「切到后台」的那条规则只在后台播放关闭时生效）。
+  下一集需要网络请求（`content()`、播放列表），后台网络与前台相同，经源的网络层；遇到人机验证（`E_CHALLENGE`）时停止并在通知中提示“需要验证，回到应用继续”。
+- 屏幕常亮在后台与画中画时释放（`wakelock_plus`）。
+
+*给 M5 音乐复用的接口*（`shared/media_session/`，与视频页解耦）：
+
+```dart
+abstract interface class MediaSessionController {
+  Future<void> activate(MediaSessionConfig config);   // 开始后台会话：Android 启动 PlaybackService，iOS 设置音频会话与远程命令
+  Future<void> updateMetadata(NowPlaying item);       // 标题 / 副标题 / 封面字节 / 时长
+  Future<void> updatePlayback({required bool playing, required Duration position, required double rate});
+  Stream<MediaCommand> get commands;                  // play / pause / seekTo / skip(±) / next / previous / stop
+  Future<void> deactivate();
+}
+```
+
+- iOS 实现即上面的 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` 通道；Android 实现负责 `PlaybackService`，元数据交给 better_player 的
+  `notificationConfiguration`（Android 的媒体通知与 `MediaSession` 由插件持有，`updateMetadata` 在 Android 上只用于下一次 `setDataSource`）。
+- M5 的音乐播放器若同样用 `VideoEngine`（系统播放器能播纯音频，经同一代理）即可直接复用；M5 需要的播放队列、Android 上的上一首 / 下一首，
+  在插件的单媒体项播放器上做不到，到时评估自写 Android 的 `MediaSession`（替换插件的通知）。Windows 的 SMTC（系统媒体传输控件）不在本次范围。
 
 ##### 6. 对现有 issue 的影响
 
 | issue | 迁移后 |
 |---|---|
-| #56（随包 libmpv / FFmpeg 过期） | 手机端不再带 FFmpeg：迁移 PR 合并并发版后，在 #56 中注明 Android / iOS 部分已由本迁移解决，issue 只剩 Windows 的跟进更新（见待拍板第 7 项）。`native_sources.tsv`、`THIRD_PARTY_NOTICES.md` 中 Android / iOS 的 libmpv 条目随之删除（见 7） |
-| #95（播放器读取进程代理环境变量，Android / iOS） | FFmpeg 的环境变量问题在手机端消失。但系统播放器有自己的代理逻辑：Media3 的 `HttpURLConnection` 走系统 / Wi-Fi 代理设置，AVPlayer 走 CFNetwork 的系统代理（两种包都不能关）。需要确认二者对 `127.0.0.1` 直连：Android 模拟器上用 `adb shell settings put global http_proxy <假代理>`，iOS 模拟器上在 runner 设置系统 HTTP 代理，断言播放完成且假代理收到 0 个连接（与 `libmpv_env_proxy_test.dart` 同一思路）。通过后关闭 #95；不通过则 #95 改写为该问题，按 `security` 处理（修法：复制原生部分改写，给数据源设 `Proxy.NO_PROXY`） |
+| #56（随包 libmpv / FFmpeg 过期） | **改为只跟踪 Windows**（已拍板）：第 3 个 PR 合并后，在 #56 中注明 Android / iOS 部分已由本迁移解决并改标题；`upstream-watch.yml` 继续在 #56 提醒 Windows 的 mpv / FFmpeg 更新 |
+| #95（播放器读取进程代理环境变量，Android / iOS） | FFmpeg 的环境变量问题在手机端消失。但系统播放器有自己的代理逻辑：Media3 的 `HttpURLConnection` 走系统 / Wi-Fi 代理设置，AVPlayer 走 CFNetwork 的系统代理（插件不能关）。需要确认二者对 `127.0.0.1` 直连：Android 模拟器上用 `adb shell settings put global http_proxy <假代理>`，iOS 模拟器上在 runner 设置系统 HTTP 代理，断言播放完成且假代理收到 0 个连接（与 `libmpv_env_proxy_test.dart` 同一思路）。通过后关闭 #95；不通过则 #95 改写为该问题，按 `security` 处理（修法：fork 插件给数据源设 `Proxy.NO_PROXY`） |
 | #49（Android HLS 起播跳位，“重新打开”变通） | media_kit 不再用于 Android，“重新打开”只留在 `MpvVideoEngine` 中（Windows 实际不走）。迁移后关闭 #49 |
 | #42（DASH） | ExoPlayer 支持 DASH，AVPlayer 不支持，libmpv 支持但代理拒绝 MPD。**apiVersion 1 规范仍不允许**，本迁移不改；放开需要 MPD 改写进代理、且 iOS 仍不能播，另议 |
 | #54（ASS 样式） | 不受影响（字幕由 Dart 显示） |
-| #31（移动端真机验证） | 视频部分的自动化测试从“只能真机”变为模拟器可跑（见 7），#31 中视频相关的剩余项随之减少 |
+| #31（移动端真机验证） | 视频部分的自动化测试从“只能真机”变为模拟器可跑（见 7），#31 中视频相关的剩余项随之减少；iOS 后台播放与画中画的真机行为仍在 #31 |
 | #91（HLS 字幕轨的 BYTERANGE / MAP） | 不受影响（字幕层与后端无关） |
+| #98（新，手机端不支持容器内文字字幕） | `known-limitation`，本设计开 |
 
 ##### 7. 迁移与测试计划
 
-**一次切换，不留运行时开关**（推荐，见待拍板第 2 项）：手机端切到系统播放器的同一个 PR 中移除 `media_kit_libs_android_video` / `_ios_video`，
-只有这样才能真正去掉手机端的 FFmpeg（#56）与 #95 的来源。回退靠 `git revert`。按以下顺序拆 PR（每个 PR 都过 4 项 CI，代码 PR 都走 Codex 本地审查）：
+一次切换（已拍板）：第 3 个 PR 同时接入 better_player 并移除手机端 libmpv 与源码清单，回退靠 `git revert`。
+按以下顺序拆 PR（每个都过 4 项 CI，代码 PR 都走 Codex 本地审查，第 4 个 PR 涉及原生代码与后台网络，同样按安全类走本地审查）：
 
 1. **接口抽取（无行为变化）**：在 `shared/video/engine/` 定义 `VideoEngine`，把现有 media_kit 代码搬进 `MpvVideoEngine`，页面与控件只经接口；
    三平台仍是 media_kit。验证：现有单元 / widget / 集成测试全部不改断言即通过。
-2. **代理配合**（与后端无关）：3 中的四项（根地址格式探测与 `MediaKind`、按容器的 `Content-Type`、去掉 `SUBTITLES` 属性、
-   `bytes=0-1` 的区间探测）与 4 中的 `presentationStart()`。单元测试在 `test/core/network/media/`；Windows 集成测试比较 `presentationStart()` 与 mpv 的 `demuxer-start-time`。
-3. **系统播放器后端与切换**：加入所选的包（确切版本），实现 `SystemVideoEngine`、错误分类、`wakelock_plus`、`Info.plist` 的 ATS 键检查；
-   移除手机端 media_kit 原生库，`MediaKit.ensureInitialized()` 只在 Windows；APK / iOS 产物的检查加入 CI。
-   同一 PR 更新 `THIRD_PARTY_NOTICES.md`、`assets/licenses/`、`native_licenses.dart`、`tool/release/native_sources.tsv`（见下）与本文档（§2、§5.2、§6.4.1–§6.4.4 改为现状）。
-4. （可选，之后）画中画、容器内字幕流、后台播放选项，各自一个 PR。
+2. **代理配合**（与后端无关）：3 中的五项（根地址格式探测与 `MediaKind`、按容器的 `Content-Type`、去掉 `SUBTITLES` 属性、`bytes=0-1` 的区间探测、变体列表）
+   与 4 中的 `presentationStart()`。单元测试在 `test/core/network/media/`；Windows 集成测试比较 `presentationStart()` 与 mpv 的 `demuxer-start-time`。
+3. **better_player 后端与一次切换**：加入三个包（确切版本），实现 `BetterPlayerVideoEngine`、清晰度上限菜单（1.1）、错误分类（1.3）、`wakelock_plus`、
+   Windows 不含其原生部分的 CI 检查（1.4）、`Info.plist` 的 ATS 键检查；移除 `media_kit_libs_android_video` / `_ios_video`，`MediaKit.ensureInitialized()` 只在 Windows，
+   APK 中不得有 `libmpv.so`、iOS 产物中不得有 `Mpv.framework` / `Avcodec.framework` 的检查加入 CI；按下文移除手机端 libmpv 的源码清单与许可证；本文档改为现状。
+4. **后台播放 / 画中画 / 锁屏控制**（5）：设置开关、`MediaSessionController`、Android 的 `PlaybackService` 与 `MainActivity` 的画中画状态转发、
+   better_player 通知（本地封面文件）、iOS 的 `UIBackgroundModes`、Now Playing、远程控制、画中画；后台时的代理健康检查与重新建会话。
 
 **测试**：
 
 - **两个后端共用同一组集成测试**：`video_playback_test.dart` 中与后端无关的部分（经代理播放 MP4 / AES-128 HLS、暂停、跳转、2 倍速、播完、
   所有上游请求来自源客户端、播放器看不到字幕轨、播放页换清晰度 / 自动下一集 / 续播 / 选 HLS 字幕轨）改为经 `VideoEngine` 断言，
-  Windows 上跑 mpv，Android / iOS 上跑系统播放器。只属于 mpv 的断言（`demuxer-start-time`、mpv 选项读回、`libmpv_version_test`、`libmpv_env_proxy_test`）
+  Windows 上跑 mpv，Android / iOS 上跑 better_player。只属于 mpv 的断言（`demuxer-start-time`、mpv 选项读回、`libmpv_version_test`、`libmpv_env_proxy_test`）
   留在只在 Windows 运行的文件中。
 - **格式能力表的实测**：新增 `video_formats_test.dart`，对 mock 服务器的每种素材（MP4、单个 TS、MKV、WebM、FLV、HLS TS / fMP4、HEVC、AC-3 音频等，
-  素材用 FFmpeg 自制、随仓库以 GPL-3.0 发布，§6.4.5）断言“能播”或“得到约定的错误码”，结果即 3 的表格。不支持的项在打开前就被拦下，测试不依赖播放器超时。
+  素材用 FFmpeg 自制、随仓库以 GPL-3.0 发布，§6.4.5）断言“能播”或“得到约定的错误码”，结果即 3 的表格。
 - **模拟器可以播放了**：media_kit 在 x86_64 模拟器上建不起 GLES 上下文（§5.4），视频只能真机测；ExoPlayer 与 AVPlayer 在模拟器上能软解 H.264，
   因此 `video_playback_test.dart` 加入 `device-tests.yml` 的 Android 模拟器与 iOS 模拟器任务（HEVC 等依赖硬件的项在模拟器上标为跳过）。
   真机（`588ae856`）只用于发版前的一次确认（profile 模式）。
-- **系统代理**：见 6 的 #95。
-- **网络超时**：用 `rateLimit` 很小的 mock 源测一次播放列表请求排队超过 8 s 的情形（见 8）。
-- **性能**：Android 真机上用与 §6.4.6 相同的 1080p60 素材记录 raster 帧时间与丢帧；iOS 只能在模拟器上看叠加是否正常，真机性能列为未验证（#31）。
+- **清晰度上限**：mock 的 `hls/master_plain.m3u8`（两个变体）上选“最高 360p”后，代理记录中只出现低码率变体的分片请求。
+- **后台 / 画中画 / 锁屏**（第 4 个 PR）：Android 模拟器上用 `adb shell input keyevent KEYCODE_HOME` 让应用进入后台，断言后台播放打开时位置继续前进、
+  `PlaybackService` 在运行（`dumpsys activity services`）、媒体通知存在（`dumpsys notification`），关闭时暂停；`KEYCODE_MEDIA_PAUSE` 经 `MediaSession` 生效；
+  画中画用 `adb shell dumpsys activity` 确认进入画中画，并断言页面切换为只有画面的布局。iOS 的 Now Playing 与远程命令用通道的单元测试
+  （Dart 侧假实现）与模拟器上的集成测试（读回 `nowPlayingInfo`）；iOS 后台与画中画的真机行为列为未验证（#31）。代理健康检查用测试中关闭代理再回到前台的方式覆盖。
+- **系统代理**：见 6 的 #95。**网络超时**：用 `rateLimit` 很小的 mock 源测一次播放列表请求排队超过 8 s 的情形（见 8）。
+- **性能**：Android 真机上用与 §6.4.6 相同的 1080p60 素材记录 raster 帧时间与丢帧；iOS 只能在模拟器上看叠加是否正常（1.2），真机性能列为未验证（#31）。
 
-**GPL 原生源码清单中移除手机端 libmpv**（在第 3 个 PR 中，随 media_kit 原生库移除一起做）：
+**GPL 原生源码清单中移除手机端 libmpv**（第 3 个 PR）：
 
 1. `tool/release/native_sources.tsv`：删除平台列只有 `android` / `ios` 的行（`libmpv-android-video-build`、`media-kit-android-helper`、`libmpv-darwin-build`、
    Android / iOS 的 mpv 与两节依赖），`android,ios` 的 FFmpeg 行整行删除；Windows 的 `Tsumugi-libmpv` 行保留。
-2. `THIRD_PARTY_NOTICES.md`：「libmpv 的来源」表只留 Windows；「mpv / FFmpeg 与共同依赖」表删掉 Android / iOS 两列；新增 Media3 与所选包的条目。
+2. `THIRD_PARTY_NOTICES.md`：「libmpv 的来源」表只留 Windows；「mpv / FFmpeg 与共同依赖」表删掉 Android / iOS 两列；新增 better_player、Media3（含其 `NOTICE`）、
+   `hyperoslo/Cache` 的条目。
 3. `assets/licenses/`：只被手机端 libmpv 用到的许可证文件（如 `media-kit-android-helper.txt`、`libxml2.txt`、`uchardet.txt`、`libpng.txt` 等，按删除后是否还有组件引用逐个核对）
-   与 `native_licenses.dart` 中的注册一起删除；`test/tool/libmpv_lock_test.dart` 的一致性检查随之更新。
-4. `release.yml` 的源码包变小（不再含 Android / iOS 的构建仓库存档与依赖源码）；本节与 §6.4.1 改写为现状。已发布的 v0.1.0–v0.3.0 的源码包不动。
-5. `upstream-watch.yml`：去掉 media_kit Android / iOS 原生库的检查，加入所选包新版本的提醒（只提醒，不自动升级）；保留对 better_player Windows 渲染的观察。
+   与 `native_licenses.dart` 中的注册一起删除；`apache-2.0.txt` 保留（better_player、Media3 使用）；`test/tool/libmpv_lock_test.dart` 的一致性检查随之更新。
+   手机端不再有 LGPL 原生库，§6.4.1 第 3 条（用户可替换 LGPL 库）只剩 Windows。
+4. `release.yml` 的源码包变小（不再含 Android / iOS 的构建仓库存档与依赖源码）；§6.4.1 改写为现状。已发布的 v0.1.0–v0.3.0 的源码包不动。
+5. `upstream-watch.yml`：去掉 media_kit Android / iOS 原生库的检查，加入 better_player 三个包新版本的提醒（只提醒，不自动升级）；保留对 better_player Windows 渲染的观察。
 
-##### 8. 风险与待拍板
+##### 8. 风险、已拍板与仍待确认
 
 **风险**：
 
-- **所选包的维护**：`video_player` 由团队维护，风险低，但功能新增慢、不接受为我们的需求加接口；better_player 维护者单一、API 变化快。
-  两种情况下都只经 `VideoEngine` 使用，换实现只影响 `SystemVideoEngine`；最后的退路是把原生部分复制进仓库改写（3）。
-- **iOS 只有模拟器**：AVPlayer 的严格性（播放列表、`Range`、MIME）在模拟器上可以测，但性能、HEVC 硬解与长时间播放只能等真机（#31）。
-- **AVPlayer 拒绝 FFmpeg 能容忍的播放列表**：真实站点的 HLS 常有不合规之处（`TARGETDURATION` 小于分片时长、缺少 `EXT-X-VERSION` 等），iOS 上会比现在更容易失败。
-  代理不做“修复”（改写只为地址边界服务），遇到时提示 `E_VIDEO_PLAYLIST`；若成为常见问题再另议。
-- **Media3 的网络超时**：两种包都用 `DefaultHttpDataSource` 的默认值（连接 / 读取各 8 s），不可配置。代理在取得上游响应头之前不发响应（限速排队、`prepareTimeout` 60 s），
-  `rateLimit` 极小的源上播放列表请求可能超过 8 s；Media3 默认会重试，之后放弃并报错。若实测成问题：让代理在排队期间尽早发出响应头（只对已知类型的请求可行），
-  或复制原生部分改写超时。
-- **音频不支持时静音播放**（Android，见 3）：推荐方案下可检测并提示，better_player 下为已知限制。
+- **维护者单一、API 变化快**：见 1.5。
+- **iOS 只有模拟器**：AVPlayer 的严格性（播放列表、`Range`、MIME）在模拟器上可以测；性能、HEVC 硬解、后台播放与画中画的真机行为只能等真机（#31）。
+- **AVPlayer 拒绝 FFmpeg 能容忍的播放列表**：真实站点的 HLS 常有不合规之处，iOS 上会比现在更容易失败。代理不做“修复”，遇到时提示 `E_VIDEO_PLAYLIST`；若成为常见问题再另议。
+- **Media3 的网络超时**：插件用 `DefaultHttpDataSource` 的默认值（连接 / 读取各 8 s），不可配置。代理在取得上游响应头之前不发响应（限速排队、`prepareTimeout` 60 s），
+  `rateLimit` 极小的源上播放列表请求可能超过 8 s；Media3 默认会重试，之后放弃并报错。若实测成问题：让代理在排队期间尽早发出响应头（只对已知类型的请求可行），或 fork 插件改超时。
+- **音频不支持时静音播放**（Android，见 3）：无法检测，已知限制。
 - **自适应码率与代理负载**：变体之间切换时每个子播放列表多一次 1 KB 探测，分片请求仍走媒体配额；下载仍固定取最高码率（§4.5.1）。
+- **iOS 后台播放声音**：插件没有“进入后台时断开 `AVPlayerLayer`”的接口，不处理时 iOS 会在进入后台时暂停视频（画中画中除外）。见下表第 1 项。
+- **Android 后台的上一集 / 下一集**：插件的单媒体项播放器做不到（5）。
 
-**需要用户拍板的选项**（每项给出推荐）：
+**已拍板（用户，2026-12-01）**：
+
+| # | 问题 | 决定 |
+|---|---|---|
+| 1 | 手机端用哪种接法 | **better_player**（只依赖 android / ios / 平台接口三个包，自写薄控制器，1.4） |
+| 2 | 切换方式 | 一次切换，同一个 PR 移除手机端 libmpv 与源码清单 |
+| 3 | 同一 HLS 流内的多码率 | 系统自适应；另提供“最高 xxx”上限档位（1.1） |
+| 4 | 容器内文字字幕 | 手机端不支持，#98（`known-limitation`） |
+| 5 | iOS 不支持的容器 | 打开前识别，提示 `E_VIDEO_CONTAINER` |
+| 6 | 后台播放、画中画、锁屏控制 | 本次一起做，单独一个 PR（5、7 的第 4 项） |
+| 7 | #56 | 改为只跟踪 Windows |
+
+**仍待确认**（实现第 4 个 PR 前；每项附推荐）：
 
 | # | 问题 | 选项 | 推荐 |
 |---|---|---|---|
-| 1 | **手机端用哪种接法** | (a) 官方 `video_player`；(b) better_player（只依赖 android / ios / 平台接口三个包，自写薄控制器）；(c) 自写平台通道 | **(a)**：必需接口齐全且能列出 HLS 变体，团队维护最稳，没有 Windows 实现；better_player 的附加功能我们用不上、iOS 也不完整；(c) 留作缺口不可接受时的退路（从 `video_player` 的原生代码改起） |
-| 2 | 切换方式 | (a) 一次切换，同一 PR 移除手机端 libmpv；(b) 编译期开关（`--dart-define`）保留 media_kit 一个版本作对比 | **(a)**：(b) 要同时维护两套手机端构建与许可证清单，且 #56 / #95 拖到下一版才解决；回退用 revert |
-| 3 | 同一 HLS 流内的多码率 | (a) 手机端用系统默认的自适应码率；(b) 固定最高码率（与 mpv、下载一致） | **(a)**：手机网络下自适应更合适；清晰度菜单（`content.streams`）不变 |
-| 4 | 容器内字幕流（MKV / MP4 内的文字字幕） | (a) 手机端不支持，开 `known-limitation` issue；(b) 第一版就改写原生部分来支持 | **(a)**：源多为外挂或 HLS 字幕，容器内文字字幕少见 |
-| 5 | iOS 上不支持的容器（MKV / WebM / FLV / AVI / 单个 TS） | (a) 打开前识别并提示 `E_VIDEO_CONTAINER`；(b) 由代理转封装为 fMP4 / HLS | **(a)**：转封装是新的大块不可信输入解析代码，且编码（VP9 等）仍可能不支持 |
-| 6 | 后台播放、画中画、锁屏控制 | (a) 本次不做，画中画之后单独 PR，后台与锁屏随 M5；(b) 本次一起做 | **(a)** |
-| 7 | #56 的处理 | (a) 迁移发版后把 #56 改为只跟踪 Windows；(b) 关闭 #56，Windows 的跟进另开 issue | **(a)**：`upstream-watch.yml` 已在 #56 提醒 Windows 的 mpv / FFmpeg 更新 |
+| A | iOS 后台播放声音需要在进入后台时断开 `AVPlayerLayer`，插件不支持 | (a) fork `better_player_ios`，加“进入后台时断开 / 回到前台时接回”（几十行 Swift），用 fork 的版本；(b) iOS 上“后台继续播放”只经画中画实现（进入后台时自动进入画中画，关掉画中画即暂停）；(c) iOS 暂不提供后台播放，只做 Now Playing 与画中画 | **(a)**：改动小而明确，且只在 iOS 包；fork 放在本项目账号下，依赖指向固定提交，同样走升级时的集成测试 |
+| B | 两个新开关的默认值 | (a) 都默认关；(b) 都默认开 | **(a)**：与现在的行为一致；后台播放会持续占用网络与电量，应由用户主动打开 |
 
 **已有验证**（2026-11-18 评估，better_player 1.37.0，临时 worktree，未提交）：Windows 与 Android 真机（profile）上经 `MediaProxy` + mock 服务器播放
 `clip.mp4`、`hls/master.m3u8`、`hls/master_sub.m3u8`、`clip.ts` 全部通过（播放、暂停、跳转、播完，启动 1.4–2.1 s），所有上游请求都经源客户端（虚构主机名、源的 UA）；
-经代理的 HLS 播放器侧 `tracks=0`（字幕本来由 Dart 显示）。`video_player` 未实测（它与 better_player 用同一个 Media3 数据源，预期相同，实现 PR 第 3 步验证）。iOS 都未测。
+经代理的 HLS 播放器侧 `tracks=0`（字幕本来由 Dart 显示）。当前的 1.14.0 / 1.16.0 与 iOS 都未测。
 
 ## 7. 里程碑
 
