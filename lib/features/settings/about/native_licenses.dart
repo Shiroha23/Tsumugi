@@ -50,7 +50,7 @@ const _i = TargetPlatform.iOS;
 
 const _all = {_w: '', _a: '', _i: ''};
 const _wai = {_w, _a, _i};
-const _ai = {_a, _i};
+const _wa = {_w, _a};
 
 const nativeComponents = <NativeComponent>[
   // ---- 本项目 ----
@@ -65,31 +65,32 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'mpv (libmpv)',
     license: 'LGPL-2.1-or-later',
-    versions: {_w: '0.42.0', _a: 'git 78d43740f52d', _i: '0.36.0'},
+    versions: {_w: '0.42.0', _a: '0.42.0', _i: '0.36.0'},
     source: 'https://github.com/mpv-player/mpv',
     licenseFiles: ['mpv.txt', 'lgpl-2.1.txt'],
     bundledSources: _wai,
     note:
         '以 -Dgpl=false 构建，按 LGPL-2.1-or-later 提供。'
-        'Windows 版由本项目自建（Tsumugi-libmpv 仓库），构建脚本收在源码包中。',
+        'Windows / Android 版由本项目自建（Tsumugi-libmpv 仓库），构建脚本收在源码包中；'
+        'Android 版带导出 mpv_lavc_set_java_vm 的补丁（media_kit 需要）。',
   ),
   NativeComponent(
     name: 'FFmpeg',
     license: 'LGPL-3.0-or-later',
-    versions: {_w: '8.1.3', _a: 'n6.0', _i: '6.0'},
+    versions: {_w: '8.1.3', _a: '8.1.3', _i: '6.0'},
     source: 'https://ffmpeg.org/',
     licenseFiles: ['ffmpeg.txt', 'lgpl-3.0.txt'],
     bundledSources: _wai,
     note:
         '以 --enable-version3 构建，不含 GPL / nonfree 组件。'
-        'Windows 版带本项目的补丁（http 协议不读取环境变量 http_proxy），见源码包。'
+        'Windows / Android 版带本项目的补丁（http 协议不读取环境变量 http_proxy），见源码包。'
         'LGPL-3.0 引用的 GPL-3.0 全文见「Tsumugi」条目。',
   ),
   // ---- libmpv 的依赖（三平台） ----
   NativeComponent(
     name: 'libass',
     license: 'ISC',
-    versions: {_w: '0.17.5', _a: '0.17.1', _i: '0.17.1'},
+    versions: {_w: '0.17.5', _a: '0.17.5', _i: '0.17.1'},
     source: 'https://github.com/libass/libass',
     licenseFiles: ['libass.txt'],
     bundledSources: _wai,
@@ -97,7 +98,7 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'FreeType',
     license: 'FTL OR GPL-2.0-or-later',
-    versions: {_w: '2.15.0', _a: '2.13.0', _i: '2.13.2'},
+    versions: {_w: '2.15.0', _a: '2.15.0', _i: '2.13.2'},
     source: 'https://freetype.org/',
     licenseFiles: ['freetype.txt'],
     bundledSources: _wai,
@@ -109,7 +110,7 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'HarfBuzz',
     license: 'MIT',
-    versions: {_w: '15.2.0', _a: '7.2.0', _i: '8.1.1'},
+    versions: {_w: '15.2.0', _a: '15.2.0', _i: '8.1.1'},
     source: 'https://github.com/harfbuzz/harfbuzz',
     licenseFiles: ['harfbuzz.txt'],
     bundledSources: _wai,
@@ -117,7 +118,7 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'GNU FriBidi',
     license: 'LGPL-2.1-or-later',
-    versions: {_w: '1.0.18', _a: '1.0.12', _i: '1.0.13'},
+    versions: {_w: '1.0.18', _a: '1.0.18', _i: '1.0.13'},
     source: 'https://github.com/fribidi/fribidi',
     licenseFiles: ['lgpl-2.1.txt'],
     bundledSources: _wai,
@@ -125,16 +126,16 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'Mbed TLS',
     license: 'Apache-2.0 OR GPL-2.0-or-later',
-    versions: {_a: '3.4.0', _i: '3.4.1'},
+    versions: {_i: '3.4.1'},
     source: 'https://github.com/Mbed-TLS/mbedtls',
     licenseFiles: ['apache-2.0.txt'],
-    bundledSources: _ai,
+    bundledSources: {_i},
     note: '按 Apache-2.0 使用。',
   ),
   NativeComponent(
     name: 'dav1d',
     license: 'BSD-2-Clause',
-    versions: {_w: '1.5.5', _a: '1.2.0', _i: '1.2.1'},
+    versions: {_w: '1.5.5', _a: '1.5.5', _i: '1.2.1'},
     source: 'https://code.videolan.org/videolan/dav1d',
     licenseFiles: ['dav1d.txt'],
     bundledSources: _wai,
@@ -142,10 +143,10 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'libxml2',
     license: 'MIT',
-    versions: {_a: '2.10.3', _i: '2.11.5'},
+    versions: {_i: '2.11.5'},
     source: 'https://gitlab.gnome.org/GNOME/libxml2',
     licenseFiles: ['libxml2.txt'],
-    bundledSources: _ai,
+    bundledSources: {_i},
   ),
   NativeComponent(
     name: 'uchardet',
@@ -172,31 +173,31 @@ const nativeComponents = <NativeComponent>[
     licenseFiles: ['media-kit-android-helper.txt'],
     bundledSources: {_a},
   ),
-  // ---- Windows：静态链接进 libmpv-2.dll 的其他依赖（Tsumugi-libmpv 的 windows/sources.tsv） ----
+  // ---- Windows / Android：静态链接进自建 libmpv 的其他依赖（Tsumugi-libmpv 的 windows/、android/sources.tsv） ----
   NativeComponent(
     name: 'libplacebo',
     license: 'LGPL-2.1-or-later',
-    versions: {_w: '7.387.0'},
+    versions: {_w: '7.387.0', _a: '7.387.0'},
     source: 'https://code.videolan.org/videolan/libplacebo',
     licenseFiles: ['lgpl-2.1.txt'],
-    bundledSources: {_w},
+    bundledSources: _wa,
   ),
   NativeComponent(
     name: 'glad (OpenGL loader in libplacebo)',
     license: '(WTFPL OR CC0-1.0) AND Apache-2.0',
-    versions: {_w: 'git 73db193f853e'},
+    versions: {_w: 'git 73db193f853e', _a: 'git 73db193f853e'},
     source: 'https://github.com/Dav1dde/glad',
     licenseFiles: ['glad.txt', 'apache-2.0.txt'],
-    bundledSources: {_w},
+    bundledSources: _wa,
     note: 'libplacebo 构建时由 glad 生成的 OpenGL 加载代码；生成器本身不随包分发。',
   ),
   NativeComponent(
     name: 'fast_float',
     license: 'MIT OR Apache-2.0 OR BSL-1.0',
-    versions: {_w: 'git 97b54ca9e75f'},
+    versions: {_w: 'git 97b54ca9e75f', _a: 'git 97b54ca9e75f'},
     source: 'https://github.com/fastfloat/fast_float',
     licenseFiles: ['fast_float.txt'],
-    bundledSources: {_w},
+    bundledSources: _wa,
     note: '按 MIT 使用。',
   ),
   NativeComponent(
@@ -218,10 +219,15 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'LLVM runtime (libc++ / libunwind / compiler-rt)',
     license: 'Apache-2.0 WITH LLVM-exception',
-    versions: {_w: 'LLVM 23.1.5（llvm-mingw 20261104）'},
+    versions: {
+      _w: 'LLVM 23.1.5（llvm-mingw 20261104）',
+      _a: 'Android NDK r28c（28.2.13676358）',
+    },
     source: 'https://github.com/llvm/llvm-project',
     licenseFiles: ['llvm-runtime.txt'],
-    note: '工具链运行库，静态链接进 libmpv-2.dll（libplacebo / HarfBuzz 的 C++ 代码需要）。',
+    note:
+        '工具链运行库，静态链接进 libmpv-2.dll / libmpv.so（libplacebo / HarfBuzz 的 C++ 代码需要）'
+        '与 libmediakitandroidhelper.so。',
   ),
   // ---- Windows：ANGLE 包（libEGL / libGLESv2 / vk_swiftshader / vulkan-1 / zlib） ----
   NativeComponent(

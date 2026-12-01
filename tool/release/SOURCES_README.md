@@ -5,7 +5,7 @@ Tsumugi 自身的源码见 https://github.com/Shiroha23/Tsumugi （与本 Releas
 
 - `native_sources.tsv`：本包每个文件的组件、版本、许可证、原始下载地址与 sha256。
 - `windows/`、`android/`、`ios/`、`common/`：按平台存放的源码压缩包（`common/` 为多个平台共用）。
-  Android / iOS 构建仓库的存档（`libmpv-*-build-*.tar.gz`）包含构建脚本与补丁。
+  iOS 构建仓库的存档（`libmpv-darwin-build-*.tar.gz`）包含构建脚本与补丁。
 
 **Windows**：`libmpv-2.dll` 由 Tsumugi 自建（mpv + FFmpeg 及其全部依赖，均为固定版本的发布包）。
 `windows/libmpv-win-<版本>-sources.tar` 是它的完整对应源码：`tarballs/`（全部源码发布包）、`build-scripts/`
@@ -14,6 +14,11 @@ Tsumugi 自身的源码见 https://github.com/Shiroha23/Tsumugi （与本 Releas
 `build-scripts/build.sh <工作目录> <输出目录>` 即可重新构建（需要的软件包见脚本开头）。脚本优先使用包内的 `tarballs/`；
 交叉编译工具链 llvm-mingw 不在包内（它不随产物分发，只有静态链接的运行库随包，其许可证在 `licenses/`），按
 `build-scripts/toolchain.tsv` 下载并校验 sha256，离线构建时请预先放入 `<工作目录>/dl/`。
+
+**Android**：`libmpv.so` 与 `libmediakitandroidhelper.so`（arm64-v8a / armeabi-v7a / x86_64 / x86）同样由 Tsumugi 自建。
+`android/libmpv-android-<版本>-sources.tar` 是它们的完整对应源码，结构与 Windows 相同（`build-scripts/` 即 Tsumugi-libmpv 的 `android/`），
+`libmediakitandroidhelper.so` 的源码 media-kit-android-helper 也在 `tarballs/` 中。Android NDK 不在包内（只有静态链接的 LLVM 运行库随包，
+其许可证在 `licenses/`），按 `build-scripts/toolchain.tsv` 下载并校验 sha256。
 
 Windows 的 ANGLE 包（`libEGL.dll` 等，来自 media_kit 插件）与版本未知的宽松许可证组件只在仓库的 `THIRD_PARTY_NOTICES.md` 中给出上游地址。
 如需其他源码，请在 https://github.com/Shiroha23/Tsumugi/issues 提出。

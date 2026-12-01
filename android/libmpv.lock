@@ -1,0 +1,12 @@
+# Android 随包的 libmpv（docs/architecture.md §6.4.6 第 2 项）：Shiroha23/Tsumugi-libmpv 的不可变 Release。
+# android/media_kit_libs_android_video/build.gradle.kts 按这里的地址下载 zip 并校验 sha256，取出 lib/<ABI>/ 下的
+# libmpv.so 与 libmediakitandroidhelper.so；tool/release/native_sources.tsv 的 Android 源码包一行必须与 sources_* 一致
+# （test/tool/libmpv_lock_test.dart 检查）。更新时改全部行（发新的修订号，不替换旧 Release）。
+# 格式：键<TAB>值
+tag	libmpv-android-0.42.0-ff8.1.3-r1
+mpv	0.42.0
+ffmpeg	8.1.3
+zip_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-android-0.42.0-ff8.1.3-r1/libmpv-android-0.42.0-ff8.1.3-r1.zip
+zip_sha256	18b29e42acfbb8976f243a5d31230f33b1dd1018e6d4b98912188acaba722808
+sources_url	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-android-0.42.0-ff8.1.3-r1/libmpv-android-0.42.0-ff8.1.3-r1-sources.tar
+sources_sha256	06323df16fc6ae5dccb8c68720e16022cdb2409ec782ae8ad053a0b902b97f62

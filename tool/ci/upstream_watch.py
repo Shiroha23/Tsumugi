@@ -4,7 +4,7 @@
 检查本项目卡在上游的依赖有没有新进展，有变化时在本仓库对应的 issue 下评论一次：
 
 - media_kit 原生库包 / 上游原生库构建的新发布、better_player 的 Windows 渲染方式、
-  Windows 自建 libmpv（windows/libmpv.lock）的 mpv / FFmpeg 新版本 → #56
+  Windows / Android 自建 libmpv（windows/、android/libmpv.lock）的 mpv / FFmpeg 新版本 → #56
 - media_kit / media_kit_video 新版本 → #49
 - qjs 新版本（以及是否公开了更新栈顶的 API）→ #28
 - flutter_inappwebview 新的正式版 → #27、#30
@@ -41,11 +41,11 @@ DRY_RUN = (
 )
 LOCKFILE = "pubspec.lock"
 LIBMPV_WINDOWS_LOCK = "windows/libmpv.lock"
+LIBMPV_ANDROID_LOCK = "android/libmpv.lock"
 
 # 已经看过、不需要再提醒的上游状态（2026-11-19 的基线）。
 KNOWN_NATIVE_RELEASES = {
     # 上游仓库 → 已知的最新发布（FFmpeg 均为 6.0）
-    "media-kit/libmpv-android-video-build": ("Android 原生库构建", "v1.1.11"),
     "media-kit/libmpv-darwin-build": ("iOS / macOS 原生库构建", "v0.7.3"),
 }
 KNOWN_INAPPWEBVIEW_STABLE = "6.1.5"
@@ -237,17 +237,24 @@ def check_libmpv_windows(report: Report) -> None:
     try:
         current = libmpv_windows_versions()
         mpv, ffmpeg = current["mpv"], current["ffmpeg"]
+        android = libmpv_windows_versions(LIBMPV_ANDROID_LOCK)
     except Exception as e:  # noqa: BLE001
-        report.errors.append(f"读取 {LIBMPV_WINDOWS_LOCK}：{e}")
+        report.errors.append(f"读取 {LIBMPV_WINDOWS_LOCK} / {LIBMPV_ANDROID_LOCK}：{e}")
         return
+    # 两个平台的自建构建用同一组版本（Tsumugi-libmpv 的 windows/、android/sources.tsv），下面只按 Windows 的版本比较。
+    if (android["mpv"], android["ffmpeg"]) != (mpv, ffmpeg):
+        report.errors.append(
+            f"{LIBMPV_ANDROID_LOCK} 的 mpv / FFmpeg（{android['mpv']} / {android['ffmpeg']}）"
+            f"与 {LIBMPV_WINDOWS_LOCK}（{mpv} / {ffmpeg}）不一致"
+        )
     try:
         tag = json.loads(gh("api", "repos/mpv-player/mpv/releases/latest"))["tag_name"]
-        report.checked.append(f"mpv 最新发布 {tag}（Windows 自建 {mpv}）")
+        report.checked.append(f"mpv 最新发布 {tag}（Windows / Android 自建 {mpv}）")
         if _version_tuple(tag) > _version_tuple(mpv):
             report.findings.append(Finding(
                 f"libmpv-windows:mpv@{tag}", [56],
-                f"mpv 出了新发布 **{tag}**（Windows 自建为 {mpv}）。阅读发布说明（选项改名 / 删除、"
-                "依赖版本要求）后，按 architecture §6.4.6 第 2 项在 Tsumugi-libmpv 中发新修订，再更新 windows/libmpv.lock。",
+                f"mpv 出了新发布 **{tag}**（Windows / Android 自建为 {mpv}）。阅读发布说明（选项改名 / 删除、"
+                "依赖版本要求）后，按 architecture §6.4.6 第 2 项在 Tsumugi-libmpv 中发新修订，再更新 windows/、android/libmpv.lock。",
             ))
     except Exception as e:  # noqa: BLE001
         report.errors.append(f"mpv 最新发布：{e}")
@@ -263,12 +270,12 @@ def check_libmpv_windows(report: Report) -> None:
         )
         same_line = [t for v, t in releases if v[:2] == cur[:2] and v > cur]
         newer_lines = [t for v, t in releases if v[:2] > cur[:2]]
-        report.checked.append(f"FFmpeg 发布标签（Windows 自建 {ffmpeg}）")
+        report.checked.append(f"FFmpeg 发布标签（Windows / Android 自建 {ffmpeg}）")
         if same_line:
             report.findings.append(Finding(
                 f"libmpv-windows:ffmpeg@{same_line[-1]}", [56],
-                f"FFmpeg 同一发布线出了补丁版本 **{same_line[-1]}**（Windows 自建为 {ffmpeg}），"
-                "通常含安全修复，应尽快在 Tsumugi-libmpv 中更新 windows/sources.tsv、发新修订，再更新 windows/libmpv.lock。",
+                f"FFmpeg 同一发布线出了补丁版本 **{same_line[-1]}**（Windows / Android 自建为 {ffmpeg}），"
+                "通常含安全修复，应尽快在 Tsumugi-libmpv 中更新 windows/、android/sources.tsv、发新修订，再更新两个 libmpv.lock。",
             ))
         if newer_lines:
             report.findings.append(Finding(
