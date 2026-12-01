@@ -776,7 +776,7 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
 |---|---|---|---|---|---|
 | `app_flow_test.dart` | 真实路由与引擎：加载 JS 脚本源 → 搜索 → 详情 → 漫画阅读器翻页（漫画页经源的图片客户端加载）；小说阅读器翻页模式翻到下一章；导出 TXT / EPUB | ✓ | ✓（本机 + CI） | CI | — |
 | `script_stack_depth_test.dart` | QuickJS 原生库加载与栈上限；release 下测深度（文件头注释） | ✓ | ✓（本机 + CI） | CI | Android release 实测 |
-| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✓（本机 + CI，2026-12 起；见下） | — | Android（硬解） |
+| `video_playback_test.dart` | 真实 libmpv 经媒体代理播放（§6.4.2） | ✓ | ✓（本机 + CI，2026-12 起；见下） | CI（2026-12 起，软件渲染） | Android（硬解） |
 | `libmpv_version_test.dart` | 随包 libmpv 的版本与 mpv 选项（§6.4.6 第 2 项） | ✓ | ✓（本机 + CI） | CI | — |
 | `libmpv_env_proxy_test.dart` | 环境变量 `http_proxy` 不影响播放器（#95） | ✓ | ✓（本机 + CI） | CI | — |
 | `hls_direct_open_test.dart` | 不经 `openVideo` 的重新打开、直接打开 HLS，只记录用时（#49 的观察，现象变化不算失败） | ✓ | — | CI | — |

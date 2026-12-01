@@ -1,6 +1,6 @@
 # media_kit_libs_ios_video（Tsumugi 替代包）
 
-`media_kit_libs_ios_video` 1.1.4（MIT，见 `LICENSE`）的替代包，由根目录 `pubspec.yaml` 的 `dependency_overrides` 使用
+`media_kit_libs_ios_video` 1.1.4（MIT，见 `LICENSE`）的替代包，由根目录 `pubspec.yaml` 以直接的 path 依赖使用
 （docs/architecture.md §6.4.6 第 2 项）。
 
 - `ios/Classes/`：与原包相同的空插件类。
