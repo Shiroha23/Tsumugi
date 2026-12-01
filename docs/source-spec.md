@@ -652,6 +652,10 @@ export async function search(keyword, page) {
     MPD 一律拒绝；只有 DASH 的站点请用脚本源返回 HLS 或单文件地址。将来是否支持见 [#42](https://github.com/Shiroha23/Tsumugi/issues/42)。
   - 分片与单文件的响应必须是可识别的媒体容器（MPEG-TS、MP4 / fMP4、Matroska / WebM、FLV、Ogg、ADTS / MP3、AC-3、FLAC、AVI / WAV），
     字幕播放列表中的分片必须是 WebVTT（字幕轨不交给播放器，由客户端自己解析，见上文「视频字幕」）；HLS 以外的播放列表 / 清单、伪装成其他格式的分片会被拒绝。
+  - **能识别不等于各平台都能播放**：客户端在 Windows 上用 libmpv，在 Android / iOS 上用系统播放器（ExoPlayer / AVPlayer，
+    2026-12 决定，迁移完成前手机端仍为 libmpv，architecture §6.4.8）。为了三平台都能播，源应优先返回 HLS（TS 或 fMP4 分片）或 MP4（H.264 + AAC）；
+    MKV / WebM / FLV / AVI、单个 MPEG-TS 文件在 iOS 上不能播放，HEVC / AV1 / AC-3 等编码取决于设备。客户端在打开前识别容器，
+    当前平台不支持时提示用户换清晰度或线路，而不是交给播放器（客户端的播放错误不是本节 §6 的错误码）。
   - `EXT-X-KEY:METHOD=AES-128` 由客户端取密钥并解密；与 `EXT-X-BYTERANGE` 同时使用暂不支持。
   - 音视频不受 20 MB 响应体上限限制；`timeoutMs` 限制等待响应头的时间，以及读取响应体时相邻两块数据的间隔（而不是整个响应）。
   - **下载**（离线播放，architecture §4.5.1）：用户下载剧集时，客户端直接经本源的网络层取同样的地址（不经播放器与代理），
