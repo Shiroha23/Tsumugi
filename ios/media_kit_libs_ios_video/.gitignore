@@ -1,0 +1,5 @@
+# ios/fetch_libmpv.sh 下载、解压的产物（不提交）。
+/ios/.cache/
+/ios/Frameworks/
+/ios/.Frameworks.*
+/ios/.fetch_libmpv.lock*

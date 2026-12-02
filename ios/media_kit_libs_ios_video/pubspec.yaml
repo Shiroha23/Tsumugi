@@ -1,0 +1,21 @@
+# media_kit_libs_ios_video 1.1.4 的替代包（docs/architecture.md §6.4.6 第 2 项），由根目录 pubspec.yaml 以直接的 path 依赖使用；
+# 插件代码（ios/Classes/）与原包相同；ios/media_kit_libs_ios_video.podspec 不再下载
+# media-kit 2023 年的 libmpv（FFmpeg 6.0），改为按 ios/libmpv.lock 下载、校验本项目自建的 Mpv.xcframework。
+name: media_kit_libs_ios_video
+description: Tsumugi 的 media_kit_libs_ios_video 替代包，随包的 Mpv.xcframework 为本项目自建的 libmpv。
+version: 1.1.4+tsumugi
+publish_to: none
+
+environment:
+  sdk: ">=2.17.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: MediaKitLibsIosVideoPlugin

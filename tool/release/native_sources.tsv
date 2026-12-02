@@ -1,27 +1,12 @@
 # 随 Release 上传的原生组件源码（GPL-3.0 §6 / LGPL 的“对应源码”）。
 # 由 tool/release/fetch_native_sources.sh 下载并按 sha256 校验；核对依据见 docs/architecture.md §6.4.1。
 # 列：平台<TAB>组件<TAB>版本<TAB>许可证<TAB>下载地址<TAB>sha256<TAB>保存文件名
-# 平台为逗号分隔的 windows / android / ios。修改 media_kit_libs_*_video 版本时必须同步更新本文件。
+# 平台为逗号分隔的 windows / android / ios。更换自建 libmpv（各平台的 libmpv.lock）时必须同步更新本文件。
 #
 # ---- 构建脚本（含补丁） ----
-# Windows / Android 的 libmpv 由本项目自建（architecture §6.4.6 第 2 项）：收录 Shiroha23/Tsumugi-libmpv 的 Release 中的对应源码包
-# （全部源码发布包 + 构建脚本 + BUILD_INFO.txt），地址与 sha256 必须与 windows/libmpv.lock、android/libmpv.lock 的 sources_* 一致。
+# 三个平台的 libmpv 都由本项目自建（architecture §6.4.6 第 2 项）：收录 Shiroha23/Tsumugi-libmpv 的 Release 中的对应源码包
+# （全部源码发布包 + 构建脚本 + BUILD_INFO.txt），地址与 sha256 必须与 windows/、android/、ios/libmpv.lock 的 sources_* 一致。
 # Android 的 media-kit-android-helper（libmediakitandroidhelper.so 的源码）也在该源码包中。
 windows	Tsumugi-libmpv (Windows libmpv: mpv + FFmpeg + dependencies, build scripts)	libmpv-win-0.42.0-ff8.1.3-r1	LGPL-2.1-or-later AND LGPL-3.0-or-later AND others (see THIRD_PARTY_NOTICES.md)	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-win-0.42.0-ff8.1.3-r1/libmpv-win-0.42.0-ff8.1.3-r1-sources.tar	6d35cc6d60f5d7bf40f7c60c75563b50c04633e91406212e096c6b2127f87dc8	windows/libmpv-win-0.42.0-ff8.1.3-r1-sources.tar
 android	Tsumugi-libmpv (Android libmpv: mpv + FFmpeg + dependencies, media-kit-android-helper, build scripts)	libmpv-android-0.42.0-ff8.1.3-r1	LGPL-2.1-or-later AND LGPL-3.0-or-later AND others (see THIRD_PARTY_NOTICES.md)	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-android-0.42.0-ff8.1.3-r1/libmpv-android-0.42.0-ff8.1.3-r1-sources.tar	8677d37bd81a9e49c4c3d84fe3a79a6816281c7b5bd437c856ac242538adf143	android/libmpv-android-0.42.0-ff8.1.3-r1-sources.tar
-ios	libmpv-darwin-build	v0.6.0 (4286f5557bdccc0747030e3c376ce5cd160a96a0)	MIT	https://github.com/media-kit/libmpv-darwin-build/archive/4286f5557bdccc0747030e3c376ce5cd160a96a0.tar.gz	092a4bc3dcabcd1d9f931e98664616093e6cad969ddf9be03bf259c1c23bd8e0	ios/libmpv-darwin-build-v0.6.0.tar.gz
-#
-# ---- mpv / FFmpeg ----
-ios	mpv	0.36.0	LGPL-2.1-or-later	https://github.com/mpv-player/mpv/archive/refs/tags/v0.36.0.tar.gz	29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6	ios/mpv-0.36.0.tar.gz
-ios	FFmpeg	6.0 (n6.0)	LGPL-3.0-or-later	https://ffmpeg.org/releases/ffmpeg-6.0.tar.xz	57be87c22d9b49c112b6d24bc67d42508660e6b718b3db89c44e47e289137082	common/ffmpeg-6.0.tar.xz
-#
-# ---- iOS 依赖（downloads.lock；只列 video-default 用到的） ----
-ios	dav1d	1.2.1	BSD-2-Clause	https://code.videolan.org/videolan/dav1d/-/archive/1.2.1/dav1d-1.2.1.tar.bz2	a4003623cdc0109dec3aac8435520aa3fb12c4d69454fa227f2658cdb6dab5fa	ios/dav1d-1.2.1.tar.bz2
-ios	FreeType	2.13.2	FTL OR GPL-2.0-or-later	https://downloads.sourceforge.net/project/freetype/freetype2/2.13.2/freetype-2.13.2.tar.xz	12991c4e55c506dd7f9b765933e62fd2be2e06d421505d7950a132e4f1bb484d	ios/freetype-2.13.2.tar.xz
-ios	FriBidi	1.0.13	LGPL-2.1-or-later	https://github.com/fribidi/fribidi/releases/download/v1.0.13/fribidi-1.0.13.tar.xz	7fa16c80c81bd622f7b198d31356da139cc318a63fc7761217af4130903f54a2	common/fribidi-1.0.13.tar.xz
-ios	HarfBuzz	8.1.1	MIT	https://github.com/harfbuzz/harfbuzz/archive/8.1.1.tar.gz	b16e6bc0fc7e6a218583f40c7d201771f2e3072f85ef6e9217b36c1dc6b2aa25	ios/harfbuzz-8.1.1.tar.gz
-ios	libass	0.17.1	ISC	https://github.com/libass/libass/releases/download/0.17.1/libass-0.17.1.tar.xz	f0da0bbfba476c16ae3e1cfd862256d30915911f7abaa1b16ce62ee653192784	common/libass-0.17.1.tar.xz
-ios	libxml2	2.11.5	MIT	https://download.gnome.org/sources/libxml2/2.11/libxml2-2.11.5.tar.xz	3727b078c360ec69fa869de14bd6f75d7ee8d36987b071e6928d4720a28df3a6	ios/libxml2-2.11.5.tar.xz
-ios	Mbed TLS	3.4.1	Apache-2.0 OR GPL-2.0-or-later	https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v3.4.1.tar.gz	a420fcf7103e54e775c383e3751729b8fb2dcd087f6165befd13f28315f754f5	ios/mbedtls-3.4.1.tar.gz
-ios	uchardet	0.0.8	MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later	https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz	e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0	common/uchardet-0.0.8.tar.xz
-ios	libpng	1.6.40	libpng-2.0	https://downloads.sourceforge.net/project/libpng/libpng16/1.6.40/libpng-1.6.40.tar.xz	535b479b2467ff231a3ec6d92a525906fb8ef27978be4f66dbe05d3f3a01b3a1	ios/libpng-1.6.40.tar.xz
+ios	Tsumugi-libmpv (iOS libmpv: mpv + FFmpeg + dependencies, build scripts)	libmpv-ios-0.42.0-ff8.1.3-r1	LGPL-2.1-or-later AND LGPL-3.0-or-later AND others (see THIRD_PARTY_NOTICES.md)	https://github.com/Shiroha23/Tsumugi-libmpv/releases/download/libmpv-ios-0.42.0-ff8.1.3-r1/libmpv-ios-0.42.0-ff8.1.3-r1-sources.tar	414bc3a2ee16687a205d56cb5c448e906544a0990aaf8c9d4570f77d2c4dd774	ios/libmpv-ios-0.42.0-ff8.1.3-r1-sources.tar

@@ -1,13 +1,15 @@
 // 进程环境变量 http_proxy 不能让 libmpv（FFmpeg 的 http 协议）把播放请求发给别的代理
-// （architecture §6.4.6 第 2 项：Windows / Android 的自建 libmpv 带补丁 ffmpeg-8.1.3-no-env-http-proxy.patch，#95）。
+// （architecture §6.4.6 第 2 项：三个平台的自建 libmpv 都带补丁 ffmpeg-8.1.3-no-env-http-proxy.patch，#95）。
 //
 //   flutter test integration_test/libmpv_env_proxy_test.dart -d windows
 //   flutter test integration_test/libmpv_env_proxy_test.dart -d <Android 设备> --dart-define=TSUMUGI_MOCK_SERVER=127.0.0.1:8081
 //   （设备上先按 docs/architecture.md「设备与模拟器上的集成测试」启动 mock 服务器并 adb reverse。）
+//   flutter test integration_test/libmpv_env_proxy_test.dart -d <iOS 模拟器> --dart-define=TSUMUGI_MOCK_SERVER=127.0.0.1:8081
+//   （模拟器与宿主共用网络，不需要端口转发。）
 //
-// iOS 仍用 media_kit 插件固定的 FFmpeg 6.0，它会读取 http_proxy（第 3 步修复），跳过。
 // 环境变量要设在 libmpv 读取的那份环境里：Windows 用 UCRT 的 _wputenv_s（libmpv-2.dll 与 Dart 进程共用 ucrtbase 的环境副本），
-// Android 用 bionic 的 setenv。不能在启动 flutter 前设置，因为 flutter 工具自己连接测试进程时也会走 http_proxy。
+// Android 用 bionic 的 setenv，iOS 用进程中 libSystem 的 setenv。不能在启动 flutter 前设置，
+// 因为 flutter 工具自己连接测试进程时也会走 http_proxy。
 
 import 'dart:ffi';
 import 'dart:io';
@@ -39,10 +41,15 @@ typedef _UnsetEnvDart = int Function(Pointer<Uint8>);
 void _setEnv(String name, String value) =>
     Platform.isWindows ? _setCrtEnv(name, value) : _setLibcEnv(name, value);
 
-/// 删除环境变量（Windows 上 `_wputenv_s` 设为空即删除；Android 用 bionic 的 unsetenv）。
+/// Android 的 bionic（libc.so）；iOS 的 libSystem 已在进程中（setenv / malloc 等从进程符号表查找）。
+DynamicLibrary _libc() => Platform.isAndroid
+    ? DynamicLibrary.open('libc.so')
+    : DynamicLibrary.process();
+
+/// 删除环境变量（Windows 上 `_wputenv_s` 设为空即删除；Android / iOS 用 libc 的 unsetenv）。
 void _unsetEnv(String name) {
   if (Platform.isWindows) return _setCrtEnv(name, '');
-  final libc = DynamicLibrary.open('libc.so');
+  final libc = _libc();
   final unsetenv = libc.lookupFunction<_UnsetEnvNative, _UnsetEnvDart>(
     'unsetenv',
   );
@@ -68,9 +75,9 @@ void _restoreEnv(Map<String, String?> original) {
   }
 }
 
-/// Android：bionic 的 setenv（名称与值都是 ASCII）。
+/// Android / iOS：libc 的 setenv（名称与值都是 ASCII）。
 void _setLibcEnv(String name, String value) {
-  final libc = DynamicLibrary.open('libc.so');
+  final libc = _libc();
   final setenv = libc.lookupFunction<_SetEnvNative, _SetEnvDart>('setenv');
   final malloc = libc.lookupFunction<_MallocNative, _MallocDart>('malloc');
   final free = libc.lookupFunction<_FreeNative, _FreeDart>('free');
@@ -183,6 +190,6 @@ void main() {
         client.close();
         await server.close();
       }
-    }, skip: !(Platform.isWindows || Platform.isAndroid));
+    }, skip: !(Platform.isWindows || Platform.isAndroid || Platform.isIOS));
   }
 }

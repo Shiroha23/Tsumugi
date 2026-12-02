@@ -1,10 +1,8 @@
-// Windows / Android 随包的 libmpv 是本项目自建的版本（architecture §6.4.6 第 2 项），且 media_kit 与本项目设置的
+// 三个平台随包的 libmpv 都是本项目自建的版本（architecture §6.4.6 第 2 项），且 media_kit 与本项目设置的
 // mpv 选项在该版本中都生效。
 //
 //   flutter test integration_test/libmpv_version_test.dart -d windows
-//   flutter test integration_test/libmpv_version_test.dart -d <Android 设备>
-//
-// iOS 仍用 media_kit 插件固定的旧版本（第 3 步再换），只打印版本。
+//   flutter test integration_test/libmpv_version_test.dart -d <Android 设备 / iOS 模拟器>
 
 import 'dart:io';
 
@@ -28,9 +26,9 @@ void main() {
       final mpv = await native.getProperty('mpv-version');
       final ffmpeg = await native.getProperty('ffmpeg-version');
       debugPrint('mpv-version=$mpv ffmpeg-version=$ffmpeg');
-      if (!Platform.isWindows && !Platform.isAndroid) return;
+      if (!Platform.isWindows && !Platform.isAndroid && !Platform.isIOS) return;
 
-      // 与许可证声明中该平台的版本完全一致；声明与 windows/libmpv.lock、android/libmpv.lock 的一致性由
+      // 与许可证声明中该平台的版本完全一致；声明与各平台 libmpv.lock 的一致性由
       // test/tool/libmpv_lock_test.dart 检查（设备上读不到仓库文件）。
       String version(String component) => nativeComponents
           .singleWhere((c) => c.name == component)
