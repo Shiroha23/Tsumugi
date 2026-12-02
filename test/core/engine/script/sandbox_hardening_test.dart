@@ -163,37 +163,48 @@ void main() {
     });
   });
 
-  // 常见规模上与原生实现的耗时对比。阈值放宽到足以容忍 CI 的计时抖动，只拦截“明显变慢”。
+  // 常见规模上与原生实现的耗时对比。只拦截“明显变慢”：两边交替各跑几轮、每项取最小值，
+  // 去掉 CI 上 GC、调度等单次抖动（单轮计时曾让 concat 偶发超出阈值）。
   test('常见用法的耗时与原生实现相近', () async {
+    const rounds = 3;
     const long = ScriptLimits(
       cpuTime: Duration(minutes: 2),
       wallTime: Duration(minutes: 3),
     );
     final bare = JSRuntime.create(const JSRuntimeConfig(enableEval: false));
-    final List<dynamic> native;
-    try {
-      native = jsonDecode(
-        bare
-            .evaluateJavascript('$bench\nJSON.stringify(benchCases());')
-            .asDartString,
-      ) as List;
-    } finally {
-      bare.release();
-    }
+    addTearDown(bare.release);
+    bare.evaluateJavascript(bench);
     final rt = QuickJsScriptRuntime(host: const {}, limits: long);
     addTearDown(rt.dispose);
     await rt.load(
       '$bench\nexport function run() { return JSON.stringify(benchCases()); }',
     );
-    final hardened = jsonDecode(await rt.call('run') as String) as List;
+
+    // 名称 → 各轮中的最小耗时（毫秒）；名称顺序即 benchCases() 的顺序。
+    final native = <String, int>{};
+    final hardened = <String, int>{};
+    void keepMin(Map<String, int> best, String json) {
+      for (final [name as String, ms as int] in jsonDecode(json) as List) {
+        final prev = best[name];
+        best[name] = prev == null || ms < prev ? ms : prev;
+      }
+    }
+
+    for (var r = 0; r < rounds; r++) {
+      keepMin(
+        native,
+        bare.evaluateJavascript('JSON.stringify(benchCases());').asDartString,
+      );
+      keepMin(hardened, await rt.call('run') as String);
+    }
 
     // concat / flat / flatMap 一律走逐步执行的实现（architecture §6.1），其余常见规模走原生实现。
     const slowFactor = {'concat': 4, 'flat': 12, 'flatMap': 12};
     final report = <String>[];
     final tooSlow = <String>[];
-    for (var i = 0; i < native.length; i++) {
-      final [name as String, base as int] = native[i] as List;
-      final ms = (hardened[i] as List)[1] as int;
+    expect(hardened.keys, native.keys);
+    for (final MapEntry(key: name, value: base) in native.entries) {
+      final ms = hardened[name]!;
       report.add('$name: $base ms → $ms ms');
       final factor = slowFactor[name] ?? 2;
       if (ms > base * factor + 30) tooSlow.add(report.last);
