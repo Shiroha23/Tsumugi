@@ -48,31 +48,45 @@ void main() {
     expect(current, next);
   });
 
-  test('自检失败先使代理失效，再从保存的位置重新打开', () async {
+  test('自检通过或播放已变更时保留代理', () async {
     final origin = Uri.parse('http://127.0.0.1:8080');
-    const position = Duration(seconds: 42);
-    final calls = <Object>[];
-    for (final (healthy, current) in [
-      (true, true),
-      (false, false),
-      (false, true),
-    ]) {
-      calls.clear();
+    for (final isLocal in [false, true]) {
+      for (final healthy in [false, true]) {
+        await recoverVideoProxy(
+          origin: origin,
+          position: Duration.zero,
+          isLocal: isLocal,
+          stillCurrent: () => healthy,
+          invalidate: () => fail('不应使代理失效'),
+          reopen: (_, {required skipLocal}) => fail('不应重新打开'),
+          check: (uri) async {
+            expect(uri, origin);
+            return healthy;
+          },
+        );
+      }
+    }
+  });
+
+  for (final (label, isLocal) in [('在线', false), ('离线', true)]) {
+    test('$label 会话自检失败后重建代理，从原位置按原播放方式重新打开', () async {
+      final origin = Uri.parse('http://127.0.0.1:8080');
+      const position = Duration(seconds: 42);
+      final calls = <Object>[];
       await recoverVideoProxy(
         origin: origin,
         position: position,
-        stillCurrent: () => current,
+        isLocal: isLocal,
+        stillCurrent: () => true,
         invalidate: () => calls.add('invalidate'),
-        reopen: calls.add,
+        reopen: (from, {required skipLocal}) =>
+            calls.add((from, skipLocal ? '在线' : '离线')),
         check: (uri) async {
           calls.add(uri);
-          return healthy;
+          return false;
         },
       );
-      expect(calls, [
-        origin,
-        if (!healthy && current) ...['invalidate', position],
-      ]);
-    }
-  });
+      expect(calls, [origin, 'invalidate', (position, label)]);
+    });
+  }
 }

@@ -1631,6 +1631,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
   - 可用 → 不做任何事；
   - 不可用（应用曾被挂起、监听套接字被系统回收）→ 释放 `mediaProxyProvider` 并重启代理，**新建会话**，从记下的位置重新打开当前剧集；
     不复用旧令牌，不对旧端口重试。
+- 离线回放同样适用；代理重建后，从已下载的文件重新打开剧集。
 - 这一检查对“设置关闭”时同样有用（暂停后长时间在后台再回来），因此不依赖开关。
 
 **6. 换集与错误**
@@ -1679,9 +1680,9 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 **11. 实现拆分**（顺序执行）
 
 1. 音频会话与音频焦点（iOS 类别 / 中断 / 路由，Android 焦点 / 耳机拔出）：不依赖开关，修正现有行为。
-2. `MediaSessionController` 接口与通道、设置项（应用支持目录 `video_settings.json`，设置页新增「视频」一项）、后台视频轨切换、
+2. `MediaSessionController` 接口与通道、设置项（应用支持目录 `video_settings.json`）、后台视频轨切换、
    代理自检与重建、`VideoBackgroundPause` 按设置工作、后台自动下一集。
-3. Android `PlaybackService` + `MediaSession` 通知；iOS Now Playing 与远程命令；设备测试。
+3. Android `PlaybackService` + `MediaSession` 通知；iOS 后台音频、Now Playing 与远程命令；设置页新增「视频」入口；设备测试。
 
 **已拍板**（用户，2026-12-03）
 
@@ -1691,7 +1692,8 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 
 **实现记录**：第 1 项已实现。测试：`test/shared/media_session/audio_session_test.dart`、`test/features/video/video_audio_session_test.dart`、`integration_test/audio_session_test.dart`。
 
-第 2 项已实现。设置在打开播放页时读取一次，播放中修改下次打开生效。测试见 `test/shared/video/video_settings_test.dart`、
+第 2 项已实现。设置在打开播放页时读取一次，播放中修改下次打开生效。设置页的「视频」入口随第 3 项加入，因为原生前台服务和后台音频就绪前，
+开启该设置会导致应用在后台被系统挂起或无法出声。测试见 `test/shared/video/video_settings_test.dart`、
 `test/shared/video/media_proxy_health_test.dart`、`test/shared/media_session/media_session_test.dart`、`test/features/video/video_background_playback_test.dart`、
 `test/features/video/video_media_session_test.dart`、`integration_test/background_playback_test.dart`。
 

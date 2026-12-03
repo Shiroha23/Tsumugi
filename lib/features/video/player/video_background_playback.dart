@@ -31,12 +31,13 @@ class BackgroundVideoTrack {
 Future<void> recoverVideoProxy({
   required Uri origin,
   required Duration position,
+  required bool isLocal,
   required bool Function() stillCurrent,
   required void Function() invalidate,
-  required void Function(Duration) reopen,
+  required void Function(Duration, {required bool skipLocal}) reopen,
   Future<bool> Function(Uri) check = isMediaProxyHealthy,
 }) async {
   if (await check(origin) || !stillCurrent()) return;
   invalidate();
-  reopen(position);
+  reopen(position, skipLocal: !isLocal);
 }

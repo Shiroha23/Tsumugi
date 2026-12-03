@@ -303,21 +303,22 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   Future<void> _onResume() async {
     if (_continuesInBackground) _backgroundTrack.restore().ignore();
     final stream = _stream;
-    if (_loading || stream == null || stream.isLocal) return;
+    if (_loading || stream == null) return;
     final generation = _generation;
     final lifecycle = ++_lifecycleGeneration;
     final state = _player.state;
     await recoverVideoProxy(
       origin: Uri.parse(stream.url.origin),
       position: state.position,
+      isLocal: stream.isLocal,
       stillCurrent: () =>
           _current(generation) &&
           lifecycle == _lifecycleGeneration &&
           !_background.inBackground,
       invalidate: () => ref.invalidate(mediaProxyProvider),
-      reopen: (position) => _load(
+      reopen: (position, {required skipLocal}) => _load(
         start: position,
-        skipLocal: true,
+        skipLocal: skipLocal,
         pauseAfterOpen: !state.playing,
       ).ignore(),
     );
