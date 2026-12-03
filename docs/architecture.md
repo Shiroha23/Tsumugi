@@ -1566,7 +1566,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 
 **结论**
 
-- 新增设置「后台继续播放」（Android / iOS，**默认关**，待确认 A）。关闭时行为与现在相同（§5.2「切到后台」）。
+- 新增设置「后台继续播放」（Android / iOS，**默认关**）。关闭时行为与现在相同（§5.2「切到后台」）。
 - 开启时：切到后台继续出声，**视频轨停用**（`vid=no`），回到前台恢复；锁屏、通知栏、耳机 / 蓝牙按键可以播放 / 暂停 / 跳转 / 换集。
 - 不引入第三方插件：Android 自写 `mediaPlayback` 前台服务与系统 `MediaSession`；iOS 在 `AppDelegate` 中设置音频会话与
   Now Playing / 远程命令。通道为本项目自己的 `io.github.tsumugi/media_session`（与 §4.5.1 的 `background_download` 同样做法）。
@@ -1658,7 +1658,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 **9. 不做 / 以后再说**
 
 - iOS 画中画：已放弃（libmpv 没有 `AVPlayerLayer`，需 `AVSampleBufferDisplayLayer` 送帧，成本高）。
-- Android 画中画：与播放器无关（Activity 级，libmpv 纹理可用），约 60–100 行 Kotlin，但不在本次范围，待确认 B。
+- Android 画中画：与播放器无关（Activity 级，libmpv 纹理可用），约 60–100 行 Kotlin，本次不做，以后单独评估。
 - 后台播放时只放音频流以省流量（例如 HLS 只取音频轨）：需要代理与播放器配合选流，收益只在音视频分离的 HLS 上，以后再说。
 
 **10. 测试**（不做人工测试，§5.4）
@@ -1683,11 +1683,11 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
    代理自检与重建、`VideoBackgroundPause` 按设置工作、后台自动下一集。
 3. Android `PlaybackService` + `MediaSession` 通知；iOS Now Playing 与远程命令；设备测试。
 
-**待确认**（推荐在前）
+**已拍板**（用户，2026-12-03）
 
-- A.「后台继续播放」的默认值：**关（推荐）**，与现在的行为一致，后台播放耗电耗流量，由用户主动打开 / 开，多数用户期望锁屏后还能听。
-- B. Android 画中画：**本次不做（推荐）**，以后单独评估 / 顺带放进第 3 个 PR。
-- C. 锁屏 / 通知 / 耳机的快退快进步长：**10 s（推荐）** / 15 s（iOS 系统图标的默认值）。
+- A.「后台继续播放」默认**关**：与现在的行为一致；后台播放耗电耗流量，由用户主动打开。
+- B. Android 画中画本次**不做**，以后单独评估。
+- C. 锁屏 / 通知 / 耳机的快退快进步长为 **10 s**。
 
 ## 7. 里程碑
 
