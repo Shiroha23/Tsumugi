@@ -87,15 +87,25 @@ class VideoFullscreenController extends ChangeNotifier {
 /// 应用切到后台时暂停（architecture §5.2「切到后台」）：`hidden` / `paused` / `detached` 时调用 [onBackground]；
 /// 回到前台不自动播放。[inBackground] 供加载完成时判断是否应立即暂停。
 class VideoBackgroundPause with WidgetsBindingObserver {
-  VideoBackgroundPause({required this.enabled, required this.onBackground});
+  VideoBackgroundPause({
+    required this.enabled,
+    required this.onBackground,
+    this.continuePlayback,
+    this.onBackgroundPlayback,
+    this.onResume,
+  });
 
   /// 返回 false 时（桌面）不处理。
   final bool Function() enabled;
   final VoidCallback onBackground;
+  final bool Function()? continuePlayback;
+  final VoidCallback? onBackgroundPlayback;
+  final VoidCallback? onResume;
 
   bool _inBackground = false;
 
   bool get inBackground => _inBackground;
+  bool get shouldPause => inBackground && !(continuePlayback?.call() ?? false);
 
   void attach() => WidgetsBinding.instance.addObserver(this);
 
@@ -110,10 +120,16 @@ class VideoBackgroundPause with WidgetsBindingObserver {
       case AppLifecycleState.detached:
         if (!_inBackground) {
           _inBackground = true;
-          onBackground();
+          if (shouldPause) {
+            onBackground();
+          } else {
+            onBackgroundPlayback?.call();
+          }
         }
       case AppLifecycleState.resumed:
+        final wasInBackground = _inBackground;
         _inBackground = false;
+        if (wasInBackground) onResume?.call();
       case AppLifecycleState.inactive:
         break;
     }

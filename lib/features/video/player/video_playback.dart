@@ -59,7 +59,7 @@ abstract interface class VideoPlayback
 /// 把 media_kit 的 [Player] 适配为 [VideoPlayback]。
 class PlayerVideoPlayback extends ValueNotifier<VideoPlaybackState>
     implements VideoPlayback {
-  PlayerVideoPlayback(this._player)
+  PlayerVideoPlayback(this._player, {this.onSeek})
     : super(
         VideoPlaybackState(
           position: _player.state.position,
@@ -80,6 +80,7 @@ class PlayerVideoPlayback extends ValueNotifier<VideoPlaybackState>
   }
 
   final Player _player;
+  final void Function(Duration position)? onSeek;
   final _subscriptions = <StreamSubscription<Object?>>[];
 
   @override
@@ -89,7 +90,10 @@ class PlayerVideoPlayback extends ValueNotifier<VideoPlaybackState>
   Future<void> pause() => _player.pause();
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    await _player.seek(position);
+    onSeek?.call(position);
+  }
 
   @override
   Future<void> setRate(double rate) => _player.setRate(rate);

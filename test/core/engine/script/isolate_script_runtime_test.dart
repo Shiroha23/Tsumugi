@@ -256,7 +256,11 @@ void main() {
       ),
     );
     final failedAfter = watch.elapsed;
-    expect(failedAfter, greaterThanOrEqualTo(wall + grace));
+    // 看门狗的 Timer 与 Stopwatch 计时来源不同，CI 上可能早触发几十到几百微秒（#107），下限留 5 ms 容差。
+    expect(
+      failedAfter,
+      greaterThanOrEqualTo(wall + grace - const Duration(milliseconds: 5)),
+    );
     expect(failedAfter, lessThan(wall + grace + const Duration(seconds: 1)));
     expect(ticks, greaterThan(failedAfter.inMilliseconds ~/ 20 ~/ 2));
 
