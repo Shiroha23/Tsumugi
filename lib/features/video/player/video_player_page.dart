@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -8,18 +9,24 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
+import '../../../shared/image/image_providers.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/media_session/audio_session.dart';
+import '../../../shared/media_session/media_session.dart';
 import '../../../shared/video/media_proxy_providers.dart';
 import '../../../shared/video/player_options.dart';
 import '../../../shared/video/subtitle_providers.dart';
+import '../../../shared/video/video_settings.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/network_error_mapping.dart';
+import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
 import 'video_audio_session.dart';
+import 'video_background_playback.dart';
+import 'video_media_session.dart';
 import 'video_player_detail.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
@@ -64,15 +71,33 @@ const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   late final Player _player = createVideoPlayer();
   late final VideoController _video = createVideoController(_player);
-  late final PlayerVideoPlayback _playback = PlayerVideoPlayback(_player);
+  late final PlayerVideoPlayback _playback = PlayerVideoPlayback(
+    _player,
+    onSeek: (position) => _mediaSession?.seeked(position),
+  );
   late final VideoAudioSession _audioSession;
+  VideoMediaSession? _mediaSession;
+  bool get _continuesInBackground => _mediaSession != null;
+  late final _backgroundTrack = BackgroundVideoTrack(
+    currentTrack: () => _player.state.track.video,
+    setTrack: _player.setVideoTrack,
+  );
+  int _lifecycleGeneration = 0;
   final _fullscreen = VideoFullscreenController();
   late final _background = VideoBackgroundPause(
     enabled: () => mounted && _touch,
+    continuePlayback: () => _continuesInBackground,
     onBackground: () {
+      _lifecycleGeneration++;
       _audioSession.cancelInterruptionResume();
       if (_player.state.playing) _player.pause().ignore();
     },
+    onBackgroundPlayback: () {
+      _lifecycleGeneration++;
+      if (_loading) _backgroundLoad = true;
+      if (_stream != null) _backgroundTrack.disable().ignore();
+    },
+    onResume: () => _onResume().ignore(),
   );
 
   /// 播放器子树：全屏切换布局时保留状态。
@@ -98,6 +123,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   /// 写入历史的条目快照（详情加载后得到）。
   LibraryItem? _item;
   VideoPlaylist? _playlist;
+  MediaDetailData? _detail;
+  String? _sourceName;
+  Future<Uint8List?>? _sessionArtwork;
 
   Object? _error;
   String? _playerError;
@@ -189,7 +217,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     _audioSession = VideoAudioSession(
       session: ref.read(audioSessionControllerProvider),
       playback: _playback,
-      canResume: () => !_background.inBackground,
+      canResume: () => !_background.shouldPause,
     );
     _fullscreen.addListener(_onFullscreenChanged);
     _background.attach();
@@ -202,6 +230,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         }),
       )
       ..add(_player.stream.completed.listen(_onCompleted))
+      ..add(_player.stream.duration.listen((_) => _updateSessionMetadata()))
       ..add(_player.stream.tracks.listen(_onTracks))
       ..add(
         _player.stream.rate.listen((r) {
@@ -235,7 +264,34 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       (_, next) => _onDetail(next),
       fireImmediately: true,
     );
-    _load();
+    _loadSettingsAndPlay();
+  }
+
+  Future<void> _loadSettingsAndPlay() async {
+    // 设置在打开播放页时读取一次，播放中修改下次打开生效。
+    final store = ref.read(videoSettingsStoreProvider);
+    final settings = await store.load();
+    if (!mounted) return;
+    if (settings.backgroundPlayback && _touch) {
+      _mediaSession = VideoMediaSession(
+        session: ref.read(mediaSessionControllerProvider),
+        playback: _playback,
+        moveEpisode: (offset) {
+          final at = _location;
+          final target = at == null ? null : _playlist?.neighbor(at, offset);
+          if (target != null) _openEpisode(target);
+        },
+        cancelInterruptionResume: _audioSession.cancelInterruptionResume,
+      );
+      ref.read(sourceRegistryProvider).get(widget.sourceId).then((source) {
+        if (!mounted) return;
+        _sourceName = source?.name;
+        _updateSessionMetadata();
+      }).ignore();
+    }
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null) _background.didChangeAppLifecycleState(state);
+    if (_generation == 0) await _load();
   }
 
   // ---------------------------------------------------------------------------
@@ -243,6 +299,29 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   /// Android / iOS：触控控件、页面内全屏、切到后台时暂停。
   bool get _touch => isTouchVideoPlatform(Theme.of(context).platform);
+
+  Future<void> _onResume() async {
+    if (_continuesInBackground) _backgroundTrack.restore().ignore();
+    final stream = _stream;
+    if (_loading || stream == null || stream.isLocal) return;
+    final generation = _generation;
+    final lifecycle = ++_lifecycleGeneration;
+    final state = _player.state;
+    await recoverVideoProxy(
+      origin: Uri.parse(stream.url.origin),
+      position: state.position,
+      stillCurrent: () =>
+          _current(generation) &&
+          lifecycle == _lifecycleGeneration &&
+          !_background.inBackground,
+      invalidate: () => ref.invalidate(mediaProxyProvider),
+      reopen: (position) => _load(
+        start: position,
+        skipLocal: true,
+        pauseAfterOpen: !state.playing,
+      ).ignore(),
+    );
+  }
 
   void _onFullscreenChanged() {
     if (mounted) setState(() {});
@@ -277,11 +356,17 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   void _onDetail(AsyncValue<MediaDetailData> value) {
     final data = value.value;
     if (data == null) return;
+    if (_detail != data) {
+      _detail = data;
+      _sessionArtwork = null;
+      _sessionDescription = null;
+    }
     final playlist = VideoPlaylist(data.detail);
     setState(() {
       _playlist = playlist;
       _line = playlist.locate(_unitId, preferLine: _line)?.line ?? _line;
     });
+    _updateSessionMetadata();
     videoItemSnapshot(
       library: ref.read(libraryRepositoryProvider),
       history: ref.read(historyRepositoryProvider),
@@ -302,6 +387,52 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   String? get _unitTitle {
     final at = _location;
     return (at == null ? null : _playlist?.unitAt(at)?.title) ?? widget.title;
+  }
+
+  (int, String, String, Duration, bool, bool)? _sessionDescription;
+
+  void _updateSessionMetadata() {
+    final session = _mediaSession;
+    if (session == null || _loading || _error != null || _playerError != null) {
+      return;
+    }
+    final detail = _detail;
+    final title = _unitTitle ?? '视频';
+    final subtitle = [?detail?.detail.title, ?_sourceName].join(' · ');
+    final duration = _player.state.duration;
+    final at = _location;
+    final hasNext = at != null && _playlist?.neighbor(at, 1) != null;
+    final hasPrevious = at != null && _playlist?.neighbor(at, -1) != null;
+    final description = (
+      _generation,
+      title,
+      subtitle,
+      duration,
+      hasNext,
+      hasPrevious,
+    );
+    if (_sessionDescription == description) return;
+    _sessionDescription = description;
+    if (detail?.detail.cover case final cover? when cover.isNotEmpty) {
+      _sessionArtwork ??= mediaSessionArtwork(
+        ref
+            .read(sourceImageLoaderProvider)
+            .load(
+              widget.sourceId,
+              ImageRef(url: cover, headers: detail!.sourceHeaders),
+            ),
+      );
+    }
+    session
+        .describe(
+          title: title,
+          subtitle: subtitle,
+          duration: duration,
+          hasNext: hasNext,
+          hasPrevious: hasPrevious,
+          artwork: _sessionArtwork,
+        )
+        .ignore();
   }
 
   /// 报告当前进度（加载中、详情未到时不报告）。
@@ -346,10 +477,19 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     // 代理记录的上游失败（白名单、人机验证、超时……）比播放器的错误文字更有用：
     // 人机验证 / 登录时显示「打开验证页」，完成后重新加载。
     final failure = _stream?.lastFailure;
+    final error = failure?.toSourceException();
+    if (_continuesInBackground &&
+        (_background.inBackground || _backgroundLoad)) {
+      _audioSession.cancelInterruptionResume();
+      _player.pause().ignore();
+      _mediaSession?.failed(
+        error == null ? '播放失败' : backgroundPlaybackError(error),
+      );
+    }
     _exitFullscreen();
     setState(() {
-      if (failure != null) {
-        _error = failure.toSourceException();
+      if (error != null) {
+        _error = error;
       } else {
         _playerError = e;
       }
@@ -423,7 +563,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   /// 取当前剧集的 content 并播放；已下载的剧集从本地播放（[skipLocal] 时跳过）。
-  Future<void> _load({Duration? start, bool skipLocal = false}) async {
+  Future<void> _load({
+    Duration? start,
+    bool skipLocal = false,
+    bool pauseAfterOpen = false,
+  }) async {
     // 上一集的流在新一集的 content 到达前不可再选（否则会以旧流播放、进度记到新一集）。
     _streams = const [];
     _streamIndex = -1;
@@ -451,7 +595,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                 charset: s.charset,
               ),
           ]);
-          await _open(generation, 0, from);
+          await _open(generation, 0, from, pauseAfterOpen: pauseAfterOpen);
           return;
         }
       }
@@ -475,7 +619,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       if (!_current(generation)) return;
       _streams = streams;
       _setExternalSubtitles(content.subtitles);
-      await _open(generation, pickStream(streams, _quality), from);
+      await _open(
+        generation,
+        pickStream(streams, _quality),
+        from,
+        pauseAfterOpen: pauseAfterOpen,
+      );
     } on Object catch (e) {
       _fail(generation, e);
     }
@@ -493,8 +642,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     }
   }
 
+  bool _backgroundLoad = false;
+
   int _begin() {
     _audioSession.cancelInterruptionResume();
+    _backgroundLoad = _background.inBackground;
+    _mediaSession?.loading();
     final generation = ++_generation;
     // 内嵌字幕轨属于具体的流：新流的轨道列表到达后按所选标签重新匹配，
     // 开始播放后（轨道列表已确定）才认定某条内嵌轨不存在。
@@ -516,7 +669,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     return generation;
   }
 
-  Future<void> _open(int generation, int index, Duration start) async {
+  Future<void> _open(
+    int generation,
+    int index,
+    Duration start, {
+    bool pauseAfterOpen = false,
+  }) async {
     setState(() => _streamIndex = index);
     final local = _local;
     final proxied = local != null
@@ -535,6 +693,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _hardened = true;
       if (!_current(generation)) return;
     }
+    if (_continuesInBackground && _background.inBackground) {
+      await _backgroundTrack.disable();
+      if (!_current(generation)) return;
+    }
     final opened = DateTime.now();
     await openVideo(
       _player,
@@ -544,10 +706,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       stillCurrent: () => _current(generation),
     );
     if (!_current(generation)) return;
-    // 加载期间切到了后台（含后台播完自动打开下一集）：不在后台继续播放。
-    if (_background.inBackground) {
+    // 关闭后台播放时保留原来的暂停行为；代理恢复时保留此前的暂停状态。
+    if (_background.shouldPause || pauseAfterOpen) {
       _audioSession.cancelInterruptionResume();
       await _player.pause();
+    } else if (_continuesInBackground && _background.inBackground) {
+      await _backgroundTrack.disable(mediaChanged: true);
     }
     if (!_current(generation)) return;
     debugPrint(
@@ -556,6 +720,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       'duration=${_player.state.duration} completed=${_player.state.completed}',
     );
     setState(() => _loading = false);
+    _backgroundLoad = false;
+    if (_error == null && _playerError == null) {
+      _updateSessionMetadata();
+      _mediaSession?.opened();
+    }
     _report(immediate: true);
     // HLS 字幕轨：播放器此时已取过主播放列表，会话中已登记。
     _presentationStart = await presentationStartOf(_player);
@@ -582,6 +751,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   void _fail(int generation, Object e) {
     if (!_current(generation)) return;
+    if (_continuesInBackground &&
+        (_backgroundLoad || _background.inBackground)) {
+      _audioSession.cancelInterruptionResume();
+      _player.pause().ignore();
+    }
+    _backgroundLoad = false;
+    _mediaSession?.failed(backgroundPlaybackError(e));
     _exitFullscreen();
     setState(() {
       _error = e;
@@ -876,6 +1052,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     _hlsCancel.cancel();
     _subtitles.dispose();
     _audioSession.dispose();
+    _mediaSession?.dispose();
     _playback.dispose();
     for (final s in _subscriptions) {
       s.cancel().ignore();

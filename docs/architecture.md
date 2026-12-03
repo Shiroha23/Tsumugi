@@ -1691,6 +1691,10 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 
 **实现记录**：第 1 项已实现。测试：`test/shared/media_session/audio_session_test.dart`、`test/features/video/video_audio_session_test.dart`、`integration_test/audio_session_test.dart`。
 
+第 2 项已实现。设置在打开播放页时读取一次，播放中修改下次打开生效。测试见 `test/shared/video/video_settings_test.dart`、
+`test/shared/video/media_proxy_health_test.dart`、`test/shared/media_session/media_session_test.dart`、`test/features/video/video_background_playback_test.dart`、
+`test/features/video/video_media_session_test.dart`、`integration_test/background_playback_test.dart`。
+
 ## 7. 里程碑
 
 | 阶段 | 内容 |

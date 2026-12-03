@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'media_session_channel.dart';
+
 sealed class AudioSessionEvent {
   const AudioSessionEvent();
 }
@@ -34,20 +36,20 @@ class MethodChannelAudioSessionController implements AudioSessionController {
   MethodChannelAudioSessionController([
     this._channel = const MethodChannel(channelName),
   ]) {
-    _channel.setMethodCallHandler(_handleCall);
+    _unlisten = listenToMediaSessionChannel(_channel, 'audio.event', _onEvent);
   }
 
-  static const channelName = 'io.github.tsumugi/media_session';
+  static const channelName = mediaSessionChannelName;
 
   final MethodChannel _channel;
+  late final void Function() _unlisten;
   final _events = StreamController<AudioSessionEvent>.broadcast();
 
   @override
   Stream<AudioSessionEvent> get events => _events.stream;
 
-  Future<void> _handleCall(MethodCall call) async {
-    if (call.method != 'audio.event') return;
-    final event = switch (call.arguments) {
+  void _onEvent(Object? arguments) {
+    final event = switch (arguments) {
       {'type': 'interruptionBegan'} => const AudioInterruptionBegan(),
       {'type': 'interruptionEnded', 'shouldResume': final bool shouldResume} =>
         AudioInterruptionEnded(shouldResume: shouldResume),
@@ -77,7 +79,7 @@ class MethodChannelAudioSessionController implements AudioSessionController {
   Future<void> deactivate() => _invoke('audio.deactivate');
 
   void dispose() {
-    _channel.setMethodCallHandler(null);
+    _unlisten();
     unawaited(_events.close());
   }
 }
