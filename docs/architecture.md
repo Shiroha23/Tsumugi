@@ -530,7 +530,7 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
 - **屏幕常亮**：用 media_kit `Video` 的 `wakelock`（经 `wakelock_plus`，按播放状态开关，`Video` 销毁时释放）：播放时常亮，
   暂停、播完、出错、离开页面时取消。全屏不另建 `Video`，不影响计数。
 - **切到后台**（Android / iOS）：应用进入 `hidden` / `paused` 时暂停，回到前台不自动播放；正在加载时进入后台的，加载完成后立即暂停
-  （包括后台播完自动打开下一集）。桌面沿用 media_kit 的默认行为（只在 `paused` 时暂停）。后台播放留给 M5。
+  （包括后台播完自动打开下一集）。桌面沿用 media_kit 的默认行为（只在 `paused` 时暂停）。设置「后台继续播放」开启时改为继续播放，见 §6.4.8（设计中）。
 - **字幕**（M4，方案与安全边界见 §6.4.7）：标题栏（移动端全屏时在顶栏）的字幕菜单列出「关闭」、`content.subtitles` 中的
   外挂字幕（标签为 `lang`，缺省为“字幕 n”）与流自带的字幕轨（带“（内嵌）”）：HLS 主播放列表声明的字幕轨（`EXT-X-MEDIA:TYPE=SUBTITLES`，
   标签依次为 `NAME`、`LANGUAGE`，由代理登记，#84 起不交给 libmpv），以及单文件容器内的字幕流（MKV / MP4 等，标签为 libmpv 报告的轨道标题 / 语言）；
@@ -855,7 +855,7 @@ ScriptHost：http / storage / cookies ◀═ host 请求（脚本侧 Promise）�
 
 1. **QuickJS 绑定的跨平台可用性** —— M0 已完成验证，结论见 §6.1。
 2. **iOS 分发**：无法上架 App Store，CI 产出未签名 IPA，用户自签。
-3. **音乐后台播放**：需要各平台的媒体会话适配（Android 前台服务、iOS AVAudioSession、Windows SMTC）。
+3. **后台播放与媒体会话**：视频的设计见 §6.4.8（Android 前台服务 + MediaSession、iOS 音频会话 + Now Playing），M5 音乐复用；Windows SMTC 留给 M5。
 4. **XPath / JSONPath 库质量** —— M1 已选型，结论见 §6.2。
 5. **视频播放器的许可证、平台可用性与请求边界** —— M4 已验证，结论见 §6.4。
 
@@ -1473,7 +1473,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 5. **DASH**：**已决定（2026-11）：apiVersion 1 不支持**，已写入 source-spec §5。MPD 改写（`BaseURL`、`SegmentTemplate`、`SegmentList` 等）
    涉及代理的地址边界，推迟到有实际需求时单独评估（[#42](https://github.com/Shiroha23/Tsumugi/issues/42)）。
 6. ~~**移动端交互**~~（已完成，见 §5.2「视频播放」）：横竖屏全屏、触控手势、屏幕常亮、切到后台时暂停。
-   未做：音量 / 亮度手势（需新原生依赖）、转动手机自动进入全屏；iOS 真机（#31）。后台播放留给 M5。
+   未做：音量 / 亮度手势（需新原生依赖）、转动手机自动进入全屏；iOS 真机（#31）。后台播放见 §6.4.8。
 7. ~~**限速与缓存**~~（已完成）：令牌桶移到按源的 `SourceSession`，源实例、图片加载与媒体代理共用；分片走每源固定的媒体配额；
    mpv 磁盘缓存评估后保持关闭（§6.4.3「限速」「播放器缓存」）。
 8. ~~**media_kit_video fork**~~（[#49](https://github.com/Shiroha23/Tsumugi/issues/49)）：实测不可行，保留“重新打开”方案（§6.4.2）。
@@ -1559,6 +1559,136 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 超时、取消、大小上限、只请求同一会话的地址）；`video_playback_test.dart` 中 libmpv 看不到字幕轨、`demuxer-start-time` 与换算一致，
 播放页上中途选中字幕轨、下一集三条依次在各自的时间出现；`video_download_offline_test.dart` 中离线回放经本地会话取字幕轨。
 
+#### 6.4.8 后台播放与锁屏控制（2026-12，设计）
+
+> 状态：设计，待实现。播放器维持 media_kit（三个平台，2026-12-01 决定），手机端为自建 libmpv（§6.4.6）。
+> 本节为视频而写，接口放在 `shared/` 供 M5 音乐复用。画中画不在范围内（iOS 已放弃；Android 见第 9 条）。
+
+**结论**
+
+- 新增设置「后台继续播放」（Android / iOS，**默认关**）。关闭时行为与现在相同（§5.2「切到后台」）。
+- 开启时：切到后台继续出声，**视频轨停用**（`vid=no`），回到前台恢复；锁屏、通知栏、耳机 / 蓝牙按键可以播放 / 暂停 / 跳转 / 换集。
+- 不引入第三方插件：Android 自写 `mediaPlayback` 前台服务与系统 `MediaSession`；iOS 在 `AppDelegate` 中设置音频会话与
+  Now Playing / 远程命令。通道为本项目自己的 `io.github.tsumugi/media_session`（与 §4.5.1 的 `background_download` 同样做法）。
+- 不论开关如何，都补上现在缺少的两件事：iOS 的音频会话类别（第 3 条）与 Android 的音频焦点（第 2 条）。
+- Windows 本次不做（第 8 条）。
+
+**1. 核实过的现状**（依赖版本按 `pubspec.lock`：media_kit 1.2.6、media_kit_video 2.0.1）
+
+- `Video` 默认 `pauseUponEnteringBackgroundMode: true`，在 `paused` / `detached` 时调用 `player.pause()`
+  （`media_kit_video` `lib/src/video/video_texture.dart` 281–299 行）。本项目在触控平台上传 `false`
+  （`video_player_page.dart` 1018 行），改由自己的 `VideoBackgroundPause`（`video_fullscreen.dart` 89 行）在 `hidden` / `paused` / `detached` 时暂停。
+  后台播放只需让 `VideoBackgroundPause` 按设置决定是否暂停，不碰 `Video` 的参数。
+- media_kit 的原生部分**不设置 iOS 音频会话**：`media_kit*` 各包中没有 `AVAudioSession` 的任何调用。会话保持系统默认的
+  `soloAmbient`：静音开关打开时视频没有声音、锁屏后声音停止。这一点只从代码推断，**需在 iOS 模拟器 / 真机实测**。
+- media_kit_video 的 iOS 纹理用 OpenGL ES（`ios/Classes/plugin/gles/`，`EAGLContext`），插件中没有任何前后台处理。
+  iOS 不允许后台进程提交 GL 命令（违反时进程被系统终止），因此后台播放时**必须**停止视频渲染。
+- media_kit 的 Android 部分**不请求音频焦点**，也不处理“耳机拔出”（`media_kit_video` / `media_kit_libs_android_video` 中没有
+  `AudioManager` / `AudioFocus` / `BECOMING_NOISY`）：现在播放时其他应用的声音不会停，来电时也不会自动暂停。
+
+**2. Android**
+
+- **前台服务** `PlaybackService`：`foregroundServiceType="mediaPlayback"`，权限加 `FOREGROUND_SERVICE_MEDIA_PLAYBACK`；
+  与 `DownloadService`（`dataSync`）分开、可同时存在（两条通知）。写法同 `DownloadService`，不依赖 androidx。
+  - 启动：设置开启、播放页开始播放且**应用在前台**时（Android 12+ 不允许从后台启动前台服务）。启动失败或 `startForeground`
+    被拒时，本次进程内不再尝试，进入后台时退回“暂停”。
+  - 停止：离开播放页；关闭设置；暂停后 5 分钟仍未继续（停止前台状态并移除通知，进程随后可能被系统回收）；Flutter 引擎销毁（`stopWithTask`）。
+  - `mediaPlayback` 没有 Android 15 对 `dataSync` 的每日时长限制。
+- **唤醒**：播放中持有部分唤醒锁与 `WifiLock`（`WIFI_MODE_FULL_HIGH_PERF`；代理在 Dart 中取分片，熄屏后也要有 CPU 和网络），暂停即释放。
+- **媒体会话**：系统 `android.media.session.MediaSession` + `Notification.MediaStyle`；前台服务的通知就是这条媒体通知，只有一条。
+  - 动作：播放 / 暂停、快退 / 快进（10 s）、跳转（进度条拖动，`ACTION_SEEK_TO`）、上一集 / 下一集（当前线路中有才显示）。
+  - 锁屏控件、蓝牙 / 有线耳机按键都经这个会话；会话只在服务运行期间为 active。
+- **音频焦点**（不论设置，凡是播放都需要）：开始播放时请求 `AUDIOFOCUS_GAIN`（API 26+ 用 `AudioFocusRequest`，usage `MEDIA`、
+  contentType `MOVIE`）。永久失去 → 暂停；暂时失去（来电等）→ 暂停，焦点回来且是因此暂停的才继续；可降低音量的失去 → 不处理
+  （系统自动降低音量）。暂停超过 5 分钟或离开播放页时放弃焦点。
+- **耳机拔出**：`ACTION_AUDIO_BECOMING_NOISY` → 暂停（只在播放中注册）。
+- **通知权限**：沿用 §4.5.1：Android 13+ 第一次开启设置时请求；被拒时仍可后台播放，只是没有通知与锁屏控件（前台服务照常运行）。
+
+**3. iOS**
+
+- `Info.plist` 加 `UIBackgroundModes: [audio]`（与现有的 `NSAllowsArbitraryLoads` 无关，不改 ATS 配置）。
+- **音频会话**（不论设置，开始播放时设置）：类别 `.playback`、模式 `.moviePlayback`，然后 `setActive(true)`；离开播放页时
+  `setActive(false, options: .notifyOthersOnDeactivation)`。效果：静音开关打开时也有声音（视频应用的常规行为）。
+- **中断**：`AVAudioSession.interruptionNotification`：开始 → 暂停；结束且带 `.shouldResume` 且是因此暂停的 → 继续。
+- **路由变化**：`routeChangeNotification` 的原因为 `.oldDeviceUnavailable`（耳机拔出）→ 暂停。
+- **Now Playing / 远程命令**：`MPNowPlayingInfoCenter.default().nowPlayingInfo`（标题、副标题、封面、时长、已播放时间、倍速）；
+  `MPRemoteCommandCenter` 的 play / pause / togglePlayPause / changePlaybackPosition / skipForward / skipBackward（10 s）/
+  nextTrack / previousTrack（按是否有上一集 / 下一集启用）。只在设置开启时注册；离开播放页时注销并清空 `nowPlayingInfo`。
+- 后台执行只靠 `audio` 后台模式：**暂停后**系统会在短时间内挂起应用（不另申请宽限时间），回前台时按第 5 条自检代理。
+
+**4. 后台时的视频轨**（两平台相同）
+
+- 进入后台（`hidden` / `paused`）且继续播放时：记下当前视频轨，`player.setVideoTrack(VideoTrack.no())`（libmpv `vid=no`）。
+  效果：不再解码和渲染画面（iOS 必须如此，见第 1 条；Android 省电）。
+- 回到前台（`resumed`）：恢复原视频轨。libmpv 会重新初始化视频解码并从当前位置出画面，可能有不到 1 s 的黑屏或停顿。
+- **需实测**：恢复视频轨后音画是否同步；HLS 下停用视频轨后是否仍下载视频分片（音视频复用在同一 TS 分片时仍会下载，只是不解码）；
+  iOS 进入后台到 `vid=no` 生效之间是否还有一帧 GL 渲染（如有，需要在原生侧 `applicationDidEnterBackground` 前同步完成）。
+
+**5. 本地媒体代理与令牌**
+
+- 进入后台不关闭代理会话，令牌不轮换；后台播放中代理照常工作（Android 由前台服务和唤醒锁保持，iOS 由 `audio` 后台模式保持）。
+- 回到前台时，若播放页仍在，先向代理发一次自检请求（`HEAD http://127.0.0.1:<port>/`，期望 404，2 s 超时）：
+  - 可用 → 不做任何事；
+  - 不可用（应用曾被挂起、监听套接字被系统回收）→ 释放 `mediaProxyProvider` 并重启代理，**新建会话**，从记下的位置重新打开当前剧集；
+    不复用旧令牌，不对旧端口重试。
+- 这一检查对“设置关闭”时同样有用（暂停后长时间在后台再回来），因此不依赖开关。
+
+**6. 换集与错误**
+
+- 后台播完：开关开启时按现有的自动下一集逻辑打开并**继续播放**（现在是打开后立即暂停，§5.2）；打开期间通知 / Now Playing 显示“正在加载”。
+- 后台换集时 `content()` 失败：停止，通知显示错误摘要。遇到 `E_CHALLENGE` / `E_LOGIN_REQUIRED`：停止，通知显示“需要验证，请回到应用”，
+  回到前台后按 §5.3 由用户在 WebView 中手动完成；不在后台打开 WebView，不自动重试。
+- 上一集 / 下一集与页面选集面板的按钮走同一个入口（`video_playlist.dart` 的剧集定位与播放页的换集方法），不另写换集逻辑。
+
+**7. Dart 接口与数据边界**
+
+- `lib/shared/media_session/`：`MediaSessionController`（`activate` / `updateMetadata` / `updatePlayback` / `setAvailableActions` /
+  `commands`（`Stream<MediaCommand>`）/ `deactivate`），平台实现经 `MethodChannel('io.github.tsumugi/media_session')`，
+  Windows 与测试用空实现。视频页通过 Riverpod 取用；M5 音乐以后复用同一接口。
+- **Dart 是唯一的状态来源**：元数据与播放状态由 Dart 推给原生，原生只把按键 / 锁屏命令发回 Dart，由播放页操作播放器或换集。
+  播放状态只在播放 / 暂停、倍速变化、跳转、换集时推送（带位置与时间戳，系统自己推算进度），不按秒推送。
+- **原生侧不访问网络**：封面由 Dart 经 `SourceImageLoader`（源的网络层、白名单与 Cookie，§4.1 / §5.4）取得，缩放到最长边 512 px、
+  编码为 PNG 后以字节传入；取不到就不显示封面。不把任何 URL 交给原生组件。
+- 元数据只有标题（剧集名）、副标题（作品名与源名）、时长与封面，不包含源的地址或令牌。
+
+**8. Windows**
+
+- 不做。桌面应用不会被挂起，最小化后本来就继续播放；系统媒体控件（SMTC）需要 WinRT C++ 代码，收益小，留给 M5 音乐一起评估。
+
+**9. 不做 / 以后再说**
+
+- iOS 画中画：已放弃（libmpv 没有 `AVPlayerLayer`，需 `AVSampleBufferDisplayLayer` 送帧，成本高）。
+- Android 画中画：与播放器无关（Activity 级，libmpv 纹理可用），约 60–100 行 Kotlin，本次不做，以后单独评估。
+- 后台播放时只放音频流以省流量（例如 HLS 只取音频轨）：需要代理与播放器配合选流，收益只在音视频分离的 HLS 上，以后再说。
+
+**10. 测试**（不做人工测试，§5.4）
+
+- Dart 单元 / widget 测试：`MediaSessionController` 的空实现与假通道；播放页按开关决定是否暂停、切换视频轨与恢复、
+  命令（播放 / 暂停 / 跳转 / 上一集 / 下一集）映射到 `VideoPlayback` 与播放页的换集；自检失败时重启代理并从原位置重新打开；
+  后台换集遇到 `E_CHALLENGE` 时停止并给出提示。
+- 设备测试（`integration_test`，Android 模拟器 + iOS 模拟器，加入 `device-tests.yml`）：
+  - 开启设置后模拟进入后台（`AppLifecycleState` 由测试驱动）：播放位置继续前进，`vid` 为 `no`；回到前台后视频轨恢复、继续出画面。
+  - 经通道读回原生状态：Android 前台服务在运行、`MediaSession` 为 active 且动作集合正确；iOS 音频会话类别为 `.playback`、
+    远程命令已注册、`nowPlayingInfo` 的标题与时长正确。
+  - 经通道注入远程命令（播放 / 暂停 / 跳转 / 下一集），播放器状态随之变化。
+  - 关闭设置时进入后台仍暂停（现有用例保留）。
+- 只能在真机验证（并入 #31）：锁屏界面与通知的实际外观、蓝牙 / 有线耳机按键、来电中断与恢复、静音开关、
+  熄屏长时间后台播放（Android 厂商省电策略、iOS 挂起与恢复）、iOS 后台无 GL 调用（不被系统终止）。
+- 素材：沿用 mock 服务器现有的 MP4 与 HLS（含 6 s 素材用于后台播完换集）。
+
+**11. 实现拆分**（顺序执行）
+
+1. 音频会话与音频焦点（iOS 类别 / 中断 / 路由，Android 焦点 / 耳机拔出）：不依赖开关，修正现有行为。
+2. `MediaSessionController` 接口与通道、设置项（应用支持目录 `video_settings.json`，设置页新增「视频」一项）、后台视频轨切换、
+   代理自检与重建、`VideoBackgroundPause` 按设置工作、后台自动下一集。
+3. Android `PlaybackService` + `MediaSession` 通知；iOS Now Playing 与远程命令；设备测试。
+
+**已拍板**（用户，2026-12-03）
+
+- A.「后台继续播放」默认**关**：与现在的行为一致；后台播放耗电耗流量，由用户主动打开。
+- B. Android 画中画本次**不做**，以后单独评估。
+- C. 锁屏 / 通知 / 耳机的快退快进步长为 **10 s**。
+
 ## 7. 里程碑
 
 | 阶段 | 内容 |
@@ -1571,6 +1701,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 | M5 | 音乐：播放列表、后台播放、歌词（2026-11-18 决定暂缓，先做 M6） |
 | M6 | 规则仓库订阅、下载管理（第一期：漫画 / 小说）、WebDAV 同步，见 §4.3–§4.6 |
 | M6 第二期 | 视频下载与后台下载（Android 前台服务 / iOS 宽限时间），见 §4.5.1 |
+| 视频后台播放 | 后台继续播放、锁屏 / 通知栏 / 耳机控制（Android / iOS），见 §6.4.8（设计中） |
 
 ## 8. 安全原则
 
