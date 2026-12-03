@@ -123,6 +123,12 @@ Future<(Player, List<String>, _Session, ProviderContainer)> _start(
     addTearDown(() => downloads.delete(recursive: true));
   }
   var offline = false;
+  // 在 provider 回调中直接 expect 会与进行中的 tester.pump 冲突（Guarded function conflict），
+  // 因此只计数，测试结束时再断言。
+  var offlineClients = 0;
+  if (downloaded) {
+    addTearDown(() => expect(offlineClients, 0, reason: '离线回放不应创建上游客户端'));
+  }
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
@@ -139,7 +145,7 @@ Future<(Player, List<String>, _Session, ProviderContainer)> _start(
         downloadStoreProvider.overrideWithValue(DownloadStore(() => downloads)),
       mediaProxyClientProvider.overrideWith(
         (ref) => (manifest) {
-          expect(offline, isFalse, reason: '离线回放不应创建上游客户端');
+          if (offline) offlineClients++;
           return DioSourceHttpClient(
             networkConfigFromManifest(manifest),
             adapter: server.adapter(),
