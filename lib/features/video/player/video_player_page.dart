@@ -77,7 +77,8 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   );
   late final VideoAudioSession _audioSession;
   VideoMediaSession? _mediaSession;
-  bool get _continuesInBackground => _mediaSession != null;
+  bool get _continuesInBackground =>
+      _mediaSession?.canContinueInBackground ?? false;
   late final _backgroundTrack = BackgroundVideoTrack(
     currentTrack: () => _player.state.track.video,
     setTrack: _player.setVideoTrack,
@@ -87,11 +88,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   late final _background = VideoBackgroundPause(
     enabled: () => mounted && _touch,
     continuePlayback: () => _continuesInBackground,
-    onBackground: () {
-      _lifecycleGeneration++;
-      _audioSession.cancelInterruptionResume();
-      if (_player.state.playing) _player.pause().ignore();
-    },
+    onBackground: _pauseForBackground,
     onBackgroundPlayback: () {
       _lifecycleGeneration++;
       if (_loading) _backgroundLoad = true;
@@ -282,6 +279,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           if (target != null) _openEpisode(target);
         },
         cancelInterruptionResume: _audioSession.cancelInterruptionResume,
+        onUnavailable: () {
+          if (_background.inBackground) _pauseForBackground();
+        },
       );
       ref.read(sourceRegistryProvider).get(widget.sourceId).then((source) {
         if (!mounted) return;
@@ -300,8 +300,14 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   /// Android / iOS：触控控件、页面内全屏、切到后台时暂停。
   bool get _touch => isTouchVideoPlatform(Theme.of(context).platform);
 
+  void _pauseForBackground() {
+    _lifecycleGeneration++;
+    _audioSession.cancelInterruptionResume();
+    if (_player.state.playing) _player.pause().ignore();
+  }
+
   Future<void> _onResume() async {
-    if (_continuesInBackground) _backgroundTrack.restore().ignore();
+    _backgroundTrack.restore().ignore();
     final stream = _stream;
     if (_loading || stream == null) return;
     final generation = _generation;

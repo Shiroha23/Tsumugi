@@ -86,11 +86,13 @@ class MediaPlayback {
 }
 
 abstract interface class MediaSessionController {
-  Future<void> activate();
+  Future<bool> activate();
   Future<void> updateMetadata(MediaMetadata metadata);
   Future<void> updatePlayback(MediaPlayback playback);
   Future<void> setAvailableActions(Set<MediaAction> actions);
   Stream<MediaCommand> get commands;
+  Stream<void> get unavailable;
+  Future<void> requestNotificationPermission();
   Future<void> deactivate();
 }
 
@@ -103,14 +105,24 @@ class MethodChannelMediaSessionController implements MediaSessionController {
       'session.command',
       _onCommand,
     );
+    _unlistenUnavailable = listenToMediaSessionChannel(
+      _channel,
+      'session.unavailable',
+      (_) => _unavailable.add(null),
+    );
   }
 
   final MethodChannel _channel;
   final _commands = StreamController<MediaCommand>.broadcast();
+  final _unavailable = StreamController<void>.broadcast();
   late final void Function() _unlisten;
+  late final void Function() _unlistenUnavailable;
 
   @override
   Stream<MediaCommand> get commands => _commands.stream;
+
+  @override
+  Stream<void> get unavailable => _unavailable.stream;
 
   void _onCommand(Object? arguments) {
     final command = switch (arguments) {
@@ -139,7 +151,20 @@ class MethodChannelMediaSessionController implements MediaSessionController {
   }
 
   @override
-  Future<void> activate() => _invoke('activate');
+  Future<bool> activate() async {
+    try {
+      return await _channel.invokeMethod<bool>('session.activate') == true;
+    } on MissingPluginException {
+      return false;
+    } on Object catch (e) {
+      debugPrint('[media_session] activate: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> requestNotificationPermission() =>
+      _invoke('requestNotificationPermission');
 
   @override
   Future<void> updateMetadata(MediaMetadata metadata) =>
@@ -172,7 +197,9 @@ class MethodChannelMediaSessionController implements MediaSessionController {
 
   void dispose() {
     _unlisten();
+    _unlistenUnavailable();
     unawaited(_commands.close());
+    unawaited(_unavailable.close());
   }
 }
 
@@ -180,7 +207,13 @@ class NoopMediaSessionController implements MediaSessionController {
   const NoopMediaSessionController();
 
   @override
-  Future<void> activate() async {}
+  Future<bool> activate() async => false;
+
+  @override
+  Stream<void> get unavailable => const Stream.empty();
+
+  @override
+  Future<void> requestNotificationPermission() async {}
 
   @override
   Future<void> updateMetadata(MediaMetadata metadata) async {}

@@ -15,10 +15,15 @@ void main() {
     final media = MethodChannelMediaSessionController(channel);
     final events = <AudioSessionEvent>[];
     final commands = <MediaCommand>[];
+    var unavailable = 0;
     final audioSubscription = audio.events.listen(events.add);
     final mediaSubscription = media.commands.listen(commands.add);
+    final unavailableSubscription = media.unavailable.listen(
+      (_) => unavailable++,
+    );
     addTearDown(audioSubscription.cancel);
     addTearDown(mediaSubscription.cancel);
+    addTearDown(unavailableSubscription.cancel);
     addTearDown(audio.dispose);
     addTearDown(media.dispose);
 
@@ -32,6 +37,8 @@ void main() {
     await send('other', {'type': 'next'});
     await send('session.command', {'type': 'seekTo', 'positionMs': '123'});
     await send('session.command', {'type': 'seekTo', 'positionMs': 123});
+    await send('session.unavailable', null);
+    expect(unavailable, 1);
     expect(events, [isA<AudioBecomingNoisy>()]);
     expect(commands, [
       isA<MediaSeekTo>().having(
@@ -55,7 +62,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final media = MethodChannelMediaSessionController(channel);
     addTearDown(media.dispose);
-    await media.activate();
+    expect(await media.activate(), isFalse);
     await media.updateMetadata(
       const MediaMetadata(
         title: '第 1 集',
@@ -72,12 +79,14 @@ void main() {
       ),
     );
     await media.setAvailableActions({MediaAction.play, MediaAction.next});
+    await media.requestNotificationPermission();
     await media.deactivate();
     expect(calls.map((c) => c.method), [
       'session.activate',
       'session.updateMetadata',
       'session.updatePlayback',
       'session.setAvailableActions',
+      'session.requestNotificationPermission',
       'session.deactivate',
     ]);
     expect(calls[1].arguments, {
@@ -95,6 +104,24 @@ void main() {
       'error': null,
     });
     expect(calls[3].arguments, ['play', 'next']);
+    expect(calls[4].arguments, isNull);
+    expect(await const NoopMediaSessionController().activate(), isFalse);
     expect(await const NoopMediaSessionController().commands.toList(), isEmpty);
+  });
+
+  test('仅在原生返回 true 时确认媒体会话可用', () async {
+    final media = MethodChannelMediaSessionController(channel);
+    addTearDown(media.dispose);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    for (final answer in [true, false, null, 'true']) {
+      messenger.setMockMethodCallHandler(channel, (_) async => answer);
+      expect(await media.activate(), answer == true);
+    }
+    for (final code in ['notImplemented', 'foregroundServiceFailed']) {
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        throw PlatformException(code: code);
+      });
+      expect(await media.activate(), isFalse);
+    }
   });
 }

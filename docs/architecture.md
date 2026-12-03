@@ -530,7 +530,7 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
 - **屏幕常亮**：用 media_kit `Video` 的 `wakelock`（经 `wakelock_plus`，按播放状态开关，`Video` 销毁时释放）：播放时常亮，
   暂停、播完、出错、离开页面时取消。全屏不另建 `Video`，不影响计数。
 - **切到后台**（Android / iOS）：应用进入 `hidden` / `paused` 时暂停，回到前台不自动播放；正在加载时进入后台的，加载完成后立即暂停
-  （包括后台播完自动打开下一集）。桌面沿用 media_kit 的默认行为（只在 `paused` 时暂停）。设置「后台继续播放」开启时改为继续播放，见 §6.4.8（设计中）。
+  （包括后台播完自动打开下一集）。桌面沿用 media_kit 的默认行为（只在 `paused` 时暂停）。设置「后台继续播放」开启时改为继续播放，见 §6.4.8。
 - **字幕**（M4，方案与安全边界见 §6.4.7）：标题栏（移动端全屏时在顶栏）的字幕菜单列出「关闭」、`content.subtitles` 中的
   外挂字幕（标签为 `lang`，缺省为“字幕 n”）与流自带的字幕轨（带“（内嵌）”）：HLS 主播放列表声明的字幕轨（`EXT-X-MEDIA:TYPE=SUBTITLES`，
   标签依次为 `NAME`、`LANGUAGE`，由代理登记，#84 起不交给 libmpv），以及单文件容器内的字幕流（MKV / MP4 等，标签为 libmpv 报告的轨道标题 / 语言）；
@@ -1559,9 +1559,9 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 超时、取消、大小上限、只请求同一会话的地址）；`video_playback_test.dart` 中 libmpv 看不到字幕轨、`demuxer-start-time` 与换算一致，
 播放页上中途选中字幕轨、下一集三条依次在各自的时间出现；`video_download_offline_test.dart` 中离线回放经本地会话取字幕轨。
 
-#### 6.4.8 后台播放与锁屏控制（2026-12，设计）
+#### 6.4.8 后台播放与锁屏控制（2026-12）
 
-> 状态：设计，待实现。播放器维持 media_kit（三个平台，2026-12-01 决定），手机端为自建 libmpv（§6.4.6）。
+> 状态：已实现（第 3 项见实现记录）。播放器维持 media_kit（三个平台，2026-12-01 决定），手机端为自建 libmpv（§6.4.6）。
 > 本节为视频而写，接口放在 `shared/` 供 M5 音乐复用。画中画不在范围内（iOS 已放弃；Android 见第 9 条）。
 
 **结论**
@@ -1591,7 +1591,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 - **前台服务** `PlaybackService`：`foregroundServiceType="mediaPlayback"`，权限加 `FOREGROUND_SERVICE_MEDIA_PLAYBACK`；
   与 `DownloadService`（`dataSync`）分开、可同时存在（两条通知）。写法同 `DownloadService`，不依赖 androidx。
   - 启动：设置开启、播放页开始播放且**应用在前台**时（Android 12+ 不允许从后台启动前台服务）。启动失败或 `startForeground`
-    被拒时，本次进程内不再尝试，进入后台时退回“暂停”。
+    被拒时，本次进程内不再尝试，进入后台时退回“暂停”。前者由 `session.activate` 返回 false，后者通过 `session.unavailable` 通知 Dart。
   - 停止：离开播放页；关闭设置；暂停后 5 分钟仍未继续（停止前台状态并移除通知，进程随后可能被系统回收）；Flutter 引擎销毁（`stopWithTask`）。
   - `mediaPlayback` 没有 Android 15 对 `dataSync` 的每日时长限制。
 - **唤醒**：播放中持有部分唤醒锁与 `WifiLock`（`WIFI_MODE_FULL_HIGH_PERF`；代理在 Dart 中取分片，熄屏后也要有 CPU 和网络），暂停即释放。
@@ -1602,7 +1602,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
   contentType `MOVIE`）。永久失去 → 暂停；暂时失去（来电等）→ 暂停，焦点回来且是因此暂停的才继续；可降低音量的失去 → 不处理
   （系统自动降低音量）。暂停超过 5 分钟或离开播放页时放弃焦点。
 - **耳机拔出**：`ACTION_AUDIO_BECOMING_NOISY` → 暂停。会话激活期间注册（播放中及暂停后 5 分钟内；暂停时收到不做任何事）。
-- **通知权限**：沿用 §4.5.1：Android 13+ 第一次开启设置时请求；被拒时仍可后台播放，只是没有通知与锁屏控件（前台服务照常运行）。
+- **通知权限**：沿用 §4.5.1：Android 13+ 在设置由关变开且尚未授权时调用 `session.requestNotificationPermission`；被拒时前台服务照常运行。
 
 **3. iOS**
 
@@ -1644,8 +1644,10 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 **7. Dart 接口与数据边界**
 
 - `lib/shared/media_session/`：`MediaSessionController`（`activate` / `updateMetadata` / `updatePlayback` / `setAvailableActions` /
-  `commands`（`Stream<MediaCommand>`）/ `deactivate`），平台实现经 `MethodChannel('io.github.tsumugi/media_session')`，
+  `commands`（`Stream<MediaCommand>`）/ `unavailable`（`Stream<void>`）/ `deactivate` / `requestNotificationPermission`），平台实现经 `MethodChannel('io.github.tsumugi/media_session')`，
   Windows 与测试用空实现。视频页通过 Riverpod 取用；M5 音乐以后复用同一接口。
+- `activate` 返回 `Future<bool>`，空实现、缺少原生实现或调用失败时返回 false；收到 false 或 `unavailable` 后，播放页按关闭后台播放处理。
+- 非加载状态下暂停满 5 分钟后释放媒体会话，重新播放时激活；若在后台重新激活失败，立即暂停。
 - **Dart 是唯一的状态来源**：元数据与播放状态由 Dart 推给原生，原生只把按键 / 锁屏命令发回 Dart，由播放页操作播放器或换集。
   播放状态只在播放 / 暂停、倍速变化、跳转、换集时推送（带位置与时间戳，系统自己推算进度），不按秒推送。
 - **原生侧不访问网络**：封面由 Dart 经 `SourceImageLoader`（源的网络层、白名单与 Cookie，§4.1 / §5.4）取得，缩放到最长边 512 px、
@@ -1696,6 +1698,10 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 开启该设置会导致应用在后台被系统挂起或无法出声。测试见 `test/shared/video/video_settings_test.dart`、
 `test/shared/video/media_proxy_health_test.dart`、`test/shared/media_session/media_session_test.dart`、`test/features/video/video_background_playback_test.dart`、
 `test/features/video/video_media_session_test.dart`、`integration_test/background_playback_test.dart`。
+
+第 3 项已实现。测试见 `test/shared/media_session/media_session_test.dart`、`test/features/video/video_media_session_test.dart`、
+`test/features/settings/video_settings_page_test.dart`、`integration_test/background_playback_test.dart`、
+`integration_test/audio_session_test.dart`。只能在真机验证的项目仍并入 #31。
 
 ## 7. 里程碑
 

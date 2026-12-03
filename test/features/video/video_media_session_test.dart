@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/features/video/player/video_fullscreen.dart';
 import 'package:tsumugi/features/video/player/video_media_session.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
@@ -15,12 +17,20 @@ class _Session extends NoopMediaSessionController {
   final states = <MediaPlayback>[];
   final actions = <Set<MediaAction>>[];
   final calls = <String>[];
+  final unavailableEvents = StreamController<void>.broadcast();
+  bool activationSucceeds = true;
 
   @override
   Stream<MediaCommand> get commands => sent.stream;
 
   @override
-  Future<void> activate() async => calls.add('activate');
+  Future<bool> activate() async {
+    calls.add('activate');
+    return activationSucceeds;
+  }
+
+  @override
+  Stream<void> get unavailable => unavailableEvents.stream;
 
   @override
   Future<void> deactivate() async => calls.add('deactivate');
@@ -64,6 +74,7 @@ void main() {
   late _Session session;
   late _Playback playback;
   late VideoMediaSession media;
+  late VideoBackgroundPause lifecycle;
   late List<int> moves;
 
   setUp(() {
@@ -75,12 +86,21 @@ void main() {
       playback: playback,
       moveEpisode: moves.add,
       cancelInterruptionResume: () {},
+      onUnavailable: () {
+        if (lifecycle.inBackground) playback.pause().ignore();
+      },
+    );
+    lifecycle = VideoBackgroundPause(
+      enabled: () => true,
+      continuePlayback: () => media.canContinueInBackground,
+      onBackground: () => playback.pause().ignore(),
     );
     playback.onSeek = media.seeked;
     addTearDown(() async {
       media.dispose();
       playback.dispose();
       await session.sent.close();
+      await session.unavailableEvents.close();
     });
   });
 
@@ -120,6 +140,7 @@ void main() {
     expect(session.calls, isEmpty);
     await playback.play();
     media.opened();
+    await Future<void>.value();
     expect(session.calls, ['activate']);
     final cover = Completer<Uint8List?>();
     final oldDescription = describe('第 1 集', artwork: cover.future);
@@ -192,6 +213,81 @@ void main() {
     await send(const MediaNext());
     expect(playback.value.playing, isFalse);
     expect(moves, [-1, 1]);
+    media.dispose();
+  });
+
+  for (final signal in ['activate 返回 false', 'session.unavailable']) {
+    testWidgets('$signal 后切到后台按关闭设置处理', (tester) async {
+      session.activationSucceeds = signal != 'activate 返回 false';
+      media.opened();
+      await playback.play();
+      await tester.pump();
+      if (session.activationSucceeds) {
+        expect(media.canContinueInBackground, isTrue);
+        session.unavailableEvents.add(null);
+        await tester.pump();
+      }
+      expect(media.canContinueInBackground, isFalse);
+      expect(playback.value.playing, isTrue);
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      expect(playback.value.playing, isFalse);
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await playback.play();
+      await tester.pump();
+      expect(session.calls, ['activate']);
+      media.dispose();
+    });
+  }
+
+  testWidgets('正在后台播放时收到 unavailable 立即暂停', (tester) async {
+    media.opened();
+    await playback.play();
+    await tester.pump();
+    lifecycle.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    expect(playback.value.playing, isTrue);
+    session.unavailableEvents.add(null);
+    await tester.pump();
+    expect(playback.value.playing, isFalse);
+    media.dispose();
+  });
+
+  testWidgets('加载中保留会话，暂停满 5 分钟释放，继续播放重新发布', (tester) async {
+    media.opened();
+    await describe('第 1 集');
+    await playback.play();
+    await tester.pump();
+    media.loading();
+    await playback.pause();
+    await tester.pump(const Duration(minutes: 5));
+    expect(session.calls, ['activate']);
+    await describe('第 2 集');
+    media.opened();
+    await tester.pump(const Duration(minutes: 4, seconds: 59));
+    expect(session.calls, ['activate']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(session.calls, ['activate', 'deactivate']);
+    await playback.play();
+    await tester.pump();
+    expect(session.calls, ['activate', 'deactivate', 'activate']);
+    expect(session.metadata.map((m) => m.title), ['第 1 集', '第 2 集', '第 2 集']);
+    expect(session.states.last.playing, isTrue);
+    media.dispose();
+  });
+
+  testWidgets('后台重新激活失败时暂停', (tester) async {
+    media.opened();
+    await playback.play();
+    await tester.pump();
+    await playback.pause();
+    lifecycle.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    await tester.pump(const Duration(minutes: 5));
+    session.activationSucceeds = false;
+    await playback.play();
+    await tester.pump();
+    expect(session.calls, ['activate', 'deactivate', 'activate']);
+    expect(media.canContinueInBackground, isFalse);
+    expect(playback.value.playing, isFalse);
+    media.dispose();
   });
 
   test('封面按比例缩到最长边 512 并输出 PNG，坏图返回 null', () async {

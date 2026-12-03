@@ -13,12 +13,27 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var mediaChannel: MethodChannel? = null
     private var audioFocus: AudioFocus? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        audioFocus = AudioFocus(this, flutterEngine.dartExecutor.binaryMessenger)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val media = MethodChannel(messenger, "io.github.tsumugi/media_session")
+        mediaChannel = media
+        val focus = AudioFocus(this, media)
+        audioFocus = focus
+        media.setMethodCallHandler { call, result ->
+            when {
+                call.method.startsWith("audio.") -> focus.handle(call, result)
+                call.method == "session.requestNotificationPermission" -> {
+                    requestNotificationPermission()
+                    result.success(null)
+                }
+                else -> PlaybackService.handle(this, media, call, result)
+            }
+        }
         // 后台下载（architecture §4.5.1，#74）：Dart 的下载队列 ↔ 前台服务 DownloadService。
         val ch = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -43,17 +58,20 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "requestNotificationPermission" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    ) {
-                        // 拒绝时仍可下载，只是没有通知。
-                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
-                    }
+                    requestNotificationPermission()
                     result.success(null)
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
         }
     }
 
@@ -95,6 +113,9 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         audioFocus?.dispose()
         audioFocus = null
+        mediaChannel?.setMethodCallHandler(null)
+        mediaChannel = null
+        PlaybackService.deactivate()
         channel?.setMethodCallHandler(null)
         channel = null
         DownloadService.listener = null

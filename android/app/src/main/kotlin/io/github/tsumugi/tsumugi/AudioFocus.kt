@@ -11,12 +11,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /** 音频焦点与耳机拔出事件（architecture §6.4.8），所有操作都在主线程。 */
-internal class AudioFocus(private val context: Context, messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "io.github.tsumugi/media_session")
+internal class AudioFocus(private val context: Context, private val channel: MethodChannel) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var listener: AudioManager.OnAudioFocusChangeListener? = null
@@ -31,22 +30,20 @@ internal class AudioFocus(private val context: Context, messenger: BinaryMesseng
         }
     }
 
-    init {
-        channel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "audio.activate" -> {
-                    activate()
-                    result.success(null)
-                }
-                "audio.deactivate" -> {
-                    deactivate()
-                    result.success(null)
-                }
-                "audio.debugState" -> result.success(
-                    mapOf("hasFocus" to (listener != null && !temporarilyLost)),
-                )
-                else -> result.notImplemented()
+    fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "audio.activate" -> {
+                activate()
+                result.success(null)
             }
+            "audio.deactivate" -> {
+                deactivate()
+                result.success(null)
+            }
+            "audio.debugState" -> result.success(
+                mapOf("hasFocus" to (listener != null && !temporarilyLost)),
+            )
+            else -> result.notImplemented()
         }
     }
 
@@ -141,6 +138,5 @@ internal class AudioFocus(private val context: Context, messenger: BinaryMesseng
 
     fun dispose() {
         deactivate()
-        channel.setMethodCallHandler(null)
     }
 }

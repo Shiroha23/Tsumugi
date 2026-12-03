@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import MediaPlayer
 import UIKit
 
 @main
@@ -9,6 +10,7 @@ import UIKit
   private var downloadTask: UIBackgroundTaskIdentifier = .invalid
   private var downloadChannel: FlutterMethodChannel?
   private var audioChannel: FlutterMethodChannel?
+  private var mediaSession: PlaybackMediaSession?
   private var audioObservers: [NSObjectProtocol] = []
   // AVAudioSession 没有 isActive 查询接口，记录本应用的激活状态。
   private var audioActive = false
@@ -24,7 +26,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TsumugiBackgroundDownload")
     else { return }
-    configureAudioSession(messenger: registrar.messenger())
+    configureMediaSession(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
       binaryMessenger: registrar.messenger())
@@ -49,11 +51,13 @@ import UIKit
     }
   }
 
-  /// 视频播放的音频会话（architecture §6.4.8）。
-  private func configureAudioSession(messenger: FlutterBinaryMessenger) {
+  /// 视频播放的音频与媒体会话（architecture §6.4.8）。
+  private func configureMediaSession(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/media_session", binaryMessenger: messenger)
     audioChannel = channel
+    mediaSession?.deactivate()
+    mediaSession = PlaybackMediaSession(channel: channel)
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else {
         result(nil)
@@ -78,7 +82,11 @@ import UIKit
           "active": self.audioActive,
         ])
       default:
-        result(FlutterMethodNotImplemented)
+        if let mediaSession = self.mediaSession {
+          mediaSession.handle(call, result: result)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
       }
     }
   }
@@ -164,5 +172,173 @@ import UIKit
     guard downloadTask != .invalid else { return }
     UIApplication.shared.endBackgroundTask(downloadTask)
     downloadTask = .invalid
+  }
+}
+
+/// Now Playing 和远程命令随播放页的媒体会话启停。播放器仍由 Dart 控制。
+private final class PlaybackMediaSession {
+  private let channel: FlutterMethodChannel
+  private var targets: [String: (command: MPRemoteCommand, token: Any)] = [:]
+  private var metadata: [String: Any] = [:]
+  private var position = 0.0
+  private var updatedAt = 0.0
+  private var rate = 0.0
+  private var playing = false
+  private var loading = true
+  private var error: String?
+
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+  }
+
+  func handle(_ call: FlutterMethodCall, result: FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "session.activate":
+      activate()
+      result(true)
+    case "session.deactivate":
+      deactivate()
+      result(nil)
+    case "session.updateMetadata":
+      updateMetadata(args)
+      result(nil)
+    case "session.updatePlayback":
+      guard !targets.isEmpty else {
+        result(nil)
+        return
+      }
+      playing = args["playing"] as? Bool ?? false
+      position = (args["positionMs"] as? NSNumber)?.doubleValue ?? 0
+      updatedAt = (args["updatedAtMs"] as? NSNumber)?.doubleValue ?? 0
+      rate = (args["rate"] as? NSNumber)?.doubleValue ?? 1
+      loading = args["loading"] as? Bool ?? false
+      error = args["error"] as? String
+      publish()
+      result(nil)
+    case "session.setAvailableActions":
+      let actions = Set(call.arguments as? [String] ?? [])
+      for (type, target) in targets {
+        target.command.isEnabled = type == "togglePlayPause"
+          ? actions.contains("play") || actions.contains("pause")
+          : actions.contains(type)
+      }
+      result(nil)
+    case "session.requestNotificationPermission":
+      result(nil)
+    #if DEBUG
+    case "session.debugState":
+      let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
+      var state: [String: Any] = [
+        "active": !targets.isEmpty,
+        "playing": playing,
+        "actions": targets.keys.filter { targets[$0]?.command.isEnabled == true }.sorted(),
+      ]
+      state["title"] = info?[MPMediaItemPropertyTitle]
+      state["durationMs"] = (info?[MPMediaItemPropertyPlaybackDuration] as? Double).map {
+        Int64(($0 * 1000).rounded())
+      }
+      state["rate"] = info?[MPNowPlayingInfoPropertyPlaybackRate]
+      result(state)
+    case "session.debugCommand":
+      let type = args["type"] as? String ?? ""
+      let positionMs = (args["positionMs"] as? NSNumber)?.int64Value
+      result(dispatch(type, positionMs: positionMs) == .success)
+    #endif
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func activate() {
+    guard targets.isEmpty else { return }
+    let center = MPRemoteCommandCenter.shared()
+    center.skipForwardCommand.preferredIntervals = [10]
+    center.skipBackwardCommand.preferredIntervals = [10]
+    let commands: [(String, MPRemoteCommand)] = [
+      ("play", center.playCommand),
+      ("pause", center.pauseCommand),
+      ("togglePlayPause", center.togglePlayPauseCommand),
+      ("seekTo", center.changePlaybackPositionCommand),
+      ("skipForward", center.skipForwardCommand),
+      ("skipBackward", center.skipBackwardCommand),
+      ("next", center.nextTrackCommand),
+      ("previous", center.previousTrackCommand),
+    ]
+    for (type, command) in commands {
+      command.isEnabled = false
+      let token = command.addTarget { [weak self] event in
+        let positionMs = (event as? MPChangePlaybackPositionCommandEvent).map {
+          Int64(($0.positionTime * 1000).rounded())
+        }
+        if Thread.isMainThread {
+          return self?.dispatch(type, positionMs: positionMs) ?? .commandFailed
+        }
+        DispatchQueue.main.async { [weak self] in
+          _ = self?.dispatch(type, positionMs: positionMs)
+        }
+        return .success
+      }
+      targets[type] = (command, token)
+    }
+  }
+
+  private func dispatch(_ type: String, positionMs: Int64?) -> MPRemoteCommandHandlerStatus {
+    let action = type == "togglePlayPause" ? (playing ? "pause" : "play") : type
+    guard targets[action]?.command.isEnabled == true else { return .commandFailed }
+    var args: [String: Any] = ["type": action]
+    if action == "seekTo" {
+      guard let positionMs = positionMs else { return .commandFailed }
+      args["positionMs"] = positionMs
+    }
+    channel.invokeMethod("session.command", arguments: args)
+    return .success
+  }
+
+  private func updateMetadata(_ args: [String: Any]) {
+    guard !targets.isEmpty else { return }
+    metadata = [
+      MPMediaItemPropertyTitle: args["title"] as? String ?? "",
+      MPMediaItemPropertyArtist: args["subtitle"] as? String ?? "",
+      MPMediaItemPropertyPlaybackDuration: ((args["durationMs"] as? NSNumber)?.doubleValue ?? 0) / 1000,
+    ]
+    if let bytes = args["artwork"] as? FlutterStandardTypedData,
+      let image = UIImage(data: bytes.data)
+    {
+      metadata[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }
+    publish()
+  }
+
+  private func publish() {
+    var info = metadata
+    if let error = error, !error.isEmpty {
+      info[MPMediaItemPropertyArtist] = error
+    } else if loading {
+      info[MPMediaItemPropertyArtist] = "正在加载"
+    }
+    let now = Date().timeIntervalSince1970 * 1000
+    let elapsed = playing && updatedAt > 0 ? max(0, now - updatedAt) * rate : 0
+    let seconds = (position + elapsed) / 1000
+    let duration = metadata[MPMediaItemPropertyPlaybackDuration] as? Double ?? 0
+    info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = duration > 0 ? min(seconds, duration) : seconds
+    info[MPNowPlayingInfoPropertyPlaybackRate] = playing ? rate : 0
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+  }
+
+  func deactivate() {
+    for target in targets.values {
+      target.command.removeTarget(target.token)
+      target.command.isEnabled = false
+    }
+    targets.removeAll()
+    metadata.removeAll()
+    position = 0
+    updatedAt = 0
+    rate = 0
+    playing = false
+    loading = true
+    error = nil
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
   }
 }
