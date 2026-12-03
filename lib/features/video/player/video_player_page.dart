@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/library/providers.dart';
+import '../../../shared/media_session/audio_session.dart';
 import '../../../shared/video/media_proxy_providers.dart';
 import '../../../shared/video/player_options.dart';
 import '../../../shared/video/subtitle_providers.dart';
@@ -18,6 +19,7 @@ import '../../../sources/network_error_mapping.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import 'video_audio_session.dart';
 import 'video_player_detail.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
@@ -63,10 +65,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   late final Player _player = createVideoPlayer();
   late final VideoController _video = createVideoController(_player);
   late final PlayerVideoPlayback _playback = PlayerVideoPlayback(_player);
+  late final VideoAudioSession _audioSession;
   final _fullscreen = VideoFullscreenController();
   late final _background = VideoBackgroundPause(
     enabled: () => mounted && _touch,
     onBackground: () {
+      _audioSession.cancelInterruptionResume();
       if (_player.state.playing) _player.pause().ignore();
     },
   );
@@ -182,7 +186,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             _autoPickSubtitle();
           },
         );
-    _playback; // 尽早订阅播放器状态
+    _audioSession = VideoAudioSession(
+      session: ref.read(audioSessionControllerProvider),
+      playback: _playback,
+      canResume: () => !_background.inBackground,
+    );
     _fullscreen.addListener(_onFullscreenChanged);
     _background.attach();
     _subscriptions
@@ -486,6 +494,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   int _begin() {
+    _audioSession.cancelInterruptionResume();
     final generation = ++_generation;
     // 内嵌字幕轨属于具体的流：新流的轨道列表到达后按所选标签重新匹配，
     // 开始播放后（轨道列表已确定）才认定某条内嵌轨不存在。
@@ -536,7 +545,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     );
     if (!_current(generation)) return;
     // 加载期间切到了后台（含后台播完自动打开下一集）：不在后台继续播放。
-    if (_background.inBackground) await _player.pause();
+    if (_background.inBackground) {
+      _audioSession.cancelInterruptionResume();
+      await _player.pause();
+    }
     if (!_current(generation)) return;
     debugPrint(
       '[player] started: ${DateTime.now().difference(opened).inMilliseconds} ms '
@@ -863,6 +875,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     _subCancel.cancel();
     _hlsCancel.cancel();
     _subtitles.dispose();
+    _audioSession.dispose();
     _playback.dispose();
     for (final s in _subscriptions) {
       s.cancel().ignore();
@@ -1028,6 +1041,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                 Positioned.fill(
                   child: VideoTouchControls(
                     playback: _playback,
+                    onPlayPause: _audioSession.cancelInterruptionResume,
                     loading: _loading,
                     fullscreen: _fullscreen.isFullscreen,
                     onToggleFullscreen: _toggleFullscreen,

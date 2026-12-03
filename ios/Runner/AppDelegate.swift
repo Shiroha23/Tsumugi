@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -7,6 +8,10 @@ import UIKit
   /// 到期前由 Dart 把进行中的任务记为 queued 并暂停。iOS 没有常驻通知。
   private var downloadTask: UIBackgroundTaskIdentifier = .invalid
   private var downloadChannel: FlutterMethodChannel?
+  private var audioChannel: FlutterMethodChannel?
+  private var audioObservers: [NSObjectProtocol] = []
+  // AVAudioSession 没有 isActive 查询接口，记录本应用的激活状态。
+  private var audioActive = false
 
   override func application(
     _ application: UIApplication,
@@ -19,6 +24,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TsumugiBackgroundDownload")
     else { return }
+    configureAudioSession(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
       binaryMessenger: registrar.messenger())
@@ -40,6 +46,96 @@ import UIKit
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  /// 视频播放的音频会话（architecture §6.4.8）。
+  private func configureAudioSession(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "io.github.tsumugi/media_session", binaryMessenger: messenger)
+    audioChannel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      let session = AVAudioSession.sharedInstance()
+      switch call.method {
+      case "audio.activate":
+        do {
+          try self.activateAudioSession(session)
+          result(nil)
+        } catch {
+          result(FlutterError(code: "audio.activate", message: error.localizedDescription, details: nil))
+        }
+      case "audio.deactivate":
+        self.deactivateAudioSession(session)
+        result(nil)
+      case "audio.debugState":
+        result([
+          "category": session.category.rawValue,
+          "mode": session.mode.rawValue,
+          "active": self.audioActive,
+        ])
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func activateAudioSession(_ session: AVAudioSession) throws {
+    guard !audioActive else { return }
+    try session.setCategory(.playback, mode: .moviePlayback)
+    try session.setActive(true)
+    audioActive = true
+    guard audioObservers.isEmpty else { return }
+    let center = NotificationCenter.default
+    audioObservers = [
+      center.addObserver(
+        forName: AVAudioSession.interruptionNotification, object: session, queue: .main
+      ) { [weak self] notification in
+        self?.onAudioInterruption(notification)
+      },
+      center.addObserver(
+        forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
+      ) { [weak self] notification in
+        guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+          AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable
+        else { return }
+        self?.audioChannel?.invokeMethod("audio.event", arguments: ["type": "becomingNoisy"])
+      },
+    ]
+  }
+
+  private func onAudioInterruption(_ notification: Notification) {
+    guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let type = AVAudioSession.InterruptionType(rawValue: raw)
+    else { return }
+    switch type {
+    case .began:
+      audioActive = false
+      audioChannel?.invokeMethod("audio.event", arguments: ["type": "interruptionBegan"])
+    case .ended:
+      let raw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+      let shouldResume = AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume)
+      audioChannel?.invokeMethod(
+        "audio.event", arguments: ["type": "interruptionEnded", "shouldResume": shouldResume])
+    @unknown default:
+      break
+    }
+  }
+
+  private func deactivateAudioSession(_ session: AVAudioSession) {
+    guard !audioObservers.isEmpty else { return }
+    for observer in audioObservers {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    audioObservers.removeAll()
+    audioActive = false
+    do {
+      try session.setActive(false, options: .notifyOthersOnDeactivation)
+    } catch {
+      NSLog("[audio_session] audio.deactivate: %@", error.localizedDescription)
     }
   }
 

@@ -13,10 +13,12 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var audioFocus: AudioFocus? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        audioFocus = AudioFocus(this, flutterEngine.dartExecutor.binaryMessenger)
         // 后台下载（architecture §4.5.1，#74）：Dart 的下载队列 ↔ 前台服务 DownloadService。
         val ch = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -91,6 +93,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        audioFocus?.dispose()
+        audioFocus = null
         channel?.setMethodCallHandler(null)
         channel = null
         DownloadService.listener = null
