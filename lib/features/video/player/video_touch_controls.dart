@@ -24,6 +24,7 @@ class VideoTouchControls extends StatefulWidget {
     this.fullscreen = false,
     this.loading = false,
     this.onBack,
+    this.onPlayPause,
     this.title,
     this.actions = const [],
     this.hideAfter = const Duration(seconds: 3),
@@ -33,6 +34,9 @@ class VideoTouchControls extends StatefulWidget {
 
   final VideoPlayback playback;
   final VoidCallback onToggleFullscreen;
+
+  /// 在用户发出播放或暂停命令时调用。
+  final VoidCallback? onPlayPause;
   final bool fullscreen;
 
   /// 加载中：不响应手势、不显示底栏；全屏时仍显示顶栏（返回）。
@@ -133,6 +137,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   }
 
   void _playOrPause() {
+    widget.onPlayPause?.call();
     if (_playback.value.playing) {
       _playback.pause();
     } else {

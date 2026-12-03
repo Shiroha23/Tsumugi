@@ -1601,7 +1601,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 - **音频焦点**（不论设置，凡是播放都需要）：开始播放时请求 `AUDIOFOCUS_GAIN`（API 26+ 用 `AudioFocusRequest`，usage `MEDIA`、
   contentType `MOVIE`）。永久失去 → 暂停；暂时失去（来电等）→ 暂停，焦点回来且是因此暂停的才继续；可降低音量的失去 → 不处理
   （系统自动降低音量）。暂停超过 5 分钟或离开播放页时放弃焦点。
-- **耳机拔出**：`ACTION_AUDIO_BECOMING_NOISY` → 暂停（只在播放中注册）。
+- **耳机拔出**：`ACTION_AUDIO_BECOMING_NOISY` → 暂停。会话激活期间注册（播放中及暂停后 5 分钟内；暂停时收到不做任何事）。
 - **通知权限**：沿用 §4.5.1：Android 13+ 第一次开启设置时请求；被拒时仍可后台播放，只是没有通知与锁屏控件（前台服务照常运行）。
 
 **3. iOS**
@@ -1688,6 +1688,8 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 - A.「后台继续播放」默认**关**：与现在的行为一致；后台播放耗电耗流量，由用户主动打开。
 - B. Android 画中画本次**不做**，以后单独评估。
 - C. 锁屏 / 通知 / 耳机的快退快进步长为 **10 s**。
+
+**实现记录**：第 1 项已实现。测试：`test/shared/media_session/audio_session_test.dart`、`test/features/video/video_audio_session_test.dart`、`integration_test/audio_session_test.dart`。
 
 ## 7. 里程碑
 

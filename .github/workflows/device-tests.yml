@@ -33,8 +33,8 @@ env:
   FILE_TIMEOUT: "600"
   FIRST_FILE_TIMEOUT: "1200"
   TESTS: integration_test/app_flow_test.dart integration_test/script_stack_depth_test.dart integration_test/download_offline_test.dart integration_test/video_download_offline_test.dart integration_test/sync_test.dart
-  # 随包的自建 libmpv（版本与选项、#95 环境代理、经代理播放；architecture §6.4.6 第 2 项）：两个模拟器都跑。
-  LIBMPV_TESTS: integration_test/libmpv_version_test.dart integration_test/libmpv_env_proxy_test.dart integration_test/video_playback_test.dart
+  # 随包的自建 libmpv、经代理播放与音频会话（architecture §6.4.6、§6.4.8）：两个模拟器都跑。
+  LIBMPV_TESTS: integration_test/libmpv_version_test.dart integration_test/libmpv_env_proxy_test.dart integration_test/video_playback_test.dart integration_test/audio_session_test.dart
   # 只在 iOS 模拟器上跑：#49 的观察（直接打开 HLS，只记录现象）。
   IOS_TESTS: integration_test/hls_direct_open_test.dart
 
