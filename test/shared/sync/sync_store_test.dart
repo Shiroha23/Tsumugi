@@ -200,6 +200,9 @@ void main() {
     // 同一配置再保存一次：不重置。
     await configureServer();
     expect((await store.ensureState()).lastSyncAt, 100);
+    final cached = (await store.readRemoteSnapshot())!;
+    expect(cached.etag, '"v1"');
+    expect(cached.bytes, [1, 2]);
 
     await store.saveConfig(
       serverUrl: 'https://other.example.com/',
@@ -209,7 +212,7 @@ void main() {
     final state = await store.ensureState();
     expect(state.lastSyncAt, isNull);
     expect(state.remoteEtag, isNull);
-    expect(state.remoteSnapshot, isNull);
+    expect(await db.select(db.syncRemoteSnapshots).get(), isEmpty);
     expect(state.conditionalUnsupported, isFalse);
     expect(await tombstones(), isEmpty);
   });
