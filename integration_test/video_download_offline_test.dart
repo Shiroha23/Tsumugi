@@ -274,7 +274,9 @@ void main() {
       // HLS 字幕轨来自本地播放列表：菜单中有它（标签为 NAME），按记住的选择选中，文字照常显示。
       String subtitleText() {
         final f = find.byKey(const ValueKey('video-subtitle-text'));
-        return f.evaluate().isEmpty ? '' : tester.widget<Text>(f).data ?? '';
+        return f.evaluate().isEmpty
+            ? ''
+            : tester.widget<Text>(f).textSpan!.toPlainText();
       }
 
       await _pumpUntil(

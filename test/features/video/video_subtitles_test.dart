@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/core/subtitle/subtitle_parser.dart' show parseSubtitle;
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_subtitles.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -239,35 +240,54 @@ void main() {
 
     test('外挂字幕随播放位置变化', () {
       controller.showDocument(_doc());
-      expect(controller.value, '');
+      expect(controller.value, isEmpty);
       at(1500);
-      expect(controller.value, '第一条');
+      expect(controller.value.single.text, '第一条');
       at(2500);
-      expect(controller.value, '');
+      expect(controller.value, isEmpty);
       at(3000);
-      expect(controller.value, '第二条');
+      expect(controller.value.single.text, '第二条');
       controller.hide();
-      expect(controller.value, '');
+      expect(controller.value, isEmpty);
     });
 
     test('内嵌轨显示播放器报告的文字；不显示时忽略', () {
       embedded.add(['ignored', '']);
-      expect(controller.value, '');
+      expect(controller.value, isEmpty);
       controller.showEmbedded();
-      expect(controller.value, 'ignored');
+      expect(controller.value.single.text, 'ignored');
       embedded.add(['  HLS subtitle 1\n', '']);
-      expect(controller.value, 'HLS subtitle 1');
+      final cue = controller.value.single;
+      expect(cue.text, 'HLS subtitle 1');
+      expect(cue.position, SubtitlePosition.bottom);
+      expect(cue.spans, const [SubtitleSpan('HLS subtitle 1')]);
       // 换回外挂字幕：不再显示内嵌文字。
       at(1200);
       controller.showDocument(_doc());
-      expect(controller.value, '第一条');
+      expect(controller.value.single.text, '第一条');
       embedded.add(['HLS subtitle 2', '']);
-      expect(controller.value, '第一条');
+      expect(controller.value.single.text, '第一条');
+    });
+
+    test('文字相同时位置或样式变动仍会通知', () {
+      const heading = 'WEBVTT\n\n00:00.000 --> 00:01.000';
+      controller.showDocument(parseSubtitle('$heading\n<i>灯亮了</i>'));
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      controller.showDocument(parseSubtitle('$heading line:0\n<b>灯亮了</b>'));
+      expect(notifications, 1);
+      expect(controller.value.single.position, SubtitlePosition.top);
+      expect(controller.value.single.spans, const [
+        SubtitleSpan('灯亮了', bold: true),
+      ]);
+      at(500);
+      expect(notifications, 1);
     });
   });
 
   testWidgets('VideoSubtitleOverlay：显示文字、不拦截手势', (tester) async {
-    final text = ValueNotifier('');
+    final cues = ValueNotifier<List<SubtitleCue>>(const []);
+    addTearDown(cues.dispose);
     var taps = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -279,26 +299,86 @@ void main() {
                 onTap: () => taps++,
               ),
             ),
-            Positioned.fill(child: VideoSubtitleOverlay(text: text)),
+            Positioned.fill(child: VideoSubtitleOverlay(cues: cues)),
           ],
         ),
       ),
     );
     expect(find.byKey(const ValueKey('video-subtitle-text')), findsNothing);
-    text.value = '第一行\n第二行';
+    cues.value = const [
+      SubtitleCue(Duration.zero, Duration(seconds: 1), '第一行\n第二行'),
+    ];
     await tester.pump();
     final shown = tester.widget<Text>(
       find.byKey(const ValueKey('video-subtitle-text')),
     );
-    expect(shown.data, '第一行\n第二行');
+    expect(shown.textSpan!.toPlainText(), '第一行\n第二行');
     // 字幕层是 IgnorePointer：点击落到下面的手势上。
     await tester.tap(
       find.byKey(const ValueKey('video-subtitle-text')),
       warnIfMissed: false,
     );
     expect(taps, 1);
-    text.value = '';
+    cues.value = const [];
     await tester.pump();
     expect(find.byKey(const ValueKey('video-subtitle-text')), findsNothing);
+  });
+
+  testWidgets('VideoSubtitleOverlay：三组位置、组内顺序与描边填充样式', (tester) async {
+    final doc = parseSubtitle('''
+WEBVTT
+
+00:00.000 --> 00:04.000 line:0
+<b>甲</b><i>乙</i><u>丙</u>
+
+00:00.000 --> 00:04.000 line:50%
+中间
+
+00:00.000 --> 00:04.000
+底部
+
+00:01.000 --> 00:04.000 line:0
+后来
+''');
+    final cues = ValueNotifier(doc.cuesAt(const Duration(seconds: 2)));
+    addTearDown(cues.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: VideoSubtitleOverlay(cues: cues)),
+    );
+    final top = find.byKey(const ValueKey('video-subtitle-top-text'));
+    final middle = find.byKey(const ValueKey('video-subtitle-middle-text'));
+    final bottom = find.byKey(const ValueKey('video-subtitle-text'));
+    expect(top, findsOneWidget);
+    expect(middle, findsOneWidget);
+    expect(bottom, findsOneWidget);
+    expect(tester.getTopLeft(top).dy, greaterThanOrEqualTo(40));
+    expect(tester.getCenter(top).dy, lessThan(tester.getCenter(middle).dy));
+    expect(tester.getCenter(middle).dy, lessThan(tester.getCenter(bottom).dy));
+    expect(
+      tester.getCenter(middle).dy,
+      closeTo(tester.getSize(find.byType(VideoSubtitleOverlay)).height / 2, 1),
+    );
+
+    final fill = tester.widget<Text>(top).textSpan! as TextSpan;
+    expect(fill.toPlainText(), '甲乙丙\n后来');
+    final children = fill.children!.cast<TextSpan>();
+    expect(children[0].style!.fontWeight, FontWeight.bold);
+    expect(children[1].style!.fontStyle, FontStyle.italic);
+    expect(children[2].style!.decoration, TextDecoration.underline);
+    final stroke = tester
+        .widgetList<Text>(find.byType(Text))
+        .singleWhere(
+          (text) =>
+              text.style?.foreground?.style == PaintingStyle.stroke &&
+              text.textSpan?.toPlainText() == fill.toPlainText(),
+        );
+    expect((stroke.textSpan! as TextSpan).children, children);
+
+    cues.value = const [];
+    await tester.pump();
+    expect(top, findsNothing);
+    expect(middle, findsNothing);
+    expect(bottom, findsNothing);
+    expect(find.byType(Text), findsNothing);
   });
 }

@@ -1,6 +1,6 @@
 /// 外挂字幕（srt / vtt / ass）的解码、格式识别与解析（architecture §6.4.7）。
 ///
-/// 只取时间与文字：样式、位置、特效、内嵌字体与绘图指令都被忽略。字幕文件来自第三方源，
+/// 支持有限的字形样式与竖直位置，忽略特效、内嵌字体与绘图指令。字幕文件来自第三方源，
 /// 属于不可信输入：格式按内容识别、条数与单条长度有上限，解析失败抛 [SubtitleFormatException]。
 library;
 
@@ -39,26 +39,87 @@ class SubtitleFormatException implements Exception {
   String toString() => 'SubtitleFormatException: $message';
 }
 
+enum SubtitlePosition { bottom, middle, top }
+
+class SubtitleSpan {
+  const SubtitleSpan(
+    this.text, {
+    this.bold = false,
+    this.italic = false,
+    this.underline = false,
+  });
+
+  final String text;
+  final bool bold;
+  final bool italic;
+  final bool underline;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SubtitleSpan &&
+      other.text == text &&
+      other.bold == bold &&
+      other.italic == italic &&
+      other.underline == underline;
+
+  @override
+  int get hashCode => Object.hash(text, bold, italic, underline);
+
+  @override
+  String toString() =>
+      'SubtitleSpan(${jsonEncode(text)}, bold: $bold, italic: $italic, '
+      'underline: $underline)';
+}
+
 /// 一条字幕：[start] ≤ 时间 < [end] 时显示 [text]（可含换行）。
 class SubtitleCue {
-  const SubtitleCue(this.start, this.end, this.text);
+  const SubtitleCue(
+    this.start,
+    this.end,
+    this.text, {
+    this.position = SubtitlePosition.bottom,
+    this._spans,
+  });
 
   final Duration start;
   final Duration end;
   final String text;
+  final SubtitlePosition position;
+  final List<SubtitleSpan>? _spans;
+
+  /// 依次连接后的内容等于 [text]。调用者传入时应提供不可变列表。
+  List<SubtitleSpan> get spans =>
+      _spans ??
+      (text.isEmpty ? const [] : List.unmodifiable([SubtitleSpan(text)]));
 
   @override
   bool operator ==(Object other) =>
       other is SubtitleCue &&
       other.start == start &&
       other.end == end &&
-      other.text == text;
+      other.text == text &&
+      other.position == position &&
+      _sameSpans(other);
+
+  bool _sameSpans(SubtitleCue other) {
+    if (identical(_spans, other._spans)) return true;
+    final a = spans;
+    final b = other.spans;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => Object.hash(start, end, text);
+  int get hashCode =>
+      Object.hash(start, end, text, position, Object.hashAll(spans));
 
   @override
-  String toString() => 'SubtitleCue($start, $end, ${jsonEncode(text)})';
+  String toString() =>
+      'SubtitleCue($start, $end, ${jsonEncode(text)}, '
+      'position: ${position.name}, spans: $spans)';
 }
 
 /// 解析后的字幕：[cues] 按开始时间排序。
@@ -86,7 +147,11 @@ class SubtitleDocument {
   late final Int64List _maxEnd;
 
   /// [position] 时应显示的文字（多条同时显示时按开始时间以换行连接），没有时为空串。
-  String textAt(Duration position) {
+  String textAt(Duration position) =>
+      cuesAt(position).map((c) => c.text).join('\n');
+
+  /// [position] 时应显示的 cue，按开始时间排序。
+  List<SubtitleCue> cuesAt(Duration position) {
     // 第一条开始时间 > position 的下标。
     var lo = 0, hi = cues.length;
     while (lo < hi) {
@@ -97,16 +162,23 @@ class SubtitleDocument {
         hi = mid;
       }
     }
-    final active = <int>[];
+    final active = <SubtitleCue>[];
     _collect(1, 0, _leaves, lo, position.inMicroseconds, active);
-    return [for (final i in active) cues[i].text].join('\n');
+    return active;
   }
 
   /// 在节点 [node]（覆盖 [from, to)）中按下标顺序收集 `< limit` 且结束时间 > [at] 的条目。
-  void _collect(int node, int from, int to, int limit, int at, List<int> out) {
+  void _collect(
+    int node,
+    int from,
+    int to,
+    int limit,
+    int at,
+    List<SubtitleCue> out,
+  ) {
     if (from >= limit || _maxEnd[node] <= at) return;
     if (to - from == 1) {
-      out.add(from);
+      out.add(cues[from]);
       return;
     }
     final mid = (from + to) >> 1;
@@ -123,6 +195,9 @@ const maxSubtitleCues = 20000;
 
 /// 单条文字的最大长度（字符），超出截断。
 const maxSubtitleCueLength = 2000;
+
+/// 单条字幕最多保留的样式片段数。
+const maxSubtitleCueSpans = 64;
 
 /// 把字幕文件的字节解码为文本（source-spec §2.2「视频字幕」）：[charset]（源声明）→ BOM →
 /// [contentType] 的 charset → 合法 UTF-8 → GB18030。含 U+0000 时拒绝（二进制或编码不符）。
@@ -332,24 +407,137 @@ class _Cues {
 
   bool get full => list.length >= maxSubtitleCues;
 
-  void add(Duration start, Duration end, String text) {
+  void add(
+    Duration start,
+    Duration end,
+    _CueText body,
+    SubtitlePosition position, {
+    bool ass = false,
+  }) {
     if (full) return;
-    final t = _tidy(text);
-    if (t.isEmpty) return;
-    list.add(SubtitleCue(start, end, t));
+    final (text, spans) = body.finish(ass: ass);
+    if (text.isEmpty) return;
+    list.add(SubtitleCue(start, end, text, position: position, spans: spans));
   }
 }
 
-/// 去掉每行首尾空白与空行，限制长度。
-String _tidy(String text) {
-  final lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .where((l) => l.isNotEmpty)
-      .join('\n');
-  return lines.length > maxSubtitleCueLength
-      ? lines.substring(0, maxSubtitleCueLength)
-      : lines;
+const _bold = 1;
+const _italic = 2;
+const _underline = 4;
+
+/// 去标签时用每个 UTF-16 代码单元的位掩码记录样式，遇到实际带样式的文字才分配。
+/// 标签再多也不会增大片段列表，实体与 ASS 转义跨过已移除的标签时仍按原规则解码。
+class _CueText {
+  _CueText(this._capacity);
+
+  final int _capacity;
+  final _buffer = StringBuffer();
+  Uint8List? _styles;
+
+  void write(String source, int from, int to, int style) {
+    if (from == to) return;
+    final offset = _buffer.length;
+    _buffer.write(source.substring(from, to));
+    if (style != 0) {
+      (_styles ??= Uint8List(
+        _capacity,
+      )).fillRange(offset, _buffer.length, style);
+    }
+  }
+
+  (String, List<SubtitleSpan>?) finish({required bool ass}) {
+    final raw = _buffer.toString();
+    final matches = (ass ? _assEscape : _entity).allMatches(raw).iterator;
+    var text = raw;
+    var styles = _styles;
+    if (matches.moveNext()) {
+      final decoded = StringBuffer();
+      final decodedStyles = styles == null ? null : Uint8List(raw.length);
+      var from = 0;
+      void copyTo(int to) {
+        decodedStyles?.setRange(
+          decoded.length,
+          decoded.length + to - from,
+          styles!,
+          from,
+        );
+        decoded.write(raw.substring(from, to));
+        from = to;
+      }
+
+      do {
+        final match = matches.current;
+        final replacement = ass
+            ? _decodeAssEscape(match)
+            : _decodeEntity(match);
+        if (replacement == null) continue;
+        copyTo(match.start);
+        final offset = decoded.length;
+        decoded.write(replacement);
+        // 跨样式边界的实体或转义沿用其起始字符的样式。
+        decodedStyles?.fillRange(offset, decoded.length, styles![match.start]);
+        from = match.end;
+      } while (matches.moveNext());
+      copyTo(raw.length);
+      text = decoded.toString();
+      styles = decodedStyles;
+    }
+
+    final tidy = StringBuffer();
+    final tidyStyles = styles == null ? null : Uint8List(maxSubtitleCueLength);
+    var from = 0;
+    while (from < text.length && tidy.length < maxSubtitleCueLength) {
+      final newline = text.indexOf('\n', from);
+      final end = newline < 0 ? text.length : newline;
+      final line = text.substring(from, end);
+      final left = line.trimLeft();
+      final trimmed = left.trimRight();
+      if (trimmed.isNotEmpty) {
+        if (tidy.isNotEmpty) {
+          if (tidyStyles != null) {
+            tidyStyles[tidy.length] = tidyStyles[tidy.length - 1];
+          }
+          tidy.write('\n');
+        }
+        final length = min(trimmed.length, maxSubtitleCueLength - tidy.length);
+        tidyStyles?.setRange(
+          tidy.length,
+          tidy.length + length,
+          styles!,
+          from + line.length - left.length,
+        );
+        tidy.write(trimmed.substring(0, length));
+      }
+      from = end + 1;
+    }
+    final result = tidy.toString();
+    if (tidyStyles == null || result.isEmpty) return (result, null);
+
+    final spans = <SubtitleSpan>[];
+    var start = 0;
+    void addSpan(int end) {
+      final style = tidyStyles[start];
+      spans.add(
+        SubtitleSpan(
+          result.substring(start, end),
+          bold: (style & _bold) != 0,
+          italic: (style & _italic) != 0,
+          underline: (style & _underline) != 0,
+        ),
+      );
+      start = end;
+    }
+
+    for (
+      var i = 1;
+      i < result.length && spans.length < maxSubtitleCueSpans - 1;
+      i++
+    ) {
+      if (tidyStyles[i] != tidyStyles[start]) addSpan(i);
+    }
+    addSpan(result.length);
+    return (result, List.unmodifiable(spans));
+  }
 }
 
 /// 按空行切块（每块为若干非空行）。
@@ -383,7 +571,8 @@ List<SubtitleCue> _parseSrt(String text) {
     if (m == null) continue;
     final t = _timing(m);
     if (t == null) continue;
-    out.add(t.$1, t.$2, _stripMarkup(block.sublist(i + 1).join('\n')));
+    final (body, position) = _scanMarkup(block.skip(i + 1).join('\n'));
+    out.add(t.$1, t.$2, body, position);
   }
   return out.list;
 }
@@ -392,8 +581,13 @@ List<SubtitleCue> _parseSrt(String text) {
 ///
 /// 手写的线性扫描（审查意见：正则在大量未闭合的 `<` / `{` 上耗时超平方）：从某个开头找不到同一行内的
 /// 结尾时，记下“到这里为止都没有结尾”，其后的同类开头直接当作普通文字，每个字符最多被扫描常数次。
-String _stripMarkup(String s) {
-  final out = StringBuffer();
+(_CueText, SubtitlePosition) _scanMarkup(String s, {SubtitlePosition? vtt}) {
+  final out = _CueText(s.length);
+  // 每种标签只记嵌套深度，深层嵌套不需要栈。
+  final depth = [0, 0, 0];
+  var style = 0;
+  SubtitlePosition? position = vtt;
+  _AssTags? tags;
   var noAngleCloseBefore = -1; // 在此下标之前（同一行）没有 '>'
   var noBraceCloseBefore = -1; // 在此下标之前（同一行）没有 '}'
   var literalFrom = 0;
@@ -420,7 +614,34 @@ String _stripMarkup(String s) {
       j++;
     }
     if (j < s.length && s.codeUnitAt(j) == close) {
-      out.write(s.substring(literalFrom, i));
+      out.write(s, literalFrom, i, style);
+      if (isAngle) {
+        final start = i + 1;
+        final closing = start < j && s.codeUnitAt(start) == 0x2F; // /
+        final name = closing ? start + 1 : start;
+        if (name < j &&
+            (name + 1 == j ||
+                (vtt != null && s.codeUnitAt(name + 1) == 0x2E))) {
+          final tag = switch (s.codeUnitAt(name) | 0x20) {
+            0x62 => 0, // b
+            0x69 => 1, // i
+            0x75 => 2, // u
+            _ => -1,
+          };
+          if (tag >= 0) {
+            if (closing) {
+              if (depth[tag] > 0 && --depth[tag] == 0) style &= ~(1 << tag);
+            } else {
+              depth[tag]++;
+              style |= 1 << tag;
+            }
+          }
+        }
+      } else if (position == null) {
+        final alignment = tags ??= _AssTags();
+        alignment.scan(s, i + 1, j, alignmentOnly: true);
+        position = alignment.position;
+      }
       i = j + 1;
       literalFrom = i;
     } else {
@@ -432,15 +653,15 @@ String _stripMarkup(String s) {
       i++;
     }
   }
-  out.write(s.substring(literalFrom));
-  return _decodeEntities(out.toString());
+  out.write(s, literalFrom, s.length, style);
+  return (out, position ?? SubtitlePosition.bottom);
 }
 
 final _entity = RegExp(
   r'&(amp|lt|gt|quot|apos|nbsp|lrm|rlm|#\d{1,7}|#x[0-9a-fA-F]{1,6});',
 );
 
-String _decodeEntities(String s) => s.replaceAllMapped(_entity, (m) {
+String? _decodeEntity(Match m) {
   final name = m[1]!;
   switch (name) {
     case 'amp':
@@ -468,10 +689,10 @@ String _decodeEntities(String s) => s.replaceAllMapped(_entity, (m) {
       code < 0x20 ||
       code > 0x10FFFF ||
       (code >= 0xD800 && code <= 0xDFFF)) {
-    return m[0]!;
+    return null;
   }
   return String.fromCharCode(code);
-});
+}
 
 // ---------------------------------------------------------------------------
 // vtt
@@ -502,9 +723,60 @@ List<SubtitleCue> _parseVtt(String text) {
     if (m == null) continue;
     final t = _timing(m);
     if (t == null) continue;
-    out.add(t.$1, t.$2, _stripMarkup(block.sublist(i + 1).join('\n')));
+    final (body, position) = _scanMarkup(
+      block.skip(i + 1).join('\n'),
+      vtt: _vttPosition(m.input.substring(m.end)),
+    );
+    out.add(t.$1, t.$2, body, position);
   }
   return out.list;
+}
+
+SubtitlePosition _vttPosition(String settings) {
+  for (final token in settings.replaceAll('\t', ' ').split(' ')) {
+    if (!token.startsWith('line:')) continue;
+    final comma = token.indexOf(',', 5);
+    if (comma >= 0 &&
+        !const {
+          'start',
+          'center',
+          'end',
+        }.contains(token.substring(comma + 1))) {
+      continue;
+    }
+    final value = token.substring(5, comma < 0 ? token.length : comma);
+    final position = _vttLine(value);
+    if (position != null) return position;
+  }
+  return SubtitlePosition.bottom;
+}
+
+SubtitlePosition? _vttLine(String value) {
+  final percent = value.endsWith('%');
+  final negative = !percent && value.startsWith('-');
+  final start = negative ? 1 : 0;
+  final end = percent ? value.length - 1 : value.length;
+  if (start == end) return null;
+  var hasDot = false;
+  var nonzero = false;
+  for (var i = start; i < end; i++) {
+    final c = value.codeUnitAt(i);
+    if (c >= 0x30 && c <= 0x39) {
+      nonzero |= c != 0x30;
+    } else if (c == 0x2E && percent && !hasDot && i > start && i + 1 < end) {
+      hasDot = true;
+    } else {
+      return null;
+    }
+  }
+  if (!percent) {
+    return negative && nonzero ? SubtitlePosition.bottom : SubtitlePosition.top;
+  }
+  final number = double.tryParse(value.substring(0, end));
+  if (number == null || number > 100) return null;
+  if (number < 34) return SubtitlePosition.top;
+  if (number <= 66) return SubtitlePosition.middle;
+  return SubtitlePosition.bottom;
 }
 
 // ---------------------------------------------------------------------------
@@ -512,9 +784,15 @@ List<SubtitleCue> _parseVtt(String text) {
 
 List<SubtitleCue> _parseAss(String text) {
   final out = _Cues();
+  final lines = text.split(_newline);
+  final styles = _assStyles(lines);
   var inEvents = false;
-  List<String>? format;
-  for (final raw in text.split(_newline)) {
+  var fields = _defaultAssFormat;
+  var textIndex = fields.indexOf('text');
+  var startIndex = fields.indexOf('start');
+  var endIndex = fields.indexOf('end');
+  var styleIndex = fields.indexOf('style');
+  for (final raw in lines) {
     if (out.full) break;
     final line = raw.trim();
     if (line.startsWith('[') && line.endsWith(']')) {
@@ -528,14 +806,14 @@ List<SubtitleCue> _parseAss(String text) {
     final key = line.substring(0, colon).trim().toLowerCase();
     final value = line.substring(colon + 1);
     if (key == 'format') {
-      format = [for (final f in value.split(',')) f.trim().toLowerCase()];
+      fields = _assFormat(value);
+      textIndex = fields.indexOf('text');
+      startIndex = fields.indexOf('start');
+      endIndex = fields.indexOf('end');
+      styleIndex = fields.indexOf('style');
       continue;
     }
     if (key != 'dialogue') continue; // Comment 等
-    final fields = format ?? _defaultAssFormat;
-    final textIndex = fields.indexOf('text');
-    final startIndex = fields.indexOf('start');
-    final endIndex = fields.indexOf('end');
     // Text 必须是最后一列（其中可以有逗号）。
     if (textIndex != fields.length - 1 || startIndex < 0 || endIndex < 0) {
       continue;
@@ -545,9 +823,73 @@ List<SubtitleCue> _parseAss(String text) {
     final start = _assTime(parts[startIndex]);
     final end = _assTime(parts[endIndex]);
     if (start == null || end == null || end <= start) continue;
-    out.add(start, end, _assText(parts[textIndex]));
+    final (style, alignment) =
+        (styleIndex < 0 ? null : styles[parts[styleIndex].trim()]) ??
+        (0, SubtitlePosition.bottom);
+    final (body, position) = _scanAssText(parts[textIndex], style, alignment);
+    out.add(start, end, body, position, ass: true);
   }
   return out.list;
+}
+
+List<String> _assFormat(String value) => [
+  for (final field in value.split(',')) field.trim().toLowerCase(),
+];
+
+Map<String, (int, SubtitlePosition)> _assStyles(List<String> lines) {
+  final styles = <String, (int, SubtitlePosition)>{};
+  var inStyles = false;
+  var legacy = false;
+  var name = -1, bold = -1, italic = -1, underline = -1, alignment = -1;
+  for (final raw in lines) {
+    final line = raw.trim();
+    if (line.startsWith('[') && line.endsWith(']')) {
+      final section = line.toLowerCase();
+      legacy = section == '[v4 styles]';
+      inStyles = legacy || section == '[v4+ styles]';
+      name = -1;
+      continue;
+    }
+    if (!inStyles) continue;
+    final colon = line.indexOf(':');
+    if (colon < 0) continue;
+    final key = line.substring(0, colon).trim().toLowerCase();
+    final value = line.substring(colon + 1);
+    if (key == 'format') {
+      final fields = _assFormat(value);
+      name = fields.indexOf('name');
+      bold = fields.indexOf('bold');
+      italic = fields.indexOf('italic');
+      underline = fields.indexOf('underline');
+      alignment = fields.indexOf('alignment');
+    } else if (key == 'style' && name >= 0) {
+      final parts = value.split(',');
+      if (name >= parts.length) continue;
+      int? numberAt(int index) => index >= 0 && index < parts.length
+          ? int.tryParse(parts[index].trim(), radix: 10)
+          : null;
+      final style =
+          (numberAt(bold) == -1 ? _bold : 0) |
+          (numberAt(italic) == -1 ? _italic : 0) |
+          (numberAt(underline) == -1 ? _underline : 0);
+      final position = _assAlignment(numberAt(alignment), legacy: legacy);
+      styles[parts[name].trim()] = (style, position ?? SubtitlePosition.bottom);
+    }
+  }
+  return styles;
+}
+
+SubtitlePosition? _assAlignment(int? value, {required bool legacy}) {
+  if (value == null) return null;
+  if (value >= 1 && value <= 3) return SubtitlePosition.bottom;
+  if (legacy) {
+    if (value >= 5 && value <= 7) return SubtitlePosition.top;
+    if (value >= 9 && value <= 11) return SubtitlePosition.middle;
+  } else {
+    if (value >= 4 && value <= 6) return SubtitlePosition.middle;
+    if (value >= 7 && value <= 9) return SubtitlePosition.top;
+  }
+  return null;
 }
 
 const _defaultAssFormat = [
@@ -587,29 +929,107 @@ Duration? _assTime(String s) {
   return _time(m[1], m[2], m[3], frac, frac.length);
 }
 
-final _assDrawing = RegExp(r'\p(\d+)');
+final _assEscape = RegExp(r'\\[Nnh]');
 
-/// 去掉 `{…}` 覆盖标签；`\N` 为换行，`\n`（软换行，只在 WrapStyle 2 下换行）与 `\h` 为空格；
-/// 绘图模式（`\p1` 起到 `\p0`）中的内容丢弃。线性扫描：没有 `}` 的 `{` 之后全部按普通文字处理。
-String _assText(String s) {
-  final out = StringBuffer();
-  var drawing = false;
+String _decodeAssEscape(Match match) => switch (match[0]) {
+  r'\N' => '\n',
+  r'\h' => '\u00A0',
+  _ => ' ',
+};
+
+class _AssTags {
+  _AssTags([this.defaults = 0]) : style = defaults;
+
+  final int defaults;
+  int style;
+  bool drawing = false;
+  SubtitlePosition? position;
+
+  /// 覆盖块只扫描一次。括号里的字形和位置指令属于动画等未支持的效果。
+  void scan(String s, int from, int end, {bool alignmentOnly = false}) {
+    var depth = 0;
+    for (var i = from; i < end; i++) {
+      final c = s.codeUnitAt(i);
+      if (c == 0x28) depth++; // (
+      if (c == 0x29 && depth > 0) depth--; // )
+      if (c != 0x5C || i + 1 == end) continue; // \
+      final command = s.codeUnitAt(i + 1);
+      if (alignmentOnly && command != 0x61) continue; // a
+      // 保留原有的绘图指令过滤规则，包括括号中的 \p。
+      if (depth > 0 && command != 0x70) continue;
+
+      var arg = i + 2;
+      final modernAlignment =
+          command == 0x61 && arg < end && s.codeUnitAt(arg) == 0x6E; // an
+      if (modernAlignment) arg++;
+      var next = arg;
+      final negative = next < end && s.codeUnitAt(next) == 0x2D;
+      if (negative && command != 0x70) next++;
+      final digits = next;
+      var number = 0;
+      while (next < end) {
+        final digit = s.codeUnitAt(next) - 0x30;
+        if (digit < 0 || digit > 9) break;
+        // 样式只需区分 0、1、正数与有限的对齐值，避免超长数字溢出。
+        number = min(1000, number * 10 + digit);
+        next++;
+      }
+      final hasNumber = next > digits;
+      if (command == 0x70) {
+        // p
+        if (hasNumber) drawing = number > 0;
+        i = next - 1;
+        continue;
+      }
+      while (next < end && s.codeUnitAt(next) <= 0x20) {
+        next++;
+      }
+      i = next - 1;
+      if (next < end && s.codeUnitAt(next) != 0x5C) continue;
+      if (command == 0x72 && !hasNumber && !negative) {
+        // r
+        style = defaults;
+        continue;
+      }
+      if (!hasNumber) continue;
+      if (negative) number = -number;
+      switch (command) {
+        case 0x61: // a
+          if (!alignmentOnly || modernAlignment) {
+            position ??= _assAlignment(number, legacy: !modernAlignment);
+          }
+        case 0x62: // b
+          _set(_bold, number > 0);
+        case 0x69: // i
+          if (number == 0 || number == 1) _set(_italic, number == 1);
+        case 0x75: // u
+          if (number == 0 || number == 1) _set(_underline, number == 1);
+      }
+    }
+  }
+
+  void _set(int bit, bool enabled) {
+    style = enabled ? style | bit : style & ~bit;
+  }
+}
+
+/// 去掉 `{…}` 覆盖标签与绘图指令。没有 `}` 的 `{` 之后全部按普通文字处理。
+(_CueText, SubtitlePosition) _scanAssText(
+  String s,
+  int style,
+  SubtitlePosition alignment,
+) {
+  final out = _CueText(s.length);
+  final tags = _AssTags(style);
   var from = 0;
   while (true) {
     final open = s.indexOf('{', from);
     final close = open < 0 ? -1 : s.indexOf('}', open + 1);
     if (close < 0) break; // 其后没有完整的覆盖标签
-    if (!drawing) out.write(s.substring(from, open));
-    for (final p in _assDrawing.allMatches(s.substring(open + 1, close))) {
-      // 位数过多（溢出）也按绘图模式处理。
-      drawing = (int.tryParse(p[1]!) ?? 1) > 0;
-    }
+    if (!tags.drawing) out.write(s, from, open, tags.style);
+    tags.scan(s, open + 1, close);
     from = close + 1;
   }
-  if (!drawing) out.write(s.substring(from));
-  return out
-      .toString()
-      .replaceAll(r'\N', '\n')
-      .replaceAll(r'\n', ' ')
-      .replaceAll(r'\h', '\u00A0');
+  if (!tags.drawing) out.write(s, from, s.length, tags.style);
+  return (out, tags.position ?? alignment);
 }
