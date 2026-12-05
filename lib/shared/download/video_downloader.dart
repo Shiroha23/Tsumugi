@@ -472,11 +472,13 @@ class VideoDownloadTask {
         );
         playlists.add(playlist);
         total += playlist.items.length;
-      } on HlsLimitException {
+      } on HlsItemLimitException {
         throw SourceException(
           SourceErrorCode.limit,
           '分片数超过 ${limits.maxItems}，不下载',
         );
+      } on HlsLimitException catch (e) {
+        throw SourceException(SourceErrorCode.limit, e.message);
       } on HlsUnsupportedException catch (e) {
         throw SourceException(SourceErrorCode.unsupported, e.message);
       } on FormatException catch (e) {

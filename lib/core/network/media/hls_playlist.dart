@@ -113,7 +113,7 @@ typedef HlsUriMapper = String Function(
   HlsAes128? aes,
 ]);
 
-/// 播放列表的地址或条目数超过上限。
+/// 播放列表的地址数、地址总字节数或条目数超过上限。
 class HlsLimitException implements Exception {
   const HlsLimitException(this.message);
 
@@ -121,6 +121,42 @@ class HlsLimitException implements Exception {
 
   @override
   String toString() => 'HlsLimitException: $message';
+}
+
+/// 2 万个 300 字节的地址约 6 MiB，留出余量，同时限制长基址反复展开的开销。
+const defaultMaxHlsUriBytes = 16 * 1024 * 1024;
+
+/// 解析前按基址与引用的长度累计估算展开后的地址总字节数。
+final class HlsUriByteBudget {
+  HlsUriByteBudget(Uri base, {this.maxBytes = defaultMaxHlsUriBytes})
+    : _baseLength = base.toString().length,
+      _remaining = maxBytes;
+
+  final int maxBytes;
+  final int _baseLength;
+  int _remaining;
+
+  static final _possiblyEscaped = RegExp(r'[^A-Za-z0-9._~-]+');
+
+  void check(String reference) {
+    // 计入整个基址，即使引用是绝对地址；为解析时补入的路径分隔符留出余量。
+    _charge(_baseLength + reference.length + 3);
+    // 百分号编码每个 ASCII 字节最多占 3 个字符。非 ASCII 的 UTF-16 单元最多按 9 个计。
+    for (final match in _possiblyEscaped.allMatches(reference)) {
+      var extra = 0;
+      for (var i = match.start; i < match.end; i++) {
+        extra += reference.codeUnitAt(i) < 0x80 ? 2 : 8;
+      }
+      _charge(extra);
+    }
+  }
+
+  void _charge(int bytes) {
+    _remaining -= bytes;
+    if (_remaining < 0) {
+      throw HlsLimitException('播放列表展开后的地址总字节数超过 $maxBytes');
+    }
+  }
 }
 
 /// 字节是否以 HLS 播放列表开头（可带 UTF-8 BOM 与前导空白）。
@@ -177,13 +213,16 @@ bool _isSpace(int b) => b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D;
 /// [HlsUriKind.subtitlePlaylist] 交给 [map]，结果连同名称 / 语言交给 [onSubtitleRendition]（没有 `URI` 的忽略）。
 /// 播放器因此看不到字幕轨，由应用自己取（architecture §6.4.7，#84）。
 ///
-/// 给出 [maxUris] 时，限制交给 [map] 的地址数（含 null）；超限时在解析该地址之前抛出 [HlsLimitException]。
+/// [maxUris] 统计 URI 行、参与改写的 `URI` 属性和实际用到的 AES-128 密钥地址（每个标签最多一次）。
+/// [maxUriBytes] 限制展开后的地址总字节数；只给出 [maxUris] 时使用 [defaultMaxHlsUriBytes]。
+/// 超过任一上限时，在解析该地址前抛出 [HlsLimitException]。
 /// 输入不是播放列表（首个非空行不是 `#EXTM3U`）时抛出 [FormatException]。
 String rewriteHlsPlaylist(
   String text, {
   required Uri base,
   required HlsUriMapper map,
   int? maxUris,
+  int? maxUriBytes,
   void Function(int offset, int length)? onByteRange,
   void Function(HlsSubtitleRendition rendition)? onSubtitleRendition,
 }) {
@@ -195,6 +234,11 @@ String rewriteHlsPlaylist(
     throw const FormatException('not an HLS playlist');
   }
   final out = ['#EXTM3U'];
+  final byteLimit =
+      maxUriBytes ?? (maxUris == null ? null : defaultMaxHlsUriBytes);
+  final uriBudget = byteLimit == null
+      ? null
+      : HlsUriByteBudget(base, maxBytes: byteLimit);
   var uriCount = 0;
   var nextIsPlaylist = false;
   var sequence = 0;
@@ -206,10 +250,16 @@ String rewriteHlsPlaylist(
   (int, int)? range;
   var nextOffset = 0;
 
-  void checkUriLimit() {
+  void checkUriLimit(String reference) {
     if (maxUris != null && ++uriCount > maxUris) {
       throw HlsLimitException('播放列表地址数超过 $maxUris');
     }
+    uriBudget?.check(reference);
+  }
+
+  Uri? resolveUri(String reference) {
+    checkUriLimit(reference);
+    return _resolve(base, reference);
   }
 
   HlsAes128? aesFor(int seq) => switch (aes) {
@@ -220,7 +270,7 @@ String rewriteHlsPlaylist(
   while (lines.moveNext()) {
     final line = lines.current;
     if (!line.startsWith('#')) {
-      checkUriLimit();
+      checkUriLimit(line);
       if (nextIsPlaylist) {
         out.add(map(_resolve(base, line), HlsUriKind.playlist));
       } else if (aes != null && (byteRange || unsupportedAes)) {
@@ -257,8 +307,8 @@ String rewriteHlsPlaylist(
         final uriValue = _uriAttribute.firstMatch(line)?.group(2);
         final ivText = _attribute(line, 'IV');
         final iv = ivText == null ? null : _parseIv(ivText);
-        // 密钥随用到它的分片交给 map，等分片通过地址数检查后才解析。
-        late final key = uriValue == null ? null : _resolve(base, uriValue);
+        // 密钥随用到它的分片交给 map，第一次解析时才扣额度。
+        late final key = uriValue == null ? null : resolveUri(uriValue);
         aes = (() => key, iv);
         // 显式 IV 无法解析、或缺少 URI：之后的分片不支持。
         unsupportedAes = uriValue == null || (ivText != null && iv == null);
@@ -274,9 +324,9 @@ String rewriteHlsPlaylist(
       final uriValue = _uriAttribute.firstMatch(line)?.group(2);
       if (iv == null || unsupportedAes || uriValue == null) continue;
       if (_attribute(line, 'BYTERANGE') != null) continue;
-      checkUriLimit();
+      final uri = resolveUri(uriValue);
       out.add(
-        '#EXT-X-MAP:URI="${map(_resolve(base, uriValue), HlsUriKind.init, HlsAes128(key(), iv))}"',
+        '#EXT-X-MAP:URI="${map(uri, HlsUriKind.init, HlsAes128(key(), iv))}"',
       );
       continue;
     }
@@ -291,10 +341,9 @@ String rewriteHlsPlaylist(
     if (subtitleMedia && onSubtitleRendition != null) {
       final a = parseHlsAttributes(line.substring(colon + 1));
       if (a['URI'] case final uriValue?) {
-        checkUriLimit();
         onSubtitleRendition(
           HlsSubtitleRendition(
-            url: map(_resolve(base, uriValue), HlsUriKind.subtitlePlaylist),
+            url: map(resolveUri(uriValue), HlsUriKind.subtitlePlaylist),
             name: _label(a['NAME']),
             language: _label(a['LANGUAGE']),
             groupId: a['GROUP-ID'],
@@ -316,8 +365,7 @@ String rewriteHlsPlaylist(
       }
     }
     final rewritten = line.replaceAllMapped(_uriAttribute, (m) {
-      checkUriLimit();
-      return '${m[1]}URI="${map(_resolve(base, m[2]!), kind)}"';
+      return '${m[1]}URI="${map(resolveUri(m[2]!), kind)}"';
     });
     // 剩下的部分（去掉刚写入的 URI 值）若还有别的 `…URI=` 属性，整行删除。
     final rest = rewritten.replaceAll(_quotedUriAttribute, '');

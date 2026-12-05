@@ -12,7 +12,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import '../network/media/hls_playlist.dart' show looksLikeHlsPlaylist;
+import '../network/media/hls_playlist.dart'
+    show HlsLimitException, HlsUriByteBudget, looksLikeHlsPlaylist;
 import '../network/network_exception.dart';
 import '../network/source_http_client.dart' show NetCancellation;
 import 'subtitle_loader.dart' show isolateThreshold;
@@ -53,7 +54,7 @@ class HlsSubtitleSegment {
 
 /// 解析（代理改写过的）字幕子播放列表：每个 URI 行一个分片，地址基于 [base] 解析；
 /// 地址相同的（`EXT-X-BYTERANGE` 引用同一文件的不同区间）只保留第一个——整个文件取一次即可。
-/// 不是播放列表、或分片地址行超过 [maxSegments] 个时抛 [SubtitleFormatException]。
+/// 不是播放列表、分片地址行超过 [maxSegments] 个或展开后的地址总字节数超限时抛 [SubtitleFormatException]。
 List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   String text,
   Uri base, {
@@ -68,6 +69,7 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   }
   final out = <HlsSubtitleSegment>[];
   final seen = <Uri>{};
+  final uriBudget = HlsUriByteBudget(base);
   var at = Duration.zero;
   var segmentCount = 0;
   Duration? pending;
@@ -88,7 +90,10 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
     }
     final Uri url;
     try {
+      uriBudget.check(line);
       url = base.resolve(line);
+    } on HlsLimitException catch (e) {
+      throw SubtitleFormatException(e.message);
     } on FormatException {
       pending = null;
       continue;
