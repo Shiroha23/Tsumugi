@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'hls_playlist.dart';
 
 /// 视频下载用的 HLS 解析（architecture §4.5.1「下载什么」）。
@@ -77,11 +79,23 @@ final class HlsDownloadSelection {
 
 /// 解析主播放列表并按 §4.5.1 选择：`BANDWIDTH` 最高的变体（相同时取先出现的），
 /// 其音频组的默认轨道与字幕组的全部轨道。不是主播放列表时返回 null。
-HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
+/// 变体与媒体轨合计超过 [maxEntries] 时抛出 [HlsLimitException]。
+HlsDownloadSelection? selectHlsDownload(
+  String text,
+  Uri base, {
+  int maxEntries = 1000,
+}) {
   final lines = _lines(text);
   final variants = <HlsVariant>[];
   final renditions = <HlsRendition>[];
   Map<String, String>? pending;
+
+  void checkEntryLimit() {
+    if (variants.length + renditions.length >= maxEntries) {
+      throw HlsLimitException('变体与媒体轨合计超过 $maxEntries，无法下载');
+    }
+  }
+
   for (final line in lines) {
     if (line.startsWith('#EXT-X-STREAM-INF:')) {
       pending = parseHlsAttributes(line.substring('#EXT-X-STREAM-INF:'.length));
@@ -92,6 +106,7 @@ HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
       final type = a['TYPE'];
       final group = a['GROUP-ID'];
       if (type == null || group == null) continue;
+      checkEntryLimit();
       renditions.add(
         HlsRendition(
           type: type,
@@ -106,6 +121,7 @@ HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
     }
     if (line.startsWith('#')) continue;
     if (pending != null) {
+      checkEntryLimit();
       variants.add(
         HlsVariant(
           uri: _resolve(base, line),
@@ -188,12 +204,14 @@ final class HlsMediaPlaylist {
 
 /// 解析点播子播放列表（[base] 为最终地址）。直播、代理不解密的加密方式、不受支持的地址
 /// 抛出 [HlsUnsupportedException]；格式错误（不是播放列表、`EXTINF` 无效）抛出 [FormatException]。
-HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
+/// 地址数超过 [maxItems] 时抛出 [HlsLimitException]。
+HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base, {int? maxItems}) {
   final entries = <(Uri?, HlsUriKind, HlsAes128?, (int, int)?)>[];
   (int, int)? range;
   final out = rewriteHlsPlaylist(
     text,
     base: base,
+    maxUris: maxItems,
     onByteRange: (o, n) => range = (o, n),
     map: (uri, kind, [aes]) {
       entries.add((uri, kind, aes, range));
@@ -301,10 +319,10 @@ String strippedHlsUrl(Uri uri) => Uri(
   path: uri.path,
 ).toString();
 
-List<String> _lines(String text) => [
-  for (final l in text.split(RegExp(r'\r\n|\r|\n')))
-    if (l.trim().isNotEmpty) l.trim(),
-];
+Iterable<String> _lines(String text) =>
+    LineSplitter.split(text)
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty);
 
 Uri? _resolve(Uri base, String value) {
   try {

@@ -100,6 +100,18 @@ void main() {
   group('parseHlsSubtitlePlaylist', () {
     final base = Uri.parse('http://127.0.0.1:1/tok/0/index.m3u8');
 
+    test('重复的字幕分片地址行也计入上限', () {
+      const text = '#EXTM3U\nsub.vtt\nsub.vtt\n';
+      expect(
+        parseHlsSubtitlePlaylist(text, base, maxSegments: 2),
+        hasLength(1),
+      );
+      expect(
+        () => parseHlsSubtitlePlaylist(text, base, maxSegments: 1),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
     test('EXTINF 累加为开始时间；地址相同的只留第一个', () {
       final segments = parseHlsSubtitlePlaylist(
         '#EXTM3U\n#EXT-X-TARGETDURATION:6\n'

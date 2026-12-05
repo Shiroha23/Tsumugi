@@ -583,6 +583,38 @@ void main() {
     expect(dir.existsSync() && dir.listSync().isNotEmpty, isFalse);
   });
 
+  test('子播放列表超出剧集剩余额度时返回 E_LIMIT 并清理', () async {
+    text('/index.m3u8', media(['/old.ts']));
+    bytes('/old.ts', ts());
+    await run();
+    expect(written(), hasLength(1));
+
+    hits.clear();
+    text(
+      '/index.m3u8',
+      '#EXTM3U\n'
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="1",URI="/s1.m3u8"\n'
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="2",URI="/s2.m3u8"\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="s"\n/v.m3u8\n',
+    );
+    text('/v.m3u8', media(['/a.ts', '/b.ts', '/c.ts']));
+    text('/s1.m3u8', media(['/1.vtt', '/2.vtt', '/3.vtt']));
+    await expectLater(
+      run(limits: const VideoDownloadLimits(maxItems: 5)),
+      throwsA(
+        isA<SourceException>()
+            .having((e) => e.code, 'code', SourceErrorCode.limit)
+            .having((e) => e.message, 'message', '分片数超过 5，不下载'),
+      ),
+    );
+    expect(hits, [
+      'video.example.com/index.m3u8',
+      'video.example.com/v.m3u8',
+      'video.example.com/s1.m3u8',
+    ]);
+    expect(dir.existsSync() && dir.listSync().isNotEmpty, isFalse);
+  });
+
   test('segments requested without a range must return 200, not 206', () async {
     text('/index.m3u8', media(['/a.ts']));
     bytes(

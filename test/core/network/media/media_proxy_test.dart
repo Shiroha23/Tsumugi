@@ -1135,6 +1135,38 @@ void main() {
         expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
       });
 
+      test('重定向后的长地址下，过多短相对地址及时返回 502', () async {
+        const path = '/long-base.m3u8';
+        final directory = '/${'p' * 4096}';
+        final target = '$directory/index.m3u8';
+        up.routes[path] = (req) {
+          req.response
+            ..statusCode = HttpStatus.found
+            ..headers.set(HttpHeaders.locationHeader, target);
+          return req.response.close();
+        };
+        final many = utf8.encode(
+          '#EXTM3U\n'
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="s",URI="sub.m3u8"\n'
+          '${'a\n' * (MediaProxySession.maxEntries * 2)}',
+        );
+        final session = openCrafted(path);
+        for (final cachedExtension in [false, true]) {
+          if (cachedExtension) {
+            up
+              ..bytes(target, utf8.encode('#EXTM3U\n#EXTINF:1,\nwarm\n'))
+              ..bytes('$directory/warm', fakeMp4());
+            expect(await player.text(session.url), contains('media.mp4'));
+          }
+          up.bytes(target, many);
+          final watch = Stopwatch()..start();
+          final (status, _, _) = await player.get(session.url);
+          expect(status, HttpStatus.badGateway);
+          expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+          expect(session.subtitleTracks, isEmpty);
+        }
+      });
+
       test('直播探测 FFmpeg 起播的倒数第 3 个分片；点播探测第一个；部分分片不算', () async {
         final probed = <String>[];
         for (final p in ['/l0', '/l1', '/l2', '/l3', '/part']) {
@@ -1194,7 +1226,7 @@ void main() {
 
     test('大量字幕轨且最高变体不引用字幕组：主播放列表只扫描一遍（审查意见：不能每条重扫）', () async {
       final master = StringBuffer('#EXTM3U\n');
-      for (var i = 0; i < 40000; i++) {
+      for (var i = 0; i < MediaProxySession.maxEntries - 1; i++) {
         master.write(
           '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="g",NAME="n$i",URI="s$i.m3u8"\n',
         );

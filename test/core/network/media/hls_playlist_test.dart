@@ -64,6 +64,44 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
+  test('地址上限计入 URI 属性和 null 地址，恰好达上限时改写结果不变', () {
+    const text =
+        '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n'
+        '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"\n'
+        '#EXT-X-BYTERANGE:10@0\n#EXTINF:1,\na.ts\n#EXTINF:1,\nb.ts\n';
+    final expected = rewriteHlsPlaylist(text, base: base, map: map);
+    seen.clear();
+    aesSeen.clear();
+    expect(
+      rewriteHlsPlaylist(text, base: base, map: map, maxUris: 3),
+      expected,
+    );
+    expect(seen, [
+      (base.resolve('init.mp4'), HlsUriKind.init),
+      (null, HlsUriKind.media),
+      (base.resolve('b.ts'), HlsUriKind.media),
+    ]);
+    seen.clear();
+    aesSeen.clear();
+    expect(
+      () => rewriteHlsPlaylist(text, base: base, map: map, maxUris: 2),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(seen, hasLength(2));
+  });
+
+  test('长基址下百万行短相对地址触发上限并及时拒绝', () {
+    final longBase = Uri.parse('http://video.example.com/${'p' * 4096}/a.m3u8');
+    final text = '#EXTM3U\n${'a\n' * 1000000}';
+    final watch = Stopwatch()..start();
+    expect(
+      () => rewriteHlsPlaylist(text, base: longBase, map: map, maxUris: 10),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    expect(seen, hasLength(10));
+  });
+
   test('未加密：分片、初始化分片与字节区间都被改写并基于最终地址解析', () {
     const text = '''
 #EXTM3U

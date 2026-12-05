@@ -74,6 +74,21 @@ v1.m3u8
       expect(selection?.variant.uri, _base.resolve('v.m3u8'));
       expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
     });
+
+    test('变体与媒体轨共用条目额度，混流轨也计数', () {
+      const variant = '#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n';
+      const rendition = '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a"\n';
+      const text = '#EXTM3U\n$variant$rendition';
+      expect(selectHlsDownload(text, _base, maxEntries: 2), isNotNull);
+      expect(
+        () => selectHlsDownload(text, _base, maxEntries: 1),
+        throwsA(isA<HlsLimitException>()),
+      );
+      expect(
+        () => selectHlsDownload('$text${variant * 999}', _base),
+        throwsA(isA<HlsLimitException>()),
+      );
+    });
   });
 
   group('parseHlsMediaPlaylist', () {

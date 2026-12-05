@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import '../../core/network/media/aes128.dart';
 import '../../core/network/media/hls_download_plan.dart';
 import '../../core/network/media/hls_playlist.dart'
-    show looksLikeHlsPlaylist, looksLikeWebVtt;
+    show HlsLimitException, looksLikeHlsPlaylist, looksLikeWebVtt;
 import '../../core/network/media/media_signature.dart';
 import '../../core/network/network_exception.dart';
 import '../../core/network/pausable_deadline.dart';
@@ -408,6 +408,8 @@ class VideoDownloadTask {
     final HlsDownloadSelection? selection;
     try {
       selection = selectHlsDownload(rootText, rootUrl);
+    } on HlsLimitException catch (e) {
+      throw SourceException(SourceErrorCode.limit, e.message);
     } on FormatException {
       throw const SourceException(SourceErrorCode.parse, '播放列表无效');
     }
@@ -461,22 +463,25 @@ class VideoDownloadTask {
         until.stop();
         base = up.url;
       }
+      // 按剧集剩余的额度解析当前播放列表，超限时不再取后续播放列表。
       try {
-        playlists.add(parseHlsMediaPlaylist(text, base));
+        final playlist = parseHlsMediaPlaylist(
+          text,
+          base,
+          maxItems: max(0, limits.maxItems - total),
+        );
+        playlists.add(playlist);
+        total += playlist.items.length;
+      } on HlsLimitException {
+        throw SourceException(
+          SourceErrorCode.limit,
+          '分片数超过 ${limits.maxItems}，不下载',
+        );
       } on HlsUnsupportedException catch (e) {
         throw SourceException(SourceErrorCode.unsupported, e.message);
       } on FormatException catch (e) {
         throw SourceException(SourceErrorCode.parse, e.message);
       }
-      // 每取完一个就检查：不先把全部（至多 101 个）播放列表取完、解析完才发现超限。
-      total += playlists.last.items.length;
-      if (total > limits.maxItems) break;
-    }
-    if (total > limits.maxItems) {
-      throw SourceException(
-        SourceErrorCode.limit,
-        '分片数超过 ${limits.maxItems}，不下载',
-      );
     }
 
     // 来源标识（§4.5.1「续传」）：不用完整的分片地址（签名参数每次都变）。
