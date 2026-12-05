@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -15,6 +16,7 @@ import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
+import 'package:tsumugi/shared/media_session/media_session_channel.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
@@ -48,6 +50,9 @@ class _Session extends NoopMediaSessionController {
   final metadata = <MediaMetadata>[];
 
   @override
+  Future<bool> activate() async => true;
+
+  @override
   Future<void> updatePlayback(MediaPlayback playback) async =>
       states.add(playback);
 
@@ -74,12 +79,12 @@ void _setBackground(WidgetTester tester, bool background) {
 
 Future<void> _waitFor(
   WidgetTester tester,
-  bool Function() ready,
+  FutureOr<bool> Function() ready,
   String reason,
 ) async {
   final deadline = DateTime.now().add(const Duration(seconds: 30));
   const tick = Duration(milliseconds: 50);
-  while (!ready()) {
+  while (!await ready()) {
     if (DateTime.now().isAfter(deadline)) fail(reason);
     if (tester.binding.lifecycleState == AppLifecycleState.paused) {
       // 暂停时 binding 不绘制新帧，播放器与 Dart 回调仍在运行。
@@ -90,12 +95,13 @@ Future<void> _waitFor(
   }
 }
 
-Future<(Player, List<String>, _Session, ProviderContainer)> _start(
+Future<(Player, List<String>, ProviderContainer)> _start(
   WidgetTester tester, {
   required bool enabled,
   Future<VideoContent> Function()? nextContent,
   TestMock? mock,
   bool downloaded = false,
+  _Session? session,
 }) async {
   final server = mock ?? await TestMock.start();
   addTearDown(server.close);
@@ -103,7 +109,6 @@ Future<(Player, List<String>, _Session, ProviderContainer)> _start(
   addTearDown(db.close);
   await SourceRegistry(db)
       .importText(await server.fixture('sources/mock_video_declarative.json'));
-  final session = _Session();
   final contents = <String>[];
   final factory = FakeFactory(
     (manifest) => FakeSource(
@@ -139,7 +144,8 @@ Future<(Player, List<String>, _Session, ProviderContainer)> _start(
       subtitlePreferencesStoreProvider.overrideWithValue(
         MemorySubtitlePreferencesStore(),
       ),
-      mediaSessionControllerProvider.overrideWithValue(session),
+      if (session != null)
+        mediaSessionControllerProvider.overrideWithValue(session),
       sourceFactoriesProvider.overrideWithValue(SourceFactories([factory])),
       if (downloads != null)
         downloadStoreProvider.overrideWithValue(DownloadStore(() => downloads)),
@@ -205,7 +211,22 @@ Future<(Player, List<String>, _Session, ProviderContainer)> _start(
         widget.playback.value.position > Duration.zero;
   }, 'mock 视频未开始播放');
   final player = tester.widget<Video>(find.byType(Video)).controller.player;
-  return (player, contents, session, container);
+  return (player, contents, container);
+}
+
+const _channel = MethodChannel(mediaSessionChannelName);
+
+Future<Map<String, Object?>> _nativeState() async =>
+    (await _channel.invokeMapMethod<String, Object?>('session.debugState'))!;
+
+Future<void> _nativeCommand(String type, {int? positionMs}) async {
+  expect(
+    await _channel.invokeMethod<bool>('session.debugCommand', {
+      'type': type,
+      'positionMs': ?positionMs,
+    }),
+    isTrue,
+  );
 }
 
 void main() {
@@ -214,7 +235,11 @@ void main() {
   MediaKit.ensureInitialized();
 
   testWidgets('后台继续播放，视频轨关闭且回前台后恢复', (tester) async {
-    final (player, contents, _, _) = await _start(tester, enabled: true);
+    final (player, contents, _) = await _start(
+      tester,
+      enabled: true,
+      session: _Session(),
+    );
     final original = player.state.track.video.id;
     expect(original, isNot('no'));
     final start = player.state.position;
@@ -241,7 +266,12 @@ void main() {
   });
 
   testWidgets('设置关闭时切到后台暂停，回前台保持暂停', (tester) async {
-    final (player, _, session, _) = await _start(tester, enabled: false);
+    final session = _Session();
+    final (player, _, _) = await _start(
+      tester,
+      enabled: false,
+      session: session,
+    );
     _setBackground(tester, true);
     await _waitFor(tester, () => !player.state.playing, '切到后台后未暂停');
     final position = player.state.position;
@@ -255,11 +285,12 @@ void main() {
   for (final (label, downloaded) in [('在线', false), ('离线', true)]) {
     testWidgets('$label 播放的代理停止后回前台，使用新会话从原位置重新打开', (tester) async {
       final server = await TestMock.start();
-      final (player, contents, _, container) = await _start(
+      final (player, contents, container) = await _start(
         tester,
         enabled: false,
         mock: server,
         downloaded: downloaded,
+        session: _Session(),
       );
       final requestsBeforeResume = downloaded
           ? (await server.requests()).length
@@ -313,7 +344,12 @@ void main() {
   }
 
   testWidgets('在后台播完后打开下一集并继续播放', (tester) async {
-    final (player, contents, session, _) = await _start(tester, enabled: true);
+    final session = _Session();
+    final (player, contents, _) = await _start(
+      tester,
+      enabled: true,
+      session: session,
+    );
     _setBackground(tester, true);
     await _waitFor(
       tester,
@@ -330,10 +366,12 @@ void main() {
 
   testWidgets('设置关闭时，切到后台才加载完的下一集立即暂停', (tester) async {
     final next = Completer<VideoContent>();
-    final (player, contents, session, _) = await _start(
+    final session = _Session();
+    final (player, contents, _) = await _start(
       tester,
       enabled: false,
       nextContent: () => next.future,
+      session: session,
     );
     await _waitFor(tester, () => contents.contains('2'), '没有自动加载下一集');
     _setBackground(tester, true);
@@ -351,11 +389,13 @@ void main() {
   });
 
   testWidgets('后台换集需要验证时停止，无自动重试，回前台显示错误', (tester) async {
-    final (player, contents, session, _) = await _start(
+    final session = _Session();
+    final (player, contents, _) = await _start(
       tester,
       enabled: true,
       nextContent: () async =>
           throw const SourceException(SourceErrorCode.challenge),
+      session: session,
     );
     _setBackground(tester, true);
     await _waitFor(
@@ -370,5 +410,93 @@ void main() {
     expect(find.byType(SourceErrorView), findsOneWidget);
     expect(find.text('打开验证页'), findsOneWidget);
     expect(contents, ['1', '2']);
+  });
+
+  testWidgets('系统媒体会话发布状态并转发命令，随播放页释放', (tester) async {
+    final (player, contents, _) = await _start(tester, enabled: true);
+    await _waitFor(tester, () async {
+      final state = await _nativeState();
+      return state['active'] == true &&
+          state['playing'] == true &&
+          state['title'] == '第 1 集' &&
+          state['durationMs'] == player.state.duration.inMilliseconds;
+    }, '系统媒体会话未报告第一集');
+    final state = await _nativeState();
+    expect(state['durationMs'], player.state.duration.inMilliseconds);
+    expect(
+      state['actions'],
+      unorderedEquals([
+        'play',
+        'pause',
+        'seekTo',
+        'skipForward',
+        'skipBackward',
+        'next',
+        if (Platform.isIOS) 'togglePlayPause',
+      ]),
+    );
+    if (Platform.isAndroid) {
+      expect(state['serviceRunning'], isTrue);
+      expect(state['wakeLockHeld'], isTrue);
+      expect(state['wifiLockHeld'], isTrue);
+    } else {
+      expect(state['rate'], 1.0);
+    }
+
+    await _nativeCommand('pause');
+    await _waitFor(tester, () async {
+      final paused = await _nativeState();
+      return !player.state.playing &&
+          paused['playing'] == false &&
+          (Platform.isAndroid
+              ? paused['wakeLockHeld'] == false &&
+                    paused['wifiLockHeld'] == false
+              : paused['rate'] == 0);
+    }, '系统暂停未生效或未释放播放资源');
+    await _nativeCommand('seekTo', positionMs: 1000);
+    await _waitFor(tester, () {
+      final position = player.state.position.inMilliseconds;
+      return (position - 1000).abs() < 250;
+    }, '系统跳转未生效');
+    await _nativeCommand('play');
+    await _waitFor(tester, () => player.state.playing, '系统播放未生效');
+    await _nativeCommand('next');
+    await _waitFor(tester, () async {
+      final next = await _nativeState();
+      return next['title'] == '第 2 集' && next['playing'] == true;
+    }, '系统下一集未生效');
+    expect(contents, ['1', '2']);
+
+    _setBackground(tester, true);
+    await _waitFor(
+      tester,
+      () => player.state.track.video.id == 'no',
+      '后台视频轨未关闭',
+    );
+    expect(player.state.playing, isTrue);
+    expect((await _nativeState())['active'], isTrue);
+    _setBackground(tester, false);
+
+    // 素材不足 10 秒，在最后一集暂停后验证快进被限制在结尾。
+    await _nativeCommand('pause');
+    await _waitFor(tester, () => !player.state.playing, '第二集未暂停');
+    await _nativeCommand('skipForward');
+    await _waitFor(tester, () {
+      return player.state.completed ||
+          (player.state.duration - player.state.position).abs() <
+              const Duration(milliseconds: 500);
+    }, '系统快进未跳到结尾');
+
+    await tester.pumpWidget(const SizedBox());
+    final stopped = await _nativeState();
+    expect(stopped['active'], isFalse);
+    if (Platform.isAndroid) expect(stopped['serviceRunning'], isFalse);
+  });
+
+  testWidgets('设置关闭时系统媒体会话保持未激活', (tester) async {
+    await _start(tester, enabled: false);
+    final state = await _nativeState();
+    expect(state['active'], isFalse);
+    if (Platform.isAndroid) expect(state['serviceRunning'], isFalse);
   });
 }

@@ -16,6 +16,14 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         children: [
           const _DownloadsTile(),
+          if (Theme.of(context).platform == TargetPlatform.android ||
+              Theme.of(context).platform == TargetPlatform.iOS)
+            ListTile(
+              leading: const Icon(Icons.smart_display_outlined),
+              title: const Text('视频'),
+              subtitle: const Text('后台播放与锁屏控制'),
+              onTap: () => context.push(SettingsRoutes.video),
+            ),
           ListTile(
             leading: const Icon(Icons.sync),
             title: const Text('WebDAV 同步'),

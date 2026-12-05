@@ -9,4 +9,8 @@ abstract final class SettingsRoutes {
   static const sync = '/settings/sync';
 
   static const syncPattern = 'sync';
+
+  static const video = '/settings/video';
+
+  static const videoPattern = 'video';
 }

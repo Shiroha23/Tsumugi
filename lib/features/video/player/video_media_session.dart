@@ -14,10 +14,12 @@ class VideoMediaSession {
     required this.playback,
     required this.moveEpisode,
     required this.cancelInterruptionResume,
+    required this.onUnavailable,
   }) {
     _commands = session.commands.listen(
       (command) => _onCommand(command).ignore(),
     );
+    _unavailable = session.unavailable.listen((_) => _markUnavailable());
     playback.addListener(_onPlaybackChanged);
   }
 
@@ -25,8 +27,15 @@ class VideoMediaSession {
   final VideoPlayback playback;
   final void Function(int offset) moveEpisode;
   final void Function() cancelInterruptionResume;
+  final void Function() onUnavailable;
   late final StreamSubscription<MediaCommand> _commands;
+  late final StreamSubscription<void> _unavailable;
+  Timer? _releaseTimer;
   bool _active = false;
+  bool _activating = false;
+  bool _available = true;
+  bool _hasActivated = false;
+  bool _disposed = false;
   bool _loading = true;
   String? _error;
   bool _playing = false;
@@ -37,12 +46,17 @@ class VideoMediaSession {
     Set<MediaAction> actions,
     Future<Uint8List?>? artwork,
   })?
-  _pendingDescription;
+  _description;
+  bool _descriptionPublished = false;
   int _revision = 0;
+
+  // 闲置释放后仍允许继续播放，直到重新激活的结果表明原生侧不可用。
+  bool get canContinueInBackground => _available && _hasActivated;
 
   void loading() {
     _revision++;
-    _pendingDescription = null;
+    _description = null;
+    _descriptionPublished = false;
     _loading = true;
     _error = null;
     _publish();
@@ -55,7 +69,8 @@ class VideoMediaSession {
 
   void failed(String error) {
     _revision++;
-    _pendingDescription = null;
+    _description = null;
+    _descriptionPublished = false;
     _loading = false;
     _error = error;
     _publish();
@@ -71,9 +86,14 @@ class VideoMediaSession {
     final state = playback.value;
     _playing = !_loading && _error == null && state.playing;
     _rate = state.rate;
-    if (!_active && _playing) {
-      _active = true;
-      session.activate().ignore();
+    if (_playing || _loading) {
+      _releaseTimer?.cancel();
+      _releaseTimer = null;
+    } else if (_active) {
+      _releaseTimer ??= Timer(const Duration(minutes: 5), _release);
+    }
+    if (!_active && !_activating && _available && _playing) {
+      _activate().ignore();
     }
     if (!_active) return;
     _publishDescription().ignore();
@@ -91,6 +111,39 @@ class VideoMediaSession {
         .ignore();
   }
 
+  Future<void> _activate() async {
+    _activating = true;
+    final active = await session.activate();
+    _activating = false;
+    if (_disposed || !_available) return;
+    if (!active) {
+      _markUnavailable();
+      return;
+    }
+    _active = true;
+    _hasActivated = true;
+    _publish();
+  }
+
+  void _markUnavailable() {
+    if (_disposed || !_available) return;
+    _available = false;
+    _active = false;
+    _revision++;
+    _releaseTimer?.cancel();
+    _releaseTimer = null;
+    onUnavailable();
+  }
+
+  void _release() {
+    _releaseTimer?.cancel();
+    _releaseTimer = null;
+    _revision++;
+    _descriptionPublished = false;
+    if (_active || _activating) session.deactivate().ignore();
+    _active = false;
+  }
+
   void seeked(Duration position) {
     if (!_loading && _error == null) _publish(position: position);
   }
@@ -104,7 +157,8 @@ class VideoMediaSession {
     Future<Uint8List?>? artwork,
   }) {
     // 描述可能早于首次播放，等会话激活后再发出最新一份。
-    _pendingDescription = (
+    _descriptionPublished = false;
+    _description = (
       metadata: MediaMetadata(
         title: title,
         subtitle: subtitle,
@@ -125,9 +179,15 @@ class VideoMediaSession {
   }
 
   Future<void> _publishDescription() async {
-    final description = _pendingDescription;
-    if (description == null || !_active || _loading || _error != null) return;
-    _pendingDescription = null;
+    final description = _description;
+    if (description == null ||
+        _descriptionPublished ||
+        !_active ||
+        _loading ||
+        _error != null) {
+      return;
+    }
+    _descriptionPublished = true;
     final revision = ++_revision;
     final metadata = description.metadata;
     _actions = description.actions;
@@ -176,12 +236,13 @@ class VideoMediaSession {
   }
 
   void dispose() {
-    _revision++;
-    _pendingDescription = null;
+    if (_disposed) return;
+    _disposed = true;
+    _description = null;
     playback.removeListener(_onPlaybackChanged);
     _commands.cancel().ignore();
-    if (_active) session.deactivate().ignore();
-    _active = false;
+    _unavailable.cancel().ignore();
+    _release();
   }
 }
 
