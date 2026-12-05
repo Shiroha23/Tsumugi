@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// 已下载剧集目录中的 `video.json`（architecture §4.5.1「怎么存」）：本地播放列表结构、字幕与续传用的来源标识。
 ///
@@ -29,7 +30,7 @@ const videoFileName = 'media.bin';
 /// 剧集目录中的 `video.json`。
 const videoManifestFileName = 'video.json';
 
-/// 读取 `video.json` 前检查的字节上限（architecture §4.5.1）。
+/// 读取 `video.json` 的字节上限（architecture §4.5.1）。
 const maxVideoManifestBytes = 4 * 1024 * 1024;
 
 /// 每个剧集最多的 HLS 分片数（含初始化分片与字幕分片）。
@@ -310,7 +311,13 @@ final class VideoManifest {
   static Future<VideoManifest?> read(File file) async {
     if (!await file.exists()) return null;
     if (await file.length() > maxVideoManifestBytes) _bad('文件过大');
-    return decode(await file.readAsString());
+    // 预检之后文件仍可能增长，多读一个字节以区分恰好达到上限与超限。
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead(0, maxVideoManifestBytes + 1)) {
+      bytes.add(chunk);
+      if (bytes.length > maxVideoManifestBytes) _bad('文件过大');
+    }
+    return decode(utf8.decode(bytes.takeBytes()));
   }
 
   static VideoManifest decode(String text) {

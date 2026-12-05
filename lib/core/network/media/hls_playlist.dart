@@ -156,8 +156,8 @@ bool _isSpace(int b) => b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D;
 ///   其他加密方式（`SAMPLE-AES` 等）的 `EXT-X-KEY` 原样改写，密钥由播放器经代理取得。
 ///
 /// [onByteRange] 在分片（`EXT-X-BYTERANGE`）或初始化分片（`EXT-X-MAP` 的 `BYTERANGE`）以字节区间引用资源时，
-/// 于交给 [map] 之前收到该区间（起点, 长度）；`EXT-X-BYTERANGE` 省略起点时接着上一个区间（RFC 8216 §4.3.2.2），
-/// `EXT-X-MAP` 省略起点时为 0。
+/// 于交给 [map] 之前收到该区间（起点, 长度）；`EXT-X-BYTERANGE` 省略起点时须接在同一资源的上一分片区间之后
+/// （RFC 8216 §4.3.2.2），`EXT-X-MAP` 省略起点时为 0。无效区间不报告。
 ///
 /// [onSubtitleRendition] 给出时，字幕轨（`EXT-X-MEDIA:TYPE=SUBTITLES`）整行不输出：其 `URI` 照常以
 /// [HlsUriKind.subtitlePlaylist] 交给 [map]，结果连同名称 / 语言交给 [onSubtitleRendition]（没有 `URI` 的忽略）。
@@ -183,11 +183,10 @@ String rewriteHlsPlaylist(
   var sequence = 0;
   // 当前生效的 AES-128 密钥：(密钥地址, 显式 IV)；IV 无效时为 (null, null)。
   (Uri?, Uint8List?)? aes;
-  var byteRange = false;
   var unsupportedAes = false;
-  // 当前分片的区间 (起点, 长度)；下一个省略起点的区间接在 nextOffset 之后。
-  (int, int)? range;
-  var nextOffset = 0;
+  String? byteRange;
+  // 紧邻的上一媒体分片有有效区间时，记录它的地址与区间终点（不含）。
+  (Uri, int)? previousRange;
 
   HlsAes128? aesFor(int seq) => switch (aes) {
     null => null,
@@ -201,16 +200,24 @@ String rewriteHlsPlaylist(
       final uri = _resolve(base, line);
       if (nextIsPlaylist) {
         out.add(map(uri, HlsUriKind.playlist));
-      } else if (aes != null && (byteRange || unsupportedAes)) {
-        out.add(map(null, HlsUriKind.media));
       } else {
-        if (range case (final o, final n)?) onByteRange?.call(o, n);
-        out.add(map(uri, HlsUriKind.media, aesFor(sequence)));
+        final prior = previousRange;
+        final offset = prior != null && prior.$1 == uri ? prior.$2 : null;
+        final value = byteRange;
+        final range = value == null ? null : _byteRange(value, offset);
+        previousRange = uri != null && range != null
+            ? (uri, range.$1 + range.$2)
+            : null;
+        if (aes != null && (byteRange != null || unsupportedAes)) {
+          out.add(map(null, HlsUriKind.media));
+        } else {
+          if (range case (final o, final n)?) onByteRange?.call(o, n);
+          out.add(map(uri, HlsUriKind.media, aesFor(sequence)));
+        }
+        sequence++;
       }
-      if (!nextIsPlaylist) sequence++;
       nextIsPlaylist = false;
-      byteRange = false;
-      range = null;
+      byteRange = null;
       continue;
     }
     final colon = line.indexOf(':');
@@ -221,9 +228,7 @@ String rewriteHlsPlaylist(
       sequence = int.tryParse(line.substring(colon + 1).trim()) ?? 0;
     }
     if (tag == '#EXT-X-BYTERANGE') {
-      byteRange = true;
-      range = _byteRange(line.substring(colon + 1), nextOffset);
-      if (range case (final o, final n)?) nextOffset = o + n;
+      byteRange = colon < 0 ? '' : line.substring(colon + 1);
     }
     if (tag == '#EXT-X-KEY') {
       final method = _attribute(line, 'METHOD');
@@ -301,7 +306,7 @@ String rewriteHlsPlaylist(
 }
 
 /// `<n>[@<o>]` → (起点, 长度)；省略起点时为 [defaultOffset]，无效时为 null。
-(int, int)? _byteRange(String value, int defaultOffset) {
+(int, int)? _byteRange(String value, int? defaultOffset) {
   final m = RegExp(r'^\s*(\d+)(?:@(\d+))?\s*$').firstMatch(value);
   if (m == null) return null;
   final n = int.tryParse(m[1]!);

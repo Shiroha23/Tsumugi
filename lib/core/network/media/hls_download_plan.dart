@@ -189,6 +189,8 @@ final class HlsMediaPlaylist {
 /// 解析点播子播放列表（[base] 为最终地址）。直播、代理不解密的加密方式、不受支持的地址
 /// 抛出 [HlsUnsupportedException]；格式错误（不是播放列表、`EXTINF` 无效）抛出 [FormatException]。
 HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
+  // 使用 HLS 文本不允许的 NUL，避免原文中的属性值冒充改写生成的标记。
+  if (text.contains('\x00')) throw const FormatException('播放列表含有 NUL');
   final entries = <(Uri?, HlsUriKind, HlsAes128?, (int, int)?)>[];
   (int, int)? range;
   final out = rewriteHlsPlaylist(
@@ -198,7 +200,7 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
     map: (uri, kind, [aes]) {
       entries.add((uri, kind, aes, range));
       range = null;
-      return '@@${entries.length - 1}@@';
+      return '\x00${entries.length - 1}\x00';
     },
   );
   final lines = _lines(out);
@@ -223,10 +225,17 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
   var discontinuity = false;
   var hasByteRange = false;
   var maps = 0;
-  (Uri?, HlsUriKind, HlsAes128?, (int, int)?) entryOf(String s) {
-    final m = RegExp(r'@@(\d+)@@').firstMatch(s);
-    if (m == null) throw const FormatException('播放列表地址无效');
-    return entries[int.parse(m[1]!)];
+  final marker = RegExp(r'^\x00(\d+)\x00$');
+  (Uri?, HlsUriKind, HlsAes128?, (int, int)?) entryOf(
+    String? value,
+    HlsUriKind kind,
+  ) {
+    final match = value == null ? null : marker.firstMatch(value);
+    final index = match == null ? null : int.tryParse(match[1]!);
+    if (index == null || index >= entries.length || entries[index].$2 != kind) {
+      throw const FormatException('播放列表地址无效');
+    }
+    return entries[index];
   }
 
   Uri usable(Uri? uri) {
@@ -260,10 +269,9 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
         throw HlsUnsupportedException('不支持的加密方式：${method ?? '未知'}');
       }
     } else if (line.startsWith('#EXT-X-MAP:')) {
-      final (uri, _, aes, r) = entryOf(line);
-      if (r == null &&
-          parseHlsAttributes(line.substring('#EXT-X-MAP:'.length))
-              .containsKey('BYTERANGE')) {
+      final attrs = parseHlsAttributes(line.substring('#EXT-X-MAP:'.length));
+      final (uri, _, aes, r) = entryOf(attrs['URI'], HlsUriKind.init);
+      if (r == null && attrs.containsKey('BYTERANGE')) {
         throw const FormatException('初始化分片的字节区间无效');
       }
       maps++;
@@ -271,10 +279,7 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
         HlsItem(kind: HlsItemKind.init, uri: usable(uri), range: r, aes: aes),
       );
     } else if (!line.startsWith('#')) {
-      final (uri, kind, aes, r) = entryOf(line);
-      if (kind != HlsUriKind.media) {
-        throw const FormatException('子播放列表中出现了播放列表');
-      }
+      final (uri, _, aes, r) = entryOf(line, HlsUriKind.media);
       final d = duration;
       if (d == null) throw const FormatException('分片缺少 EXTINF');
       final url = usable(uri);

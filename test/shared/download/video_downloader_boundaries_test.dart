@@ -358,6 +358,55 @@ void main() {
     expect(File(written().single).lengthSync(), 940);
   });
 
+  test('overlong HLS range cancels before the response ends', () async {
+    final cancelled = <String>[];
+    for (final length in [940, 188 * 400]) {
+      final body = StreamController<List<int>>();
+      addTearDown(() => body.close().ignore());
+      body.add(ts(length));
+      body.add(const [0]);
+      final http = _StreamClient((request, _) {
+        final url = Uri.parse(request.url);
+        if (url.path == '/index.m3u8') {
+          return NetStreamResponse(
+            status: 200,
+            url: url,
+            headersAll: const {},
+            body: Stream.value(
+              utf8.encode(
+                media(['/all.ts'], extra: '#EXT-X-BYTERANGE:$length@188\n'),
+              ),
+            ),
+            onCancel: () {},
+          );
+        }
+        return NetStreamResponse(
+          status: 206,
+          url: url,
+          headersAll: {
+            'content-range': ['bytes 188-${187 + length}/*'],
+          },
+          body: body.stream,
+          onCancel: () => cancelled.add(url.path),
+        );
+      });
+
+      await expectLater(
+        run(http: http).timeout(const Duration(seconds: 5)),
+        code(SourceErrorCode.parse),
+      );
+      expect(written(), isEmpty);
+      expect(
+        dir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((f) => f.uri.pathSegments.last),
+        [videoManifestFileName],
+      );
+    }
+    expect(cancelled, ['/all.ts', '/all.ts']);
+  });
+
   test(
     'initialization ranges require a matching end and allow unknown totals',
     () async {
@@ -672,6 +721,50 @@ void main() {
       expect(cancellation.isCancelled, isTrue);
       await bodyCancelled.future.timeout(const Duration(seconds: 5));
       await body.close();
+    },
+  );
+
+  test(
+    'overlong resume cancels and restores the original media file',
+    () async {
+      const path = '/v.mp4';
+      bytes(path, ts(), headers: {'etag': '"A"', 'content-length': '1880'});
+      await run(url: path, type: StreamType.mp4);
+      final file = File('${dir.path}/$videoFileName');
+      final original = ts(500);
+      await file.writeAsBytes(original);
+
+      var cancelled = false;
+      final http = _StreamClient((request, lane) {
+        expect(lane, RateLimitLane.media);
+        expect(request.headers['range'], 'bytes=500-');
+        final body = StreamController<List<int>>();
+        body.add(ts(1000));
+        body.add(ts(381));
+        // 即使上游还没结束响应，也必须在收到超长的块时中止。
+        addTearDown(() => body.close().ignore());
+        return NetStreamResponse(
+          status: 206,
+          url: Uri.parse(request.url),
+          headersAll: const {
+            'etag': ['"A"'],
+            'content-range': ['bytes 500-1879/1880'],
+          },
+          body: body.stream,
+          onCancel: () => cancelled = true,
+        );
+      });
+
+      await expectLater(
+        run(
+          url: path,
+          type: StreamType.mp4,
+          http: http,
+        ).timeout(const Duration(seconds: 5)),
+        code(SourceErrorCode.network),
+      );
+      expect(cancelled, isTrue);
+      expect(await file.readAsBytes(), original);
     },
   );
 

@@ -282,7 +282,7 @@ class VideoDownloadTask {
       );
       await _writeManifest(manifest);
       await _progress(0, 1, force: true);
-      final written = await _appendBody(head, rest, append: false);
+      final written = await _appendBody(up, head, rest);
       if (declared != null && written != declared) {
         throw const SourceException(SourceErrorCode.network, '下载不完整');
       }
@@ -308,8 +308,14 @@ class VideoDownloadTask {
     try {
       _bytes += have;
       await _progress(0, 1, force: true);
-      final written = await _appendBody(Uint8List(0), it, append: true);
-      if (have + written != manifest.file!.length) {
+      final remaining = manifest.file!.length! - have;
+      final written = await _appendBody(
+        up,
+        Uint8List(0),
+        it,
+        resume: (offset: have, remaining: remaining),
+      );
+      if (written != remaining) {
         throw const SourceException(SourceErrorCode.network, '下载不完整');
       }
       return await _finishFile(manifest, null);
@@ -331,17 +337,21 @@ class VideoDownloadTask {
     return (1, 1, _bytes);
   }
 
-  /// 把响应体写入 `media.bin`（[append] 时接在后面），按实际字节计数执行合计上限。返回本次写入的字节数。
+  /// 把响应体写入 `media.bin`，按实际字节计数执行合计上限。返回本次写入的字节数。
+  /// [resume] 给出续传前的文件长度和预期剩余长度，响应体过长时撤销本次追加。
   Future<int> _appendBody(
+    NetStreamResponse up,
     Uint8List head,
     StreamIterator<List<int>> rest, {
-    required bool append,
+    ({int offset, int remaining})? resume,
   }) async {
     final file = DownloadStore.fileIn(dir, videoFileName);
     final IOSink sink;
     try {
       await dir.create(recursive: true);
-      sink = file.openWrite(mode: append ? FileMode.append : FileMode.write);
+      sink = file.openWrite(
+        mode: resume == null ? FileMode.write : FileMode.append,
+      );
     } on FileSystemException catch (e) {
       throw DownloadStorageException(e);
     }
@@ -350,8 +360,14 @@ class VideoDownloadTask {
     var written = 0;
     var sinceFlush = 0;
     var failed = false;
+    var overflow = false;
     Future<void> add(List<int> chunk) async {
       sinkError.check();
+      if (resume != null && chunk.length > resume.remaining - written) {
+        overflow = true;
+        up.cancel();
+        throw const SourceException(SourceErrorCode.network, '下载不完整');
+      }
       _bytes += chunk.length;
       written += chunk.length;
       if (_bytes > limits.maxBytes) {
@@ -388,6 +404,19 @@ class VideoDownloadTask {
       } on FileSystemException catch (e) {
         // 正常结束时关闭失败同样是写入失败；已有其他错误时以那个为准。
         if (!failed) throw DownloadStorageException(e);
+      }
+      if (overflow) {
+        try {
+          final handle = await file.open(mode: FileMode.append);
+          try {
+            await handle.truncate(resume!.offset);
+          } finally {
+            await handle.close();
+          }
+          _bytes -= written;
+        } on FileSystemException catch (e) {
+          throw DownloadStorageException(e);
+        }
       }
     }
     return written;
@@ -742,7 +771,7 @@ class VideoDownloadTask {
       return name;
     }
 
-    final (head, rest) = await _peek(up, 64 * 1024);
+    final (head, rest) = await _peek(up, 64 * 1024, rangeLength: range?.$2);
     final String ext;
     try {
       ext = _extensionOf(head, subtitle: subtitle);
@@ -763,11 +792,9 @@ class VideoDownloadTask {
       final sinkError = _watchSink(sink, rest);
       Future<void> add(List<int> chunk) async {
         sinkError.check();
+        _checkItemRangeLength(written + chunk.length, range?.$2);
         written += chunk.length;
         _bytes += chunk.length;
-        if (range != null && written > range.$2) {
-          throw const SourceException(SourceErrorCode.parse, '分片长度与字节区间不符');
-        }
         if (_bytes > limits.maxBytes) {
           throw SourceException(
             SourceErrorCode.limit,
@@ -794,8 +821,8 @@ class VideoDownloadTask {
     } on FileSystemException catch (e) {
       throw DownloadStorageException(e);
     } finally {
-      await rest.cancel();
       up.cancel();
+      await rest.cancel();
       if (sink != null) {
         try {
           await sink.close();
@@ -1051,6 +1078,7 @@ class VideoDownloadTask {
     NetStreamResponse up,
     int n, {
     _Deadline? until,
+    int? rangeLength,
   }) async {
     final it = StreamIterator(up.body);
     final head = BytesBuilder(copy: false);
@@ -1058,6 +1086,7 @@ class VideoDownloadTask {
     try {
       while (head.length < n && await _next(it, up, until)) {
         final chunk = it.current;
+        _checkItemRangeLength(head.length + chunk.length, rangeLength);
         final take = min(n - head.length, chunk.length);
         head.add(chunk.sublist(0, take));
         if (take < chunk.length) rest.add(chunk.sublist(take));
@@ -1068,6 +1097,12 @@ class VideoDownloadTask {
       rethrow;
     }
     return (head.takeBytes(), _Prefixed(rest, it));
+  }
+
+  static void _checkItemRangeLength(int received, int? rangeLength) {
+    if (rangeLength != null && received > rangeLength) {
+      throw const SourceException(SourceErrorCode.parse, '分片长度与字节区间不符');
+    }
   }
 
   /// [StreamIterator.moveNext]，[until] 到时抛超时（取消上游请求不一定让正在等的 moveNext 立即返回）。
