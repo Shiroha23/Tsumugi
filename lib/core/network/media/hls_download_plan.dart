@@ -221,6 +221,7 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
   final items = <HlsItem>[];
   double? duration;
   var discontinuity = false;
+  var hasByteRange = false;
   var maps = 0;
   (Uri?, HlsUriKind, HlsAes128?, (int, int)?) entryOf(String s) {
     final m = RegExp(r'@@(\d+)@@').firstMatch(s);
@@ -246,6 +247,9 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
       if (duration == null || !duration.isFinite || duration < 0) {
         throw const FormatException('EXTINF 无效');
       }
+    } else if (line == '#EXT-X-BYTERANGE' ||
+        line.startsWith('#EXT-X-BYTERANGE:')) {
+      hasByteRange = true;
     } else if (line == '#EXT-X-DISCONTINUITY') {
       discontinuity = true;
     } else if (line.startsWith('#EXT-X-KEY') ||
@@ -257,6 +261,11 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
       }
     } else if (line.startsWith('#EXT-X-MAP:')) {
       final (uri, _, aes, r) = entryOf(line);
+      if (r == null &&
+          parseHlsAttributes(line.substring('#EXT-X-MAP:'.length))
+              .containsKey('BYTERANGE')) {
+        throw const FormatException('初始化分片的字节区间无效');
+      }
       maps++;
       items.add(
         HlsItem(kind: HlsItemKind.init, uri: usable(uri), range: r, aes: aes),
@@ -268,10 +277,14 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
       }
       final d = duration;
       if (d == null) throw const FormatException('分片缺少 EXTINF');
+      final url = usable(uri);
+      if (hasByteRange && r == null) {
+        throw const FormatException('分片的字节区间无效');
+      }
       items.add(
         HlsItem(
           kind: HlsItemKind.segment,
-          uri: usable(uri),
+          uri: url,
           duration: d,
           range: r,
           aes: aes,
@@ -280,6 +293,7 @@ HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
       );
       duration = null;
       discontinuity = false;
+      hasByteRange = false;
     }
   }
   // 加密但缺少 IV、或带字节区间的加密初始化分片会被 rewriteHlsPlaylist 去掉：不能只下载其余部分。

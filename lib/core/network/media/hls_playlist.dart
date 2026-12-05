@@ -306,7 +306,12 @@ String rewriteHlsPlaylist(
   if (m == null) return null;
   final n = int.tryParse(m[1]!);
   final o = m[2] == null ? defaultOffset : int.tryParse(m[2]!);
-  return n == null || o == null ? null : (o, n);
+  // 先做减法校验上界，避免起点加长度溢出。
+  const maxEnd = 9007199254740992; // 2^53
+  if (n == null || o == null || n <= 0 || o < 0 || o > maxEnd - n) {
+    return null;
+  }
+  return (o, n);
 }
 
 /// 属性值（去掉引号）；没有该属性时为 null。

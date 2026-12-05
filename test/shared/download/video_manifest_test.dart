@@ -72,6 +72,30 @@ void main() {
     expect(f.file?.validator, '"x"');
   });
 
+  test('manifest limits the combined number of items across tracks', () {
+    String manifest(int videoItems) => VideoManifest.hls(
+      sourceKey: _key,
+      label: '720p',
+      tracks: [
+        VideoTrack(
+          type: VideoTrackType.video,
+          dir: 'v',
+          mediaSequence: 0,
+          items: List.filled(
+            videoItems,
+            const VideoItem(init: false, duration: 2),
+          ),
+        ),
+        _hls().tracks.last,
+      ],
+    ).encode();
+    expect(
+      VideoManifest.decode(manifest(19999)).tracks.first.items,
+      hasLength(19999),
+    );
+    expect(() => VideoManifest.decode(manifest(20000)), throwsFormatException);
+  });
+
   test('rejects file names that are not generated for that position', () {
     void bad(void Function(Map<String, Object?> json) edit, String reason) {
       final json = _json(_hls());

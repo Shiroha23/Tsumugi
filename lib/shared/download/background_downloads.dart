@@ -66,7 +66,10 @@ class MethodChannelBackgroundDownloadPlatform
       };
       if (event == BackgroundDownloadEvent.expiring) {
         // 等挂起写完再回复：原生在回复后结束后台任务（最多等 1 s）。
-        await _onExpiring?.call();
+        final generation = _activeGeneration;
+        if (generation != null && call.arguments == generation) {
+          await _onExpiring?.call();
+        }
         return null;
       }
       if (event != null) _events.add(event);
@@ -74,6 +77,9 @@ class MethodChannelBackgroundDownloadPlatform
     });
   }
 
+  /// 通道上的到期通知可能在下一次 begin 后才到达。
+  static int _nextGeneration = 0;
+  int? _activeGeneration;
   Future<void> Function()? _onExpiring;
 
   @override
@@ -116,13 +122,17 @@ class MethodChannelBackgroundDownloadPlatform
 
   @override
   Future<Duration?> beginBackgroundTask() async {
-    final seconds = await _call<double>('beginBackgroundTask');
+    final generation = _activeGeneration = ++_nextGeneration;
+    final seconds = await _call<double>('beginBackgroundTask', generation);
     if (seconds == null || !seconds.isFinite || seconds < 0) return null;
     return Duration(milliseconds: (seconds * 1000).round());
   }
 
   @override
-  Future<void> endBackgroundTask() => _call<void>('endBackgroundTask');
+  Future<void> endBackgroundTask() {
+    _activeGeneration = null;
+    return _call<void>('endBackgroundTask');
+  }
 }
 
 /// 不需要后台支持的平台（Windows：桌面应用不会被挂起）。
@@ -193,6 +203,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
   bool _inBackground = false;
   bool _taskActive = false;
   Timer? _expiry;
+  Future<void>? _backgroundSuspension;
   DateTime? _lastUpdate;
   Timer? _pendingUpdate;
   bool _disposed = false;
@@ -206,12 +217,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
 
   void attach() {
     WidgetsBinding.instance.addObserver(this);
-    platform.onExpiring = () async {
-      _expiry?.cancel();
-      _expiry = null;
-      if (!_inBackground) return;
-      await manager.suspend();
-    };
+    platform.onExpiring = () => _suspendForBackground(endTask: false);
     _units = repository.watchAllUnits().listen(_onUnits);
     _events = platform.events.listen(_onEvent);
   }
@@ -316,7 +322,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
         // 前台服务已被系统停止 / 无法启动：本次进程内不再尝试；在后台时挂起队列，回到前台继续。
         _markServiceUnavailable();
       case BackgroundDownloadEvent.expiring:
-        _suspendForBackground();
+        _suspendForBackground().ignore();
     }
   }
 
@@ -337,6 +343,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
         _taskGeneration++;
         _expiry?.cancel();
         _expiry = null;
+        _backgroundSuspension = null;
         if (_taskActive) {
           _taskActive = false;
           platform.endBackgroundTask().ignore();
@@ -355,32 +362,43 @@ class BackgroundDownloadController with WidgetsBindingObserver {
     _taskActive = true;
     final generation = ++_taskGeneration;
     final remaining = await platform.beginBackgroundTask();
-    if (generation != _taskGeneration || !_inBackground) return;
+    if (generation != _taskGeneration ||
+        !_inBackground ||
+        _disposed ||
+        _backgroundSuspension != null) {
+      return;
+    }
     if (remaining == null) {
       // 拿不到宽限时间：立即挂起，避免被系统挂起时请求半途中断。
-      _suspendForBackground();
+      await _suspendForBackground();
       return;
     }
     final wait = remaining - safetyMargin;
     _expiry?.cancel();
     _expiry = Timer(
       wait.isNegative ? Duration.zero : wait,
-      _suspendForBackground,
+      () => _suspendForBackground().ignore(),
     );
   }
 
-  void _suspendForBackground() {
+  Future<void> _suspendForBackground({bool endTask = true}) async {
+    if (!_inBackground || _disposed) return;
     _expiry?.cancel();
     _expiry = null;
-    // 迟到的到期通知（已回到前台）：不挂起。
-    if (!_inBackground) return;
     final generation = _taskGeneration;
-    manager.suspend().whenComplete(() {
+    // 系统通知和 Dart 定时器同时触发时，共用同一次挂起写入。
+    final suspension = _backgroundSuspension ??= manager.suspend();
+    try {
+      await suspension;
+    } finally {
       // 期间回到前台又进入后台：新的后台任务不由这次结束。
-      if (generation == _taskGeneration && _taskActive) {
+      if (endTask &&
+          !_disposed &&
+          generation == _taskGeneration &&
+          _taskActive) {
         _taskActive = false;
         platform.endBackgroundTask().ignore();
       }
-    }).ignore();
+    }
   }
 }

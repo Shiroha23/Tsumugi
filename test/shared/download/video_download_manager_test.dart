@@ -178,6 +178,21 @@ void main() {
     );
   });
 
+  test('oversized video.json → E_FILES_MISSING when opened offline', () async {
+    await manager.start();
+    await enqueue(['ep1'], label: '360p');
+    await manager.idle;
+    final dir = await store.unitDir(_source, _item, 'ep1');
+    File('${dir.path}/video.json')
+        .writeAsStringSync(' ' * (4 * 1024 * 1024), mode: FileMode.append);
+    expect(await library.video(_source, _item, 'ep1'), isNull);
+    expect(
+      (await repo.unit(_source, _item, 'ep1'))!.errorCode,
+      downloadFilesMissing,
+    );
+    expect(dir.existsSync(), isFalse);
+  });
+
   test('write failure → E_STORAGE', () async {
     // 让剧集目录的位置被一个文件占住，创建目录失败。
     final dir = await store.unitDir(_source, _item, 'ep1');
