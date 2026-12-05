@@ -724,6 +724,110 @@ void main() {
     },
   );
 
+  for (final (name, chunks, ends, matches) in [
+    ('empty body restarts the download', <List<int>>[], true, false),
+    (
+      'different byte restarts the download',
+      [
+        [0],
+      ],
+      true,
+      false,
+    ),
+    (
+      'matching byte completes without downloading again',
+      [
+        [4],
+      ],
+      true,
+      true,
+    ),
+    (
+      'extra byte restarts the download',
+      [
+        [4],
+        [4],
+      ],
+      true,
+      false,
+    ),
+    (
+      'missing end of body times out and restarts',
+      [
+        [4],
+      ],
+      false,
+      false,
+    ),
+  ]) {
+    test('fully written file: $name', () async {
+      const path = '/v.mp4';
+      final original = ts()..last = 4;
+      final replacement = ts()..last = 9;
+      var fullBody = original;
+      final requests = <(String?, RateLimitLane)>[];
+      final http = _StreamClient((request, lane) {
+        final range = request.headers['range'];
+        requests.add((range, lane));
+        final url = Uri.parse(request.url);
+        if (range == null) {
+          return NetStreamResponse(
+            status: 200,
+            url: url,
+            headersAll: {
+              'etag': ['"A"'],
+              'content-length': ['${fullBody.length}'],
+            },
+            body: Stream.value(fullBody),
+            onCancel: () {},
+          );
+        }
+        final Stream<List<int>> body;
+        if (ends) {
+          body = Stream.fromIterable(chunks);
+        } else {
+          final stalled = StreamController<List<int>>();
+          chunks.forEach(stalled.add);
+          addTearDown(() => stalled.close().ignore());
+          body = stalled.stream;
+        }
+        return NetStreamResponse(
+          status: 206,
+          url: url,
+          headersAll: const {
+            'etag': ['"A"'],
+            'content-range': ['bytes 1879-1879/1880'],
+          },
+          body: body,
+          onCancel: () {},
+        );
+      });
+
+      await run(url: path, type: StreamType.mp4, http: http);
+      requests.clear();
+      fullBody = replacement;
+      expect(
+        await run(
+          url: path,
+          type: StreamType.mp4,
+          http: http,
+          limits: const VideoDownloadLimits(
+            metadataTimeout: Duration(milliseconds: 300),
+          ),
+        ).timeout(const Duration(seconds: 5)),
+        (1, 1, original.length),
+      );
+      expect(requests, [
+        ('bytes=1879-', RateLimitLane.media),
+        if (!matches) (null, RateLimitLane.source),
+      ]);
+      expect(
+        await File('${dir.path}/$videoFileName').readAsBytes(),
+        matches ? original : replacement,
+      );
+    });
+  }
+
   test(
     'overlong resume cancels and restores the original media file',
     () async {

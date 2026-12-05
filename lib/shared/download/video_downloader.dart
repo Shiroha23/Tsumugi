@@ -48,7 +48,7 @@ final class VideoDownloadLimits {
   /// 一个剧集全部播放列表（主 / 子）合计的字节上限：主播放列表可引用至多 99 条字幕轨。
   final int maxTotalPlaylistBytes;
 
-  /// 读取一个播放列表或密钥的总时限（`openStream` 的超时只限制相邻两块数据的间隔）。
+  /// 读取一个播放列表、密钥或续传确认响应体的总时限（`openStream` 的超时只限制相邻两块数据的间隔）。
   final Duration metadataTimeout;
 
   /// 每个剧集最多的分片数（含初始化分片与字幕分片）。
@@ -172,38 +172,38 @@ class VideoDownloadTask {
       final media = DownloadStore.fileIn(dir, videoFileName);
       final have = await _length(media);
       if (have > 0 && have <= f.length!) {
-        // 已写满（完成标记写入前退出）时取最后 1 个字节，只用来确认上游的版本未变。
+        // 已写满（完成标记写入前退出）时取最后 1 个字节，与本地文件比对。
         final from = have < f.length! ? have : have - 1;
         final resumed = await _open(
           root,
           lane: RateLimitLane.media,
           extra: {'range': 'bytes=$from-', 'if-range': f.validator!},
         );
-        if (resumed.status == HttpStatus.partialContent) {
-          final cr = _contentRange(resumed.headers['content-range']);
-          // 上游忽略 If-Range 时也可能回 206：响应带的校验值与记录不同就不能接上。
-          final etag = resumed.headers['etag'];
-          final lastModified = resumed.headers['last-modified'];
-          final sameVersion =
-              (f.etag == null || etag == null || etag == f.etag) &&
-              (f.lastModified == null ||
-                  lastModified == null ||
-                  lastModified == f.lastModified);
-          if (cr != null &&
-              cr.$1 == from &&
-              cr.$2 == f.length! - 1 &&
-              cr.$3 == f.length &&
-              sameVersion &&
-              _identity(resumed)) {
-            if (from < have) {
-              resumed.cancel();
-              return _finishFile(existing, have);
-            }
-            return _resumeFile(resumed, existing, have);
+        final cr = resumed.status == HttpStatus.partialContent
+            ? _contentRange(resumed.headers['content-range'])
+            : null;
+        // 上游忽略 If-Range 时也可能回 206：响应带的校验值与记录不同就不能接上。
+        final etag = resumed.headers['etag'];
+        final lastModified = resumed.headers['last-modified'];
+        final sameVersion =
+            (f.etag == null || etag == null || etag == f.etag) &&
+            (f.lastModified == null ||
+                lastModified == null ||
+                lastModified == f.lastModified);
+        if (cr != null &&
+            cr.$1 == from &&
+            cr.$2 == f.length! - 1 &&
+            cr.$3 == f.length &&
+            sameVersion &&
+            _identity(resumed)) {
+          if (from == have) return _resumeFile(resumed, existing, have);
+          if (await _confirmFileTail(resumed, media, from)) {
+            return _finishFile(existing, have);
           }
+        } else {
+          // 200 也可能是播放列表：丢弃区间响应，用源配额和元数据时限重新请求。
+          resumed.cancel();
         }
-        // 200 也可能是播放列表：丢弃区间响应，用源配额和元数据时限重新请求。
-        resumed.cancel();
       }
     }
     // 根地址可能是播放列表：从发出请求起受元数据时限约束；确认是媒体文件后解除。
@@ -240,6 +240,42 @@ class VideoDownloadTask {
 
   // ---------------------------------------------------------------------------
   // 单文件
+
+  /// 读到响应结束，确认上游恰好返回一个字节，且与本地末字节相同。
+  Future<bool> _confirmFileTail(
+    NetStreamResponse up,
+    File media,
+    int offset,
+  ) async {
+    final deadline = _metadataDeadline(abort);
+    final it = StreamIterator(up.body);
+    try {
+      int? byte;
+      while (await _next(it, up, deadline)) {
+        final chunk = it.current;
+        if (chunk.isEmpty) continue;
+        if (byte != null || chunk.length != 1) return false;
+        byte = chunk.single;
+      }
+      if (byte == null) return false;
+      final file = await media.open();
+      try {
+        await file.setPosition(offset);
+        return await file.readByte() == byte;
+      } finally {
+        await file.close();
+      }
+    } on NetworkException {
+      if (abort.isCancelled) rethrow;
+      return false;
+    } on FileSystemException {
+      return false;
+    } finally {
+      deadline.stop();
+      up.cancel();
+      it.cancel().ignore();
+    }
+  }
 
   Future<(int, int, int)> _downloadFile(
     NetStreamResponse up,

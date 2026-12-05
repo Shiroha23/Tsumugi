@@ -65,7 +65,7 @@ class MethodChannelBackgroundDownloadPlatform
         _ => null,
       };
       if (event == BackgroundDownloadEvent.expiring) {
-        // 等挂起写完再回复：原生在回复后结束后台任务（最多等 1 s）。
+        // 等挂起写完再回复：原生在回复后结束后台任务（另有约 1 s 后的兜底）。
         final generation = _activeGeneration;
         if (generation != null && call.arguments == generation) {
           await _onExpiring?.call();

@@ -125,6 +125,63 @@ second.mp4
       expect(p.items[1].range, (5, 10));
     });
 
+    for (final (name, value, expected) in [
+      ('uses the first real BYTERANGE on a map', '10@5', (5, 10)),
+      ('ignores and rejects a malformed map BYTERANGE', 'bad', null),
+    ]) {
+      test(name, () {
+        final text =
+            '''
+#EXTM3U
+#EXT-X-MAP:X-LABEL="hint,BYTERANGE=4@9,end",URI="init.mp4",BYTERANGE="$value",BYTERANGE="2@1"
+#EXTINF:1,
+sample.mp4
+#EXT-X-ENDLIST
+''';
+        final ranges = <(int, int)>[];
+        rewriteHlsPlaylist(
+          text,
+          base: _base,
+          onByteRange: (o, n) => ranges.add((o, n)),
+          map: (_, _, [_]) => 'local',
+        );
+        if (expected == null) {
+          expect(ranges, isEmpty);
+          expect(
+            () => parseHlsMediaPlaylist(text, _base),
+            throwsA(
+              isA<FormatException>().having(
+                (e) => e.message,
+                'message',
+                '初始化分片的字节区间无效',
+              ),
+            ),
+          );
+        } else {
+          expect(ranges, [expected]);
+          expect(
+            parseHlsMediaPlaylist(text, _base).items.first.range,
+            expected,
+          );
+        }
+      });
+    }
+
+    test('encrypted map ignores BYTERANGE text inside an attribute', () {
+      final p = parseHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x01
+#EXT-X-MAP:X-LABEL="hint,BYTERANGE=4@9,end",URI="init.mp4"
+#EXTINF:1,
+sample.mp4
+#EXT-X-ENDLIST
+''', _base);
+      final init = p.items.first;
+      expect(init.kind, HlsItemKind.init);
+      expect(init.aes, isNotNull);
+      expect(init.range, isNull);
+    });
+
     test('marker-shaped upstream URIs are resolved as ordinary URIs', () {
       final p = parseHlsMediaPlaylist('''
 #EXTM3U

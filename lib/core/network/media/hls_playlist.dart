@@ -248,12 +248,15 @@ String rewriteHlsPlaylist(
         unsupportedAes = false;
       }
     }
+    final mapByteRange = tag == '#EXT-X-MAP' && colon >= 0
+        ? parseHlsAttributes(line.substring(colon + 1))['BYTERANGE']
+        : null;
     if (tag == '#EXT-X-MAP' && aes != null) {
       // 加密的初始化分片：按 RFC 8216 必须有显式 IV。
       final (key, iv) = aes;
       final uriValue = _uriAttribute.firstMatch(line)?.group(2);
       if (iv == null || unsupportedAes || uriValue == null) continue;
-      if (_attribute(line, 'BYTERANGE') != null) continue;
+      if (mapByteRange != null) continue;
       out.add(
         '#EXT-X-MAP:URI="${map(_resolve(base, uriValue), HlsUriKind.init, HlsAes128(key, iv))}"',
       );
@@ -285,12 +288,9 @@ String rewriteHlsPlaylist(
       '#EXT-X-MEDIA' when subtitleMedia => HlsUriKind.subtitlePlaylist,
       _ => _uriKindOf[tag] ?? HlsUriKind.media,
     };
-    if (tag == '#EXT-X-MAP') {
-      final value = _attribute(line, 'BYTERANGE');
-      if (value != null) {
-        if (_byteRange(value, 0) case (final o, final n)?) {
-          onByteRange?.call(o, n);
-        }
+    if (mapByteRange != null) {
+      if (_byteRange(mapByteRange, 0) case (final o, final n)?) {
+        onByteRange?.call(o, n);
       }
     }
     final rewritten = line.replaceAllMapped(

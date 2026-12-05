@@ -158,12 +158,13 @@ import UIKit
         // 等 begin 返回并登记标识符后，再按本次的代号找到该任务。
         DispatchQueue.main.async { [weak self] in
           guard let self = self, let id = self.downloadTask.identifier(for: generation) else { return }
-          // 先让 Dart 把进行中的任务记为 queued；回复或 1 s 兜底只结束本次任务。
+          // 先让 Dart 把进行中的任务记为 queued，收到回复时在主线程尝试结束该任务。
           self.downloadChannel?.invokeMethod("expiring", arguments: generation) { [weak self] _ in
             DispatchQueue.main.async { [weak self] in
               self?.endDownloadTask(id, generation: generation)
             }
           }
+          // 约 1 s 后在主线程尝试结束该任务，作为兜底。
           DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             self?.endDownloadTask(id, generation: generation)
           }
