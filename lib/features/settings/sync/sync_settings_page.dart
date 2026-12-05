@@ -328,7 +328,10 @@ class _SyncControls extends ConsumerWidget {
           const ListTile(
             leading: Icon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
-            subtitle: Text('服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动。'),
+            subtitle: Text(
+              '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
+              '删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。',
+            ),
           ),
       ],
     );

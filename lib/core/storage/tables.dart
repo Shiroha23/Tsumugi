@@ -361,7 +361,8 @@ class SyncState extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// 被删除的同步记录（v7）：集合名 + 主键（不足三段的用空串补齐）+ 删除时间。保留 90 天。
+/// 被删除的同步记录（v7）：集合名 + 主键（不足三段的用空串补齐）+ 删除时间。
+/// 通常保留 90 天；服务器不支持条件写入时不过期。
 @DataClassName('SyncTombstoneRow')
 class SyncTombstones extends Table {
   /// `library` / `itemProgress` / `unitProgress` / `sources` / `repositories`。
