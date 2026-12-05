@@ -320,16 +320,23 @@ WebVttSegment parseWebVttSegment(String text) {
       '\u5B57\u5E55\u5206\u7247\u4E0D\u662F WebVTT',
     );
   }
-  WebVttTimestampMap? map;
-  final header = _blocks(body.trimLeft()).firstOrNull ?? const <String>[];
-  for (final line in header.skip(1)) {
+  return WebVttSegment(_parseVtt(body), webVttTimestampMap(body));
+}
+
+/// 只读 WebVTT 头部的首个有效映射，不解析 cue。
+WebVttTimestampMap? webVttTimestampMap(String text) {
+  final lines = LineSplitter.split(_stripBom(text).trimLeft()).iterator;
+  if (!lines.moveNext() || !lines.current.startsWith('WEBVTT')) return null;
+  while (lines.moveNext()) {
+    final line = lines.current;
     final t = line.trim();
+    if (t.isEmpty) break;
     if (t.startsWith(_timestampMapHeader)) {
-      map = _timestampMap(t.substring(_timestampMapHeader.length));
-      break;
+      final map = _timestampMap(t.substring(_timestampMapHeader.length));
+      if (map != null) return map;
     }
   }
-  return WebVttSegment(_parseVtt(body), map);
+  return null;
 }
 
 const _timestampMapHeader = 'X-TIMESTAMP-MAP=';

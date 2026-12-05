@@ -10,23 +10,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 import 'dart:typed_data';
 
-import '../network/media/hls_playlist.dart'
-    show HlsLimitException, HlsUriByteBudget, looksLikeHlsPlaylist;
+import '../network/media/hls_playlist.dart';
 import '../network/network_exception.dart';
 import '../network/source_http_client.dart' show NetCancellation;
 import 'subtitle_loader.dart' show isolateThreshold;
 import 'subtitle_parser.dart';
 
+export '../network/media/hls_playlist.dart' show maxHlsSubtitleSegmentBytes;
+
 /// 字幕播放列表的大小上限（与代理的播放列表上限相同）。
 const maxHlsSubtitlePlaylistBytes = 4 * 1024 * 1024;
 
-/// 一条字幕轨最多的分片地址行数（含重复地址）。
+/// 一条字幕轨最多的分片与 MAP 地址数（含重复地址）。
 const maxHlsSubtitleSegments = 10000;
-
-/// 单个分片的大小上限。
-const maxHlsSubtitleSegmentBytes = 1024 * 1024;
 
 /// 一条字幕轨所有分片合计的大小上限；超过时停止再取，已取到的照常显示。
 const maxHlsSubtitleTotalBytes = 8 * 1024 * 1024;
@@ -36,47 +35,88 @@ const hlsSubtitleRequestTimeout = Duration(seconds: 30);
 
 /// 字幕播放列表中的一个分片：[start] 为它在播放列表时间轴上的开始时间（前面分片 `EXTINF` 之和）。
 class HlsSubtitleSegment {
-  const HlsSubtitleSegment(this.url, this.start);
+  const HlsSubtitleSegment(
+    this.url,
+    this.start, {
+    this.range,
+    this.initialization,
+  });
 
   final Uri url;
   final Duration start;
+  final (int, int)? range;
+  final (Uri, (int, int)?)? initialization;
 
   @override
   bool operator ==(Object other) =>
-      other is HlsSubtitleSegment && other.url == url && other.start == start;
+      other is HlsSubtitleSegment &&
+      other.url == url &&
+      other.start == start &&
+      other.range == range &&
+      other.initialization == initialization;
 
   @override
-  int get hashCode => Object.hash(url, start);
+  int get hashCode => Object.hash(url, start, range, initialization);
 
   @override
   String toString() => 'HlsSubtitleSegment($url, $start)';
 }
 
 /// 解析（代理改写过的）字幕子播放列表：每个 URI 行一个分片，地址基于 [base] 解析；
-/// 地址相同的（`EXT-X-BYTERANGE` 引用同一文件的不同区间）只保留第一个——整个文件取一次即可。
+/// 没有区间且使用相同初始化部分的重复地址只保留第一个。
 /// 不是播放列表、分片地址行超过 [maxSegments] 个或展开后的地址总字节数超限时抛 [SubtitleFormatException]。
 List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   String text,
   Uri base, {
   int maxSegments = maxHlsSubtitleSegments,
 }) {
-  final lines = LineSplitter.split(
-    text,
-    text.startsWith(String.fromCharCode(0xFEFF)) ? 1 : 0,
-  ).map((line) => line.trim()).where((line) => line.isNotEmpty).iterator;
-  if (!lines.moveNext() || lines.current != '#EXTM3U') {
+  if (text.contains('\x00')) {
     throw const SubtitleFormatException('字幕播放列表无效');
   }
-  final out = <HlsSubtitleSegment>[];
-  final seen = <Uri>{};
-  final uriBudget = HlsUriByteBudget(base);
-  var at = Duration.zero;
+  final entries = <(Uri?, (int, int)?)>[];
+  (int, int)? range;
   var segmentCount = 0;
+  final String rewritten;
+  try {
+    rewritten = rewriteHlsPlaylist(
+      text,
+      base: base,
+      maxUriBytes: defaultMaxHlsUriBytes,
+      subtitleMediaPlaylist: true,
+      onByteRange: (o, n) => range = (o, n),
+      map: (uri, kind, [aes]) {
+        final currentRange = range;
+        range = null;
+        if (kind != HlsUriKind.media && kind != HlsUriKind.init) return '';
+        if (++segmentCount > maxSegments) {
+          throw SubtitleFormatException('字幕分片超过 $maxSegments 个');
+        }
+        entries.add((aes == null ? uri : null, currentRange));
+        return '\x00${entries.length - 1}';
+      },
+    );
+  } on HlsLimitException catch (e) {
+    throw SubtitleFormatException(e.message);
+  } on FormatException {
+    throw const SubtitleFormatException('字幕播放列表或字节区间无效');
+  }
+  (Uri, (int, int)?) entryOf(String value) {
+    final (url, range) = entries[int.parse(value.substring(1))];
+    // 无效地址保留为失败分片，仍占用原来的播放时间。
+    return (url ?? base.replace(path: '/invalid'), range);
+  }
+
+  final out = <HlsSubtitleSegment>[];
+  final seen = <(Uri, (Uri, (int, int)?)?)>{};
+  (Uri, (int, int)?)? initialization;
+  var at = Duration.zero;
   Duration? pending;
-  while (lines.moveNext()) {
-    final line = lines.current;
+  for (final line in LineSplitter.split(rewritten)) {
     if (line.startsWith('#')) {
-      if (line.startsWith('#EXTINF:')) {
+      if (line.startsWith('#EXT-X-MAP:')) {
+        final attributes = parseHlsAttributes(line.substring(11));
+        initialization = entryOf(attributes['URI']!);
+      } else if (line.startsWith('#EXTINF:')) {
         final value = line.substring(8).split(',').first.trim();
         final seconds = double.tryParse(value);
         pending = seconds == null || !seconds.isFinite || seconds < 0
@@ -85,21 +125,16 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
       }
       continue;
     }
-    if (++segmentCount > maxSegments) {
-      throw SubtitleFormatException('字幕分片超过 $maxSegments 个');
-    }
-    final Uri url;
-    try {
-      uriBudget.check(line);
-      url = base.resolve(line);
-    } on HlsLimitException catch (e) {
-      throw SubtitleFormatException(e.message);
-    } on FormatException {
-      pending = null;
-      continue;
-    }
-    if (seen.add(url)) {
-      out.add(HlsSubtitleSegment(url, at));
+    final (url, range) = entryOf(line);
+    if (range != null || seen.add((url, initialization))) {
+      out.add(
+        HlsSubtitleSegment(
+          url,
+          at,
+          range: range,
+          initialization: initialization,
+        ),
+      );
     }
     at += pending ?? Duration.zero;
     pending = null;
@@ -182,15 +217,73 @@ Future<SubtitleDocument> loadHlsSubtitles(
       maxSegments: maxSegments,
     );
     final order = hlsSubtitleFetchOrder(segments, position);
+    final groupedRanges = <String, List<int>>{};
+    final batches = <List<int>>[];
+    for (final index in order) {
+      final segment = segments[index];
+      if (segment.range == null) {
+        batches.add([index]);
+      } else {
+        groupedRanges
+            .putIfAbsent(_resourceOf(segment.url), () {
+              final batch = <int>[];
+              batches.add(batch);
+              return batch;
+            })
+            .add(index);
+      }
+    }
+    for (final batch in groupedRanges.values) {
+      batch.sort();
+    }
 
     final cues = <SubtitleCue>{};
     final budget = _Budget(maxTotalBytes);
+    final inits = <(Uri, (int, int)?), Future<(String, WebVttTimestampMap?)>>{};
+    final fileMaps = <Uri, WebVttTimestampMap?>{};
+    final previousMaps = <String, WebVttTimestampMap>{};
     var next = 0;
     var succeeded = 0;
     var stopped = false;
     Object? firstError;
     StackTrace? firstStack;
     var lastEmit = DateTime.now();
+
+    Future<String> fetchText(
+      Uri url,
+      (int, int)? range, {
+      bool prefix = false,
+    }) async {
+      if (!_sameSession(url, playlist)) {
+        throw const SubtitleFormatException('字幕分片地址无效');
+      }
+      final (bytes, type) = await _get(
+        client,
+        url,
+        prefix ? range!.$2 : maxSegmentBytes,
+        requestTimeout,
+        budget: budget,
+        range: range,
+        prefix: prefix,
+      );
+      final text = await _decodeSegment(bytes, type);
+      final size = utf8.encode(text).length;
+      budget.charge(max(0, size - bytes.length));
+      if (size > maxSegmentBytes) {
+        throw SubtitleFormatException(_tooLarge(maxSegmentBytes));
+      }
+      return text;
+    }
+
+    Future<(String, WebVttTimestampMap?)> fetchInit(
+      (Uri, (int, int)?) init,
+    ) async {
+      final text = await fetchText(init.$1, init.$2);
+      if (!hasHlsWebVttHeader(text)) {
+        throw const SubtitleFormatException('字幕初始化分片不是 WebVTT');
+      }
+      return (text.trimRight(), webVttTimestampMap(text));
+    }
 
     SubtitleDocument build() {
       final list = [
@@ -208,65 +301,105 @@ Future<SubtitleDocument> loadHlsSubtitles(
       ]);
     }
 
-    Future<void> worker() async {
-      while (!stopped && !cancelled && next < order.length) {
-        if (budget.exhausted) {
-          log?.call('HLS subtitles: total size limit reached');
-          stopped = true;
-          return;
+    Future<void> loadSegment(HlsSubtitleSegment segment) async {
+      if (budget.exhausted) {
+        log?.call('HLS subtitles: total size limit reached');
+        stopped = true;
+        return;
+      }
+      try {
+        final init = segment.initialization;
+        final header = init == null
+            ? null
+            : await inits.putIfAbsent(init, () => fetchInit(init));
+        if (cancelled || stopped) return;
+        final range = segment.range;
+        final url = segment.url;
+        final resource = _resourceOf(url);
+        if (range != null &&
+            range.$1 != 0 &&
+            header == null &&
+            !fileMaps.containsKey(url)) {
+          final prefix = await fetchText(url, (
+            0,
+            min(hlsSubtitleProbeBytes, maxSegmentBytes),
+          ), prefix: true);
+          if (!hasHlsWebVttHeader(prefix)) {
+            throw const SubtitleFormatException('字幕资源不是 WebVTT');
+          }
+          fileMaps[url] = webVttTimestampMap(prefix);
         }
-        final segment = segments[order[next++]];
-        if (!_sameSession(segment.url, playlist)) {
-          // 代理给不出地址的分片（白名单外、数量超限等）：改写后的地址不在本会话，跳过。
-          firstError ??= SubtitleFormatException('字幕分片地址无效');
-          continue;
+        if (cancelled || stopped) return;
+        final raw = await fetchText(segment.url, range);
+        if (cancelled || stopped) return;
+        final text = hlsWebVttFragment(
+          raw,
+          allowHeaderless: range != null || header != null,
+        );
+        final ownMap = webVttTimestampMap(text);
+        var fallback = header?.$2;
+        if (range != null) {
+          if (range.$1 == 0 && header == null) fileMaps[url] = ownMap;
+          fallback ??= previousMaps[resource] ?? fileMaps[url];
         }
-        try {
-          final (bytes, contentType) = await _get(
-            client,
-            segment.url,
-            maxSegmentBytes,
-            requestTimeout,
-            budget: budget,
+        if (cancelled || stopped) return;
+        final (complete, added) = completeHlsWebVtt(
+          raw,
+          text,
+          initialization: header,
+          ownMap: ownMap,
+          fallback: fallback,
+          maxBytes: maxSegmentBytes,
+        );
+        budget.charge(added);
+        final parsed = await _parseSegment(complete);
+        if (cancelled || stopped) return;
+        if ((range == null ? null : parsed.timestampMap) case final map?) {
+          previousMaps[resource] = map;
+        }
+        succeeded++;
+        final map = parsed.timestampMap;
+        for (final c in parsed.cues) {
+          if (cues.length >= maxSubtitleCues) {
+            stopped = true;
+            break;
+          }
+          cues.add(
+            SubtitleCue(
+              hlsCueTime(c.start, map, presentationStart),
+              hlsCueTime(c.end, map, presentationStart),
+              c.text,
+              position: c.position,
+              spans: c.spans,
+            ),
           );
-          if (cancelled || stopped) return;
-          final parsed = await _parseSegment(bytes, contentType);
-          if (cancelled || stopped) return;
-          succeeded++;
-          final map = parsed.timestampMap;
-          for (final c in parsed.cues) {
-            if (cues.length >= maxSubtitleCues) {
-              stopped = true;
-              break;
-            }
-            cues.add(
-              SubtitleCue(
-                hlsCueTime(c.start, map, presentationStart),
-                hlsCueTime(c.end, map, presentationStart),
-                c.text,
-                position: c.position,
-                spans: c.spans,
-              ),
-            );
-          }
-          final now = DateTime.now();
-          if (onProgress != null &&
-              now.difference(lastEmit) >= progressInterval) {
-            lastEmit = now;
-            onProgress(build());
-          }
-        } on _BudgetExhausted {
-          log?.call('HLS subtitles: total size limit reached');
-          stopped = true;
-          firstError ??= SubtitleFormatException(_trackTooLarge(maxTotalBytes));
-          return;
-        } on Object catch (e, st) {
-          if (cancelled) return;
-          log?.call('HLS subtitle segment failed: $e');
-          if (firstError == null) {
-            firstError = e;
-            firstStack = st;
-          }
+        }
+        final now = DateTime.now();
+        if (onProgress != null &&
+            now.difference(lastEmit) >= progressInterval) {
+          lastEmit = now;
+          onProgress(build());
+        }
+      } on _BudgetExhausted {
+        log?.call('HLS subtitles: total size limit reached');
+        stopped = true;
+        firstError ??= SubtitleFormatException(_trackTooLarge(maxTotalBytes));
+        return;
+      } on Object catch (e, st) {
+        if (cancelled) return;
+        log?.call('HLS subtitle segment failed: $e');
+        if (firstError == null) {
+          firstError = e;
+          firstStack = st;
+        }
+      }
+    }
+
+    Future<void> worker() async {
+      while (!stopped && !cancelled && next < batches.length) {
+        for (final index in batches[next++]) {
+          if (stopped || cancelled) return;
+          await loadSegment(segments[index]);
         }
       }
     }
@@ -302,18 +435,94 @@ List<int> hlsSubtitleFetchOrder(
   ];
 }
 
-Future<WebVttSegment> _parseSegment(Uint8List bytes, String? contentType) {
-  WebVttSegment parse() =>
-      parseWebVttSegment(decodeSubtitle(bytes, contentType: contentType));
+Future<String> _decodeSegment(Uint8List bytes, String? contentType) {
+  String decode() => decodeSubtitle(bytes, contentType: contentType);
   return bytes.length > isolateThreshold
+      ? Isolate.run(decode)
+      : Future.sync(decode);
+}
+
+Future<WebVttSegment> _parseSegment(String text) {
+  WebVttSegment parse() => parseWebVttSegment(text);
+  return text.length > isolateThreshold
       ? Isolate.run(parse)
       : Future.sync(parse);
+}
+
+final _webVttHeader = RegExp(r'^\uFEFF?WEBVTT(?:[ \t\r\n]|$)');
+final _webVttFirstLine = RegExp(r'\r\n?|\n');
+final _webVttMetadata = RegExp(r'^X-TIMESTAMP-MAP=');
+
+bool hasHlsWebVttHeader(String text) => _webVttHeader.hasMatch(text);
+
+/// 给区间或使用 MAP 的片段补签名，以便读取该片自带的映射。
+String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
+  if (hasHlsWebVttHeader(raw)) return raw;
+  if (!allowHeaderless) {
+    throw const SubtitleFormatException('字幕分片不是 WebVTT');
+  }
+  final body = raw.trimLeft();
+  return _webVttMetadata.hasMatch(body) ? 'WEBVTT\n$body' : 'WEBVTT\n\n$body';
+}
+
+/// 拼接 MAP 和分片。返回文本和原始响应之外计入预算的字节数。
+(String, int) completeHlsWebVtt(
+  String raw,
+  String fragment, {
+  (String, WebVttTimestampMap?)? initialization,
+  WebVttTimestampMap? ownMap,
+  WebVttTimestampMap? fallback,
+  required int maxBytes,
+}) {
+  var text = fragment;
+  var applied = ownMap;
+  if (initialization != null && !hasHlsWebVttHeader(raw)) {
+    var body = raw.trimLeft();
+    if (_webVttMetadata.hasMatch(body)) {
+      final firstLine = _webVttFirstLine.firstMatch(body);
+      body = firstLine == null ? '' : body.substring(firstLine.end).trimLeft();
+    }
+    final (header, map) = initialization;
+    if (header.length + 2 + body.length > maxBytes) {
+      throw SubtitleFormatException(_tooLarge(maxBytes));
+    }
+    text = '$header\n\n$body';
+    applied = map;
+  }
+  final effective = ownMap ?? fallback;
+  if (effective != null && applied != effective) {
+    final newline = _webVttFirstLine.firstMatch(text);
+    final at = newline?.start ?? text.length;
+    final local = effective.local.inMilliseconds;
+    String pad(int n, int width) => n.toString().padLeft(width, '0');
+    final time =
+        '${pad(local ~/ 3600000, 2)}:${pad(local ~/ 60000 % 60, 2)}:'
+        '${pad(local ~/ 1000 % 60, 2)}.${pad(local % 1000, 3)}';
+    text =
+        '${text.substring(0, at)}\nX-TIMESTAMP-MAP=LOCAL:$time,'
+        'MPEGTS:${effective.mpegts}${text.substring(at)}';
+  }
+  if (text.length > maxBytes) {
+    throw SubtitleFormatException(_tooLarge(maxBytes));
+  }
+  final bytes = utf8.encode(text).length;
+  if (bytes > maxBytes) throw SubtitleFormatException(_tooLarge(maxBytes));
+  return (text, text == raw ? 0 : max(0, bytes - utf8.encode(raw).length));
 }
 
 bool _isLoopback(Uri url) =>
     url.scheme == 'http' &&
     !url.hasQuery &&
     (InternetAddress.tryParse(url.host)?.isLoopback ?? false);
+
+final _subtitleResourceName = RegExp(r'^sub-\d+\.vtt$');
+
+String _resourceOf(Uri url) {
+  final name = url.pathSegments.lastOrNull;
+  return name != null && _subtitleResourceName.hasMatch(name)
+      ? name
+      : url.toString();
+}
 
 /// [url] 与字幕播放列表 [playlist] 属于同一会话：同一回环地址与端口、同一令牌，路径为 `<令牌>/<编号>/<文件名>`。
 bool _sameSession(Uri url, Uri playlist) =>
@@ -330,6 +539,14 @@ class _Budget {
   int remaining;
 
   bool get exhausted => remaining <= 0;
+
+  void charge(int bytes) {
+    if (bytes > remaining) {
+      remaining = 0;
+      throw _BudgetExhausted();
+    }
+    remaining -= bytes;
+  }
 }
 
 class _BudgetExhausted implements Exception {}
@@ -339,7 +556,8 @@ Uri _redact(Uri url) => url.pathSegments.length == 3
     ? url.replace(pathSegments: ['-', ...url.pathSegments.skip(1)])
     : url.replace(path: '/-');
 
-/// GET [url]（不跟随重定向）：非 200 抛 [NetworkErrorKind.http]；超过 [maxBytes]（`Content-Length` 或实际读取）
+/// GET [url]（不跟随重定向）：要求完整响应 200 或匹配区间的 206，状态不符抛 [NetworkErrorKind.http]；
+/// 超过 [maxBytes]（`Content-Length` 或实际读取）
 /// 抛 [SubtitleFormatException]；[budget] 不够时抛 [_BudgetExhausted]；整个请求超过 [timeout] 抛
 /// [NetworkErrorKind.timeout]。任何一种失败都立即取消响应体的读取（dart:io 随之关闭该连接），不在后台继续读。
 Future<(Uint8List, String?)> _get(
@@ -348,7 +566,12 @@ Future<(Uint8List, String?)> _get(
   int maxBytes,
   Duration timeout, {
   _Budget? budget,
+  (int, int)? range,
+  bool prefix = false,
 }) async {
+  if (range != null && range.$2 > maxBytes) {
+    throw SubtitleFormatException(_tooLarge(maxBytes));
+  }
   final shown = _redact(url);
   final result = Completer<(Uint8List, String?)>();
   HttpClientRequest? request;
@@ -381,12 +604,19 @@ Future<(Uint8List, String?)> _get(
       final req = request = await client.getUrl(url);
       if (result.isCompleted) return req.abort();
       req.followRedirects = false;
+      req.headers.set(hlsSubtitleRequestHeader, '1');
+      if (range case (final o, final n)) {
+        req.headers.set(HttpHeaders.rangeHeader, 'bytes=$o-${o + n - 1}');
+      }
       final res = await req.close();
       if (result.isCompleted) {
         res.listen(null).cancel().ignore();
         return;
       }
-      if (res.statusCode != HttpStatus.ok) {
+      final whole =
+          range == null || (prefix && res.statusCode == HttpStatus.ok);
+      final expected = whole ? HttpStatus.ok : HttpStatus.partialContent;
+      if (res.statusCode != expected) {
         res.listen(null).cancel().ignore();
         return finish(
           NetworkException(
@@ -397,6 +627,26 @@ Future<(Uint8List, String?)> _get(
           ),
         );
       }
+      int? expectedLength;
+      if (range != null && !whole) {
+        final cr = RegExp(
+          r'^bytes (\d+)-(\d+)/(\d+|\*)$',
+        ).firstMatch(res.headers.value(HttpHeaders.contentRangeHeader) ?? '');
+        final start = int.tryParse(cr?[1] ?? '');
+        final end = int.tryParse(cr?[2] ?? '');
+        final total = int.tryParse(cr?[3] ?? '');
+        final (o, n) = range;
+        if (start != o ||
+            end == null ||
+            end < o ||
+            (total != null && end >= total) ||
+            (end != o + n - 1 &&
+                !(prefix && total == end + 1 && end < o + n))) {
+          res.listen(null).cancel().ignore();
+          return finish(const SubtitleFormatException('字幕字节区间响应无效'));
+        }
+        expectedLength = end - o + 1;
+      }
       if (res.contentLength > maxBytes) {
         res.listen(null).cancel().ignore();
         return finish(SubtitleFormatException(_tooLarge(maxBytes)));
@@ -406,20 +656,25 @@ Future<(Uint8List, String?)> _get(
       body = res.listen(
         (chunk) {
           if (result.isCompleted) return;
+          try {
+            budget?.charge(chunk.length);
+          } on _BudgetExhausted catch (e) {
+            return finish(e);
+          }
           if (out.length + chunk.length > maxBytes) {
             return finish(SubtitleFormatException(_tooLarge(maxBytes)));
           }
-          if (budget != null) {
-            if (chunk.length > budget.remaining) {
-              budget.remaining = 0;
-              return finish(_BudgetExhausted());
-            }
-            budget.remaining -= chunk.length;
+          if (expectedLength != null &&
+              out.length + chunk.length > expectedLength) {
+            return finish(const SubtitleFormatException('字幕字节区间响应无效'));
           }
           out.add(chunk);
         },
         onError: (Object e) => finish(connectionError(e)),
         onDone: () {
+          if (expectedLength != null && out.length != expectedLength) {
+            return finish(const SubtitleFormatException('字幕字节区间响应不完整'));
+          }
           if (!result.isCompleted) result.complete((out.takeBytes(), type));
         },
         cancelOnError: true,

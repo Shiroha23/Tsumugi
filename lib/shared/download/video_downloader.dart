@@ -7,11 +7,16 @@ import 'dart:typed_data';
 import '../../core/network/media/aes128.dart';
 import '../../core/network/media/hls_download_plan.dart';
 import '../../core/network/media/hls_playlist.dart'
-    show HlsLimitException, looksLikeHlsPlaylist, looksLikeWebVtt;
+    show
+        HlsLimitException,
+        hlsSubtitleProbeBytes,
+        looksLikeHlsPlaylist,
+        looksLikeWebVtt;
 import '../../core/network/media/media_signature.dart';
 import '../../core/network/network_exception.dart';
 import '../../core/network/pausable_deadline.dart';
 import '../../core/network/source_http_client.dart';
+import '../../core/subtitle/hls_subtitle_loader.dart';
 import '../../core/subtitle/subtitle_loader.dart';
 import '../../core/subtitle/subtitle_parser.dart';
 import '../../sources/model/content.dart';
@@ -547,6 +552,19 @@ class VideoDownloadTask {
       }
     }
 
+    final framedSubtitles = <int, _HlsSubtitleDownload>{
+      for (final (i, p) in playlists.indexed)
+        if (planned[i].$1 == VideoTrackType.subtitles &&
+            p.items.any(
+              (it) => it.range != null || it.kind == HlsItemKind.init,
+            ))
+          i: _HlsSubtitleDownload(),
+    };
+    if (framedSubtitles.keys.any(
+      (i) => playlists[i].items.length > maxHlsSubtitleSegments,
+    )) {
+      throw const SourceException(SourceErrorCode.limit, '字幕分片数超限');
+    }
     // 来源标识（§4.5.1「续传」）：不用完整的分片地址（签名参数每次都变）。
     final key = _key([
       'hls',
@@ -557,6 +575,7 @@ class VideoDownloadTask {
       for (final (i, p) in playlists.indexed)
         [
           planned[i].$1.name,
+          if (framedSubtitles.containsKey(i)) 'webvtt-fragments',
           p.mediaSequence,
           p.segmentCount,
           for (final it in p.items)
@@ -581,14 +600,17 @@ class VideoDownloadTask {
           ? reuse.tracks[i]
           : null;
       final items = <VideoItem>[];
+      var canReuse = true;
       for (final (j, it) in p.items.indexed) {
-        String? file = old != null && j < old.items.length
+        String? file = canReuse && old != null && j < old.items.length
             ? old.items[j].file
             : null;
         if (file != null &&
             await _length(DownloadStore.fileIn(this.dir, file)) <= 0) {
           file = null;
         }
+        // 共享头部与时间映射依赖前面的分片；只沿用连续的前缀。
+        if (file == null && framedSubtitles.containsKey(i)) canReuse = false;
         items.add(
           VideoItem(
             init: it.kind == HlsItemKind.init,
@@ -644,10 +666,13 @@ class VideoDownloadTask {
     }
     await _progress(completed, total, force: true);
 
-    final pending = <(int, int)>[
+    final pending = <List<(int, int)>>[
       for (final (t, items) in files.indexed)
-        for (final (j, it) in items.indexed)
-          if (it.file == null) (t, j),
+        if (framedSubtitles.containsKey(t))
+          [for (final (j, _) in items.indexed) (t, j)]
+        else
+          for (final (j, it) in items.indexed)
+            if (it.file == null) [(t, j)],
     ];
     var next = 0;
     var sinceWrite = 0;
@@ -666,31 +691,50 @@ class VideoDownloadTask {
     }
 
     final keys = <Uri, Future<Uint8List>>{};
-    Future<void> worker() async {
-      while (failure == null && !abort.isCancelled && next < pending.length) {
-        final (t, j) = pending[next++];
-        final it = playlists[t].items[j];
-        try {
-          final name = await _fetchItem(
+    Future<void> saveItem(int t, int j) async {
+      final it = playlists[t].items[j];
+      try {
+        final state = framedSubtitles[t];
+        final existing = files[t][j].file;
+        final String name;
+        if (state != null) {
+          name = await _fetchSubtitleItem(
+            it,
+            state,
+            existing: existing,
+            dir: tracks[t].dir,
+            index: j,
+            keys: keys,
+          );
+          if (existing != null) return;
+        } else {
+          name = await _fetchItem(
             it,
             subtitle: tracks[t].type == VideoTrackType.subtitles,
             dir: tracks[t].dir,
             index: j,
             keys: keys,
           );
-          files[t][j] = files[t][j].withFile(name);
-          completed++;
-          await _progress(completed, total);
-          if (++sinceWrite >= limits.manifestWriteInterval) {
-            await flushManifest();
-          }
-        } catch (e, st) {
-          if (failure == null || (_isLimit(e) && !_isLimit(failure))) {
-            failure = e;
-            failureStack = st;
-          }
-          // 其余的并发请求随之中止。
-          _localAbort.cancel();
+        }
+        files[t][j] = files[t][j].withFile(name);
+        completed++;
+        await _progress(completed, total);
+        if (++sinceWrite >= limits.manifestWriteInterval) await flushManifest();
+      } catch (e, st) {
+        if (failure == null || (_isLimit(e) && !_isLimit(failure))) {
+          failure = e;
+          failureStack = st;
+        }
+        // 其余的并发请求随之中止。
+        _localAbort.cancel();
+      }
+    }
+
+    Future<void> worker() async {
+      while (failure == null && !abort.isCancelled && next < pending.length) {
+        for (final (t, j) in pending[next++]) {
+          if (failure != null || abort.isCancelled) return;
+          await saveItem(t, j);
         }
       }
     }
@@ -719,6 +763,212 @@ class VideoDownloadTask {
     abort.whenCancelled.then((_) => c.cancel());
     return c;
   }();
+
+  Future<String> _fetchSubtitleItem(
+    HlsItem it,
+    _HlsSubtitleDownload state, {
+    required String? existing,
+    required String dir,
+    required int index,
+    required Map<Uri, Future<Uint8List>> keys,
+  }) async {
+    final Uint8List bytes;
+    if (existing == null) {
+      bytes = await _readSubtitleItem(it, state, keys);
+    } else {
+      final file = DownloadStore.fileIn(this.dir, existing);
+      final input = await file.open();
+      try {
+        final limit = min(state.remaining, maxHlsSubtitleSegmentBytes);
+        bytes = await input.read(limit + 1);
+        if (bytes.length > limit) throw _hlsSubtitleLimit;
+        state.charge(bytes.length);
+      } finally {
+        await input.close();
+      }
+    }
+
+    try {
+      final init = it.kind == HlsItemKind.init;
+      final range = it.range;
+      final url = it.uri;
+      if ((init ||
+              (state.initialization == null &&
+                  (range == null || range.$1 == 0))) &&
+          !looksLikeWebVtt(bytes)) {
+        throw const SubtitleFormatException('字幕分片不是 WebVTT');
+      }
+      final raw = decodeSubtitle(bytes, charset: 'utf-8');
+      final decodedBytes = utf8.encode(raw).length;
+      if (decodedBytes > maxHlsSubtitleSegmentBytes) throw _hlsSubtitleLimit;
+      state.charge(max(0, decodedBytes - bytes.length));
+      final String text;
+      if (init) {
+        state.initialization = (raw.trimRight(), webVttTimestampMap(raw));
+        text = raw;
+      } else {
+        final header = state.initialization;
+        final fragment = hlsWebVttFragment(
+          raw,
+          allowHeaderless: range != null || header != null,
+        );
+        final ownMap = webVttTimestampMap(fragment);
+        var fallback = header?.$2;
+        if (range != null) {
+          if (header == null) {
+            if (range.$1 == 0) {
+              state.fileMaps[url] = ownMap;
+            } else if (!state.fileMaps.containsKey(url) && existing == null) {
+              final prefix = await _readSubtitleItem(
+                it,
+                state,
+                keys,
+                prefix: true,
+              );
+              if (!looksLikeWebVtt(prefix)) {
+                throw const SubtitleFormatException('字幕资源不是 WebVTT');
+              }
+              state.fileMaps[url] = webVttTimestampMap(
+                decodeSubtitle(prefix, charset: 'utf-8'),
+              );
+            }
+          }
+          fallback ??= state.previousMaps[url] ?? state.fileMaps[url];
+          final effective = ownMap ?? fallback;
+          if (effective != null) state.previousMaps[url] = effective;
+        }
+        final (complete, added) = completeHlsWebVtt(
+          raw,
+          fragment,
+          initialization: header,
+          ownMap: ownMap,
+          fallback: fallback,
+          maxBytes: maxHlsSubtitleSegmentBytes,
+        );
+        state.charge(added);
+        text = complete;
+      }
+      if (existing != null) return existing;
+      final data = utf8.encode(text);
+      _bytes += data.length;
+      if (_bytes > limits.maxBytes) {
+        throw SourceException(
+          SourceErrorCode.limit,
+          '视频超过 ${_gib(limits.maxBytes)}，已中止',
+        );
+      }
+      final name = videoItemFileName(dir, index, 'vtt');
+      await DownloadStore.writeBytes(
+        Directory('${this.dir.path}${Platform.pathSeparator}$dir'),
+        name.substring(dir.length + 1),
+        data,
+      );
+      return name;
+    } on SubtitleFormatException catch (e) {
+      throw SourceException(SourceErrorCode.parse, e.message);
+    } on FileSystemException catch (e) {
+      throw DownloadStorageException(e);
+    }
+  }
+
+  Future<Uint8List> _readSubtitleItem(
+    HlsItem it,
+    _HlsSubtitleDownload state,
+    Map<Uri, Future<Uint8List>> keys, {
+    bool prefix = false,
+  }) async {
+    final range = prefix ? (0, hlsSubtitleProbeBytes) : it.range;
+    final aes = prefix ? null : it.aes;
+    final itemLimit = switch ((prefix, aes)) {
+      (true, _) => hlsSubtitleProbeBytes,
+      (false, null) => maxHlsSubtitleSegmentBytes,
+      _ => min(
+        limits.maxEncryptedSegmentBytes,
+        maxHlsSubtitleSegmentBytes + 16,
+      ),
+    };
+    final limit = min(state.remaining, itemLimit);
+    if (limit <= 0 || (range != null && !prefix && range.$2 > limit)) {
+      throw _hlsSubtitleLimit;
+    }
+    final until = _metadataDeadline(_localAbort);
+    NetStreamResponse? response;
+    try {
+      final up = response = await _open(
+        it.uri,
+        lane: RateLimitLane.media,
+        deadline: until,
+        extra: {
+          if (range case (final o, final n)) 'range': 'bytes=$o-${o + n - 1}',
+        },
+      );
+      _checkStatus(up);
+      int? expected;
+      if ((prefix && up.status == HttpStatus.ok ? null : range) case (
+        final o,
+        final n,
+      )) {
+        final cr = _contentRange(up.headers['content-range']);
+        if (up.status != HttpStatus.partialContent ||
+            cr == null ||
+            cr.$1 != o ||
+            (cr.$2 != o + n - 1 &&
+                !(prefix && cr.$3 == cr.$2 + 1 && cr.$2 < o + n))) {
+          throw const SourceException(
+            SourceErrorCode.unsupported,
+            '上游不支持字幕字节区间',
+          );
+        }
+        expected = cr.$2 - o + 1;
+      } else if (up.status != HttpStatus.ok) {
+        throw SourceException(
+          SourceErrorCode.http,
+          'HTTP ${up.status}',
+          up.status,
+        );
+      }
+      final length = int.tryParse(up.headers['content-length'] ?? '');
+      if (length != null && length > limit && _identity(up)) {
+        throw _hlsSubtitleLimit;
+      }
+      final (head, rest) = await _peek(
+        up,
+        min(limit, hlsSubtitleProbeBytes),
+        until: until,
+        rangeLength: expected,
+      );
+      final bytes = await _collect(
+        head,
+        rest,
+        up,
+        min(limit, expected ?? limit),
+        until: until,
+      );
+      if (bytes == null) throw _hlsSubtitleLimit;
+      state.charge(bytes.length);
+      if (expected != null && bytes.length != expected) {
+        throw const SourceException(SourceErrorCode.network, '字幕分片不完整');
+      }
+      if (aes == null) return bytes;
+      final keyUri = aes.keyUri;
+      if (keyUri == null) {
+        throw const SourceException(SourceErrorCode.unsupported, '密钥地址无效');
+      }
+      final key = await (keys[keyUri] ??= _fetchKey(keyUri)..ignore());
+      try {
+        final clear = decryptHlsAes128(bytes, key, aes.iv);
+        if (clear.length > maxHlsSubtitleSegmentBytes) throw _hlsSubtitleLimit;
+        return clear;
+      } on SourceException {
+        rethrow;
+      } on Object {
+        throw const SourceException(SourceErrorCode.parse, '字幕分片解密失败');
+      }
+    } finally {
+      response?.cancel();
+      until.stop();
+    }
+  }
 
   /// 下载一个分片，返回写完后的文件名。
   Future<String> _fetchItem(
@@ -1279,6 +1529,20 @@ class VideoDownloadTask {
   static String _gib(int bytes) => bytes >= 1024 * 1024 * 1024
       ? '${bytes ~/ (1024 * 1024 * 1024)} GiB'
       : '${bytes ~/ (1024 * 1024)} MiB';
+}
+
+const _hlsSubtitleLimit = SourceException(SourceErrorCode.limit, 'HLS 字幕轨大小超限');
+
+final class _HlsSubtitleDownload {
+  var remaining = maxHlsSubtitleTotalBytes;
+  (String, WebVttTimestampMap?)? initialization;
+  final fileMaps = <Uri, WebVttTimestampMap?>{};
+  final previousMaps = <Uri, WebVttTimestampMap>{};
+
+  void charge(int bytes) {
+    remaining -= bytes;
+    if (remaining < 0) throw _hlsSubtitleLimit;
+  }
 }
 
 /// 播放列表 / 密钥取数的总时限：到时取消 [cancel]（请求用它）并唤醒当前等待的读取；

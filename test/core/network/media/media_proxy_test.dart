@@ -8,6 +8,7 @@ import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/export.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
+import 'package:tsumugi/core/network/media/hls_playlist.dart';
 import 'package:tsumugi/core/network/media/media_proxy.dart';
 import 'package:tsumugi/core/network/network_exception.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
@@ -1299,6 +1300,43 @@ void main() {
       expect(headers['content-type'], startsWith('text/vtt'));
       expect(utf8.decode(body), startsWith('WEBVTT'));
       expect((await player.get(bad)).$1, 415);
+    });
+
+    test('MAP 分片仅在本轨 MAP 确认为 WebVTT 后向字幕层放行', () async {
+      const app = {hlsSubtitleRequestHeader: '1'};
+      up
+        ..bytes(
+          '/master.m3u8',
+          utf8.encode(
+            '#EXTM3U\n'
+            '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="x",URI="subs.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="s"\nv.m3u8\n',
+          ),
+        )
+        ..bytes(
+          '/subs.m3u8',
+          utf8.encode(
+            '#EXTM3U\n#EXTINF:1,\nbody.vtt\n'
+            '#EXT-X-MAP:URI="ok.vtt"\n#EXTINF:1,\nbody.vtt\n'
+            '#EXT-X-MAP:URI="bad.vtt"\n#EXTINF:1,\nbody.vtt\n',
+          ),
+        )
+        ..bytes('/ok.vtt', utf8.encode('WEBVTT\n\n'))
+        ..bytes('/bad.vtt', utf8.encode('<html>bad</html>'))
+        ..bytes('/body.vtt', utf8.encode('00:00.000 --> 00:01.000\n字幕\n'));
+      final session = openCrafted('/master.m3u8');
+      await player.text(session.url);
+      final list = await player.text(
+        Uri.parse(session.subtitleTracks.single.url),
+      );
+      final [bare, goodMap, good, badMap, bad] = proxiedUris(list);
+      expect((await player.get(bare, headers: app)).$1, 415);
+      expect((await player.get(good, headers: app)).$1, 415);
+      expect((await player.get(goodMap, headers: app)).$1, 200);
+      expect((await player.get(good)).$1, 403);
+      expect((await player.get(good, headers: app)).$1, 200);
+      expect((await player.get(badMap, headers: app)).$1, 415);
+      expect((await player.get(bad, headers: app)).$1, 415);
     });
 
     test('gzip 由客户端解压后照常返回（不带长度）；其他编码 502', () async {

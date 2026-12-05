@@ -126,20 +126,41 @@ void main() {
       );
     });
 
-    test('EXTINF 累加为开始时间；地址相同的只留第一个', () {
+    test('EXTINF 累加为开始时间；同地址的区间逐片保留', () {
       final segments = parseHlsSubtitlePlaylist(
         '#EXTM3U\n#EXT-X-TARGETDURATION:6\n'
         '#EXTINF:6.0,\n/tok/1/sub.vtt\n'
         '#EXT-X-BYTERANGE:10@0\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
-        '#EXT-X-BYTERANGE:10@10\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
+        '#EXT-X-BYTERANGE:10\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
         '#EXTINF:bad,\n/tok/3/sub.vtt\n#EXT-X-ENDLIST\n',
         base,
       );
       expect(segments, [
         HlsSubtitleSegment(base.resolve('/tok/1/sub.vtt'), Duration.zero),
-        HlsSubtitleSegment(base.resolve('/tok/2/sub.vtt'), _s(6)),
+        HlsSubtitleSegment(
+          base.resolve('/tok/2/sub.vtt'),
+          _s(6),
+          range: (0, 10),
+        ),
+        HlsSubtitleSegment(
+          base.resolve('/tok/2/sub.vtt'),
+          _s(10.5),
+          range: (10, 10),
+        ),
         HlsSubtitleSegment(base.resolve('/tok/3/sub.vtt'), _s(15)),
       ]);
+    });
+
+    test('隐式区间未紧接同资源的字节区间时拒绝整轨', () {
+      for (final previous in ['', '#EXT-X-BYTERANGE:10@0\nother.vtt\n']) {
+        expect(
+          () => parseHlsSubtitlePlaylist(
+            '#EXTM3U\n$previous#EXT-X-BYTERANGE:10\nsub.vtt\n',
+            base,
+          ),
+          throwsA(isA<SubtitleFormatException>()),
+        );
+      }
     });
 
     test('不是播放列表、分片过多时拒绝', () {
@@ -236,6 +257,71 @@ void main() {
       expect(progress.first.map((c) => c.text), ['HLS subtitle 2']);
       expect(progress.last, hasLength(3));
       session.close();
+    });
+
+    test('同资源区间逐片对齐；隐式起点和缺省映射按列表顺序继承', () async {
+      final session = proxy.open(
+        client: client,
+        url: Uri.parse(
+          'http://video.example.com/video/media/hls/master_sub_framed.m3u8',
+        ),
+      );
+      addTearDown(session.close);
+      await fetchMaster(session.url);
+      final playlist = Uri.parse(session.subtitleTracks.first.url);
+      final doc = await loadHlsSubtitles(
+        playlist,
+        presentationStart: _s(1.4),
+        position: _s(4.1),
+      );
+      expect(doc.cues.map((c) => (c.start, c.text)), [
+        (Duration.zero, 'HLS subtitle 1'),
+        (_s(2), 'HLS subtitle 2'),
+        (_s(4), 'HLS subtitle 3'),
+      ]);
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxSegmentBytes: 32,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
+    test('MAP 的非零区间与无头分片拼接，拼接计入单片及合计上限', () async {
+      final session = proxy.open(
+        client: client,
+        url: Uri.parse(
+          'http://video.example.com/video/media/hls/master_sub_framed.m3u8',
+        ),
+      );
+      addTearDown(session.close);
+      await fetchMaster(session.url);
+      final playlist = Uri.parse(session.subtitleTracks.last.url);
+      final doc = await loadHlsSubtitles(playlist, presentationStart: _s(1.4));
+      expect(doc.cues.map((c) => (c.start, c.text)), [
+        (Duration.zero, 'HLS subtitle 1'),
+        (_s(2), 'HLS subtitle 2'),
+        (_s(4), 'HLS subtitle 3'),
+      ]);
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxSegmentBytes: 80,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxTotalBytes: 120,
+          concurrency: 1,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
     });
 
     test('本地来源会话（离线回放）同样可取', () async {
@@ -363,6 +449,57 @@ void main() {
         SubtitleCue(_s(10), _s(11), 'B'),
       ]);
       expect(up.requests, isNot(contains('/x.vtt')), reason: '白名单外不发请求');
+    });
+
+    test('上游忽略字幕字节区间时跳过该片', () async {
+      up
+        ..text(
+          '/s.m3u8',
+          '#EXTM3U\n#EXTINF:1,\n#EXT-X-BYTERANGE:32@0\nwhole.vtt\n'
+              '#EXTINF:1,\nok.vtt\n',
+        )
+        ..text('/whole.vtt', _vtt('00:00.000 --> 00:01.000\nignored'))
+        ..text('/ok.vtt', _vtt('00:01.000 --> 00:02.000\nkept'));
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: Duration.zero,
+      );
+      expect(doc.cues.map((c) => c.text), ['kept']);
+    });
+
+    test('首片从非零字节开始时，先确认资源并继承文件头映射', () async {
+      const header =
+          'WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:180000\n\n';
+      const cue = '00:00.000 --> 00:01.000\n头部映射\n';
+      final bytes = utf8.encode('$header$cue');
+      final ranges = <String>[];
+      up.text(
+        '/s.m3u8',
+        '#EXTM3U\n#EXTINF:1,\n'
+            '#EXT-X-BYTERANGE:${utf8.encode(cue).length}@${header.length}\npart.vtt\n',
+      );
+      up.routes['/part.vtt'] = (req) {
+        final range = req.headers.value('range')!;
+        ranges.add(range);
+        final match = RegExp(r'^bytes=(\d+)-(\d+)$').firstMatch(range)!;
+        final from = int.parse(match[1]!);
+        final end = int.parse(match[2]!);
+        final to = end < bytes.length ? end : bytes.length - 1;
+        req.response
+          ..statusCode = HttpStatus.partialContent
+          ..headers.set('content-range', 'bytes $from-$to/${bytes.length}')
+          ..add(bytes.sublist(from, to + 1));
+        return req.response.close();
+      };
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: Duration.zero,
+      );
+      expect(ranges, [
+        'bytes=0-1023',
+        'bytes=${header.length}-${bytes.length - 1}',
+      ]);
+      expect(doc.cues.map((c) => (c.start, c.text)), [(_s(2), '头部映射')]);
     });
 
     test('HLS 分片时间换算保留位置与样式', () async {
