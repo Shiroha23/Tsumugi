@@ -342,9 +342,6 @@ class SyncState extends Table {
   /// 上次读到 / 写入的远端文件 ETag。
   TextColumn get remoteEtag => text().nullable()();
 
-  /// 与 [remoteEtag] 对应的远端文件（压缩字节），GET 返回 304 时用于合并。
-  BlobColumn get remoteSnapshot => blob().nullable()();
-
   /// 服务器不返回 ETag：退化为“读—合并—写”，设置页提示不支持并发保护。
   BoolColumn get conditionalUnsupported =>
       boolean().withDefault(const Constant(false))();
@@ -354,8 +351,24 @@ class SyncState extends Table {
 
   TextColumn get lastError => text().nullable()();
 
-  /// 待用户确认安装的源（JSON 数组），每次同步按合并结果重算。
+  /// 待用户确认安装的源（JSON 数组），合并后按结果重算。
   TextColumn get pendingSourcesJson => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// 远端同步文件的压缩快照（v9），有缓存时只有 `id = 1` 一行。
+///
+/// 单独存放 BLOB，避免读状态时跨 isolate 复制大快照，也避免更新状态时重写快照。
+class SyncRemoteSnapshots extends Table {
+  // drift 在建表时只读取列定义，这里引用自身只是生成 CHECK 约束，不会递归求值。
+  // ignore: recursive_getters
+  IntColumn get id => integer().check(id.equals(1))();
+
+  TextColumn get etag => text()();
+
+  BlobColumn get bytes => blob()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

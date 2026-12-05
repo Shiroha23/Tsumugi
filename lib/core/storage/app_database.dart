@@ -29,6 +29,7 @@ part 'app_database.g.dart';
     DownloadItems,
     DownloadUnits,
     SyncState,
+    SyncRemoteSnapshots,
     SyncTombstones,
   ],
   include: {'sync_triggers.drift'},
@@ -37,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -129,6 +130,26 @@ class AppDatabase extends _$AppDatabase {
             schema.downloadUnits.streamLabel,
           );
         },
+        // v9：把远端文件的压缩快照移出同步状态行（architecture §4.6）。
+        from8To9: (m, schema) => transaction(() async {
+          await m.createTable(schema.syncRemoteSnapshots);
+          await customStatement(
+            'INSERT INTO sync_remote_snapshots (id, etag, bytes) '
+            'SELECT 1, remote_etag, remote_snapshot FROM sync_state '
+            'WHERE id = 1 AND remote_etag IS NOT NULL AND remote_snapshot IS NOT NULL',
+          );
+
+          // 改动跟踪触发器引用 sync_state。重建表期间暂时移除，避免 SQLite
+          // 在把临时表重命名为 sync_state 时因这些引用而拒绝重命名。
+          final triggers = schema.entities.whereType<Trigger>();
+          for (final trigger in triggers) {
+            await customStatement('DROP TRIGGER "${trigger.entityName}"');
+          }
+          await m.alterTable(TableMigration(schema.syncState));
+          for (final trigger in triggers) {
+            await m.create(trigger);
+          }
+        }),
       )(m, from, to);
     },
     beforeOpen: (details) async {

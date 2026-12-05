@@ -114,7 +114,7 @@ docs/
 - **数据库**：`core/storage/app_database.dart` 中的 `AppDatabase`（drift），文件为应用支持目录下的
   `tsumugi.sqlite`（`getApplicationSupportDirectory`，不放在用户“文档”目录），SQL 在后台 isolate 执行。
   通过 `appDatabaseProvider` 获取，测试中用内存 SQLite 覆盖。
-- **迁移策略**：当前 `schemaVersion = 8`（v2 新增 `source_storage_entries`；v3 新增书架与进度三张表，见 §4.2；v4 为 `installed_sources` 新增 `settings_json`；v5 新增 `source_repositories` 与 `installed_sources.repository_url`，见 §4.4；v6 新增下载两张表，见 §4.5；v7 为 WebDAV 同步新增 `sync_state` / `sync_tombstones`、参与同步的表加 `modified_at` 与改动跟踪触发器，见 §4.6；v8 为 `download_units` 新增 `stream_label`（视频下载所选的清晰度），见 §4.5.1）。每次改表结构：`schemaVersion` 加一 →
+- **迁移策略**：当前 `schemaVersion = 9`（v2 新增 `source_storage_entries`；v3 新增书架与进度三张表，见 §4.2；v4 为 `installed_sources` 新增 `settings_json`；v5 新增 `source_repositories` 与 `installed_sources.repository_url`，见 §4.4；v6 新增下载两张表，见 §4.5；v7 为 WebDAV 同步新增 `sync_state` / `sync_tombstones`、参与同步的表加 `modified_at` 与改动跟踪触发器，见 §4.6；v8 为 `download_units` 新增 `stream_label`（视频下载所选的清晰度），见 §4.5.1；v9 将远端同步快照迁入 `sync_remote_snapshots`，见 §4.6）。每次改表结构：`schemaVersion` 加一 →
   `dart run drift_dev make-migrations`（把新 schema 导出到 `drift_schemas/`，生成 steps 文件与
   `test/core/storage/migrations/` 下的迁移测试）→ 在 `onUpgrade` 中用 `stepByStep` 写每一步。
   已发布的 `drift_schemas/*.json` 不可修改。数据库版本高于客户端时拒绝打开（不支持降级）。
@@ -437,13 +437,16 @@ docs/
   来源（`originKind` / `originUrl`）不直接合并，也不参与“内容是否相同”的比较。远端胜出且本机没有或清单不同时进入“待安装”：
   本机行（若有）只合并启用 / 排序 / 设置，保持原 `modifiedAt`，下次同步远端仍胜出，结果稳定。用户在设置页逐个预览确认安装
   （`SourceRegistry.prepareImport`；安装后的来源一律记为本地来源“WebDAV 同步”——同步文件里的来源是远端声称的、未经验证，预览中标为“未验证”，不据此把源记为来自某个仓库），装好后把远端的启用 / 排序 / 设置与 `modifiedAt` 写入本机行。
-  “待安装”列表存于 `sync_state.pending_sources_json`，每次同步按合并结果重算；用户“忽略”的项在该记录的 `modifiedAt` 变化前不再出现。
+  “待安装”列表存于 `sync_state.pending_sources_json`，合并后按结果重算；用户“忽略”的项在该记录的 `modifiedAt` 变化前不再出现。
 - **仓库订阅**：记录主键为规范化后的 `index.json` 地址，`data` 只有 `addedAt`。名称与索引不同步，检查更新时刷新它们也不算改动；同步来的新订阅先以地址作名称、索引为空，等本机下次检查更新时取得（取索引照常经 `RepositoryHttpClient` 的全部限制）。地址必须通过 `normalizeRepositoryUrl` 且与规范化结果相同，否则该记录不应用。同步来的订阅只会让本机去取该仓库的索引并提示可更新，安装与更新仍须用户预览确认。退订同样同步；已装的源保留（显示“仓库已移除”）。
 - **清单按版本取高者**：同一个源两边都有时，整条记录按 `modifiedAt` 决定启用 / 排序 / 设置，但清单取版本较高的一方（`RowRecords.newerManifest`）。否则还没更新的设备改一下启用状态，就会用旧清单覆盖远端，其他设备得到一个无法安装的“降级”。
 - **时钟与篡改**：远端记录的 `modifiedAt` 比本机时钟晚 1 天以上时按“现在”处理，避免一条未来时间的记录或墓碑永远压过本机的修改。
 - **服务器不支持条件写入时**（远端文件没有 ETag，或只有弱 ETag `W/…`）：“远端没有且不晚于上次同步时间的本地记录按删除处理”这条规则不生效，删除只靠墓碑传播——没有并发保护时，远端可能被别的设备的无条件写入覆盖，不能把“远端没有”当成“已被删除”。代价是删除只能靠墓碑传播，因此这种情况下墓碑不过期（本地与远端都保留）；服务器恢复返回 ETag 后照常按 90 天清理（#77）。没有采用 PROPFIND 的 getlastmodified 做弱校验：它不提供原子的条件写入，解决不了并发覆盖。
 - **密码只用于同一服务器**：配置时密码留空表示沿用已保存的密码，但只限协议、主机、端口与用户名都没变；否则必须重新填写，并先删除旧密码再保存新配置（`sameCredentialScope`）。
-- **远端快照缓存**：`GET` 返回 304 时需要上次的远端内容才能合并，因此 `sync_state` 同时保存上次远端文件的压缩字节与 ETag。
+- **远端快照缓存**：`sync_remote_snapshots` 单独保存上次远端文件的压缩字节与 ETag，状态查询无需跨 isolate 复制 BLOB，更新状态也无需重写快照。
+  `sync_state` 保留 ETag，两个表中的 ETag 一致时才发条件 `GET`。`GET` 返回 304 且本地无改动时，跳过解码、合并和上传，
+  沿用待安装列表和墓碑，以检查本地改动前的 SQLite 时钟减 1 ms 记录成功。若本地有改动，用缓存快照继续合并。
+- **后台计算**：同步文档的解压、JSON 解码、合并、编码与压缩在后台 isolate 执行。本地数据的读取与合并结果的写回仍在同一数据库事务中。
 - **代码结构**：`shared/sync/` 下 `webdav_client.dart`（地址校验与四个方法）、`sync_document.dart`（文件格式、gzip 限长解压）、
   `sync_merge.dart`（纯函数合并，单元测试覆盖合并规则）、`sync_records.dart` / `sync_store.dart`（表与记录的转换、在一个事务中
   读快照—合并—写回）、`sync_service.dart`（下载—合并—上传、412 重试、待安装源的预览与安装）、`sync_scheduler.dart`（自动触发）、
