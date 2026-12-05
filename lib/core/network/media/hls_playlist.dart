@@ -116,6 +116,10 @@ typedef HlsUriMapper = String Function(
 /// 字节是否以 HLS 播放列表开头（可带 UTF-8 BOM 与前导空白）。
 bool looksLikeHlsPlaylist(List<int> head) => _startsWithText(head, '#EXTM3U');
 
+/// 是否有单独一行的 `#EXT-X-ENDLIST` 标签（允许首尾空白）。
+bool hlsHasEndList(String text) =>
+    LineSplitter.split(text).any((line) => line.trim() == '#EXT-X-ENDLIST');
+
 /// 字节是否以 WebVTT 文件头开头（可带 UTF-8 BOM）：`WEBVTT` 之后必须是空格、制表符、换行或结尾
 /// （与解析器的格式识别一致，`WEBVTTX` 不算）。
 bool looksLikeWebVtt(List<int> head) {

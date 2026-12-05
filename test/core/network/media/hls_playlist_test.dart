@@ -19,6 +19,51 @@ void main() {
     aesSeen.clear();
   });
 
+  group('hlsHasEndList', () {
+    test('只认去掉首尾空白后完整匹配的标签行', () {
+      expect(hlsHasEndList('#EXTM3U\n#EXT-X-ENDLIST\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\n\n \t#EXT-X-ENDLIST\t \n\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\r\n #EXT-X-ENDLIST \r\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\r #EXT-X-ENDLIST \rseg.ts'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\n#EXT-X-ENDLIST'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\nseg.ts\n'), isFalse);
+      expect(
+        hlsHasEndList(
+          '#EXTM3U\n#EXT-X-ENDLISTX\n# EXT-X-ENDLIST\n'
+          '#EXT-X-ENDLIST extra\nseg.ts#EXT-X-ENDLIST\n',
+        ),
+        isFalse,
+      );
+    });
+
+    test('百万行空白上为线性时间', () {
+      for (final blank in ['\n', ' \n']) {
+        final text = '#EXTM3U\n${blank * 1000000}x';
+        final watch = Stopwatch()..start();
+        final endList = hlsHasEndList(text);
+        watch.stop();
+        expect(endList, isFalse);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+      }
+    });
+  });
+
+  test('rewriteHlsPlaylist 在线性时间内处理大量空行与超长无效字节区间', () {
+    final text =
+        '#EXTM3U\n${'\n' * 1000000}'
+        '#EXT-X-BYTERANGE:${'9' * 1000000}x\n#EXTINF:1,\nseg.ts\n';
+    final watch = Stopwatch()..start();
+    final out = rewriteHlsPlaylist(
+      text,
+      base: base,
+      map: (uri, kind, [aes]) => uri.toString(),
+      onByteRange: (_, _) => fail('无效字节区间应被忽略'),
+    );
+    watch.stop();
+    expect(out, endsWith('#EXTINF:1,\n${base.resolve('seg.ts')}\n'));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
   test('未加密：分片、初始化分片与字节区间都被改写并基于最终地址解析', () {
     const text = '''
 #EXTM3U

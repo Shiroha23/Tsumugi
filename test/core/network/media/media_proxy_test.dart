@@ -1124,6 +1124,17 @@ void main() {
         });
       });
 
+      test('包含大量空白行的播放列表能及时经代理返回', () async {
+        const path = '/blank-lines.m3u8';
+        up.bytes(path, utf8.encode('#EXTM3U\n${' \n' * 40000}'));
+        final session = openCrafted(path);
+        final watch = Stopwatch()..start();
+        final playlist = await player.text(session.url);
+        watch.stop();
+        expect(playlist, '#EXTM3U\n');
+        expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      });
+
       test('直播探测 FFmpeg 起播的倒数第 3 个分片；点播探测第一个；部分分片不算', () async {
         final probed = <String>[];
         for (final p in ['/l0', '/l1', '/l2', '/l3', '/part']) {

@@ -888,7 +888,7 @@ final class MediaProxySession implements _ProxySession {
         return '';
       },
     );
-    final live = !_endList.hasMatch(text);
+    final live = !hlsHasEndList(text);
     final target =
         init ??
         (segments.isEmpty
@@ -899,8 +899,6 @@ final class MediaProxySession implements _ProxySession {
       _ => null,
     };
   }
-
-  static final _endList = RegExp(r'^\s*#EXT-X-ENDLIST\s*$', multiLine: true);
 
   /// 改写 [playlist] 的响应。其中有分片时，分片的扩展名按 FFmpeg 起播时探测的那个媒体地址的内容决定
   /// （[_probeTarget]、[_segmentExtension]；识别成功后沿用，最多探测 [maxSegmentProbes] 次）；

@@ -63,6 +63,17 @@ v1.m3u8
         isNull,
       );
     });
+
+    test('大量 URI 属性与未闭合引号在宽松时限内解析', () {
+      final attributes = ',URI="' * 166667;
+      final text =
+          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1$attributes\nv.m3u8\n';
+      final watch = Stopwatch()..start();
+      final selection = selectHlsDownload(text, _base);
+      watch.stop();
+      expect(selection?.variant.uri, _base.resolve('v.m3u8'));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
   });
 
   group('parseHlsMediaPlaylist', () {
@@ -167,6 +178,15 @@ https://cdn.example.com/last.ts
         () => parseHlsMediaPlaylist('#EXTM3U\n#EXT-X-ENDLIST\n', _base),
         throwsFormatException,
       );
+    });
+
+    test('大量分片后遇到无效 EXTINF 仍能及时报错', () {
+      final segments = '#EXTINF:1,\nseg.ts\n' * 60000;
+      final text = '#EXTM3U\n$segments#EXTINF:x,\nlast.ts\n#EXT-X-ENDLIST\n';
+      final watch = Stopwatch()..start();
+      expect(() => parseHlsMediaPlaylist(text, _base), throwsFormatException);
+      watch.stop();
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
     });
   });
 
