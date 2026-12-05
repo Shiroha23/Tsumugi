@@ -1168,11 +1168,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   // 方法引用而不是闭包：Video 按 == 比较 controls，每次 build 新建闭包会让它反复更新。
   Widget _subtitlesOnly(VideoState state) =>
-      VideoSubtitleOverlay(text: _subtitles);
+      VideoSubtitleOverlay(cues: _subtitles);
 
   Widget _subtitlesAndDesktopControls(VideoState state) => Stack(
     children: [
-      Positioned.fill(child: VideoSubtitleOverlay(text: _subtitles)),
+      Positioned.fill(child: VideoSubtitleOverlay(cues: _subtitles)),
       Positioned.fill(child: AdaptiveVideoControls(state)),
     ],
   );

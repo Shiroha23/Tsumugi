@@ -537,7 +537,7 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
   都没有时为“内嵌字幕 n”，与前面的轨道同名时附上序号，如 `zh 2`。
   全部由页面自己的字幕层（`VideoSubtitleOverlay`）显示，media_kit 的 `SubtitleView` 与 libmpv 自己的字幕渲染都不用；
   字幕层放在 `Video` 的控件构造器里，因此桌面的窗口全屏路由中同样显示，位于控件之下。
-  - 外挂字幕只在选中时才取（每条每集最多一次，结果缓存到换集；换集、离开页面时取消仍在进行的请求），取回后在 Dart 中解析为纯文本的时间轴。
+  - 外挂字幕只在选中时才取（每条每集最多一次，结果缓存到换集；换集、离开页面时取消仍在进行的请求），取回后在 Dart 中解析为带有限样式与位置的时间轴。
     加载失败时提示原因并退回“关闭”（不记住），本集不再自动选择其他字幕，播放不受影响。
   - HLS 字幕轨同样在选中时才取（经该流的代理会话，§6.4.7），结果缓存到换流；分片从播放位置所在的那个开始取，边取边显示，
     失败时与外挂字幕相同。容器内的字幕流仍由 libmpv 解码，只读其 `sub-text`。
@@ -1467,7 +1467,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 3. ~~**播放页完善**~~（已完成，见 §5.2「视频播放」）：选集与线路、上一集 / 下一集（含播完自动下一集）、播放进度记忆与书架 / 历史接入、
    清晰度切换。
 4. ~~**字幕**~~（已完成，见 §5.2「视频播放」与 §6.4.7）：外挂字幕（srt / vtt / ass）由 Dart 侧经源的网络层取回、解析并显示，
-   HLS 字幕轨可选。未做：ASS 样式（位置、颜色、特效，[#54](https://github.com/Shiroha23/Tsumugi/issues/54)）、声明式引擎的 `subtitles` 键（[#53](https://github.com/Shiroha23/Tsumugi/issues/53)）。
+   HLS 字幕轨可选。外挂与 HLS 字幕支持有限的字形样式与竖直位置（[#54](https://github.com/Shiroha23/Tsumugi/issues/54)）。声明式引擎的 `subtitles` 键见 [#53](https://github.com/Shiroha23/Tsumugi/issues/53)。
    另：`openStream` 取消后上游连接“似乎没有断开”（[#52](https://github.com/Shiroha23/Tsumugi/issues/52)）经核实是测试上游的假象，
    连接实际已关闭，见 §6.4.3「取消与资源」。
 5. **DASH**：**已决定（2026-11）：apiVersion 1 不支持**，已写入 source-spec §5。MPD 改写（`BaseURL`、`SegmentTemplate`、`SegmentList` 等）
@@ -1481,7 +1481,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 
 #### 6.4.7 字幕（M4，2026-11）
 
-**结论：外挂字幕（`VideoContent.subtitles`）由 Dart 侧经源的网络层取回、校验、解码、解析为纯文本时间轴，由 Flutter 显示；
+**结论：外挂字幕（`VideoContent.subtitles`）由 Dart 侧经源的网络层取回、校验、解码、解析为带有限样式与位置的时间轴，由 Flutter 显示；
 不交给 libmpv。** HLS 流自带的字幕轨（WebVTT）#84 起同样不交给 libmpv：由 Dart 经该流的代理会话取回、逐个分片解析（见下「HLS 字幕轨」）。
 
 比较的两条路：
@@ -1491,10 +1491,10 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 | 网络边界 | 一次性请求，经该源的 `SourceHttpClient`（白名单含每跳重定向、Cookie、默认 headers、限速），与图片同一路径 | 同样经源的网络层，但代理要新增“字幕文件”这一类内容并为它定义识别规则 |
 | 解析不可信内容的代码 | Dart（内存安全），本项目自己的小解析器，有大小 / 条数上限 | FFmpeg 的 srt / webvtt / ass 解复用器与解码器 + **libass**（ASS 事件解析）；`[Fonts]` 中的内嵌字体交给 **FreeType** 解析，绘图指令（`\p`）交给 libass 光栅化。三个平台都是自建的 libass 0.17.5 / FreeType 2.15.0（§6.4.6 第 2 项） |
 | 编码 | 复用 `core/encoding`，GBK 等有确定的回退规则 | 依赖 mpv 的 `sub-codepage`（uchardet 猜测），无法套用 source-spec §5 的规则 |
-| 显示 | 纯文本；ASS 的位置 / 颜色 / 特效丢失 | media_kit 默认 `libass: false`，本来就只取 `sub-text` 的纯文本由 Flutter 显示，样式同样丢失 |
+| 显示 | 粗体、斜体、下划线与三档竖直位置 | media_kit 默认 `libass: false`，只取 `sub-text` 的纯文本由 Flutter 显示 |
 
-(b) 在显示效果上没有收益（media_kit 不启用 libass 渲染），却把 ASS 的字体与绘图解析交给过期的原生库，扩大了播放器的攻击面；
-(a) 只多一个小的 Dart 解析器。因此选 (a)，播放器侧保持 `sub-auto=no`、不调用 `sub-add`。
+选 (a)，把不可信字幕的解析限制在 Dart 中的小型解析器，避免将 ASS 的字体与绘图交给 libass / FreeType，扩大播放器的攻击面。
+播放器侧保持 `sub-auto=no`、不调用 `sub-add`。
 
 **取回**（`core/subtitle/subtitle_loader.dart`，`shared/video/subtitle_providers.dart`）：用与代理相同的方式为该源新建客户端
 （该源的 `SourceSession`：Cookie、UA、令牌桶），`openStream` 走 `source` 通道（计入 `rateLimit`，每条字幕每集一个请求），
@@ -1512,12 +1512,17 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
   JSON、播放列表等）拒绝；`SubtitleRef.format` 给出时必须与识别结果一致。
 - **内容**：最多 20000 条，单条文字最多 2000 个字符（超出截断）；结束不晚于开始、时间无法解析的条目丢弃；一条都没有时拒绝。
 
-**解析**：只取时间与文字。srt / vtt 去掉标签（`<i>`、`<font …>`、`<c.x>`、`<v 名字>`、时间戳标签，以及 srt 中常见的 `{\an8}`），
-解码 vtt 的字符实体；vtt 跳过 `NOTE` / `STYLE` / `REGION` 块。ass 只读 `[Events]` 中按 `Format:` 定位的 `Dialogue:` 行的
-`Start` / `End` / `Text`，忽略 `[Fonts]` / `[Graphics]`（不解码内嵌数据）与样式；`{…}` 覆盖标签全部去掉，`\N` 为换行，`\n`（软换行，只在 WrapStyle 2 下换行）与
-`\h` 为空格，绘图模式（`\p1` 起到 `\p0`）中的文字（绘图指令）丢弃。同一时刻的多条按开始时间以换行连接显示。
-去标签用线性的手写扫描（正则在大量未闭合的 `<` / `{` 上耗时超平方，几十 KB 的一行就能卡住数十秒）；
-按位置取文字用结束时间的最大值线段树，一条很长的 cue（如整集水印）不会让每次查询回扫全部条目。
+**解析**：每条保留去标签后的纯文本、最多 64 段字形样式以及一个竖直位置。超出的文字并入最后一段并沿用该段样式。
+
+- **字形**：srt / vtt 识别不区分大小写的 `<b>`、`<i>`、`<u>`，vtt 支持带 class 的写法。未结束的样式延续到该条结尾，多余的结束标签忽略。其它标签去掉，字符实体照常解码。
+  ass 读取 `[V4+ Styles]` / `[V4 Styles]` 的 `Bold`、`Italic`、`Underline`，按 `Format:` 定位列，由 `Dialogue:` 的 `Style` 选用。支持 `\b`、`\i`、`\u` 的数值覆盖与 `\r` 恢复行样式。
+- **位置**：字幕默认位于底部。ass 采用第一个有效的 `\an` 或旧式 `\a`，没有覆盖时取所属样式的 `Alignment`（V4+ 用小键盘值，V4 用旧式值）。srt 也识别 `{\an8}` 等 `\an` 覆盖。
+  vtt 只读取 `line:`：非负整数在顶部，负整数在底部。百分比低于 34% 在顶部，高于 66% 在底部，其余在中间。
+- **忽略项**：ass 的绝对位置、移动、颜色、字体、字号、描边、阴影、旋转、卡拉 OK、绘图和内嵌资源。绘图模式中的指令文字继续丢弃，`\N` 转为换行，`\n` 与 `\h` 转为空格。
+  vtt 跳过 `NOTE` / `STYLE` / `REGION` 块，忽略 `::cue` 样式与其它 cue 设置。
+
+去标签用线性的手写扫描（正则在大量未闭合的 `<` / `{` 上耗时超平方）。按播放时间查询 cue 复用结束时间的最大值线段树。
+Flutter 在画面的顶部、居中和底部各显示一组，同组按开始时间以换行连接。容器内嵌轨继续显示 libmpv 报告的纯文本，统一放在底部。
 
 **HLS 字幕轨**（#84 起，`core/subtitle/hls_subtitle_loader.dart`）：
 
@@ -1545,7 +1550,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
 - **解析与对齐**：每个分片单独解析（与外挂字幕相同的 WebVTT 规则；没有 cue 的分片是正常的），读取头部的 `X-TIMESTAMP-MAP`。
   按 RFC 8216 §3.5，cue 的 MPEG-TS 时间 = cue 时间 − `LOCAL` + `MPEGTS` / 90000（没有该头时 `LOCAL` 与 `MPEGTS` 都按 0）；播放页的进度是
   mpv 的 `time-pos`，等于 PTS − `demuxer-start-time`（mpv 默认 `rebase-start-time=yes`），因此显示时间再减去开始播放时读到的
-  `demuxer-start-time`。33 位 PTS 回绕：差值按 2³³ / 90000 s 的周期折回到离 0 最近的值。跨分片重复的同一条 cue（开始、结束、文字都相同）只留一条。
+  `demuxer-start-time`。33 位 PTS 回绕：差值按 2³³ / 90000 s 的周期折回到离 0 最近的值。跨分片重复的同一条 cue（开始、结束、文字、样式和位置都相同）只留一条。
 - **显示**：从播放位置所在的分片开始向后取，再取前面的；每取完一批就更新时间轴，不必等全部取完。
   失败：字幕播放列表取不到或不是播放列表时与外挂字幕相同（提示、退回关闭）；单个分片失败时跳过它，全部失败才算失败。
 - **限制**（[#91](https://github.com/Shiroha23/Tsumugi/issues/91)）：以 `EXT-X-BYTERANGE` 把同一文件切成多个分片的字幕轨，同一地址只取一次整个文件（按其头部的 `X-TIMESTAMP-MAP`

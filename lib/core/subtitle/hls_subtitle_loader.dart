@@ -239,6 +239,8 @@ Future<SubtitleDocument> loadHlsSubtitles(
                 hlsCueTime(c.start, map, presentationStart),
                 hlsCueTime(c.end, map, presentationStart),
                 c.text,
+                position: c.position,
+                spans: c.spans,
               ),
             );
           }
