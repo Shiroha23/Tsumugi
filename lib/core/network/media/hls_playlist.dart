@@ -126,6 +126,15 @@ class HlsLimitException implements Exception {
 /// 2 万个 300 字节的地址约 6 MiB，留出余量，同时限制长基址反复展开的开销。
 const defaultMaxHlsUriBytes = 16 * 1024 * 1024;
 
+/// 字幕层发给回环代理的请求标记，仅用于领取带共享头部的字幕数据。
+const hlsSubtitleRequestHeader = 'x-tsumugi-subtitle';
+
+/// 用于确认资源格式和读取文件开头的时间映射。
+const hlsSubtitleProbeBytes = 1024;
+
+/// HLS 字幕单片及初始化部分的大小上限。
+const maxHlsSubtitleSegmentBytes = 1024 * 1024;
+
 /// 解析前按基址与引用的长度累计估算展开后的地址总字节数。
 final class HlsUriByteBudget {
   HlsUriByteBudget(Uri base, {this.maxBytes = defaultMaxHlsUriBytes})
@@ -208,6 +217,7 @@ bool _isSpace(int b) => b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D;
 /// [onByteRange] 在分片（`EXT-X-BYTERANGE`）或初始化分片（`EXT-X-MAP` 的 `BYTERANGE`）以字节区间引用资源时，
 /// 于交给 [map] 之前收到该区间（起点, 长度）；`EXT-X-BYTERANGE` 省略起点时须接在同一资源的上一分片区间之后
 /// （RFC 8216 §4.3.2.2），`EXT-X-MAP` 省略起点时为 0。无效区间不报告。
+/// [subtitleMediaPlaylist] 只改写字幕子播放列表使用的分片、MAP 和密钥，并拒绝无效的区间与 MAP。
 ///
 /// [onSubtitleRendition] 给出时，字幕轨（`EXT-X-MEDIA:TYPE=SUBTITLES`）整行不输出：其 `URI` 照常以
 /// [HlsUriKind.subtitlePlaylist] 交给 [map]，结果连同名称 / 语言交给 [onSubtitleRendition]（没有 `URI` 的忽略）。
@@ -225,6 +235,7 @@ String rewriteHlsPlaylist(
   int? maxUriBytes,
   void Function(int offset, int length)? onByteRange,
   void Function(HlsSubtitleRendition rendition)? onSubtitleRendition,
+  bool subtitleMediaPlaylist = false,
 }) {
   final lines = LineSplitter.split(
     text,
@@ -278,6 +289,14 @@ String rewriteHlsPlaylist(
         final offset = prior != null && prior.$1 == uri ? prior.$2 : null;
         final value = byteRange;
         final range = value == null ? null : _byteRange(value, offset);
+        if (subtitleMediaPlaylist && value != null && range == null) {
+          throw const FormatException('字幕分片的字节区间无效');
+        }
+        if (subtitleMediaPlaylist && range != null) {
+          // 改写后的同一资源可能因 MAP 不同得到不同地址，使用已算出的显式起点。
+          out[out.lastIndexWhere((l) => l.startsWith('#EXT-X-BYTERANGE:'))] =
+              '#EXT-X-BYTERANGE:${range.$2}@${range.$1}';
+        }
         previousRange = uri != null && range != null
             ? (uri, range.$1 + range.$2)
             : null;
@@ -296,6 +315,13 @@ String rewriteHlsPlaylist(
     final colon = line.indexOf(':');
     final tag = colon < 0 ? line : line.substring(0, colon);
     if (!_keptTags.contains(tag)) continue;
+    if (subtitleMediaPlaylist &&
+        (_uriKindOf[tag] == HlsUriKind.playlist ||
+            _uriKindOf[tag] == HlsUriKind.part ||
+            tag == '#EXT-X-STREAM-INF' ||
+            tag == '#EXT-X-MEDIA')) {
+      continue;
+    }
     if (tag == '#EXT-X-STREAM-INF') nextIsPlaylist = true;
     if (tag == '#EXT-X-MEDIA-SEQUENCE') {
       sequence = int.tryParse(line.substring(colon + 1).trim()) ?? 0;
@@ -323,9 +349,24 @@ String rewriteHlsPlaylist(
         unsupportedAes = false;
       }
     }
-    final mapByteRange = tag == '#EXT-X-MAP' && colon >= 0
-        ? parseHlsAttributes(line.substring(colon + 1))['BYTERANGE']
-        : null;
+    final mapAttributes = tag == '#EXT-X-MAP' && colon >= 0
+        ? parseHlsAttributes(line.substring(colon + 1))
+        : const <String, String>{};
+    final mapByteRange = mapAttributes['BYTERANGE'];
+    if (subtitleMediaPlaylist && tag == '#EXT-X-MAP') {
+      final uris = _uriAttribute.allMatches(line).iterator;
+      final uri = uris.moveNext() ? uris.current[2] : null;
+      if (uri == null ||
+          uri.isEmpty ||
+          uri != mapAttributes['URI'] ||
+          uris.moveNext() ||
+          _anyUriAttribute.hasMatch(line.replaceAll(_uriAttribute, '')) ||
+          (mapByteRange != null && _byteRange(mapByteRange, 0) == null) ||
+          (aes != null &&
+              (aes.$2 == null || unsupportedAes || mapByteRange != null))) {
+        throw const FormatException('字幕初始化分片无效');
+      }
+    }
     if (tag == '#EXT-X-MAP' && aes != null) {
       // 加密的初始化分片：按 RFC 8216 必须有显式 IV。
       final (key, iv) = aes;
@@ -364,13 +405,13 @@ String rewriteHlsPlaylist(
       '#EXT-X-MEDIA' when subtitleMedia => HlsUriKind.subtitlePlaylist,
       _ => _uriKindOf[tag] ?? HlsUriKind.media,
     };
-    if (mapByteRange != null) {
-      if (_byteRange(mapByteRange, 0) case (final o, final n)?) {
+    final rewritten = line.replaceAllMapped(_uriAttribute, (m) {
+      final uri = resolveUri(m[2]!);
+      if ((mapByteRange == null ? null : _byteRange(mapByteRange, 0))
+          case (final o, final n)?) {
         onByteRange?.call(o, n);
       }
-    }
-    final rewritten = line.replaceAllMapped(_uriAttribute, (m) {
-      return '${m[1]}URI="${map(resolveUri(m[2]!), kind)}"';
+      return '${m[1]}URI="${map(uri, kind)}"';
     });
     // 剩下的部分（去掉刚写入的 URI 值）若还有别的 `…URI=` 属性，整行删除。
     final rest = rewritten.replaceAll(_quotedUriAttribute, '');

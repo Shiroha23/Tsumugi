@@ -27,12 +27,15 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
+import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
+import 'package:tsumugi/shared/download/video_downloader.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
+import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
@@ -97,6 +100,74 @@ void main() {
   tearDown(() async {
     await server.close();
     await downloads.delete(recursive: true);
+  });
+
+  testWidgets('下载 BYTERANGE 与 EXT-X-MAP 字幕轨，断网后经本地会话对齐', (tester) async {
+    await tester.runAsync(() async {
+      final origin = Uri.parse('http://video.example.com');
+      final client = DioSourceHttpClient(
+        SourceNetworkConfig(sourceId: _sourceId, baseUrl: origin),
+        adapter: server.adapter(),
+      );
+      final container = ProviderContainer();
+      try {
+        await VideoDownloadTask(
+          client: client,
+          baseUrl: origin,
+          content: const VideoContent(
+            streams: [
+              StreamRef(
+                type: StreamType.hls,
+                url: '/video/media/hls/master_sub_framed.m3u8',
+              ),
+            ],
+          ),
+          preferredLabel: null,
+          dir: downloads,
+          abort: NetCancellation(),
+          onProgress: (_, _, _) async {},
+        ).run();
+        await server.goOffline();
+        final manifest = VideoManifest.decode(
+          await DownloadStore.fileIn(
+            downloads,
+            videoManifestFileName,
+          ).readAsString(),
+        );
+        expect(manifest.complete, isTrue);
+        final stream = await container.read(openLocalVideoProvider)(
+          DownloadedVideo(
+            dir: downloads,
+            manifest: manifest,
+            layout: localVideoLayout(manifest),
+            subtitles: const [],
+          ),
+        );
+        try {
+          expect(stream.subtitleTracks.map((t) => t.name), [
+            'HLS ranges',
+            'HLS map',
+          ]);
+          for (final track in stream.subtitleTracks) {
+            final doc = await loadStreamSubtitleTrack(
+              track,
+              presentationStart: const Duration(milliseconds: 1400),
+            );
+            expect(doc.cues.map((c) => (c.start, c.text)), [
+              (Duration.zero, 'HLS subtitle 1'),
+              (const Duration(seconds: 2), 'HLS subtitle 2'),
+              (const Duration(seconds: 4), 'HLS subtitle 3'),
+            ]);
+          }
+          expect(stream.localFileError, isFalse);
+        } finally {
+          stream.close();
+        }
+      } finally {
+        container.dispose();
+        client.close();
+      }
+    });
   });
 
   testWidgets('下载一集（720p HLS + 字幕）→ 断网 → 本地会话离线播放并选字幕', (tester) async {
