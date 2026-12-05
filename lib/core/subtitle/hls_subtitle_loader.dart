@@ -12,7 +12,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import '../network/media/hls_playlist.dart' show looksLikeHlsPlaylist;
+import '../network/media/hls_playlist.dart'
+    show HlsLimitException, HlsUriByteBudget, looksLikeHlsPlaylist;
 import '../network/network_exception.dart';
 import '../network/source_http_client.dart' show NetCancellation;
 import 'subtitle_loader.dart' show isolateThreshold;
@@ -21,7 +22,7 @@ import 'subtitle_parser.dart';
 /// 字幕播放列表的大小上限（与代理的播放列表上限相同）。
 const maxHlsSubtitlePlaylistBytes = 4 * 1024 * 1024;
 
-/// 一条字幕轨最多的分片数（地址相同的只算一次）。
+/// 一条字幕轨最多的分片地址行数（含重复地址）。
 const maxHlsSubtitleSegments = 10000;
 
 /// 单个分片的大小上限。
@@ -53,26 +54,27 @@ class HlsSubtitleSegment {
 
 /// 解析（代理改写过的）字幕子播放列表：每个 URI 行一个分片，地址基于 [base] 解析；
 /// 地址相同的（`EXT-X-BYTERANGE` 引用同一文件的不同区间）只保留第一个——整个文件取一次即可。
-/// 不是播放列表、或分片超过 [maxSegments] 个时抛 [SubtitleFormatException]。
+/// 不是播放列表、分片地址行超过 [maxSegments] 个或展开后的地址总字节数超限时抛 [SubtitleFormatException]。
 List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   String text,
   Uri base, {
   int maxSegments = maxHlsSubtitleSegments,
 }) {
-  final lines = const LineSplitter().convert(
-    text.startsWith(String.fromCharCode(0xFEFF)) ? text.substring(1) : text,
-  );
-  final first = lines.indexWhere((l) => l.trim().isNotEmpty);
-  if (first < 0 || lines[first].trim() != '#EXTM3U') {
+  final lines = LineSplitter.split(
+    text,
+    text.startsWith(String.fromCharCode(0xFEFF)) ? 1 : 0,
+  ).map((line) => line.trim()).where((line) => line.isNotEmpty).iterator;
+  if (!lines.moveNext() || lines.current != '#EXTM3U') {
     throw const SubtitleFormatException('字幕播放列表无效');
   }
   final out = <HlsSubtitleSegment>[];
   final seen = <Uri>{};
+  final uriBudget = HlsUriByteBudget(base);
   var at = Duration.zero;
+  var segmentCount = 0;
   Duration? pending;
-  for (final raw in lines.skip(first + 1)) {
-    final line = raw.trim();
-    if (line.isEmpty) continue;
+  while (lines.moveNext()) {
+    final line = lines.current;
     if (line.startsWith('#')) {
       if (line.startsWith('#EXTINF:')) {
         final value = line.substring(8).split(',').first.trim();
@@ -83,17 +85,20 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
       }
       continue;
     }
+    if (++segmentCount > maxSegments) {
+      throw SubtitleFormatException('字幕分片超过 $maxSegments 个');
+    }
     final Uri url;
     try {
+      uriBudget.check(line);
       url = base.resolve(line);
+    } on HlsLimitException catch (e) {
+      throw SubtitleFormatException(e.message);
     } on FormatException {
       pending = null;
       continue;
     }
     if (seen.add(url)) {
-      if (out.length >= maxSegments) {
-        throw SubtitleFormatException('字幕分片超过 $maxSegments 个');
-      }
       out.add(HlsSubtitleSegment(url, at));
     }
     at += pending ?? Duration.zero;

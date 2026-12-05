@@ -63,9 +63,87 @@ v1.m3u8
         isNull,
       );
     });
+
+    test('大量 URI 属性与未闭合引号在宽松时限内解析', () {
+      final attributes = ',URI="' * 166667;
+      final text =
+          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1$attributes\nv.m3u8\n';
+      final watch = Stopwatch()..start();
+      final selection = selectHlsDownload(text, _base);
+      watch.stop();
+      expect(selection?.variant.uri, _base.resolve('v.m3u8'));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+
+    test('变体与媒体轨共用条目额度，混流轨也计数', () {
+      const variant = '#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n';
+      const rendition = '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a"\n';
+      const text = '#EXTM3U\n$variant$rendition';
+      expect(selectHlsDownload(text, _base, maxEntries: 2), isNotNull);
+      expect(
+        () => selectHlsDownload(text, _base, maxEntries: 1),
+        throwsA(isA<HlsLimitException>()),
+      );
+      expect(
+        () => selectHlsDownload('$text${variant * 999}', _base),
+        throwsA(isA<HlsLimitException>()),
+      );
+    });
+
+    test('主播放列表条目数未超限时仍受展开字节上限约束', () {
+      final base = Uri.parse(
+        'https://video.example.com/${'p' * 32768}/main.m3u8',
+      );
+      final text =
+          '#EXTM3U\n${'#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n' * 600}';
+      expect(
+        () => selectHlsDownload(text, base),
+        throwsA(isA<HlsLimitException>()),
+      );
+    });
   });
 
   group('parseHlsMediaPlaylist', () {
+    test('部分分片、预加载提示与密钥不占下载条目额度', () {
+      const segments = '''
+#EXT-X-PART:DURATION=0.5,URI="p1.m4s"
+#EXT-X-PART:DURATION=0.5,URI="p2.m4s"
+#EXT-X-PRELOAD-HINT:TYPE=PART,URI="p3.m4s"
+#EXTINF:1,
+s1.m4s
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin"
+#EXTINF:1,
+s2.m4s
+''';
+      const text = '#EXTM3U\n$segments';
+      final playlist = parseHlsMediaPlaylist(
+        '$text#EXT-X-ENDLIST\n',
+        _base,
+        maxItems: 2,
+      );
+      expect(playlist.items.map((item) => item.uri.pathSegments.last), [
+        's1.m4s',
+        's2.m4s',
+      ]);
+      expect(playlist.items.last.aes?.keyUri, _base.resolve('key.bin'));
+      expect(
+        () => parseHlsMediaPlaylist(
+          '$text#EXTINF:1,\ns3.m4s\n#EXT-X-ENDLIST\n',
+          _base,
+          maxItems: 2,
+        ),
+        throwsA(isA<HlsItemLimitException>()),
+      );
+      expect(
+        () => parseHlsMediaPlaylist(
+          '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n$segments#EXT-X-ENDLIST\n',
+          _base,
+          maxItems: 2,
+        ),
+        throwsA(isA<HlsItemLimitException>()),
+      );
+    });
+
     for (final (name, prefix, uri) in [
       ('the first segment', '', 'a.mp4'),
       (
@@ -311,6 +389,15 @@ https://cdn.example.com/last.ts
         () => parseHlsMediaPlaylist('#EXTM3U\n#EXT-X-ENDLIST\n', _base),
         throwsFormatException,
       );
+    });
+
+    test('大量分片后遇到无效 EXTINF 仍能及时报错', () {
+      final segments = '#EXTINF:1,\nseg.ts\n' * 60000;
+      final text = '#EXTM3U\n$segments#EXTINF:x,\nlast.ts\n#EXT-X-ENDLIST\n';
+      final watch = Stopwatch()..start();
+      expect(() => parseHlsMediaPlaylist(text, _base), throwsFormatException);
+      watch.stop();
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
     });
   });
 

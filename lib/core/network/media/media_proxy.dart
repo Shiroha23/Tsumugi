@@ -875,32 +875,33 @@ final class MediaProxySession implements _ProxySession {
   /// 部分分片（`EXT-X-PART` / `EXT-X-PRELOAD-HINT`）不算。没有可用地址时为 null。
   static (Uri, HlsAes128?, (int, int)?)? _probeTarget(String text, Uri base) {
     (Uri?, HlsAes128?, (int, int)?)? init;
-    final segments = <(Uri?, HlsAes128?, (int, int)?)>[];
+    (Uri?, HlsAes128?, (int, int)?)? firstSegment;
+    final recentSegments = <(Uri?, HlsAes128?, (int, int)?)>[];
     (int, int)? range;
     rewriteHlsPlaylist(
       text,
       base: base,
+      maxUris: maxEntries,
       onByteRange: (o, n) => range = (o, n),
       map: (uri, k, [aes]) {
         if (k == HlsUriKind.init) init ??= (uri, aes, range);
-        if (k == HlsUriKind.media) segments.add((uri, aes, range));
+        if (k == HlsUriKind.media) {
+          final segment = (uri, aes, range);
+          firstSegment ??= segment;
+          if (recentSegments.length == 3) recentSegments.removeAt(0);
+          recentSegments.add(segment);
+        }
         range = null;
         return '';
       },
     );
-    final live = !_endList.hasMatch(text);
-    final target =
-        init ??
-        (segments.isEmpty
-            ? null
-            : segments[live ? max(0, segments.length - 3) : 0]);
+    final live = !hlsHasEndList(text);
+    final target = init ?? (live ? recentSegments.firstOrNull : firstSegment);
     return switch (target) {
       (final Uri uri, final aes, final range) => (uri, aes, range),
       _ => null,
     };
   }
-
-  static final _endList = RegExp(r'^\s*#EXT-X-ENDLIST\s*$', multiLine: true);
 
   /// 改写 [playlist] 的响应。其中有分片时，分片的扩展名按 FFmpeg 起播时探测的那个媒体地址的内容决定
   /// （[_probeTarget]、[_segmentExtension]；识别成功后沿用，最多探测 [maxSegmentProbes] 次）；
@@ -921,6 +922,7 @@ final class MediaProxySession implements _ProxySession {
       HlsUriKind.media || HlsUriKind.init || HlsUriKind.part => _Kind.media,
       HlsUriKind.key => _Kind.key,
     };
+    (int, int, String?)? beforeRewrite;
     try {
       var ext = playlist.segmentExtension;
       if (ext == null &&
@@ -936,12 +938,14 @@ final class MediaProxySession implements _ProxySession {
           playlist.segmentExtension = ext;
         }
       }
+      beforeRewrite = (_entries.length, _subtitleTracks.length, _subtitleGroup);
       // 每次改写最多扫描一遍主播放列表找字幕组（结果为 null 也算扫过：不能每条字幕轨都重扫，审查意见）。
       var groupScanned = false;
       return utf8.encode(
         rewriteHlsPlaylist(
           text,
           base: base,
+          maxUris: maxEntries,
           map: (uri, k, [aes]) => _register(uri, kindOf(k), aes, ext),
           onSubtitleRendition: playlist.kind == _Kind.subtitlePlaylist
               ? null
@@ -954,6 +958,15 @@ final class MediaProxySession implements _ProxySession {
                 },
         ),
       );
+    } on HlsLimitException {
+      // 改写阶段同步登记；拒绝时撤销这一遍新增的地址与字幕轨。
+      if (beforeRewrite case (final entries, final tracks, final group)) {
+        _entries.removeRange(entries, _entries.length);
+        _indexOf.removeWhere((_, index) => index >= entries);
+        _subtitleTracks.removeRange(tracks, _subtitleTracks.length);
+        _subtitleGroup = group;
+      }
+      return null;
     } on FormatException {
       return null;
     }
@@ -1249,8 +1262,10 @@ final class LocalMediaSession implements _ProxySession {
         .toString();
   }
 
-  /// 把播放列表中的名称换成代理地址；无法解析时该播放列表总是 502。
+  /// 把播放列表中的名称换成代理地址；无法解析或地址数超限时该播放列表总是 502。
   Uint8List? _rewrite(String text) {
+    final tracks = _subtitleTracks.length;
+    final group = _subtitleGroup;
     try {
       // 每次改写最多扫描一遍主播放列表找字幕组（结果为 null 也算扫过：不能每条字幕轨都重扫，审查意见）。
       var groupScanned = false;
@@ -1258,6 +1273,7 @@ final class LocalMediaSession implements _ProxySession {
         rewriteHlsPlaylist(
           text,
           base: _base,
+          maxUris: MediaProxySession.maxEntries,
           map: (uri, kind, [aes]) {
             // 本地文件已是明文：带加密参数的地址与密钥都不登记。
             if (uri == null || aes != null || kind == HlsUriKind.key) {
@@ -1289,6 +1305,10 @@ final class LocalMediaSession implements _ProxySession {
           },
         ),
       );
+    } on HlsLimitException {
+      _subtitleTracks.removeRange(tracks, _subtitleTracks.length);
+      _subtitleGroup = group;
+      return null;
     } on FormatException {
       return null;
     }

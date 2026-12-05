@@ -19,6 +19,159 @@ void main() {
     aesSeen.clear();
   });
 
+  group('hlsHasEndList', () {
+    test('只认去掉首尾空白后完整匹配的标签行', () {
+      expect(hlsHasEndList('#EXTM3U\n#EXT-X-ENDLIST\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\n\n \t#EXT-X-ENDLIST\t \n\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\r\n #EXT-X-ENDLIST \r\n'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\r #EXT-X-ENDLIST \rseg.ts'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\n#EXT-X-ENDLIST'), isTrue);
+      expect(hlsHasEndList('#EXTM3U\nseg.ts\n'), isFalse);
+      expect(
+        hlsHasEndList(
+          '#EXTM3U\n#EXT-X-ENDLISTX\n# EXT-X-ENDLIST\n'
+          '#EXT-X-ENDLIST extra\nseg.ts#EXT-X-ENDLIST\n',
+        ),
+        isFalse,
+      );
+    });
+
+    test('百万行空白上为线性时间', () {
+      for (final blank in ['\n', ' \n']) {
+        final text = '#EXTM3U\n${blank * 1000000}x';
+        final watch = Stopwatch()..start();
+        final endList = hlsHasEndList(text);
+        watch.stop();
+        expect(endList, isFalse);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+      }
+    });
+  });
+
+  test('rewriteHlsPlaylist 在线性时间内处理大量空行与超长无效字节区间', () {
+    final text =
+        '#EXTM3U\n${'\n' * 1000000}'
+        '#EXT-X-BYTERANGE:${'9' * 1000000}x\n#EXTINF:1,\nseg.ts\n';
+    final watch = Stopwatch()..start();
+    final out = rewriteHlsPlaylist(
+      text,
+      base: base,
+      map: (uri, kind, [aes]) => uri.toString(),
+      onByteRange: (_, _) => fail('无效字节区间应被忽略'),
+    );
+    watch.stop();
+    expect(out, endsWith('#EXTINF:1,\n${base.resolve('seg.ts')}\n'));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
+  test('地址上限计入 URI 属性和 null 地址，恰好达上限时改写结果不变', () {
+    const text =
+        '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n'
+        '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"\n'
+        '#EXT-X-BYTERANGE:10@0\n#EXTINF:1,\na.ts\n#EXTINF:1,\nb.ts\n';
+    final expected = rewriteHlsPlaylist(text, base: base, map: map);
+    seen.clear();
+    aesSeen.clear();
+    expect(
+      rewriteHlsPlaylist(text, base: base, map: map, maxUris: 4),
+      expected,
+    );
+    expect(seen, [
+      (base.resolve('init.mp4'), HlsUriKind.init),
+      (null, HlsUriKind.media),
+      (base.resolve('b.ts'), HlsUriKind.media),
+    ]);
+    seen.clear();
+    aesSeen.clear();
+    expect(
+      () => rewriteHlsPlaylist(text, base: base, map: map, maxUris: 3),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(seen, hasLength(2));
+  });
+
+  test('长基址下百万行短相对地址触发上限并及时拒绝', () {
+    final longBase = Uri.parse('http://video.example.com/${'p' * 4096}/a.m3u8');
+    final text = '#EXTM3U\n${'a\n' * 1000000}';
+    final watch = Stopwatch()..start();
+    expect(
+      () => rewriteHlsPlaylist(text, base: longBase, map: map, maxUris: 10),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    expect(seen, hasLength(10));
+  });
+
+  test('条数未超限时长基址仍触发展开字节上限，正常基址可改写', () {
+    const maxUris = 20000;
+    const segmentCount = 19000;
+    final longBase = Uri.parse('http://video.example.com/${'p' * 4096}/a.m3u8');
+    final normalBase = Uri.parse(
+      'http://video.example.com/${'p' * 260}/a.m3u8',
+    );
+    final playlist = StringBuffer('#EXTM3U\n');
+    for (var i = 0; i < segmentCount; i++) {
+      playlist.writeln('s$i.ts');
+    }
+    final text = playlist.toString();
+    final watch = Stopwatch()..start();
+    expect(
+      () =>
+          rewriteHlsPlaylist(text, base: longBase, map: map, maxUris: maxUris),
+      throwsA(isA<HlsLimitException>()),
+    );
+    watch.stop();
+    expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
+    expect(seen.length, inInclusiveRange(1, 5000));
+
+    seen.clear();
+    aesSeen.clear();
+    rewriteHlsPlaylist(text, base: normalBase, map: map, maxUris: maxUris);
+    expect(seen, hasLength(segmentCount));
+    expect(seen.last.$1, normalBase.resolve('s18999.ts'));
+  });
+
+  test('分片轮换 AES-128 密钥时，密钥也计入地址数上限', () {
+    const maxUris = 20000;
+    final playlist = StringBuffer('#EXTM3U\n');
+    for (var i = 0; i <= maxUris ~/ 2; i++) {
+      playlist.writeln('#EXT-X-KEY:METHOD=AES-128,URI="k$i.bin"');
+      playlist.writeln('s$i.ts');
+    }
+    expect(
+      () => rewriteHlsPlaylist(
+        playlist.toString(),
+        base: base,
+        map: map,
+        maxUris: maxUris,
+      ),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(seen, hasLength(maxUris ~/ 2));
+  });
+
+  test('未使用的 AES-128 密钥不计数，复用的密钥只计一次', () {
+    const text =
+        '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="unused.bin"\n'
+        '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"\na.ts\nb.ts\n';
+    rewriteHlsPlaylist(text, base: base, map: map, maxUris: 3);
+    expect(seen, hasLength(2));
+    expect(aesSeen.map((aes) => aes?.keyUri), [
+      base.resolve('key.bin'),
+      base.resolve('key.bin'),
+    ]);
+  });
+
+  test('首次使用 AES-128 密钥时计入展开字节上限', () {
+    final text =
+        '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="${'k' * 512}"\na.ts\n';
+    expect(
+      () => rewriteHlsPlaylist(text, base: base, map: map, maxUriBytes: 512),
+      throwsA(isA<HlsLimitException>()),
+    );
+    expect(seen, isEmpty);
+  });
+
   test('未加密：分片、初始化分片与字节区间都被改写并基于最终地址解析', () {
     const text = '''
 #EXTM3U

@@ -100,6 +100,32 @@ void main() {
   group('parseHlsSubtitlePlaylist', () {
     final base = Uri.parse('http://127.0.0.1:1/tok/0/index.m3u8');
 
+    test('重复的字幕分片地址行也计入上限', () {
+      const text = '#EXTM3U\nsub.vtt\nsub.vtt\n';
+      expect(
+        parseHlsSubtitlePlaylist(text, base, maxSegments: 2),
+        hasLength(1),
+      );
+      expect(
+        () => parseHlsSubtitlePlaylist(text, base, maxSegments: 1),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
+    test('字幕分片地址行未超限时仍检查展开字节数', () {
+      final longBase = Uri.parse(
+        'http://video.example.com/${'p' * 4096}/a.m3u8',
+      );
+      final playlist = StringBuffer('#EXTM3U\n');
+      for (var i = 0; i < 4500; i++) {
+        playlist.writeln('s$i.vtt');
+      }
+      expect(
+        () => parseHlsSubtitlePlaylist(playlist.toString(), longBase),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
     test('EXTINF 累加为开始时间；地址相同的只留第一个', () {
       final segments = parseHlsSubtitlePlaylist(
         '#EXTM3U\n#EXT-X-TARGETDURATION:6\n'

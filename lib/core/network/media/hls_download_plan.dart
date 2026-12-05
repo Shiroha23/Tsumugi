@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'hls_playlist.dart';
 
 /// 视频下载用的 HLS 解析（architecture §4.5.1「下载什么」）。
@@ -15,6 +17,11 @@ class HlsUnsupportedException implements Exception {
 
   @override
   String toString() => 'HlsUnsupportedException: $message';
+}
+
+/// 子播放列表的下载条目数超过剧集剩余额度。
+class HlsItemLimitException extends HlsLimitException {
+  HlsItemLimitException(int maxItems) : super('下载条目数超过剩余额度 $maxItems');
 }
 
 /// 主播放列表中的一个变体（`EXT-X-STREAM-INF`）。
@@ -77,11 +84,29 @@ final class HlsDownloadSelection {
 
 /// 解析主播放列表并按 §4.5.1 选择：`BANDWIDTH` 最高的变体（相同时取先出现的），
 /// 其音频组的默认轨道与字幕组的全部轨道。不是主播放列表时返回 null。
-HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
+/// 变体与媒体轨合计超过 [maxEntries]，或地址总字节数超限时抛出 [HlsLimitException]。
+HlsDownloadSelection? selectHlsDownload(
+  String text,
+  Uri base, {
+  int maxEntries = 1000,
+}) {
   final lines = _lines(text);
   final variants = <HlsVariant>[];
   final renditions = <HlsRendition>[];
+  final uriBudget = HlsUriByteBudget(base);
   Map<String, String>? pending;
+
+  void checkEntryLimit() {
+    if (variants.length + renditions.length >= maxEntries) {
+      throw HlsLimitException('变体与媒体轨合计超过 $maxEntries，无法下载');
+    }
+  }
+
+  Uri? resolveUri(String reference) {
+    uriBudget.check(reference);
+    return _resolve(base, reference);
+  }
+
   for (final line in lines) {
     if (line.startsWith('#EXT-X-STREAM-INF:')) {
       pending = parseHlsAttributes(line.substring('#EXT-X-STREAM-INF:'.length));
@@ -92,11 +117,12 @@ HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
       final type = a['TYPE'];
       final group = a['GROUP-ID'];
       if (type == null || group == null) continue;
+      checkEntryLimit();
       renditions.add(
         HlsRendition(
           type: type,
           groupId: group,
-          uri: a['URI'] == null ? null : _resolve(base, a['URI']!),
+          uri: a['URI'] == null ? null : resolveUri(a['URI']!),
           name: a['NAME'],
           language: a['LANGUAGE'],
           isDefault: a['DEFAULT'] == 'YES',
@@ -106,9 +132,10 @@ HlsDownloadSelection? selectHlsDownload(String text, Uri base) {
     }
     if (line.startsWith('#')) continue;
     if (pending != null) {
+      checkEntryLimit();
       variants.add(
         HlsVariant(
-          uri: _resolve(base, line),
+          uri: resolveUri(line),
           bandwidth: int.tryParse(pending['BANDWIDTH'] ?? '') ?? 0,
           resolution: pending['RESOLUTION'],
           codecs: pending['CODECS'],
@@ -186,18 +213,32 @@ final class HlsMediaPlaylist {
       items.where((i) => i.kind == HlsItemKind.segment).length;
 }
 
+// 为生产上限的 20000 个下载条目、各自的密钥及其他 URI 属性留出解析额度。
+// 每个子播放列表都用同一上限，避免剧集剩余额度较小时挤占其他地址的额度。
+const _maxMediaPlaylistUris = 41000;
+
 /// 解析点播子播放列表（[base] 为最终地址）。直播、代理不解密的加密方式、不受支持的地址
 /// 抛出 [HlsUnsupportedException]；格式错误（不是播放列表、`EXTINF` 无效）抛出 [FormatException]。
-HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base) {
+/// 初始化分片和完整分片超过 [maxItems] 时抛出 [HlsItemLimitException]；
+/// 地址解析超限时抛出 [HlsLimitException]。
+HlsMediaPlaylist parseHlsMediaPlaylist(String text, Uri base, {int? maxItems}) {
   // 使用 HLS 文本不允许的 NUL，避免原文中的属性值冒充改写生成的标记。
   if (text.contains('\x00')) throw const FormatException('播放列表含有 NUL');
   final entries = <(Uri?, HlsUriKind, HlsAes128?, (int, int)?)>[];
   (int, int)? range;
+  var itemCount = 0;
   final out = rewriteHlsPlaylist(
     text,
     base: base,
+    maxUris: maxItems == null ? null : _maxMediaPlaylistUris,
+    maxUriBytes: defaultMaxHlsUriBytes,
     onByteRange: (o, n) => range = (o, n),
     map: (uri, kind, [aes]) {
+      if (maxItems != null &&
+          (kind == HlsUriKind.init || kind == HlsUriKind.media) &&
+          ++itemCount > maxItems) {
+        throw HlsItemLimitException(maxItems);
+      }
       entries.add((uri, kind, aes, range));
       range = null;
       return '\x00${entries.length - 1}\x00';
@@ -320,10 +361,10 @@ String strippedHlsUrl(Uri uri) => Uri(
   path: uri.path,
 ).toString();
 
-List<String> _lines(String text) => [
-  for (final l in text.split(RegExp(r'\r\n|\r|\n')))
-    if (l.trim().isNotEmpty) l.trim(),
-];
+Iterable<String> _lines(String text) =>
+    LineSplitter.split(text)
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty);
 
 Uri? _resolve(Uri base, String value) {
   try {
