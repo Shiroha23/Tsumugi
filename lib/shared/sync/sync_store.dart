@@ -361,7 +361,7 @@ class SyncStore {
   /// 在一个事务中：读本地快照 → 与 [remote] 合并 → 把结果写回本地 → 重算待安装的源。
   ///
   /// [trustAbsence] 为 false（服务器不支持条件写入，远端可能被并发写入覆盖）时，远端没有的本地记录一律保留，
-  /// 删除只靠墓碑传播。
+  /// 删除只靠墓碑传播，墓碑不按时间清理。
   Future<AppliedMerge> mergeAndApply(
     SyncDocument? remote, {
     bool trustAbsence = true,
@@ -376,6 +376,7 @@ class SyncStore {
       lastSyncAt: remote == null || !trustAbsence ? null : state.lastSyncAt,
       now: now,
       deviceId: state.deviceId,
+      expireTombstones: trustAbsence,
       resolve: (c, winner, other) => c == SyncCollections.sources
           ? RowRecords.newerManifest(winner, other)
           : winner,

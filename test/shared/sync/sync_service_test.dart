@@ -7,6 +7,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/sync/sync_document.dart';
 import 'package:tsumugi/shared/sync/sync_exception.dart';
+import 'package:tsumugi/shared/sync/sync_merge.dart' show tombstoneRetention;
 import 'package:tsumugi/shared/sync/sync_service.dart';
 import 'package:tsumugi/shared/sync/sync_store.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -258,6 +259,57 @@ void main() {
     final put = server.requests.lastWhere((r) => r.method == 'PUT');
     expect(put.headers.containsKey('if-match'), isFalse);
   });
+
+  test(
+    'old tombstones delete offline records until strong ETags return',
+    () async {
+      server.dav.etags = false;
+      final deletedAt =
+          await b.store.sqlNow() - (tombstoneRetention.inMilliseconds + 1);
+      await b.library.add(_item('/book/1'));
+      await b.db
+          .update(b.db.libraryEntries)
+          .write(LibraryEntriesCompanion(modifiedAt: Value(deletedAt - 1)));
+      await b.service.sync();
+      final doc = remoteDoc();
+      final oldRecord = doc.collections[SyncCollections.library]!.values.single;
+      final tombstone = SyncRecord.tombstone(
+        key: oldRecord.key,
+        modifiedAt: deletedAt,
+        deviceId: (await a.store.ensureState()).deviceId,
+      );
+      server.dav.files[_remotePath] = (
+        bytes: SyncDocument(
+          collections: {
+            ...doc.collections,
+            SyncCollections.library: {tombstone.keyString: tombstone},
+          },
+        ).encode(),
+        etag: '"deleted"',
+      );
+
+      // 新条目使 B 写回合并后的完整文件，验证上传时也保留旧墓碑。
+      await b.library.add(_item('/book/2'));
+      expect((await b.service.sync()).uploaded, isTrue);
+      expect(await shelf(b), ['/book/2']);
+      final retained = remoteDoc()
+          .collections[SyncCollections.library]![tombstone.keyString]!;
+      expect(retained.deleted, isTrue);
+      expect(retained.modifiedAt, deletedAt);
+      expect(
+        (await b.db.select(b.db.syncTombstones).getSingle()).deletedAt,
+        deletedAt,
+      );
+      expect((await b.service.sync()).uploaded, isFalse);
+
+      server.dav.etags = true;
+      expect((await b.service.sync()).uploaded, isTrue);
+      expect(await b.db.select(b.db.syncTombstones).get(), isEmpty);
+      final remaining = remoteDoc().collections[SyncCollections.library]!;
+      expect(remaining, hasLength(1));
+      expect(remaining.containsKey(tombstone.keyString), isFalse);
+    },
+  );
 
   group('saved password', () {
     test('is kept for the same server and user', () async {
