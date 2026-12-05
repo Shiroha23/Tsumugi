@@ -378,6 +378,22 @@ final _srtTiming = RegExp('^$_srtTime\\s*-->\\s*$_srtTime');
 const _vttTime = r'(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})';
 final _vttTiming = RegExp('^$_vttTime[ \\t]+-->[ \\t]+$_vttTime(?:[ \\t]|\$)');
 
+final _vttBlock = RegExp(r'^(?:NOTE(?:[ \t]|$)|(?:STYLE|REGION)$)');
+
+/// 校验无头 HLS 分片的首个块。空正文是合法的空分片。
+bool hasWebVttBodyStart(String text) {
+  final body = text.trimLeft();
+  if (body.isEmpty) return true;
+  if (body.startsWith('<')) return false;
+  final lines = LineSplitter.split(body).iterator..moveNext();
+  final first = lines.current.trim();
+  return _vttBlock.hasMatch(first) ||
+      _vttTiming.hasMatch(first) ||
+      (!first.contains('-->') &&
+          lines.moveNext() &&
+          _vttTiming.hasMatch(lines.current.trim()));
+}
+
 Duration? _time(String? h, String? m, String? s, String? frac, int fracDigits) {
   final hours = h == null ? 0 : int.tryParse(h);
   final minutes = int.tryParse(m ?? '');

@@ -13,6 +13,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../network/content_range.dart';
 import '../network/media/hls_playlist.dart';
 import '../network/network_exception.dart';
 import '../network/source_http_client.dart' show NetCancellation;
@@ -32,6 +33,10 @@ const maxHlsSubtitleTotalBytes = 8 * 1024 * 1024;
 
 /// 每个请求（字幕播放列表或分片）的总时限。
 const hlsSubtitleRequestTimeout = Duration(seconds: 30);
+
+// 映射通常来自紧邻区间；限制回查次数，避免跨过大量无映射或失败的区间。
+const _maxLookbackRanges = 8;
+const _lookbackTimeout = Duration(seconds: 10);
 
 /// 字幕播放列表中的一个分片：[start] 为它在播放列表时间轴上的开始时间（前面分片 `EXTINF` 之和）。
 class HlsSubtitleSegment {
@@ -193,21 +198,26 @@ Future<SubtitleDocument> loadHlsSubtitles(
     ..findProxy = ((_) => 'DIRECT')
     ..autoUncompress = false
     ..connectionTimeout = requestTimeout;
-  var cancelled = false;
+  bool isCancelled() => cancellation?.isCancelled ?? false;
+  final pendingRequests = <void Function()>{};
   cancellation?.whenCancelled.then((_) {
-    cancelled = true;
+    for (final cancel in pendingRequests) {
+      cancel();
+    }
     client.close(force: true);
   });
   NetworkException cancelledError() =>
       NetworkException(NetworkErrorKind.cancelled, uri: _redact(playlist));
   try {
+    if (isCancelled()) throw cancelledError();
     final (playlistBytes, _) = await _get(
       client,
       playlist,
       maxHlsSubtitlePlaylistBytes,
       requestTimeout,
+      pendingRequests: pendingRequests,
     );
-    if (cancelled) throw cancelledError();
+    if (isCancelled()) throw cancelledError();
     if (!looksLikeHlsPlaylist(playlistBytes)) {
       throw const SubtitleFormatException('字幕播放列表无效');
     }
@@ -217,13 +227,18 @@ Future<SubtitleDocument> loadHlsSubtitles(
       maxSegments: maxSegments,
     );
     final order = hlsSubtitleFetchOrder(segments, position);
-    final groupedRanges = <String, List<int>>{};
-    final batches = <List<int>>[];
+    final forwardRanges = <String, List<int>>{};
+    final earlierRanges = <String, List<int>>{};
+    final forwardBatches = <List<int>>[];
+    final earlierBatches = <List<int>>[];
     for (final index in order) {
       final segment = segments[index];
+      final earlier = index < order.first;
+      final batches = earlier ? earlierBatches : forwardBatches;
       if (segment.range == null) {
         batches.add([index]);
       } else {
+        final groupedRanges = earlier ? earlierRanges : forwardRanges;
         groupedRanges
             .putIfAbsent(_resourceOf(segment.url), () {
               final batch = <int>[];
@@ -233,27 +248,27 @@ Future<SubtitleDocument> loadHlsSubtitles(
             .add(index);
       }
     }
-    for (final batch in groupedRanges.values) {
-      batch.sort();
-    }
-
     final cues = <SubtitleCue>{};
     final budget = _Budget(maxTotalBytes);
     final inits = <(Uri, (int, int)?), Future<(String, WebVttTimestampMap?)>>{};
+    final readyInits = <(Uri, (int, int)?), (String, WebVttTimestampMap?)>{};
     final fileMaps = <Uri, WebVttTimestampMap?>{};
     final previousMaps = <String, WebVttTimestampMap>{};
-    var next = 0;
+    final lookedBack = <String>{};
     var succeeded = 0;
     var stopped = false;
     Object? firstError;
     StackTrace? firstStack;
     var lastEmit = DateTime.now();
+    var lastEmittedCueCount = 0;
 
     Future<String> fetchText(
       Uri url,
       (int, int)? range, {
       bool prefix = false,
+      Duration? timeout,
     }) async {
+      if (isCancelled()) throw cancelledError();
       if (!_sameSession(url, playlist)) {
         throw const SubtitleFormatException('字幕分片地址无效');
       }
@@ -261,12 +276,13 @@ Future<SubtitleDocument> loadHlsSubtitles(
         client,
         url,
         prefix ? range!.$2 : maxSegmentBytes,
-        requestTimeout,
+        timeout ?? requestTimeout,
+        pendingRequests: pendingRequests,
         budget: budget,
         range: range,
         prefix: prefix,
       );
-      final text = await _decodeSegment(bytes, type);
+      final text = await _decodeSegment(bytes, type, prefix: prefix);
       final size = utf8.encode(text).length;
       budget.charge(max(0, size - bytes.length));
       if (size > maxSegmentBytes) {
@@ -276,13 +292,15 @@ Future<SubtitleDocument> loadHlsSubtitles(
     }
 
     Future<(String, WebVttTimestampMap?)> fetchInit(
-      (Uri, (int, int)?) init,
-    ) async {
-      final text = await fetchText(init.$1, init.$2);
+      (Uri, (int, int)?) init, {
+      Duration? timeout,
+    }) async {
+      if (readyInits[init] case final header?) return header;
+      final text = await fetchText(init.$1, init.$2, timeout: timeout);
       if (!hasHlsWebVttHeader(text)) {
         throw const SubtitleFormatException('字幕初始化分片不是 WebVTT');
       }
-      return (text.trimRight(), webVttTimestampMap(text));
+      return readyInits[init] = (text.trimRight(), webVttTimestampMap(text));
     }
 
     SubtitleDocument build() {
@@ -301,7 +319,62 @@ Future<SubtitleDocument> loadHlsSubtitles(
       ]);
     }
 
-    Future<void> loadSegment(HlsSubtitleSegment segment) async {
+    void emitProgress({bool force = false}) {
+      final now = DateTime.now();
+      if (onProgress != null &&
+          cues.length != lastEmittedCueCount &&
+          !isCancelled() &&
+          (force ||
+              lastEmittedCueCount == 0 ||
+              now.difference(lastEmit) >= progressInterval)) {
+        lastEmit = now;
+        lastEmittedCueCount = cues.length;
+        onProgress(build());
+      }
+    }
+
+    Future<WebVttTimestampMap?> lookBack(String resource) async {
+      final earlier = earlierRanges[resource];
+      if (earlier == null || !lookedBack.add(resource)) return null;
+      final clock = Stopwatch()..start();
+      Duration remaining() {
+        final left = _lookbackTimeout - clock.elapsed;
+        return left < requestTimeout ? left : requestTimeout;
+      }
+
+      for (final index in earlier.take(_maxLookbackRanges)) {
+        if (isCancelled() || stopped || remaining() <= Duration.zero) break;
+        final segment = segments[index];
+        try {
+          final init = segment.initialization;
+          final header = init == null
+              ? null
+              : await fetchInit(init, timeout: remaining());
+          final timeout = remaining();
+          if (isCancelled() || stopped || timeout <= Duration.zero) break;
+          final raw = await fetchText(
+            segment.url,
+            segment.range,
+            timeout: timeout,
+          );
+          final fragment = hlsWebVttFragment(raw, allowHeaderless: true);
+          final map = webVttTimestampMap(fragment) ?? header?.$2;
+          if (map != null && !isCancelled() && remaining() > Duration.zero) {
+            return map;
+          }
+        } on _BudgetExhausted {
+          rethrow;
+        } on Object {
+          // 回查只寻找映射；失败的区间交给之后的正常补取处理。
+        }
+      }
+      return null;
+    }
+
+    Future<void> loadSegment(
+      HlsSubtitleSegment segment, {
+      required bool forward,
+    }) async {
       if (budget.exhausted) {
         log?.call('HLS subtitles: total size limit reached');
         stopped = true;
@@ -312,7 +385,7 @@ Future<SubtitleDocument> loadHlsSubtitles(
         final header = init == null
             ? null
             : await inits.putIfAbsent(init, () => fetchInit(init));
-        if (cancelled || stopped) return;
+        if (isCancelled() || stopped) return;
         final range = segment.range;
         final url = segment.url;
         final resource = _resourceOf(url);
@@ -329,9 +402,9 @@ Future<SubtitleDocument> loadHlsSubtitles(
           }
           fileMaps[url] = webVttTimestampMap(prefix);
         }
-        if (cancelled || stopped) return;
+        if (isCancelled() || stopped) return;
         final raw = await fetchText(segment.url, range);
-        if (cancelled || stopped) return;
+        if (isCancelled() || stopped) return;
         final text = hlsWebVttFragment(
           raw,
           allowHeaderless: range != null || header != null,
@@ -340,9 +413,13 @@ Future<SubtitleDocument> loadHlsSubtitles(
         var fallback = header?.$2;
         if (range != null) {
           if (range.$1 == 0 && header == null) fileMaps[url] = ownMap;
-          fallback ??= previousMaps[resource] ?? fileMaps[url];
+          fallback ??= previousMaps[resource];
+          if (ownMap == null && fallback == null && forward) {
+            fallback = await lookBack(resource);
+          }
+          fallback ??= fileMaps[url];
         }
-        if (cancelled || stopped) return;
+        if (isCancelled() || stopped) return;
         final (complete, added) = completeHlsWebVtt(
           raw,
           text,
@@ -353,7 +430,7 @@ Future<SubtitleDocument> loadHlsSubtitles(
         );
         budget.charge(added);
         final parsed = await _parseSegment(complete);
-        if (cancelled || stopped) return;
+        if (isCancelled() || stopped) return;
         if ((range == null ? null : parsed.timestampMap) case final map?) {
           previousMaps[resource] = map;
         }
@@ -374,19 +451,14 @@ Future<SubtitleDocument> loadHlsSubtitles(
             ),
           );
         }
-        final now = DateTime.now();
-        if (onProgress != null &&
-            now.difference(lastEmit) >= progressInterval) {
-          lastEmit = now;
-          onProgress(build());
-        }
+        emitProgress();
       } on _BudgetExhausted {
         log?.call('HLS subtitles: total size limit reached');
         stopped = true;
         firstError ??= SubtitleFormatException(_trackTooLarge(maxTotalBytes));
         return;
       } on Object catch (e, st) {
-        if (cancelled) return;
+        if (isCancelled()) return;
         log?.call('HLS subtitle segment failed: $e');
         if (firstError == null) {
           firstError = e;
@@ -395,25 +467,40 @@ Future<SubtitleDocument> loadHlsSubtitles(
       }
     }
 
-    Future<void> worker() async {
-      while (!stopped && !cancelled && next < batches.length) {
-        for (final index in batches[next++]) {
-          if (stopped || cancelled) return;
-          await loadSegment(segments[index]);
+    Future<void> loadBatches(
+      List<List<int>> batches, {
+      required bool forward,
+    }) async {
+      var next = 0;
+      Future<void> worker() async {
+        while (!stopped && !isCancelled() && next < batches.length) {
+          final batch = batches[next++];
+          // 补取时按时间顺序处理同资源的区间，避免从较晚区间继承。
+          for (final index in forward ? batch : batch.reversed) {
+            if (stopped || isCancelled()) return;
+            await loadSegment(segments[index], forward: forward);
+          }
         }
       }
+
+      await Future.wait([
+        for (var i = 0; i < concurrency.clamp(1, 16); i++) worker(),
+      ]);
     }
 
-    await Future.wait([
-      for (var i = 0; i < concurrency.clamp(1, 16); i++) worker(),
-    ]);
-    if (cancelled) throw cancelledError();
+    await loadBatches(forwardBatches, forward: true);
+    if (earlierBatches.isNotEmpty) {
+      emitProgress(force: true);
+      previousMaps.clear();
+      await loadBatches(earlierBatches, forward: false);
+    }
+    if (isCancelled()) throw cancelledError();
     if (succeeded == 0 && firstError != null) {
       Error.throwWithStackTrace(firstError!, firstStack ?? StackTrace.current);
     }
     return build();
   } on Object {
-    if (cancelled) throw cancelledError();
+    if (isCancelled()) throw cancelledError();
     rethrow;
   } finally {
     client.close(force: true);
@@ -435,8 +522,15 @@ List<int> hlsSubtitleFetchOrder(
   ];
 }
 
-Future<String> _decodeSegment(Uint8List bytes, String? contentType) {
-  String decode() => decodeSubtitle(bytes, contentType: contentType);
+Future<String> _decodeSegment(
+  Uint8List bytes,
+  String? contentType, {
+  required bool prefix,
+}) {
+  // 文件头探测可能截断最后一个 UTF-8 字符，完整分片则必须能严格解码。
+  String decode() => prefix
+      ? decodeSubtitle(bytes, contentType: contentType)
+      : decodeHlsWebVtt(bytes);
   return bytes.length > isolateThreshold
       ? Isolate.run(decode)
       : Future.sync(decode);
@@ -455,6 +549,19 @@ final _webVttMetadata = RegExp(r'^X-TIMESTAMP-MAP=');
 
 bool hasHlsWebVttHeader(String text) => _webVttHeader.hasMatch(text);
 
+String decodeHlsWebVtt(List<int> bytes) {
+  final String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    throw const SubtitleFormatException('字幕分片不是有效的 UTF-8');
+  }
+  if (text.contains('\x00')) {
+    throw const SubtitleFormatException('字幕文件不是文本');
+  }
+  return text;
+}
+
 /// 给区间或使用 MAP 的片段补签名，以便读取该片自带的映射。
 String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
   if (hasHlsWebVttHeader(raw)) return raw;
@@ -462,7 +569,29 @@ String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
     throw const SubtitleFormatException('字幕分片不是 WebVTT');
   }
   final body = raw.trimLeft();
-  return _webVttMetadata.hasMatch(body) ? 'WEBVTT\n$body' : 'WEBVTT\n\n$body';
+  if (hasHlsWebVttHeader(body)) return body;
+  if (_webVttMetadata.hasMatch(body)) {
+    final lineEnd = _webVttFirstLine.firstMatch(body)?.start ?? body.length;
+    final mapLine = body.substring(0, lineEnd);
+    final cues = _afterTimestampMap(body);
+    final fragment = 'WEBVTT\n$mapLine\n\n$cues';
+    if (webVttTimestampMap(fragment) != null && hasWebVttBodyStart(cues)) {
+      return fragment;
+    }
+  } else if (hasWebVttBodyStart(body)) {
+    return 'WEBVTT\n\n$body';
+  }
+  throw const SubtitleFormatException('字幕分片不是 WebVTT');
+}
+
+String _afterTimestampMap(String body) {
+  final firstLine = _webVttFirstLine.firstMatch(body);
+  return firstLine == null ? '' : body.substring(firstLine.end).trimLeft();
+}
+
+/// 拼接后的字幕超出单片上限。
+final class HlsWebVttSizeException extends SubtitleFormatException {
+  const HlsWebVttSizeException(super.message);
 }
 
 /// 拼接 MAP 和分片。返回文本和原始响应之外计入预算的字节数。
@@ -476,15 +605,12 @@ String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
 }) {
   var text = fragment;
   var applied = ownMap;
-  if (initialization != null && !hasHlsWebVttHeader(raw)) {
+  if (initialization != null && !hasHlsWebVttHeader(raw.trimLeft())) {
     var body = raw.trimLeft();
-    if (_webVttMetadata.hasMatch(body)) {
-      final firstLine = _webVttFirstLine.firstMatch(body);
-      body = firstLine == null ? '' : body.substring(firstLine.end).trimLeft();
-    }
+    if (_webVttMetadata.hasMatch(body)) body = _afterTimestampMap(body);
     final (header, map) = initialization;
     if (header.length + 2 + body.length > maxBytes) {
-      throw SubtitleFormatException(_tooLarge(maxBytes));
+      throw HlsWebVttSizeException(_tooLarge(maxBytes));
     }
     text = '$header\n\n$body';
     applied = map;
@@ -503,10 +629,10 @@ String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
         'MPEGTS:${effective.mpegts}${text.substring(at)}';
   }
   if (text.length > maxBytes) {
-    throw SubtitleFormatException(_tooLarge(maxBytes));
+    throw HlsWebVttSizeException(_tooLarge(maxBytes));
   }
   final bytes = utf8.encode(text).length;
-  if (bytes > maxBytes) throw SubtitleFormatException(_tooLarge(maxBytes));
+  if (bytes > maxBytes) throw HlsWebVttSizeException(_tooLarge(maxBytes));
   return (text, text == raw ? 0 : max(0, bytes - utf8.encode(raw).length));
 }
 
@@ -565,6 +691,7 @@ Future<(Uint8List, String?)> _get(
   Uri url,
   int maxBytes,
   Duration timeout, {
+  required Set<void Function()> pendingRequests,
   _Budget? budget,
   (int, int)? range,
   bool prefix = false,
@@ -589,6 +716,9 @@ Future<(Uint8List, String?)> _get(
     uri: shown,
   );
 
+  void cancel() =>
+      finish(NetworkException(NetworkErrorKind.cancelled, uri: shown));
+  pendingRequests.add(cancel);
   final timer = Timer(
     timeout,
     () => finish(
@@ -629,23 +759,18 @@ Future<(Uint8List, String?)> _get(
       }
       int? expectedLength;
       if (range != null && !whole) {
-        final cr = RegExp(
-          r'^bytes (\d+)-(\d+)/(\d+|\*)$',
-        ).firstMatch(res.headers.value(HttpHeaders.contentRangeHeader) ?? '');
-        final start = int.tryParse(cr?[1] ?? '');
-        final end = int.tryParse(cr?[2] ?? '');
-        final total = int.tryParse(cr?[3] ?? '');
+        final cr = parseContentRange(
+          res.headers.value(HttpHeaders.contentRangeHeader),
+        );
         final (o, n) = range;
-        if (start != o ||
-            end == null ||
-            end < o ||
-            (total != null && end >= total) ||
-            (end != o + n - 1 &&
-                !(prefix && total == end + 1 && end < o + n))) {
+        if (cr == null ||
+            cr.$1 != o ||
+            (cr.$2 != o + n - 1 &&
+                !(prefix && cr.$3 == cr.$2 + 1 && cr.$2 < o + n))) {
           res.listen(null).cancel().ignore();
           return finish(const SubtitleFormatException('字幕字节区间响应无效'));
         }
-        expectedLength = end - o + 1;
+        expectedLength = cr.$2 - o + 1;
       }
       if (res.contentLength > maxBytes) {
         res.listen(null).cancel().ignore();
@@ -687,6 +812,7 @@ Future<(Uint8List, String?)> _get(
     return await result.future;
   } finally {
     timer.cancel();
+    pendingRequests.remove(cancel);
   }
 }
 

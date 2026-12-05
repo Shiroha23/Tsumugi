@@ -13,6 +13,10 @@ import 'package:tsumugi/core/network/media/media_proxy.dart';
 import 'package:tsumugi/core/network/network_exception.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/network/source_session.dart';
+import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart'
+    show loadHlsSubtitles;
+import 'package:tsumugi/core/subtitle/subtitle_parser.dart'
+    show SubtitleFormatException;
 
 import '../mock_support.dart';
 
@@ -1337,6 +1341,41 @@ void main() {
       expect((await player.get(good, headers: app)).$1, 200);
       expect((await player.get(badMap, headers: app)).$1, 415);
       expect((await player.get(bad, headers: app)).$1, 415);
+    });
+
+    test('有效 MAP + HTML 正文：代理放行，字幕层拒绝全部坏片', () async {
+      const app = {hlsSubtitleRequestHeader: '1'};
+      const html = '<html>error</html>';
+      up
+        ..bytes(
+          '/master.m3u8',
+          utf8.encode(
+            '#EXTM3U\n'
+            '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="x",URI="subs.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="s"\nv.m3u8\n',
+          ),
+        )
+        ..bytes(
+          '/subs.m3u8',
+          utf8.encode(
+            '#EXTM3U\n#EXT-X-MAP:URI="init.vtt"\n'
+            '#EXTINF:1,\nerror.vtt\n#EXTINF:1,\nerror2.vtt\n',
+          ),
+        )
+        ..bytes('/init.vtt', utf8.encode('WEBVTT\n\n'))
+        ..bytes('/error.vtt', utf8.encode(html))
+        ..bytes('/error2.vtt', utf8.encode(html));
+      final session = openCrafted('/master.m3u8');
+      await player.text(session.url);
+      final playlist = Uri.parse(session.subtitleTracks.single.url);
+      final [init, bad, _] = proxiedUris(await player.text(playlist));
+      expect((await player.get(init, headers: app)).$1, 200);
+      final (status, _, body) = await player.get(bad, headers: app);
+      expect((status, utf8.decode(body)), (200, html));
+      await expectLater(
+        loadHlsSubtitles(playlist, presentationStart: Duration.zero),
+        throwsA(isA<SubtitleFormatException>()),
+      );
     });
 
     test('gzip 由客户端解压后照常返回（不带长度）；其他编码 502', () async {

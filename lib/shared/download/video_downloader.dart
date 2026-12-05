@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../../core/network/content_range.dart';
 import '../../core/network/media/aes128.dart';
 import '../../core/network/media/hls_download_plan.dart';
 import '../../core/network/media/hls_playlist.dart'
@@ -185,7 +186,7 @@ class VideoDownloadTask {
           extra: {'range': 'bytes=$from-', 'if-range': f.validator!},
         );
         final cr = resumed.status == HttpStatus.partialContent
-            ? _contentRange(resumed.headers['content-range'])
+            ? parseContentRange(resumed.headers['content-range'])
             : null;
         // 上游忽略 If-Range 时也可能回 206：响应带的校验值与记录不同就不能接上。
         final etag = resumed.headers['etag'];
@@ -798,7 +799,7 @@ class VideoDownloadTask {
           !looksLikeWebVtt(bytes)) {
         throw const SubtitleFormatException('字幕分片不是 WebVTT');
       }
-      final raw = decodeSubtitle(bytes, charset: 'utf-8');
+      final raw = decodeHlsWebVtt(bytes);
       final decodedBytes = utf8.encode(raw).length;
       if (decodedBytes > maxHlsSubtitleSegmentBytes) throw _hlsSubtitleLimit;
       state.charge(max(0, decodedBytes - bytes.length));
@@ -864,6 +865,8 @@ class VideoDownloadTask {
         data,
       );
       return name;
+    } on HlsWebVttSizeException catch (e) {
+      throw SourceException(SourceErrorCode.limit, e.message);
     } on SubtitleFormatException catch (e) {
       throw SourceException(SourceErrorCode.parse, e.message);
     } on FileSystemException catch (e) {
@@ -908,7 +911,7 @@ class VideoDownloadTask {
         final o,
         final n,
       )) {
-        final cr = _contentRange(up.headers['content-range']);
+        final cr = parseContentRange(up.headers['content-range']);
         if (up.status != HttpStatus.partialContent ||
             cr == null ||
             cr.$1 != o ||
@@ -990,7 +993,7 @@ class VideoDownloadTask {
       },
     );
     if (range != null && aes == null) {
-      final cr = _contentRange(up.headers['content-range']);
+      final cr = parseContentRange(up.headers['content-range']);
       if (up.status != HttpStatus.partialContent ||
           cr == null ||
           cr.$1 != range.$1 ||
@@ -1347,24 +1350,6 @@ class VideoDownloadTask {
   static bool _identity(NetStreamResponse up) =>
       (up.headers['content-encoding'] ?? 'identity').trim().toLowerCase() ==
       'identity';
-
-  /// `bytes a-b/total` → (a, b, total)；总长度为 `*` 时 total 为 null。
-  static (int, int, int?)? _contentRange(String? v) {
-    final m = RegExp(r'^bytes (\d+)-(\d+)/(\d+|\*)$')
-        .firstMatch(v?.trim() ?? '');
-    if (m == null) return null;
-    final start = int.tryParse(m[1]!);
-    final end = int.tryParse(m[2]!);
-    final totalText = m[3]!;
-    final total = totalText == '*' ? null : int.tryParse(totalText);
-    if (start == null ||
-        end == null ||
-        end < start ||
-        (totalText != '*' && (total == null || total <= end))) {
-      return null;
-    }
-    return (start, end, total);
-  }
 
   /// 读出开头 [n] 字节；给出 [until] 时到时抛 [NetworkErrorKind.timeout]（并中止请求）。
   Future<(Uint8List, StreamIterator<List<int>>)> _peek(
