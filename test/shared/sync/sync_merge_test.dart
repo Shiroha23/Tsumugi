@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/sync/sync_document.dart';
 import 'package:tsumugi/shared/sync/sync_merge.dart';
+import 'package:tsumugi/shared/sync/sync_records.dart';
 
 const _lib = SyncCollections.library;
 const _me = 'aaaa';
@@ -221,6 +223,23 @@ void main() {
     expect(r.localChanges.single.winner, isNull);
   });
 
+  test('old tombstones are retained when expiration is disabled', () {
+    final old = _now - 91 * _day;
+    final localTombstone = _tomb('a', old);
+    final remoteTombstone = _tomb('b', old, device: _other);
+    final r = mergeSync(
+      local: _set([localTombstone, _rec('b', old - 1)]),
+      remote: _doc([remoteTombstone]),
+      lastSyncAt: null,
+      now: _now,
+      deviceId: _me,
+      expireTombstones: false,
+    );
+    expect(_out(r), {_k('a'): localTombstone, _k('b'): remoteTombstone});
+    expect(r.localChanges.single.winner, same(remoteTombstone));
+    expect(r.remoteChanged, isTrue);
+  });
+
   test('remote records far in the future count as now', () {
     // 篡改或时钟严重偏快：远端墓碑的时间远在将来。
     final r = _merge(
@@ -252,22 +271,205 @@ void main() {
     expect(_out(r)[_k('a')]!.data!['title'], 'v2');
   });
 
-  test('unknown record fields survive when the local row wins', () {
+  test('only unknown remote fields survive when the local row wins', () {
+    const futureData = {
+      'labels': ['收藏', null],
+    };
     final remote = SyncRecord(
       key: const ['src', 'a'],
       modifiedAt: 10,
       deviceId: _other,
-      data: const {'title': 'old'},
+      data: const {'title': 'old', 'category': '旧分类', 'futureData': futureData},
       extra: const {'futureField': 1},
     );
-    final r = _merge(
-      local: [_rec('a', 20, title: 'new')],
-      remote: [remote],
-    );
+    final local = _rec('a', 20, title: 'new');
+    final r = _merge(local: [local], remote: [remote]);
     final out = _out(r)[_k('a')]!;
-    expect(out.data!['title'], 'new');
+    expect(out.data, {'title': 'new', 'futureData': futureData});
     expect(out.toJson()['futureField'], 1);
+    expect(r.localChanges, isEmpty);
+    expect(r.remoteChanged, isTrue);
+
+    final again = _merge(
+      local: [local.withDevice(_other)],
+      remote: [out],
+      deviceId: _other,
+    );
+    expect(_out(again)[_k('a')], same(out));
+    expect(again.localChanges, isEmpty);
+    expect(again.remoteChanged, isFalse);
   });
+
+  test(
+    'unknown data stays with a remote winner and is dropped by a tombstone',
+    () {
+      final remote = _rec(
+        'a',
+        20,
+        device: _other,
+      ).copyWith(data: const {'title': 'remote', 'futureData': true});
+      final r = _merge(local: [_rec('a', 10)], remote: [remote]);
+      expect(_out(r)[_k('a')], same(remote));
+      expect(r.localChanges.single.winner, same(remote));
+      expect(r.remoteChanged, isFalse);
+
+      final deleted = _merge(local: [_tomb('a', 30)], remote: [remote]);
+      final winner = _out(deleted)[_k('a')]!;
+      expect(winner.deleted, isTrue);
+      expect(winner.data, isNull);
+      expect(winner.toJson().containsKey('data'), isFalse);
+    },
+  );
+
+  test('unknown source data survives manifest version resolution', () {
+    const collection = SyncCollections.sources;
+    const older = '{"version":"1.0.0"}';
+    const newer = '{"version":"2.0.0"}';
+    const local = SyncRecord(
+      key: ['com.example.comic'],
+      modifiedAt: 20,
+      deviceId: _me,
+      data: {'manifest': older, 'enabled': false, 'originKind': 'local'},
+    );
+    const futureData = ['未知字段'];
+    const remote = SyncRecord(
+      key: ['com.example.comic'],
+      modifiedAt: 10,
+      deviceId: _other,
+      data: {
+        'manifest': newer,
+        'enabled': true,
+        'originKind': 'local',
+        'futureData': futureData,
+      },
+    );
+    final r = mergeSync(
+      local: {
+        collection: {local.keyString: local},
+      },
+      remote: SyncDocument(
+        collections: {
+          for (final c in SyncCollections.keyLengths.keys) c: {},
+          collection: {remote.keyString: remote},
+        },
+      ),
+      lastSyncAt: null,
+      now: 100,
+      deviceId: _me,
+      resolve: (c, winner, other) {
+        expect(winner.data!['futureData'], futureData);
+        return RowRecords.newerManifest(winner, other);
+      },
+    );
+    final winner = r.merged[collection]!.values.single;
+    expect(winner.data!['manifest'], newer);
+    expect(winner.data!['enabled'], isFalse);
+    expect(winner.data!['futureData'], futureData);
+  });
+
+  test(
+    'known data keys cover every collection with optional fields filled',
+    () {
+      final now = DateTime.utc(2026, 12, 5);
+      const sourceId = 'com.example.comic';
+      const itemId = '/book/1';
+      const cover = 'https://example.com/cover.png';
+      const headers = {'Referer': 'https://example.com/'};
+      final records = {
+        SyncCollections.library: RowRecords.library(
+          LibraryEntryRow(
+            sourceId: sourceId,
+            itemId: itemId,
+            title: '示例',
+            cover: cover,
+            coverHeaders: headers,
+            mediaType: 'comic',
+            category: '收藏',
+            sortOrder: 0,
+            addedAt: now,
+            updatedAt: now,
+            modifiedAt: 1,
+          ),
+          _me,
+        ),
+        SyncCollections.itemProgress: RowRecords.itemProgress(
+          ItemProgressRow(
+            sourceId: sourceId,
+            itemId: itemId,
+            title: '示例',
+            cover: cover,
+            coverHeaders: headers,
+            mediaType: 'comic',
+            unitId: 'c1',
+            unitTitle: '第 1 话',
+            page: 1,
+            pageCount: 5,
+            position: 2,
+            updatedAt: now,
+            modifiedAt: 1,
+          ),
+          _me,
+        ),
+        SyncCollections.unitProgress: RowRecords.unitProgress(
+          UnitProgressRow(
+            sourceId: sourceId,
+            itemId: itemId,
+            unitId: 'c1',
+            page: 1,
+            pageCount: 5,
+            position: 2,
+            read: true,
+            updatedAt: now,
+            modifiedAt: 1,
+          ),
+          _me,
+        ),
+        SyncCollections.repositories: RowRecords.repository(
+          SourceRepositoryRow(
+            url: 'https://example.com/index.json',
+            name: '示例仓库',
+            addedAt: now,
+            lastCheckedAt: now,
+            lastErrorCode: 'network',
+            lastErrorMessage: '示例错误',
+            indexJson: '{}',
+            indexSha256: 'abc',
+            modifiedAt: 1,
+          ),
+          _me,
+        ),
+        SyncCollections.sources: RowRecords.source(
+          InstalledSourceRow(
+            id: sourceId,
+            name: '示例源',
+            type: 'comic',
+            version: '1.0.0',
+            apiVersion: 1,
+            enabled: true,
+            sortOrder: 0,
+            installedAt: now,
+            updatedAt: now,
+            originKind: SourceOriginKind.repository,
+            originUrl: 'https://example.com/source.json',
+            manifestSha256: 'abc',
+            manifestJson: '{"version":"1.0.0"}',
+            settingsJson: '{"quality":"high"}',
+            repositoryUrl: 'https://example.com/index.json',
+            modifiedAt: 1,
+          ),
+          _me,
+        ),
+      };
+      expect(records.keys, unorderedEquals(SyncCollections.keyLengths.keys));
+      for (final MapEntry(:key, :value) in records.entries) {
+        expect(
+          RowRecords.knownDataKeys[key],
+          containsAll(value.data!.keys),
+          reason: key,
+        );
+      }
+    },
+  );
 
   test('custom content comparison (sources ignore origin)', () {
     final r = mergeSync(

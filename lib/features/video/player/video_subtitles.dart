@@ -170,12 +170,12 @@ SubtitlePreference subtitlePreferenceFor(
   SubtitleChoiceEmbedded(:final label) => SubtitleLabel(label),
 };
 
-/// 当前应显示的字幕文字：外挂字幕按播放位置取，内嵌轨取播放器报告的文字（media_kit 的 `sub-text`）。
-class VideoSubtitleController extends ValueNotifier<String> {
+/// 当前应显示的字幕：外挂字幕按播放位置取，内嵌轨取播放器报告的文字（media_kit 的 `sub-text`）。
+class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
   VideoSubtitleController({
     required this.playback,
     required Stream<List<String>> embeddedText,
-  }) : super('') {
+  }) : super(const []) {
     playback.addListener(_update);
     _subscription = embeddedText.listen((t) {
       _embedded = t.isEmpty ? '' : t.first;
@@ -211,9 +211,11 @@ class VideoSubtitleController extends ValueNotifier<String> {
   }
 
   void _update() {
-    value = _showEmbedded
-        ? _embedded.trim()
-        : _document?.textAt(playback.value.position) ?? '';
+    final text = _showEmbedded ? _embedded.trim() : '';
+    final next = _showEmbedded
+        ? [if (text.isNotEmpty) SubtitleCue(Duration.zero, Duration.zero, text)]
+        : _document?.cuesAt(playback.value.position) ?? const <SubtitleCue>[];
+    if (!listEquals(value, next)) value = List.unmodifiable(next);
   }
 
   @override
@@ -224,11 +226,11 @@ class VideoSubtitleController extends ValueNotifier<String> {
   }
 }
 
-/// 画面底部居中的字幕（白字黑边），不拦截手势。字号随画面高度变化。
+/// 画面顶部、中部与底部的字幕（白字黑边），不拦截手势。字号随画面高度变化。
 class VideoSubtitleOverlay extends StatelessWidget {
-  const VideoSubtitleOverlay({super.key, required this.text});
+  const VideoSubtitleOverlay({super.key, required this.cues});
 
-  final ValueListenable<String> text;
+  final ValueListenable<List<SubtitleCue>> cues;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -237,9 +239,9 @@ class VideoSubtitleOverlay extends StatelessWidget {
         final height = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : MediaQuery.sizeOf(context).height;
-        final size = (height * 0.055).clamp(14.0, 36.0);
-        return ValueListenableBuilder<String>(
-          valueListenable: text,
+        final size = (height * 0.055).clamp(14.0, 36.0).toDouble();
+        return ValueListenableBuilder<List<SubtitleCue>>(
+          valueListenable: cues,
           builder: (context, value, _) {
             if (value.isEmpty) return const SizedBox.shrink();
             final style = TextStyle(
@@ -247,37 +249,102 @@ class VideoSubtitleOverlay extends StatelessWidget {
               height: 1.25,
               fontWeight: FontWeight.w500,
             );
-            return Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                // 留出控件底栏的高度。
-                padding: EdgeInsets.fromLTRB(24, 0, 24, height * 0.06 + 40),
-                child: Stack(
-                  children: [
-                    Text(
-                      value,
-                      textAlign: TextAlign.center,
-                      style: style.copyWith(
-                        foreground: Paint()
-                          ..style = PaintingStyle.stroke
-                          ..strokeWidth = size / 7
-                          ..strokeJoin = StrokeJoin.round
-                          ..color = Colors.black,
-                      ),
+            final groups = <SubtitlePosition, List<SubtitleCue>>{};
+            for (final cue in value) {
+              (groups[cue.position] ??= []).add(cue);
+            }
+            final barSpace = height * 0.06 + 40;
+            return Stack(
+              children: [
+                for (final position in SubtitlePosition.values)
+                  if (groups[position] case final group?)
+                    _buildGroup(
+                      position,
+                      group,
+                      style,
+                      size,
+                      barSpace,
+                      MediaQuery.paddingOf(context).top,
                     ),
-                    Text(
-                      value,
-                      key: const ValueKey('video-subtitle-text'),
-                      textAlign: TextAlign.center,
-                      style: style.copyWith(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             );
           },
         );
       },
     ),
   );
+
+  Widget _buildGroup(
+    SubtitlePosition position,
+    List<SubtitleCue> group,
+    TextStyle style,
+    double size,
+    double barSpace,
+    double topInset,
+  ) {
+    final (alignment, key) = switch (position) {
+      SubtitlePosition.bottom => (
+        Alignment.bottomCenter,
+        'video-subtitle-text',
+      ),
+      SubtitlePosition.middle => (
+        Alignment.center,
+        'video-subtitle-middle-text',
+      ),
+      SubtitlePosition.top => (Alignment.topCenter, 'video-subtitle-top-text'),
+    };
+    final spans = <TextSpan>[
+      for (final (i, cue) in group.indexed) ...[
+        if (i > 0) const TextSpan(text: '\n'),
+        for (final span in cue.spans)
+          TextSpan(
+            text: span.text,
+            style: TextStyle(
+              fontWeight: span.bold ? FontWeight.bold : null,
+              fontStyle: span.italic ? FontStyle.italic : null,
+              decoration: span.underline ? TextDecoration.underline : null,
+            ),
+          ),
+      ],
+    ];
+    return Align(
+      alignment: alignment,
+      child: Padding(
+        // 留出控件顶栏与底栏的高度。
+        padding: EdgeInsets.fromLTRB(
+          24,
+          position == SubtitlePosition.top ? barSpace + topInset : 0,
+          24,
+          position == SubtitlePosition.bottom ? barSpace : 0,
+        ),
+        child: Stack(
+          children: [
+            Text.rich(
+              TextSpan(children: spans),
+              textAlign: TextAlign.center,
+              style: style.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = size / 7
+                  ..strokeJoin = StrokeJoin.round
+                  ..color = Colors.black,
+                // 下划线在描边层画成黑色粗线，填充层再画白线，与文字的描边一致。
+                decorationColor: Colors.black,
+                decorationThickness: 3,
+              ),
+            ),
+            Text.rich(
+              TextSpan(children: spans),
+              key: ValueKey(key),
+              textAlign: TextAlign.center,
+              style: style.copyWith(
+                color: Colors.white,
+                decorationColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

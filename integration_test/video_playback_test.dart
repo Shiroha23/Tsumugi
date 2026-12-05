@@ -452,8 +452,15 @@ void main() {
 
     // 字幕（architecture §5.2「字幕」、§6.4.7）。
     String subtitleText(WidgetTester tester) {
-      final f = find.byKey(const ValueKey('video-subtitle-text'));
-      return f.evaluate().isEmpty ? '' : tester.widget<Text>(f).data ?? '';
+      return [
+        for (final key in const [
+          'video-subtitle-top-text',
+          'video-subtitle-middle-text',
+          'video-subtitle-text',
+        ])
+          for (final text in tester.widgetList<Text>(find.byKey(ValueKey(key))))
+            text.textSpan!.toPlainText(),
+      ].join('\n');
     }
 
     Future<void> chooseSubtitle(WidgetTester tester, String label) async {

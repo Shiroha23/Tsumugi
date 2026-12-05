@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show HttpClientAdapter;
@@ -33,6 +34,10 @@ bool sameCredentialScope(
 
 /// 412 后重新下载、合并、再写的最多次数（architecture §4.6）。
 const maxConflictRetries = 3;
+
+/// 只捕获压缩字节。SyncException 的字段是枚举和字符串，可原样传回。
+Future<SyncDocument> _decodeInIsolate(Uint8List bytes) =>
+    Isolate.run(() => SyncDocument.decode(bytes));
 
 /// 一次成功同步的摘要。
 final class SyncSummary {
@@ -195,13 +200,9 @@ class SyncService {
     final config = await _config();
     final client = _clientFactory(config);
     try {
+      final cached = await store.readRemoteSnapshot();
       for (var attempt = 0; ; attempt++) {
-        final state = await store.ensureState();
-        final cached = state.remoteSnapshot;
-        final etag = state.remoteEtag;
-        final got = await client.get(
-          ifNoneMatch: etag != null && cached != null ? etag : null,
-        );
+        final got = await client.get(ifNoneMatch: cached?.etag);
         final Uint8List? remoteBytes;
         final String? remoteEtag;
         switch (got) {
@@ -209,15 +210,33 @@ class SyncService {
             remoteBytes = bytes;
             remoteEtag = e;
           case WebDavNotModified():
-            remoteBytes = cached;
-            remoteEtag = etag;
+            final checkedAt = await store.sqlNow();
+            if (!await store.hasLocalChanges()) {
+              // 与读本地快照时一样减 1 ms，同毫秒内发生的改动下次仍能查到。
+              await store.recordUnchangedSuccess(
+                lastSyncAt: checkedAt - 1,
+                attemptAt: attemptAt,
+              );
+              final state = await store.ensureState();
+              return SyncSummary(
+                uploaded: false,
+                localChanges: 0,
+                pendingSources: decodePendingSources(state.pendingSourcesJson)
+                    .where((p) => !p.dismissed)
+                    .length,
+              );
+            }
+            // 客户端只接受条件 GET 返回的 304。
+            final snapshot = cached!;
+            remoteBytes = snapshot.bytes;
+            remoteEtag = snapshot.etag;
           case WebDavNotFound():
             remoteBytes = null;
             remoteEtag = null;
         }
         final remote = remoteBytes == null
             ? null
-            : SyncDocument.decode(remoteBytes);
+            : await _decodeInIsolate(remoteBytes);
         // 远端文件存在却没有 ETag：无法做条件写入。
         final unsupported = remote != null && remoteEtag == null;
 
@@ -247,7 +266,7 @@ class SyncService {
           unknownCollections: remote?.unknownCollections ?? const {},
           extra: remote?.extra ?? const {},
         );
-        final bytes = doc.encode();
+        final bytes = await Isolate.run(doc.encode);
         try {
           if (remote == null) await client.ensureDirectory();
           final newEtag = await client.put(

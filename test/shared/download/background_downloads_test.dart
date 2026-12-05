@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
@@ -420,6 +420,67 @@ void main() {
       await settle();
       expect(manager.suspended, isTrue);
       await c.dispose();
+    },
+  );
+
+  test('iOS: stale native expiry is ignored after a new begin', () async {
+    const channel = MethodChannel('io.github.tsumugi/test_background_download');
+    const codec = StandardMethodCodec();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final begins = <Object?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'beginBackgroundTask') {
+        begins.add(call.arguments);
+        return 30.0;
+      }
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      channel.setMethodCallHandler(null);
+    });
+    final bridge = MethodChannelBackgroundDownloadPlatform(channel);
+    var suspensions = 0;
+    bridge.onExpiring = () async {
+      suspensions++;
+    };
+    Future<void> expire(Object? generation) async {
+      final reply = Completer<ByteData?>();
+      await messenger.handlePlatformMessage(
+        channel.name,
+        codec.encodeMethodCall(MethodCall('expiring', generation)),
+        reply.complete,
+      );
+      codec.decodeEnvelope((await reply.future)!);
+    }
+
+    await bridge.beginBackgroundTask();
+    await bridge.endBackgroundTask();
+    await bridge.beginBackgroundTask();
+    await expire(begins.first);
+    expect(suspensions, 0);
+    await expire(begins.last);
+    expect(suspensions, 1);
+  });
+
+  test(
+    'iOS: a begin reply after native expiry does not arm another timer',
+    () async {
+      final c = controller(ios: true);
+      addTearDown(c.dispose);
+      final begin = platform.beginGate = Completer<Duration?>();
+      gate = Completer();
+      await enqueue(['/c/1']);
+      await settle();
+      c.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await settle();
+      expect(platform.calls, ['begin']);
+      await platform.expiring!();
+      begin.complete(Duration.zero);
+      await settle();
+      expect(platform.calls, ['begin']);
+      expect(await status('/c/1'), DownloadStatus.queued);
     },
   );
 

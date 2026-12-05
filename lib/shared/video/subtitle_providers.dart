@@ -19,7 +19,13 @@ import 'media_proxy_providers.dart';
 
 export '../../core/network/source_http_client.dart' show NetCancellation;
 export '../../core/subtitle/subtitle_parser.dart'
-    show SubtitleCue, SubtitleDocument, SubtitleFormat, SubtitleFormatException;
+    show
+        SubtitleCue,
+        SubtitleDocument,
+        SubtitleFormat,
+        SubtitleFormatException,
+        SubtitlePosition,
+        SubtitleSpan;
 
 /// 字幕加载失败的提示文字。
 String subtitleErrorMessage(Object e) => switch (e) {

@@ -425,6 +425,25 @@ d.ts
     expect(out, isNot(contains('\r')));
   });
 
+  test('onByteRange 不报告无效区间，仍映射分片与初始化分片', () {
+    final ranges = <(int, int)>[];
+    final kinds = <HlsUriKind>[];
+    rewriteHlsPlaylist(
+      '#EXTM3U\n#EXT-X-MAP:URI="i.mp4",BYTERANGE="0@0"\n'
+      '#EXT-X-BYTERANGE:2@9007199254740991\n#EXTINF:1,\na.mp4\n'
+      '#EXT-X-BYTERANGE:9999999999999999999999@0\n#EXTINF:1,\nb.mp4\n',
+      base: base,
+      onByteRange: (o, n) => ranges.add((o, n)),
+      map: (uri, kind, [aes]) {
+        expect(uri, isNotNull);
+        kinds.add(kind);
+        return 'local';
+      },
+    );
+    expect(ranges, isEmpty);
+    expect(kinds, [HlsUriKind.init, HlsUriKind.media, HlsUriKind.media]);
+  });
+
   test('onByteRange：分片与初始化分片的区间（省略起点时接着上一个区间）', () {
     final ranges = <(int, int, HlsUriKind)>[];
     (int, int)? pending;

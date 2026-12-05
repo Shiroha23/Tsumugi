@@ -365,6 +365,29 @@ void main() {
       expect(up.requests, isNot(contains('/x.vtt')), reason: '白名单外不发请求');
     });
 
+    test('HLS 分片时间换算保留位置与样式', () async {
+      up
+        ..text('/s.m3u8', '#EXTM3U\n#EXTINF:2,\nstyle.vtt\n')
+        ..text(
+          '/style.vtt',
+          _vtt('00:02.000 --> 00:04.000 line:10%\n<u>灯亮了</u>'),
+        );
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: _s(1),
+      );
+      expect(
+        doc.cues.single,
+        SubtitleCue(
+          _s(1),
+          _s(3),
+          '灯亮了',
+          position: SubtitlePosition.top,
+          spans: const [SubtitleSpan('灯亮了', underline: true)],
+        ),
+      );
+    });
+
     test('全部分片失败时抛第一个错误；字幕播放列表不是播放列表时失败', () async {
       up
         ..text('/s.m3u8', '#EXTM3U\n#EXTINF:2,\nhtml.vtt\n')

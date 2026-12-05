@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -230,6 +231,23 @@ class SyncStore {
     _state,
   )..where((t) => t.id.equals(1))).watchSingleOrNull().map(SyncStatus.fromRow);
 
+  /// 只读取与当前同步状态的 ETag 一致的远端快照。
+  Future<({String etag, Uint8List bytes})?> readRemoteSnapshot() async {
+    final snapshots = _db.syncRemoteSnapshots;
+    final query = _db.select(snapshots).join([
+      innerJoin(
+        _state,
+        _state.id.equalsExp(snapshots.id) &
+            snapshots.etag.equalsExp(_state.remoteEtag),
+        useColumns: false,
+      ),
+    ])..where(snapshots.id.equals(1));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    final snapshot = row.readTable(snapshots);
+    return (etag: snapshot.etag, bytes: snapshot.bytes);
+  }
+
   Future<void> _update(SyncStateCompanion values) async {
     await ensureState();
     await (_db.update(_state)..where((t) => t.id.equals(1))).write(values);
@@ -255,7 +273,6 @@ class SyncStore {
         enabled: enabled == null ? const Value.absent() : Value(enabled),
         lastSyncAt: changed ? const Value(null) : const Value.absent(),
         remoteEtag: changed ? const Value(null) : const Value.absent(),
-        remoteSnapshot: changed ? const Value(null) : const Value.absent(),
         conditionalUnsupported: changed
             ? const Value(false)
             : const Value.absent(),
@@ -264,7 +281,10 @@ class SyncStore {
         pendingSourcesJson: changed ? const Value(null) : const Value.absent(),
       ),
     );
-    if (changed) await _db.delete(_db.syncTombstones).go();
+    if (changed) {
+      await _db.delete(_db.syncRemoteSnapshots).go();
+      await _db.delete(_db.syncTombstones).go();
+    }
   });
 
   Future<void> setEnabled(bool enabled) =>
@@ -276,12 +296,39 @@ class SyncStore {
     required Uint8List? snapshot,
     required bool conditionalUnsupported,
     required int attemptAt,
+  }) => _db.transaction(() async {
+    await _update(
+      SyncStateCompanion(
+        lastSyncAt: Value(lastSyncAt),
+        remoteEtag: Value(etag),
+        conditionalUnsupported: Value(conditionalUnsupported),
+        lastAttemptAt: Value(attemptAt),
+        lastError: const Value(null),
+      ),
+    );
+    final snapshots = _db.syncRemoteSnapshots;
+    if (etag != null && snapshot != null) {
+      await _db
+          .into(snapshots)
+          .insertOnConflictUpdate(
+            SyncRemoteSnapshotsCompanion.insert(
+              id: const Value(1),
+              etag: etag,
+              bytes: snapshot,
+            ),
+          );
+    } else {
+      await _db.delete(snapshots).go();
+    }
+  });
+
+  /// 远端和本地均无改动时只更新成功状态。
+  Future<void> recordUnchangedSuccess({
+    required int lastSyncAt,
+    required int attemptAt,
   }) => _update(
     SyncStateCompanion(
       lastSyncAt: Value(lastSyncAt),
-      remoteEtag: Value(etag),
-      remoteSnapshot: Value(etag == null ? null : snapshot),
-      conditionalUnsupported: Value(conditionalUnsupported),
       lastAttemptAt: Value(attemptAt),
       lastError: const Value(null),
     ),
@@ -361,7 +408,7 @@ class SyncStore {
   /// 在一个事务中：读本地快照 → 与 [remote] 合并 → 把结果写回本地 → 重算待安装的源。
   ///
   /// [trustAbsence] 为 false（服务器不支持条件写入，远端可能被并发写入覆盖）时，远端没有的本地记录一律保留，
-  /// 删除只靠墓碑传播。
+  /// 删除只靠墓碑传播，墓碑不按时间清理。
   Future<AppliedMerge> mergeAndApply(
     SyncDocument? remote, {
     bool trustAbsence = true,
@@ -369,19 +416,14 @@ class SyncStore {
     final state = await ensureState();
     final now = await sqlNow();
     final local = await readLocal(state.deviceId);
-    final result = mergeSync(
+    final result = await _mergeInIsolate(
       local: local,
       remote: remote,
       // 远端没有文件（被删除或换了目录）时不按删除处理，避免清空本地。
       lastSyncAt: remote == null || !trustAbsence ? null : state.lastSyncAt,
       now: now,
       deviceId: state.deviceId,
-      resolve: (c, winner, other) => c == SyncCollections.sources
-          ? RowRecords.newerManifest(winner, other)
-          : winner,
-      sameContent: (c, a, b) => c == SyncCollections.sources
-          ? RowRecords.sameSource(a, b)
-          : sameData(c, a, b),
+      expireTombstones: trustAbsence,
     );
     final previous = {
       for (final p in decodePendingSources(state.pendingSourcesJson)) p.id: p,
@@ -627,3 +669,28 @@ class SyncStore {
         );
       });
 }
+
+/// 只捕获合并所需的数据，数据库事务留在调用方。
+Future<MergeResult> _mergeInIsolate({
+  required Map<String, Map<String, SyncRecord>> local,
+  required SyncDocument? remote,
+  required int? lastSyncAt,
+  required int now,
+  required String deviceId,
+  required bool expireTombstones,
+}) => Isolate.run(
+  () => mergeSync(
+    local: local,
+    remote: remote,
+    lastSyncAt: lastSyncAt,
+    now: now,
+    deviceId: deviceId,
+    expireTombstones: expireTombstones,
+    resolve: (c, winner, other) => c == SyncCollections.sources
+        ? RowRecords.newerManifest(winner, other)
+        : winner,
+    sameContent: (c, a, b) => c == SyncCollections.sources
+        ? RowRecords.sameSource(a, b)
+        : sameData(c, a, b),
+  ),
+);

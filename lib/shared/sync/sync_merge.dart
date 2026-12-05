@@ -1,4 +1,5 @@
 import 'sync_document.dart';
+import 'sync_records.dart';
 
 /// 墓碑保留时间（architecture §4.6）。
 const tombstoneRetention = Duration(days: 90);
@@ -21,9 +22,18 @@ typedef SameContent = bool Function(
   SyncRecord b,
 );
 
-/// 默认：`data` 的规范化 JSON 相同。
-bool sameData(String collection, SyncRecord a, SyncRecord b) =>
-    canonicalJson(a.data) == canonicalJson(b.data);
+/// 默认：`data` 中本客户端认识的字段的规范化 JSON 相同。
+bool sameData(String collection, SyncRecord a, SyncRecord b) {
+  final known = RowRecords.knownDataKeys[collection];
+  if (known == null) return canonicalJson(a.data) == canonicalJson(b.data);
+  Map<String, Object?>? pick(Map<String, Object?>? data) => data == null
+      ? null
+      : {
+          for (final key in known)
+            if (data.containsKey(key)) key: data[key],
+        };
+  return canonicalJson(pick(a.data)) == canonicalJson(pick(b.data));
+}
 
 /// 一个主键的合并结果。
 final class KeyMerge {
@@ -51,7 +61,7 @@ final class MergeResult {
     required this.remoteChanged,
   });
 
-  /// 合并后的全部记录（含未过期的墓碑），即要写回远端的内容。
+  /// 合并后的全部记录（含保留的墓碑），即要写回远端的内容。
   final Map<String, Map<String, SyncRecord>> merged;
 
   /// 本地需要改动的主键（本地状态与合并结果不同）。
@@ -68,12 +78,14 @@ final class MergeResult {
 /// - [lastSyncAt]：上次成功同步的时间，null 表示从未同步。远端没有、且 `modifiedAt` 不晚于它的本地记录按删除处理；
 ///   远端文件中缺少某个集合时，该集合按从未同步处理；
 /// - [now]：用于清理超过 [tombstoneRetention] 的墓碑。
+/// - [expireTombstones]：是否按时间清理墓碑。
 MergeResult mergeSync({
   required Map<String, Map<String, SyncRecord>> local,
   required SyncDocument? remote,
   required int? lastSyncAt,
   required int now,
   required String deviceId,
+  bool expireTombstones = true,
   SameContent sameContent = sameData,
   ResolveWinner? resolve,
 }) {
@@ -89,6 +101,7 @@ MergeResult mergeSync({
   }
 
   for (final collection in SyncCollections.keyLengths.keys) {
+    final known = RowRecords.knownDataKeys[collection]!;
     final localRecords = local[collection] ?? const {};
     final remoteRecords = remote?.collections[collection];
     if (remote != null && remoteRecords == null) remoteChanged = true;
@@ -111,13 +124,31 @@ MergeResult mergeSync({
         winner = r;
       } else {
         // 本地行没有记录顶层的未知字段（更高版本客户端写入）：沿用远端记录的，免得本机胜出时丢掉。
-        final mine = l.copyWith(deviceId: deviceId, extra: r.extra);
+        var mine = l.copyWith(deviceId: deviceId, extra: r.extra);
         winner = recordWins(mine, r) ? mine : r;
-        if (resolve != null && !l.deleted && !r.deleted) {
-          winner = resolve(collection, winner, identical(winner, r) ? mine : r);
+        if (!l.deleted && !r.deleted) {
+          if (identical(winner, mine)) {
+            // 认识的键全部以本地为准，包括本地省略的可选键。
+            mine = mine.copyWith(
+              data: {
+                ...?mine.data,
+                for (final entry in r.data!.entries)
+                  if (!known.contains(entry.key)) entry.key: entry.value,
+              },
+            );
+            winner = mine;
+          }
+          if (resolve != null) {
+            winner = resolve(
+              collection,
+              winner,
+              identical(winner, r) ? mine : r,
+            );
+          }
         }
       }
-      if (winner != null &&
+      if (expireTombstones &&
+          winner != null &&
           winner.deleted &&
           winner.modifiedAt < expireBefore) {
         winner = null;

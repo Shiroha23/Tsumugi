@@ -69,7 +69,26 @@ DateTime _time(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
 ///
 /// 写入都在同步的写回事务中进行（`sync_state.applying = 1`），`modified_at` 取远端记录的值。
 abstract final class RowRecords {
+  static const knownDataKeys = {
+    SyncCollections.library: libraryDataKeys,
+    SyncCollections.itemProgress: itemProgressDataKeys,
+    SyncCollections.unitProgress: unitProgressDataKeys,
+    SyncCollections.repositories: repositoryDataKeys,
+    SyncCollections.sources: sourceDataKeys,
+  };
+
+  // 新增同步字段时，同步更新对应的键集合，包括本地构建 data 时可能省略的可选字段。
   // ---- 书架 ----
+
+  static const libraryDataKeys = {
+    'title',
+    'cover',
+    'coverHeaders',
+    'mediaType',
+    'category',
+    'sortOrder',
+    'addedAt',
+  };
 
   /// 书架的 `updatedAt`（元数据刷新时间）不同步：详情页每次打开都会写它。
   static SyncRecord library(LibraryEntryRow r, String deviceId) => SyncRecord(
@@ -134,6 +153,19 @@ abstract final class RowRecords {
 
   // ---- 条目进度（历史） ----
 
+  static const itemProgressDataKeys = {
+    'title',
+    'cover',
+    'coverHeaders',
+    'mediaType',
+    'unitId',
+    'unitTitle',
+    'page',
+    'pageCount',
+    'position',
+    'updatedAt',
+  };
+
   static SyncRecord itemProgress(ItemProgressRow r, String deviceId) =>
       SyncRecord(
         key: [r.sourceId, r.itemId],
@@ -183,6 +215,14 @@ abstract final class RowRecords {
 
   // ---- unit 进度 ----
 
+  static const unitProgressDataKeys = {
+    'page',
+    'pageCount',
+    'position',
+    'read',
+    'updatedAt',
+  };
+
   static SyncRecord unitProgress(UnitProgressRow r, String deviceId) =>
       SyncRecord(
         key: [r.sourceId, r.itemId, r.unitId],
@@ -226,6 +266,8 @@ abstract final class RowRecords {
           .go();
 
   // ---- 仓库订阅 ----
+
+  static const repositoryDataKeys = {'addedAt'};
 
   /// 只同步订阅本身（地址与加入时间）；名称与索引由各设备自己检查更新时取得。
   static SyncRecord repository(SourceRepositoryRow r, String deviceId) =>
@@ -274,6 +316,15 @@ abstract final class RowRecords {
       )..where((t) => t.url.equals(key[0]))).go();
 
   // ---- 已安装源 ----
+
+  static const sourceDataKeys = {
+    'manifest',
+    'enabled',
+    'sortOrder',
+    'settings',
+    'originKind',
+    'originUrl',
+  };
 
   static SyncRecord source(InstalledSourceRow r, String deviceId) => SyncRecord(
     key: [r.id],

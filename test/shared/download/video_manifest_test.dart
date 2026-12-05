@@ -1,9 +1,34 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/shared/download/video_manifest.dart';
 
 final _key = 'a' * 64;
+
+class _GrowingManifest extends Fake implements File {
+  _GrowingManifest(this.content);
+
+  final String content;
+  int? readEnd;
+
+  @override
+  Future<bool> exists() async => true;
+
+  @override
+  Future<int> length() async => 1;
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) async => content;
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) async* {
+    readEnd = end;
+    final bytes = utf8.encode(content);
+    yield bytes.sublist(start ?? 0, min(end ?? bytes.length, bytes.length));
+  }
+}
 
 VideoManifest _hls() => VideoManifest.hls(
   sourceKey: _key,
@@ -51,6 +76,32 @@ Map<String, Object?> _json(VideoManifest m) =>
     jsonDecode(m.encode()) as Map<String, Object?>;
 
 void main() {
+  test(
+    'manifest read rejects content that grew after the size check',
+    () async {
+      final json = _hls().encode();
+      final padding = maxVideoManifestBytes - utf8.encode(json).length;
+      final atLimit = '$json${' ' * padding}';
+      expect(
+        (await VideoManifest.read(_GrowingManifest(atLimit)))?.label,
+        '720p',
+      );
+
+      final file = _GrowingManifest('$atLimit  ');
+      await expectLater(
+        VideoManifest.read(file),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'video.json: 文件过大',
+          ),
+        ),
+      );
+      expect(file.readEnd, maxVideoManifestBytes + 1);
+    },
+  );
+
   test('round trip', () {
     final m = VideoManifest.decode(_hls().encode());
     expect(m.isHls, isTrue);
@@ -70,6 +121,30 @@ void main() {
     );
     expect(f.isHls, isFalse);
     expect(f.file?.validator, '"x"');
+  });
+
+  test('manifest limits the combined number of items across tracks', () {
+    String manifest(int videoItems) => VideoManifest.hls(
+      sourceKey: _key,
+      label: '720p',
+      tracks: [
+        VideoTrack(
+          type: VideoTrackType.video,
+          dir: 'v',
+          mediaSequence: 0,
+          items: List.filled(
+            videoItems,
+            const VideoItem(init: false, duration: 2),
+          ),
+        ),
+        _hls().tracks.last,
+      ],
+    ).encode();
+    expect(
+      VideoManifest.decode(manifest(19999)).tracks.first.items,
+      hasLength(19999),
+    );
+    expect(() => VideoManifest.decode(manifest(20000)), throwsFormatException);
   });
 
   test('rejects file names that are not generated for that position', () {

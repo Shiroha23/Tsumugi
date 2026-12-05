@@ -7,7 +7,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// 后台下载（architecture §4.5.1，#74）：进入后台后用尽系统给的宽限时间（beginBackgroundTask），
   /// 到期前由 Dart 把进行中的任务记为 queued 并暂停。iOS 没有常驻通知。
-  private var downloadTask: UIBackgroundTaskIdentifier = .invalid
+  private var downloadTask = DownloadTaskSlot()
   private var downloadChannel: FlutterMethodChannel?
   private var audioChannel: FlutterMethodChannel?
   private var mediaSession: PlaybackMediaSession?
@@ -38,7 +38,11 @@ import UIKit
       }
       switch call.method {
       case "beginBackgroundTask":
-        result(self.beginDownloadTask())
+        guard let generation = call.arguments as? Int else {
+          result(0.0)
+          return
+        }
+        result(self.beginDownloadTask(generation: generation))
       case "endBackgroundTask":
         self.endDownloadTask()
         result(nil)
@@ -148,30 +152,58 @@ import UIKit
   }
 
   /// 开始后台任务，返回剩余的宽限时间（秒）。
-  private func beginDownloadTask() -> Double {
-    if downloadTask == .invalid {
-      downloadTask = UIApplication.shared.beginBackgroundTask(withName: "downloads") { [weak self] in
-        // 到期：先让 Dart 挂起队列（把进行中的任务记为 queued），它回复后再结束任务；
-        // Dart 来不及回复时 1 s 后无论如何结束（不结束会被系统终止）。回到前台时 Dart 还会修正残留的 running。
-        guard let self = self else { return }
-        self.downloadChannel?.invokeMethod("expiring", arguments: nil) { _ in
-          self.endDownloadTask()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-          self.endDownloadTask()
+  private func beginDownloadTask(generation: Int) -> Double {
+    if downloadTask.id == .invalid {
+      let id = UIApplication.shared.beginBackgroundTask(withName: "downloads") { [weak self] in
+        // 等 begin 返回并登记标识符后，再按本次的代号找到该任务。
+        DispatchQueue.main.async { [weak self] in
+          guard let self = self, let id = self.downloadTask.identifier(for: generation) else { return }
+          // 先让 Dart 把进行中的任务记为 queued，收到回复时在主线程尝试结束该任务。
+          self.downloadChannel?.invokeMethod("expiring", arguments: generation) { [weak self] _ in
+            DispatchQueue.main.async { [weak self] in
+              self?.endDownloadTask(id, generation: generation)
+            }
+          }
+          // 约 1 s 后在主线程尝试结束该任务，作为兜底。
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.endDownloadTask(id, generation: generation)
+          }
         }
       }
+      downloadTask = DownloadTaskSlot(id: id, generation: generation)
     }
-    if downloadTask == .invalid { return 0 }
+    if downloadTask.id == .invalid { return 0 }
     let remaining = UIApplication.shared.backgroundTimeRemaining
     // 刚进入后台时可能仍是“无限”（DBL_MAX）：按系统通常给的约 30 s 估计。
     return remaining > 600 ? 25 : remaining
   }
 
   private func endDownloadTask() {
-    guard downloadTask != .invalid else { return }
-    UIApplication.shared.endBackgroundTask(downloadTask)
-    downloadTask = .invalid
+    endDownloadTask(downloadTask.id, generation: downloadTask.generation)
+  }
+
+  private func endDownloadTask(_ id: UIBackgroundTaskIdentifier, generation: Int) {
+    guard let current = downloadTask.take(id, generation: generation) else { return }
+    UIApplication.shared.endBackgroundTask(current)
+  }
+}
+
+/// 只取出仍属于该次申请的标识符，取出后立即清空。
+struct DownloadTaskSlot {
+  var id: UIBackgroundTaskIdentifier = .invalid
+  var generation = 0
+
+  func identifier(for generation: Int) -> UIBackgroundTaskIdentifier? {
+    guard self.generation == generation, id != .invalid else { return nil }
+    return id
+  }
+
+  mutating func take(
+    _ expected: UIBackgroundTaskIdentifier, generation: Int
+  ) -> UIBackgroundTaskIdentifier? {
+    guard let current = identifier(for: generation), current == expected else { return nil }
+    id = .invalid
+    return current
   }
 }
 

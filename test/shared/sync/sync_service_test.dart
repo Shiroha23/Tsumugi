@@ -7,6 +7,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/sync/sync_document.dart';
 import 'package:tsumugi/shared/sync/sync_exception.dart';
+import 'package:tsumugi/shared/sync/sync_merge.dart' show tombstoneRetention;
 import 'package:tsumugi/shared/sync/sync_service.dart';
 import 'package:tsumugi/shared/sync/sync_store.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -23,11 +24,20 @@ LibraryItem _item(String id, {String? title}) => LibraryItem(
   mediaType: MediaType.comic,
 );
 
-String _settingsManifest({String version = '1.0.0', List<String>? hosts}) {
+String _settingsManifest({
+  String id = 'com.example.settings',
+  String version = '1.0.0',
+  List<String>? hosts,
+}) {
   final json = jsonDecode(
     File('test/fixtures/sources/settings_comic.json').readAsStringSync(),
   ) as Map<String, Object?>;
-  return jsonEncode({...json, 'version': version, 'allowedHosts': ?hosts});
+  return jsonEncode({
+    ...json,
+    'id': id,
+    'version': version,
+    'allowedHosts': ?hosts,
+  });
 }
 
 Matcher _syncError(SyncError error) =>
@@ -75,6 +85,131 @@ void main() {
     expect(
       utf8.decode(gunzipLimited(server.dav.files[_remotePath]!.bytes)),
       isNot(contains(MockWebDav.password)),
+    );
+  });
+
+  test(
+    '304 without local changes skips a corrupt snapshot and merge',
+    () async {
+      await a.registry.importText(_settingsManifest());
+      await a.registry.importText(
+        _settingsManifest(id: 'com.example.dismissed'),
+      );
+      await a.service.sync();
+      await b.service.sync();
+      final pending = decodePending(await b.store.ensureState());
+      await b.service.dismissPending(
+        pending.singleWhere((p) => p.id == 'com.example.dismissed'),
+      );
+
+      final lastSyncAt = await b.store.sqlNow() - 1000;
+      final corrupt = Uint8List.fromList([0, 1, 2]);
+      final etag = server.dav.files[_remotePath]!.etag;
+      await b.store.recordSuccess(
+        lastSyncAt: lastSyncAt,
+        etag: etag,
+        snapshot: corrupt,
+        conditionalUnsupported: true,
+        attemptAt: lastSyncAt,
+      );
+      await b.store.recordFailure('上次尝试失败', attemptAt: lastSyncAt);
+      await b.db
+          .into(b.db.syncTombstones)
+          .insert(
+            SyncTombstonesCompanion.insert(
+              collection: SyncCollections.library,
+              key1: 'com.example.comic',
+              key2: const Value('/book/old'),
+              deletedAt: lastSyncAt - tombstoneRetention.inMilliseconds - 1,
+            ),
+          );
+      expect(await b.store.hasLocalChanges(), isFalse);
+      final before = await b.store.ensureState();
+
+      server.requests.clear();
+      final summary = await b.service.sync();
+      final after = await b.store.ensureState();
+      expect(server.requests.single.method, 'GET');
+      expect(server.requests.single.headers['if-none-match'], etag);
+      expect(summary.uploaded, isFalse);
+      expect(summary.localChanges, 0);
+      expect(summary.pendingSources, 1);
+      expect(after.lastSyncAt, greaterThan(lastSyncAt));
+      expect(after.lastError, isNull);
+      expect(after.pendingSourcesJson, before.pendingSourcesJson);
+      expect(after.conditionalUnsupported, before.conditionalUnsupported);
+      expect(after.remoteEtag, etag);
+      expect((await b.store.readRemoteSnapshot())!.bytes, corrupt);
+      expect(await b.db.select(b.db.syncTombstones).get(), hasLength(1));
+    },
+  );
+
+  test('304 with local changes merges the cached file and uploads', () async {
+    await a.library.add(_item('/book/1'));
+    await a.service.sync();
+    final etag = server.dav.files[_remotePath]!.etag;
+    await a.library.add(_item('/book/2'));
+    expect(await a.store.hasLocalChanges(), isTrue);
+
+    server.requests.clear();
+    final summary = await a.service.sync();
+    expect(summary.uploaded, isTrue);
+    expect(server.requests.map((r) => r.method), ['GET', 'PUT']);
+    expect(server.requests.first.headers['if-none-match'], etag);
+    expect(server.requests.last.headers['if-match'], etag);
+    final records = remoteDoc().collections[SyncCollections.library]!;
+    expect(records.values.map((r) => r.key[1]), ['/book/1', '/book/2']);
+  });
+
+  test(
+    'successful sync caches the snapshot and an address change clears it',
+    () async {
+      await a.service.sync();
+      final remote = server.dav.files[_remotePath]!;
+      final cached = await a.db.select(a.db.syncRemoteSnapshots).getSingle();
+      expect(cached.id, 1);
+      expect(cached.etag, remote.etag);
+      expect(cached.bytes, remote.bytes);
+
+      await a.store.saveConfig(
+        serverUrl: 'https://other.example.com/dav/',
+        username: MockWebDav.username,
+        remoteDir: 'Tsumugi/',
+      );
+      expect(await a.db.select(a.db.syncRemoteSnapshots).get(), isEmpty);
+      expect((await a.store.ensureState()).remoteEtag, isNull);
+    },
+  );
+
+  test('GET 200 without an ETag clears an existing snapshot', () async {
+    await a.service.sync();
+    expect(await a.store.readRemoteSnapshot(), isNotNull);
+
+    server.dav.etags = false;
+    server.requests.clear();
+    final summary = await a.service.sync();
+    expect(server.requests.single.method, 'GET');
+    expect(summary.uploaded, isFalse);
+    expect(await a.db.select(a.db.syncRemoteSnapshots).get(), isEmpty);
+    final state = await a.store.ensureState();
+    expect(state.conditionalUnsupported, isTrue);
+    expect(state.remoteEtag, isNull);
+  });
+
+  test('a snapshot with a mismatched ETag is ignored', () async {
+    await a.service.sync();
+    await a.db
+        .update(a.db.syncRemoteSnapshots)
+        .write(const SyncRemoteSnapshotsCompanion(etag: Value('"stale"')));
+    expect(await a.store.readRemoteSnapshot(), isNull);
+
+    server.requests.clear();
+    final summary = await a.service.sync();
+    expect(summary.uploaded, isFalse);
+    expect(server.requests.single.headers['if-none-match'], isNull);
+    expect(
+      (await a.store.readRemoteSnapshot())!.etag,
+      server.dav.files[_remotePath]!.etag,
     );
   });
 
@@ -258,6 +393,57 @@ void main() {
     final put = server.requests.lastWhere((r) => r.method == 'PUT');
     expect(put.headers.containsKey('if-match'), isFalse);
   });
+
+  test(
+    'old tombstones delete offline records until strong ETags return',
+    () async {
+      server.dav.etags = false;
+      final deletedAt =
+          await b.store.sqlNow() - (tombstoneRetention.inMilliseconds + 1);
+      await b.library.add(_item('/book/1'));
+      await b.db
+          .update(b.db.libraryEntries)
+          .write(LibraryEntriesCompanion(modifiedAt: Value(deletedAt - 1)));
+      await b.service.sync();
+      final doc = remoteDoc();
+      final oldRecord = doc.collections[SyncCollections.library]!.values.single;
+      final tombstone = SyncRecord.tombstone(
+        key: oldRecord.key,
+        modifiedAt: deletedAt,
+        deviceId: (await a.store.ensureState()).deviceId,
+      );
+      server.dav.files[_remotePath] = (
+        bytes: SyncDocument(
+          collections: {
+            ...doc.collections,
+            SyncCollections.library: {tombstone.keyString: tombstone},
+          },
+        ).encode(),
+        etag: '"deleted"',
+      );
+
+      // 新条目使 B 写回合并后的完整文件，验证上传时也保留旧墓碑。
+      await b.library.add(_item('/book/2'));
+      expect((await b.service.sync()).uploaded, isTrue);
+      expect(await shelf(b), ['/book/2']);
+      final retained = remoteDoc()
+          .collections[SyncCollections.library]![tombstone.keyString]!;
+      expect(retained.deleted, isTrue);
+      expect(retained.modifiedAt, deletedAt);
+      expect(
+        (await b.db.select(b.db.syncTombstones).getSingle()).deletedAt,
+        deletedAt,
+      );
+      expect((await b.service.sync()).uploaded, isFalse);
+
+      server.dav.etags = true;
+      expect((await b.service.sync()).uploaded, isTrue);
+      expect(await b.db.select(b.db.syncTombstones).get(), isEmpty);
+      final remaining = remoteDoc().collections[SyncCollections.library]!;
+      expect(remaining, hasLength(1));
+      expect(remaining.containsKey(tombstone.keyString), isFalse);
+    },
+  );
 
   group('saved password', () {
     test('is kept for the same server and user', () async {

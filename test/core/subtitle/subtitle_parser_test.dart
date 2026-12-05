@@ -163,7 +163,16 @@ void main() {
       expect(doc.format, SubtitleFormat.srt);
       expect(doc.cues, [
         SubtitleCue(_s(0), _s(2), '第一段：彩条开始'),
-        SubtitleCue(_s(2), _s(4), '第二段：画面中间'),
+        SubtitleCue(
+          _s(2),
+          _s(4),
+          '第二段：画面中间',
+          position: SubtitlePosition.top,
+          spans: const [
+            SubtitleSpan('第二段', italic: true),
+            SubtitleSpan('：画面中间'),
+          ],
+        ),
         SubtitleCue(_s(4), _s(6), '第三段：结尾\n（两行字幕）'),
       ]);
     });
@@ -297,6 +306,168 @@ Dialogue: 0:00:00.00,0:00:01.00,visible{\\p99999999999999999999999}m 0 0 l 1 1
     });
   });
 
+  group('有限样式与位置', () {
+    test('SRT：字形标签嵌套、大小写、多余结束标签与未闭合样式', () {
+      final cue = parseSubtitle(
+        '00:00:00,000 --> 00:00:01,000\n'
+        '</i> <B>甲<b><i>乙</b>丙</I></B><font color="red">丁</font>'
+        '<U>戊\n己  \n',
+      ).cues.single;
+      expect(cue.text, '甲乙丙丁戊\n己');
+      expect(cue.position, SubtitlePosition.bottom);
+      expect(cue.spans, const [
+        SubtitleSpan('甲', bold: true),
+        // `<B>` 与 `<b>` 嵌套两层：`</b>` 之后仍是粗体，`</I>` 之前仍是斜体。
+        SubtitleSpan('乙丙', bold: true, italic: true),
+        SubtitleSpan('丁'),
+        SubtitleSpan('戊\n己', underline: true),
+      ]);
+    });
+
+    test('WebVTT 分片：class、忽略其它标签与跨标签的实体', () {
+      final segment = parseWebVttSegment(
+        'WEBVTT\n\n00:00.000 --> 00:01.000 line:12% align:right\n'
+        '<v 灯光师><B.loud.wide>甲<00:00.500><i.soft>乙</i></B>'
+        '<c.quiet><u>丙</u></c></v><ruby>丁</ruby>&am<b>p;</b>',
+      );
+      final cue = segment.cues.single;
+      expect(cue.position, SubtitlePosition.top);
+      expect(cue.text, '甲乙丙丁&');
+      expect(cue.spans, const [
+        SubtitleSpan('甲', bold: true),
+        SubtitleSpan('乙', bold: true, italic: true),
+        SubtitleSpan('丙', underline: true),
+        SubtitleSpan('丁&'),
+      ]);
+    });
+
+    test('WebVTT：line 整数、百分比边界、无效与缺省设置', () {
+      for (final (setting, expected) in [
+        ('line:0', SubtitlePosition.top),
+        ('line:3', SubtitlePosition.top),
+        ('line:-1', SubtitlePosition.bottom),
+        ('line:0%', SubtitlePosition.top),
+        ('line:33.9%,start', SubtitlePosition.top),
+        ('line:34%', SubtitlePosition.middle),
+        ('line:50%', SubtitlePosition.middle),
+        ('line:66%', SubtitlePosition.middle),
+        ('line:66.1%', SubtitlePosition.bottom),
+        ('line:100%', SubtitlePosition.bottom),
+        ('line:-1%', SubtitlePosition.bottom),
+        ('line:1.5', SubtitlePosition.bottom),
+        ('line:NaN%', SubtitlePosition.bottom),
+        ('line:0,invalid', SubtitlePosition.bottom),
+        (
+          'position:10% align:start size:80% vertical:rl region:r',
+          SubtitlePosition.bottom,
+        ),
+        ('', SubtitlePosition.bottom),
+      ]) {
+        final cue = parseSubtitle(
+          'WEBVTT\n\n00:00.000 --> 00:01.000 $setting\n灯光\n',
+        ).cues.single;
+        expect(cue.position, expected, reason: setting);
+      }
+    });
+
+    test(r'ASS：V4+ 默认值、字形覆盖、\r 与首个位置标签', () {
+      final doc = parseSubtitle(r'''
+[Script Info]
+[V4+ Styles]
+Format: Alignment, Italic, Name, Underline, Bold
+Style: 5,-1,Stage,0,-1
+[Events]
+Format: Start, End, Style, Text
+Dialogue: 0:00:00.00,0:00:01.00,Stage,甲{\an8\an2\b0\i0\u1}乙{\a10\b700}丙{\r}丁{\t(0,100,\b0\i0)}戊
+Dialogue: 0:00:01.00,0:00:02.00,Stage,己
+Dialogue: 0:00:02.00,0:00:03.00,Missing,庚
+''');
+      final first = doc.cues.first;
+      expect(first.text, '甲乙丙丁戊');
+      expect(first.position, SubtitlePosition.top);
+      expect(first.spans, const [
+        SubtitleSpan('甲', bold: true, italic: true),
+        SubtitleSpan('乙', underline: true),
+        SubtitleSpan('丙', bold: true, underline: true),
+        SubtitleSpan('丁戊', bold: true, italic: true),
+      ]);
+      expect(doc.cues[1].position, SubtitlePosition.middle);
+      expect(doc.cues[1].spans, const [
+        SubtitleSpan('己', bold: true, italic: true),
+      ]);
+      expect(doc.cues[2], SubtitleCue(_s(2), _s(3), '庚'));
+    });
+
+    test(r'ASS：V4 样式 Alignment、旧式 \a 与新式 \an', () {
+      final doc = parseSubtitle(r'''
+[Script Info]
+[V4 Styles]
+Format: Bold, Name, Underline, Alignment, Italic
+Style: 0,Stage,-1,6,-1
+[Events]
+Format: Start, End, Style, Text
+Dialogue: 0:00:00.00,0:00:01.00,Stage,甲
+Dialogue: 0:00:01.00,0:00:02.00,Stage,{\a10}乙{\an7\u0}丙{\r}丁
+Dialogue: 0:00:02.00,0:00:03.00,Stage,{\an3\a6}戊
+''');
+      expect(doc.cues.map((cue) => cue.position), [
+        SubtitlePosition.top,
+        SubtitlePosition.middle,
+        SubtitlePosition.bottom,
+      ]);
+      expect(doc.cues.first.spans, const [
+        SubtitleSpan('甲', italic: true, underline: true),
+      ]);
+      expect(doc.cues[1].spans, const [
+        SubtitleSpan('乙', italic: true, underline: true),
+        SubtitleSpan('丙', italic: true),
+        SubtitleSpan('丁', italic: true, underline: true),
+      ]);
+    });
+
+    test('片段达到上限后沿用最后一段样式，文字仍按长度上限截断', () {
+      final input = '<b>甲</b>乙' * maxSubtitleCueLength;
+      final cue = parseSubtitle('00:00:00,000 --> 00:00:01,000\n$input\n')
+          .cues
+          .single;
+      expect(cue.text, '甲乙' * (maxSubtitleCueLength ~/ 2));
+      expect(cue.spans, hasLength(maxSubtitleCueSpans));
+      expect(cue.spans.first, const SubtitleSpan('甲', bold: true));
+      expect(
+        cue.spans.last,
+        SubtitleSpan(cue.text.substring(maxSubtitleCueSpans - 1)),
+      );
+      expect(cue.spans.map((span) => span.text).join(), cue.text);
+    });
+
+    test('Cue 的值相等包含位置和片段样式', () {
+      final cue = SubtitleCue(_s(0), _s(1), '甲');
+      final explicit = SubtitleCue(
+        _s(0),
+        _s(1),
+        '甲',
+        spans: const [SubtitleSpan('甲')],
+      );
+      expect(cue, explicit);
+      expect(cue.hashCode, explicit.hashCode);
+      expect(
+        cue,
+        isNot(SubtitleCue(_s(0), _s(1), '甲', position: SubtitlePosition.top)),
+      );
+      expect(
+        cue,
+        isNot(
+          SubtitleCue(
+            _s(0),
+            _s(1),
+            '甲',
+            spans: const [SubtitleSpan('甲', bold: true)],
+          ),
+        ),
+      );
+    });
+  });
+
   test('未闭合的标签按普通文字保留；闭合的照常去掉', () {
     final doc = parseSubtitle(
       '1\n00:00:00,000 --> 00:00:01,000\n<b>a</b> < c {\\i1}d {\\x\n'
@@ -383,7 +554,14 @@ Dialogue: 0:00:00.00,0:00:01.00,visible{\\p99999999999999999999999}m 0 0 l 1 1
         parseWebVttSegment(
           'WEBVTT\n\nNOTE a\n\nSTYLE\n::cue {}\n\n00:01.000 --> 00:02.000\n<i>y</i>\n',
         ).cues,
-        [SubtitleCue(_s(1), _s(2), 'y')],
+        [
+          SubtitleCue(
+            _s(1),
+            _s(2),
+            'y',
+            spans: const [SubtitleSpan('y', italic: true)],
+          ),
+        ],
       );
     });
 
@@ -426,6 +604,12 @@ later
       expect(doc.textAt(_s(10)), '');
       expect(doc.textAt(-_s(1)), '');
     });
+
+    test('cuesAt 返回有序的重叠条目，区间右端不包含', () {
+      expect(doc.cuesAt(_s(2.5)), doc.cues.take(2).toList());
+      expect(doc.cuesAt(_s(3)), [doc.cues.first]);
+      expect(doc.cuesAt(_s(10)), isEmpty);
+    });
   });
 }
 
@@ -452,6 +636,10 @@ void pathologicalMarkupTests() {
       '[Script Info]\n[Events]\nFormat: Start, End, Text\n'
           'Dialogue: 0:00:00.00,0:00:01.00,${'{' * (1 << 20)}\n',
     ),
+    (
+      r'srt：大量未闭合的 <i 与 {\i1 交错',
+      '00:00:00,000 --> 00:00:01,000\n${r'<i{\i1' * (1 << 18)}\n',
+    ),
   ]) {
     test(name, () {
       final sw = Stopwatch()..start();
@@ -463,4 +651,18 @@ void pathologicalMarkupTests() {
       );
     });
   }
+  test('srt：百万级 b/i/u 嵌套', () {
+    const repetitions = 1 << 20;
+    final text =
+        '00:00:00,000 --> 00:00:01,000\n'
+        '${'<b><i><u>' * repetitions}甲${'</u></i></b>' * repetitions}乙\n';
+    final sw = Stopwatch()..start();
+    final cue = parseSubtitle(text).cues.single;
+    expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(cue.text, '甲乙');
+    expect(cue.spans, const [
+      SubtitleSpan('甲', bold: true, italic: true, underline: true),
+      SubtitleSpan('乙'),
+    ]);
+  });
 }
