@@ -14,6 +14,19 @@ import 'package:tsumugi/shared/download/video_manifest.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/source.dart';
 
+class _StreamClient extends Fake implements SourceHttpClient {
+  _StreamClient(this.open);
+
+  final NetStreamResponse Function(NetRequest, RateLimitLane) open;
+
+  @override
+  Future<NetStreamResponse> openStream(
+    NetRequest request, {
+    RateLimitLane lane = RateLimitLane.source,
+    void Function(bool waiting)? onRateLimitWait,
+  }) async => open(request, lane);
+}
+
 /// 视频下载的反向用例（本地审查意见 6）：用测试内构造的上游覆盖 mock 服务器没有的情形。
 /// 任意主机名的连接都接到这里，白名单仍按主机名检查（只允许 `video.example.com`）。
 void main() {
@@ -112,8 +125,10 @@ void main() {
     ),
     NetCancellation? abort,
     Map<String, String>? headers,
+    SourceHttpClient? http,
+    VideoProgress? onProgress,
   }) => VideoDownloadTask(
-    client: client,
+    client: http ?? client,
     baseUrl: Uri.parse('http://video.example.com'),
     content: VideoContent(
       streams: [StreamRef(url: url, type: type, headers: headers)],
@@ -122,7 +137,7 @@ void main() {
     dir: dir,
     abort: abort ?? NetCancellation(),
     limits: limits,
-    onProgress: (_, _, _) async {},
+    onProgress: onProgress ?? ((_, _, _) async {}),
   ).run();
 
   String media(List<String> segs, {String extra = ''}) =>
@@ -257,6 +272,33 @@ void main() {
     expect(dir.existsSync() && dir.listSync().isNotEmpty, isFalse);
   });
 
+  test('segment byte limit wins over a failed manifest write', () async {
+    text('/index.m3u8', media(['/a.ts', '/b.ts']));
+    bytes('/a.ts', ts());
+    bytes('/b.ts', ts());
+    final blocker = Directory('${dir.path}/video.json.part');
+    var blocked = false;
+    await expectLater(
+      run(
+        limits: const VideoDownloadLimits(
+          concurrency: 1,
+          maxBytes: 2500,
+          progressInterval: Duration.zero,
+        ),
+        onProgress: (completed, _, _) async {
+          if (completed == 1) {
+            await blocker.create();
+            blocked = true;
+          }
+        },
+      ),
+      code(SourceErrorCode.limit),
+    );
+    expect(blocked, isTrue);
+    expect(hits, contains('video.example.com/b.ts'));
+    expect(dir.existsSync(), isFalse);
+  });
+
   test('byte-range segments need a matching 206', () async {
     text(
       '/index.m3u8',
@@ -264,6 +306,20 @@ void main() {
     );
     bytes('/all.ts', ts()); // 忽略 Range，返回 200
     await expectLater(run(), code(SourceErrorCode.unsupported));
+
+    for (final header in [
+      'bytes 188-1128/1880',
+      'bytes 188-999999999999999999999/1880',
+      'bytes 188-1127/999999999999999999999',
+    ]) {
+      bytes(
+        '/all.ts',
+        ts(940),
+        status: 206,
+        headers: {'content-range': header},
+      );
+      await expectLater(run(), code(SourceErrorCode.unsupported));
+    }
 
     bytes(
       '/all.ts',
@@ -285,12 +341,123 @@ void main() {
 
     bytes(
       '/all.ts',
+      ts(752),
+      status: 206,
+      headers: {'content-range': 'bytes 188-1127/1880'},
+    );
+    await expectLater(run(), code(SourceErrorCode.network));
+    expect(written(), isEmpty);
+
+    bytes(
+      '/all.ts',
       ts(940),
       status: 206,
       headers: {'content-range': 'bytes 188-1127/1880'},
     );
     await run();
     expect(File(written().single).lengthSync(), 940);
+  });
+
+  test('overlong HLS range cancels before the response ends', () async {
+    final cancelled = <String>[];
+    for (final length in [940, 188 * 400]) {
+      final body = StreamController<List<int>>();
+      addTearDown(() => body.close().ignore());
+      body.add(ts(length));
+      body.add(const [0]);
+      final http = _StreamClient((request, _) {
+        final url = Uri.parse(request.url);
+        if (url.path == '/index.m3u8') {
+          return NetStreamResponse(
+            status: 200,
+            url: url,
+            headersAll: const {},
+            body: Stream.value(
+              utf8.encode(
+                media(['/all.ts'], extra: '#EXT-X-BYTERANGE:$length@188\n'),
+              ),
+            ),
+            onCancel: () {},
+          );
+        }
+        return NetStreamResponse(
+          status: 206,
+          url: url,
+          headersAll: {
+            'content-range': ['bytes 188-${187 + length}/*'],
+          },
+          body: body.stream,
+          onCancel: () => cancelled.add(url.path),
+        );
+      });
+
+      await expectLater(
+        run(http: http).timeout(const Duration(seconds: 5)),
+        code(SourceErrorCode.parse),
+      );
+      expect(written(), isEmpty);
+      expect(
+        dir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((f) => f.uri.pathSegments.last),
+        [videoManifestFileName],
+      );
+    }
+    expect(cancelled, ['/all.ts', '/all.ts']);
+  });
+
+  test(
+    'initialization ranges require a matching end and allow unknown totals',
+    () async {
+      text(
+        '/index.m3u8',
+        media([
+          '/segment.ts',
+        ], extra: '#EXT-X-MAP:URI="/init.ts",BYTERANGE="940@188"\n'),
+      );
+      bytes('/segment.ts', ts());
+      bytes(
+        '/init.ts',
+        ts(940),
+        status: 206,
+        headers: {'content-range': 'bytes 188-1128/*'},
+      );
+      const limits = VideoDownloadLimits(concurrency: 1);
+      await expectLater(run(limits: limits), code(SourceErrorCode.unsupported));
+      bytes(
+        '/init.ts',
+        ts(940),
+        status: 206,
+        headers: {'content-range': 'bytes 188-1127/*'},
+      );
+      expect(await run(limits: limits), (2, 2, 2820));
+    },
+  );
+
+  test('invalid segment and initialization ranges make no request', () async {
+    bytes('/part.ts', ts());
+    bytes('/segment.ts', ts());
+    for (final range in [
+      '0@0',
+      '2@9007199254740991',
+      '2@9223372036854775807',
+      '99999999999999999999999999999@0',
+      '1@99999999999999999999999999999',
+    ]) {
+      for (final init in [false, true]) {
+        hits.clear();
+        final extra = init
+            ? '#EXT-X-MAP:URI="/part.ts",BYTERANGE="$range"\n'
+            : '#EXT-X-BYTERANGE:$range\n';
+        text(
+          '/index.m3u8',
+          media([init ? '/segment.ts' : '/part.ts'], extra: extra),
+        );
+        await expectLater(run(), code(SourceErrorCode.parse));
+        expect(hits, ['video.example.com/index.m3u8']);
+      }
+    }
   });
 
   test('playlist size limits', () async {
@@ -469,6 +636,257 @@ void main() {
       DateTime.now().difference(started),
       lessThan(const Duration(seconds: 2)),
     );
+  });
+
+  test(
+    'resume returning a slow playlist restarts on the source lane',
+    () async {
+      const path = '/v.mp4';
+      bytes(path, ts(), headers: {'etag': '"A"', 'content-length': '1880'});
+      await run(url: path, type: StreamType.mp4);
+      File('${dir.path}/media.bin').writeAsBytesSync(ts(500));
+
+      final requests = <(String?, RateLimitLane)>[];
+      final cancelled = <RateLimitLane>[];
+      final http = _StreamClient((request, lane) {
+        requests.add((request.headers['range'], lane));
+        final body = StreamController<List<int>>();
+        body.add(utf8.encode('#EXTM3U\n${' ' * 1024}\n'));
+        return NetStreamResponse(
+          status: 200,
+          url: Uri.parse(request.url),
+          headersAll: const {},
+          body: body.stream,
+          onCancel: () {
+            cancelled.add(lane);
+            body.close().ignore();
+          },
+        );
+      });
+      await expectLater(
+        run(
+          url: path,
+          type: StreamType.mp4,
+          http: http,
+          limits: const VideoDownloadLimits(
+            metadataTimeout: Duration(milliseconds: 300),
+          ),
+        ).timeout(const Duration(seconds: 5)),
+        net(NetworkErrorKind.timeout),
+      );
+      expect(requests, [
+        ('bytes=500-', RateLimitLane.media),
+        (null, RateLimitLane.source),
+      ]);
+      expect(cancelled, [RateLimitLane.media, RateLimitLane.source]);
+    },
+  );
+
+  test(
+    'metadata deadline aborts a stalled read after thousands of chunks',
+    () async {
+      final bodyCancelled = Completer<void>();
+      var emitted = 0;
+      late final NetCancellation cancellation;
+      final body = StreamController<List<int>>(
+        onCancel: bodyCancelled.complete,
+      );
+      final http = _StreamClient((request, _) {
+        cancellation = request.cancellation!;
+        return NetStreamResponse(
+          status: 200,
+          url: Uri.parse(request.url),
+          headersAll: const {},
+          body: (() async* {
+            yield utf8.encode('#EXTM3U\n');
+            for (var i = 0; i < 4096; i++) {
+              emitted++;
+              yield const [0x0a];
+            }
+            yield* body.stream;
+          })(),
+          onCancel: () {},
+        );
+      });
+      await expectLater(
+        run(
+          http: http,
+          limits: const VideoDownloadLimits(
+            metadataTimeout: Duration(seconds: 1),
+          ),
+        ).timeout(const Duration(seconds: 5)),
+        net(NetworkErrorKind.timeout),
+      );
+      expect(emitted, 4096);
+      expect(cancellation.isCancelled, isTrue);
+      await bodyCancelled.future.timeout(const Duration(seconds: 5));
+      await body.close();
+    },
+  );
+
+  for (final (name, chunks, ends, matches) in [
+    ('empty body restarts the download', <List<int>>[], true, false),
+    (
+      'different byte restarts the download',
+      [
+        [0],
+      ],
+      true,
+      false,
+    ),
+    (
+      'matching byte completes without downloading again',
+      [
+        [4],
+      ],
+      true,
+      true,
+    ),
+    (
+      'extra byte restarts the download',
+      [
+        [4],
+        [4],
+      ],
+      true,
+      false,
+    ),
+    (
+      'missing end of body times out and restarts',
+      [
+        [4],
+      ],
+      false,
+      false,
+    ),
+  ]) {
+    test('fully written file: $name', () async {
+      const path = '/v.mp4';
+      final original = ts()..last = 4;
+      final replacement = ts()..last = 9;
+      var fullBody = original;
+      final requests = <(String?, RateLimitLane)>[];
+      final http = _StreamClient((request, lane) {
+        final range = request.headers['range'];
+        requests.add((range, lane));
+        final url = Uri.parse(request.url);
+        if (range == null) {
+          return NetStreamResponse(
+            status: 200,
+            url: url,
+            headersAll: {
+              'etag': ['"A"'],
+              'content-length': ['${fullBody.length}'],
+            },
+            body: Stream.value(fullBody),
+            onCancel: () {},
+          );
+        }
+        final Stream<List<int>> body;
+        if (ends) {
+          body = Stream.fromIterable(chunks);
+        } else {
+          final stalled = StreamController<List<int>>();
+          chunks.forEach(stalled.add);
+          addTearDown(() => stalled.close().ignore());
+          body = stalled.stream;
+        }
+        return NetStreamResponse(
+          status: 206,
+          url: url,
+          headersAll: const {
+            'etag': ['"A"'],
+            'content-range': ['bytes 1879-1879/1880'],
+          },
+          body: body,
+          onCancel: () {},
+        );
+      });
+
+      await run(url: path, type: StreamType.mp4, http: http);
+      requests.clear();
+      fullBody = replacement;
+      expect(
+        await run(
+          url: path,
+          type: StreamType.mp4,
+          http: http,
+          limits: const VideoDownloadLimits(
+            metadataTimeout: Duration(milliseconds: 300),
+          ),
+        ).timeout(const Duration(seconds: 5)),
+        (1, 1, original.length),
+      );
+      expect(requests, [
+        ('bytes=1879-', RateLimitLane.media),
+        if (!matches) (null, RateLimitLane.source),
+      ]);
+      expect(
+        await File('${dir.path}/$videoFileName').readAsBytes(),
+        matches ? original : replacement,
+      );
+    });
+  }
+
+  test(
+    'overlong resume cancels and restores the original media file',
+    () async {
+      const path = '/v.mp4';
+      bytes(path, ts(), headers: {'etag': '"A"', 'content-length': '1880'});
+      await run(url: path, type: StreamType.mp4);
+      final file = File('${dir.path}/$videoFileName');
+      final original = ts(500);
+      await file.writeAsBytes(original);
+
+      var cancelled = false;
+      final http = _StreamClient((request, lane) {
+        expect(lane, RateLimitLane.media);
+        expect(request.headers['range'], 'bytes=500-');
+        final body = StreamController<List<int>>();
+        body.add(ts(1000));
+        body.add(ts(381));
+        // 即使上游还没结束响应，也必须在收到超长的块时中止。
+        addTearDown(() => body.close().ignore());
+        return NetStreamResponse(
+          status: 206,
+          url: Uri.parse(request.url),
+          headersAll: const {
+            'etag': ['"A"'],
+            'content-range': ['bytes 500-1879/1880'],
+          },
+          body: body.stream,
+          onCancel: () => cancelled = true,
+        );
+      });
+
+      await expectLater(
+        run(
+          url: path,
+          type: StreamType.mp4,
+          http: http,
+        ).timeout(const Duration(seconds: 5)),
+        code(SourceErrorCode.network),
+      );
+      expect(cancelled, isTrue);
+      expect(await file.readAsBytes(), original);
+    },
+  );
+
+  test('oversized video.json is ignored when resuming', () async {
+    const path = '/v.mp4';
+    bytes(path, ts(), headers: {'etag': '"A"', 'content-length': '1880'});
+    await run(url: path, type: StreamType.mp4);
+    File('${dir.path}/video.json')
+        .writeAsStringSync(' ' * (4 * 1024 * 1024), mode: FileMode.append);
+    File('${dir.path}/media.bin').writeAsBytesSync(ts(500));
+    final requests = <String?>[];
+    routes[path] = (req) {
+      requests.add(req.headers.value('range'));
+      req.response.add(ts());
+      return req.response.close();
+    };
+    await run(url: path, type: StreamType.mp4);
+    expect(requests, [null]);
   });
 
   test('slow key counts against the metadata time limit', () async {

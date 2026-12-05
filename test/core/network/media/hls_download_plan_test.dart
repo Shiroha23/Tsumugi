@@ -66,6 +66,150 @@ v1.m3u8
   });
 
   group('parseHlsMediaPlaylist', () {
+    for (final (name, prefix, uri) in [
+      ('the first segment', '', 'a.mp4'),
+      (
+        'a different resource',
+        '#EXT-X-BYTERANGE:10@5\n#EXTINF:1,\na.mp4\n',
+        'b.mp4',
+      ),
+      (
+        'a whole segment in between',
+        '#EXT-X-BYTERANGE:10@5\n#EXTINF:1,\na.mp4\n#EXTINF:1,\na.mp4\n',
+        'a.mp4',
+      ),
+    ]) {
+      test('rejects an implicit byte range after $name', () {
+        expect(
+          () => parseHlsMediaPlaylist(
+            '#EXTM3U\n$prefix#EXT-X-BYTERANGE:10\n#EXTINF:1,\n$uri\n#EXT-X-ENDLIST\n',
+            _base,
+          ),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              '分片的字节区间无效',
+            ),
+          ),
+        );
+      });
+    }
+
+    test('implicit byte ranges continue on the same resolved URI', () {
+      final p = parseHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-BYTERANGE:10@5
+#EXTINF:1,
+a.mp4
+#EXT-X-BYTERANGE:20
+#EXTINF:1,
+https://video.example.com/show/1/a.mp4
+#EXT-X-ENDLIST
+''', _base);
+      expect(p.items.map((i) => i.range), [(5, 10), (15, 20)]);
+    });
+
+    test('map attributes cannot select a different URI entry', () {
+      final p = parseHlsMediaPlaylist('''
+#EXTM3U
+#EXTINF:1,
+first.mp4
+#EXT-X-MAP:X-LABEL="@@0@@",URI="init.mp4",BYTERANGE="10@5"
+#EXTINF:1,
+second.mp4
+#EXT-X-ENDLIST
+''', _base);
+      expect(p.items[1].kind, HlsItemKind.init);
+      expect(p.items[1].uri, _base.resolve('init.mp4'));
+      expect(p.items[1].range, (5, 10));
+    });
+
+    for (final (name, value, expected) in [
+      ('uses the first real BYTERANGE on a map', '10@5', (5, 10)),
+      ('ignores and rejects a malformed map BYTERANGE', 'bad', null),
+    ]) {
+      test(name, () {
+        final text =
+            '''
+#EXTM3U
+#EXT-X-MAP:X-LABEL="hint,BYTERANGE=4@9,end",URI="init.mp4",BYTERANGE="$value",BYTERANGE="2@1"
+#EXTINF:1,
+sample.mp4
+#EXT-X-ENDLIST
+''';
+        final ranges = <(int, int)>[];
+        rewriteHlsPlaylist(
+          text,
+          base: _base,
+          onByteRange: (o, n) => ranges.add((o, n)),
+          map: (_, _, [_]) => 'local',
+        );
+        if (expected == null) {
+          expect(ranges, isEmpty);
+          expect(
+            () => parseHlsMediaPlaylist(text, _base),
+            throwsA(
+              isA<FormatException>().having(
+                (e) => e.message,
+                'message',
+                '初始化分片的字节区间无效',
+              ),
+            ),
+          );
+        } else {
+          expect(ranges, [expected]);
+          expect(
+            parseHlsMediaPlaylist(text, _base).items.first.range,
+            expected,
+          );
+        }
+      });
+    }
+
+    test('encrypted map ignores BYTERANGE text inside an attribute', () {
+      final p = parseHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x01
+#EXT-X-MAP:X-LABEL="hint,BYTERANGE=4@9,end",URI="init.mp4"
+#EXTINF:1,
+sample.mp4
+#EXT-X-ENDLIST
+''', _base);
+      final init = p.items.first;
+      expect(init.kind, HlsItemKind.init);
+      expect(init.aes, isNotNull);
+      expect(init.range, isNull);
+    });
+
+    test('marker-shaped upstream URIs are resolved as ordinary URIs', () {
+      final p = parseHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-MAP:X-LABEL="@@99@@",URI="@@98@@"
+#EXTINF:1,
+@@99@@
+#EXT-X-ENDLIST
+''', _base);
+      expect(p.items.map((i) => i.uri), [
+        _base.resolve('@@98@@'),
+        _base.resolve('@@99@@'),
+      ]);
+    });
+
+    test('map without a quoted URI is dropped and rejected', () {
+      // 不带引号的 URI 在改写时整行删除，初始化分片数对不上，按不受支持拒绝。
+      expect(
+        () => parseHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-MAP:URI=@@99@@
+#EXTINF:1,
+sample.mp4
+#EXT-X-ENDLIST
+''', _base),
+        throwsA(isA<HlsUnsupportedException>()),
+      );
+    });
+
     test('segments, durations, AES-128, map, byte ranges, discontinuity', () {
       final p = parseHlsMediaPlaylist('''
 #EXTM3U

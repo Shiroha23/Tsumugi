@@ -127,8 +127,8 @@ class DownloadLibrary {
     if (dir == null) return null;
     try {
       final f = DownloadStore.fileIn(dir, videoManifestFileName);
-      if (!await f.exists()) throw const FormatException('video.json 缺失');
-      final manifest = VideoManifest.decode(await f.readAsString());
+      final manifest = await VideoManifest.read(f);
+      if (manifest == null) throw const FormatException('video.json 缺失');
       if (manifest.isHls && !manifest.complete) {
         throw const FormatException('有未下载的分片');
       }

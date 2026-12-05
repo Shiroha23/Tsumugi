@@ -34,7 +34,7 @@ final class DownloadStorageException implements Exception {
 /// 视频下载的上限（architecture §4.5.1）。
 final class VideoDownloadLimits {
   const VideoDownloadLimits({
-    this.maxItems = 20000,
+    this.maxItems = maxVideoItems,
     this.maxBytes = 16 * 1024 * 1024 * 1024,
     this.concurrency = 3,
     this.maxPlaylistBytes = 4 * 1024 * 1024,
@@ -48,7 +48,7 @@ final class VideoDownloadLimits {
   /// 一个剧集全部播放列表（主 / 子）合计的字节上限：主播放列表可引用至多 99 条字幕轨。
   final int maxTotalPlaylistBytes;
 
-  /// 读取一个播放列表或密钥的总时限（`openStream` 的超时只限制相邻两块数据的间隔）。
+  /// 读取一个播放列表、密钥或续传确认响应体的总时限（`openStream` 的超时只限制相邻两块数据的间隔）。
   final Duration metadataTimeout;
 
   /// 每个剧集最多的分片数（含初始化分片与字幕分片）。
@@ -165,7 +165,6 @@ class VideoDownloadTask {
       _stream.quality,
       strippedHlsUrl(root),
     ]);
-    NetStreamResponse? up;
     if (existing?.file case final f?
         when existing!.sourceKey == fileKey &&
             f.validator != null &&
@@ -173,46 +172,43 @@ class VideoDownloadTask {
       final media = DownloadStore.fileIn(dir, videoFileName);
       final have = await _length(media);
       if (have > 0 && have <= f.length!) {
-        // 已写满（完成标记写入前退出）时取最后 1 个字节，只用来确认上游的版本未变。
+        // 已写满（完成标记写入前退出）时取最后 1 个字节，与本地文件比对。
         final from = have < f.length! ? have : have - 1;
         final resumed = await _open(
           root,
           lane: RateLimitLane.media,
           extra: {'range': 'bytes=$from-', 'if-range': f.validator!},
         );
-        if (resumed.status == HttpStatus.partialContent) {
-          final cr = _contentRange(resumed.headers['content-range']);
-          // 上游忽略 If-Range 时也可能回 206：响应带的校验值与记录不同就不能接上。
-          final etag = resumed.headers['etag'];
-          final lastModified = resumed.headers['last-modified'];
-          final sameVersion =
-              (f.etag == null || etag == null || etag == f.etag) &&
-              (f.lastModified == null ||
-                  lastModified == null ||
-                  lastModified == f.lastModified);
-          if (cr != null &&
-              cr.$1 == from &&
-              cr.$2 == f.length! - 1 &&
-              cr.$3 == f.length &&
-              sameVersion &&
-              _identity(resumed)) {
-            if (from < have) {
-              resumed.cancel();
-              return _finishFile(existing, have);
-            }
-            return _resumeFile(resumed, existing, have);
+        final cr = resumed.status == HttpStatus.partialContent
+            ? _contentRange(resumed.headers['content-range'])
+            : null;
+        // 上游忽略 If-Range 时也可能回 206：响应带的校验值与记录不同就不能接上。
+        final etag = resumed.headers['etag'];
+        final lastModified = resumed.headers['last-modified'];
+        final sameVersion =
+            (f.etag == null || etag == null || etag == f.etag) &&
+            (f.lastModified == null ||
+                lastModified == null ||
+                lastModified == f.lastModified);
+        if (cr != null &&
+            cr.$1 == from &&
+            cr.$2 == f.length! - 1 &&
+            cr.$3 == f.length &&
+            sameVersion &&
+            _identity(resumed)) {
+          if (from == have) return _resumeFile(resumed, existing, have);
+          if (await _confirmFileTail(resumed, media, from)) {
+            return _finishFile(existing, have);
           }
-          resumed.cancel();
-        } else if (resumed.status == HttpStatus.ok) {
-          up = resumed; // 上游内容变了（或不支持区间）：按新下载处理
         } else {
+          // 200 也可能是播放列表：丢弃区间响应，用源配额和元数据时限重新请求。
           resumed.cancel();
         }
       }
     }
     // 根地址可能是播放列表：从发出请求起受元数据时限约束；确认是媒体文件后解除。
     final rootDeadline = _metadataDeadline(abort);
-    up ??= await _open(
+    final up = await _open(
       root,
       lane: RateLimitLane.source,
       deadline: rootDeadline,
@@ -244,6 +240,42 @@ class VideoDownloadTask {
 
   // ---------------------------------------------------------------------------
   // 单文件
+
+  /// 读到响应结束，确认上游恰好返回一个字节，且与本地末字节相同。
+  Future<bool> _confirmFileTail(
+    NetStreamResponse up,
+    File media,
+    int offset,
+  ) async {
+    final deadline = _metadataDeadline(abort);
+    final it = StreamIterator(up.body);
+    try {
+      int? byte;
+      while (await _next(it, up, deadline)) {
+        final chunk = it.current;
+        if (chunk.isEmpty) continue;
+        if (byte != null || chunk.length != 1) return false;
+        byte = chunk.single;
+      }
+      if (byte == null) return false;
+      final file = await media.open();
+      try {
+        await file.setPosition(offset);
+        return await file.readByte() == byte;
+      } finally {
+        await file.close();
+      }
+    } on NetworkException {
+      if (abort.isCancelled) rethrow;
+      return false;
+    } on FileSystemException {
+      return false;
+    } finally {
+      deadline.stop();
+      up.cancel();
+      it.cancel().ignore();
+    }
+  }
 
   Future<(int, int, int)> _downloadFile(
     NetStreamResponse up,
@@ -286,7 +318,7 @@ class VideoDownloadTask {
       );
       await _writeManifest(manifest);
       await _progress(0, 1, force: true);
-      final written = await _appendBody(head, rest, append: false);
+      final written = await _appendBody(up, head, rest);
       if (declared != null && written != declared) {
         throw const SourceException(SourceErrorCode.network, '下载不完整');
       }
@@ -312,8 +344,14 @@ class VideoDownloadTask {
     try {
       _bytes += have;
       await _progress(0, 1, force: true);
-      final written = await _appendBody(Uint8List(0), it, append: true);
-      if (have + written != manifest.file!.length) {
+      final remaining = manifest.file!.length! - have;
+      final written = await _appendBody(
+        up,
+        Uint8List(0),
+        it,
+        resume: (offset: have, remaining: remaining),
+      );
+      if (written != remaining) {
         throw const SourceException(SourceErrorCode.network, '下载不完整');
       }
       return await _finishFile(manifest, null);
@@ -335,17 +373,21 @@ class VideoDownloadTask {
     return (1, 1, _bytes);
   }
 
-  /// 把响应体写入 `media.bin`（[append] 时接在后面），按实际字节计数执行合计上限。返回本次写入的字节数。
+  /// 把响应体写入 `media.bin`，按实际字节计数执行合计上限。返回本次写入的字节数。
+  /// [resume] 给出续传前的文件长度和预期剩余长度，响应体过长时撤销本次追加。
   Future<int> _appendBody(
+    NetStreamResponse up,
     Uint8List head,
     StreamIterator<List<int>> rest, {
-    required bool append,
+    ({int offset, int remaining})? resume,
   }) async {
     final file = DownloadStore.fileIn(dir, videoFileName);
     final IOSink sink;
     try {
       await dir.create(recursive: true);
-      sink = file.openWrite(mode: append ? FileMode.append : FileMode.write);
+      sink = file.openWrite(
+        mode: resume == null ? FileMode.write : FileMode.append,
+      );
     } on FileSystemException catch (e) {
       throw DownloadStorageException(e);
     }
@@ -354,8 +396,14 @@ class VideoDownloadTask {
     var written = 0;
     var sinceFlush = 0;
     var failed = false;
+    var overflow = false;
     Future<void> add(List<int> chunk) async {
       sinkError.check();
+      if (resume != null && chunk.length > resume.remaining - written) {
+        overflow = true;
+        up.cancel();
+        throw const SourceException(SourceErrorCode.network, '下载不完整');
+      }
       _bytes += chunk.length;
       written += chunk.length;
       if (_bytes > limits.maxBytes) {
@@ -392,6 +440,19 @@ class VideoDownloadTask {
       } on FileSystemException catch (e) {
         // 正常结束时关闭失败同样是写入失败；已有其他错误时以那个为准。
         if (!failed) throw DownloadStorageException(e);
+      }
+      if (overflow) {
+        try {
+          final handle = await file.open(mode: FileMode.append);
+          try {
+            await handle.truncate(resume!.offset);
+          } finally {
+            await handle.close();
+          }
+          _bytes -= written;
+        } on FileSystemException catch (e) {
+          throw DownloadStorageException(e);
+        }
       }
     }
     return written;
@@ -617,7 +678,7 @@ class VideoDownloadTask {
             await flushManifest();
           }
         } catch (e, st) {
-          if (failure == null) {
+          if (failure == null || (_isLimit(e) && !_isLimit(failure))) {
             failure = e;
             failureStack = st;
           }
@@ -627,17 +688,15 @@ class VideoDownloadTask {
       }
     }
 
-    try {
-      await Future.wait([
-        for (var i = 0; i < max(1, limits.concurrency); i++) worker(),
-      ]);
-    } finally {
+    await Future.wait([
+      for (var i = 0; i < max(1, limits.concurrency); i++) worker(),
+    ]);
+    if (!_isLimit(failure)) {
       // 失败、取消与结束时都记下已写完的分片，续传时按来源标识跳过。
+      // 超限时由 run 删除整个目录，跳过清单写入，避免写入错误盖过 E_LIMIT。
       await flushManifest();
-      await writing;
     }
     if (failure case final e?) {
-      if (_isLimit(e)) await _clear();
       Error.throwWithStackTrace(e, failureStack!);
     }
     if (abort.isCancelled) {
@@ -675,7 +734,10 @@ class VideoDownloadTask {
     );
     if (range != null && aes == null) {
       final cr = _contentRange(up.headers['content-range']);
-      if (up.status != HttpStatus.partialContent || cr?.$1 != range.$1) {
+      if (up.status != HttpStatus.partialContent ||
+          cr == null ||
+          cr.$1 != range.$1 ||
+          cr.$2 != range.$1 + range.$2 - 1) {
         up.cancel();
         throw const SourceException(SourceErrorCode.unsupported, '上游不支持字节区间');
       }
@@ -745,7 +807,7 @@ class VideoDownloadTask {
       return name;
     }
 
-    final (head, rest) = await _peek(up, 64 * 1024);
+    final (head, rest) = await _peek(up, 64 * 1024, rangeLength: range?.$2);
     final String ext;
     try {
       ext = _extensionOf(head, subtitle: subtitle);
@@ -766,11 +828,9 @@ class VideoDownloadTask {
       final sinkError = _watchSink(sink, rest);
       Future<void> add(List<int> chunk) async {
         sinkError.check();
+        _checkItemRangeLength(written + chunk.length, range?.$2);
         written += chunk.length;
         _bytes += chunk.length;
-        if (range != null && written > range.$2) {
-          throw const SourceException(SourceErrorCode.parse, '分片长度与字节区间不符');
-        }
         if (_bytes > limits.maxBytes) {
           throw SourceException(
             SourceErrorCode.limit,
@@ -797,8 +857,8 @@ class VideoDownloadTask {
     } on FileSystemException catch (e) {
       throw DownloadStorageException(e);
     } finally {
-      await rest.cancel();
       up.cancel();
+      await rest.cancel();
       if (sink != null) {
         try {
           await sink.close();
@@ -1036,7 +1096,17 @@ class VideoDownloadTask {
     final m = RegExp(r'^bytes (\d+)-(\d+)/(\d+|\*)$')
         .firstMatch(v?.trim() ?? '');
     if (m == null) return null;
-    return (int.parse(m[1]!), int.parse(m[2]!), int.tryParse(m[3]!));
+    final start = int.tryParse(m[1]!);
+    final end = int.tryParse(m[2]!);
+    final totalText = m[3]!;
+    final total = totalText == '*' ? null : int.tryParse(totalText);
+    if (start == null ||
+        end == null ||
+        end < start ||
+        (totalText != '*' && (total == null || total <= end))) {
+      return null;
+    }
+    return (start, end, total);
   }
 
   /// 读出开头 [n] 字节；给出 [until] 时到时抛 [NetworkErrorKind.timeout]（并中止请求）。
@@ -1044,6 +1114,7 @@ class VideoDownloadTask {
     NetStreamResponse up,
     int n, {
     _Deadline? until,
+    int? rangeLength,
   }) async {
     final it = StreamIterator(up.body);
     final head = BytesBuilder(copy: false);
@@ -1051,6 +1122,7 @@ class VideoDownloadTask {
     try {
       while (head.length < n && await _next(it, up, until)) {
         final chunk = it.current;
+        _checkItemRangeLength(head.length + chunk.length, rangeLength);
         final take = min(n - head.length, chunk.length);
         head.add(chunk.sublist(0, take));
         if (take < chunk.length) rest.add(chunk.sublist(take));
@@ -1063,6 +1135,12 @@ class VideoDownloadTask {
     return (head.takeBytes(), _Prefixed(rest, it));
   }
 
+  static void _checkItemRangeLength(int received, int? rangeLength) {
+    if (rangeLength != null && received > rangeLength) {
+      throw const SourceException(SourceErrorCode.parse, '分片长度与字节区间不符');
+    }
+  }
+
   /// [StreamIterator.moveNext]，[until] 到时抛超时（取消上游请求不一定让正在等的 moveNext 立即返回）。
   Future<bool> _next(
     StreamIterator<List<int>> it,
@@ -1071,7 +1149,7 @@ class VideoDownloadTask {
   ) async {
     if (until == null) return it.moveNext();
     if (until.isExpired) throw _timeout(up.url);
-    final more = await Future.any([it.moveNext(), until.expired.future]);
+    final more = await until.waitForRead(it.moveNext());
     if (until.isExpired) throw _timeout(up.url);
     return more;
   }
@@ -1143,11 +1221,8 @@ class VideoDownloadTask {
     await onProgress(completed, total, _bytes);
   }
 
-  Future<VideoManifest?> _readManifest() async {
-    final f = DownloadStore.fileIn(dir, videoManifestFileName);
-    if (!await f.exists()) return null;
-    return VideoManifest.decode(await f.readAsString());
-  }
+  Future<VideoManifest?> _readManifest() =>
+      VideoManifest.read(DownloadStore.fileIn(dir, videoManifestFileName));
 
   Future<void> _writeManifest(VideoManifest m) async {
     try {
@@ -1189,7 +1264,7 @@ class VideoDownloadTask {
     return watch;
   }
 
-  static bool _isLimit(Object e) =>
+  static bool _isLimit(Object? e) =>
       e is SourceException && e.code == SourceErrorCode.limit;
 
   static String _key(List<Object?> parts) => sha256Hex(jsonEncode(parts));
@@ -1199,22 +1274,40 @@ class VideoDownloadTask {
       : '${bytes ~/ (1024 * 1024)} MiB';
 }
 
-/// 播放列表 / 密钥取数的总时限：到时取消 [cancel]（请求用它）并完成 [expired]；
+/// 播放列表 / 密钥取数的总时限：到时取消 [cancel]（请求用它）并唤醒当前等待的读取；
 /// 等待限速令牌期间暂停计时（§6.4.3 的 `prepareTimeout` 同样不计排队时间）。
 final class _Deadline {
   _Deadline(Duration limit, NetCancellation parent) {
     parent.whenCancelled.then((_) => cancel.cancel());
     _timer = PausableDeadline(limit, () {
-      if (!expired.isCompleted) expired.complete(false);
+      _pendingRead?.complete(false);
       cancel.cancel();
     });
   }
 
   final cancel = NetCancellation();
-  final expired = Completer<bool>();
   late final PausableDeadline _timer;
+  Completer<bool>? _pendingRead;
 
-  bool get isExpired => expired.isCompleted;
+  bool get isExpired => _timer.expired;
+
+  /// 同时只等一次 moveNext，读完即解除注册。
+  Future<bool> waitForRead(Future<bool> next) async {
+    final pending = _pendingRead = Completer<bool>();
+    next.then<void>(
+      (more) {
+        if (!pending.isCompleted) pending.complete(more);
+      },
+      onError: (Object e, StackTrace st) {
+        if (!pending.isCompleted) pending.completeError(e, st);
+      },
+    );
+    try {
+      return await pending.future;
+    } finally {
+      _pendingRead = null;
+    }
+  }
 
   void onRateLimitWait(bool waiting) =>
       waiting ? _timer.pause() : _timer.resume();

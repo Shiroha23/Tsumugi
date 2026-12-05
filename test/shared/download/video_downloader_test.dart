@@ -294,7 +294,10 @@ void main() {
       server.videoRevision = 1;
       server.requests.clear();
       await run(mp4('/video/media/clip.mp4'));
-      expect(server.requests, hasLength(1));
+      expect(server.requests.map((r) => r.headers['range']), [
+        'bytes=1000-',
+        null,
+      ]);
       final expected = [...fixture('clip.mp4'), 1];
       expect(file(videoFileName).readAsBytesSync(), expected);
     });
