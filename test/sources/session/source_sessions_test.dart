@@ -78,6 +78,41 @@ void main() {
     expect(await fresh.cookieJar.loadForRequest(site), isEmpty);
   });
 
+  test('覆盖与升级按清单删除登录令牌，删除源后不会恢复', () async {
+    await registry.importText(
+      comicWith({
+        'loginStorageKeys': ['keep', 'remove'],
+      }),
+    );
+    sessions = SourceSessions.watching(registry, persistence: persistence);
+    await settle();
+    await sessions.of(id).mergeLoginValues({'keep': 'one', 'remove': 'two'});
+
+    await registry.importText(
+      comicWith({
+        'loginStorageKeys': ['keep'],
+      }),
+    );
+    await settle();
+    final persisted = SourceSessions(persistence: SessionPersistence.at(dir));
+    final restored = persisted.of(id);
+    await restored.ready;
+    expect(restored.loginValues, {'keep': 'one'});
+    persisted.dispose();
+
+    await registry.importText(
+      comicWith({
+        'version': '2.0.0',
+        'loginStorageKeys': ['keep', 'remove'],
+      }),
+    );
+    await settle();
+    expect(sessions.of(id).loginValues, {'keep': 'one'});
+    await registry.remove(id);
+    await settle();
+    expect(fileOf(id).existsSync(), isFalse);
+  });
+
   test('源升级（清单变化）时保留 Cookie', () async {
     await registry.importText(fixture('declarative_comic.json'));
     sessions = SourceSessions.watching(registry, persistence: persistence);

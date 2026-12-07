@@ -10,6 +10,7 @@ class VerificationRequest {
     required this.baseUrl,
     required this.policy,
     this.allowedHosts = const [],
+    this.loginStorageKeys = const [],
     this.userAgent,
     this.title,
     this.doneWhenUrlMatches,
@@ -27,6 +28,7 @@ class VerificationRequest {
     baseUrl: config.baseUrl,
     policy: config.hostPolicy,
     allowedHosts: config.allowedHosts,
+    loginStorageKeys: config.loginStorageKeys,
     userAgent: config.defaultHeaders.entries
         .where((e) => e.key.toLowerCase() == 'user-agent')
         .map((e) => e.value)
@@ -47,6 +49,7 @@ class VerificationRequest {
 
   /// 清单的 `allowedHosts`（同步 Cookie 时会读取其中非通配主机的 Cookie）。
   final List<String> allowedHosts;
+  final List<String> loginStorageKeys;
 
   /// 清单设置的 `User-Agent`；WebView 使用同一个 UA。为 null 时用 WebView 默认 UA，
   /// 完成后记入会话（[SourceSession.userAgent]）。
@@ -63,6 +66,8 @@ class WebViewOutcome {
   const WebViewOutcome({
     required this.completed,
     this.visited = const {},
+    this.loginValues = const {},
+    this.storageClearFailed = false,
     this.userAgent,
   });
 
@@ -73,12 +78,14 @@ class WebViewOutcome {
 
   /// 主框架访问过的、在白名单内的地址。
   final Set<Uri> visited;
+  final Map<String, String> loginValues;
+  final bool storageClearFailed;
 
   /// WebView 实际使用的 `navigator.userAgent`。
   final String? userAgent;
 }
 
-/// 验证页仍然存活时对其 Cookie 的访问（只在 [CompletionHandler] 执行期间有效）。
+/// 验证页仍然存活时对其主框架、网页存储与 Cookie 的访问。
 ///
 /// 必须在页面关闭 / 销毁**之前**读取：Windows 上 WebView 销毁后插件经临时 WebView2 读取，
 /// 失败（如 `ERROR_NOT_READY`）时只返回空列表，无法与“没有 Cookie”区分。
@@ -88,11 +95,15 @@ abstract interface class LiveWebView {
 
   /// 清空 WebView 的全部 Cookie（同步完成后、页面关闭前调用）。
   Future<void> clearCookies();
+
+  Future<Uri?> mainFrameUrl();
+
+  Future<LocalStorageRead> readLocalStorage(List<String> keys);
 }
 
-/// 用户完成时、页面关闭前由验证页调用：同步 Cookie 并返回写入的数量。
+/// 用户完成时、页面关闭前由验证页调用，返回写入的 Cookie 和登录令牌数量。
 /// 抛出异常时页面不关闭，提示用户重试或取消。
-typedef CompletionHandler = Future<int> Function(
+typedef CompletionHandler = Future<({int cookies, int loginValues})> Function(
   WebViewOutcome outcome,
   LiveWebView webView,
 );
@@ -110,5 +121,16 @@ abstract interface class WebViewLauncher {
 /// WebView 的（全局）Cookie 存储：打开验证页前 / 结束后清空。
 abstract interface class WebCookieStore {
   /// 清空 WebView 的全部 Cookie。
+  Future<void> clearAll();
+}
+
+/// 本次读取通过类型检查的值，以及类型不符的声明键。
+typedef LocalStorageRead = ({
+  Map<String, String?> values,
+  Set<String> invalidKeys,
+});
+
+/// 打开前与销毁后清空全局网页存储；Windows 的按 origin 清理在页面存活时进行。
+abstract interface class WebDataStore {
   Future<void> clearAll();
 }

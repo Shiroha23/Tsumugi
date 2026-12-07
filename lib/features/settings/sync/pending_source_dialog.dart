@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../sources/registry/providers.dart';
 import '../../sources/labels.dart';
+import '../../sources/source_permissions.dart';
 
 /// 预览并确认安装同步来的源（architecture §4.6）：与本地导入一样展示名称、版本与将访问的主机；
-/// 更新时新增的主机单独高亮，需要再勾选确认（同 §4.4）。安装成功时返回 true。
+/// 更新时同时列出新增主机与登录存储键，勾选一次即可确认（同 §4.4）。
 Future<bool?> showPendingSourceDialog(
   BuildContext context,
   PendingSource pending,
@@ -30,7 +31,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
   ImportPreview? _preview;
   List<String>? _errors;
   bool _busy = true;
-  bool _hostsConfirmed = false;
+  bool _permissionsConfirmed = false;
 
   SyncService get _service => ref.read(syncServiceProvider);
 
@@ -53,17 +54,6 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     }
   }
 
-  /// 新清单相对已安装版本新增的主机。
-  List<String> _addedHosts(ImportPreview p) {
-    final old = p.existing?.manifest;
-    if (old == null) return const [];
-    final before = manifestHosts(old).toSet();
-    return [
-      for (final h in p.hosts)
-        if (!before.contains(h)) h,
-    ];
-  }
-
   Future<void> _install() async {
     setState(() {
       _busy = true;
@@ -84,9 +74,10 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
-    final added = preview == null ? const <String>[] : _addedHosts(preview);
     final canInstall =
-        preview != null && !_busy && (added.isEmpty || _hostsConfirmed);
+        preview != null &&
+        !_busy &&
+        (!preview.needsPermissionConfirmation || _permissionsConfirmed);
     return AlertDialog(
       title: Text(widget.pending.isUpdate ? '更新同步来的源' : '安装同步来的源'),
       content: SizedBox(
@@ -98,7 +89,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
             children: [
               if (preview == null && _busy)
                 const Center(child: CircularProgressIndicator()),
-              if (preview != null) ..._previewBody(preview, added),
+              if (preview != null) ..._previewBody(preview),
               if (_errors case final errors?) ...[
                 const SizedBox(height: 12),
                 _ErrorBox(errors),
@@ -120,7 +111,8 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     );
   }
 
-  List<Widget> _previewBody(ImportPreview p, List<String> added) {
+  List<Widget> _previewBody(ImportPreview p) {
+    final added = p.newHosts.toSet();
     final theme = Theme.of(context);
     final m = p.manifest;
     final version = p.existing == null
@@ -174,14 +166,21 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
             ],
           ),
         ),
-      if (added.isNotEmpty)
+      ...loginStorageKeyPreview(context, p),
+      if (p.needsPermissionConfirmation)
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
-          value: _hostsConfirmed,
+          value: _permissionsConfirmed,
           onChanged: _busy
               ? null
-              : (v) => setState(() => _hostsConfirmed = v ?? false),
-          title: Text('允许访问新增的 ${added.length} 个主机'),
+              : (v) => setState(() => _permissionsConfirmed = v ?? false),
+          title: Text(
+            p.newLoginStorageKeys.isEmpty
+                ? '允许访问新增的 ${added.length} 个主机'
+                : added.isEmpty
+                ? '允许读取上方新增的网页存储键'
+                : '允许访问新增主机并读取新增的网页存储键',
+          ),
         ),
       for (final w in p.warnings)
         Padding(

@@ -2,7 +2,7 @@
 ///
 /// | 部分 | 执行位置 | 脚本侧形态 |
 /// |---|---|---|
-/// | [asyncHostPaths]（http / storage / cookies / ui.openWebView） | 主 isolate | 返回 Promise |
+/// | [asyncHostPaths]（http / storage / cookies / login / ui.openWebView） | 主 isolate | 返回 Promise |
 /// | [notificationPaths]（log.* / ui.toast） | 主 isolate，发出即忘 | 同步返回 `undefined` |
 /// | `crypto.*`、`html.*`（[tsumugiWorkerHost]） | worker isolate | 同步 |
 /// | `tsumugi.source` | 嵌入 prelude 的常量 | 冻结的对象 |
@@ -26,6 +26,7 @@ const asyncHostPaths = {
   'storage.remove',
   'cookies.get',
   'cookies.set',
+  'login.get',
   'ui.openWebView',
 };
 
@@ -110,10 +111,10 @@ const _preludeBody = r'''
   }
 
   const api = { source: deepFreeze(SOURCE) };
-  const passthrough = ['http', 'crypto', 'storage', 'cookies', 'ui', 'log'];
+  const passthrough = ['http', 'crypto', 'storage', 'cookies', 'login', 'ui', 'log'];
   for (let i = 0; i < passthrough.length; i++) {
     const ns = passthrough[i];
-    if (raw[ns] !== undefined) api[ns] = raw[ns];
+    if (raw[ns] !== undefined) api[ns] = ns === 'login' ? freeze(raw[ns]) : raw[ns];
   }
   if (H !== undefined) {
     api.html = freeze({

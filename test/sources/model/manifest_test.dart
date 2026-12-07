@@ -10,6 +10,43 @@ Map<String, dynamic> _fixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
+  test('loginStorageKeys 校验字段形状、长度、数量与重复键', () {
+    final json = _fixture('mock_login_storage.json');
+    final manifest = SourceManifest.fromJson(json);
+    expect(manifest.loginStorageKeys, ['access_token']);
+    expect(manifest.validate(), isEmpty);
+    expect(manifest.toJson()['loginStorageKeys'], ['access_token']);
+    for (final keys in [
+      null,
+      'access_token',
+      [42],
+    ]) {
+      expect(
+        () => SourceManifest.fromJson({...json, 'loginStorageKeys': keys}),
+        throwsFormatException,
+      );
+    }
+    for (final keys in [
+      List.generate(17, (i) => 'key$i'),
+      ['a', 'a'],
+      ['a/b'],
+      [''],
+      ['a' * 65],
+      ['a\n'],
+    ]) {
+      final invalid = SourceManifest.fromJson({
+        ...json,
+        'loginStorageKeys': keys,
+      });
+      expect(invalid.validate(), contains(startsWith('loginStorageKeys')));
+    }
+    final boundary = SourceManifest.fromJson({
+      ...json,
+      'loginStorageKeys': ['a' * 64, 'A_.-1'],
+    });
+    expect(boundary.validate(), isEmpty);
+  });
+
   group('SourceManifest', () {
     test('解析声明式示例源，并忽略未知字段', () {
       final m = SourceManifest.fromJson(_fixture('declarative_comic.json'));

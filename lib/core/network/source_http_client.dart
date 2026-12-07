@@ -83,6 +83,7 @@ class SourceNetworkConfig {
     required this.sourceId,
     required this.baseUrl,
     Iterable<String> allowedHosts = const [],
+    Iterable<String> loginStorageKeys = const [],
     this.defaultHeaders = const {},
     this.timeout = const Duration(seconds: 15),
     this.rateLimit,
@@ -92,11 +93,13 @@ class SourceNetworkConfig {
     this.maxResponseBytes = 20 * 1024 * 1024,
     this.challengeDetector = const ChallengeDetector(),
   }) : allowedHosts = List.unmodifiable(allowedHosts),
+       loginStorageKeys = List.unmodifiable(loginStorageKeys),
        hostPolicy = HostPolicy(baseUrl: baseUrl, allowedHosts: allowedHosts);
 
   final String sourceId;
   final Uri baseUrl;
   final List<String> allowedHosts;
+  final List<String> loginStorageKeys;
   final HostPolicy hostPolicy;
 
   /// 每个请求都会带上的 headers（请求自带的同名 header 优先，名称不区分大小写）。
@@ -203,6 +206,7 @@ class NetRequest {
     this.url, {
     this.method = 'GET',
     this.headers = const {},
+    this.sensitiveHeaders = const {},
     this.body,
     this.followRedirects = true,
     this.throwOnHttpError = false,
@@ -217,6 +221,9 @@ class NetRequest {
   /// GET | POST | PUT | DELETE | HEAD | PATCH | OPTIONS（不区分大小写）。
   final String method;
   final Map<String, String> headers;
+
+  /// 含登录令牌的请求头名称（不区分大小写）。
+  final Set<String> sensitiveHeaders;
   final NetBody? body;
   final bool followRedirects;
 

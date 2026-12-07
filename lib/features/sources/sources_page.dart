@@ -124,10 +124,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   /// 「登录 / 打开网页」：在 WebView 中打开清单的 `loginUrl`（architecture §5.3）。
   Future<void> _openLogin(InstalledSource source) async {
     try {
-      final done = await ref
-          .read(sourceVerificationProvider)
-          .openLoginPage(source.id);
-      if (done && mounted) _showSnack('已保存「${source.name}」的 Cookie 与登录状态');
+      await ref.read(sourceVerificationProvider).openLoginPage(source.id);
     } on Object catch (e) {
       if (!mounted) return;
       final info = describeSourceError(e);

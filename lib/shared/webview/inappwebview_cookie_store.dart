@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
@@ -5,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/network/source_session.dart';
 import '../../sources/source.dart';
+import 'login_storage_capture.dart';
 import 'webview_models.dart';
 
 /// 本应用支持 WebView 的平台。
@@ -69,6 +71,23 @@ class InAppWebCookieStore implements WebCookieStore {
   }
 }
 
+/// 移动平台的全局网页存储；Windows 由页面经 CDP 清理。
+class InAppWebDataStore implements WebDataStore {
+  const InAppWebDataStore();
+
+  @override
+  Future<void> clearAll() async {
+    if (Platform.isAndroid) {
+      await iaw.WebStorageManager.instance().deleteAllData();
+    } else if (Platform.isIOS) {
+      await iaw.WebStorageManager.instance().removeDataModifiedSince(
+        dataTypes: iaw.WebsiteDataType.values.toSet(),
+        date: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
+    }
+  }
+}
+
 /// 经存活的验证页读取 / 清空 Cookie（[LiveWebView]）。
 ///
 /// Windows 上直接对该页面的 WebView2 调用 CDP（`Network.getCookies` / `Network.clearBrowserCookies`），
@@ -82,6 +101,44 @@ class InAppLiveWebView implements LiveWebView {
 
   iaw.InAppWebViewController get _controller =>
       controller ?? (throw StateError('WebView 尚未创建'));
+
+  @override
+  Future<Uri?> mainFrameUrl() => _controller.getUrl();
+
+  @override
+  Future<LocalStorageRead> readLocalStorage(List<String> keys) async {
+    final encodedKeys = jsonEncode(keys);
+    final result = await _controller
+        .evaluateJavascript(
+          source:
+              '''
+(() => {
+  const result = Object.create(null);
+  for (const key of $encodedKeys) {
+    try { result[key] = localStorage.getItem(key); }
+    catch (_) { result[key] = null; }
+  }
+  return JSON.stringify(result);
+})()
+''',
+        )
+        .timeout(const Duration(seconds: 2));
+    return parseLocalStorage(result, keys);
+  }
+
+  Future<void> clearOrigins(Set<String> origins) async {
+    for (final origin in origins) {
+      final result = await _controller
+          .callDevToolsProtocolMethod(
+            methodName: 'Storage.clearDataForOrigin',
+            parameters: {'origin': origin, 'storageTypes': 'all'},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (result is! Map || result.containsKey('error')) {
+        throw StateError('Storage.clearDataForOrigin failed');
+      }
+    }
+  }
 
   @override
   Future<List<WebCookie>> cookiesFor(Uri url) async {

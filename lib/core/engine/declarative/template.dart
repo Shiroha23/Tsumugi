@@ -11,10 +11,15 @@ String renderTemplate(
   String template,
   Map<String, String> vars, {
   void Function(String name)? onMissing,
+  void Function(String name)? onSubstituted,
 }) => template.replaceAllMapped(_placeholder, (m) {
   final name = m.group(1)!;
   final value = vars[name];
-  if (value == null) onMissing?.call(name);
+  if (value == null) {
+    onMissing?.call(name);
+  } else {
+    onSubstituted?.call(name);
+  }
   return value ?? '';
 });
 

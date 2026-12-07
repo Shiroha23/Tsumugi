@@ -214,7 +214,7 @@ docs/
 - **更新确认**：预览中照常列出将访问的主机；若新清单的主机集合（`baseUrl` 主机 + `allowedHosts`）**不是**旧集合的子集，
   新增的主机单独高亮列出，需要用户再确认一次（`ImportPreview.newHosts`，按小写后的字符串比较，不按通配符展开——
   旧集合为 `*.example.com` 时新出现的 `img.example.com` 也算新增，宁可多问）。旧清单无法解析时全部主机视为新增。
-  `loginStorageKeys`（source-spec §5.1）同样处理：新增的键单独列出并需要再确认一次。
+  `loginStorageKeys`（source-spec §5.1）同样处理：新增的键单独列出，与新增主机一并再次确认。
 - **退订**：删除仓库记录，已装的源保留（变为不再检查更新的源，源页面显示“仓库已移除”）。
 - **界面**：源页面增加「仓库」入口：添加（输入地址 → 取索引 → 展示仓库名与源数量 → 确认订阅）、列表、按类型 / 语言 / nsfw 过滤的
   源浏览、安装 / 更新按钮、“全部更新”（逐个弹出预览，不批量跳过确认）。
@@ -667,7 +667,7 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   按 sourceId 提供同一个会话，**源实例（声明式 / 脚本）与图片加载器的客户端共用它**，因此登录 / 验证
   Cookie 对图片同样有效。源被删除时丢弃其会话。会话按源持久化，重启后登录 / 验证状态仍有效，见下方「会话持久化」。
 - **会话持久化**（[#21](https://github.com/Shiroha23/Tsumugi/issues/21)）：`SessionPersistence`（`core/network/session_persistence.dart`）
-  把每个源的 Cookie 与 WebView 同步来的 User-Agent 存为**一个源一个文件**：
+  把每个源的 Cookie、登录令牌与 WebView 同步来的 User-Agent 存为**一个源一个文件**：
   `<应用支持目录>/source_sessions/<sourceId 的 UTF-8 字节的 sha256>.json`（应用支持目录不会被系统当作缓存清理；
   文件名定长，不受 sourceId 长度影响——清单不限制 id 长度，直接编码可能超过 255 字符的文件名上限；
   也避开 `..`、Windows 保留名与大小写不敏感的文件系统带来的冲突）。
@@ -702,7 +702,7 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   求值期间若已导航到别处则忽略；正则在后台 isolate 中串行求值、限时 1 s，超时则不再自动判断，
   避免恶意正则卡住界面）。点关闭为取消（读取 UA 期间仍可取消，读取限时 2 s）。
   **Cookie 在页面关闭前同步**（WebView 仍存活）：同步失败时页面不关闭，提示用户重试「完成」或取消，
-  不会把读取失败当作 0 个；一个 Cookie 也没读到时给出提示。同步后清空该页面的 Cookie，页面 pop 后
+  不会把读取失败当作 0 个；写入登录令牌时提示数量。同步期间暂时禁用取消。同步后清空该页面的 Cookie，页面 pop 后
   再等其销毁、清空全局存储一次，退出动画中的旧页面之后的写入不会留给下一个源。
 - **Cookie 同步**：页面关闭前对「`baseUrl`、`allowedHosts` 中的非通配主机、本次访问过的白名单内地址」逐个读取 WebView
   中会发往该地址的 Cookie（含 HttpOnly），以**主机限定**（不带 Domain）、保留 Path / 过期时间 / Secure /
@@ -716,25 +716,29 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   因为 WebView 的 Cookie 存储是全局的，**打开前与结束后都清空 WebView 的 Cookie**（Windows 上插件报告清空失败时不打开验证页；Android 的返回值只表示是否删掉了 Cookie，不作判断），
   所以一个源的验证页看不到、也同步不到其他源留下的 Cookie。代价：每次打开验证页都从空白状态开始
   （源 Cookie Jar 中已有的 Cookie 不会预先放进 WebView）。网页存储（localStorage 等）的清空见下一条。
-- **网页存储令牌**（source-spec §5.1，**已定方案，尚未实现**）：清单声明了 `loginStorageKeys` 的源，在登录页中按以下方式读取令牌。
+- **网页存储令牌**（source-spec §5.1）：清单声明了 `loginStorageKeys` 的源，在登录页中按以下方式读取令牌。
   - 读取：主框架每次加载完成（`onLoadStop`）时，以及「完成」同步 Cookie 之前，若主框架地址的主机在白名单内，
     在主框架中执行一段只读脚本，对每个声明的键调用 `localStorage.getItem`，返回 `{键: 值或 null}`；不进入 iframe
     （Android / iOS / Windows 都只对主框架求值）。返回值在 Dart 侧重新校验：必须是对象、只含声明的键、值为字符串或 null，
-    再按 source-spec §5.1 检查长度与字符，不符合的丢弃并提示键名。单次读取限时 2 s。页面可以改写
-    `Storage.prototype`，所以读到的值只当作“该站点愿意给出的数据”，不据此做任何其他判断。
+    再按 source-spec §5.1 检查长度与字符，不符合的丢弃并提示键名。单次读取限时 2 s，前后均检查主框架地址在白名单内且 origin 一致。
+    页面可以改写 `Storage.prototype`，所以读到的值只当作“该站点愿意给出的数据”，不据此做任何其他判断。
   - 页面内暂存“本次读到的最新值”，只在「完成」时随 Cookie 一起写入 `SourceSession`（取消不写）；
     「完成」时的最后一次读取失败不阻止关闭，只用之前读到的值，并提示。
   - 保存：`SourceSession` 增加 `loginValues`（键 → 值），写入时覆盖同名键、保留其他键；与 Cookie、UA 在同一个会话文件中
-    原子写入（会话文件增加 `loginValues` 字段，旧文件没有该字段时视为空）。源升级 / 覆盖安装后，按新清单删除不再声明的键。
+    原子写入。会话文件沿用原有版本，新增可选的 `loginValues` 字段，加载时跳过无效项。源升级 / 覆盖安装后，按新清单删除不再声明的键。
     值不进日志、不进错误信息、不进 WebDAV 同步。
   - 使用：声明式引擎渲染请求 `headers` 时提供 `login.<key>` 变量（只在请求头中提供，URL / 请求体中不提供）；
     带有这类值的请求头在网络层标记为敏感，跨主机重定向时与 `Authorization` / `Cookie` 一样剥离，调试日志中打码。
     脚本引擎增加宿主函数 `tsumugi.login.get`（非交互路径，不暂停计时），在主 isolate 中读 `SourceSession`，
     只返回声明过的键。
-  - **清空网页存储**：打开登录页之前与关闭之后（与清空 Cookie 同时）清空 WebView 的全部网页数据
+  - **清空网页存储**：打开登录页前与结束时，按平台清理 WebView 的网页数据
     （localStorage、sessionStorage、IndexedDB、Cache Storage 等），**对所有源都做**，不只针对声明了 `loginStorageKeys` 的源——
-    否则未声明的源留下的数据也可能被下一个声明了同一主机的源读到。各平台的清空方式在实现时确认；某个平台报告清空失败时，
-    与 Cookie 一样不打开登录页。代价：站点保存在本地的“记住我”等状态每次都会丢失。
+    否则未声明的源留下的数据也可能被下一个声明了同一主机的源读到。Android（`flutter_inappwebview_android` 1.2.0-beta.3）调用 `WebStorageManager.deleteAllData`，清理范围由系统 WebView 决定；
+    iOS（`flutter_inappwebview_ios` 1.2.0-beta.3）调用 `WebStorageManager.removeDataModifiedSince`，以 Unix epoch 和 `WebsiteDataType.values` 清理。
+    Windows（`flutter_inappwebview_windows` 0.7.0-beta.3）先以 `about:blank` 创建 WebView2，以 CDP `Storage.clearDataForOrigin`（`storageTypes` 为 `all`）清空起始地址、
+    baseUrl 和非通配主机的 HTTP / HTTPS origin。完成或取消时离开当前网页，再清空已知和本次主框架访问的 origin。
+    Windows 只清理这些 origin，独立子框架的 origin 不一定覆盖；若应用在关闭前崩溃，通配子域或非默认端口的未知 origin 可能残留。
+    清理失败时阻止加载起始页；Windows 关闭前清理失败时提示并以 E_UNSUPPORTED 结束。
 - **User-Agent**：清单 `headers` 设置了 `User-Agent` 时，WebView 使用同一个 UA；否则完成时读取 WebView 的
   `navigator.userAgent` 记入会话，此后该源（含图片）未显式指定 UA 的请求都带上它
   （优先级：请求 headers > 清单 headers > 会话 UA）。限制：只同步 UA 字符串，TLS / HTTP2 指纹、

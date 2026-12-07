@@ -32,6 +32,7 @@ void main() {
         verifier: SourceVerifier(
           launcher: launcher,
           cookies: store,
+          webData: FakeWebDataStore(),
           isForeground: () => foreground,
           throttle: WebViewThrottle(clock: clock.call),
         ),

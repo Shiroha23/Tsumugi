@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/engine/declarative/fetcher.dart';
 import 'package:tsumugi/core/engine/script/quickjs_script_runtime.dart';
+import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/sources/declarative/declarative_source.dart';
+import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/source.dart';
@@ -17,6 +22,48 @@ Matcher throwsSource(SourceErrorCode code, {int? status}) => throwsA(
 void main() {
   late List<String> logs;
   setUp(() => logs = []);
+
+  test('登录变量只代入声明的请求头，并标记实际代入的头', () async {
+    final json = jsonDecode(
+      File('test/fixtures/sources/mock_login_storage.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final rules = json['rules'] as Map<String, dynamic>;
+    final request = rules['search']['request'] as Map<String, dynamic>;
+    request['url'] = '/token/me?value={{login.access_token}}';
+    request['method'] = 'POST';
+    request['body'] = 'value={{login.access_token}}';
+    request['headers']['X-Other'] = '{{login.unlisted}}';
+
+    final session = SourceSession();
+    final fetcher = FixtureFetcher({
+      'POST http://example.com/token/me?value=': 'comic/search.html',
+    });
+    final source = DeclarativeSource(
+      manifest: SourceManifest.fromJson(json),
+      fetcher: fetcher,
+      session: session,
+      log: logs.add,
+    );
+    addTearDown(source.dispose);
+
+    await source.search('', 1);
+    expect(fetcher.requests.last.headers['Authorization'], 'Bearer ');
+    expect(fetcher.requests.last.sensitiveHeaders, isEmpty);
+    expect(logs, contains(contains('{{login.access_token}}')));
+
+    await session.mergeLoginValues({
+      'access_token': 'fixture-token',
+      'unlisted': 'hidden',
+    });
+    await source.search('', 1);
+    final sent = fetcher.requests.last;
+    expect(sent.headers['Authorization'], 'Bearer fixture-token');
+    expect(sent.headers['X-Other'], '');
+    expect(sent.url.queryParameters['value'], '');
+    expect(sent.body, 'value=');
+    expect(sent.sensitiveHeaders, {'authorization'});
+    expect(logs.join(), isNot(contains('fixture-token')));
+  });
 
   group('comic: search → detail → content', () {
     const base = 'https://comic.example.com';

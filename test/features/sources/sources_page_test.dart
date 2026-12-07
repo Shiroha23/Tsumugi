@@ -220,6 +220,49 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('本地更新只确认一次新增主机和登录存储键', (tester) async {
+    await registry.importText(fixture('declarative_comic.json'));
+    await pumpPage(tester);
+    await openImportDialog(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      comicWith({
+        'version': '1.2.0',
+        'allowedHosts': ['new.example.com'],
+        'loginStorageKeys': ['access_token'],
+      }),
+    );
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录后读取的网页存储'), findsOneWidget);
+    expect(find.text('access_token（新增）'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '更新'));
+    await tester.pumpAndSettle();
+    final confirmation = find.ancestor(
+      of: find.text('确认新增的源权限'),
+      matching: find.byType(AlertDialog),
+    );
+    expect(
+      find.descendant(of: confirmation, matching: find.text('new.example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: confirmation, matching: find.text('access_token')),
+      findsOneWidget,
+    );
+    expect((await registry.get('com.example.comic'))!.version, '1.0.0');
+
+    await tester.tap(find.text('确认并更新'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      (await registry.get('com.example.comic'))!.manifest!.loginStorageKeys,
+      ['access_token'],
+    );
+    await unmount(tester);
+  });
+
   testWidgets('降级被拒绝', (tester) async {
     await registry.importText(comicWith({'version': '2.0.0'}));
     await pumpPage(tester);
@@ -507,14 +550,13 @@ void main() {
   });
 
   group('登录 / 打开网页（#59）', () {
-    testWidgets('调用验证流程打开登录页；完成后提示', (tester) async {
+    testWidgets('调用验证流程打开登录页', (tester) async {
       await registry.importText(fixture('declarative_comic.json'));
       await pumpPage(tester);
 
       await openMenuItem(tester, '登录 / 打开网页');
       expect(verification.loginCalls, ['com.example.comic']);
       expect(verification.calls, isEmpty, reason: '不走「打开验证页」的地址选择');
-      expect(find.text('已保存「示例漫画」的 Cookie 与登录状态'), findsOneWidget);
       await unmount(tester);
     });
 

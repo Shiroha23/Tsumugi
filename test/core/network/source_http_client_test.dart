@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
@@ -23,6 +26,20 @@ Matcher throwsNet(NetworkErrorKind kind, {int? status, String? host}) =>
           ),
     );
 
+class _FailingAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    throw StateError('请求头：${options.headers}');
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   late MockServer server;
   late DioSourceHttpClient client;
@@ -40,6 +57,57 @@ void main() {
 
   int hitsWhere(bool Function(RecordedRequest r) test) =>
       server.requests.where(test).length;
+
+  test('敏感头同主机保留，跨主机后不再转发', () async {
+    for (final (target, expected) in [
+      ('/echo', 'fixture-token'),
+      ('http://img.example.com/echo', null),
+    ]) {
+      final request = NetRequest(
+        '/redirect?to=${Uri.encodeQueryComponent(target)}',
+        headers: const {'X-Token': 'fixture-token', 'X-Public': 'yes'},
+        sensitiveHeaders: const {'X-TOKEN'},
+      );
+      await client.request(request);
+      expect(server.requests.last.headers['x-token'], expected);
+      expect(server.requests.last.headers['x-public'], 'yes');
+
+      final stream = await client.openStream(request);
+      await stream.body.drain<void>();
+      expect(server.requests.last.headers['x-token'], expected);
+    }
+  });
+
+  test('请求头入错时诊断字符串打码，底层异常不泄露值', () async {
+    final failing = DioSourceHttpClient(
+      SourceNetworkConfig(
+        sourceId: 'com.example.token',
+        baseUrl: Uri.parse('https://example.com'),
+        maxRetries: 0,
+      ),
+      adapter: _FailingAdapter(),
+    );
+    addTearDown(failing.close);
+    const request = NetRequest(
+      '/',
+      headers: {'X-Token': 'fixture-token'},
+      sensitiveHeaders: {'x-token'},
+    );
+    final sanitized = throwsA(
+      isA<NetworkException>()
+          .having(
+            (e) => e.toString(),
+            '诊断',
+            allOf(
+              contains('x-token: <login>'),
+              isNot(contains('fixture-token')),
+            ),
+          )
+          .having((e) => e.cause, 'cause', isNull),
+    );
+    await expectLater(failing.request(request), sanitized);
+    await expectLater(failing.openStream(request), sanitized);
+  });
 
   group('基本请求', () {
     test('相对 URL 基于 baseUrl，带上默认 headers', () async {

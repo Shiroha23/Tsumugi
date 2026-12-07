@@ -30,6 +30,7 @@
 /// | `* /echo` | 以 JSON 返回 method / host / path / query / headers / cookies / body |
 /// | `POST /login`（form：user、pass=secret） | 成功时 `Set-Cookie: session=…` 并 303 到 `/members` |
 /// | `GET /members` | 需要 `session` Cookie，否则 401 |
+/// | `GET /token/login`、`/token/blank`、`/token/me` | 网页存储登录页、空白页与 Bearer 令牌接口 |
 /// | `GET /cookie/set?name=&value=` | 设置任意 Cookie |
 /// | `GET /challenge` | 403 + `cf-mitigated: challenge` 响应头 |
 /// | `GET /challenge/page` | 无 `verified` Cookie 时 503 + 含验证表单的页面，有则 200 |
@@ -75,6 +76,9 @@ import 'package:pointycastle/export.dart'
         PaddedBlockCipherImpl,
         PaddedBlockCipherParameters,
         ParametersWithIV;
+
+/// 仅用于回环地址上的网页存储测试。
+const mockLoginToken = 'example-local-storage-token';
 
 class MockServer {
   MockServer._(
@@ -512,6 +516,21 @@ class MockServer {
         }
         res.statusCode = HttpStatus.unauthorized;
         return _json(res, {'error': 'bad credentials'});
+      case '/token/login' when req.method == 'GET':
+        return _html(res, 'pages/token_login.html', {'token': mockLoginToken});
+      case '/token/blank' when req.method == 'GET':
+        return _html(res, 'pages/token_blank.html');
+      case '/token/me' when req.method == 'GET':
+        if (req.headers.value(HttpHeaders.authorizationHeader) !=
+            'Bearer $mockLoginToken') {
+          res.statusCode = HttpStatus.unauthorized;
+          return _json(res, {'error': 'login required'});
+        }
+        return _json(res, {
+          'items': [
+            {'id': 'me', 'title': '已登录'},
+          ],
+        });
       case '/members':
         final session = req.cookies
             .where((c) => c.name == 'session')

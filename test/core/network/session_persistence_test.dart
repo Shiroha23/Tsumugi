@@ -41,6 +41,61 @@ void main() {
     for (final c in await s.cookieJar.loadForRequest(uri)) c.name: c.value,
   };
 
+  test('登录令牌合并、持久化、撤销声明与清除', () async {
+    final source = SourceSession.persistent(a, persistence);
+    await source.mergeLoginValues({'a': 'first', 'b': 'kept'});
+    await source.mergeLoginValues({'a': 'latest'});
+    expect(source.loginValues, {'a': 'latest', 'b': 'kept'});
+    expect(() => source.loginValues['a'] = 'x', throwsUnsupportedError);
+
+    final restored = restart(a);
+    await restored.ready;
+    expect(restored.loginValues, source.loginValues);
+    await restored.pruneLoginValues({'a'});
+    expect(restored.loginValues, {'a': 'latest'});
+    final pruned = restart(a);
+    await pruned.ready;
+    expect(pruned.loginValues, {'a': 'latest'});
+    await pruned.clear();
+    expect(pruned.loginValues, isEmpty);
+    expect(await fileOf(a).exists(), isFalse);
+  });
+
+  test('旧会话文件兼容，跳过损坏的登录令牌而保留其他数据', () async {
+    final old = {
+      'version': SessionPersistence.formatVersion,
+      'userAgent': 'fixture-UA',
+      'cookies': [
+        {'host': comic.host, 'name': 'session', 'value': 'yes'},
+      ],
+    };
+    await fileOf(a).writeAsString(jsonEncode(old));
+    final legacy = restart(a);
+    await legacy.ready;
+    expect(legacy.loginValues, isEmpty);
+    expect(await cookiesOn(legacy, comic), {'session': 'yes'});
+    expect(await fileOf(a).exists(), isTrue);
+
+    await fileOf(a).writeAsString(
+      jsonEncode({
+        ...old,
+        'loginValues': {
+          'good': 'fixture-token',
+          'long': 'a' * 8193,
+          'control': '\u2028',
+          'number': 42,
+        },
+      }),
+    );
+    final partial = restart(a);
+    await partial.ready;
+    expect(partial.loginValues, {'good': 'fixture-token'});
+    expect(partial.userAgent, 'fixture-UA');
+    expect(await cookiesOn(partial, comic), {'session': 'yes'});
+    expect(await fileOf(a).exists(), isTrue);
+    expect(logs.join(), isNot(contains('fixture-token')));
+  });
+
   group('文件名', () {
     test('文件名为 sourceId 的 sha256，定长且不受 id 内容影响', () {
       final names = {

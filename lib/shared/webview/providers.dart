@@ -52,6 +52,7 @@ WebCookieStore webCookieStore(Ref ref) =>
 SourceVerifier sourceVerifier(Ref ref) => SourceVerifier(
   launcher: ref.watch(webViewLauncherProvider),
   cookies: ref.watch(webCookieStoreProvider),
+  webData: const InAppWebDataStore(),
   isForeground: ref.watch(appInForegroundProvider),
   log: (m) => debugPrint('[webview] $m'),
 );

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/engine/script/script_runtime.dart';
+import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/core/storage/source_storage.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -44,11 +45,14 @@ SourceManifest _hostManifest({String id = 'com.example.script.host'}) =>
 
 class _FakeUi implements ScriptUi {
   final requests = <WebViewRequest>[];
+  Future<void> Function(WebViewRequest)? onOpen;
   final toasts = <String>[];
 
   @override
-  Future<void> openWebView(WebViewRequest request) async =>
-      requests.add(request);
+  Future<void> openWebView(WebViewRequest request) async {
+    requests.add(request);
+    await onOpen?.call(request);
+  }
 
   @override
   void toast(String sourceId, String message) =>
@@ -154,6 +158,7 @@ void main() {
     ScriptHostLimits hostLimits = const ScriptHostLimits(),
     ScriptLimits limits = const ScriptLimits(),
     SourceStorage? store,
+    SourceSession? session,
   }) async {
     final source = await ScriptSource.create(
       manifest: manifest,
@@ -163,6 +168,7 @@ void main() {
         baseUrl: manifest.baseUrl,
         allowedHosts: manifest.allowedHosts,
         headers: manifest.headers,
+        session: session,
       ),
       storage: store ?? storage,
       ui: ui,
@@ -174,6 +180,35 @@ void main() {
     created.add(source);
     return source;
   }
+
+  test('login.get 只读声明键，openWebView 后在同一次调用读到新值', () async {
+    final manifest = _hostManifest().copyWith(
+      loginStorageKeys: ['access_token', 'missing'],
+      script: File('$_fixtures/login/storage.js').readAsStringSync(),
+    );
+    final session = SourceSession();
+    await session.mergeLoginValues({
+      'access_token': 'fixture-token',
+      'unlisted': 'private',
+    });
+    final ui = _FakeUi()
+      ..onOpen = (request) async {
+        await request.session.mergeLoginValues({
+          'access_token': 'new-fixture-token',
+        });
+      };
+    final source = await open(manifest, session: session, ui: ui);
+    final result = await source.search('', 1);
+    expect(jsonDecode(result.items.single.title), {
+      'before': 'fixture-token',
+      'missing': null,
+      'unlisted': 'Error',
+      'nonString': 'Error',
+      'frozen': true,
+      'after': 'new-fixture-token',
+    });
+    expect(ui.requests, hasLength(1));
+  });
 
   group('comic script source', () {
     test('search → detail → content', () async {
@@ -702,6 +737,7 @@ void main() {
       'html',
       'http',
       'log',
+      'login',
       'source',
       'storage',
       'ui',

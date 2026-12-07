@@ -10,6 +10,7 @@ class FetchRequest {
     required this.url,
     this.method = 'GET',
     this.headers = const {},
+    this.sensitiveHeaders = const {},
     this.body,
     this.charset,
   });
@@ -19,6 +20,7 @@ class FetchRequest {
   /// `GET` 或 `POST`。
   final String method;
   final Map<String, String> headers;
+  final Set<String> sensitiveHeaders;
   final String? body;
 
   /// 强制按此字符集（WHATWG 标签）解码响应；null 时由网络层自动识别。

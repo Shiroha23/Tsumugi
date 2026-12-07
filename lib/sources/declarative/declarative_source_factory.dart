@@ -32,6 +32,7 @@ class SourceHttpFetcher implements Fetcher {
           request.url.toString(),
           method: request.method,
           headers: request.headers,
+          sensitiveHeaders: request.sensitiveHeaders,
           body: request.body == null ? null : NetBody.text(request.body!),
         ),
       );
@@ -86,6 +87,8 @@ class DeclarativeSourceFactory implements SourceFactory {
       final source = DeclarativeSource(
         manifest: manifest,
         fetcher: SourceHttpFetcher(http),
+        // 只有声明了 loginStorageKeys 的源才需要会话（读取登录令牌）。
+        session: manifest.loginStorageKeys.isEmpty ? null : http.session,
         scriptRuntimeFactory: scriptRuntimeFactory,
         settings: settings,
         log: (m) => log('[${manifest.id}] $m'),

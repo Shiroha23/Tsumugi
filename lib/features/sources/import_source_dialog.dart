@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'manifest_file_picker.dart';
+import 'source_permissions.dart';
 
 /// 导入源：粘贴 JSON / 剪贴板 / 选择文件 → 预览（名称、类型、版本、访问的主机）→ 安装。
 ///
@@ -86,7 +87,11 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   });
 
   void _install() => _run(() async {
-    final installed = await _registry.install(_preview!);
+    final preview = _preview!;
+    if (!await confirmNewSourcePermissions(context, preview) || !mounted) {
+      return;
+    }
+    final installed = await _registry.install(preview);
     if (mounted) Navigator.of(context).pop(installed);
   });
 
@@ -224,10 +229,15 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             children: [
               Icon(Icons.public, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 8),
-              Expanded(child: SelectableText(host)),
+              Expanded(
+                child: SelectableText(
+                  p.newHosts.contains(host) ? '$host（新增）' : host,
+                ),
+              ),
             ],
           ),
         ),
+      ...loginStorageKeyPreview(context, p),
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
         _MessageBox(messages: p.warnings, error: false),

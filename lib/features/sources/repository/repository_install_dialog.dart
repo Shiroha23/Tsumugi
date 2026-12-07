@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
+import '../source_permissions.dart';
 
 /// 从仓库安装 / 更新一个源的结果。
 enum RepositoryInstallResult {
@@ -19,7 +20,7 @@ enum RepositoryInstallResult {
 
 /// 下载并校验清单 → 预览（访问的主机；更新时新增的主机单独高亮）→ 安装。
 ///
-/// 新增主机时，点「更新」后还要在第二个对话框中确认一次（architecture §4.4）。
+/// 新增主机或登录存储键时，点「更新」后在同一个对话框中再次确认（architecture §4.4）。
 /// [batch] 为「全部更新」中的第 [position] 个，此时额外提供「停止」。
 Future<RepositoryInstallResult> showRepositoryInstallDialog(
   BuildContext context, {
@@ -86,7 +87,7 @@ class _RepositoryInstallDialogState
 
   Future<void> _install() async {
     final preview = _preview!;
-    if (preview.newHosts.isNotEmpty && !await _confirmNewHosts(preview)) {
+    if (!await confirmNewSourcePermissions(context, preview) || !mounted) {
       return;
     }
     setState(() {
@@ -103,44 +104,6 @@ class _RepositoryInstallDialogState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<bool> _confirmNewHosts(ImportPreview preview) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认新增的主机'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('更新后「${preview.manifest.name}」将开始访问以下新的主机：'),
-            const SizedBox(height: 8),
-            for (final h in preview.newHosts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: SelectableText(
-                  h,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            const SizedBox(height: 8),
-            const Text('只有在你信任这些主机时才继续。'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确认并更新'),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
   }
 
   @override
@@ -260,12 +223,10 @@ class _RepositoryInstallDialogState
             ],
           ),
         ),
-      if (newHosts.isNotEmpty) ...[
+      ...loginStorageKeyPreview(context, p),
+      if (p.needsPermissionConfirmation) ...[
         const SizedBox(height: 12),
-        RepositoryMessageBox(
-          messages: ['新版本会访问 ${newHosts.length} 个之前没有的主机，更新前需要再次确认'],
-          error: true,
-        ),
+        RepositoryMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
       ],
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),

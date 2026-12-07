@@ -323,6 +323,46 @@ void main() {
       );
     });
 
+    test('登录键预览区分新增、无新增与旧清单不可用', () async {
+      final fresh = await registry.prepareImport(
+        comicWith({
+          'loginStorageKeys': ['first'],
+        }),
+      );
+      expect(fresh.loginStorageKeys, ['first']);
+      expect(fresh.newLoginStorageKeys, isEmpty);
+      expect(fresh.parsed.unknownFields, isNot(contains('loginStorageKeys')));
+      await registry.install(fresh);
+
+      final unchanged = await registry.prepareImport(
+        comicWith({
+          'version': '2.0.0',
+          'loginStorageKeys': ['first'],
+        }),
+      );
+      expect(unchanged.newLoginStorageKeys, isEmpty);
+      expect(unchanged.needsPermissionConfirmation, isFalse);
+
+      final added = await registry.prepareImport(
+        comicWith({
+          'version': '2.0.0',
+          'loginStorageKeys': ['first', 'second'],
+          'allowedHosts': ['extra.example.com'],
+        }),
+      );
+      expect(added.newLoginStorageKeys, ['second']);
+      expect(added.newHosts, contains('extra.example.com'));
+      expect(added.needsPermissionConfirmation, isTrue);
+
+      await db
+          .update(db.installedSources)
+          .write(
+            const InstalledSourcesCompanion(manifestJson: Value('{broken')),
+          );
+      final broken = await registry.prepareImport(added.parsed.manifestJson);
+      expect(broken.newLoginStorageKeys, ['first', 'second']);
+    });
+
     test('newHosts：新安装为空；旧清单不可用时全部视为新增', () async {
       final fresh = await registry.prepareImport(
         fixture('declarative_comic.json'),

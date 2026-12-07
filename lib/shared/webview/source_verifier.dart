@@ -7,11 +7,11 @@ import 'webview_throttle.dart';
 
 /// 编排一次 WebView 验证 / 登录（docs/architecture.md §5.3）：
 ///
-/// 1. 清空 WebView 的 Cookie（WebView 存储是全局的，避免看到其他源的 Cookie）；
+/// 1. 清空全局 Cookie 与网页存储，避免看到其他源留下的数据；
 /// 2. 显示验证页，等待用户**手动**完成或取消；
 /// 3. 用户完成时、**页面关闭前**（WebView 仍存活）读取白名单内主机的 Cookie，写入该源的
-///    [SourceSession]，必要时记下 WebView 的 UA，并清空 WebView 的 Cookie；
-/// 4. 页面销毁后再次清空 WebView 的 Cookie（兜底）。
+///    [SourceSession]，再保存登录令牌、必要时记下 UA，并清空 WebView 的 Cookie；
+/// 4. 页面销毁后再次清空全局 Cookie 与网页存储；Windows 的网页存储由页面关闭前清理。
 ///
 /// 同一时刻只显示一个验证页：用户发起的同源请求共用进行中的那一次，其他源的请求被拒绝。
 /// 脚本发起的打开（`userInitiated: false`）在已有任何验证页打开时一律被拒绝（不共用，
@@ -20,6 +20,7 @@ class SourceVerifier {
   SourceVerifier({
     required this.launcher,
     required this.cookies,
+    required this.webData,
     bool Function()? isForeground,
     WebViewThrottle? throttle,
     void Function(String message)? log,
@@ -29,6 +30,7 @@ class SourceVerifier {
 
   final WebViewLauncher launcher;
   final WebCookieStore cookies;
+  final WebDataStore webData;
   final WebViewThrottle throttle;
   final bool Function() _isForeground;
   final void Function(String message) _log;
@@ -108,19 +110,38 @@ class SourceVerifier {
     }
     var synced = false;
     try {
+      await webData.clearAll();
+    } on Object {
+      _log('clear WebView data failed');
+      throw const SourceException(
+        SourceErrorCode.unsupported,
+        '无法清空 WebView 的网页数据',
+      );
+    }
+    try {
       final outcome = await launcher.open(
         request,
         onComplete: (outcome, webView) async {
           final count = await _sync(request, session, outcome, webView);
+          final loginCount = await session.mergeLoginValues({
+            for (final key in request.loginStorageKeys)
+              key: ?outcome.loginValues[key],
+          });
           synced = true;
           try {
             await webView.clearCookies();
           } on Object catch (e) {
             _log('clear live WebView cookies failed: $e');
           }
-          return count;
+          return (cookies: count, loginValues: loginCount);
         },
       );
+      if (outcome.storageClearFailed) {
+        throw const SourceException(
+          SourceErrorCode.unsupported,
+          '无法清空 WebView 的网页数据',
+        );
+      }
       // 冷却只针对脚本打开过的验证页（source-spec §4.2）；用户主动打开与未能显示的情况不计。
       if (!userInitiated) {
         throttle.record(request.sourceId, completed: outcome.completed);
@@ -133,6 +154,11 @@ class SourceVerifier {
       }
       return outcome.completed;
     } finally {
+      try {
+        await webData.clearAll();
+      } on Object {
+        _log('clear WebView data failed');
+      }
       try {
         await cookies.clearAll();
       } on Object catch (e) {
