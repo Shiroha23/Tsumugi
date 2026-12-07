@@ -124,8 +124,8 @@ docs/
 - **源注册表** `sources/registry/`：`SourceRegistry` 负责导入（文本 / 文件字节；剪贴板由 UI 读取）、
   校验（先判 `apiVersion`，再查必填字段，最后 `SourceManifest.validate()`）、升级（同 id 版本更高；
   保留启用状态与排序）、拒绝降级、启用 / 禁用、删除、组内重排、按 `MediaType` 过滤。
-  导入分两步：`prepareImport` 生成预览（含将访问的主机 = baseUrl 主机 + allowedHosts、未知字段警告），
-  用户确认后 `install`。
+  导入分两步：`prepareImport` 生成预览（含将访问的主机 = baseUrl 主机 + allowedHosts、登录时读取的网页存储键
+  `loginStorageKeys`、未知字段警告），用户确认后 `install`。
 - **源设置**（source-spec §1.1）：用户修改过的值存为 `installed_sources.settings_json`（JSON 对象，只含改过的键；
   null 表示全部取默认），与清单在同一行，删除源时随行删除。`sources/model/source_settings.dart` 负责校验
   （`validateSettingDefinitions`，由 `SourceManifest.validate()` 调用）、按清单过滤保存的值（`sanitizeSettingValues`）
@@ -214,6 +214,7 @@ docs/
 - **更新确认**：预览中照常列出将访问的主机；若新清单的主机集合（`baseUrl` 主机 + `allowedHosts`）**不是**旧集合的子集，
   新增的主机单独高亮列出，需要用户再确认一次（`ImportPreview.newHosts`，按小写后的字符串比较，不按通配符展开——
   旧集合为 `*.example.com` 时新出现的 `img.example.com` 也算新增，宁可多问）。旧清单无法解析时全部主机视为新增。
+  `loginStorageKeys`（source-spec §5.1）同样处理：新增的键单独列出并需要再确认一次。
 - **退订**：删除仓库记录，已装的源保留（变为不再检查更新的源，源页面显示“仓库已移除”）。
 - **界面**：源页面增加「仓库」入口：添加（输入地址 → 取索引 → 展示仓库名与源数量 → 确认订阅）、列表、按类型 / 语言 / nsfw 过滤的
   源浏览、安装 / 更新按钮、“全部更新”（逐个弹出预览，不批量跳过确认）。
@@ -687,7 +688,7 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
     不依赖会话管理器此前是否已创建；registry 推送的删除同样处理。应用启动后第一次读到已安装源列表时，
     清理不属于任何已安装源的文件（及残留的临时文件）；是否保留在每个文件真正删除前（该源的队列中）重新判断，
     列目录期间新安装的源不会被误删。源升级 / 覆盖安装不改变 sourceId，会话保留。
-    源页面每个源的菜单提供「清除 Cookie 与登录状态」：清空该源的 Cookie、UA 与最近挑战地址并删除文件。
+    源页面每个源的菜单提供「清除 Cookie 与登录状态」：清空该源的 Cookie、UA、网页存储值与最近挑战地址并删除文件。
 - **打开**：地址必须在该源的 `HostPolicy` 白名单内。`SourceErrorView` 打开的是最近一次触发挑战的地址
   （网络层检测到挑战时记录在会话中），没有时为 `baseUrl`；脚本打开的是它给出的地址。
   源页面菜单「登录 / 打开网页」（[#59](https://github.com/Shiroha23/Tsumugi/issues/59)）经
@@ -714,7 +715,26 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   同一主机上的同名、同 Path Cookie 只写入一次。
   因为 WebView 的 Cookie 存储是全局的，**打开前与结束后都清空 WebView 的 Cookie**（Windows 上插件报告清空失败时不打开验证页；Android 的返回值只表示是否删掉了 Cookie，不作判断），
   所以一个源的验证页看不到、也同步不到其他源留下的 Cookie。代价：每次打开验证页都从空白状态开始
-  （源 Cookie Jar 中已有的 Cookie 不会预先放进 WebView）；localStorage 等其他站点数据不清空。
+  （源 Cookie Jar 中已有的 Cookie 不会预先放进 WebView）。网页存储（localStorage 等）的清空见下一条。
+- **网页存储令牌**（source-spec §5.1，**已定方案，尚未实现**）：清单声明了 `loginStorageKeys` 的源，在登录页中按以下方式读取令牌。
+  - 读取：主框架每次加载完成（`onLoadStop`）时，以及「完成」同步 Cookie 之前，若主框架地址的主机在白名单内，
+    在主框架中执行一段只读脚本，对每个声明的键调用 `localStorage.getItem`，返回 `{键: 值或 null}`；不进入 iframe
+    （Android / iOS / Windows 都只对主框架求值）。返回值在 Dart 侧重新校验：必须是对象、只含声明的键、值为字符串或 null，
+    再按 source-spec §5.1 检查长度与字符，不符合的丢弃并提示键名。单次读取限时 2 s。页面可以改写
+    `Storage.prototype`，所以读到的值只当作“该站点愿意给出的数据”，不据此做任何其他判断。
+  - 页面内暂存“本次读到的最新值”，只在「完成」时随 Cookie 一起写入 `SourceSession`（取消不写）；
+    「完成」时的最后一次读取失败不阻止关闭，只用之前读到的值，并提示。
+  - 保存：`SourceSession` 增加 `loginValues`（键 → 值），写入时覆盖同名键、保留其他键；与 Cookie、UA 在同一个会话文件中
+    原子写入（会话文件增加 `loginValues` 字段，旧文件没有该字段时视为空）。源升级 / 覆盖安装后，按新清单删除不再声明的键。
+    值不进日志、不进错误信息、不进 WebDAV 同步。
+  - 使用：声明式引擎渲染请求 `headers` 时提供 `login.<key>` 变量（只在请求头中提供，URL / 请求体中不提供）；
+    带有这类值的请求头在网络层标记为敏感，跨主机重定向时与 `Authorization` / `Cookie` 一样剥离，调试日志中打码。
+    脚本引擎增加宿主函数 `tsumugi.login.get`（非交互路径，不暂停计时），在主 isolate 中读 `SourceSession`，
+    只返回声明过的键。
+  - **清空网页存储**：打开登录页之前与关闭之后（与清空 Cookie 同时）清空 WebView 的全部网页数据
+    （localStorage、sessionStorage、IndexedDB、Cache Storage 等），**对所有源都做**，不只针对声明了 `loginStorageKeys` 的源——
+    否则未声明的源留下的数据也可能被下一个声明了同一主机的源读到。各平台的清空方式在实现时确认；某个平台报告清空失败时，
+    与 Cookie 一样不打开登录页。代价：站点保存在本地的“记住我”等状态每次都会丢失。
 - **User-Agent**：清单 `headers` 设置了 `User-Agent` 时，WebView 使用同一个 UA；否则完成时读取 WebView 的
   `navigator.userAgent` 记入会话，此后该源（含图片）未显式指定 UA 的请求都带上它
   （优先级：请求 headers > 清单 headers > 会话 UA）。限制：只同步 UA 字符串，TLS / HTTP2 指纹、
@@ -1758,6 +1778,8 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 
 - 源脚本运行在沙箱中，只能使用 `docs/source-spec.md` 定义的宿主 API。
 - 禁止脚本访问文件系统、其他源的存储与 Cookie、任意原生能力。
+- 登录时读取的网页存储令牌（source-spec §5.1）只能由本源读取，只读、只限清单声明的键，安装 / 更新时向用户展示这些键；
+  WebView 的网页数据在每次登录页前后清空，不同源之间读不到彼此的令牌（§5.3）。
 - 单次脚本调用有 CPU 时间与内存上限，超时强制终止。
 - 安装来自仓库的源时校验 sha256；安装/更新时向用户展示源的请求域名，新增的域名单独确认（§4.4）。
 - 从 WebDAV 同步来的源与本地导入一样，必须经用户预览确认后才安装（§4.6）。

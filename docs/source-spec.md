@@ -29,6 +29,7 @@
   "icon": "https://example.com/favicon.ico",
   "baseUrl": "https://example.com",
   "loginUrl": "/login",           // 可选：源菜单「登录 / 打开网页」打开的地址，缺省为 baseUrl
+  "loginStorageKeys": ["access_token"], // 可选：登录页关闭时从网页 localStorage 读取并保存的键，见 §5.1
   "allowedHosts": ["example.com", "img.example.com"], // 网络白名单，见 §5
   "headers": { "User-Agent": "...", "Referer": "https://example.com/" },
   "rateLimit": { "requests": 5, "perSeconds": 1 },
@@ -54,6 +55,9 @@
 - `loginUrl` 可为绝对地址或相对地址（基于 `baseUrl` 解析）；解析后必须是 http(s) 且主机在白名单内，否则清单校验失败。
   它只决定源菜单「登录 / 打开网页」打开哪一页，打开后的流程与「打开验证页」完全相同（白名单、导航拦截、
   Cookie 写回本源、「完成」，见 architecture §5.3）。
+- `loginStorageKeys` 可选：字符串数组，最多 16 项，不能重复；每项只能包含 `[A-Za-z0-9_.-]`，长度 1–64。
+  不符合时清单校验失败。安装 / 更新预览中与访问主机一起列出（architecture §4.4），用法见 §5.1。
+  旧版客户端会把它当作未知字段忽略（§1 末条），此时 `{{login.<key>}}` 为空、`tsumugi.login` 不存在。
 - `settings` 的校验见 §1.1。
 - 未知字段忽略（向前兼容），但会在调试面板中给出警告。
 
@@ -346,11 +350,22 @@ interface MusicContent {
 | `{{unitId}}` | content | Unit.id |
 | `{{baseUrl}}` | 全部 | 清单中的 baseUrl |
 | `{{setting.<key>}}` | 全部 | 用户设置值（§1.1；布尔值为 `true` / `false`） |
+| `{{login.<key>}}` | 仅请求 `headers` 的值 | 登录时保存的网页存储值（§5.1）；`key` 必须在 `loginStorageKeys` 中声明，原样代入 |
 
 相对 URL 一律基于 `baseUrl` 解析：请求地址，以及结果中的 `cover` / 图片 / 流地址都会解析为绝对 URL；
 `id`、unit `id`、`nextPageId` 保持原样，在下一次请求时再解析。
 
 未定义的变量替换为空字符串并记录调试日志。请求主机必须在白名单内（§5），否则返回 `E_HOST_NOT_ALLOWED`。
+
+`{{login.<key>}}` 的补充规则：
+
+- 只在请求的 `headers` 值中代入，例如 `"Authorization": "Bearer {{login.access_token}}"`。
+  出现在 URL、`body`、`form` 等其他位置时按未定义处理（空字符串 + 调试日志）——令牌放在地址里容易进入日志、
+  `Referer` 与历史记录；需要把令牌放进地址或请求体的站点请用脚本源（§4.2 `tsumugi.login`）。
+- 未声明的键、尚未登录（没有保存值）时都按未定义处理，即代入空字符串；源可以据此由站点返回的错误
+  映射为 `E_LOGIN_REQUIRED`，由界面引导用户登录。
+- 值不写入调试日志：日志中的请求头若含有 `login.*` 代入的值，一律显示为 `<login>`。
+- 含有 `login.*` 代入值的请求头与 `Authorization` / `Cookie` 一样，**跨主机重定向时不转发**（§5）。
 
 ### 3.3 选择器表达式
 
@@ -471,6 +486,10 @@ declare const tsumugi: {
     set(url: string, name: string, value: string): Promise<void>;
   };
 
+  login: {                               // 只读：登录时保存的网页存储值（§5.1）
+    get(key: string): Promise<string | null>;
+  };
+
   ui: {
     // 请求用户在 WebView 中手动完成登录/验证，完成后 Cookie 自动写回本源
     openWebView(url: string, opts?: { title?: string; doneWhenUrlMatches?: string }): Promise<void>;
@@ -515,6 +534,10 @@ interface HtmlNode {
   配额检查与写入是原子的（并发的 `set`、同一源的多个实例都不能共同超额）。写操作绑定发起它的调用：
   调用结束后才轮到的写入 / 删除被丢弃。卸载源时一并删除。
 - `cookies`：只操作本源的 Cookie 域（与 `http` 共用）；`url` 可为相对地址，必须在白名单内（否则 `E_HOST_NOT_ALLOWED`）。
+- `login.get`：返回本源登录时保存的值（§5.1），没有保存值时为 `null`。`key` 必须在清单 `loginStorageKeys` 中声明，
+  否则抛出普通异常。只读：脚本不能写入或删除这些值；令牌过期后需要用户重新登录，脚本自己刷新得到的新令牌请存进
+  `tsumugi.storage`。读到的是调用时的当前值：同一次调用中 `ui.openWebView` 完成后再读，得到的是新保存的值。
+  清单没有声明 `loginStorageKeys` 时 `tsumugi.login` 仍然存在，但任何 `key` 都会抛出异常。
 - `ui.openWebView`：`url` 必须在白名单内（否则 `E_HOST_NOT_ALLOWED`）；`doneWhenUrlMatches` 为正则字符串（最长 512 字符），
   主框架地址匹配时自动完成，否则由用户点「完成」。Promise 在用户完成且 Cookie 已写回本源后 resolve；
   用户取消 → `E_CHALLENGE`；平台不支持 WebView → `E_UNSUPPORTED`。WebView 中导航到白名单外的主机会被阻止，
@@ -609,10 +632,11 @@ export async function search(keyword, page) {
 ## 5. 网络行为（两种引擎共同遵守）
 
 - 每个源有独立的 Cookie 域、限速队列与默认 headers。Cookie 域按源持久化（含会话 Cookie），重启应用后仍在；
-  源被删除或用户在源菜单中清除登录状态时一并删除，升级源时保留。
+  源被删除或用户在源菜单中清除登录状态时一并删除，升级源时保留。登录时保存的网页存储值（§5.1）与 Cookie 域同样处理。
 - 请求目标主机不在 `baseUrl` 主机或 `allowedHosts` 中时，拒绝请求并返回 `E_HOST_NOT_ALLOWED`。
   **重定向的每一跳**同样检查；`followRedirects: false` 时直接返回 3xx 响应，由源自行处理。
-  跨主机重定向时不转发源显式设置的 `Authorization` / `Cookie` 头（Cookie 域中的 Cookie 照常按主机附加）。
+  跨主机重定向时不转发源显式设置的 `Authorization` / `Cookie` 头，以及值中代入了 `{{login.<key>}}` 的头（§3.2）
+  （Cookie 域中的 Cookie 照常按主机附加）。
 - `timeoutMs` 是单次尝试（连接 + 等待响应 + 读取响应体）的上限，不含限速排队；超时 → `E_NETWORK`。
 - `rateLimit` 按令牌桶执行：允许突发 `requests` 个，之后每 `perSeconds / requests` 秒放行一个；
   重试与重定向的每一跳都计入。**一个源只有一个令牌桶**：规则 / 脚本的请求、图片加载与音视频代理的请求共用，
@@ -659,6 +683,57 @@ export async function search(keyword, page) {
     播放列表与外挂字幕计入 `rateLimit`，分片、密钥与单文件的区间续传计入媒体配额。每个剧集最多 3 个分片请求同时进行，
     因此下载期间的分片请求比播放时密集。HLS 取 `BANDWIDTH` 最高的变体；直播（没有 `EXT-X-ENDLIST`）与 `AES-128` 以外的加密方式不能下载；
     每个剧集最多 20000 个分片、合计 16 GiB。
+
+### 5.1 登录令牌（`loginStorageKeys`）
+
+有些站点登录后不把凭据放在 Cookie 里，而是存进网页的 localStorage，再由页面脚本放进请求头（如 `Authorization`）。
+清单用 `loginStorageKeys` 声明需要的键，客户端在登录页（「打开验证页」、源菜单「登录 / 打开网页」与脚本的
+`ui.openWebView` 是同一个页面，architecture §5.3）中读取这些键的值，按源保存：
+
+- **读取时机**：主框架每次加载完成时，以及用户点「完成」（或 `doneWhenUrlMatches` 自动完成）时各读一次；
+  同一个键以最后一次读到的非空值为准。用户取消（关闭页面）时什么都不保存。
+- **读取范围**：只读主框架当前页面所在源（origin）的 localStorage，且该页面的主机必须在白名单内（§1）；
+  不读 iframe、不读白名单外的源，也不读 sessionStorage、IndexedDB 等其他存储。只读声明过的键。
+- **值的限制**：值必须是字符串，最长 8192 个 UTF-16 码元，不能含控制字符（C0 / C1、DEL）与 U+2028 / U+2029；
+  不符合的值丢弃，并在页面上提示是哪个键（不显示值）。读取限时 2 s，超时视为这次没有读到。
+- **保存**：完成时把这次读到的键写入本源，**覆盖同名的旧值，没有读到的键保留旧值**（与 Cookie 一样只增改、不因一次空白登录而清空）。
+  值与 Cookie 保存在一起，重启应用后仍在；不经 WebDAV 同步，不出现在任何导出中。
+- **清除**：源菜单「清除 Cookie 与登录状态」、删除源时一并删除。升级 / 覆盖安装时保留新清单中仍然声明的键，其余删除。
+- **使用**：声明式规则用 `{{login.<key>}}`（§3.2，仅请求头），脚本用 `tsumugi.login.get(key)`（§4.2）。
+  图片、音视频请求不会自动带上这些值；需要时由规则把它放进结果的 `headers`（脚本源）。
+- **隔离**：WebView 的网页存储与 Cookie 一样是全局的，客户端在每次打开登录页之前和关闭之后都清空 WebView 的
+  网页数据（localStorage、sessionStorage、IndexedDB 等，architecture §5.3），所以一个源的登录页读不到其他源留下的值。
+  代价是每次打开登录页都从空白状态开始，站点“记住我”之类的本地状态不会保留。
+- 客户端只读取已经存在的值，**不在登录页中注入任何脚本修改页面，也不读取用户输入的账号密码**。
+  令牌过期后由用户重新打开登录页；客户端不做自动刷新。
+
+**安全评估**（新增宿主 API `tsumugi.login` 与模板变量 `login.*`）：
+
+- 能力等价：脚本本来就能用 `tsumugi.cookies.get` 读到本源 Cookie 域中的登录 Cookie（含 HttpOnly），
+  `login.get` 只是让另一种形式的本源凭据可读，不增加跨源能力；读到的值也只能经 `http` 发往白名单内的主机。
+- 来源受限：值只来自本源白名单内主机的主框架，且只限清单声明、并在安装 / 更新预览中向用户展示过的键；
+  新增的键与新增主机一样需要再确认。
+- 不泄露给其他源：值按源保存，其他源的脚本与规则都读不到；WebView 网页数据在每次登录页前后清空，
+  一个源的登录页读不到、也留不下给其他源的数据。
+- 不扩大攻击面：客户端只对主框架执行固定的只读脚本，返回值重新校验类型、键名、长度与字符，读取限时；
+  不向页面暴露任何客户端接口。值不进日志，跨主机重定向时不转发，模板中不能放进 URL。
+- 不碰账号密码：用户的账号密码只在站点自己的页面中输入，客户端不读取表单。
+- 静态存储：与 Cookie 相同，明文保存在应用私有目录的会话文件中，不进同步与导出；不使用系统安全存储
+  （与 Cookie 一致）。
+
+```jsonc
+// 例：站点登录后把令牌存在 localStorage 的 access_token 中
+"loginStorageKeys": ["access_token"],
+"rules": {
+  "search": {
+    "request": {
+      "url": "/api/search?q={{keyword}}&page={{page}}",
+      "headers": { "Authorization": "Bearer {{login.access_token}}" }
+    }
+    // ...
+  }
+}
+```
 
 ## 6. 错误码
 
