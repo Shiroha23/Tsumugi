@@ -1356,7 +1356,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
      配置只保留播放所需的部分。
      - **构建仓库**：独立的公开仓库 [Shiroha23/Tsumugi-libmpv](https://github.com/Shiroha23/Tsumugi-libmpv)（GPL-3.0，用户 2026-11-24 决定；
        不放进本仓库，因为原生库的发布节奏与应用不同，也不让本仓库的 CI 与 Release 承担数十分钟的原生构建）。其改动同样走 PR、
-       CI 通过后由协调者合并。
+       CI 通过后由 Claude 合并。
      - **构建**：`windows/build.sh` 在 Ubuntu 24.04 上用 llvm-mingw 20261104（LLVM 23.1.5，UCRT；版本与 sha256 在
        `windows/toolchain.tsv`，不用 Ubuntu 的 mingw-w64 包——其版本随镜像变化，且 CI 上 apt 镜像极慢）交叉编译，组件与校验和在
        `windows/sources.tsv`：mpv 0.42.0（`-Dgpl=false`，`--auto-features=disabled`，只开 `gl` / `plain-gl` /
@@ -1370,7 +1370,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
      - **发布规则**：手动运行构建仓库的工作流（只在 `main` 上）发布 Release，标签形如 `libmpv-win-<mpv>-ff<ffmpeg>-r<n>`（取自
        `windows/VERSION`），附 `<TAG>.zip`（DLL、导入库、头文件、`BUILD_INFO.txt`）、`<TAG>-sources.tar`（对应源码：全部源码发布包 +
        构建脚本）与 `SHA256SUMS`，并用 `actions/attest-build-provenance` 生成来源证明。仓库开启了**不可变 Release**，标签只增不改：
-       组件或脚本的任何改动都递增 `-r<n>` 发新 Release。发版前由协调者确认。
+       组件或脚本的任何改动都递增 `-r<n>` 发新 Release。发版前由 Claude 确认。
      - **接入与校验**：本仓库的 `windows/libmpv.lock` 固定标签、mpv / FFmpeg 版本与两个产物的 URL + **sha256**；`windows/CMakeLists.txt`
        在插件配置之前按它下载 zip、校验 sha256，解压到插件使用的同一目录，插件因此不再解压它的旧版本（旧压缩包仍会被插件下载，但不再使用）；
        CI 与 `release.yml` 都经同一 CMake 生效。`test/tool/libmpv_lock_test.dart` 检查清单、源码清单与许可证声明三者一致。
@@ -1417,7 +1417,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
      - **构建时检查**（每个架构）：FFmpeg 许可证（`config.h`：LGPL v3+、无 GPL / nonfree）、mpv `gpl=false`、SONAME 不带版本、
        依赖只允许上述系统库且必须动态链接 `libz.so`、以 `--no-undefined` 链接、无文本重定位、LOAD 段 16 KB 对齐（Android 15 起的 16 KB 页设备）、
        media_kit 需要的导出符号（`libmpv.so` 只导出 `mpv_*`）。
-     - **发布**：标签形如 `libmpv-android-<mpv>-ff<ffmpeg>-r<n>`（取自 `android/VERSION`），规则同 Windows（不可变 Release、来源证明、发版前由协调者确认），
+     - **发布**：标签形如 `libmpv-android-<mpv>-ff<ffmpeg>-r<n>`（取自 `android/VERSION`），规则同 Windows（不可变 Release、来源证明、发版前由 Claude 确认），
        附 `<TAG>.zip`、`<TAG>-sources.tar` 与 `SHA256SUMS`。
      - **接入与校验**：本仓库的 `android/libmpv.lock` 固定标签、版本与两个产物的 URL + sha256。`android/settings.gradle.kts` 在 Flutter 的插件加载器
        `include` 了 `:media_kit_libs_android_video` 之后，把该工程的目录改为 `android/media_kit_libs_android_video/`：其 `build.gradle.kts`
@@ -1458,7 +1458,7 @@ M5 音乐复用同一 libmpv，不再增加体积。预编译库内部的组件�
      - **media_kit 的要求**：media_kit 经 FFI 打开 `Mpv.framework/Mpv`，media_kit_video 的 podspec 以 `-framework Mpv` 链接，并按
        `.symlinks/plugins/media_kit_libs_ios_video/ios/Frameworks/.symlinks/mpv/{ios,ios-simulator}` 查找框架（由切片目录名生成），
        头文件用它自带的 mpv 0.36 版本（客户端 API 2.x 向后兼容）。产物因此与 `media_kit_libs_ios_video` 原来的 `Mpv.xcframework` 同名同布局。
-     - **发布**：标签形如 `libmpv-ios-<mpv>-ff<ffmpeg>-r<n>`（取自 `ios/VERSION`），规则同 Windows（不可变 Release、来源证明、发版前由协调者确认），
+     - **发布**：标签形如 `libmpv-ios-<mpv>-ff<ffmpeg>-r<n>`（取自 `ios/VERSION`），规则同 Windows（不可变 Release、来源证明、发版前由 Claude 确认），
        附 `<TAG>.zip`（`Mpv.xcframework/`、头文件、`licenses/`、`BUILD_INFO.txt`）、`<TAG>-sources.tar` 与 `SHA256SUMS`。
      - **接入与校验**：本仓库的 `ios/libmpv.lock` 固定标签、版本与两个产物的 URL + sha256。`pubspec.yaml` 把 `media_kit_libs_ios_video`
        换成本仓库的替代包 `ios/media_kit_libs_ios_video/`（path 依赖；插件类与原包 1.1.4 相同，MIT）：其 podspec 在 `pod install` 时运行
