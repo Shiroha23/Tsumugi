@@ -31,13 +31,19 @@ class SourceSessions {
       final previous = _loginKeys;
       _loginKeys = {
         for (final source in all)
-          source.id: source.manifest?.loginStorageKeys.toSet() ?? const {},
+          if (source.manifest case final manifest?)
+            source.id: (keys: manifest.loginStorageKeys.toSet(), readable: true)
+          else if (previous[source.id] case final keys?)
+            source.id: (keys: keys.keys, readable: false),
       };
-      for (final MapEntry(key: id, value: keys) in _loginKeys.entries) {
+      for (final source in all) {
+        if (source.manifest == null) continue;
+        final id = source.id;
+        final keys = _loginKeys[id]!.keys;
         final session = peek(id);
         if (session != null) {
           unawaited(session.pruneLoginValues(keys));
-        } else if (previous[id]?.difference(keys).isNotEmpty ?? false) {
+        } else if (previous[id]?.keys.difference(keys).isNotEmpty ?? false) {
           // 即使本进程还没用过该源，也清理旧文件中撤销的键。
           of(id);
         }
@@ -48,7 +54,7 @@ class SourceSessions {
   final SessionPersistence? persistence;
   final _sessions = <String, SourceSession>{};
   StreamSubscription<Object?>? _changes;
-  Map<String, Set<String>> _loginKeys = {};
+  Map<String, ({Set<String> keys, bool readable})> _loginKeys = {};
 
   /// 上一次 [retainOnly] 的已安装源；为 null 表示还没收到过。
   Set<String>? _installed;
@@ -62,7 +68,7 @@ class SourceSessions {
     final session = p == null
         ? SourceSession()
         : SourceSession.persistent(sourceId, p);
-    if (_loginKeys[sourceId] case final keys?) {
+    if (_loginKeys[sourceId] case (keys: final keys, readable: true)) {
       unawaited(session.pruneLoginValues(keys));
     }
     return session;

@@ -3,20 +3,36 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/network/host_name.dart';
 import '../../sources/source.dart';
 import 'inappwebview_cookie_store.dart';
 import 'login_storage_capture.dart';
+import 'origin_cleanup.dart';
+import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {
-  InAppWebViewLauncher({required this.navigatorKey, required this.environment});
+  InAppWebViewLauncher({
+    required this.navigatorKey,
+    required this.environment,
+    PendingOriginStore? pendingOrigins,
+  }) : _pendingOrigins =
+           pendingOrigins ??
+           FilePendingOriginStore(
+             () async => File(
+               '${(await getApplicationSupportDirectory()).path}'
+               '${Platform.pathSeparator}webview_pending_origins.json',
+             ),
+             log: (message) => debugPrint('[webview] $message'),
+           );
 
   final GlobalKey<NavigatorState> navigatorKey;
   final InAppWebViewEnvironment environment;
+  final PendingOriginStore _pendingOrigins;
 
   @override
   Future<WebViewOutcome> open(
@@ -36,6 +52,7 @@ class InAppWebViewLauncher implements WebViewLauncher {
         builder: (_) => SourceWebViewPage(
           request: request,
           environment: env,
+          pendingOrigins: Platform.isWindows ? _pendingOrigins : null,
           onComplete: onComplete,
           onDisposed: () {
             if (!disposed.isCompleted) disposed.complete();
@@ -64,11 +81,13 @@ class SourceWebViewPage extends StatefulWidget {
     required this.request,
     required this.onComplete,
     this.environment,
+    this.pendingOrigins,
     this.onDisposed,
   });
 
   final VerificationRequest request;
   final iaw.WebViewEnvironment? environment;
+  final PendingOriginStore? pendingOrigins;
 
   /// 用户完成时、页面关闭前调用（WebView 仍存活），见 [CompletionHandler]。
   final CompletionHandler onComplete;
@@ -87,11 +106,17 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     null => null,
   };
   final _visited = <Uri>{};
-  final _visitedOrigins = <String>{};
+  late final _origins = switch (widget.pendingOrigins) {
+    final store? => MainFrameOrigins(store),
+    null => null,
+  };
+  Set<String> _clearedAtOpen = {};
   late final _loginStorage = LoginStorageCapture(_req);
   String? _storageWarning;
   bool _ready = !Platform.isWindows;
   bool _closing = false;
+  bool _closeCleanupStarted = false;
+  bool _originRecordFailed = false;
   Completer<void>? _blankLoaded;
   Future<void>? _initialClear;
 
@@ -119,59 +144,113 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     _controller = controller;
     if (!Platform.isWindows) return;
     try {
-      await (_initialClear = _live.clearOrigins(_knownOrigins));
+      await (_initialClear = _clearBeforeOpen());
       if (!mounted || _finished || _closing) return;
       setState(() => _ready = true);
       await _backToStart();
     } on Object {
-      if (mounted && !_finished && !_closing) _exitAfterStorageFailure();
+      await _close(
+        const WebViewOutcome(completed: false, storageClearFailed: true),
+      );
     }
   }
 
-  void _exitAfterStorageFailure() {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('无法清空 WebView 的网页数据')));
-    _finished = true;
-    Navigator.of(context)
-        .pop(const WebViewOutcome(completed: false, storageClearFailed: true));
+  Future<void> _clearBeforeOpen() async {
+    final deadline = OriginClearDeadline();
+    final pending = await deadline.run(widget.pendingOrigins!.read);
+    await deadline.clearOrigins({
+      ..._knownOrigins,
+      ...pending,
+    }, _live.clearOrigin);
+    _clearedAtOpen = pending;
   }
 
   Future<void> _close(WebViewOutcome outcome, {String? message}) async {
     if (!mounted || _finished || _closing) return;
     setState(() => _closing = true);
+    var storageClearFailed = outcome.storageClearFailed;
     if (Platform.isWindows) {
+      final deadline = OriginClearDeadline();
+      _closeCleanupStarted = true;
       try {
-        await _initialClear;
-        if (_ready) await _clearVisitedOrigins();
+        if (_initialClear case final initial?) {
+          await deadline.run(() => initial);
+        }
+        if (mounted && !_finished && _ready) {
+          await _clearVisitedOrigins(deadline);
+        }
       } on Object {
-        if (mounted && !_finished) _exitAfterStorageFailure();
-        return;
+        storageClearFailed = true;
       }
+      storageClearFailed |= _originRecordFailed;
     }
     if (!mounted || _finished) return;
-    if (message != null) {
+    final notices = [
+      ?message,
+      if (storageClearFailed) '无法清空 WebView 的网页数据或记录待清理地址',
+    ];
+    if (notices.isNotEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showSnackBar(SnackBar(content: Text(notices.join('。'))));
     }
     _finished = true;
-    Navigator.of(context).pop(outcome);
+    Navigator.of(context).pop(
+      storageClearFailed
+          ? WebViewOutcome(
+              completed: outcome.completed,
+              storageClearFailed: true,
+            )
+          : outcome,
+    );
   }
 
-  Future<void> _clearVisitedOrigins() async {
+  Future<void> _clearVisitedOrigins(OriginClearDeadline deadline) async {
     // 先离开网站，避免页面脚本在清理后、原生 WebView 销毁前再次写入。
-    const timeout = Duration(seconds: 5);
+    const perStep = Duration(seconds: 5);
+    final controller = _controller!;
+    late final Set<String> cleared;
     try {
-      await _controller!.stopLoading().timeout(timeout);
-      if ((await _live.mainFrameUrl().timeout(timeout))?.toString() !=
+      await deadline.run(controller.stopLoading, operationLimit: perStep);
+      if ((await deadline.run(
+            _live.mainFrameUrl,
+            operationLimit: perStep,
+          ))?.toString() !=
           'about:blank') {
         final blank = _blankLoaded = Completer<void>();
-        await _controller!
-            .loadUrl(urlRequest: iaw.URLRequest(url: iaw.WebUri('about:blank')))
-            .timeout(timeout);
-        await blank.future.timeout(timeout);
+        await deadline.run(
+          () => controller.loadUrl(
+            urlRequest: iaw.URLRequest(url: iaw.WebUri('about:blank')),
+          ),
+          operationLimit: perStep,
+        );
+        await deadline.run(() => blank.future, operationLimit: perStep);
       }
     } finally {
-      await _live.clearOrigins({..._knownOrigins, ..._visitedOrigins});
+      cleared = {..._knownOrigins, ..._origins!.visited};
+      await deadline.clearOrigins(cleared, _live.clearOrigin);
+    }
+    // 路由若已被直接移除，保留记录供下一次打开补清。
+    if (!mounted || _finished) return;
+    await deadline.run(
+      () => widget.pendingOrigins!.remove({
+        ..._clearedAtOpen.difference(_origins.visited.toSet()),
+        ...cleared,
+      }),
+    );
+  }
+
+  Future<void> _disposeWindows(iaw.InAppWebViewController controller) async {
+    final deadline = OriginClearDeadline();
+    final live = _live;
+    final origins = {..._knownOrigins, ..._origins!.visited};
+    try {
+      try {
+        await deadline.run(controller.stopLoading);
+      } finally {
+        await deadline.clearOrigins(origins, live.clearOrigin);
+      }
+    } on Object {
+      debugPrint('[webview] 页面销毁时未能清理网页存储，下次打开时补清');
     }
   }
 
@@ -200,7 +279,14 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
 
   @override
   void dispose() {
-    unawaited(_controller?.stopLoading().catchError((Object _) {}));
+    _finished = true;
+    if (_controller case final controller?) {
+      if (Platform.isWindows && _ready && !_closeCleanupStarted) {
+        unawaited(_disposeWindows(controller));
+      } else {
+        unawaited(controller.stopLoading().catchError((Object _) {}));
+      }
+    }
     widget.onDisposed?.call();
     super.dispose();
   }
@@ -218,12 +304,64 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     );
   }
 
+  bool _canNavigate(Uri? url) =>
+      mounted &&
+      !_finished &&
+      _allowed(url) &&
+      ((_ready && !_closing) || url.toString() == 'about:blank');
+
+  Future<bool> _allowMainFrameNavigation(Uri? url) async {
+    try {
+      return await (_origins?.allowNavigation(url, () => _canNavigate(url)) ??
+          Future.value(_canNavigate(url)));
+    } on Object {
+      _handleOriginRecordFailure();
+      return false;
+    }
+  }
+
+  void _handleOriginRecordFailure() {
+    _originRecordFailed = true;
+    debugPrint('[webview] 无法记录待清理的网页存储 origin');
+    if (!_saving) {
+      unawaited(
+        _close(
+          const WebViewOutcome(completed: false, storageClearFailed: true),
+        ),
+      );
+    }
+  }
+
   /// 主框架地址变化（开始加载 / 历史更新 / 加载完成）。白名单检查对所有事件生效；
   /// `doneWhenUrlMatches` 只在 [loaded]（加载完成，响应与页面脚本的 Cookie 均已写入）时判断。
   Future<void> _onMainFrameUrl(Uri? url, {bool loaded = false}) async {
     if (url == null || !mounted || _finished) return;
     final isWeb = url.isScheme('http') || url.isScheme('https');
-    if (isWeb && url.host.isNotEmpty) _visitedOrigins.add(url.origin);
+    final allowed = _allowed(url);
+    if (_ready && !_closing) {
+      if (!allowed) {
+        setState(() => _offList = true);
+        _block(url);
+        unawaited(_controller?.stopLoading().catchError((Object _) {}));
+      } else {
+        if (isWeb) _visited.add(url.removeFragment());
+        setState(() {
+          _current = url;
+          _offList = false;
+        });
+      }
+    }
+    // 插件未发出可拦截的导航事件时，在首次发现地址时补记。
+    if (_origins case final origins? when isWeb) {
+      try {
+        await origins.record(url);
+      } on Object {
+        unawaited(_controller?.stopLoading().catchError((Object _) {}));
+        _handleOriginRecordFailure();
+        return;
+      }
+      if (!mounted || _finished) return;
+    }
     if (_closing) {
       if (loaded && url.toString() == 'about:blank') {
         final blank = _blankLoaded;
@@ -231,21 +369,15 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       }
       return;
     }
-    if (!_ready) return;
-    if (!_allowed(url)) {
-      setState(() => _offList = true);
-      _block(url);
-      unawaited(_controller?.stopLoading());
+    if (!_ready ||
+        !allowed ||
+        !loaded ||
+        !isWeb ||
+        _finishing ||
+        _current != url ||
+        _offList) {
       return;
     }
-    if (isWeb) {
-      _visited.add(url.removeFragment());
-    }
-    setState(() {
-      _current = url;
-      _offList = false;
-    });
-    if (!loaded || !isWeb || _finishing) return;
     _showStorageWarning(await _loginStorage.capture(_live, expectedUrl: url));
     final matcher = _matcher;
     if (matcher == null || !mounted || _finished || _closing) return;
@@ -268,6 +400,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           .showSnackBar(const SnackBar(content: Text('当前页面不在源的白名单内，请先返回')));
       return;
     }
+    // 完成期间停止提交加载读取，保证最后一次读取替换待执行项后不会再被替换。
     setState(() => _finishing = true);
     final finalWarning = await _loginStorage.capture(_live);
     _showStorageWarning(finalWarning);
@@ -328,6 +461,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   }
 
   Future<void> _backToStart() async {
+    if (!await _allowMainFrameNavigation(_req.url)) return;
     await _controller?.loadUrl(
       urlRequest: iaw.URLRequest(url: iaw.WebUri.uri(_req.url)),
     );
@@ -445,17 +579,16 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                     ),
                     onWebViewCreated: _created,
                     shouldOverrideUrlLoading: (c, action) async {
+                      if (!action.isForMainFrame) {
+                        return iaw.NavigationActionPolicy.ALLOW;
+                      }
                       final url = action.request.url;
-                      if (action.isForMainFrame &&
-                          (!_ready || _closing) &&
-                          url?.toString() != 'about:blank') {
-                        return iaw.NavigationActionPolicy.CANCEL;
-                      }
-                      if (action.isForMainFrame && !_allowed(url)) {
+                      if (mounted && _ready && !_closing && !_allowed(url)) {
                         _block(url);
-                        return iaw.NavigationActionPolicy.CANCEL;
                       }
-                      return iaw.NavigationActionPolicy.ALLOW;
+                      return await _allowMainFrameNavigation(url)
+                          ? iaw.NavigationActionPolicy.ALLOW
+                          : iaw.NavigationActionPolicy.CANCEL;
                     },
                     onLoadStart: (c, url) => _onMainFrameUrl(url),
                     onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),

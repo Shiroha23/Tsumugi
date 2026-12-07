@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/network/login_value.dart';
 import '../../core/network/source_session.dart';
 import '../../sources/source.dart';
 import 'login_storage_capture.dart';
@@ -115,8 +116,12 @@ class InAppLiveWebView implements LiveWebView {
 (() => {
   const result = Object.create(null);
   for (const key of $encodedKeys) {
-    try { result[key] = localStorage.getItem(key); }
-    catch (_) { result[key] = null; }
+    try {
+      const v = localStorage.getItem(key);
+      // null 表示键不存在；[null] 标记有值但无效，不回传原值。
+      result[key] = v === null ? null :
+        (typeof v !== 'string' || v.length > $maxLoginValueLength ? [null] : v);
+    } catch (_) { result[key] = [null]; }
   }
   return JSON.stringify(result);
 })()
@@ -126,17 +131,13 @@ class InAppLiveWebView implements LiveWebView {
     return parseLocalStorage(result, keys);
   }
 
-  Future<void> clearOrigins(Set<String> origins) async {
-    for (final origin in origins) {
-      final result = await _controller
-          .callDevToolsProtocolMethod(
-            methodName: 'Storage.clearDataForOrigin',
-            parameters: {'origin': origin, 'storageTypes': 'all'},
-          )
-          .timeout(const Duration(seconds: 5));
-      if (result is! Map || result.containsKey('error')) {
-        throw StateError('Storage.clearDataForOrigin failed');
-      }
+  Future<void> clearOrigin(String origin) async {
+    final result = await _controller.callDevToolsProtocolMethod(
+      methodName: 'Storage.clearDataForOrigin',
+      parameters: {'origin': origin, 'storageTypes': 'all'},
+    );
+    if (result is! Map || result.containsKey('error')) {
+      throw StateError('Storage.clearDataForOrigin failed');
     }
   }
 

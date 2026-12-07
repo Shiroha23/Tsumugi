@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/network/rate_limiter.dart';
 import 'package:tsumugi/core/network/session_persistence.dart';
@@ -124,6 +125,33 @@ void main() {
     expect(fileOf(id).existsSync(), isTrue);
     final cookies = await sessions.of(id).cookieJar.loadForRequest(site);
     expect(cookies.map((c) => c.name), ['session']);
+  });
+
+  test('清单为 null 时保留登录值，恢复后只删除不再声明的键', () async {
+    await registry.importText(
+      comicWith({
+        'loginStorageKeys': ['keep', 'remove'],
+      }),
+    );
+    sessions = SourceSessions.watching(registry, persistence: persistence);
+    await settle();
+    final session = sessions.of(id);
+    await session.mergeLoginValues({'keep': 'one', 'remove': 'two'});
+
+    await (db.update(db.installedSources)..where((s) => s.id.equals(id))).write(
+      const InstalledSourcesCompanion(manifestJson: Value('{broken')),
+    );
+    await settle();
+    expect((await registry.watchAll().first).single.manifest, isNull);
+    expect(session.loginValues, {'keep': 'one', 'remove': 'two'});
+
+    await registry.importText(
+      comicWith({
+        'loginStorageKeys': ['keep'],
+      }),
+    );
+    await settle();
+    expect(session.loginValues, {'keep': 'one'});
   });
 
   test('启动时清理已不属于任何已安装源的会话文件，已安装的保留', () async {

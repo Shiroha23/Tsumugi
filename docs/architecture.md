@@ -718,27 +718,36 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   （源 Cookie Jar 中已有的 Cookie 不会预先放进 WebView）。网页存储（localStorage 等）的清空见下一条。
 - **网页存储令牌**（source-spec §5.1）：清单声明了 `loginStorageKeys` 的源，在登录页中按以下方式读取令牌。
   - 读取：主框架每次加载完成（`onLoadStop`）时，以及「完成」同步 Cookie 之前，若主框架地址的主机在白名单内，
-    在主框架中执行一段只读脚本，对每个声明的键调用 `localStorage.getItem`，返回 `{键: 值或 null}`；不进入 iframe
-    （Android / iOS / Windows 都只对主框架求值）。返回值在 Dart 侧重新校验：必须是对象、只含声明的键、值为字符串或 null，
-    再按 source-spec §5.1 检查长度与字符，不符合的丢弃并提示键名。单次读取限时 2 s，前后均检查主框架地址在白名单内且 origin 一致。
+    在主框架中执行一段只读脚本，对每个声明的键调用 `localStorage.getItem`。脚本将类型不符或超过 8192 码元的值标为无效。
+    Android / iOS / Windows 都只对主框架求值。Dart 在解码前限制 JSON 长度，解码后检查结构和声明的键，再按 source-spec §5.1
+    校验值的长度与可见 ASCII 范围，无效项丢弃并提示键名。单次读取限时 2 s，前后均检查主框架地址在白名单内且 origin 一致。
+    同时最多有一次读取进行中、一次待执行；连续加载只保留最近的待执行请求，「完成」替换待执行项并等待最后一次读取。
     页面可以改写 `Storage.prototype`，所以读到的值只当作“该站点愿意给出的数据”，不据此做任何其他判断。
   - 页面内暂存“本次读到的最新值”，只在「完成」时随 Cookie 一起写入 `SourceSession`（取消不写）；
     「完成」时的最后一次读取失败不阻止关闭，只用之前读到的值，并提示。
   - 保存：`SourceSession` 增加 `loginValues`（键 → 值），写入时覆盖同名键、保留其他键；与 Cookie、UA 在同一个会话文件中
-    原子写入。会话文件沿用原有版本，新增可选的 `loginValues` 字段，加载时跳过无效项。源升级 / 覆盖安装后，按新清单删除不再声明的键。
-    值不进日志、不进错误信息、不进 WebDAV 同步。
+    原子写入。会话文件沿用原有版本，新增可选的 `loginValues` 字段，加载时跳过无效项。源升级 / 覆盖安装后，按新清单删除不再声明的键；
+    清单暂时无法解析时保留原值。会话值不进 WebDAV 同步。
   - 使用：声明式引擎渲染请求 `headers` 时提供 `login.<key>` 变量（只在请求头中提供，URL / 请求体中不提供）；
-    带有这类值的请求头在网络层标记为敏感，跨主机重定向时与 `Authorization` / `Cookie` 一样剥离，调试日志中打码。
+    带有这类值的请求头在网络层标记为敏感，跨主机重定向时与 `Authorization` / `Cookie` 一样剥离，调试日志和请求错误信息中打码。
     脚本引擎增加宿主函数 `tsumugi.login.get`（非交互路径，不暂停计时），在主 isolate 中读 `SourceSession`，
-    只返回声明过的键。
+    只返回声明过的键。脚本自行把值放入请求，客户端沿用现有的跨主机重定向规则，剥离 `Authorization` 与 `Cookie`。
+    脚本作者需避免将值放入自定义请求头后跨主机重定向。
   - **清空网页存储**：打开登录页前与结束时，按平台清理 WebView 的网页数据
     （localStorage、sessionStorage、IndexedDB、Cache Storage 等），**对所有源都做**，不只针对声明了 `loginStorageKeys` 的源——
-    否则未声明的源留下的数据也可能被下一个声明了同一主机的源读到。Android（`flutter_inappwebview_android` 1.2.0-beta.3）调用 `WebStorageManager.deleteAllData`，清理范围由系统 WebView 决定；
+    否则未声明的源留下的数据也可能被下一个声明了同一主机的源读到。Android（`flutter_inappwebview_android` 1.2.0-beta.3）调用
+    `WebStorageManager.deleteAllData`。Android 上无法确认清理完成；隔离依赖系统 WebStorage 在下一次页面加载前完成删除。
+    真实 WebView 集成测试 `integration_test/login_storage_test.dart` 覆盖同主机、不同源的隔离。
     iOS（`flutter_inappwebview_ios` 1.2.0-beta.3）调用 `WebStorageManager.removeDataModifiedSince`，以 Unix epoch 和 `WebsiteDataType.values` 清理。
-    Windows（`flutter_inappwebview_windows` 0.7.0-beta.3）先以 `about:blank` 创建 WebView2，以 CDP `Storage.clearDataForOrigin`（`storageTypes` 为 `all`）清空起始地址、
-    baseUrl 和非通配主机的 HTTP / HTTPS origin。完成或取消时离开当前网页，再清空已知和本次主框架访问的 origin。
-    Windows 只清理这些 origin，独立子框架的 origin 不一定覆盖；若应用在关闭前崩溃，通配子域或非默认端口的未知 origin 可能残留。
-    清理失败时阻止加载起始页；Windows 关闭前清理失败时提示并以 E_UNSUPPORTED 结束。
+    Windows（`flutter_inappwebview_windows` 0.7.0-beta.3）先以 `about:blank` 创建 WebView2，以 CDP `Storage.clearDataForOrigin`
+    （`storageTypes` 为 `all`）清空起始地址、baseUrl、非通配主机的 HTTP / HTTPS origin，以及应用支持目录中记录的全部待清理 origin。
+    主框架导航放行前记录新 origin；若插件先发出加载开始事件，则在该事件中补记。记录是原子写入的 JSON 字符串数组，只包含 origin。
+    完成或取消时先离开当前网页再清理，成功后移除已清理的记录。路由直接移除时尽力清理，由下次打开补清。
+    清理最多同时发出 8 个 CDP 调用，单次打开前或关闭时的清理共限时 10 s，取消也适用。
+    崩溃恢复最多保留 512 条 origin（单条最多 2048 个字符），超出条数时丢弃最旧项并记日志，损坏记录按空重建。插件若跳过导航拦截，
+    加载开始事件只能补记，应用在补记前退出仍可能留下数据。第三方 iframe 的隔离依赖 Chromium 的存储分区（未在本项目中验证）。
+    打开前清理失败时阻止加载起始页。脚本打开过页面即记录冷却；关闭前清理失败时提示并记日志，Cookie 与令牌已同步时返回 true，
+    尚未同步时抛出 `E_UNSUPPORTED`。
 - **User-Agent**：清单 `headers` 设置了 `User-Agent` 时，WebView 使用同一个 UA；否则完成时读取 WebView 的
   `navigator.userAgent` 记入会话，此后该源（含图片）未显式指定 UA 的请求都带上它
   （优先级：请求 headers > 清单 headers > 会话 UA）。限制：只同步 UA 字符串，TLS / HTTP2 指纹、
@@ -1783,7 +1792,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 - 源脚本运行在沙箱中，只能使用 `docs/source-spec.md` 定义的宿主 API。
 - 禁止脚本访问文件系统、其他源的存储与 Cookie、任意原生能力。
 - 登录时读取的网页存储令牌（source-spec §5.1）只能由本源读取，只读、只限清单声明的键，安装 / 更新时向用户展示这些键；
-  WebView 的网页数据在每次登录页前后清空，不同源之间读不到彼此的令牌（§5.3）。
+  登录页前后按平台清理 WebView 的网页数据，隔离限制见 §5.3。
 - 单次脚本调用有 CPU 时间与内存上限，超时强制终止。
 - 安装来自仓库的源时校验 sha256；安装/更新时向用户展示源的请求域名，新增的域名单独确认（§4.4）。
 - 从 WebDAV 同步来的源与本地导入一样，必须经用户预览确认后才安装（§4.6）。

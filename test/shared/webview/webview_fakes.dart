@@ -16,7 +16,7 @@ class FakeWebCookieStore implements WebCookieStore, LiveWebView {
   Uri? currentUrl;
   List<Uri>? nextUrls;
   int storageReads = 0;
-  LocalStorageRead Function(List<String>)? onReadStorage;
+  FutureOr<LocalStorageRead> Function(List<String>)? onReadStorage;
 
   @override
   Future<Uri?> mainFrameUrl() async => nextUrls?.removeAt(0) ?? currentUrl;

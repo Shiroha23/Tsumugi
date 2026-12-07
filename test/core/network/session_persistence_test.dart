@@ -61,7 +61,7 @@ void main() {
     expect(await fileOf(a).exists(), isFalse);
   });
 
-  test('旧会话文件兼容，跳过损坏的登录令牌而保留其他数据', () async {
+  test('旧会话文件兼容，加载时跳过损坏与非 ASCII 的登录令牌', () async {
     final old = {
       'version': SessionPersistence.formatVersion,
       'userAgent': 'fixture-UA',
@@ -83,6 +83,9 @@ void main() {
           'good': 'fixture-token',
           'long': 'a' * 8193,
           'control': '\u2028',
+          'chinese': '中文',
+          'emoji': '😀',
+          'del': '\x7f',
           'number': 42,
         },
       }),

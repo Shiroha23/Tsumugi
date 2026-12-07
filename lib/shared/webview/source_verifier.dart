@@ -136,15 +136,20 @@ class SourceVerifier {
           return (cookies: count, loginValues: loginCount);
         },
       );
+      // 冷却只针对脚本打开过的验证页（source-spec §4.2）；用户主动打开与未能显示的情况不计。
+      if (!userInitiated) {
+        throttle.record(
+          request.sourceId,
+          completed: outcome.completed || synced,
+        );
+      }
       if (outcome.storageClearFailed) {
+        _log('clear WebView data failed');
+        if (synced) return true;
         throw const SourceException(
           SourceErrorCode.unsupported,
           '无法清空 WebView 的网页数据',
         );
-      }
-      // 冷却只针对脚本打开过的验证页（source-spec §4.2）；用户主动打开与未能显示的情况不计。
-      if (!userInitiated) {
-        throttle.record(request.sourceId, completed: outcome.completed);
       }
       if (outcome.completed && !synced) {
         throw const SourceException(

@@ -158,6 +158,57 @@ void main() {
     expect(store.storageReads, 1);
   });
 
+  test('脚本打开后清理失败仍记录冷却，未同步时返回 E_UNSUPPORTED', () async {
+    final req = request(_config('a'));
+    final session = SourceSession();
+    launcher.onOpen = (_) =>
+        const WebViewOutcome(completed: false, storageClearFailed: true);
+    await expectLater(
+      verifier.verify(req, session, userInitiated: false),
+      _sourceError(SourceErrorCode.unsupported),
+    );
+    expect(
+      verifier.throttle.blockedFor(req.sourceId),
+      const Duration(minutes: 2),
+    );
+    await expectLater(
+      verifier.verify(req, session, userInitiated: false),
+      _sourceError(SourceErrorCode.challenge),
+    );
+    expect(launcher.opened, [req]);
+  });
+
+  test('完成后清理失败仍返回 true，Cookie 和令牌已经保存', () async {
+    final req = request(_config('a', loginStorageKeys: ['token']));
+    final session = SourceSession();
+    final messages = <String>[];
+    final logged = SourceVerifier(
+      launcher: launcher,
+      cookies: store,
+      webData: webData,
+      log: messages.add,
+    );
+    launcher.onOpen = (_) {
+      store.cookies.add(
+        const WebCookie(
+          name: 'session',
+          value: 'ok',
+          domain: 'comic.example.com',
+          path: '/',
+        ),
+      );
+      return const WebViewOutcome(
+        completed: true,
+        storageClearFailed: true,
+        loginValues: {'token': 'kept'},
+      );
+    };
+    expect(await logged.verify(req, session, userInitiated: true), isTrue);
+    expect(await jar(session, req.url.toString()), {'session': 'ok'});
+    expect(session.loginValues, {'token': 'kept'});
+    expect(messages, contains('clear WebView data failed'));
+  });
+
   test('读取前检查白名单，读取期间 origin 变化时丢弃值', () async {
     final req = request(_config('a', loginStorageKeys: ['token']));
     final capture = LoginStorageCapture(req);
