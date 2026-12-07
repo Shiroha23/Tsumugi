@@ -202,7 +202,11 @@ class SyncService {
     try {
       final cached = await store.readRemoteSnapshot();
       for (var attempt = 0; ; attempt++) {
-        final got = await client.get(ifNoneMatch: cached?.etag);
+        // 412 之后一律重新下载：首轮可能已把远端新版本合并写回本地，缓存快照已过时；
+        // 若服务器又回到缓存的 ETag，304 快速路径会把这次写回当成“已同步”。
+        final got = await client.get(
+          ifNoneMatch: attempt == 0 ? cached?.etag : null,
+        );
         final Uint8List? remoteBytes;
         final String? remoteEtag;
         switch (got) {

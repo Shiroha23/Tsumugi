@@ -332,6 +332,24 @@ void main() {
     expect(await shelf(b), unorderedEquals(['/book/1', '/book/2']));
   });
 
+  test('retries after 412 download unconditionally', () async {
+    await a.library.add(_item('/book/1'));
+    await a.service.sync();
+    final etag = server.dav.files[_remotePath]!.etag;
+    await a.library.add(_item('/book/2'));
+    server.dav.force412 = 1;
+    server.requests.clear();
+    expect((await a.service.sync()).uploaded, isTrue);
+    final gets = server.requests.where((r) => r.method == 'GET').toList();
+    expect(gets, hasLength(2));
+    expect(gets.first.headers['if-none-match'], etag);
+    expect(
+      gets.last.headers['if-none-match'],
+      isNull,
+      reason: '缓存快照可能已过时，重试不能走 304 快速路径',
+    );
+  });
+
   test('412 retries at most three times', () async {
     await a.library.add(_item('/book/1'));
     await a.service.sync();
