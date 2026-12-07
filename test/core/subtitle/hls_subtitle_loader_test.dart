@@ -36,6 +36,9 @@ class _Upstream {
   final requests = <String>[];
   final routes = <String, Future<void> Function(HttpRequest req)>{};
 
+  Uri url(String path) =>
+      Uri(scheme: 'http', host: '127.0.0.1', port: _server.port, path: path);
+
   void text(String path, String body, {String type = 'text/plain'}) =>
       routes[path] = (req) {
         req.response.headers.set('content-type', type);
@@ -126,20 +129,41 @@ void main() {
       );
     });
 
-    test('EXTINF 累加为开始时间；地址相同的只留第一个', () {
+    test('EXTINF 累加为开始时间；同地址的区间逐片保留', () {
       final segments = parseHlsSubtitlePlaylist(
         '#EXTM3U\n#EXT-X-TARGETDURATION:6\n'
         '#EXTINF:6.0,\n/tok/1/sub.vtt\n'
         '#EXT-X-BYTERANGE:10@0\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
-        '#EXT-X-BYTERANGE:10@10\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
+        '#EXT-X-BYTERANGE:10\n#EXTINF:4.5,\n/tok/2/sub.vtt\n'
         '#EXTINF:bad,\n/tok/3/sub.vtt\n#EXT-X-ENDLIST\n',
         base,
       );
       expect(segments, [
         HlsSubtitleSegment(base.resolve('/tok/1/sub.vtt'), Duration.zero),
-        HlsSubtitleSegment(base.resolve('/tok/2/sub.vtt'), _s(6)),
+        HlsSubtitleSegment(
+          base.resolve('/tok/2/sub.vtt'),
+          _s(6),
+          range: (0, 10),
+        ),
+        HlsSubtitleSegment(
+          base.resolve('/tok/2/sub.vtt'),
+          _s(10.5),
+          range: (10, 10),
+        ),
         HlsSubtitleSegment(base.resolve('/tok/3/sub.vtt'), _s(15)),
       ]);
+    });
+
+    test('隐式区间未紧接同资源的字节区间时拒绝整轨', () {
+      for (final previous in ['', '#EXT-X-BYTERANGE:10@0\nother.vtt\n']) {
+        expect(
+          () => parseHlsSubtitlePlaylist(
+            '#EXTM3U\n$previous#EXT-X-BYTERANGE:10\nsub.vtt\n',
+            base,
+          ),
+          throwsA(isA<SubtitleFormatException>()),
+        );
+      }
     });
 
     test('不是播放列表、分片过多时拒绝', () {
@@ -238,6 +262,77 @@ void main() {
       session.close();
     });
 
+    test('同资源区间逐片对齐；隐式起点和缺省映射按列表顺序继承', () async {
+      final session = proxy.open(
+        client: client,
+        url: Uri.parse(
+          'http://video.example.com/video/media/hls/master_sub_framed.m3u8',
+        ),
+      );
+      addTearDown(session.close);
+      await fetchMaster(session.url);
+      final playlist = Uri.parse(session.subtitleTracks.first.url);
+      final firstCues = <List<SubtitleCue>>[];
+      final doc = await loadHlsSubtitles(
+        playlist,
+        presentationStart: _s(1.4),
+        position: _s(4.1),
+        progressInterval: Duration.zero,
+        onProgress: (doc) => firstCues.add(doc.cues),
+      );
+      expect(firstCues.first.map((c) => (c.start, c.text)), [
+        (_s(4), 'HLS subtitle 3'),
+      ]);
+      expect(doc.cues.map((c) => (c.start, c.text)), [
+        (Duration.zero, 'HLS subtitle 1'),
+        (_s(2), 'HLS subtitle 2'),
+        (_s(4), 'HLS subtitle 3'),
+      ]);
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxSegmentBytes: 32,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
+    test('MAP 的非零区间与无头分片拼接，拼接计入单片及合计上限', () async {
+      final session = proxy.open(
+        client: client,
+        url: Uri.parse(
+          'http://video.example.com/video/media/hls/master_sub_framed.m3u8',
+        ),
+      );
+      addTearDown(session.close);
+      await fetchMaster(session.url);
+      final playlist = Uri.parse(session.subtitleTracks.last.url);
+      final doc = await loadHlsSubtitles(playlist, presentationStart: _s(1.4));
+      expect(doc.cues.map((c) => (c.start, c.text)), [
+        (Duration.zero, 'HLS subtitle 1'),
+        (_s(2), 'HLS subtitle 2'),
+        (_s(4), 'HLS subtitle 3'),
+      ]);
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxSegmentBytes: 80,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+      await expectLater(
+        loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+          maxTotalBytes: 120,
+          concurrency: 1,
+        ),
+        throwsA(isA<SubtitleFormatException>()),
+      );
+    });
+
     test('本地来源会话（离线回放）同样可取', () async {
       final dir = await Directory.systemTemp.createTemp('tsumugi_hls_sub_');
       addTearDown(() => dir.delete(recursive: true));
@@ -298,6 +393,101 @@ void main() {
     });
   });
 
+  group('跳转后的区间回查', () {
+    for (final (name, slow, cancelDuringLookback, expected) in [
+      ('100 个慢区间：总时限到达后显示当前位置的 cue', true, false, 1),
+      ('100 个失败区间：最多回查 8 个即显示当前位置的 cue', false, false, 8),
+      ('回查中取消：立即结束且不再请求', true, true, 1),
+    ]) {
+      test(name, () async {
+        final up = await _Upstream.start();
+        addTearDown(up.close);
+        final release = Completer<void>();
+        addTearDown(release.complete);
+        final lookupStarted = Completer<void>();
+        final firstCue = Completer<SubtitleCue>();
+        final cancellation = NetCancellation();
+        const previousCount = 100;
+        const current = '00:02.000 --> 00:03.000\ncurrent\n';
+        final playlist = StringBuffer(
+          '#EXTM3U\n#EXT-X-MAP:URI="/tok/1/init.vtt"\n',
+        );
+        for (var i = 0; i < previousCount; i++) {
+          playlist.write(
+            '#EXTINF:1,\n#EXT-X-BYTERANGE:1@$i\n/tok/2/part.vtt\n',
+          );
+        }
+        final length = current.length;
+        final end = previousCount + length - 1;
+        final currentRange = 'bytes=$previousCount-$end';
+        final ranges = <String?>[];
+        up
+          ..text(
+            '/tok/0/index.m3u8',
+            '$playlist#EXTINF:1,\n'
+                '#EXT-X-BYTERANGE:$length@$previousCount\n/tok/2/part.vtt\n',
+          )
+          ..text('/tok/1/init.vtt', 'WEBVTT\n\n')
+          ..routes['/tok/2/part.vtt'] = (req) async {
+            final range = req.headers.value('range');
+            ranges.add(range);
+            if (range == currentRange) {
+              req.response
+                ..statusCode = HttpStatus.partialContent
+                ..headers.set('content-range', 'bytes $previousCount-$end/*')
+                ..write(current);
+              await req.response.close();
+            } else {
+              if (!lookupStarted.isCompleted) lookupStarted.complete();
+              if (slow) {
+                await release.future;
+              } else {
+                req.response.statusCode = HttpStatus.notFound;
+                await req.response.close();
+              }
+            }
+          };
+
+        final loading = loadHlsSubtitles(
+          up.url('/tok/0/index.m3u8'),
+          presentationStart: Duration.zero,
+          position: _s(previousCount),
+          cancellation: cancellation,
+          onProgress: (doc) {
+            firstCue.complete(doc.cues.single);
+            cancellation.cancel();
+          },
+        );
+        final cancelled = expectLater(
+          loading,
+          throwsA(
+            isA<NetworkException>().having(
+              (e) => e.kind,
+              'kind',
+              NetworkErrorKind.cancelled,
+            ),
+          ),
+        );
+        if (cancelDuringLookback) {
+          await lookupStarted.future.timeout(const Duration(seconds: 8));
+          cancellation.cancel();
+          await cancelled.timeout(const Duration(seconds: 5));
+          expect(firstCue.isCompleted, isFalse);
+        } else {
+          final cue = await firstCue.future.timeout(
+            const Duration(seconds: 22),
+          );
+          expect((cue.start, cue.text), (_s(2), 'current'));
+          await cancelled;
+        }
+        expect(ranges.first, currentRange);
+        expect(ranges.skip(1), [
+          for (var i = 99; i >= previousCount - expected; i--) 'bytes=$i-$i',
+        ]);
+      });
+    }
+  });
+
   group('构造的上游（代理的限制照常生效）', () {
     late _Upstream up;
     late DioSourceHttpClient client;
@@ -336,6 +526,93 @@ void main() {
       return Uri.parse(session.subtitleTracks.single.url);
     }
 
+    test('有效 MAP 下跳过 HTML、任意文本、NUL 和非法 UTF-8 正文', () async {
+      up
+        ..text(
+          '/s.m3u8',
+          '#EXTM3U\n#EXT-X-MAP:URI="init.vtt"\n'
+              '#EXTINF:1,\nhtml.vtt\n#EXTINF:1,\ntext.vtt\n'
+              '#EXTINF:1,\nnul.vtt\n#EXTINF:1,\ninvalid.vtt\n'
+              '#EXTINF:1,\nok.vtt\n',
+        )
+        ..text('/init.vtt', 'WEBVTT\n\n')
+        ..text('/html.vtt', '\uFEFF\n\n <html>error</html>')
+        ..text('/text.vtt', 'upstream error --> retry')
+        ..text('/nul.vtt', 'NOTE \x00\n')
+        ..routes['/invalid.vtt'] = (req) {
+          req.response.add([...utf8.encode('NOTE '), 0xff]);
+          return req.response.close();
+        }
+        ..text('/ok.vtt', '\ncue-id\n00:01.000 --> 00:02.000\nkept');
+      final failed = <String>[];
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: Duration.zero,
+        log: failed.add,
+      );
+      expect(doc.cues.map((c) => c.text), ['kept']);
+      expect(failed, hasLength(4));
+    });
+
+    test('有效 MAP 接受空正文、空白以及 NOTE、STYLE、REGION 块', () async {
+      up.text('/init.vtt', 'WEBVTT\n\n');
+      for (final body in [
+        '',
+        '\uFEFF\r\n \t\r\n',
+        'NOTE empty',
+        'STYLE\n::cue { color: red; }',
+        'REGION\nid:main',
+      ]) {
+        up
+          ..text(
+            '/s.m3u8',
+            '#EXTM3U\n#EXT-X-MAP:URI="init.vtt"\n#EXTINF:1,\nbody.vtt\n',
+          )
+          ..text('/body.vtt', body);
+        final doc = await loadHlsSubtitles(
+          await track('s.m3u8'),
+          presentationStart: Duration.zero,
+        );
+        expect(doc.cues, isEmpty, reason: body);
+        session.close();
+      }
+    });
+
+    test('在线 Content-Range 只接受有效数字或星号总长度', () async {
+      final body = utf8.encode(_vtt('00:00.000 --> 00:01.000\nkept'));
+      final length = body.length;
+      final end = length - 1;
+      up.text(
+        '/s.m3u8',
+        '#EXTM3U\n#EXTINF:1,\n#EXT-X-BYTERANGE:$length@0\nbody.vtt\n',
+      );
+      final playlist = await track('s.m3u8');
+      for (final (total, accepted) in [
+        ('999999999999999999999999999999', false),
+        ('9007199254740993', false),
+        ('9007199254740992', true),
+        ('*', true),
+        ('$length', true),
+      ]) {
+        up.routes['/body.vtt'] = (req) {
+          req.response
+            ..statusCode = HttpStatus.partialContent
+            ..headers.set('content-range', 'bytes 0-$end/$total')
+            ..add(body);
+          return req.response.close();
+        };
+        final load = loadHlsSubtitles(
+          playlist,
+          presentationStart: Duration.zero,
+        );
+        if (accepted) {
+          expect((await load).cues.single.text, 'kept', reason: total);
+        } else {
+          await expectLater(load, throwsA(isA<SubtitleFormatException>()));
+        }
+      }
+    });
+
     test('失败的分片跳过：404、非 WebVTT（415）、白名单外（403）、过大；跨分片重复的 cue 只留一条', () async {
       up
         ..text(
@@ -363,6 +640,57 @@ void main() {
         SubtitleCue(_s(10), _s(11), 'B'),
       ]);
       expect(up.requests, isNot(contains('/x.vtt')), reason: '白名单外不发请求');
+    });
+
+    test('上游忽略字幕字节区间时跳过该片', () async {
+      up
+        ..text(
+          '/s.m3u8',
+          '#EXTM3U\n#EXTINF:1,\n#EXT-X-BYTERANGE:32@0\nwhole.vtt\n'
+              '#EXTINF:1,\nok.vtt\n',
+        )
+        ..text('/whole.vtt', _vtt('00:00.000 --> 00:01.000\nignored'))
+        ..text('/ok.vtt', _vtt('00:01.000 --> 00:02.000\nkept'));
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: Duration.zero,
+      );
+      expect(doc.cues.map((c) => c.text), ['kept']);
+    });
+
+    test('首片从非零字节开始时，先确认资源并继承文件头映射', () async {
+      const header =
+          'WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:180000\n\n';
+      const cue = '00:00.000 --> 00:01.000\n头部映射\n';
+      final bytes = utf8.encode('$header$cue');
+      final ranges = <String>[];
+      up.text(
+        '/s.m3u8',
+        '#EXTM3U\n#EXTINF:1,\n'
+            '#EXT-X-BYTERANGE:${utf8.encode(cue).length}@${header.length}\npart.vtt\n',
+      );
+      up.routes['/part.vtt'] = (req) {
+        final range = req.headers.value('range')!;
+        ranges.add(range);
+        final match = RegExp(r'^bytes=(\d+)-(\d+)$').firstMatch(range)!;
+        final from = int.parse(match[1]!);
+        final end = int.parse(match[2]!);
+        final to = end < bytes.length ? end : bytes.length - 1;
+        req.response
+          ..statusCode = HttpStatus.partialContent
+          ..headers.set('content-range', 'bytes $from-$to/${bytes.length}')
+          ..add(bytes.sublist(from, to + 1));
+        return req.response.close();
+      };
+      final doc = await loadHlsSubtitles(
+        await track('s.m3u8'),
+        presentationStart: Duration.zero,
+      );
+      expect(ranges, [
+        'bytes=0-1023',
+        'bytes=${header.length}-${bytes.length - 1}',
+      ]);
+      expect(doc.cues.map((c) => (c.start, c.text)), [(_s(2), '头部映射')]);
     });
 
     test('HLS 分片时间换算保留位置与样式', () async {

@@ -320,16 +320,23 @@ WebVttSegment parseWebVttSegment(String text) {
       '\u5B57\u5E55\u5206\u7247\u4E0D\u662F WebVTT',
     );
   }
-  WebVttTimestampMap? map;
-  final header = _blocks(body.trimLeft()).firstOrNull ?? const <String>[];
-  for (final line in header.skip(1)) {
+  return WebVttSegment(_parseVtt(body), webVttTimestampMap(body));
+}
+
+/// 只读 WebVTT 头部的首个有效映射，不解析 cue。
+WebVttTimestampMap? webVttTimestampMap(String text) {
+  final lines = LineSplitter.split(_stripBom(text).trimLeft()).iterator;
+  if (!lines.moveNext() || !lines.current.startsWith('WEBVTT')) return null;
+  while (lines.moveNext()) {
+    final line = lines.current;
     final t = line.trim();
+    if (t.isEmpty) break;
     if (t.startsWith(_timestampMapHeader)) {
-      map = _timestampMap(t.substring(_timestampMapHeader.length));
-      break;
+      final map = _timestampMap(t.substring(_timestampMapHeader.length));
+      if (map != null) return map;
     }
   }
-  return WebVttSegment(_parseVtt(body), map);
+  return null;
 }
 
 const _timestampMapHeader = 'X-TIMESTAMP-MAP=';
@@ -370,6 +377,22 @@ final _srtTiming = RegExp('^$_srtTime\\s*-->\\s*$_srtTime');
 /// vtt 的时间：`[HH:]MM:SS.mmm`。
 const _vttTime = r'(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})';
 final _vttTiming = RegExp('^$_vttTime[ \\t]+-->[ \\t]+$_vttTime(?:[ \\t]|\$)');
+
+final _vttBlock = RegExp(r'^(?:NOTE(?:[ \t]|$)|(?:STYLE|REGION)$)');
+
+/// 校验无头 HLS 分片的首个块。空正文是合法的空分片。
+bool hasWebVttBodyStart(String text) {
+  final body = text.trimLeft();
+  if (body.isEmpty) return true;
+  if (body.startsWith('<')) return false;
+  final lines = LineSplitter.split(body).iterator..moveNext();
+  final first = lines.current.trim();
+  return _vttBlock.hasMatch(first) ||
+      _vttTiming.hasMatch(first) ||
+      (!first.contains('-->') &&
+          lines.moveNext() &&
+          _vttTiming.hasMatch(lines.current.trim()));
+}
 
 Duration? _time(String? h, String? m, String? s, String? frac, int fracDigits) {
   final hours = h == null ? 0 : int.tryParse(h);

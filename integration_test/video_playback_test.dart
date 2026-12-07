@@ -190,63 +190,75 @@ void main() {
       session.close();
     });
 
-    testWidgets('HLS 字幕轨不交给 libmpv；字幕层按 demuxer-start-time 对齐（#84）', (
-      tester,
-    ) async {
-      final session = proxy.open(
-        client: client,
-        url: Uri.parse(
-          'http://video.example.com/video/media/hls/master_sub.m3u8',
-        ),
-      );
-      final player = createVideoPlayer();
-      final controller = createVideoController(player);
-      try {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(body: Video(controller: controller)),
-          ),
+    for (final (name, file, labels) in [
+      ('独立 WebVTT 分片', 'master_sub.m3u8', [('HLS Chinese', 'zh')]),
+      (
+        'BYTERANGE 与 EXT-X-MAP',
+        'master_sub_framed.m3u8',
+        [('HLS ranges', 'zh'), ('HLS map', 'en')],
+      ),
+    ]) {
+      testWidgets('HLS 字幕轨不交给 libmpv；$name 在线按时间轴对齐', (tester) async {
+        final session = proxy.open(
+          client: client,
+          url: Uri.parse('http://video.example.com/video/media/hls/$file'),
         );
-        await hardenVideoPlayer(player);
-        await openVideo(player, controller, session.url.toString());
-        final native = player.platform as NativePlayer;
-        final tracks = jsonDecode(await native.getProperty('track-list'));
-        expect(
-          [for (final t in tracks as List) t['type']],
-          isNot(contains('sub')),
-          reason: 'libmpv 看不到字幕轨',
-        );
-        expect(
-          player.state.tracks.subtitle.map((t) => t.id),
-          isNot(contains('1')),
-        );
-        final start = await presentationStartOf(player);
-        // mock 素材的分片时间戳从 1.4 s 开始（与 X-TIMESTAMP-MAP 的 MPEGTS:126000 一致）。
-        expect(start.inMilliseconds, closeTo(1400, 50));
-        final track = session.subtitleTracks.single;
-        expect((track.name, track.language), ('HLS Chinese', 'zh'));
-        final doc = (await tester.runAsync(
-          () => loadHlsSubtitles(
-            Uri.parse(track.url),
-            presentationStart: start,
-            position: player.state.position,
-          ),
-        ))!;
-        expect(doc.textAt(const Duration(milliseconds: 500)), 'HLS subtitle 1');
-        expect(
-          doc.textAt(const Duration(milliseconds: 2500)),
-          'HLS subtitle 2',
-        );
-        expect(
-          doc.textAt(const Duration(milliseconds: 4500)),
-          'HLS subtitle 3',
-        );
-      } finally {
-        await player.dispose();
-        session.close();
-        await tester.pumpWidget(const SizedBox());
-      }
-    });
+        final player = createVideoPlayer();
+        final controller = createVideoController(player);
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(body: Video(controller: controller)),
+            ),
+          );
+          await hardenVideoPlayer(player);
+          await openVideo(player, controller, session.url.toString());
+          final native = player.platform as NativePlayer;
+          final tracks = jsonDecode(await native.getProperty('track-list'));
+          expect(
+            [for (final t in tracks as List) t['type']],
+            isNot(contains('sub')),
+            reason: 'libmpv 看不到字幕轨',
+          );
+          expect(
+            player.state.tracks.subtitle.map((t) => t.id),
+            isNot(contains('1')),
+          );
+          final start = await presentationStartOf(player);
+          // mock 素材的分片时间戳从 1.4 s 开始（与 X-TIMESTAMP-MAP 的 MPEGTS:126000 一致）。
+          expect(start.inMilliseconds, closeTo(1400, 50));
+          expect(
+            session.subtitleTracks.map((t) => (t.name, t.language)),
+            labels,
+          );
+          for (final track in session.subtitleTracks) {
+            final doc = (await tester.runAsync(
+              () => loadHlsSubtitles(
+                Uri.parse(track.url),
+                presentationStart: start,
+                position: player.state.position,
+              ),
+            ))!;
+            expect(
+              doc.textAt(const Duration(milliseconds: 500)),
+              'HLS subtitle 1',
+            );
+            expect(
+              doc.textAt(const Duration(milliseconds: 2500)),
+              'HLS subtitle 2',
+            );
+            expect(
+              doc.textAt(const Duration(milliseconds: 4500)),
+              'HLS subtitle 3',
+            );
+          }
+        } finally {
+          await player.dispose();
+          session.close();
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+    }
 
     for (final (name, file) in [
       ('HLS', 'hls/master.m3u8'),

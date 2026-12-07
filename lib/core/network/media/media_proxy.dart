@@ -188,7 +188,8 @@ final class MediaProxySession implements _ProxySession {
   final SourceHttpClient _client;
   final Map<String, String> _headers;
   final _entries = <_Entry>[];
-  final _indexOf = <(String, _Kind, HlsAes128?), int>{};
+  final _indexOf = <(String, _Kind, HlsAes128?, _Entry?, (int, int)?), int>{};
+  final _subtitleResources = <Uri, int>{};
   final _keys = <Uri, _Shared>{};
   final _inFlight = <NetCancellation>{};
   late final String _root;
@@ -268,27 +269,43 @@ final class MediaProxySession implements _ProxySession {
   ]) {
     final index = _registerEntry(uri, kind, aes);
     final name = _fileName(_entryAt(index)?.url, kind, segmentExtension);
-    return _proxy.origin
-        .replace(pathSegments: [_token, '${index < 0 ? 'x' : index}', name])
-        .toString();
+    return _entryUrl(index, name);
   }
 
+  String _entryUrl(int index, String name) => _proxy.origin
+      .replace(pathSegments: [_token, '${index < 0 ? 'x' : index}', name])
+      .toString();
+
   /// 登记一个上游地址，返回编号；超出数量上限时为 -1。
-  int _registerEntry(Uri? uri, _Kind kind, HlsAes128? aes) {
+  int _registerEntry(
+    Uri? uri,
+    _Kind kind,
+    HlsAes128? aes, [
+    _Entry? subtitleContext,
+    (int, int)? initRange,
+  ]) {
     bool httpUrl(Uri? u) =>
         u != null &&
         (u.scheme == 'http' || u.scheme == 'https') &&
         u.host.isNotEmpty;
     final ok = httpUrl(uri) && (aes == null || httpUrl(aes.keyUri));
     final target = ok ? uri!.removeFragment() : null;
-    final key = (target?.toString() ?? '', kind, ok ? aes : null);
+    final key = (
+      target?.toString() ?? '',
+      kind,
+      ok ? aes : null,
+      subtitleContext,
+      initRange,
+    );
     var index = _indexOf[key];
     if (index == null) {
       if (_entries.length >= maxEntries) {
         index = -1;
       } else {
         index = _entries.length;
-        _entries.add(_Entry(target, kind, ok ? aes : null));
+        _entries.add(
+          _Entry(target, kind, ok ? aes : null, subtitleContext, initRange),
+        );
         _indexOf[key] = index;
       }
     }
@@ -299,6 +316,29 @@ final class MediaProxySession implements _ProxySession {
     final res = req.response;
     final upstream = entry.url;
     if (upstream == null) return _status(res, HttpStatus.forbidden);
+    final subtitleInit = entry.kind == _Kind.subtitleInit;
+    final subtitleMap = entry.kind == _Kind.subtitle
+        ? entry.subtitleContext
+        : null;
+    if (subtitleInit || subtitleMap != null) {
+      // 此标记由应用的字幕层发送，播放器的代理请求无法从播放列表取得它。
+      if (req.headers.value(hlsSubtitleRequestHeader) != '1') {
+        return _status(res, HttpStatus.forbidden);
+      }
+      if (subtitleMap != null && !subtitleMap.verified) {
+        return _status(res, HttpStatus.unsupportedMediaType);
+      }
+    }
+    final range = _forwardedRange(req, entry);
+    if (subtitleInit) {
+      final expected = switch (entry.initRange) {
+        (final o, final n) => 'bytes=$o-${o + n - 1}',
+        null => null,
+      };
+      if (range != expected) {
+        return _status(res, HttpStatus.requestedRangeNotSatisfiable);
+      }
+    }
 
     final cancel = NetCancellation();
     _inFlight.add(cancel);
@@ -319,10 +359,13 @@ final class MediaProxySession implements _ProxySession {
       if (entry.aes case final aes?) {
         return await _serveDecrypted(req, entry, upstream, aes, cancel);
       }
-      final range = _forwardedRange(req, entry);
       final rangeStart = range == null ? 0 : _rangeStart(range);
       // 从中间开始的区间无法据此识别格式：先单独取开头一段确认。
-      if (rangeStart != 0 && !entry.verified && entry.kind != _Kind.key) {
+      if (rangeStart != 0 &&
+          !entry.verified &&
+          entry.kind != _Kind.key &&
+          !subtitleInit &&
+          subtitleMap == null) {
         final verdict = await _probe(upstream, entry, cancel);
         if (verdict != null) return await _status(res, verdict);
       }
@@ -344,6 +387,16 @@ final class MediaProxySession implements _ProxySession {
           status >= 400 && status < 600 ? status : HttpStatus.badGateway,
         );
       }
+      if (entry.initRange case (final o, final n)?) {
+        if (status != HttpStatus.partialContent ||
+            !(up.headers['content-range'] ?? '').startsWith(
+              'bytes $o-${o + n - 1}/',
+            )) {
+          return await _status(res, HttpStatus.badGateway);
+        }
+      } else if (subtitleInit && status != HttpStatus.ok) {
+        return await _status(res, HttpStatus.badGateway);
+      }
       final encoding = (up.headers['content-encoding'] ?? 'identity')
           .toLowerCase()
           .trim();
@@ -355,7 +408,10 @@ final class MediaProxySession implements _ProxySession {
       final decoded = encoding != 'identity';
       final head = req.method == 'HEAD';
 
-      final peeked = await _peek(up.body, _sniffBytes);
+      final sniffBytes = subtitleMap != null
+          ? 0
+          : min(_sniffBytes, entry.initRange?.$2 ?? _sniffBytes);
+      final peeked = await _peek(up.body, sniffBytes);
       final bytes = peeked.$1;
       rest = peeked.$2;
       final startsAtZero =
@@ -389,23 +445,26 @@ final class MediaProxySession implements _ProxySession {
             ..contentLength = body.length;
           if (!head) res.add(body);
           return await res.close();
-        case _Kind.root || _Kind.media || _Kind.subtitle:
+        case _Kind.root || _Kind.media || _Kind.subtitle || _Kind.subtitleInit:
           // 从开头开始的响应每次都重新识别（上游可能换了内容）；只有从中间开始、
           // 无法识别的区间才沿用之前对资源开头的确认。
-          if (startsAtZero) {
-            final ok = entry.kind == _Kind.subtitle
+          if (subtitleInit || (startsAtZero && subtitleMap == null)) {
+            final ok = entry.isSubtitle
                 ? looksLikeWebVtt(bytes)
                 : looksLikeMediaContainer(bytes);
             // 无法识别的内容（含 HLS 以外的播放列表 / 清单、HTML 错误页、任何编码的文本）一律拒绝。
-            if (!ok) return await _status(res, HttpStatus.unsupportedMediaType);
+            if (!ok) {
+              if (subtitleInit) entry.verified = false;
+              return await _status(res, HttpStatus.unsupportedMediaType);
+            }
             entry.verified = true;
           }
-          if (!entry.verified) {
+          if (subtitleMap == null && !entry.verified) {
             return await _status(res, HttpStatus.unsupportedMediaType);
           }
           res
             ..statusCode = status
-            ..headers.contentType = entry.kind == _Kind.subtitle
+            ..headers.contentType = entry.isSubtitle
                 ? _vttType
                 : ContentType.binary;
           if (!decoded) {
@@ -460,7 +519,7 @@ final class MediaProxySession implements _ProxySession {
     if (_closed) return _status(res, HttpStatus.notFound);
     final total = plain.length;
     res.headers
-      ..contentType = ContentType.binary
+      ..contentType = entry.isSubtitle ? _vttType : ContentType.binary
       ..set(HttpHeaders.acceptRangesHeader, 'bytes');
     final range = req.headers.value(HttpHeaders.rangeHeader)?.trim();
     var (from, to) = (0, total - 1);
@@ -563,7 +622,10 @@ final class MediaProxySession implements _ProxySession {
           return (null, HttpStatus.badGateway);
         }
         final (head, rest) = await _peek(up.body, _sniffBytes);
-        final cipherText = await _collect(head, rest, maxEncryptedSegmentBytes);
+        final limit = entry.isSubtitle
+            ? maxHlsSubtitleSegmentBytes + 16
+            : maxEncryptedSegmentBytes;
+        final cipherText = await _collect(head, rest, limit);
         if (cipherText == null) return (null, HttpStatus.badGateway);
         final Uint8List plain;
         try {
@@ -572,14 +634,22 @@ final class MediaProxySession implements _ProxySession {
           // 长度不是 16 的倍数、填充错误（密钥 / IV 不对）。
           return (null, HttpStatus.badGateway);
         }
+        if (entry.isSubtitle && plain.length > maxHlsSubtitleSegmentBytes) {
+          return (null, HttpStatus.badGateway);
+        }
         final sniff = Uint8List.sublistView(
           plain,
           0,
           min(plain.length, _sniffBytes),
         );
-        if (!looksLikeMediaContainer(sniff)) {
+        final ok = entry.isSubtitle
+            ? (entry.kind == _Kind.subtitle && entry.subtitleContext != null) ||
+                  looksLikeWebVtt(sniff)
+            : looksLikeMediaContainer(sniff);
+        if (!ok) {
           return (null, HttpStatus.unsupportedMediaType);
         }
+        if (entry.kind == _Kind.subtitleInit) entry.verified = true;
         return (plain, HttpStatus.ok);
       } finally {
         up.cancel();
@@ -676,7 +746,10 @@ final class MediaProxySession implements _ProxySession {
   /// 每次都会重新识别，可能是播放列表，因此计入 `rateLimit`。播放列表计入 `rateLimit`。
   static RateLimitLane _laneFor(_Entry entry, {required int rangeStart}) =>
       switch (entry.kind) {
-        _Kind.media || _Kind.subtitle || _Kind.key => RateLimitLane.media,
+        _Kind.media ||
+        _Kind.subtitle ||
+        _Kind.subtitleInit ||
+        _Kind.key => RateLimitLane.media,
         _Kind.root when entry.verified && rangeStart != 0 =>
           RateLimitLane.media,
         _ => RateLimitLane.source,
@@ -913,12 +986,12 @@ final class MediaProxySession implements _ProxySession {
     NetCancellation cancel,
   ) async {
     final text = utf8.decode(body, allowMalformed: true);
+    final subtitles = playlist.kind == _Kind.subtitlePlaylist;
     _Kind kindOf(HlsUriKind k) => switch (k) {
       HlsUriKind.playlist => _Kind.playlist,
       HlsUriKind.subtitlePlaylist => _Kind.subtitlePlaylist,
-      HlsUriKind.media || HlsUriKind.init || HlsUriKind.part
-          when playlist.kind == _Kind.subtitlePlaylist =>
-        _Kind.subtitle,
+      HlsUriKind.init when subtitles => _Kind.subtitleInit,
+      HlsUriKind.media when subtitles => _Kind.subtitle,
       HlsUriKind.media || HlsUriKind.init || HlsUriKind.part => _Kind.media,
       HlsUriKind.key => _Kind.key,
     };
@@ -941,12 +1014,45 @@ final class MediaProxySession implements _ProxySession {
       beforeRewrite = (_entries.length, _subtitleTracks.length, _subtitleGroup);
       // 每次改写最多扫描一遍主播放列表找字幕组（结果为 null 也算扫过：不能每条字幕轨都重扫，审查意见）。
       var groupScanned = false;
+      _Entry? subtitleMap;
+      var hasSubtitleMap = false;
+      (int, int)? range;
       return utf8.encode(
         rewriteHlsPlaylist(
           text,
           base: base,
           maxUris: maxEntries,
-          map: (uri, k, [aes]) => _register(uri, kindOf(k), aes, ext),
+          subtitleMediaPlaylist: subtitles,
+          onByteRange: subtitles ? (o, n) => range = (o, n) : null,
+          map: (uri, k, [aes]) {
+            final kind = kindOf(k);
+            final currentRange = range;
+            range = null;
+            if (kind == _Kind.subtitleInit) {
+              hasSubtitleMap = true;
+              final index = _registerEntry(
+                uri,
+                kind,
+                aes,
+                playlist,
+                currentRange,
+              );
+              subtitleMap = _entryAt(index);
+              return _entryUrl(index, 'sub.vtt');
+            }
+            final target = hasSubtitleMap && subtitleMap == null ? null : uri;
+            if (kind != _Kind.subtitle) {
+              return _register(target, kind, aes, ext);
+            }
+            final index = _registerEntry(target, kind, aes, subtitleMap);
+            final resource = _entryAt(index)?.url;
+            if (currentRange == null || resource == null) {
+              return _entryUrl(index, 'sub.vtt');
+            }
+            // 同一资源切换 MAP 时条目编号可以不同；字幕层仍按资源顺序处理区间。
+            final id = _subtitleResources.putIfAbsent(resource, () => index);
+            return _entryUrl(index, 'sub-$id.vtt');
+          },
           onSubtitleRendition: playlist.kind == _Kind.subtitlePlaylist
               ? null
               : (r) {
@@ -958,16 +1064,16 @@ final class MediaProxySession implements _ProxySession {
                 },
         ),
       );
-    } on HlsLimitException {
+    } on Object catch (e) {
+      if (e is! HlsLimitException && e is! FormatException) rethrow;
       // 改写阶段同步登记；拒绝时撤销这一遍新增的地址与字幕轨。
       if (beforeRewrite case (final entries, final tracks, final group)) {
         _entries.removeRange(entries, _entries.length);
         _indexOf.removeWhere((_, index) => index >= entries);
+        _subtitleResources.removeWhere((_, index) => index >= entries);
         _subtitleTracks.removeRange(tracks, _subtitleTracks.length);
         _subtitleGroup = group;
       }
-      return null;
-    } on FormatException {
       return null;
     }
   }
@@ -1007,7 +1113,7 @@ final class MediaProxySession implements _ProxySession {
         return 'index.m3u8';
       case _Kind.key:
         return 'key.bin';
-      case _Kind.subtitle:
+      case _Kind.subtitle || _Kind.subtitleInit:
         return 'sub.vtt';
       case _Kind.media:
         return 'media.${segmentExtension ?? 'ts'}';
@@ -1030,14 +1136,26 @@ final class MediaProxySession implements _ProxySession {
   };
 }
 
-enum _Kind { root, playlist, subtitlePlaylist, media, subtitle, key }
+enum _Kind {
+  root,
+  playlist,
+  subtitlePlaylist,
+  media,
+  subtitle,
+  subtitleInit,
+  key,
+}
 
 class _Entry {
-  _Entry(this.url, this.kind, this.aes);
+  _Entry(this.url, this.kind, this.aes, this.subtitleContext, this.initRange);
 
   /// null：不允许请求（非 http(s) 或无法解析）。
   final Uri? url;
   final _Kind kind;
+  final _Entry? subtitleContext;
+  final (int, int)? initRange;
+
+  bool get isSubtitle => kind == _Kind.subtitle || kind == _Kind.subtitleInit;
 
   /// 非 null 时由代理按 AES-128 解密后交给播放器。
   final HlsAes128? aes;

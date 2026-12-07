@@ -1,0 +1,12 @@
+#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:2
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="sub_header.vtt",BYTERANGE="57@8"
+#EXTINF:2,
+sub_body0.vtt
+#EXTINF:2,
+sub_body1.vtt
+#EXTINF:2,
+sub_body2.vtt
+#EXT-X-ENDLIST

@@ -272,6 +272,67 @@ void main() {
     expect(dir.existsSync() && dir.listSync().isNotEmpty, isFalse);
   });
 
+  void subtitleMapPlaylist(String header) {
+    text(
+      '/index.m3u8',
+      '#EXTM3U\n'
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="x",URI="subs.m3u8"\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="s"\nv.m3u8\n',
+    );
+    text('/v.m3u8', media(['/a.ts']));
+    bytes('/a.ts', ts());
+    text(
+      '/subs.m3u8',
+      media(['body.vtt'], extra: '#EXT-X-MAP:URI="init.vtt"\n'),
+    );
+    text('/init.vtt', header, type: 'text/vtt');
+  }
+
+  test('有效 MAP + HTML 正文：下载以 E_PARSE 拒绝', () async {
+    subtitleMapPlaylist('WEBVTT\n\n');
+    text('/body.vtt', '<html>error</html>', type: 'text/html');
+    await expectLater(run(), code(SourceErrorCode.parse));
+    final vtt = dir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.vtt'));
+    expect(vtt, hasLength(1), reason: '只写入了初始化分片');
+  });
+
+  test('有效 MAP + 空正文：下载保存合法空 WebVTT', () async {
+    subtitleMapPlaylist('WEBVTT\n\n');
+    text('/body.vtt', '', type: 'text/vtt');
+    await run();
+    final vtt = dir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.vtt'));
+    expect(vtt, hasLength(2));
+    expect(
+      vtt.map((file) => file.readAsStringSync()),
+      everyElement('WEBVTT\n\n'),
+    );
+  });
+
+  test('MAP 与正文单独未超限、拼接超限：E_LIMIT 清理整集目录', () async {
+    final padding = 'x' * (600 * 1024);
+    subtitleMapPlaylist('WEBVTT $padding\n\n');
+    var hadWrittenFiles = false;
+    routes['/body.vtt'] = (req) {
+      hadWrittenFiles =
+          written().isNotEmpty &&
+          dir.listSync(recursive: true).any((e) => e.path.endsWith('.vtt'));
+      req.response.write('NOTE $padding\n');
+      return req.response.close();
+    };
+    await expectLater(
+      run(limits: const VideoDownloadLimits(concurrency: 1)),
+      code(SourceErrorCode.limit),
+    );
+    expect(hadWrittenFiles, isTrue);
+    expect(await dir.exists(), isFalse);
+  });
+
   test('segment byte limit wins over a failed manifest write', () async {
     text('/index.m3u8', media(['/a.ts', '/b.ts']));
     bytes('/a.ts', ts());

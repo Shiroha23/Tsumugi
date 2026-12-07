@@ -519,7 +519,8 @@ LocalVideoLayout localVideoLayout(VideoManifest m) {
       final name = i.file!;
       files[name] = (subtitle, ext);
       if (i.init) {
-        out.writeln('#EXT-X-MAP:URI="$name"');
+        // 下载后的字幕分片可独立解析；音视频仍使用初始化分片。
+        if (!subtitle) out.writeln('#EXT-X-MAP:URI="$name"');
         continue;
       }
       if (i.discontinuity) out.writeln('#EXT-X-DISCONTINUITY');
