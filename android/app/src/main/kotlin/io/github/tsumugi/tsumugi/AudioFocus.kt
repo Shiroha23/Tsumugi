@@ -40,9 +40,12 @@ internal class AudioFocus(private val context: Context, private val channel: Met
                 deactivate()
                 result.success(null)
             }
-            "audio.debugState" -> result.success(
-                mapOf("hasFocus" to (listener != null && !temporarilyLost)),
-            )
+            // 只供设备测试读回状态，发布构建不提供（#118）。
+            "audio.debugState" -> if (BuildConfig.DEBUG) {
+                result.success(mapOf("hasFocus" to (listener != null && !temporarilyLost)))
+            } else {
+                result.notImplemented()
+            }
             else -> result.notImplemented()
         }
     }

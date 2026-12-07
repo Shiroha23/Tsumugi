@@ -79,12 +79,15 @@ import UIKit
       case "audio.deactivate":
         self.deactivateAudioSession(session)
         result(nil)
+      #if DEBUG
+      // 只供设备测试读回状态，发布构建不提供（#118）。
       case "audio.debugState":
         result([
           "category": session.category.rawValue,
           "mode": session.mode.rawValue,
           "active": self.audioActive,
         ])
+      #endif
       default:
         if let mediaSession = self.mediaSession {
           mediaSession.handle(call, result: result)
