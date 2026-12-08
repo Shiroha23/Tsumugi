@@ -23,15 +23,17 @@ void main() {
   late List<String> logs;
   setUp(() => logs = []);
 
-  test('登录变量只代入声明的请求头，并标记实际代入的头', () async {
+  test('普通和分层登录键只代入请求头，并标记实际代入的头', () async {
     final json = jsonDecode(
       File('test/fixtures/sources/mock_login_storage.json').readAsStringSync(),
     ) as Map<String, dynamic>;
+    json['loginStorageKeys'] = ['access_token', '@app/token'];
     final rules = json['rules'] as Map<String, dynamic>;
     final request = rules['search']['request'] as Map<String, dynamic>;
-    request['url'] = '/token/me?value={{login.access_token}}';
+    request['url'] = '/token/me?value={{login.@app/token}}';
     request['method'] = 'POST';
     request['body'] = 'value={{login.access_token}}';
+    request['headers']['X-Token'] = '{{login.@app/token}}';
     request['headers']['X-Other'] = '{{login.unlisted}}';
 
     final session = SourceSession();
@@ -48,21 +50,27 @@ void main() {
 
     await source.search('', 1);
     expect(fetcher.requests.last.headers['Authorization'], 'Bearer ');
+    expect(fetcher.requests.last.headers['X-Token'], '');
     expect(fetcher.requests.last.sensitiveHeaders, isEmpty);
     expect(logs, contains(contains('{{login.access_token}}')));
 
     await session.mergeLoginValues({
       'access_token': 'fixture-token',
+      '@app/token': 'fixture-namespaced-token',
       'unlisted': 'hidden',
     });
+    logs.clear();
     await source.search('', 1);
     final sent = fetcher.requests.last;
     expect(sent.headers['Authorization'], 'Bearer fixture-token');
+    expect(sent.headers['X-Token'], 'fixture-namespaced-token');
     expect(sent.headers['X-Other'], '');
     expect(sent.url.queryParameters['value'], '');
     expect(sent.body, 'value=');
-    expect(sent.sensitiveHeaders, {'authorization'});
+    expect(sent.sensitiveHeaders, {'authorization', 'x-token'});
+    expect(logs, contains(contains('{{login.@app/token}} 未定义')));
     expect(logs.join(), isNot(contains('fixture-token')));
+    expect(logs.join(), isNot(contains('fixture-namespaced-token')));
   });
 
   group('comic: search → detail → content', () {

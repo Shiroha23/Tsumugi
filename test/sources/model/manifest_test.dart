@@ -10,7 +10,7 @@ Map<String, dynamic> _fixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
-  test('loginStorageKeys 校验字段形状、长度、数量与重复键', () {
+  test('loginStorageKeys 校验字段形状、字符集、长度、数量与重复键', () {
     final json = _fixture('mock_login_storage.json');
     final manifest = SourceManifest.fromJson(json);
     expect(manifest.loginStorageKeys, ['access_token']);
@@ -29,7 +29,14 @@ void main() {
     for (final keys in [
       List.generate(17, (i) => 'key$i'),
       ['a', 'a'],
-      ['a/b'],
+      ['a b'],
+      ['a"b'],
+      ["a'b"],
+      ['a{b'],
+      ['a}b'],
+      [r'a\b'],
+      ['a#b'],
+      ['中文'],
       [''],
       ['a' * 65],
       ['a\n'],
@@ -38,11 +45,21 @@ void main() {
         ...json,
         'loginStorageKeys': keys,
       });
-      expect(invalid.validate(), contains(startsWith('loginStorageKeys')));
+      expect(
+        invalid.validate(),
+        contains(startsWith('loginStorageKeys')),
+        reason: jsonEncode(keys),
+      );
     }
     final boundary = SourceManifest.fromJson({
       ...json,
-      'loginStorageKeys': ['a' * 64, 'A_.-1'],
+      'loginStorageKeys': [
+        'a' * 64,
+        'A_.-1',
+        'auth:token',
+        '@app/token',
+        'a.b-c_d:e@f/g',
+      ],
     });
     expect(boundary.validate(), isEmpty);
   });
