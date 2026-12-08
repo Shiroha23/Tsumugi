@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/download/providers.dart';
-import '../../shared/webview/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
-import '../../sources/model/source_settings.dart';
-import '../../sources/runtime/source_error_text.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
 import '../../sources/session/source_sessions.dart';
+import '../source_home/source_home_routes.dart';
 import 'import_source_dialog.dart';
 import 'labels.dart';
 import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
-import 'source_settings_dialog.dart';
+import 'source_actions.dart';
 
 class SourcesPage extends ConsumerStatefulWidget {
   const SourcesPage({super.key});
@@ -82,54 +81,6 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     final sessions = ref.read(sourceSessionsProvider);
     await ref.read(sourceRegistryProvider).remove(source.id);
     sessions.remove(source.id);
-  }
-
-  Future<void> _confirmClearSession(InstalledSource source) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清除 Cookie 与登录状态'),
-        content: Text(
-          '确定清除「${source.name}」保存的 Cookie 与登录 / 验证状态吗？'
-          '之后访问需要登录或验证的内容时需重新完成。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清除'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await ref.read(sourceSessionsProvider).clear(source.id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('已清除「${source.name}」的 Cookie 与登录状态')),
-      );
-  }
-
-  Future<void> _openSettings(InstalledSource source) async {
-    final saved = await showSourceSettingsDialog(context, source);
-    if (saved != true || !mounted) return;
-    _showSnack('已保存「${source.name}」的设置，下一次请求时生效');
-  }
-
-  /// 「登录 / 打开网页」：在 WebView 中打开清单的 `loginUrl`（architecture §5.3）。
-  Future<void> _openLogin(InstalledSource source) async {
-    try {
-      await ref.read(sourceVerificationProvider).openLoginPage(source.id);
-    } on Object catch (e) {
-      if (!mounted) return;
-      final info = describeSourceError(e);
-      _showSnack('无法打开登录页：${info.detail ?? info.title}');
-    }
   }
 
   void _openRepositories() => Navigator.of(context)
@@ -258,6 +209,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       proxyDecorator: (child, _, _) => Material(elevation: 4, child: child),
       itemBuilder: (context, i) {
         final s = group[i];
+        final actions = SourceActions(this.context, ref);
         return _SourceTile(
           key: ValueKey(s.id),
           index: i,
@@ -270,9 +222,9 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           onEnabledChanged: (v) =>
               ref.read(sourceRegistryProvider).setEnabled(s.id, v),
           onRemove: () => _confirmRemove(s),
-          onClearSession: () => _confirmClearSession(s),
-          onSettings: () => _openSettings(s),
-          onLogin: () => _openLogin(s),
+          onClearSession: () => actions.confirmClearSession(s),
+          onSettings: () => actions.openSettings(s),
+          onLogin: () => actions.openLogin(s),
         );
       },
     );
@@ -361,6 +313,9 @@ class _SourceTile extends StatelessWidget {
           style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
         ),
         enabled: source.enabled,
+        onTap: m == null
+            ? null
+            : () => context.push(SourceHomeRoutes.path(source.id)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -386,7 +341,7 @@ class _SourceTile extends StatelessWidget {
                       title: Text('更新'),
                     ),
                   ),
-                if (m != null && editableSettings(m).isNotEmpty)
+                if (SourceActions.hasSettings(source))
                   const PopupMenuItem(
                     value: _SourceAction.settings,
                     child: ListTile(

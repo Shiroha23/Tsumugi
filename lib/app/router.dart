@@ -15,6 +15,8 @@ import '../features/settings/settings_page.dart';
 import '../features/settings/settings_routes.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
+import '../features/source_home/source_home_page.dart';
+import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_page.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
@@ -102,6 +104,11 @@ GoRouter router(Ref ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: SourceHomeRoutes.pattern,
+        builder: (_, state) =>
+            SourceHomePage(sourceId: state.pathParameters['sourceId']!),
       ),
       // M6 下载：一个条目的下载章节（书架「下载」标签进入）。
       GoRoute(
