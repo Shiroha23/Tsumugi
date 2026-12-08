@@ -41,6 +41,7 @@ class DeclarativeEngine {
     required this.fetcher,
     ExpressionEngine? expressions,
     this.headers = const {},
+    this.readLoginValues,
     this.settings = const {},
     HostPolicy? hostPolicy,
     DebugLog? log,
@@ -327,6 +328,8 @@ class DeclarativeEngine {
     return {'items': items, 'hasMore': await e.truthy(rule.hasMore, doc)};
   }
 
+  final Future<Map<String, String>> Function()? readLoginValues;
+
   Future<SourceDocument> _fetch(
     RequestRule rule,
     Map<String, String> vars,
@@ -337,8 +340,8 @@ class DeclarativeEngine {
       for (final MapEntry(:key, :value) in settings.entries)
         'setting.$key': value,
     };
-    String render(String t) =>
-        renderTemplate(t, all, onMissing: (name) => _log('模板变量 {{$name}} 未定义'));
+    void missing(String name) => _log('模板变量 {{$name}} 未定义');
+    String render(String t) => renderTemplate(t, all, onMissing: missing);
 
     final rendered = render(rule.url);
     final url = resolveUrl(baseUrl, rendered);
@@ -352,11 +355,27 @@ class DeclarativeEngine {
       throw DeclarativeException(DeclarativeException.hostNotAllowed, url.host);
     }
     final body = rule.body == null ? null : render(rule.body!);
-    final reqHeaders = {
-      ...headers,
-      for (final MapEntry(:key, :value) in rule.headers.entries)
-        key: render(value),
+    final loginValues = await readLoginValues?.call() ?? const {};
+    final headerVars = {
+      ...all,
+      for (final MapEntry(:key, :value) in loginValues.entries)
+        'login.$key': value,
     };
+    final reqHeaders = {...headers};
+    final sensitiveHeaders = <String>{};
+    for (final MapEntry(:key, :value) in rule.headers.entries) {
+      final name = key.toLowerCase();
+      sensitiveHeaders.remove(name);
+      reqHeaders.removeWhere((header, _) => header.toLowerCase() == name);
+      reqHeaders[key] = renderTemplate(
+        value,
+        headerVars,
+        onMissing: missing,
+        onSubstituted: (variable) {
+          if (variable.startsWith('login.')) sensitiveHeaders.add(name);
+        },
+      );
+    }
     if (body != null &&
         !reqHeaders.keys.any((k) => k.toLowerCase() == 'content-type')) {
       final trimmed = body.trimLeft();
@@ -370,6 +389,7 @@ class DeclarativeEngine {
       url: url,
       method: rule.method,
       headers: reqHeaders,
+      sensitiveHeaders: sensitiveHeaders,
       body: body,
       charset: rule.charset,
     );

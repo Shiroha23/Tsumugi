@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:cookie_jar/cookie_jar.dart';
 
 import 'host_policy.dart';
+import 'login_value.dart';
 import 'network_exception.dart';
 import 'rate_limiter.dart';
 import 'session_persistence.dart';
@@ -91,7 +93,7 @@ class SourceSession {
   /// 本源的 Cookie Jar（已包装为 [SecureCookieJar]）。
   late final CookieJar cookieJar;
 
-  /// 持久化的会话加载完成（内存会话立即完成）。读取 [userAgent] 之前应等待它。
+  /// 持久化的会话加载完成（内存会话立即完成）。读取 [userAgent] 或 [loginValues] 前应等待它。
   late final Future<void> ready;
 
   /// WebView 验证时使用的 User-Agent。清单未设置 `User-Agent` 时，本源的请求以它作为默认 UA
@@ -105,14 +107,50 @@ class SourceSession {
     _persist().ignore();
   }
 
+  final _loginValues = <String, String>{};
+  Set<String>? _declaredLoginKeys;
+
+  /// 持久化会话加载完成后读取。
+  late final Map<String, String> loginValues = UnmodifiableMapView(
+    _loginValues,
+  );
+
+  Future<int> mergeLoginValues(Map<String, String> values) async {
+    await ready;
+    if (_closed) return 0;
+    final accepted = {
+      for (final MapEntry(:key, :value) in values.entries)
+        if ((_declaredLoginKeys?.contains(key) ?? true) &&
+            value.isNotEmpty &&
+            isValidLoginValue(value))
+          key: value,
+    };
+    if (accepted.isNotEmpty) {
+      _loginValues.addAll(accepted);
+      await _persist();
+    }
+    return accepted.length;
+  }
+
+  Future<void> pruneLoginValues(Set<String> declared) async {
+    // 立即限制尚未结束的登录页，加载会话后再清理磁盘中的旧值。
+    final keys = Set.of(declared);
+    _declaredLoginKeys = keys;
+    await ready;
+    final before = _loginValues.length;
+    _loginValues.removeWhere((key, _) => !keys.contains(key));
+    if (_loginValues.length != before) await _persist();
+  }
+
   /// 网络层最近一次检测到人机验证页面的地址（已在白名单内），供「打开验证页」使用。不持久化。
   Uri? lastChallengeUrl;
 
-  /// 「清除 Cookie 与登录状态」：清空本源的 Cookie、User-Agent 与最近挑战地址，并删除持久化文件。
+  /// 清空本源的 Cookie、登录令牌、UA 与最近挑战地址，并删除持久化文件。
   Future<void> clear() async {
     await ready;
     lastChallengeUrl = null;
     _userAgent = null;
+    _loginValues.clear();
     _userAgentChanged = true;
     // 经 PersistingCookieJar 触发一次写入：空快照 → 删除文件。
     await cookieJar.deleteAll();
@@ -129,12 +167,17 @@ class SourceSession {
     if (persistence == null || jar == null || _closed) return Future.value();
     return persistence.write(sourceId!, () {
       if (_closed) return null;
-      return SessionSnapshot(cookies: jar.snapshot(), userAgent: _userAgent);
+      return SessionSnapshot(
+        cookies: jar.snapshot(),
+        userAgent: _userAgent,
+        loginValues: _loginValues,
+      );
     });
   }
 
   void _restore(SessionSnapshot snapshot) {
     if (!_userAgentChanged) _userAgent = snapshot.userAgent;
+    _loginValues.addAll(snapshot.loginValues);
     final dropped = _jar?.restore(snapshot.cookies) ?? 0;
     // 文件里有已过期 / 无效的 Cookie：改写一次，把它们从磁盘上清掉（排在本次加载之后）。
     if (dropped > 0) _persist().ignore();

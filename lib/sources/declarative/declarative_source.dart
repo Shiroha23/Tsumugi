@@ -8,6 +8,7 @@ import '../../core/engine/expression/js_evaluator.dart';
 import '../../core/engine/script/isolate_script_runtime.dart';
 import '../../core/engine/script/script_runtime.dart';
 import '../../core/network/host_policy.dart';
+import '../../core/network/source_session.dart';
 import '../model/common.dart';
 import '../model/content.dart';
 import '../model/manifest.dart';
@@ -28,6 +29,7 @@ class DeclarativeSource implements Source {
   factory DeclarativeSource({
     required SourceManifest manifest,
     required Fetcher fetcher,
+    SourceSession? session,
     ScriptRuntimeFactory? scriptRuntimeFactory,
     Map<String, Object?> settings = const {},
     DebugLog? log,
@@ -71,6 +73,15 @@ class DeclarativeSource implements Source {
       fetcher: fetcher,
       expressions: ExpressionEngine(js: js, log: logger),
       headers: manifest.headers,
+      readLoginValues: session == null || manifest.loginStorageKeys.isEmpty
+          ? null
+          : () async {
+              await session.ready;
+              return {
+                for (final key in manifest.loginStorageKeys)
+                  key: ?session.loginValues[key],
+              };
+            },
       settings: {
         for (final s in manifest.settings)
           // 字符串原样代入，其他值（布尔、数字、未知类型的 default）代入 JSON 编码（source-spec §1.1）。

@@ -59,7 +59,7 @@ class ScriptCallScope {
   }
 }
 
-/// 构造主 isolate 一侧的宿主函数（`tsumugi.http / storage / cookies / ui / log`）。
+/// 构造主 isolate 一侧的宿主函数（`tsumugi.http / storage / cookies / login / ui / log`）。
 ///
 /// 所有错误都以 [ScriptException] 抛出，`code` / `status` 按 source-spec §6；
 /// 宿主函数只能在 [begin] 与 [ScriptCallScope.close] 之间使用。
@@ -132,6 +132,15 @@ class ScriptHost {
       if (!done) throw _callEnded;
       return null;
     }),
+    'login.get': (a) async {
+      _active();
+      final key = _str(a, 0, 'key');
+      if (!manifest.loginStorageKeys.contains(key)) {
+        throw const ScriptException('登录令牌的键未在清单中声明。');
+      }
+      await http.session.ready;
+      return http.session.loginValues[key];
+    },
     'cookies.get': (a) => _guard(() async {
       _active();
       return http.getCookies(_str(a, 0, 'url'));

@@ -4,23 +4,33 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'login_value.dart';
+
 /// 持久化日志回调。
 typedef SessionLog = void Function(String message);
 
 /// 一个源会话要持久化的内容（docs/architecture.md §5.3「会话持久化」）。
 class SessionSnapshot {
-  const SessionSnapshot({this.cookies = const [], this.userAgent});
+  const SessionSnapshot({
+    this.cookies = const [],
+    this.userAgent,
+    this.loginValues = const {},
+  });
 
   final List<StoredCookie> cookies;
 
   /// WebView 同步来的 User-Agent。
   final String? userAgent;
 
-  bool get isEmpty => cookies.isEmpty && userAgent == null;
+  final Map<String, String> loginValues;
+
+  bool get isEmpty =>
+      cookies.isEmpty && userAgent == null && loginValues.isEmpty;
 
   Map<String, Object?> toJson() => {
     'version': SessionPersistence.formatVersion,
     'userAgent': ?userAgent,
+    if (loginValues.isNotEmpty) 'loginValues': loginValues,
     'cookies': [for (final c in cookies) c.toJson()],
   };
 
@@ -49,7 +59,16 @@ class SessionSnapshot {
         log?.call('skip invalid cookie: ${e.message}');
       }
     }
-    return SessionSnapshot(cookies: cookies, userAgent: ua as String?);
+    final rawValues = json['loginValues'];
+    return SessionSnapshot(
+      cookies: cookies,
+      userAgent: ua as String?,
+      loginValues: {
+        if (rawValues is Map<String, Object?>)
+          for (final MapEntry(:key, :value) in rawValues.entries)
+            if (isValidLoginValue(value) && value != '') key: value as String,
+      },
+    );
   }
 }
 

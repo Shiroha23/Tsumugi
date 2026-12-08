@@ -79,6 +79,7 @@ const knownManifestFields = {
   'icon',
   'baseUrl',
   'loginUrl',
+  'loginStorageKeys',
   'allowedHosts',
   'headers',
   'rateLimit',

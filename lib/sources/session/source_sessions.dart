@@ -26,15 +26,35 @@ class SourceSessions {
   /// 订阅 [registry]：源被删除后关闭其会话并删除持久化文件（重新安装时从空会话开始）；
   /// 第一次读到已安装源列表时清理不属于任何已安装源的会话文件。
   SourceSessions.watching(SourceRegistry registry, {this.persistence}) {
-    _changes = registry.watchAll().listen(
-      (all) => retainOnly(all.map((s) => s.id)),
-      onError: (Object _) {},
-    );
+    _changes = registry.watchAll().listen((all) {
+      retainOnly(all.map((s) => s.id));
+      final previous = _loginKeys;
+      _loginKeys = {
+        for (final source in all)
+          if (source.manifest case final manifest?)
+            source.id: (keys: manifest.loginStorageKeys.toSet(), readable: true)
+          else if (previous[source.id] case final keys?)
+            source.id: (keys: keys.keys, readable: false),
+      };
+      for (final source in all) {
+        if (source.manifest == null) continue;
+        final id = source.id;
+        final keys = _loginKeys[id]!.keys;
+        final session = peek(id);
+        if (session != null) {
+          unawaited(session.pruneLoginValues(keys));
+        } else if (previous[id]?.keys.difference(keys).isNotEmpty ?? false) {
+          // 即使本进程还没用过该源，也清理旧文件中撤销的键。
+          of(id);
+        }
+      }
+    }, onError: (Object _) {});
   }
 
   final SessionPersistence? persistence;
   final _sessions = <String, SourceSession>{};
   StreamSubscription<Object?>? _changes;
+  Map<String, ({Set<String> keys, bool readable})> _loginKeys = {};
 
   /// 上一次 [retainOnly] 的已安装源；为 null 表示还没收到过。
   Set<String>? _installed;
@@ -45,7 +65,13 @@ class SourceSessions {
 
   SourceSession of(String sourceId) => _sessions.putIfAbsent(sourceId, () {
     final p = persistence;
-    return p == null ? SourceSession() : SourceSession.persistent(sourceId, p);
+    final session = p == null
+        ? SourceSession()
+        : SourceSession.persistent(sourceId, p);
+    if (_loginKeys[sourceId] case (keys: final keys, readable: true)) {
+      unawaited(session.pruneLoginValues(keys));
+    }
+    return session;
   });
 
   /// 已存在的会话；不存在时返回 null（不创建）。
@@ -79,7 +105,7 @@ class SourceSessions {
     persistence?.delete(sourceId).ignore();
   }
 
-  /// 「清除 Cookie 与登录状态」：清空 [sourceId] 会话的 Cookie、UA 与挑战地址并删除持久化文件。
+  /// 清空 [sourceId] 会话的 Cookie、登录令牌、UA 与挑战地址并删除持久化文件。
   Future<void> clear(String sourceId) => of(sourceId).clear();
 
   /// 为 [manifest] 构造使用其会话的 HTTP 客户端。

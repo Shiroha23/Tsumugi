@@ -39,6 +39,19 @@ final class ImportPreview {
   /// 源会访问的主机：baseUrl 主机 + allowedHosts。
   List<String> get hosts => manifestHosts(parsed.manifest);
 
+  List<String> get loginStorageKeys => manifest.loginStorageKeys;
+
+  /// 新安装时为空；更新时旧清单不可用则视所有键为新增。
+  List<String> get newLoginStorageKeys {
+    if (existing == null) return const [];
+    final oldKeys =
+        existing?.manifest?.loginStorageKeys.toSet() ?? const <String>{};
+    return loginStorageKeys.where((key) => !oldKeys.contains(key)).toList();
+  }
+
+  bool get needsPermissionConfirmation =>
+      newHosts.isNotEmpty || newLoginStorageKeys.isNotEmpty;
+
   ImportAction get action {
     final old = existing;
     if (old == null) return ImportAction.install;

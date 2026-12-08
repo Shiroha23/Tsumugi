@@ -13,6 +13,21 @@ class FakeWebCookieStore implements WebCookieStore, LiveWebView {
   FakeWebCookieStore([EventLog? events]) : events = events ?? [];
 
   final EventLog events;
+  Uri? currentUrl;
+  List<Uri>? nextUrls;
+  int storageReads = 0;
+  FutureOr<LocalStorageRead> Function(List<String>)? onReadStorage;
+
+  @override
+  Future<Uri?> mainFrameUrl() async => nextUrls?.removeAt(0) ?? currentUrl;
+
+  @override
+  Future<LocalStorageRead> readLocalStorage(List<String> keys) async {
+    storageReads++;
+    return onReadStorage?.call(keys) ??
+        (values: <String, String?>{}, invalidKeys: <String>{});
+  }
+
   final cookies = <WebCookie>[];
   final queried = <Uri>[];
   int clears = 0;
@@ -82,7 +97,7 @@ class FakeWebViewLauncher implements WebViewLauncher {
       final outcome = await onOpen?.call(request) ?? WebViewOutcome.cancelled;
       if (outcome.completed && !skipComplete) {
         try {
-          syncedCounts.add(await onComplete(outcome, live));
+          syncedCounts.add((await onComplete(outcome, live)).cookies);
         } on Object catch (e) {
           syncErrors.add(e);
           return WebViewOutcome.cancelled;
@@ -94,6 +109,21 @@ class FakeWebViewLauncher implements WebViewLauncher {
         ..alive = false
         ..events.add('closed');
     }
+  }
+}
+
+class FakeWebDataStore implements WebDataStore {
+  FakeWebDataStore([this.events]);
+
+  final EventLog? events;
+  int clears = 0;
+  bool failClear = false;
+
+  @override
+  Future<void> clearAll() async {
+    clears++;
+    events?.add('clear web data');
+    if (failClear) throw StateError('clear failed');
   }
 }
 

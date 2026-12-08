@@ -1,0 +1,28 @@
+{
+  "apiVersion": 1,
+  "id": "com.example.token",
+  "name": "网页存储示例",
+  "type": "comic",
+  "version": "1.0.0",
+  "baseUrl": "http://example.com",
+  "loginUrl": "/token/login",
+  "loginStorageKeys": [
+    "access_token"
+  ],
+  "engine": "declarative",
+  "rules": {
+    "search": {
+      "request": {
+        "url": "/token/me",
+        "headers": {
+          "Authorization": "Bearer {{login.access_token}}"
+        }
+      },
+      "list": "json:$.items[*]",
+      "fields": {
+        "id": "json:$.id",
+        "title": "json:$.title"
+      }
+    }
+  }
+}

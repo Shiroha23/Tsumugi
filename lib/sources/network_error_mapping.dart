@@ -33,6 +33,7 @@ SourceNetworkConfig networkConfigFromManifest(SourceManifest manifest) {
     sourceId: manifest.id,
     baseUrl: Uri.parse(manifest.baseUrl),
     allowedHosts: manifest.allowedHosts,
+    loginStorageKeys: manifest.loginStorageKeys,
     defaultHeaders: manifest.headers,
     timeout: Duration(milliseconds: manifest.timeoutMs),
     rateLimit: rate != null && rate.requests > 0 && rate.perSeconds > 0

@@ -76,6 +76,7 @@ class DioSourceHttpClient implements SourceHttpClient {
         timeout,
         request.cancellation,
         request.onReceiveProgress,
+        request.sensitiveHeaders,
       );
       final location = raw.headers['location']?.firstOrNull;
       if (request.followRedirects &&
@@ -99,7 +100,12 @@ class DioSourceHttpClient implements SourceHttpClient {
             ..remove('content-type')
             ..remove('content-length');
         }
-        _stripCredentialsAcrossHosts(headers, uri, next);
+        _stripCredentialsAcrossHosts(
+          headers,
+          uri,
+          next,
+          request.sensitiveHeaders,
+        );
         uri = next;
         continue;
       }
@@ -159,6 +165,7 @@ class DioSourceHttpClient implements SourceHttpClient {
         request.cancellation,
         lane,
         onRateLimitWait,
+        request.sensitiveHeaders,
       );
       final location = raw.headers['location']?.firstOrNull;
       if (request.followRedirects &&
@@ -174,7 +181,12 @@ class DioSourceHttpClient implements SourceHttpClient {
         }
         // GET / HEAD 在任何重定向后都保持原方法（303 的“改为 GET”对二者无影响）。
         final next = _checkedUri(location, base: uri);
-        _stripCredentialsAcrossHosts(headers, uri, next);
+        _stripCredentialsAcrossHosts(
+          headers,
+          uri,
+          next,
+          request.sensitiveHeaders,
+        );
         uri = next;
         continue;
       }
@@ -239,12 +251,36 @@ class DioSourceHttpClient implements SourceHttpClient {
     Map<String, String> headers,
     Uri from,
     Uri to,
+    Set<String> sensitiveHeaders,
   ) {
     if (to.host != from.host) {
       headers
         ..remove('authorization')
         ..remove('cookie');
+      for (final name in sensitiveHeaders) {
+        headers.remove(name.toLowerCase());
+      }
     }
+  }
+
+  /// 底层异常可能包含请求头原文，例如 HTTP 客户端拒绝某个头的值。
+  static NetworkException _safeRequestError(
+    NetworkException error,
+    Map<String, String> headers,
+    Set<String> sensitiveHeaders,
+  ) {
+    if (error.cause == null || sensitiveHeaders.isEmpty) return error;
+    final redacted = {
+      for (final name in sensitiveHeaders.map((name) => name.toLowerCase()))
+        if (headers.containsKey(name)) name: '<login>',
+    };
+    if (redacted.isEmpty) return error;
+    return NetworkException(
+      error.kind,
+      message: 'request failed with login headers $redacted',
+      uri: error.uri,
+      status: error.status,
+    );
   }
 
   /// 流式请求的重试循环：与 [_sendWithRetry] 相同的限速、连接错误 / 5xx 重试与挑战检测，
@@ -257,6 +293,7 @@ class DioSourceHttpClient implements SourceHttpClient {
     NetCancellation? cancellation,
     RateLimitLane lane,
     void Function(bool waiting)? onRateLimitWait,
+    Set<String> sensitiveHeaders,
   ) async {
     for (var attempt = 0; ; attempt++) {
       await _acquire(lane, uri, cancellation, onRateLimitWait);
@@ -265,14 +302,27 @@ class DioSourceHttpClient implements SourceHttpClient {
       _RawStream raw;
       try {
         raw = await _openAttempt(method, uri, headers, timeout, cancellation);
-      } on NetworkException catch (e) {
+      } on NetworkException catch (e, stack) {
         if (canRetry && e.kind == NetworkErrorKind.connection) {
           await _backoff(attempt);
           continue;
         }
-        rethrow;
+        Error.throwWithStackTrace(
+          _safeRequestError(e, headers, sensitiveHeaders),
+          stack,
+        );
       }
 
+      if (sensitiveHeaders.isNotEmpty) {
+        raw = raw.withBody(
+          raw.body.handleError((Object error) {
+            if (error is NetworkException) {
+              throw _safeRequestError(error, headers, sensitiveHeaders);
+            }
+            throw error;
+          }),
+        );
+      }
       final detector = config.challengeDetector;
       if (detector.statuses.contains(raw.status)) {
         // 只读出检测所需的开头一段（不限制整个响应体的大小），之后与剩余部分拼接后交给调用方。
@@ -505,6 +555,7 @@ class DioSourceHttpClient implements SourceHttpClient {
     Duration timeout,
     NetCancellation? cancellation,
     _ProgressCallback? onProgress,
+    Set<String> sensitiveHeaders,
   ) async {
     final retryable = _idempotent.contains(method);
     for (var attempt = 0; ; attempt++) {
@@ -522,12 +573,15 @@ class DioSourceHttpClient implements SourceHttpClient {
           cancellation,
           onProgress,
         );
-      } on NetworkException catch (e) {
+      } on NetworkException catch (e, stack) {
         if (canRetry && e.kind == NetworkErrorKind.connection) {
           await _backoff(attempt);
           continue;
         }
-        rethrow;
+        Error.throwWithStackTrace(
+          _safeRequestError(e, headers, sensitiveHeaders),
+          stack,
+        );
       }
 
       if (config.challengeDetector.isChallenge(

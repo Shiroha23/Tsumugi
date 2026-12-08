@@ -20,7 +20,7 @@ export 'script_ui.dart';
 /// `engine: "script"` 的 [Source] 实现（docs/source-spec.md §4）。
 ///
 /// 脚本在独立 worker isolate 中的 QuickJS 沙箱里执行（[IsolateScriptRuntime]）；
-/// `tsumugi.http / storage / cookies / ui / log` 在主 isolate 执行（[ScriptHost]），
+/// `tsumugi.http / storage / cookies / login / ui / log` 在主 isolate 执行（[ScriptHost]），
 /// `crypto / html` 在 worker 内同步执行。入口调用串行执行。
 ///
 /// 结果用 `lib/sources/model/` 的模型解析，`content` 按清单 `type` 分派。

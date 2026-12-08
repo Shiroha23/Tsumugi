@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/network/source_session.dart';
+import 'package:tsumugi/shared/webview/login_storage_capture.dart';
 import 'package:tsumugi/shared/webview/source_verifier.dart';
 import 'package:tsumugi/shared/webview/webview_models.dart';
 import 'package:tsumugi/shared/webview/webview_throttle.dart';
@@ -15,11 +16,13 @@ SourceNetworkConfig _config(
   String baseUrl = 'https://comic.example.com',
   List<String> allowedHosts = const ['img.example.com', '*.cdn.example.com'],
   Map<String, String> headers = const {},
+  List<String> loginStorageKeys = const [],
 }) => SourceNetworkConfig(
   sourceId: id,
   baseUrl: Uri.parse(baseUrl),
   allowedHosts: allowedHosts,
   defaultHeaders: headers,
+  loginStorageKeys: loginStorageKeys,
 );
 
 Matcher _sourceError(SourceErrorCode code) =>
@@ -27,6 +30,7 @@ Matcher _sourceError(SourceErrorCode code) =>
 
 void main() {
   late FakeWebCookieStore store;
+  late FakeWebDataStore webData;
   late FakeWebViewLauncher launcher;
   late FakeClock clock;
   late bool foreground;
@@ -35,11 +39,13 @@ void main() {
   setUp(() {
     store = FakeWebCookieStore();
     launcher = FakeWebViewLauncher(null, store);
+    webData = FakeWebDataStore();
     clock = FakeClock();
     foreground = true;
     verifier = SourceVerifier(
       launcher: launcher,
       cookies: store,
+      webData: webData,
       isForeground: () => foreground,
       throttle: WebViewThrottle(clock: clock.call),
     );
@@ -55,6 +61,168 @@ void main() {
         config,
         url: Uri.parse(url ?? '${config.baseUrl}/challenge'),
       );
+
+  test('完成时保存最后的非空合法值，最后一次读取失败仍可完成', () async {
+    final session = SourceSession();
+    final req = request(_config('a', loginStorageKeys: ['token', 'second']));
+    launcher.onOpen = (req) async {
+      final capture = LoginStorageCapture(req);
+      store.currentUrl = req.url;
+      store.onReadStorage = (_) => parseLocalStorage(
+        '{"token":"first","second":"kept"}',
+        req.loginStorageKeys,
+      );
+      expect(await capture.capture(store), isNull);
+      store.onReadStorage = (_) => parseLocalStorage(
+        '{"token":"last","second":""}',
+        req.loginStorageKeys,
+      );
+      expect(await capture.capture(store), isNull);
+      store.onReadStorage = (_) =>
+          parseLocalStorage('{"token":42}', req.loginStorageKeys);
+      expect(await capture.capture(store), contains('token'));
+      store.onReadStorage = (_) => throw StateError('read failed');
+      expect(await capture.capture(store), contains('读取网页存储失败'));
+      return WebViewOutcome(completed: true, loginValues: capture.values);
+    };
+
+    expect(await verifier.verify(req, session, userInitiated: true), isTrue);
+    expect(session.loginValues, {'token': 'last', 'second': 'kept'});
+  });
+
+  test('清理失败时不开网页，完成和取消都在打开前及关闭后清理网页数据', () async {
+    final req = request(_config('a'));
+    final session = SourceSession();
+    webData.failClear = true;
+    await expectLater(
+      verifier.verify(req, session, userInitiated: true),
+      _sourceError(SourceErrorCode.unsupported),
+    );
+    expect(launcher.opened, isEmpty);
+
+    final data = FakeWebDataStore(store.events);
+    final verified = SourceVerifier(
+      launcher: launcher,
+      cookies: store,
+      webData: data,
+    );
+    for (final completed in [true, false]) {
+      store.events.clear();
+      launcher.onOpen = (_) => WebViewOutcome(completed: completed);
+      expect(
+        await verified.verify(req, session, userInitiated: true),
+        completed,
+      );
+      expect(
+        store.events,
+        containsAllInOrder([
+          'clear web data',
+          'open',
+          'closed',
+          'clear web data',
+        ]),
+      );
+    }
+    expect(data.clears, 4);
+  });
+
+  test('取消时不保存；没有声明时不读取', () async {
+    final session = SourceSession();
+    launcher.onOpen = (req) async {
+      final capture = LoginStorageCapture(req);
+      store.currentUrl = req.url;
+      store.onReadStorage = (_) =>
+          parseLocalStorage('{"token":"new"}', ['token']);
+      await capture.capture(store);
+      return WebViewOutcome(completed: false, loginValues: capture.values);
+    };
+    expect(
+      await verifier.verify(
+        request(_config('a', loginStorageKeys: ['token'])),
+        session,
+        userInitiated: true,
+      ),
+      isFalse,
+    );
+    expect(session.loginValues, isEmpty);
+    expect(store.storageReads, 1);
+
+    expect(
+      await verifier.verify(
+        request(_config('a')),
+        session,
+        userInitiated: true,
+      ),
+      isFalse,
+    );
+    expect(store.storageReads, 1);
+  });
+
+  test('脚本打开后清理失败仍记录冷却，未同步时返回 E_UNSUPPORTED', () async {
+    final req = request(_config('a'));
+    final session = SourceSession();
+    launcher.onOpen = (_) =>
+        const WebViewOutcome(completed: false, storageClearFailed: true);
+    await expectLater(
+      verifier.verify(req, session, userInitiated: false),
+      _sourceError(SourceErrorCode.unsupported),
+    );
+    expect(
+      verifier.throttle.blockedFor(req.sourceId),
+      const Duration(minutes: 2),
+    );
+    await expectLater(
+      verifier.verify(req, session, userInitiated: false),
+      _sourceError(SourceErrorCode.challenge),
+    );
+    expect(launcher.opened, [req]);
+  });
+
+  test('完成后清理失败仍返回 true，Cookie 和令牌已经保存', () async {
+    final req = request(_config('a', loginStorageKeys: ['token']));
+    final session = SourceSession();
+    final messages = <String>[];
+    final logged = SourceVerifier(
+      launcher: launcher,
+      cookies: store,
+      webData: webData,
+      log: messages.add,
+    );
+    launcher.onOpen = (_) {
+      store.cookies.add(
+        const WebCookie(
+          name: 'session',
+          value: 'ok',
+          domain: 'comic.example.com',
+          path: '/',
+        ),
+      );
+      return const WebViewOutcome(
+        completed: true,
+        storageClearFailed: true,
+        loginValues: {'token': 'kept'},
+      );
+    };
+    expect(await logged.verify(req, session, userInitiated: true), isTrue);
+    expect(await jar(session, req.url.toString()), {'session': 'ok'});
+    expect(session.loginValues, {'token': 'kept'});
+    expect(messages, contains('clear WebView data failed'));
+  });
+
+  test('读取前检查白名单，读取期间 origin 变化时丢弃值', () async {
+    final req = request(_config('a', loginStorageKeys: ['token']));
+    final capture = LoginStorageCapture(req);
+    store.currentUrl = Uri.parse('https://outside.example.com');
+    expect(await capture.capture(store), isNotNull);
+    expect(store.storageReads, 0);
+
+    store.nextUrls = [req.url, Uri.parse('https://img.example.com')];
+    store.onReadStorage = (_) =>
+        parseLocalStorage('{"token":"wrong-origin"}', ['token']);
+    expect(await capture.capture(store), isNotNull);
+    expect(store.storageReads, 1);
+    expect(capture.values, isEmpty);
+  });
 
   test('syncs only allowlisted hosts into the source session', () async {
     final config = _config('a');

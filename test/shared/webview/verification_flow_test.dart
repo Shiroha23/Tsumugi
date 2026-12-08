@@ -55,7 +55,11 @@ void main() {
     sessions = SourceSessions();
     store = FakeWebCookieStore();
     launcher = FakeWebViewLauncher(null, store);
-    verifier = SourceVerifier(launcher: launcher, cookies: store);
+    verifier = SourceVerifier(
+      launcher: launcher,
+      cookies: store,
+      webData: FakeWebDataStore(),
+    );
     toasts = [];
     factories = SourceFactories([
       DeclarativeSourceFactory(httpClientFor: clientFor, log: (_) {}),
