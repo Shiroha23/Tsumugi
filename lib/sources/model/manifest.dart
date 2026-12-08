@@ -67,7 +67,7 @@ abstract class SourceManifest with _$SourceManifest {
   factory SourceManifest.fromJson(Map<String, dynamic> json) =>
       _$SourceManifestFromJson(json);
 
-  static final _loginStorageKeyPattern = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
+  static final _loginStorageKeyPattern = RegExp(r'^[A-Za-z0-9_.:@/-]{1,64}$');
   static final _idPattern = RegExp(r'^[a-z0-9._-]+$');
 
   /// 返回所有校验错误；为空表示通过。
@@ -102,7 +102,7 @@ abstract class SourceManifest with _$SourceManifest {
     if (loginStorageKeys.any(
       (key) => _loginStorageKeyPattern.firstMatch(key)?.end != key.length,
     )) {
-      errors.add('loginStorageKeys 的键必须包含 1–64 个字符，且只能使用 [A-Za-z0-9_.-]');
+      errors.add('loginStorageKeys 的键必须包含 1–64 个字符，且只能使用 [A-Za-z0-9_.:@/-]');
     }
     errors.addAll(validateSettingDefinitions(settings));
     switch (engine) {

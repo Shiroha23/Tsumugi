@@ -40,6 +40,53 @@ void main() {
       expect(missing, ['nope']);
     });
 
+    test('登录占位符支持分层键名，回调收到完整变量名', () {
+      final substituted = <String>[];
+      final missing = <String>[];
+      expect(
+        renderTemplate('{{login.@app/token}}|{{\tlogin.auth:token \n}}', {
+          'login.@app/token': 'first',
+          'login.auth:token': 'second',
+        }, onSubstituted: substituted.add),
+        'first|second',
+      );
+      expect(substituted, ['login.@app/token', 'login.auth:token']);
+      expect(
+        renderTemplate('{{login.@app/token}}', {}, onMissing: missing.add),
+        '',
+      );
+      expect(missing, ['login.@app/token']);
+    });
+
+    test('非登录变量沿用原字符集，含非法字符的登录键保留原样', () {
+      final keys = [
+        'setting.a:b',
+        'a/b',
+        'other@key',
+        'login.a b',
+        'login.a#b',
+      ];
+      final template = keys.map((key) => '{{$key}}').join('|');
+      expect(
+        renderTemplate(template, {for (final key in keys) key: 'value'}),
+        template,
+      );
+    });
+
+    test('空登录键与超长登录键仍按未定义处理，代入空字符串', () {
+      final missing = <String>[];
+      final longKey = 'login.${'a' * 65}';
+      expect(
+        renderTemplate(
+          '[{{login.}}][{{$longKey}}]',
+          {},
+          onMissing: missing.add,
+        ),
+        '[][]',
+      );
+      expect(missing, ['login.', longKey]);
+    });
+
     test('resolveUrl', () {
       final base = Uri.parse('https://example.com/a/');
       expect(resolveUrl(base, '/x')?.toString(), 'https://example.com/x');

@@ -181,14 +181,15 @@ void main() {
     return source;
   }
 
-  test('login.get 只读声明键，openWebView 后在同一次调用读到新值', () async {
+  test('login.get 只读声明键（含冒号），openWebView 后能在同一次调用读到新值', () async {
     final manifest = _hostManifest().copyWith(
-      loginStorageKeys: ['access_token', 'missing'],
+      loginStorageKeys: ['access_token', 'auth:token', 'missing'],
       script: File('$_fixtures/login/storage.js').readAsStringSync(),
     );
     final session = SourceSession();
     await session.mergeLoginValues({
       'access_token': 'fixture-token',
+      'auth:token': 'fixture-colon-token',
       'unlisted': 'private',
     });
     final ui = _FakeUi()
@@ -201,6 +202,7 @@ void main() {
     final result = await source.search('', 1);
     expect(jsonDecode(result.items.single.title), {
       'before': 'fixture-token',
+      'namespaced': 'fixture-colon-token',
       'missing': null,
       'unlisted': 'Error',
       'nonString': 'Error',

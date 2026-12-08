@@ -1,7 +1,10 @@
 /// 模板变量替换（source-spec §3.2）。
 library;
 
-final _placeholder = RegExp(r'\{\{\s*([\w.-]+)\s*\}\}');
+// source-spec §3.2：login. 后的键额外接受 loginStorageKeys 字符集中的 `:`、`@`、`/`，
+// 其他变量名沿用 [\w.-]+。这里不限制长度：未声明的键（含空键、超长键）
+// 与其他未定义变量一样代入空字符串。
+final _placeholder = RegExp(r'\{\{\s*(login\.[\w.:@/-]*|[\w.-]+)\s*\}\}');
 
 /// 把 [template] 中的 `{{name}}` 替换为 [vars] 中的值。
 ///
