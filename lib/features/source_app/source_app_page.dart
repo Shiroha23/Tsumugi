@@ -325,6 +325,14 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
             onPressed: () => context.pop(),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            if (page != null && source != null)
+              IconButton(
+                tooltip: '刷新',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => _controller.refresh(_instance),
+              ),
+          ],
         ),
         body: page == null || source == null
             ? !_registered || installed is AsyncLoading

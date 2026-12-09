@@ -593,7 +593,7 @@ UI(explore) → exploreSources（已启用、清单可用、提供分类）+ exp
 **客户端结构**（`features/source_app/`，依赖 `features/common/` 的卡片、网格与 `PagedFeed`）
 
 - 路由：`/source/:sourceId` 不变。源声明了可用的 `app` 时显示**源应用**，否则显示现在的源主页。
-  子页面 `/source/:sourceId/page/:pageId?<参数>`（参数作为查询串，值经 URL 编码）；跳到标签页时只切换标签、带上参数，不压栈。
+  子页面 `/source/:sourceId/page/:pageId?<参数>`（参数作为查询串，值经 URL 编码）；跳到标签页时只切换标签、带上参数，不压栈。子页面顶栏为返回、页面标题与「刷新」；`sections` 页与 `feed` 页都支持下拉刷新（重新取第 1 页 / 全部分区）。
 - 外壳：顶栏（源名称、「在此源中搜索」、源菜单——与源主页共用 `SourceActions`）+ 正文 + 底部标签栏（窄屏 `NavigationBar`，
   宽屏 `NavigationRail`，只有 1 个标签时不显示）。标签页在**第一次被选中时才构建**，之后保留状态，切换不重新请求；未选中过的标签页不发任何请求。
 - 页面：`sections` 页是一个 `CustomScrollView`，每个分区一个 sliver；`feed` 页是筛选栏 + `SearchItemGrid`（或列表）。

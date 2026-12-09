@@ -824,7 +824,7 @@ void main() {
   });
 
   for (final layout in ['grid', 'list']) {
-    testWidgets('$layout feed 应用筛选初始值、翻页失败保留条目并可重试', (tester) async {
+    testWidgets('$layout feed 应用筛选初始值、翻页失败保留条目并可重试，子页可刷新', (tester) async {
       final calls = <AppDataRequest>[];
       var secondPageAttempts = 0;
       final app = await _open(
@@ -920,6 +920,12 @@ void main() {
       expect(calls.map((call) => call.page), [1, 2, 2]);
       expect(find.text('首屏0'), findsOneWidget);
       expect(find.text('后续0'), findsOneWidget);
+
+      // 子页面的 feed 也能刷新：从第 1 页重新加载。
+      await tester.tap(find.byTooltip('刷新').last);
+      await tester.pumpAndSettle();
+      expect(calls[3].page, 1);
+      expect(find.text('首屏0'), findsOneWidget);
       await app.dispose(tester);
     });
   }

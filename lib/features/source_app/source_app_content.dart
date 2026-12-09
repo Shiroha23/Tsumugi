@@ -91,7 +91,7 @@ class SourceAppContent extends StatelessWidget {
     void loadMore() => unawaited(controller.loadFeed(instance));
     void tap(SearchItem item) => _openItem(context, item);
     const emptyMessage = '暂无内容';
-    return switch (page.definition.layout) {
+    final list = switch (page.definition.layout) {
       AppFeedLayout.list => SearchItemList(
         sourceId: source.id,
         type: source.type,
@@ -111,6 +111,10 @@ class SourceAppContent extends StatelessWidget {
         onItemTap: tap,
       ),
     };
+    return RefreshIndicator(
+      onRefresh: () => controller.refresh(instance),
+      child: list,
+    );
   }
 
   Widget _sectionSliver(BuildContext context, int index) {
