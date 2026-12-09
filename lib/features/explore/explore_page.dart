@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_tile.dart';
+import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
 import 'explore_controller.dart';
 
@@ -64,6 +66,12 @@ class ExplorePage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('发现'),
         actions: [
+          if (source != null)
+            IconButton(
+              tooltip: '打开源主页',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => context.push(SourceHomeRoutes.path(source.id)),
+            ),
           if (source != null)
             IconButton(
               tooltip: '刷新',

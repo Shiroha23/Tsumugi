@@ -9,6 +9,7 @@ import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_runtime.dart';
 import '../../sources/source.dart';
 import '../../sources/source_call.dart';
+import '../common/paged_feed.dart';
 import 'explore_preferences.dart';
 
 part 'explore_controller.g.dart';
@@ -46,43 +47,7 @@ Stream<List<InstalledSource>> exploreSources(Ref ref) => ref
       ],
     );
 
-/// 当前分类的条目列表（逐页追加）。
-@immutable
-final class ExploreFeed {
-  const ExploreFeed({
-    this.items = const [],
-    this.page = 0,
-    this.hasMore = false,
-    this.loading = false,
-    this.error,
-  });
-
-  final List<SearchItem> items;
-
-  /// 已成功加载的最后一页（从 1 开始）；0 表示还没有任何一页成功。
-  final int page;
-  final bool hasMore;
-
-  /// 正在加载第 [page] + 1 页。
-  final bool loading;
-
-  /// 最近一次加载的错误。
-  final Object? error;
-
-  ExploreFeed copyWith({
-    List<SearchItem>? items,
-    int? page,
-    bool? hasMore,
-    bool? loading,
-    Object? Function()? error,
-  }) => ExploreFeed(
-    items: items ?? this.items,
-    page: page ?? this.page,
-    hasMore: hasMore ?? this.hasMore,
-    loading: loading ?? this.loading,
-    error: error == null ? this.error : error(),
-  );
-}
+typedef ExploreFeed = PagedFeed;
 
 @immutable
 final class ExploreState {
@@ -126,32 +91,14 @@ final class ExploreState {
 /// 该源已不可用时改选第一个可用源。
 @riverpod
 class ExploreController extends _$ExploreController {
-  /// 每次换源 / 换分类递增；过时的结果按它丢弃。
-  int _generation = 0;
-
-  /// 当前一代进行中的调用；换源 / 换分类或控制器销毁时取消（释放该源的串行队列）。
-  final _tickets = <SourceCallTicket>{};
-
-  /// 进入新的一代：之前的结果作废，进行中的调用取消。
-  int _nextGeneration() {
-    for (final t in _tickets.toList()) {
-      t.cancel();
-    }
-    _tickets.clear();
-    return ++_generation;
-  }
+  final _calls = PagedFeedCalls();
 
   List<InstalledSource>? _sources;
   ExploreSelection? _saved;
 
   @override
   ExploreState build() {
-    ref.onDispose(() {
-      for (final t in _tickets.toList()) {
-        t.cancel();
-      }
-      _tickets.clear();
-    });
+    ref.onDispose(_calls.nextGeneration);
     ref.listen(exploreSourcesProvider, (_, next) {
       if (next case AsyncData(:final value)) {
         _sources = value;
@@ -196,7 +143,7 @@ class ExploreController extends _$ExploreController {
         sources.where((s) => s.id == saved.sourceId).firstOrNull ??
         sources.firstOrNull;
     if (next == null) {
-      _nextGeneration();
+      _calls.nextGeneration();
       state = const ExploreState(ready: true);
       return;
     }
@@ -237,7 +184,7 @@ class ExploreController extends _$ExploreController {
         !categories.any((c) => c.id == categoryId)) {
       return;
     }
-    final gen = _nextGeneration();
+    final gen = _calls.nextGeneration();
     state = state.copyWith(
       categoryId: () => categoryId,
       feed: const ExploreFeed(loading: true),
@@ -251,16 +198,15 @@ class ExploreController extends _$ExploreController {
     final source = state.source;
     final categoryId = state.categoryId;
     final feed = state.feed;
-    if (source == null || categoryId == null || feed.loading) return;
-    if (feed.page > 0 && !feed.hasMore && feed.error == null) return;
+    if (source == null || categoryId == null || !feed.canLoadNext) return;
     state = state.copyWith(
       feed: feed.copyWith(loading: true, error: () => null),
     );
-    await _load(_generation, source.id, categoryId, feed.page + 1);
+    await _load(_calls.generation, source.id, categoryId, feed.page + 1);
   }
 
   Future<void> _open(InstalledSource source, String? preferredCategory) async {
-    final gen = _nextGeneration();
+    final gen = _calls.nextGeneration();
     state = ExploreState(
       ready: true,
       source: source,
@@ -296,42 +242,25 @@ class ExploreController extends _$ExploreController {
     String categoryId,
     int page,
   ) async {
-    try {
-      final result = await _call(
-        sourceId,
-        (s) => s.exploreList(categoryId, page),
-      );
-      if (_stale(gen)) return;
-      final feed = state.feed;
-      state = state.copyWith(
-        feed: feed.copyWith(
-          items: [...feed.items, ...result.items],
-          page: page,
-          hasMore: result.hasMore,
-          loading: false,
-          error: () => null,
-        ),
-      );
-    } catch (e) {
-      if (_stale(gen)) return;
-      state = state.copyWith(
-        feed: state.feed.copyWith(loading: false, error: () => e),
-      );
+    final feed = await _calls.loadPage(
+      gen,
+      state.feed,
+      page,
+      () => _call(sourceId, (s) => s.exploreList(categoryId, page)),
+    );
+    if (feed != null && !_stale(gen)) {
+      state = state.copyWith(feed: feed);
     }
   }
 
-  Future<T> _call<T>(String sourceId, Future<T> Function(Source) run) {
-    final ticket = SourceCallTicket();
-    _tickets.add(ticket);
-    return runSourceCall(
-      acquire: () => ref.read(sourceRuntimeProvider).get(sourceId),
-      run: run,
-      timeout: ref.read(exploreTimeoutProvider),
-      ticket: ticket,
-    ).whenComplete(() => _tickets.remove(ticket));
-  }
+  Future<T> _call<T>(String sourceId, Future<T> Function(Source) run) =>
+      _calls.call(
+        acquire: () => ref.read(sourceRuntimeProvider).get(sourceId),
+        run: run,
+        timeout: ref.read(exploreTimeoutProvider),
+      );
 
-  bool _stale(int gen) => !ref.mounted || gen != _generation;
+  bool _stale(int gen) => !ref.mounted || !_calls.isCurrent(gen);
 
   void _persist() {
     final selection = ExploreSelection(
