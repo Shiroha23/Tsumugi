@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
+import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -44,14 +45,22 @@ FakeSource _source(SourceManifest manifest) => FakeSource(
   onExploreList: (id, page) async => _page('$id-'),
 );
 
+class _LoadingExplorePreferences extends MemoryExplorePreferencesStore {
+  final loading = Completer<ExplorePreferences>();
+
+  @override
+  Future<ExplorePreferences> load() => loading.future;
+}
+
 Future<AppHarness> _open(
   WidgetTester tester, {
   FakeSource Function(SourceManifest) build = _source,
   Size size = const Size(390, 700),
   bool explore = true,
   String? location,
+  MemoryExplorePreferencesStore? preferences,
 }) async {
-  final app = AppHarness(FakeFactory(build));
+  final app = AppHarness(FakeFactory(build), explorePreferences: preferences);
   await app.install(tester, [
     fakeManifestJson(_id, name: '源甲', explore: explore),
     fakeManifestJson(_other, name: '源乙'),
@@ -97,6 +106,7 @@ void main() {
         expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 1);
       }
       expect(find.text('ranking-0'), findsOneWidget);
+      expect(app.explorePreferences.value.categoryOf(_id), 'ranking');
       expect(app.factory.created.single.exploreLists, [
         ('latest', 1),
         ('ranking', 1),
@@ -104,6 +114,90 @@ void main() {
       await app.dispose(tester);
     });
   }
+
+  testWidgets('偏好加载前不选分类，加载后直接恢复上次分类', (tester) async {
+    final preferences = _LoadingExplorePreferences();
+    final app = await _open(
+      tester,
+      location: '/sources',
+      preferences: preferences,
+    );
+    app.router.go(SourceHomeRoutes.path(_id));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final source = app.factory.created.single;
+    expect(source.explores, 1);
+    expect(source.exploreLists, isEmpty);
+    expect(find.text('latest-0'), findsNothing);
+
+    preferences.loading.complete(
+      ExplorePreferences().withCategory(_id, 'ranking'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ranking-0'), findsOneWidget);
+    expect(source.exploreLists, [('ranking', 1)]);
+    await app.dispose(tester);
+  });
+
+  testWidgets('保存的分类不存在时选择第一个', (tester) async {
+    final app = await _open(
+      tester,
+      preferences: MemoryExplorePreferencesStore(
+        ExplorePreferences().withCategory(_id, 'missing'),
+      ),
+    );
+    expect(find.text('latest-0'), findsOneWidget);
+    expect(app.factory.created.single.exploreLists, [('latest', 1)]);
+    await app.dispose(tester);
+  });
+
+  testWidgets('从源页打开后，发现页把它排在首位', (tester) async {
+    var clockReads = 0;
+    final app = AppHarness(
+      FakeFactory(_source),
+      explorePreferences: MemoryExplorePreferencesStore(
+        ExplorePreferences().opened(_other, 100),
+      ),
+      overrides: [
+        exploreNowProvider.overrideWithValue(
+          () => DateTime.fromMillisecondsSinceEpoch(500 + clockReads++),
+        ),
+      ],
+    );
+    await app.install(tester, [
+      fakeManifestJson(_other, name: '源乙', explore: true),
+      fakeManifestJson(_id, name: '源甲', explore: true),
+    ]);
+    await app.pump(tester);
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('源甲'));
+    await tester.pumpAndSettle();
+    expect(
+      app.explorePreferences.value.recent.first,
+      const ExploreRecent(sourceId: _id, openedAt: 500),
+    );
+    await tester.tap(_category('ranking'));
+    await tester.pumpAndSettle();
+    await app.install(tester, [
+      fakeManifestJson(_id, name: '源甲', version: '2.0.0', explore: true),
+    ]);
+    await tester.pumpAndSettle();
+    expect(clockReads, 1);
+    expect(app.explorePreferences.value.recent.first.openedAt, 500);
+
+    app.router.go('/explore');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('explore-source-$_id'))).dy,
+      lessThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('explore-source-$_other')))
+            .dy,
+      ),
+    );
+    await app.dispose(tester);
+  });
 
   testWidgets('滚动触发翻页，失败保留条目并可重试', (tester) async {
     var secondPageCalls = 0;
@@ -269,6 +363,7 @@ void main() {
         onSearch: (_, page) async => _page('搜索结果', more: page == 1),
       ),
     );
+    expect(app.explorePreferences.value.recent.single.sourceId, _id);
     expect(app.factory.created, isEmpty);
     expect(find.byKey(_search), findsOneWidget);
     await _submit(tester, '关键词');
@@ -335,7 +430,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('源页行和发现页按钮打开顶层源主页，清单损坏的行不可打开', (tester) async {
+  testWidgets('源页行打开顶层源主页，清单损坏的行不可打开', (tester) async {
     final app = await _open(tester, location: '/sources');
     await tester.runAsync(
       () =>
@@ -360,11 +455,6 @@ void main() {
     await tester.tap(find.text('源甲'));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsNothing);
-    expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
-    app.router.go('/explore');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('打开源主页'));
-    await tester.pumpAndSettle();
     expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
     await app.dispose(tester);
   });

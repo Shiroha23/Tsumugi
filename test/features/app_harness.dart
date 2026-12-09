@@ -42,7 +42,7 @@ class AppHarness {
   /// 小说阅读器偏好（内存）。
   final MemoryNovelReaderPreferencesStore novelPreferences;
 
-  /// 发现页上次的选择（内存）。
+  /// 发现页筛选、打开记录与源主页分类（内存）。
   final MemoryExplorePreferencesStore explorePreferences;
   final AppDatabase db = openTestDatabase();
   late final SourceRegistry registry = SourceRegistry(db);

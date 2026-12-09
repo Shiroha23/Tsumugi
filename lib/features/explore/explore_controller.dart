@@ -1,21 +1,14 @@
-import 'dart:async';
-
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../sources/model/common.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/registry/providers.dart';
-import '../../sources/runtime/source_runtime.dart';
-import '../../sources/source.dart';
-import '../../sources/source_call.dart';
-import '../common/paged_feed.dart';
 import 'explore_preferences.dart';
 
 part 'explore_controller.g.dart';
 
 /// 一次 `explore()` / `exploreList()`（含首次创建源实例）的最长等待时间。源等待用户操作
-/// （验证页）期间暂停计时，超时后取消底层调用（[runSourceCall]，#65）。
+/// （验证页）期间暂停计时，超时后取消底层调用（`runSourceCall`，#65）。
 @Riverpod(keepAlive: true)
 Duration exploreTimeout(Ref ref) => const Duration(seconds: 30);
 
@@ -47,227 +40,19 @@ Stream<List<InstalledSource>> exploreSources(Ref ref) => ref
       ],
     );
 
-typedef ExploreFeed = PagedFeed;
-
-@immutable
-final class ExploreState {
-  const ExploreState({
-    this.ready = false,
-    this.source,
-    this.categories,
-    this.categoryId,
-    this.feed = const ExploreFeed(),
-  });
-
-  /// 已读到源列表与上次的选择；为 false 时界面显示加载中。
-  final bool ready;
-
-  /// 当前源；[ready] 且为 null 表示没有可用的源。
-  final InstalledSource? source;
-
-  /// 当前源的分类（`explore()`）；还没选源时为 null。
-  final AsyncValue<List<ExploreCategory>>? categories;
-
-  final String? categoryId;
-  final ExploreFeed feed;
-
-  ExploreState copyWith({
-    InstalledSource? source,
-    AsyncValue<List<ExploreCategory>>? categories,
-    String? Function()? categoryId,
-    ExploreFeed? feed,
-  }) => ExploreState(
-    ready: ready,
-    source: source ?? this.source,
-    categories: categories ?? this.categories,
-    categoryId: categoryId == null ? this.categoryId : categoryId(),
-    feed: feed ?? this.feed,
-  );
-}
-
-/// 发现页：选源 → 分类 → 可翻页的条目列表（architecture §5.1）。
-///
-/// 上次选择的源与分类经 [explorePreferencesStoreProvider] 保存，再次打开时恢复；
-/// 该源已不可用时改选第一个可用源。
-@riverpod
-class ExploreController extends _$ExploreController {
-  final _calls = PagedFeedCalls();
-
-  List<InstalledSource>? _sources;
-  ExploreSelection? _saved;
-
-  @override
-  ExploreState build() {
-    ref.onDispose(_calls.nextGeneration);
-    ref.listen(exploreSourcesProvider, (_, next) {
-      if (next case AsyncData(:final value)) {
-        _sources = value;
-        scheduleMicrotask(_sync);
-      }
-    }, fireImmediately: true);
-    // 当前源被升级 / 重新安装时，运行时移除旧实例：按新规则重新加载分类与列表。
-    final evictions = ref
-        .read(sourceRuntimeProvider)
-        .evictions
-        .listen((id) => scheduleMicrotask(() => _onEvicted(id)));
-    ref.onDispose(evictions.cancel);
-    ref
-        .read(explorePreferencesStoreProvider)
-        .load()
-        .then(
-          (s) => _saved = s,
-          onError: (Object _) => _saved = const ExploreSelection(),
-        )
-        .whenComplete(() => scheduleMicrotask(_sync));
-    return const ExploreState();
-  }
-
-  /// 源列表或上次选择到达后：当前源仍可用则不动，否则恢复上次的源或改选第一个。
-  void _sync() {
-    if (!ref.mounted) return;
-    final sources = _sources;
-    final saved = _saved;
-    if (sources == null || saved == null) return;
-    final current = state.source;
-    final updated = current == null
-        ? null
-        : sources.where((s) => s.id == current.id).firstOrNull;
-    if (updated != null) {
-      // 仍可用：只换成最新的清单（名称、类型）；重新加载由 [_onEvicted] 负责。
-      if (updated.manifestSha256 != current!.manifestSha256) {
-        state = state.copyWith(source: updated);
-      }
-      return;
-    }
-    final next =
-        sources.where((s) => s.id == saved.sourceId).firstOrNull ??
-        sources.firstOrNull;
-    if (next == null) {
-      _calls.nextGeneration();
-      state = const ExploreState(ready: true);
-      return;
-    }
-    unawaited(_open(next, next.id == saved.sourceId ? saved.categoryId : null));
-  }
-
-  void _onEvicted(String sourceId) {
-    if (!ref.mounted || sourceId != state.source?.id) return;
-    final latest = _sources?.where((s) => s.id == sourceId).firstOrNull;
-    // 已不在列表中（禁用 / 删除）：等源列表更新后由 [_sync] 改选。
-    if (latest == null) return;
-    unawaited(_open(latest, state.categoryId));
-  }
-
-  /// 切换到 [sourceId]（必须在 [exploreSourcesProvider] 中）。
-  Future<void> selectSource(String sourceId) async {
-    if (sourceId == state.source?.id) return;
-    final source = _sources?.where((s) => s.id == sourceId).firstOrNull;
-    if (source == null) return;
-    await _open(source, null);
-  }
-
-  /// 重新加载当前源的分类与当前分类的第一页（刷新 / 分类加载失败后的重试）。
-  Future<void> reload() async {
-    final current = state.source;
-    if (current == null) return;
-    final source =
-        _sources?.where((s) => s.id == current.id).firstOrNull ?? current;
-    await _open(source, state.categoryId);
-  }
-
-  Future<void> selectCategory(String categoryId) async {
-    final source = state.source;
-    final categories = state.categories?.value;
-    if (source == null ||
-        categoryId == state.categoryId ||
-        categories == null ||
-        !categories.any((c) => c.id == categoryId)) {
-      return;
-    }
-    final gen = _calls.nextGeneration();
-    state = state.copyWith(
-      categoryId: () => categoryId,
-      feed: const ExploreFeed(loading: true),
-    );
-    _persist();
-    await _load(gen, source.id, categoryId, 1);
-  }
-
-  /// 加载当前分类的下一页（也用于失败后的重试）。
-  Future<void> loadMore() async {
-    final source = state.source;
-    final categoryId = state.categoryId;
-    final feed = state.feed;
-    if (source == null || categoryId == null || !feed.canLoadNext) return;
-    state = state.copyWith(
-      feed: feed.copyWith(loading: true, error: () => null),
-    );
-    await _load(_calls.generation, source.id, categoryId, feed.page + 1);
-  }
-
-  Future<void> _open(InstalledSource source, String? preferredCategory) async {
-    final gen = _calls.nextGeneration();
-    state = ExploreState(
-      ready: true,
-      source: source,
-      categories: const AsyncLoading(),
-      categoryId: preferredCategory,
-    );
-    _persist();
-    final List<ExploreCategory> categories;
-    try {
-      categories = await _call(source.id, (s) => s.explore());
-    } catch (e, st) {
-      if (_stale(gen)) return;
-      state = state.copyWith(categories: AsyncError(e, st));
-      return;
-    }
-    if (_stale(gen)) return;
-    final category =
-        categories.where((c) => c.id == preferredCategory).firstOrNull ??
-        categories.firstOrNull;
-    state = state.copyWith(
-      categories: AsyncData(categories),
-      categoryId: () => category?.id,
-      feed: category == null ? null : const ExploreFeed(loading: true),
-    );
-    if (category == null) return;
-    _persist();
-    await _load(gen, source.id, category.id, 1);
-  }
-
-  Future<void> _load(
-    int gen,
-    String sourceId,
-    String categoryId,
-    int page,
-  ) async {
-    final feed = await _calls.loadPage(
-      gen,
-      state.feed,
-      page,
-      () => _call(sourceId, (s) => s.exploreList(categoryId, page)),
-    );
-    if (feed != null && !_stale(gen)) {
-      state = state.copyWith(feed: feed);
-    }
-  }
-
-  Future<T> _call<T>(String sourceId, Future<T> Function(Source) run) =>
-      _calls.call(
-        acquire: () => ref.read(sourceRuntimeProvider).get(sourceId),
-        run: run,
-        timeout: ref.read(exploreTimeoutProvider),
-      );
-
-  bool _stale(int gen) => !ref.mounted || !_calls.isCurrent(gen);
-
-  void _persist() {
-    final selection = ExploreSelection(
-      sourceId: state.source?.id,
-      categoryId: state.categoryId,
-    );
-    _saved = selection;
-    unawaited(ref.read(explorePreferencesStoreProvider).save(selection));
-  }
+/// 最近打开的源在前；未打开的源保留输入的注册表顺序。
+List<InstalledSource> orderExploreSources(
+  List<InstalledSource> sources,
+  List<ExploreRecent> recent,
+) {
+  final remaining = {for (final source in sources) source.id: source};
+  final ranked = recent.indexed.toList()
+    ..sort((a, b) {
+      final byTime = b.$2.openedAt.compareTo(a.$2.openedAt);
+      return byTime == 0 ? a.$1.compareTo(b.$1) : byTime;
+    });
+  return [
+    for (final (_, entry) in ranked) ?remaining.remove(entry.sourceId),
+    ...remaining.values,
+  ];
 }
