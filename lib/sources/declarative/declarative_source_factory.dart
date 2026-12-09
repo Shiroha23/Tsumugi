@@ -124,6 +124,10 @@ class ManagedDeclarativeSource implements Source {
       _inner.exploreList(categoryId, page);
 
   @override
+  Future<AppDataResult> appData(AppDataRequest request) =>
+      _inner.appData(request);
+
+  @override
   Future<Detail> detail(String id) => _inner.detail(id);
 
   @override

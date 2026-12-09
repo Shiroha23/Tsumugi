@@ -12,8 +12,11 @@ String appDisplayText(String value, [int limit = 200]) {
 }
 
 /// 解析应用跳转，页面参数仅保留目标页接受的名称。
-Link? parseLink(Object? json, AppStructure app) =>
-    parseAppLink(json, app.pages);
+Link? parseLink(Object? json, AppStructure app, {void Function(String)? log}) {
+  final link = parseAppLink(json, app.pages);
+  if (json != null && link == null) log?.call('丢弃无效的应用跳转');
+  return link;
+}
 
 /// 校验静态跳转时，页面表已包含参数和筛选键。
 Link? parseAppLink(Object? json, Map<String, AppPage> pages) {
@@ -97,20 +100,22 @@ List<LinkItem>? normalizeLinkItems(
   Object? json,
   AppStructure app, {
   int limit = 50,
+  void Function(String)? log,
 }) => normalizeAppItems(json, limit, (entry) {
   final title = entry['title'];
-  final link = parseLink(entry['link'], app);
+  final link = parseLink(entry['link'], app, log: log);
   if (title is! String || title.trim().isEmpty || link == null) {
     return null;
   }
   return LinkItem(title: appDisplayText(title, 40), link: link);
-});
+}, log: log);
 
 List<T>? normalizeAppItems<T>(
   Object? json,
   int? limit,
   T? Function(Map<String, Object?>) parse, {
   String? shorthandKey,
+  void Function(String)? log,
 }) {
   if (json is! List<Object?>) {
     return null;
@@ -124,11 +129,14 @@ List<T>? normalizeAppItems<T>(
         ? {shorthandKey: raw}
         : raw;
     if (entry is! Map<String, Object?>) {
+      log?.call('跳过无效的应用数据条目');
       continue;
     }
     final item = parse(entry);
     if (item != null) {
       items.add(item);
+    } else {
+      log?.call('跳过无效的应用数据条目');
     }
   }
   return List.unmodifiable(items);

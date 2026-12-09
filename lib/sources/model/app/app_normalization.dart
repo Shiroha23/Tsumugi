@@ -15,7 +15,10 @@ import 'app_models.dart';
 }
 
 /// 返回 null 表示动态结果整体不是数组。无效的单项与超限项会被丢弃。
-List<FilterOption>? normalizeFilterOptions(Object? json) {
+List<FilterOption>? normalizeFilterOptions(
+  Object? json, {
+  void Function(String)? log,
+}) {
   if (json is! List<Object?>) {
     return null;
   }
@@ -29,6 +32,7 @@ List<FilterOption>? normalizeFilterOptions(Object? json) {
         break;
       }
       if (entry is! Map<String, Object?>) {
+        log?.call('跳过无效的筛选选项');
         continue;
       }
       final name = entry['name'];
@@ -40,6 +44,7 @@ List<FilterOption>? normalizeFilterOptions(Object? json) {
           exceedsAppTextLimit(value, 256) ||
           (children != null && children is! List<Object?>) ||
           !siblingValues.add(value)) {
+        log?.call('跳过无效的筛选选项');
         continue;
       }
       remaining--;
@@ -65,26 +70,34 @@ List<BannerItem>? normalizeBannerItems(
   AppStructure app, {
   required Uri baseUrl,
   Headers headers = const {},
+  int? limit,
+  void Function(String)? log,
 }) {
-  return normalizeAppItems(json, 10, (entry) {
-    final image = _imageUrl(entry['image'], baseUrl);
-    final title = entry['title'];
-    final subtitle = entry['subtitle'];
-    final ownHeaders = entry['imageHeaders'];
-    if (image == null ||
-        (title != null && title is! String) ||
-        (subtitle != null && subtitle is! String) ||
-        !_validHeaders(ownHeaders)) {
-      return null;
-    }
-    return BannerItem(
-      image: image,
-      title: title is String ? appDisplayText(title) : null,
-      subtitle: subtitle is String ? appDisplayText(subtitle) : null,
-      imageHeaders: _mergeHeaders(headers, ownHeaders),
-      link: parseLink(entry['link'], app),
-    );
-  }, shorthandKey: 'image');
+  return normalizeAppItems(
+    json,
+    limit == null || limit > 10 ? 10 : limit,
+    (entry) {
+      final image = _imageUrl(entry['image'], baseUrl);
+      final title = entry['title'];
+      final subtitle = entry['subtitle'];
+      final ownHeaders = entry['imageHeaders'];
+      if (image == null ||
+          (title != null && title is! String) ||
+          (subtitle != null && subtitle is! String) ||
+          !_validHeaders(ownHeaders)) {
+        return null;
+      }
+      return BannerItem(
+        image: image,
+        title: title is String ? appDisplayText(title) : null,
+        subtitle: subtitle is String ? appDisplayText(subtitle) : null,
+        imageHeaders: _mergeHeaders(headers, ownHeaders),
+        link: parseLink(entry['link'], app, log: log),
+      );
+    },
+    shorthandKey: 'image',
+    log: log,
+  );
 }
 
 /// 分区传入 [AppSection.displayLimit]；feed 每页保留所有合格条目。
@@ -94,6 +107,7 @@ List<SearchItem>? normalizeSearchItems(
   required Uri baseUrl,
   Headers headers = const {},
   int? limit,
+  void Function(String)? log,
 }) => normalizeAppItems(json, limit, (entry) {
   final id = entry['id'];
   final title = entry['title'];
@@ -122,9 +136,9 @@ List<SearchItem>? normalizeSearchItems(
       if (tags is List)
         for (final tag in tags.cast<String>()) appDisplayText(tag),
     ],
-    link: parseLink(entry['link'], app),
+    link: parseLink(entry['link'], app, log: log),
   );
-});
+}, log: log);
 
 String? _imageUrl(Object? raw, Uri baseUrl) {
   if (raw is! String || raw.trim().isEmpty) {

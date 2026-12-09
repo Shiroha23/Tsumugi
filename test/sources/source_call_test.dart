@@ -50,6 +50,9 @@ class _FakeSource implements Source, UserWaitReporting {
   @override
   Future<Detail> detail(String id) => throw UnimplementedError();
   @override
+  Future<AppDataResult> appData(AppDataRequest request) =>
+      throw UnimplementedError();
+  @override
   Future<MediaContent> content(String unitId) => throw UnimplementedError();
 }
 

@@ -1,0 +1,12 @@
+{
+  "items": [
+    {"id": "/book/1", "title": "  Example Comic  ", "cover": "/covers/1.png",
+     "subtitle": "  Adventure  ", "tags": ["Fantasy", "Adventure"],
+     "authorId": 42, "author": "Example Author", "genre": "", "disabled": false},
+    {"id": "/book/2", "title": "Another Comic", "authorId": {"id": 7}},
+    {"id": "/book/3", "title": "   "},
+    {"title": "Missing ID"},
+    {"id": "/book/4", "title": "Third Comic"}
+  ],
+  "hasMore": true
+}

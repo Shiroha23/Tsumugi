@@ -74,6 +74,10 @@ class FakeComicSource implements Source {
   }
 
   @override
+  Future<AppDataResult> appData(AppDataRequest request) async =>
+      throw const SourceException(SourceErrorCode.unsupported);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

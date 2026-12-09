@@ -85,9 +85,26 @@ class ExpressionEngine {
 
   /// 取列表节点（用于 `list` 规则）：最后一步总是取全部匹配，且不做默认提取，
   /// 结果可作为字段表达式的输入。
-  Future<List<Object>> nodes(String? source, Object? input) async => [
-    for (final v in await values(source, input, nodes: true)) ?v,
+  Future<List<Object>> nodes(
+    String? source,
+    Object? input, {
+    bool throwOnFailure = false,
+  }) async => [
+    for (final v in await values(
+      source,
+      input,
+      nodes: true,
+      throwOnFailure: throwOnFailure,
+    ))
+      ?v,
   ];
+
+  /// 保留最后一步的 JSON 值，供应用跳转检查参数类型及动态选项读取空字符串。
+  Future<Object?> appField(String? source, Object? input) async {
+    final result = await values(source, input, nodes: true, allowEmpty: true);
+    final first = result.firstOrNull;
+    return first is dom.Node ? stringify(first) : first;
+  }
 
   /// 结果是否非空（用于 `hasMore`）：匹配到节点即为真（即使节点没有文本），
   /// 单个标量值 `false` / `0` 视为假。
@@ -106,13 +123,31 @@ class ExpressionEngine {
     String? source,
     Object? input, {
     bool nodes = false,
+    bool throwOnFailure = false,
+    bool allowEmpty = false,
   }) async {
     if (source == null || input == null) return const [];
     final expr = parse(source);
-    if (expr == null) return const [];
+    if (expr == null) {
+      if (throwOnFailure) throw const FormatException('列表表达式语法错误');
+      return const [];
+    }
+    (Object, StackTrace)? failure;
     for (final pipeline in expr.alternatives) {
-      final result = await _runPipeline(expr, pipeline, input, nodes);
+      final result = await _runPipeline(
+        expr,
+        pipeline,
+        input,
+        nodes,
+        allowEmpty,
+        onFailure: throwOnFailure
+            ? (error, stack) => failure = (error, stack)
+            : null,
+      );
       if (nodes ? result.isNotEmpty : !_isEmpty(result)) return result;
+    }
+    if (failure case (final error, final stack)) {
+      Error.throwWithStackTrace(error, stack);
     }
     return const [];
   }
@@ -127,7 +162,9 @@ class ExpressionEngine {
     Pipeline pipeline,
     Object input,
     bool nodes,
-  ) async {
+    bool allowEmpty, {
+    void Function(Object, StackTrace)? onFailure,
+  }) async {
     var values = <Object?>[input];
     var multi = false;
     for (var i = 0; i < pipeline.steps.length; i++) {
@@ -161,14 +198,17 @@ class ExpressionEngine {
           values = out;
           multi = multi || all;
         }
-      } on Object catch (e) {
+      } on Object catch (e, stack) {
         _log('表达式 `${expr.source}` 的步骤 `$step` 求值失败: $e');
+        onFailure?.call(e, stack);
         return const [];
       }
       // 提取出的空字符串视为缺失，不再传给下一步；没有文本的节点保留。
       values = [
         for (final v in values)
-          if (v != null && !(v is String && v.trim().isEmpty)) v,
+          if (v != null &&
+              (allowEmpty && last || v is! String || v.trim().isNotEmpty))
+            v,
       ];
       if (values.isEmpty) return const [];
     }

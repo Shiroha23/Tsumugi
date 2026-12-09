@@ -9,6 +9,8 @@ import '../../core/engine/script/isolate_script_runtime.dart';
 import '../../core/engine/script/script_runtime.dart';
 import '../../core/network/host_policy.dart';
 import '../../core/network/source_session.dart';
+import '../model/app/app_data.dart' show normalizeAppDataResult;
+import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/content.dart';
 import '../model/manifest.dart';
@@ -20,7 +22,7 @@ import '../source.dart';
 /// 规则中用到 `js:` 时，所有片段在同一个 [ScriptRuntime] 沙箱中执行
 /// （由 [scriptRuntimeFactory] 创建，首次用到时才加载）。不再使用时调用 [dispose]。
 class DeclarativeSource implements Source {
-  DeclarativeSource._(this.manifest, this._engine, this._js);
+  DeclarativeSource._(this.manifest, this._engine, this._js, this._log);
 
   /// 创建声明式源。清单不合法或规则结构错误时抛出
   /// [SourceErrorCode.parse] 的 [SourceException]。
@@ -45,9 +47,13 @@ class DeclarativeSource implements Source {
       throw SourceException(SourceErrorCode.parse, errors.join('; '));
     }
 
+    final app = cachedAppStructure(manifest).structure;
     final DeclarativeRules rules;
     try {
-      rules = DeclarativeRules.fromJson(manifest.rules!);
+      rules = DeclarativeRules.fromJson(
+        manifest.rules!,
+        includeDetailLinks: app != null,
+      );
     } on FormatException catch (e) {
       throw SourceException(SourceErrorCode.parse, e.message);
     }
@@ -55,7 +61,7 @@ class DeclarativeSource implements Source {
     final logger = log ?? (_) {};
     final probe = ExpressionEngine(log: logger);
     final snippets = {
-      for (final source in rules.expressions)
+      for (final source in [...rules.expressions, ..._appExpressions(app)])
         ...?probe.parse(source)?.jsSnippets,
     };
     final js = snippets.isEmpty || scriptRuntimeFactory == null
@@ -94,13 +100,29 @@ class DeclarativeSource implements Source {
       ),
       log: logger,
     );
-    return DeclarativeSource._(manifest, engine, js);
+    return DeclarativeSource._(manifest, engine, js, logger);
+  }
+
+  static Iterable<String> _appExpressions(AppStructure? app) sync* {
+    if (app == null) return;
+    for (final page in app.pages.values) {
+      for (final rule in [
+        page.data,
+        for (final section in page.sections) section.data,
+        for (final filter in page.filters) filter.optionsFrom,
+      ]) {
+        if (rule is DeclarativeAppDataRule) {
+          yield* AppRequestRule.fromJson(rule.json).expressions;
+        }
+      }
+    }
   }
 
   @override
   final SourceManifest manifest;
   final DeclarativeEngine _engine;
   final ScriptJsEvaluator? _js;
+  final DebugLog _log;
 
   @override
   Future<PageResult<SearchItem>> search(String keyword, int page) => _guard(
@@ -127,8 +149,43 @@ class DeclarativeSource implements Source {
       );
 
   @override
-  Future<Detail> detail(String id) =>
-      _guard(() async => Detail.fromJson(await _engine.detail(id)));
+  Future<AppDataResult> appData(AppDataRequest request) => _guard(() async {
+    final app = cachedAppStructure(manifest).structure;
+    final rule = request.rule;
+    if (app == null || rule is! DeclarativeAppDataRule) {
+      throw const SourceException(SourceErrorCode.unsupported);
+    }
+    final output = switch (request.output) {
+      AppDataOutput.searchItems => DeclarativeAppOutput.searchItems,
+      AppDataOutput.banners => DeclarativeAppOutput.banners,
+      AppDataOutput.links => DeclarativeAppOutput.links,
+      AppDataOutput.filterOptions => DeclarativeAppOutput.filterOptions,
+    };
+    final json = await _engine.appData(
+      rule.json,
+      output,
+      params: request.params,
+      filters: request.filters,
+      page: request.page,
+    );
+    return normalizeAppDataResult(
+      json,
+      request,
+      app,
+      baseUrl: _engine.baseUrl,
+      headers: manifest.headers,
+      log: _log,
+    );
+  });
+
+  @override
+  Future<Detail> detail(String id) => _guard(
+    () async => Detail.fromAppJson(
+      await _engine.detail(id),
+      cachedAppStructure(manifest).structure,
+      log: _log,
+    ),
+  );
 
   @override
   Future<MediaContent> content(String unitId) => _guard(

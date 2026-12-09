@@ -6,6 +6,8 @@ import '../../core/engine/script/isolate_script_runtime.dart';
 import '../../core/engine/script/script_runtime.dart';
 import '../../core/network/source_http_client.dart';
 import '../../core/storage/source_storage.dart';
+import '../model/app/app_data.dart' show normalizeAppDataResult;
+import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/content.dart';
 import '../model/manifest.dart';
@@ -176,8 +178,43 @@ class ScriptSource implements Source, UserWaitReporting {
       );
 
   @override
-  Future<Detail> detail(String id) =>
-      _run('detail', [id], (v) => Detail.fromJson(_detail(_map(v))));
+  Future<AppDataResult> appData(AppDataRequest request) async {
+    final app = cachedAppStructure(manifest).structure;
+    final rule = request.rule;
+    if (app == null || rule is! ScriptAppDataRule) {
+      throw const SourceException(SourceErrorCode.unsupported);
+    }
+    return _run(
+      'appData',
+      [
+        rule.key,
+        {
+          'params': Map.of(request.params),
+          'filters': Map.of(request.filters),
+          'page': request.page,
+        },
+      ],
+      (value) => normalizeAppDataResult(
+        value,
+        request,
+        app,
+        baseUrl: _base,
+        headers: manifest.headers,
+        log: _host.log,
+      ),
+    );
+  }
+
+  @override
+  Future<Detail> detail(String id) => _run(
+    'detail',
+    [id],
+    (v) => Detail.fromAppJson(
+      _detail(_map(v)),
+      cachedAppStructure(manifest).structure,
+      log: _host.log,
+    ),
+  );
 
   @override
   Future<MediaContent> content(String unitId) => _run('content', [

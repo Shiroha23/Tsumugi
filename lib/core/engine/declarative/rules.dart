@@ -95,10 +95,94 @@ class UnitsRule {
   final bool reverse;
 }
 
-class DetailRule {
-  const DetailRule({required this.request, required this.fields, this.units});
+/// 应用数据的产出类型（source-spec §9.4）。
+enum DeclarativeAppOutput { searchItems, banners, links, filterOptions }
 
-  factory DetailRule.fromJson(Object? json, String path) {
+class AppListRule {
+  const AppListRule._(this.list, this.fields, this.link);
+
+  factory AppListRule.fromJson(Object? json, String path) {
+    final map = _map(json, path);
+    final fields = {..._map(map['fields'], '$path.fields')};
+    final rawLink = fields.remove('link');
+    return AppListRule._(
+      _string(map, 'list', path),
+      _stringMap(fields, '$path.fields'),
+      rawLink == null
+          ? null
+          : AppLinkRule.fromJson(rawLink, '$path.fields.link'),
+    );
+  }
+
+  final String list;
+  final Map<String, String> fields;
+  final AppLinkRule? link;
+
+  Iterable<String> get expressions sync* {
+    yield list;
+    yield* fields.values;
+    if (link case final l?) yield* l.expressions;
+  }
+}
+
+class AppLinkRule {
+  const AppLinkRule._(this.page, this.fields, this.params);
+
+  factory AppLinkRule.fromJson(Object? json, String path) {
+    final map = {..._map(json, path)};
+    final page = _optString(map, 'page', path);
+    final params = map.remove('params');
+    map.remove('page');
+    return AppLinkRule._(
+      page,
+      _stringMap(map, path),
+      params == null ? null : _stringMap(params, '$path.params'),
+    );
+  }
+
+  final String? page;
+  final Map<String, String> fields;
+  final Map<String, String>? params;
+
+  Iterable<String> get expressions sync* {
+    yield* fields.values;
+    if (params case final p?) yield* p.values;
+  }
+}
+
+class AppRequestRule {
+  const AppRequestRule._(this.request, this.items, this.hasMore);
+
+  factory AppRequestRule.fromJson(Map<String, Object?> json) =>
+      AppRequestRule._(
+        RequestRule.fromJson(json['request'], 'app.data.request'),
+        AppListRule.fromJson(json, 'app.data'),
+        _optString(json, 'hasMore', 'app.data'),
+      );
+
+  final RequestRule request;
+  final AppListRule items;
+  final String? hasMore;
+
+  Iterable<String> get expressions sync* {
+    yield* items.expressions;
+    if (hasMore case final more?) yield more;
+  }
+}
+
+class DetailRule {
+  const DetailRule({
+    required this.request,
+    required this.fields,
+    this.units,
+    this.links,
+  });
+
+  factory DetailRule.fromJson(
+    Object? json,
+    String path, {
+    bool includeLinks = true,
+  }) {
     final map = _map(json, path);
     return DetailRule(
       request: map['request'] == null
@@ -108,12 +192,16 @@ class DetailRule {
       units: map['units'] == null
           ? null
           : UnitsRule.fromJson(map['units'], '$path.units'),
+      links: includeLinks && map['links'] != null
+          ? AppListRule.fromJson(map['links'], '$path.links')
+          : null,
     );
   }
 
   final RequestRule request;
   final Map<String, String> fields;
   final UnitsRule? units;
+  final AppListRule? links;
 }
 
 /// `content.subtitles`（source-spec §3.1「视频外挂字幕」）。
@@ -214,7 +302,10 @@ class DeclarativeRules {
   });
 
   /// 解析 `rules`；结构错误时抛出 [FormatException]。
-  factory DeclarativeRules.fromJson(Map<String, dynamic> json) {
+  factory DeclarativeRules.fromJson(
+    Map<String, dynamic> json, {
+    bool includeDetailLinks = true,
+  }) {
     final explore = json['explore'];
     if (explore != null && explore is! List) {
       throw const FormatException('rules.explore 必须是数组');
@@ -229,7 +320,11 @@ class DeclarativeRules {
       ],
       detail: json['detail'] == null
           ? null
-          : DetailRule.fromJson(json['detail'], 'rules.detail'),
+          : DetailRule.fromJson(
+              json['detail'],
+              'rules.detail',
+              includeLinks: includeDetailLinks,
+            ),
       content: json['content'] == null
           ? null
           : ContentRule.fromJson(json['content'], 'rules.content'),
@@ -254,6 +349,7 @@ class DeclarativeRules {
         yield u.list;
         yield* u.fields.values;
       }
+      if (d.links case final l?) yield* l.expressions;
     }
     if (content case final c?) {
       yield* c.fields.values;
