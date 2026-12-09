@@ -9,6 +9,7 @@ import '../../sources/runtime/source_runtime.dart';
 import '../../sources/source.dart';
 import '../common/paged_feed.dart';
 import '../explore/explore_controller.dart';
+import '../explore/explore_preferences.dart';
 import '../search/search_controller.dart';
 
 part 'source_home_controller.g.dart';
@@ -67,6 +68,7 @@ class SourceHomeController extends _$SourceHomeController {
   AsyncValue<InstalledSource?> _installed = const AsyncLoading();
   Timer? _syncTimer;
   bool _evicted = false;
+  bool _recordedOpen = false;
 
   @override
   SourceHomeState build(String sourceId) {
@@ -86,6 +88,7 @@ class SourceHomeController extends _$SourceHomeController {
       _syncTimer?.cancel();
       _syncTimer = null;
       _evicted = false;
+      _recordedOpen = false;
     });
     ref.onDispose(_categoryCalls.nextGeneration);
     ref.onDispose(_searchCalls.nextGeneration);
@@ -107,6 +110,15 @@ class SourceHomeController extends _$SourceHomeController {
       _searchCalls.nextGeneration();
       state = SourceHomeState(installed: _installed);
       return;
+    }
+    if (!_recordedOpen) {
+      _recordedOpen = true;
+      final now = ref.read(exploreNowProvider)().millisecondsSinceEpoch;
+      unawaited(
+        ref
+            .read(exploreSettingsProvider.notifier)
+            .change((preferences) => preferences.opened(source.id, now)),
+      );
     }
     final oldSource = previous.source;
     final changed =
@@ -136,7 +148,7 @@ class SourceHomeController extends _$SourceHomeController {
 
   Future<void> reload() async {
     if (!state.hasExplore) return;
-    final preferred = state.categoryId;
+    final current = state.categoryId;
     final generation = _categoryCalls.nextGeneration();
     state = state.copyWith(
       categories: const AsyncLoading(),
@@ -151,7 +163,15 @@ class SourceHomeController extends _$SourceHomeController {
       }
       return;
     }
-    if (!ref.mounted || !_categoryCalls.isCurrent(generation)) return;
+    if (!ref.mounted || !_categoryCalls.isCurrent(generation)) {
+      return;
+    }
+    final preferred =
+        current ??
+        (await ref.read(exploreSettingsProvider.future)).categoryOf(sourceId);
+    if (!ref.mounted || !_categoryCalls.isCurrent(generation)) {
+      return;
+    }
     final category =
         categories.where((c) => c.id == preferred).firstOrNull ??
         categories.firstOrNull;
@@ -172,7 +192,11 @@ class SourceHomeController extends _$SourceHomeController {
       categoryId: () => id,
       categoryFeed: const PagedFeed(),
     );
+    final saving = ref
+        .read(exploreSettingsProvider.notifier)
+        .change((preferences) => preferences.withCategory(sourceId, id));
     await loadMoreCategories();
+    await saving;
   }
 
   Future<void> loadMoreCategories() async {

@@ -58,6 +58,7 @@ SourceFactories adapterFactories(
 String fakeManifestJson(
   String id, {
   String? name,
+  String? lang,
   String version = '1.0.0',
   MediaType type = MediaType.comic,
   List<Map<String, Object?>>? settings,
@@ -66,6 +67,7 @@ String fakeManifestJson(
   'apiVersion': 1,
   'id': id,
   'name': name ?? id,
+  'lang': ?lang,
   'type': type.name,
   'version': version,
   'baseUrl': 'https://example.com',
