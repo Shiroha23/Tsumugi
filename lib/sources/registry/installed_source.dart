@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../core/storage/app_database.dart';
+import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/manifest.dart';
 import '../model/source_settings.dart';
@@ -111,6 +112,15 @@ final class InstalledSource {
   final String manifestSha256;
   final String manifestJson;
   final SourceManifest? manifest;
+
+  /// 后续源应用可读取结构及其诊断；旧版清单没有应用结构。
+  AppStructureParse? get appParse {
+    final current = manifest;
+    if (current == null) return null;
+    return cachedAppStructure(current);
+  }
+
+  AppStructure? get appStructure => appParse?.structure;
 
   /// 数据库中保存的用户设置原值（未按清单过滤）。读取请用 [settings]。
   final Map<String, Object?> storedSettings;

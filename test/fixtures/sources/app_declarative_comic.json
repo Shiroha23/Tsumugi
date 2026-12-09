@@ -1,0 +1,371 @@
+{
+  "apiVersion": 1,
+  "type": "comic",
+  "version": "1.0.0",
+  "baseUrl": "https://example.com",
+  "id": "com.example.app.declarative",
+  "name": "Example Comics (declarative)",
+  "engine": "declarative",
+  "rules": {
+    "search": {
+      "request": {
+        "url": "/search?q={{keyword}}&page={{page}}"
+      },
+      "list": "json:$.items[*]",
+      "fields": {
+        "id": "json:$.id",
+        "title": "json:$.title",
+        "cover": "json:$.cover"
+      },
+      "hasMore": "json:$.hasMore"
+    },
+    "detail": {
+      "fields": {
+        "title": "json:$.title",
+        "cover": "json:$.cover",
+        "author": "json:$.author"
+      },
+      "links": {
+        "list": "json:$.authors[*]",
+        "fields": {
+          "title": "json:$.name",
+          "link": {
+            "page": "author",
+            "params": {
+              "id": "json:$.id",
+              "title": "json:$.name"
+            }
+          }
+        }
+      }
+    },
+    "content": {
+      "images": "json:$.images[*]"
+    }
+  },
+  "app": {
+    "version": 1,
+    "tabs": [
+      {
+        "title": "Home",
+        "icon": "home",
+        "page": "home"
+      },
+      {
+        "title": "Browse",
+        "icon": "category",
+        "page": "browse"
+      },
+      {
+        "title": "Rankings",
+        "icon": "ranking",
+        "page": "rank"
+      },
+      {
+        "title": "Updates",
+        "icon": "update",
+        "page": "updates"
+      }
+    ],
+    "pages": {
+      "home": {
+        "sections": [
+          {
+            "type": "banner",
+            "data": {
+              "request": {
+                "url": "/home/banner"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "image": "json:$.image",
+                "title": "json:$.title",
+                "link": {
+                  "item": "json:$.id"
+                }
+              }
+            }
+          },
+          {
+            "type": "links",
+            "title": "Genres",
+            "data": {
+              "request": {
+                "url": "/home/genres"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "title": "json:$.title",
+                "link": {
+                  "page": "browse",
+                  "params": {
+                    "genre": "json:$.value"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "row",
+            "title": "Popular series",
+            "data": {
+              "request": {
+                "url": "/home/hot"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "id": "json:$.id",
+                "title": "json:$.title",
+                "cover": "json:$.cover",
+                "subtitle": "json:$.subtitle",
+                "tags": "json:$.tags",
+                "link": {
+                  "page": "author",
+                  "params": {
+                    "id": "json:$.authorId",
+                    "title": "json:$.author"
+                  }
+                }
+              }
+            },
+            "more": {
+              "page": "browse",
+              "params": {
+                "sort": "hot"
+              }
+            }
+          },
+          {
+            "type": "grid",
+            "title": "New releases",
+            "limit": 9,
+            "data": {
+              "request": {
+                "url": "/home/new"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "id": "json:$.id",
+                "title": "json:$.title",
+                "cover": "json:$.cover",
+                "subtitle": "json:$.subtitle",
+                "tags": "json:$.tags",
+                "link": {
+                  "page": "author",
+                  "params": {
+                    "id": "json:$.authorId",
+                    "title": "json:$.author"
+                  }
+                }
+              }
+            },
+            "more": {
+              "page": "browse",
+              "params": {
+                "sort": "new"
+              }
+            }
+          }
+        ]
+      },
+      "rank": {
+        "sections": [
+          {
+            "type": "ranking",
+            "title": "Most popular",
+            "switch": {
+              "key": "period",
+              "options": [
+                {
+                  "name": "Daily",
+                  "value": "day"
+                },
+                {
+                  "name": "Weekly",
+                  "value": "week"
+                },
+                {
+                  "name": "Monthly",
+                  "value": "month"
+                }
+              ]
+            },
+            "data": {
+              "request": {
+                "url": "/ranking?period={{filter.period}}"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "id": "json:$.id",
+                "title": "json:$.title",
+                "cover": "json:$.cover",
+                "subtitle": "json:$.subtitle",
+                "tags": "json:$.tags",
+                "link": {
+                  "page": "author",
+                  "params": {
+                    "id": "json:$.authorId",
+                    "title": "json:$.author"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "browse": {
+        "type": "feed",
+        "filters": [
+          {
+            "key": "genre",
+            "name": "Genre",
+            "options": [
+              {
+                "name": "All",
+                "value": ""
+              },
+              {
+                "name": "Shonen",
+                "value": "shonen",
+                "children": [
+                  {
+                    "name": "All shonen",
+                    "value": "shonen"
+                  },
+                  {
+                    "name": "Action",
+                    "value": "action",
+                    "children": [
+                      {
+                        "name": "Adventure",
+                        "value": "adventure"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "region",
+            "name": "Region",
+            "options": [
+              {
+                "name": "All",
+                "value": ""
+              },
+              {
+                "name": "Japan",
+                "value": "jp"
+              }
+            ]
+          },
+          {
+            "key": "sort",
+            "name": "Sort",
+            "default": "hot",
+            "options": [
+              {
+                "name": "Popular",
+                "value": "hot"
+              },
+              {
+                "name": "Recent",
+                "value": "new"
+              }
+            ]
+          },
+          {
+            "key": "tag",
+            "name": "Tag",
+            "optionsFrom": {
+              "request": {
+                "url": "/browse/tags"
+              },
+              "list": "json:$.items[*]",
+              "fields": {
+                "name": "json:$.name",
+                "value": "json:$.value"
+              }
+            }
+          }
+        ],
+        "data": {
+          "request": {
+            "url": "/browse?genre={{filter.genre}}&region={{filter.region}}&sort={{filter.sort}}&tag={{filter.tag}}&page={{page}}"
+          },
+          "list": "json:$.items[*]",
+          "fields": {
+            "id": "json:$.id",
+            "title": "json:$.title",
+            "cover": "json:$.cover",
+            "subtitle": "json:$.subtitle",
+            "tags": "json:$.tags",
+            "link": {
+              "page": "author",
+              "params": {
+                "id": "json:$.authorId",
+                "title": "json:$.author"
+              }
+            }
+          },
+          "hasMore": "json:$.hasMore"
+        }
+      },
+      "updates": {
+        "type": "feed",
+        "layout": "list",
+        "data": {
+          "request": {
+            "url": "/updates?page={{page}}"
+          },
+          "list": "json:$.items[*]",
+          "fields": {
+            "id": "json:$.id",
+            "title": "json:$.title",
+            "cover": "json:$.cover",
+            "subtitle": "json:$.subtitle",
+            "tags": "json:$.tags",
+            "link": {
+              "page": "author",
+              "params": {
+                "id": "json:$.authorId",
+                "title": "json:$.author"
+              }
+            }
+          },
+          "hasMore": "json:$.hasMore"
+        }
+      },
+      "author": {
+        "title": "{{param.title}}",
+        "params": [
+          "id",
+          "title"
+        ],
+        "type": "feed",
+        "data": {
+          "request": {
+            "url": "/author?id={{param.id}}&page={{page}}"
+          },
+          "list": "json:$.items[*]",
+          "fields": {
+            "id": "json:$.id",
+            "title": "json:$.title",
+            "cover": "json:$.cover",
+            "subtitle": "json:$.subtitle",
+            "tags": "json:$.tags",
+            "link": {
+              "page": "author",
+              "params": {
+                "id": "json:$.authorId",
+                "title": "json:$.author"
+              }
+            }
+          },
+          "hasMore": "json:$.hasMore"
+        }
+      }
+    }
+  }
+}

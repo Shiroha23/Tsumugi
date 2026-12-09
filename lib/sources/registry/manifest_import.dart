@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/manifest.dart';
 
@@ -63,6 +64,9 @@ final class ParsedManifest {
 
   /// 顶层未知字段（docs/source-spec.md §1：忽略但给出警告）。
   final List<String> unknownFields;
+
+  /// 应用结构不可用时的诊断，不影响清单的安装。
+  AppStructureParse get appParse => cachedAppStructure(manifest);
 }
 
 /// docs/source-spec.md §1 定义的顶层字段。
@@ -88,6 +92,7 @@ const knownManifestFields = {
   'engine',
   'rules',
   'script',
+  'app',
 };
 
 /// 把文件字节解码为文本（UTF-8，去掉 BOM）。
