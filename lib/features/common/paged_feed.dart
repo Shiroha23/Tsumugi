@@ -78,6 +78,20 @@ final class PagedFeedCalls {
     ).whenComplete(() => _tickets.remove(ticket));
   }
 
+  /// 开始取下一页，统一处理加载标记、分页与过时结果。
+  Future<void> loadNext(
+    PagedFeed feed,
+    void Function(PagedFeed) update,
+    Future<PageResult<SearchItem>> Function(int page) load,
+  ) async {
+    if (!feed.canLoadNext) return;
+    final current = generation;
+    final page = feed.page + 1;
+    update(feed.copyWith(loading: true, error: () => null));
+    final result = await loadPage(current, feed, page, () => load(page));
+    if (result != null && isCurrent(current)) update(result);
+  }
+
   /// 追加成功的页；失败保留已加载的内容，过时结果返回 null。
   Future<PagedFeed?> loadPage(
     int generation,

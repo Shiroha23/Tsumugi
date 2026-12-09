@@ -7,7 +7,7 @@ import '../webview/providers.dart';
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
 ///
 /// `E_CHALLENGE` / `E_LOGIN_REQUIRED` 且给出 [sourceId] 时额外显示「打开验证页」：在 WebView 中让用户
-/// **手动**完成验证或登录（architecture §5.3），完成后 Cookie 写回该源并自动调用 [onRetry]。
+/// **手动**完成验证或登录（architecture §5.3），完成后 Cookie 写回该源并调用 [onVerified] 或 [onRetry]。
 /// 客户端不做任何自动绕过。
 class SourceErrorView extends ConsumerStatefulWidget {
   const SourceErrorView({
@@ -15,6 +15,7 @@ class SourceErrorView extends ConsumerStatefulWidget {
     required this.error,
     this.sourceId,
     this.onRetry,
+    this.onVerified,
     this.compact = false,
   });
 
@@ -23,6 +24,9 @@ class SourceErrorView extends ConsumerStatefulWidget {
   /// 出错的源；为 null 时不提供「打开验证页」。
   final String? sourceId;
   final VoidCallback? onRetry;
+
+  /// 验证成功后执行，缺省使用 [onRetry]。
+  final VoidCallback? onVerified;
 
   /// 紧凑模式：用于搜索结果分组内的一行。
   final bool compact;
@@ -44,7 +48,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
           .verifySource(sourceId);
       // 等待期间视图可能已销毁或被复用到另一个源上。
       if (done && mounted && widget.sourceId == sourceId) {
-        widget.onRetry?.call();
+        (widget.onVerified ?? widget.onRetry)?.call();
       }
     } on Object catch (e) {
       if (mounted) {

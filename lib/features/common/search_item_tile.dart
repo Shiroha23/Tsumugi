@@ -35,11 +35,13 @@ class SearchItemTile extends StatelessWidget {
     required this.sourceId,
     required this.item,
     required this.type,
+    this.onTap,
   });
 
   final String sourceId;
   final SearchItem item;
   final MediaType type;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -59,8 +61,14 @@ class SearchItemTile extends StatelessWidget {
       subtitle: subtitle.isEmpty
           ? null
           : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-      onTap: () =>
-          openSearchItem(context, sourceId: sourceId, type: type, item: item),
+      onTap:
+          onTap ??
+          () => openSearchItem(
+            context,
+            sourceId: sourceId,
+            type: type,
+            item: item,
+          ),
     );
   }
 }

@@ -8,8 +8,8 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
-import '../sources/labels.dart';
-import '../sources/source_actions.dart';
+import '../common/source_header.dart';
+import '../common/source_search.dart';
 import 'source_home_controller.dart';
 
 class SourceHomePage extends ConsumerWidget {
@@ -35,7 +35,6 @@ class SourceHomePage extends ConsumerWidget {
       }
     }
 
-    final actions = SourceActions(context, ref);
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (didPop, _) {
@@ -49,12 +48,12 @@ class SourceHomePage extends ConsumerWidget {
             onPressed: back,
           ),
           title: searching
-              ? _SearchField(
+              ? SourceSearchField(
                   autofocus: true,
                   keyword: state.keyword,
                   onSubmit: controller.search,
                 )
-              : _SourceTitle(source: source),
+              : SourceTitle(source: source),
           actions: [
             if (state.hasExplore && !searching)
               IconButton(
@@ -68,26 +67,7 @@ class SourceHomePage extends ConsumerWidget {
                 icon: const Icon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
-            if (source != null && source.isUsable)
-              PopupMenuButton<VoidCallback>(
-                tooltip: '源菜单',
-                onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: () => actions.openLogin(source),
-                    child: const Text('登录 / 打开网页'),
-                  ),
-                  if (SourceActions.hasSettings(source))
-                    PopupMenuItem(
-                      value: () => actions.openSettings(source),
-                      child: const Text('源设置'),
-                    ),
-                  PopupMenuItem(
-                    value: () => actions.confirmClearSession(source),
-                    child: const Text('清除 Cookie 与登录状态'),
-                  ),
-                ],
-              ),
+            if (source != null && source.isUsable) SourceMenu(source: source),
           ],
         ),
         body: switch (state.installed) {
@@ -125,62 +105,6 @@ class SourceHomePage extends ConsumerWidget {
   }
 }
 
-class _SourceTitle extends StatelessWidget {
-  const _SourceTitle({required this.source});
-
-  final InstalledSource? source;
-
-  @override
-  Widget build(BuildContext context) {
-    final source = this.source;
-    if (source == null) return const Text('源主页');
-    return Row(
-      children: [
-        Icon(source.type.icon),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
-                source.type.label,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    required this.keyword,
-    required this.onSubmit,
-    this.autofocus = false,
-  });
-
-  final String keyword;
-  final ValueChanged<String> onSubmit;
-  final bool autofocus;
-
-  @override
-  Widget build(BuildContext context) => TextFormField(
-    key: const ValueKey('source-home-search'),
-    initialValue: keyword,
-    autofocus: autofocus,
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(
-      hintText: '在此源中搜索',
-      isDense: true,
-      prefixIcon: autofocus ? null : const Icon(Icons.search),
-    ),
-    onFieldSubmitted: onSubmit,
-  );
-}
-
 class _SourceBody extends StatelessWidget {
   const _SourceBody({
     super.key,
@@ -195,25 +119,19 @@ class _SourceBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final search = state.keyword.isEmpty
-        ? const EmptyState(icon: Icons.search, message: '输入关键词搜索此源')
-        : KeyedSubtree(
-            key: ValueKey(state.keyword),
-            child: SearchItemGrid(
-              key: const ValueKey('source-home-search-grid'),
-              sourceId: source.id,
-              type: source.type,
-              feed: state.searchFeed,
-              onLoadMore: controller.loadMoreSearch,
-              emptyMessage: '没有搜索结果',
-            ),
-          );
+    final search = SourceSearchResults(
+      sourceId: source.id,
+      type: source.type,
+      keyword: state.keyword,
+      feed: state.searchFeed,
+      onLoadMore: controller.loadMoreSearch,
+    );
     if (!state.hasExplore) {
       return Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: _SearchField(
+            child: SourceSearchField(
               keyword: state.keyword,
               onSubmit: controller.search,
             ),

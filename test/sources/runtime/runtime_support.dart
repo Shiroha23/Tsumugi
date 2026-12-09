@@ -95,6 +95,7 @@ class FakeSource implements DisposableSource {
   FakeSource(
     this.manifest, {
     this.onSearch,
+    this.onAppData,
     this.onDetail,
     this.onContent,
     this.onExplore,
@@ -105,6 +106,7 @@ class FakeSource implements DisposableSource {
   final SourceManifest manifest;
   final Future<PageResult<SearchItem>> Function(String keyword, int page)?
   onSearch;
+  final Future<AppDataResult> Function(AppDataRequest request)? onAppData;
   final Future<Detail> Function(String id)? onDetail;
   final Future<MediaContent> Function(String unitId)? onContent;
   final Future<List<ExploreCategory>> Function()? onExplore;
@@ -125,8 +127,9 @@ class FakeSource implements DisposableSource {
   }
 
   @override
-  Future<AppDataResult> appData(AppDataRequest request) async =>
-      throw const SourceException(SourceErrorCode.unsupported);
+  Future<AppDataResult> appData(AppDataRequest request) =>
+      onAppData?.call(request) ??
+      Future.error(const SourceException(SourceErrorCode.unsupported));
 
   @override
   Future<Detail> detail(String id) {

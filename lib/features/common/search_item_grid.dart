@@ -8,10 +8,37 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
 import 'paged_feed.dart';
 import 'search_item_card.dart';
+import 'search_item_tile.dart';
 
 /// 可自动翻页的封面网格。隐藏时保留滚动位置，暂停自动翻页。
-class SearchItemGrid extends StatefulWidget {
+class SearchItemGrid extends SearchItemFeed {
   const SearchItemGrid({
+    super.key,
+    required super.sourceId,
+    required super.type,
+    required super.feed,
+    required super.onLoadMore,
+    super.active,
+    super.emptyMessage,
+    super.onItemTap,
+  });
+}
+
+class SearchItemList extends SearchItemFeed {
+  const SearchItemList({
+    super.key,
+    required super.sourceId,
+    required super.type,
+    required super.feed,
+    required super.onLoadMore,
+    super.active,
+    super.emptyMessage,
+    super.onItemTap,
+  }) : super(list: true);
+}
+
+abstract class SearchItemFeed extends StatefulWidget {
+  const SearchItemFeed({
     super.key,
     required this.sourceId,
     required this.type,
@@ -19,6 +46,8 @@ class SearchItemGrid extends StatefulWidget {
     required this.onLoadMore,
     this.active = true,
     this.emptyMessage = '这个分类暂时没有内容',
+    this.onItemTap,
+    this.list = false,
   });
 
   final String sourceId;
@@ -27,12 +56,14 @@ class SearchItemGrid extends StatefulWidget {
   final VoidCallback onLoadMore;
   final bool active;
   final String emptyMessage;
+  final ValueChanged<SearchItem>? onItemTap;
+  final bool list;
 
   @override
-  State<SearchItemGrid> createState() => _SearchItemGridState();
+  State<SearchItemFeed> createState() => _SearchItemFeedState();
 }
 
-class _SearchItemGridState extends State<SearchItemGrid> {
+class _SearchItemFeedState extends State<SearchItemFeed> {
   late final _scroll = ScrollController(keepScrollOffset: false)
     ..addListener(_checkExtent);
   bool _checkScheduled = false;
@@ -84,44 +115,45 @@ class _SearchItemGridState extends State<SearchItemGrid> {
       }
     }
 
-    final minWidth = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint
-        ? 140
-        : 104;
-    const padding = 12.0;
-    const gap = 8.0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = math.max(0.0, constraints.maxWidth - 2 * padding);
-        final columns = math.max(2, (width / minWidth).floor());
-        final columnWidth = math.max(
-          0.0,
-          (width - (columns - 1) * gap) / columns,
-        );
         // 内容不足一屏、追加新页或窗口缩放时，即使没有滚动也要检查。
         _checkExtent();
+        VoidCallback? tap(SearchItem item) {
+          final onItemTap = widget.onItemTap;
+          return onItemTap == null ? null : () => onItemTap(item);
+        }
+
         return CustomScrollView(
           controller: _scroll,
           slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.all(padding),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: gap,
-                  mainAxisSpacing: gap,
-                  mainAxisExtent:
-                      columnWidth / SearchItemCard.coverAspectRatio +
-                      SearchItemCard.titleGap +
-                      SearchItemCard.titleHeight(context),
-                ),
+            if (widget.list)
+              SliverList.builder(
                 itemCount: feed.items.length,
-                itemBuilder: (context, i) => SearchItemCard(
+                itemBuilder: (context, i) => SearchItemTile(
                   sourceId: widget.sourceId,
                   type: widget.type,
                   item: feed.items[i],
+                  onTap: tap(feed.items[i]),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.all(searchItemGridPadding),
+                sliver: SliverGrid.builder(
+                  gridDelegate: searchItemGridDelegate(
+                    context,
+                    constraints.maxWidth,
+                  ),
+                  itemCount: feed.items.length,
+                  itemBuilder: (context, i) => SearchItemCard(
+                    sourceId: widget.sourceId,
+                    type: widget.type,
+                    item: feed.items[i],
+                    onTap: tap(feed.items[i]),
+                  ),
                 ),
               ),
-            ),
             if (feed.loading)
               const SliverToBoxAdapter(
                 child: Padding(
@@ -143,4 +175,28 @@ class _SearchItemGridState extends State<SearchItemGrid> {
       },
     );
   }
+}
+
+const searchItemGridPadding = 12.0;
+
+SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
+  BuildContext context,
+  double viewportWidth,
+) {
+  final minWidth = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint
+      ? 140
+      : 104;
+  const gap = 8.0;
+  final width = math.max(0.0, viewportWidth - 2 * searchItemGridPadding);
+  final columns = math.max(2, (width / minWidth).floor());
+  final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: gap,
+    mainAxisSpacing: gap,
+    mainAxisExtent:
+        columnWidth / SearchItemCard.coverAspectRatio +
+        SearchItemCard.titleGap +
+        SearchItemCard.titleHeight(context),
+  );
 }

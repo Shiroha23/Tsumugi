@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -15,7 +16,7 @@ import '../features/settings/settings_page.dart';
 import '../features/settings/settings_routes.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
-import '../features/source_home/source_home_page.dart';
+import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_page.dart';
 import '../features/video/detail/video_detail_page.dart';
@@ -107,8 +108,26 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: SourceHomeRoutes.pattern,
-        builder: (_, state) =>
-            SourceHomePage(sourceId: state.pathParameters['sourceId']!),
+        name: SourceHomeRoutes.name,
+        pageBuilder: (_, state) {
+          final sourceId = state.pathParameters['sourceId']!;
+          return MaterialPage<void>(
+            key: state.pageKey,
+            name: SourceHomeRoutes.name,
+            child: SourceEntryPage(key: ValueKey(sourceId), sourceId: sourceId),
+          );
+        },
+        routes: [
+          GoRoute(
+            path: SourceHomeRoutes.pagePattern,
+            builder: (_, state) => SourceAppSubpage(
+              key: ValueKey((state.pageKey, state.pathParameters['sourceId'])),
+              sourceId: state.pathParameters['sourceId']!,
+              pageId: state.pathParameters['pageId']!,
+              query: state.uri.queryParameters,
+            ),
+          ),
+        ],
       ),
       // M6 下载：一个条目的下载章节（书架「下载」标签进入）。
       GoRoute(

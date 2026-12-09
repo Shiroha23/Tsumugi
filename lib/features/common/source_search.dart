@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+
+import '../../shared/widgets/empty_state.dart';
+import '../../sources/model/common.dart';
+import '../../sources/model/manifest.dart';
+import 'paged_feed.dart';
+import 'search_item_grid.dart';
+
+/// 与发现页相同，通过清单静态判断入口是否可用。
+bool supportsSourceSearch(SourceManifest manifest) => switch (manifest.engine) {
+  SourceEngine.declarative => manifest.rules?['search'] != null,
+  SourceEngine.script => _searchName.hasMatch(manifest.script ?? ''),
+};
+
+final _searchName = RegExp(r'\bsearch\b');
+
+class SourceSearchField extends StatelessWidget {
+  const SourceSearchField({
+    super.key,
+    required this.keyword,
+    required this.onSubmit,
+    this.autofocus = false,
+  });
+
+  final String keyword;
+  final ValueChanged<String> onSubmit;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    key: const ValueKey('source-home-search'),
+    initialValue: keyword,
+    autofocus: autofocus,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: '在此源中搜索',
+      isDense: true,
+      prefixIcon: autofocus ? null : const Icon(Icons.search),
+    ),
+    onFieldSubmitted: onSubmit,
+  );
+}
+
+class SourceSearchResults extends StatelessWidget {
+  const SourceSearchResults({
+    super.key,
+    required this.sourceId,
+    required this.type,
+    required this.keyword,
+    required this.feed,
+    required this.onLoadMore,
+    this.active = true,
+  });
+
+  final String sourceId;
+  final MediaType type;
+  final String keyword;
+  final PagedFeed feed;
+  final VoidCallback onLoadMore;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => keyword.isEmpty
+      ? const EmptyState(icon: Icons.search, message: '输入关键词搜索此源')
+      : KeyedSubtree(
+          key: ValueKey(keyword),
+          child: SearchItemGrid(
+            key: const ValueKey('source-home-search-grid'),
+            sourceId: sourceId,
+            type: type,
+            feed: feed,
+            onLoadMore: onLoadMore,
+            active: active,
+            emptyMessage: '没有搜索结果',
+          ),
+        );
+}

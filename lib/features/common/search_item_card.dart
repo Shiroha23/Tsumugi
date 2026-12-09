@@ -11,6 +11,7 @@ class SearchItemCard extends StatelessWidget {
     required this.sourceId,
     required this.item,
     required this.type,
+    this.onTap,
   });
 
   static const coverAspectRatio = 3 / 4;
@@ -33,11 +34,14 @@ class SearchItemCard extends StatelessWidget {
   final String sourceId;
   final SearchItem item;
   final MediaType type;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: () =>
-        openSearchItem(context, sourceId: sourceId, type: type, item: item),
+    onTap:
+        onTap ??
+        () =>
+            openSearchItem(context, sourceId: sourceId, type: type, item: item),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
