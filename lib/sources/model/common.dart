@@ -1,5 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'app/app_links.dart';
+import 'app/app_models.dart';
+
 part 'common.freezed.dart';
 part 'common.g.dart';
 
@@ -42,10 +45,15 @@ abstract class SearchItem with _$SearchItem {
     Headers? coverHeaders,
     String? subtitle,
     @Default([]) List<String> tags,
+    @JsonKey(includeFromJson: false, includeToJson: false) Link? link,
   }) = _SearchItem;
 
   factory SearchItem.fromJson(Map<String, dynamic> json) =>
       _$SearchItemFromJson(json);
+
+  /// 只有源应用的条目解析需要读取跳转。无效的跳转按缺省处理。
+  static SearchItem fromAppJson(Map<String, dynamic> json, AppStructure app) =>
+      SearchItem.fromJson(json).copyWith(link: parseLink(json['link'], app));
 }
 
 /// 章节 / 剧集 / 曲目的统一抽象。
@@ -87,9 +95,23 @@ abstract class Detail with _$Detail {
     String? updatedAt,
     @Default([]) List<Unit> units,
     List<UnitGroup>? groups,
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default([])
+    List<LinkItem> links,
   }) = _Detail;
 
   factory Detail.fromJson(Map<String, dynamic> json) => _$DetailFromJson(json);
+
+  /// 取得已校验的应用结构后才能解析详情跳转。普通详情与下载快照默认无跳转。
+  static Detail fromAppJson(Map<String, dynamic> json, AppStructure? app) {
+    final detail = Detail.fromJson(json);
+    return app == null
+        ? detail
+        : detail.copyWith(
+            links:
+                normalizeLinkItems(json['links'], app, limit: 20) ?? const [],
+          );
+  }
 }
 
 @freezed

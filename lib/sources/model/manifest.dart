@@ -62,6 +62,12 @@ abstract class SourceManifest with _$SourceManifest {
     @Default([]) List<SourceSetting> settings,
     Map<String, dynamic>? rules,
     String? script,
+    @JsonKey(readValue: _readApp, includeIfNull: false)
+    Map<String, dynamic>? app,
+    // 非对象值仍保留在清单原文中，单独记录形状错误以供预览诊断。
+    @JsonKey(readValue: _readInvalidAppShape, includeToJson: false)
+    @Default(false)
+    bool hasInvalidAppShape,
   }) = _SourceManifest;
 
   factory SourceManifest.fromJson(Map<String, dynamic> json) =>
@@ -149,4 +155,14 @@ Object? _readLoginStorageKeys(Map<dynamic, dynamic> json, String key) {
     throw const FormatException('loginStorageKeys 必须是字符串数组');
   }
   return value;
+}
+
+Object? _readApp(Map<dynamic, dynamic> json, String key) {
+  final value = json[key];
+  return value is Map<String, dynamic> ? value : null;
+}
+
+Object? _readInvalidAppShape(Map<dynamic, dynamic> json, String _) {
+  final value = json['app'];
+  return value != null && value is! Map<String, dynamic>;
 }

@@ -79,6 +79,7 @@ final class ImportPreview {
   List<String> get warnings => [
     if (parsed.unknownFields.isNotEmpty)
       '清单包含未知字段（将被忽略）：${parsed.unknownFields.join('、')}',
+    for (final problem in parsed.appParse.problems) problem,
     if (unknownTypeSettings(manifest) case final unknown
         when unknown.isNotEmpty)
       '以下设置的类型不受支持，将不显示并始终使用默认值：'
