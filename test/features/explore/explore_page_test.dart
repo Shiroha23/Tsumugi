@@ -1,259 +1,158 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
-import 'package:tsumugi/features/novel/novel_routes.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
-import 'package:tsumugi/sources/model/manifest.dart';
-import 'package:tsumugi/sources/source.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
-const _star = SearchItem(id: '/comic/book/1', title: '星之栖处', subtitle: '虚构作者甲');
-const _lighthouse = SearchItem(id: '/comic/book/3', title: '灯塔与猫');
-const _novel = SearchItem(id: '/novel/book/1', title: '纸上远行');
+const _comic = 'com.example.comic';
+const _novel = 'com.example.novel';
+const _plain = 'com.example.plain';
+const _empty = '没有提供分类的已启用源\n先在「源」页面导入并启用';
 
-PageResult<SearchItem> _page(List<SearchItem> items, {bool more = false}) =>
-    PageResult(items: items, hasMore: more);
+Finder _row(String id) => find.byKey(ValueKey('explore-source-$id'));
 
-/// 源甲（漫画）：「最新」两页、「排行」为空；小说源：一个分类；源乙：分类加载失败一次。
-FakeSource Function(SourceManifest) _build({
-  int categoryFailures = 0,
-  int listFailures = 0,
-  bool failSecondPage = false,
-}) {
-  var categoryCalls = 0;
-  var listCalls = 0;
-  return (m) => switch (m.id) {
-    'com.example.a' => FakeSource(
-      m,
-      onExplore: () async {
-        if (categoryCalls++ < categoryFailures) {
-          throw const SourceException(SourceErrorCode.http, null, 502);
-        }
-        return [
-          const ExploreCategory(id: 'latest', name: '最新'),
-          const ExploreCategory(id: 'rank', name: '排行'),
-          if (m.version == '2.0.0')
-            const ExploreCategory(id: 'new', name: '新分类'),
-        ];
-      },
-      onExploreList: (id, page) async {
-        if (listCalls++ < listFailures) {
-          throw const SourceException(SourceErrorCode.challenge);
-        }
-        return switch ((id, page)) {
-          ('latest', 1) => _page([_star], more: true),
-          ('latest', 2) when failSecondPage => throw const SourceException(
-            SourceErrorCode.network,
-          ),
-          ('latest', 2) => _page([_lighthouse]),
-          _ => _page([]),
-        };
-      },
-      onDetail: (id) async => Detail(id: id, title: '星之栖处', author: '虚构作者甲'),
-    ),
-    'com.example.novel' => FakeSource(
-      m,
-      onExplore: () async => const [
-        ExploreCategory(id: 'all', name: '全部'),
-        ExploreCategory(id: 'done', name: '完结'),
-      ],
-      onExploreList: (id, page) async => id == 'done'
-          ? _page([const SearchItem(id: '/novel/book/2', title: '完结之书')])
-          : _page([_novel]),
-      onDetail: (id) async => Detail(id: id, title: '纸上远行'),
-    ),
-    _ => FakeSource(m),
-  };
-}
+ChoiceChip _chip(WidgetTester tester, String label) =>
+    tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
 
 Future<AppHarness> _open(
-  WidgetTester tester,
-  FakeSource Function(SourceManifest) build, {
-  ExploreSelection saved = const ExploreSelection(),
+  WidgetTester tester, {
+  ExplorePreferences saved = const ExplorePreferences.empty(),
+  bool comics = true,
+  bool novels = true,
 }) async {
   final app = AppHarness(
-    FakeFactory(build),
+    FakeFactory(
+      (manifest) => FakeSource(manifest, onExplore: () async => const []),
+    ),
     explorePreferences: MemoryExplorePreferencesStore(saved),
   );
   await app.install(tester, [
-    fakeManifestJson('com.example.a', name: '源甲', explore: true),
-    fakeManifestJson(
-      'com.example.novel',
-      name: '小说源',
-      type: MediaType.novel,
-      explore: true,
-    ),
-    fakeManifestJson('com.example.plain', name: '源丙'),
-    fakeManifestJson('com.example.off', name: '源丁', explore: true),
+    if (novels)
+      fakeManifestJson(
+        _novel,
+        name: '小说源',
+        type: MediaType.novel,
+        explore: true,
+      ),
+    if (comics)
+      fakeManifestJson(_comic, name: '漫画源', lang: 'zh-CN', explore: true),
+    fakeManifestJson(_plain),
   ]);
-  await tester.runAsync(
-    () => app.registry.setEnabled('com.example.off', false),
-  );
   await app.pump(tester);
   app.router.go('/explore');
   await tester.pumpAndSettle();
   return app;
 }
 
-FakeSource _created(AppHarness app, String id) =>
-    app.factory.created.singleWhere((s) => s.manifest.id == id);
-
 void main() {
-  testWidgets('选源 → 分类 → 翻页 → 点击进入详情；记住选择', (tester) async {
-    final app = await _open(tester, _build());
-
-    // 默认第一个源与它的第一个分类。
-    expect(find.text('源甲（漫画）'), findsOneWidget);
-    expect(find.text('星之栖处'), findsOneWidget);
-    expect(find.text('加载更多'), findsOneWidget);
-
-    await tester.tap(find.text('加载更多'));
-    await tester.pumpAndSettle();
-    expect(find.text('灯塔与猫'), findsOneWidget);
-    expect(find.text('加载更多'), findsNothing);
-    final a = _created(app, 'com.example.a');
-    expect(a.exploreLists, [('latest', 1), ('latest', 2)]);
-
-    await tester.tap(find.text('排行'));
-    await tester.pumpAndSettle();
-    expect(find.text('这个分类暂时没有内容'), findsOneWidget);
-    expect(
-      app.explorePreferences.value,
-      const ExploreSelection(sourceId: 'com.example.a', categoryId: 'rank'),
-    );
-
-    // 只列出启用且提供发现页的源。
-    await tester.tap(find.byKey(const ValueKey('explore-source')));
-    await tester.pumpAndSettle();
-    expect(find.text('小说源（小说）'), findsOneWidget);
-    expect(find.textContaining('源丙'), findsNothing);
-    expect(find.textContaining('源丁'), findsNothing);
-    await tester.tap(find.text('小说源（小说）'));
-    await tester.pumpAndSettle();
-    expect(find.text('纸上远行'), findsOneWidget);
-    expect(
-      app.explorePreferences.value,
-      const ExploreSelection(sourceId: 'com.example.novel', categoryId: 'all'),
-    );
-
-    // 按源类型进入详情页。
-    await tester.tap(find.text('纸上远行'));
-    await tester.pumpAndSettle();
-    expect(
-      app.router.state.uri.toString(),
-      NovelRoutes.detail('com.example.novel', '/novel/book/1'),
-    );
-    expect(_created(app, 'com.example.novel').details, ['/novel/book/1']);
-
-    await app.dispose(tester);
-  });
-
-  testWidgets('漫画条目进入漫画详情', (tester) async {
-    final app = await _open(tester, _build());
-    await tester.tap(find.text('星之栖处'));
-    await tester.pumpAndSettle();
-    expect(
-      app.router.state.uri.toString(),
-      ComicRoutes.detail('com.example.a', '/comic/book/1'),
-    );
-    expect(find.text('虚构作者甲'), findsOneWidget);
-    await app.dispose(tester);
-  });
-
-  testWidgets('恢复上次选择的源与分类', (tester) async {
+  testWidgets('源行显示类型和语言，按最近打开排序，点击进入源主页', (tester) async {
     final app = await _open(
       tester,
-      _build(),
-      saved: const ExploreSelection(
-        sourceId: 'com.example.novel',
-        categoryId: 'done',
-      ),
+      saved: ExplorePreferences().opened(_comic, 100),
     );
-    expect(find.text('小说源（小说）'), findsOneWidget);
-    expect(find.text('完结之书'), findsOneWidget);
-    final chip = tester.widget<ChoiceChip>(
-      find.byKey(const ValueKey('explore-category-done')),
+    expect(find.text('发现'), findsWidgets);
+    expect(find.byTooltip('刷新'), findsNothing);
+    expect(find.byTooltip('打开源主页'), findsNothing);
+    expect(find.text('漫画 · zh-CN'), findsOneWidget);
+    expect(find.text('小说'), findsWidgets);
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(of: _row(_comic), matching: find.byType(Icon)),
+          )
+          .icon,
+      Icons.photo_library_outlined,
     );
-    expect(chip.selected, isTrue);
-    expect(app.factory.created.map((s) => s.manifest.id), [
-      'com.example.novel',
-    ]);
+    expect(
+      tester.getTopLeft(_row(_comic)).dy,
+      lessThan(tester.getTopLeft(_row(_novel)).dy),
+    );
+    expect(_row(_plain), findsNothing);
+    expect(app.factory.created, isEmpty);
+
+    await tester.tap(_row(_comic));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, SourceHomeRoutes.path(_comic));
+    expect(app.factory.created.single.manifest.id, _comic);
     await app.dispose(tester);
   });
 
-  testWidgets('分类加载失败可重试；列表需要验证时可打开验证页', (tester) async {
+  testWidgets('多种类型时按枚举顺序显示筛选，恢复并保存选择', (tester) async {
     final app = await _open(
       tester,
-      _build(categoryFailures: 1, listFailures: 1),
+      saved: ExplorePreferences(type: MediaType.novel),
     );
-    expect(find.text('服务器返回错误（HTTP 502）'), findsOneWidget);
-    await tester.tap(find.text('重试'));
-    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .map((chip) => (chip.label as Text).data),
+      ['全部', '漫画', '小说'],
+    );
+    expect(_chip(tester, '小说').selected, isTrue);
+    expect(_row(_comic), findsNothing);
+    expect(_row(_novel), findsOneWidget);
 
-    // 第一页 E_CHALLENGE：打开验证页，完成后自动重试。
-    expect(find.text('需要验证'), findsOneWidget);
-    await tester.tap(find.text('打开验证页'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '漫画'));
     await tester.pumpAndSettle();
-    expect(app.verification.calls, ['com.example.a']);
-    expect(find.text('星之栖处'), findsOneWidget);
-    final a = _created(app, 'com.example.a');
-    expect(a.explores, 2);
-    expect(a.exploreLists, [('latest', 1), ('latest', 1)]);
+    expect(_chip(tester, '漫画').selected, isTrue);
+    expect(_row(_comic), findsOneWidget);
+    expect(_row(_novel), findsNothing);
+    expect(app.explorePreferences.value.type, MediaType.comic);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.pumpAndSettle();
+    expect(_chip(tester, '全部').selected, isTrue);
+    expect(_row(_comic), findsOneWidget);
+    expect(_row(_novel), findsOneWidget);
+    expect(app.explorePreferences.value.type, isNull);
     await app.dispose(tester);
   });
 
-  testWidgets('翻页失败保留已加载的条目，可重试', (tester) async {
-    final app = await _open(tester, _build(failSecondPage: true));
-    await tester.tap(find.text('加载更多'));
+  testWidgets('保存的类型没有匹配源时显示全部并保留偏好', (tester) async {
+    final app = await _open(
+      tester,
+      saved: ExplorePreferences(type: MediaType.music),
+    );
+    expect(_chip(tester, '全部').selected, isTrue);
+    expect(_row(_comic), findsOneWidget);
+    expect(_row(_novel), findsOneWidget);
+    expect(app.explorePreferences.value.type, MediaType.music);
+    await app.dispose(tester);
+  });
+
+  testWidgets('禁用和删除的源从列表消失，只剩一种类型时隐藏筛选', (tester) async {
+    final app = await _open(
+      tester,
+      saved: ExplorePreferences(type: MediaType.novel)
+          .opened(_comic, 50)
+          .opened(_novel, 100),
+    );
+    await tester.runAsync(() => app.registry.setEnabled(_novel, false));
     await tester.pumpAndSettle();
-    expect(find.text('星之栖处'), findsOneWidget);
-    expect(find.text('网络错误或超时'), findsOneWidget);
-    expect(find.text('重试'), findsOneWidget);
-    await tester.tap(find.text('重试'));
+    expect(_row(_comic), findsOneWidget);
+    expect(_row(_novel), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(app.explorePreferences.value.type, MediaType.novel);
+
+    await tester.runAsync(() => app.registry.remove(_comic));
     await tester.pumpAndSettle();
-    expect(_created(app, 'com.example.a').exploreLists, [
-      ('latest', 1),
-      ('latest', 2),
-      ('latest', 2),
+    expect(_row(_comic), findsNothing);
+    expect(find.text(_empty), findsOneWidget);
+    expect(app.explorePreferences.value.recent.map((entry) => entry.sourceId), [
+      _novel,
+      _comic,
     ]);
     await app.dispose(tester);
   });
 
-  testWidgets('当前源升级后按新规则重新加载', (tester) async {
-    final app = await _open(tester, _build());
-    await tester.tap(find.text('排行'));
-    await tester.pumpAndSettle();
-    expect(find.text('新分类'), findsNothing);
-
-    await app.install(tester, [
-      fakeManifestJson(
-        'com.example.a',
-        name: '源甲',
-        version: '2.0.0',
-        explore: true,
-      ),
-    ]);
-    await tester.pumpAndSettle();
-    expect(find.text('新分类'), findsOneWidget);
-    final instances = app.factory.created
-        .where((s) => s.manifest.id == 'com.example.a')
-        .toList();
-    expect(instances, hasLength(2));
-    // 新实例沿用当前分类。
-    expect(instances.last.exploreLists, [('rank', 1)]);
-    await app.dispose(tester);
-  });
-
-  testWidgets('没有提供发现页的源时提示导入', (tester) async {
-    final app = AppHarness(FakeFactory(_build()));
-    await app.install(tester, [fakeManifestJson('com.example.plain')]);
-    await app.pump(tester);
-    app.router.go('/explore');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('没有提供发现页的已启用源'), findsOneWidget);
+  testWidgets('没有提供分类的源时提示导入', (tester) async {
+    final app = await _open(tester, comics: false, novels: false);
+    expect(find.text(_empty), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(_row(_plain), findsNothing);
     await app.dispose(tester);
   });
 }
