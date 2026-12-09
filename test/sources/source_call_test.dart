@@ -167,8 +167,8 @@ void main() {
     await pumpEventQueue();
     expect(source.seenTicket, same(ticket));
     ticket.cancel();
-    await expectLater(result, throwsA(isA<SourceCallCancelledException>()));
     source.gate.completeError(const SourceCallCancelledException());
+    await expectLater(result, throwsA(isA<SourceCallCancelledException>()));
   });
 
   test(

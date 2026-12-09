@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
+import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
@@ -104,6 +107,7 @@ Future<AppHarness> _open(
   bool settle = true,
   bool search = true,
   String? location,
+  List<Override> overrides = const [],
 }) async {
   final app = AppHarness(
     FakeFactory(
@@ -114,6 +118,7 @@ Future<AppHarness> _open(
             onDetail: (id) async => Detail(id: id, title: '详情$id'),
           ),
     ),
+    overrides: overrides,
   );
   await app.install(tester, [_manifest(structure, search: search)]);
   await app.pump(tester);
@@ -298,6 +303,113 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('忽略取消的源：被取消的调用结束前仍占名额，同时最多 2 个', (tester) async {
+    final pending = <Completer<AppDataResult>>[];
+    var active = 0;
+    var maxActive = 0;
+    final filters = <String?>[];
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('switch', extra: _switch),
+          _section('other'),
+        ]),
+      }),
+      settle: false,
+      onData: (request) async {
+        filters.add(request.filters['period']);
+        maxActive = max(maxActive, ++active);
+        final done = Completer<AppDataResult>();
+        pending.add(done);
+        // 不读取票据：如声明式源进行中的 HTTP 请求。
+        try {
+          return await done.future;
+        } finally {
+          active--;
+        }
+      },
+    );
+    expect(pending, hasLength(2));
+    for (final label in ['周榜', '日榜', '周榜']) {
+      await tester.tap(find.text(label));
+      await _frames(tester);
+    }
+    expect(pending, hasLength(2));
+    expect(maxActive, 2);
+
+    pending.first.complete(_items('旧'));
+    await _frames(tester);
+    expect(pending, hasLength(3));
+    expect(filters.last, 'week');
+    expect(maxActive, 2);
+    for (final done in pending.skip(1)) {
+      done.complete(_items('完成'));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('旧0'), findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('分区调用超时后显示错误，重试可恢复', (tester) async {
+    var attempts = 0;
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([_section('slow')]),
+      }),
+      settle: false,
+      overrides: [
+        exploreTimeoutProvider.overrideWithValue(const Duration(seconds: 1)),
+      ],
+      onData: (request) async {
+        if (attempts++ > 0) return _items('恢复');
+        final done = Completer<AppDataResult>();
+        SourceCallTicket.current!.onCancel(
+          () => done.completeError(const SourceCallCancelledException()),
+        );
+        return done.future;
+      },
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await _frames(tester);
+    expect(find.byType(SourceErrorView), findsOneWidget);
+    await _tap(tester, '重试');
+    expect(find.text('恢复0'), findsOneWidget);
+    expect(attempts, 2);
+    await app.dispose(tester);
+  });
+
+  testWidgets('手工构造的子页路由：参数超长时整个跳转无效，页面不带参数打开', (tester) async {
+    final params = <Map<String, String>>[];
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([_section('home')]),
+        'author': _sections(
+          [_section('works')],
+          {
+            'title': '作者{{param.title}}',
+            'params': ['id', 'title'],
+          },
+        ),
+      }),
+      location: SourceHomeRoutes.page(
+        _id,
+        'author',
+        params: {'id': 'x' * 1025, 'title': '甲', 'other': 'y'},
+      ),
+      onData: (request) async {
+        params.add(request.params);
+        return _items(_ruleName(request));
+      },
+    );
+    expect(find.byType(SourceAppSubpage), findsOneWidget);
+    expect(find.text('作者'), findsOneWidget);
+    expect(params.last, isEmpty);
+    await app.dispose(tester);
+  });
+
   testWidgets('子页面出栈与退出应用都会取消票据和排队', (tester) async {
     final running = <String, SourceCallTicket>{};
     final app = await _open(
@@ -314,8 +426,13 @@ void main() {
             LinkItem(title: '打开子页', link: PageLink('sub')),
           ]);
         }
-        running[name] = SourceCallTicket.current!;
-        return Completer<AppDataResult>().future;
+        // 与脚本源一样响应取消。
+        final ticket = running[name] = SourceCallTicket.current!;
+        final done = Completer<AppDataResult>();
+        ticket.onCancel(
+          () => done.completeError(const SourceCallCancelledException()),
+        );
+        return done.future;
       },
     );
     await tester.tap(find.text('打开子页'));
