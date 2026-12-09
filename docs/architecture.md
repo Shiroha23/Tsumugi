@@ -101,6 +101,7 @@ lib/
     downloads/            # 下载对话框、书架「下载」标签与条目的章节状态页（§4.5）
     explore/              # 发现页：选源 → 分类 → 可翻页列表（§5.1）
     source_home/          # 源主页：单个源的分类、源内搜索与源菜单（§5.1.1，设计中）
+    source_app/           # 源应用：按源声明的应用结构（标签、分区、筛选、跳转）渲染（§5.1.2，设计中）
 test/
   fixtures/               # mock 页面与示例源（仅虚构站点）
   core/  sources/  shared/
@@ -554,6 +555,76 @@ UI(explore) → exploreSources（已启用、清单可用、提供发现页）�
 
 测试：widget 测试用假源（`test/fixtures/` 的虚构站点）覆盖分类切换、网格自动翻页与翻页失败重试、源内搜索与退出后恢复、出错与重试、
 无发现页的源、源被禁用 / 删除 / 升级、宽窄屏两种分类布局、两个入口；发现页原有测试保持通过。验收时在 Windows 上生成桌面与手机尺寸的截图查看（不提交）。
+
+#### 5.1.2 源应用（2026-12，设计）
+
+> 状态：设计草案（2026-12-09），待用户确认，尚未实现。源规范见 source-spec §9。
+
+用户试用源主页后的方向（2026-12-09）：每个源是那个网站的一个**原生 App**——有首页、分类、排行、更新等标签页，有横幅、封面行、榜单、
+多级菜单与组合筛选，页面之间能跳转（作者页、专题页）。这正是最初“插件”需求的本意。源主页（§5.1.1）只有“分类 + 网格”，
+不够表达；源自定义布局当时被列为“须先改 source-spec”，现在按 source-spec §9 做。
+
+**取舍**
+
+| 方案 | 结论 |
+|---|---|
+| A. 源声明结构，客户端用**固定的原生组件**渲染（source-spec §9） | **采用**。组件、跳转、筛选都由客户端实现，源只填数据；不渲染源的界面代码，安全边界不变 |
+| B. 源提供 HTML / CSS，客户端在 WebView 中显示 | 不采用：等于运行站点自己的前端，白名单、Cookie 隔离、人机验证与“不执行源界面代码”的原则都难以保证，外观也与应用不一致 |
+| C. 源脚本返回任意组件树（类似服务端驱动 UI） | 不采用：表达力更强，但组件嵌套与布局参数会变成一门界面语言，校验与限额难做；A 的固定组件已覆盖用户列出的场景，以后需要时可在 `app.version` 2 增加组件 |
+| D. 第一版就支持站点账号写操作（收藏同步、评论、点赞） | 不做：需要“修改站点状态”的新能力与确认流程，单独评估（source-spec §8） |
+
+**客户端结构**（`features/source_app/`，依赖 `features/common/` 的卡片、网格与 `PagedFeed`）
+
+- 路由：`/source/:sourceId` 不变。源声明了可用的 `app` 时显示**源应用**，否则显示现在的源主页。
+  子页面 `/source/:sourceId/page/:pageId?<参数>`（参数作为查询串，值经 URL 编码）；跳到标签页时只切换标签、带上参数，不压栈。
+- 外壳：顶栏（源名称、「在此源中搜索」、源菜单——与源主页共用 `SourceActions`）+ 正文 + 底部标签栏（窄屏 `NavigationBar`，
+  宽屏 `NavigationRail`，只有 1 个标签时不显示）。标签页各自保留状态（`IndexedStack`），切换不重新请求。
+- 页面：`sections` 页是一个 `CustomScrollView`，每个分区一个 sliver；`feed` 页是筛选栏 + `SearchItemGrid`（或列表）。
+  - 筛选栏：每组一行横向可滚动的 `ChoiceChip`；有子选项时下一级在下面一行出现（最多 3 级）；窄屏筛选组超过 3 组时，第 4 组起收进「更多筛选」底部面板。
+- 组件：`banner`（`PageView` + 指示点，5 s 自动轮播，用户拖动后暂停到下次空闲）、`row`（横向 `ListView` + `SearchItemCard`）、
+  `grid`（`SearchItemCard` 固定数量的网格）、`list`（`SearchItemTile`）、`ranking`（名次 + `SearchItemTile`，前三名用主题色强调）、
+  `links`（`Wrap` + `ActionChip`）。分区标题行右侧「更多 ›」。全部用应用主题色，不接受源的颜色、字体或尺寸。
+- 状态：`SourceAppController`（按 sourceId，autoDispose）持有已解析的结构与各页面的状态；每个分区的状态为
+  `AsyncValue`（取一次）或 `PagedFeed`（`feed` 页），代号与取消用 `PagedFeedCalls`。分区请求队列：每页最多 2 个并发，按可见顺序。
+- 跳转：`Link` 由一个函数统一处理——`item` → `openSearchItem`，`page` → 标签切换或子页面路由，`search` → 源应用的搜索；
+  没有任何分支会打开外部地址。
+
+**引擎侧**（`sources/`、`core/engine/`）
+
+- 模型：`SourceManifest.app`（freezed，`AppStructure` / `AppPage` / `AppSection` / `AppFilter` / `Link` 等），解析与 §9.7 的校验放在
+  `sources/model/app_structure.dart`，由 `SourceManifest.validate()` 调用；`Detail.links`。
+- `Source` 接口新增 `appData(AppDataRequest request)`（请求含规则引用、`params`、`filters`、`page`），返回 `AppDataResult`
+  （`items` / `hasMore` 或 `FilterOption[]`）。声明式源按规则执行（复用 `search` / `explore` 的请求与列表求值，新增 `link` 对象字段的求值）；
+  脚本源调用 `appData(key, ctx)`，走现有入口调用路径（串行、限时、请求计数、取消）。没有 `app` 的源调用时报 `E_UNSUPPORTED`。
+- 模板变量 `{{param.*}}` / `{{filter.*}}` 在 `core/engine/declarative` 的模板代入中实现：`url` / `body` 中 URL 编码；`url` 整个模板只有一个 `{{param.k}}` 时
+  原样代入（与 `{{id}}` 同一条路径：基于 `baseUrl` 解析、只允许 http(s)、白名单检查）；`headers` 中按未定义处理。
+
+**安全评估**（CLAUDE.md：新增模板变量须先改规范并做安全评估）
+
+- 宿主 API 不变：脚本只是多了一个入口函数 `appData`，与 `search` 等同等受限（§4.4），不增加任何能力。
+- 新模板变量的值来源：`filter.*` 来自清单中的选项或 `optionsFrom` 取到的站点内容，`param.*` 来自清单中的静态跳转或站点内容中的链接。
+  都可能是站点可控的字符串，因此：URL 编码后代入（不能改变路径 / 查询结构）；唯一的原样代入是“整个 url 就是一个参数”，
+  它与已有的 `{{id}}` 风险相同，且照常经白名单（含每一跳重定向）检查，不能连到新主机；禁止进入请求头（避免头注入与令牌外带——
+  `{{login.*}}` 只能在请求头中使用，两者不会出现在同一位置）。
+- 界面：只有固定组件，所有字符串按纯文本显示；图片只接受 http(s) 且经白名单内的图片加载；跳转只能到本源内部，不能打开外部链接或客户端其他路由，
+  所以源无法借界面伪装成客户端的其他页面（如设置、登录）去诱导用户。
+- 资源：分区数、选项数、参数数与长度、每分区条目数都有上限（source-spec §9.1、§9.2）；分区懒加载、每页 2 个并发、`rateLimit` 与脚本串行照常生效，
+  分区多的源不会一次发出大量请求；结果只在内存，离开即释放。
+- 人机验证：仍只能由用户在 WebView 中手动完成，完成后重试出错的分区，不自动绕过。
+- 实现完成后，凡涉及模板代入、清单校验与 `appData` 的 PR 按安全相关改动处理（开 PR 前做只读审查）。
+
+**兼容**
+
+- `app` 是可选字段、不提升 `apiVersion`：旧客户端忽略它，源照常可用（搜索、`explore`）。建议源作者同时保留 `explore`，作为旧客户端与回退时的分类。
+- `app.version` 高于客户端支持的版本时回退为源主页，不报错。
+- 发现页（§5.1）列出“提供分类或声明了 `app`”的源；源应用的“上次打开的标签”同样记在 `explore.json` 该源的记录里（`categoryId` 之外新增 `tab`）。
+
+**实现拆分**（每步一个 PR；Codex 实现、Claude 验收，含 Windows 截图）
+
+1. 模型与校验：`app` 结构、`Link`、`Detail.links` 的解析与 §9.7 校验；`test/fixtures/` 中新增虚构站点的示例源（声明式、脚本各一）。
+2. 引擎：声明式数据规则（含 `link` 字段、`{{param.*}}` / `{{filter.*}}` 模板代入）与脚本 `appData`；`tool/mock_server/` 增加对应页面。安全相关，开 PR 前只读审查。
+3. 源应用外壳：路由、底部标签、`sections` 页与 6 个组件、懒加载与并发、跳转、错误与验证页；没有 `app` 时回退源主页。
+4. `feed` 页与筛选：静态 / 动态选项、多级、组合、从跳转带入初始值；详情页显示 `Detail.links`；发现页纳入声明了 `app` 的源。
 
 漫画详情路由 `/comic/:sourceId/:itemId`，阅读器 `/comic/:sourceId/:itemId/read/:unitId`；`itemId` / `unitId`
 通常本身是路径，作为单个路径段时经 `Uri.encodeComponent`（`ComicRoutes`）。`Detail` 没有 `coverHeaders`：
@@ -1840,6 +1911,7 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 | M6 第二期 | 视频下载与后台下载（Android 前台服务 / iOS 宽限时间），见 §4.5.1 |
 | 视频后台播放 | 后台继续播放、锁屏 / 通知栏 / 耳机控制（Android / iOS），见 §6.4.8（设计中） |
 | 源主页 | 每个源一个独立页面：分类封面网格、源内搜索、源菜单，见 §5.1.1（设计中） |
+| 源应用 | 源声明应用结构（标签页、横幅 / 封面行 / 榜单等分区、多级筛选、页面跳转），客户端用固定原生组件渲染，见 §5.1.2、source-spec §9（设计中） |
 
 ## 8. 安全原则
 

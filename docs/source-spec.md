@@ -44,7 +44,8 @@
 
   "engine": "declarative",        // declarative | script
   "rules": { /* engine=declarative 时，见 §3 */ },
-  "script": null                  // engine=script 时，JS 源码字符串或相对路径，见 §4
+  "script": null,                 // engine=script 时，JS 源码字符串或相对路径，见 §4
+  "app": null                     // 可选：应用结构（标签页、分区、筛选、跳转），见 §9
 }
 ```
 
@@ -133,6 +134,7 @@ interface Detail {
   units: Unit[];         // 章节 / 剧集 / 曲目
   // video 可有多个线路：
   groups?: { name: string; units: Unit[] }[];
+  links?: LinkItem[];    // 可选：作者页、专题页等跳转，见 §9.5
 }
 
 interface Unit {         // 章节 / 剧集 / 曲目的统一抽象
@@ -353,6 +355,7 @@ interface MusicContent {
 | `{{baseUrl}}` | 全部 | 清单中的 baseUrl |
 | `{{setting.<key>}}` | 全部 | 用户设置值（§1.1；布尔值为 `true` / `false`） |
 | `{{login.<key>}}` | 仅请求 `headers` 的值 | 登录时保存的网页存储值（§5.1）；`key` 必须在 `loginStorageKeys` 中声明，原样代入 |
+| `{{param.<k>}}` / `{{filter.<k>}}` | 应用结构的数据规则 | 页面参数与筛选值，见 §9.8 |
 
 相对 URL 一律基于 `baseUrl` 解析：请求地址，以及结果中的 `cover` / 图片 / 流地址都会解析为绝对 URL；
 `id`、unit `id`、`nextPageId` 保持原样，在下一次请求时再解析。
@@ -427,6 +430,7 @@ export async function explore() { /* → [{ name, id }]，可选 */ }
 export async function exploreList(categoryId, page) { /* → PageResult<SearchItem> */ }
 export async function detail(id) { /* → Detail */ }
 export async function content(unitId) { /* → ComicContent | NovelContent | VideoContent | MusicContent */ }
+export async function appData(key, ctx) { /* 应用结构的数据，可选，见 §9.4 */ }
 ```
 
 **返回值规范化**（客户端在解析为 §2 模型之前进行）：
@@ -827,5 +831,260 @@ export async function search(keyword, page) {
   社区源作者多为匿名、更替频繁，签名体系难以建立，可选签名也只证明“与上次是同一把钥匙”，不证明源无害。
   防线是：沙箱与主机白名单（源能做什么）、索引中的 sha256 与仅限 HTTPS（取到的就是仓库发布的那份）、
   安装 / 更新前展示访问主机且新增主机单独确认（用户知道源会连到哪里）、只提示不自动更新（[#33](https://github.com/Shiroha23/Tsumugi/issues/33)）。
+- [ ] **站点账号的写操作**（同步收藏、评论、点赞、签到等）是否支持？——应用结构（§9）第一版只读，不做。
+  写操作会修改用户在站点上的状态，需要单独的能力声明、每次操作的确认与失败回滚设计，届时另行评估。
 - [ ] 是否兼容导入 Legado 书源格式（作为转换器，而非原生支持）？——**推迟到 M3 之后**，作为独立功能评估：
   依赖小说功能成熟，且转换覆盖率有限（[#34](https://github.com/Shiroha23/Tsumugi/issues/34)）。
+
+---
+
+## 9. 应用结构（`app`，可选）
+
+> 状态：草案（2026-12-09），尚未实现。客户端实现见 architecture §5.1.2。
+
+源可以在清单中声明自己的**应用结构**：几个底部标签页，每页由若干分区组成，分区之间、页面之间可以跳转，
+让一个源在客户端里像那个站点的原生 App。客户端只提供一套**固定的原生组件**，源只能选组件、填数据：
+
+- 不渲染源提供的 HTML、CSS 或任何界面代码；所有文字按纯文本显示，图片经统一图片加载器（受主机白名单约束）。
+- 数据仍由声明式规则（§3）或脚本（§4）获取，沙箱、§4.2 宿主 API、§4.4 限制、§5 网络行为**全部不变**。
+- 跳转只能去本源的条目详情、本源声明的页面或本源搜索，不能打开外部链接、其他源或客户端的其他页面。
+- 第一版只读：不做站点账号的写操作（同步收藏、评论、点赞、签到等），见 §8。
+
+没有 `app` 的源、或 `app.version` 高于客户端支持版本的源，客户端回退为普通源主页（分类 + 网格，architecture §5.1.1）。
+`app` 是清单的可选字段，不提升 `apiVersion`：不认识它的旧客户端按 §1「未知字段忽略」处理，照常使用 `search` / `explore` 等。
+
+### 9.1 结构
+
+```jsonc
+"app": {
+  "version": 1,                       // 应用结构的版本；客户端只接受自己支持的版本，否则回退
+  "tabs": [                           // 1–5 个；只有 1 个时不显示底部标签栏
+    { "title": "首页", "icon": "home",     "page": "home" },
+    { "title": "分类", "icon": "category", "page": "browse" },
+    { "title": "排行", "icon": "ranking",  "page": "rank" },
+    { "title": "更新", "icon": "update",   "page": "updates" }
+  ],
+  "pages": {                          // 页面 id → 页面；id 为 [a-z0-9_-]{1,32}
+    "home": {
+      "sections": [
+        { "type": "banner", "data": { /* 数据规则，见 §9.4 */ } },
+        { "type": "links",  "title": "题材", "data": { } },
+        { "type": "row",    "title": "热门连载", "data": { },
+          "more": { "page": "browse", "params": { "sort": "hot" } } },
+        { "type": "grid",   "title": "最新上架", "limit": 9, "data": { },
+          "more": { "page": "browse", "params": { "sort": "new" } } }
+      ]
+    },
+    "browse": {
+      "type": "feed",                 // 筛选 + 可翻页列表，见 §9.3
+      "filters": [ /* 见 §9.3 */ ],
+      "data": { }
+    },
+    "rank": {
+      "sections": [
+        { "type": "ranking", "title": "人气榜",
+          "switch": { "key": "period", "options": [
+            { "name": "日榜", "value": "day" }, { "name": "周榜", "value": "week" }, { "name": "月榜", "value": "month" } ] },
+          "data": { } }
+      ]
+    },
+    "updates": { "type": "feed", "layout": "list", "data": { } },
+    "author": {                       // 只能经跳转进入的页面（不在 tabs 中）
+      "title": "{{param.title}}",
+      "params": ["id", "title"],      // 本页接受的参数；其他参数丢弃
+      "type": "feed", "data": { }
+    }
+  }
+}
+```
+
+**页面**有两种：
+
+| `type` | 内容 | 说明 |
+|---|---|---|
+| `sections`（缺省） | `sections`：分区数组，自上而下排列 | 首页、排行等由多个分区组成的页面 |
+| `feed` | `filters`（可选）+ `data` | 一个可无限翻页的列表，顶部是筛选；`layout` 为 `grid`（缺省，封面网格）或 `list`（列表行） |
+
+页面可选字段：`title`（顶栏标题，可含 `{{param.<k>}}`；标签页缺省用标签的 `title`）、`params`（接受的参数名，最多 8 个）。
+
+**限制**（超出时清单校验失败，见 §9.7）：标签 1–5 个；页面最多 50 个；每页分区最多 20 个；每个页面的参数最多 8 个、
+参数值最长 1024 个字符；每个 `feed` 页筛选最多 8 组、每组选项（含各级子选项）合计最多 300 个、最多 3 级。
+
+### 9.2 组件（分区类型）
+
+客户端固定的组件集合。每个分区的公共字段：`type`、`title`（可选，分区标题）、`more`（可选，标题行右侧「更多 ›」的跳转，§9.5）、
+`data`（必需，§9.4）、`switch`（可选，分区内的单选切换，见下）。
+
+| `type` | 外观 | 数据（§9.4 产出的结构） | 显示上限 |
+|---|---|---|---|
+| `banner` | 横幅轮播，宽高比 `aspectRatio`（缺省 16:9），自动轮播，可左右滑动 | `BannerItem[]` | 10 个 |
+| `row` | 横向滚动的封面行 | `SearchItem[]` | 30 个 |
+| `grid` | 封面网格（与源主页相同的卡片） | `SearchItem[]` | `limit`（1–30，缺省 12） |
+| `list` | 列表行（封面 + 标题 + 副标题 + 标签，与搜索结果相同） | `SearchItem[]` | `limit`（1–30，缺省 10） |
+| `ranking` | 排行列表：名次序号（前三名强调）+ 列表行 | `SearchItem[]`，按数组顺序即名次 | `limit`（1–100，缺省 10） |
+| `links` | 文字链接组（标签样式，自动换行） | `LinkItem[]` | 50 个 |
+
+```ts
+interface BannerItem {
+  image: string;            // 必需，相对地址基于 baseUrl 解析，只接受 http(s)
+  imageHeaders?: Headers;   // 同 SearchItem.coverHeaders；清单 headers 照常合并
+  title?: string;
+  subtitle?: string;
+  link?: Link;              // 点击跳转；缺省不可点
+}
+
+interface LinkItem {
+  title: string;            // 必需，最长 40 个字符（超出截断）
+  link: Link;               // 必需
+}
+```
+
+`SearchItem`（§2.1）在分区里点击时打开本源该条目的详情；`SearchItem` 另可带 `link`（§9.5）改为跳到页面。
+
+**分区切换 `switch`**：分区标题下方的一组单选标签（如 日榜 / 周榜 / 月榜），`{ "key": "<名称>", "options": [{ "name", "value" }], "default"?: "<value>" }`，
+选项 2–8 个，缺省选第一个。所选值在数据规则中以 `{{filter.<key>}}` 代入；切换时重新取该分区。任何类型的分区都可以有 `switch`。
+
+**空与出错**：分区数据为空时整个分区隐藏（有 `switch` 的分区保留标题与切换，显示“暂无内容”）。出错见 §9.6。
+
+### 9.3 `feed` 页与筛选（多级菜单 / 组合筛选）
+
+`feed` 页是“筛选条件 + 可翻页列表”，用来表达分类页、作者作品页、更新页等。`filters` 是若干**组**，各组之间是“与”的组合
+（如 题材 × 地区 × 状态 × 排序）；每组单选。
+
+```jsonc
+"filters": [
+  { "key": "genre", "name": "题材", "options": [
+      { "name": "全部", "value": "" },
+      { "name": "少年", "value": "shonen", "children": [          // 多级：选中“少年”后出现下一级
+          { "name": "全部少年", "value": "shonen" },
+          { "name": "热血", "value": "shonen-action" },
+          { "name": "冒险", "value": "shonen-adventure" } ] },
+      { "name": "少女", "value": "shoujo" } ] },
+  { "key": "region", "name": "地区", "options": [ { "name": "全部", "value": "" }, { "name": "日本", "value": "jp" } ] },
+  { "key": "status", "name": "状态", "options": [ { "name": "全部", "value": "" }, { "name": "连载中", "value": "ongoing" } ] },
+  { "key": "sort", "name": "排序", "default": "hot", "options": [ { "name": "最热", "value": "hot" }, { "name": "最新", "value": "new" } ] },
+  { "key": "tag", "name": "标签", "optionsFrom": { /* 数据规则，产出 FilterOption[]，见下 */ } }
+]
+```
+
+```ts
+interface FilterOption {
+  name: string;               // 显示文字
+  value: string;              // 代入 {{filter.<key>}} 的值，最长 256 个字符
+  children?: FilterOption[];  // 下一级（最多 3 级）
+}
+```
+
+- 每组的选中值是所选**最深一级**选项的 `value`。选中有 `children` 的选项时，下一级在下面一行出现，缺省选中其第一个子选项。
+- `default` 为初始选中的 `value`（可以是任意一级的选项）；缺省为第一组第一个选项。跳转带来的同名参数（§9.5）优先于 `default`。
+- `optionsFrom`：选项由数据规则动态取得（产出 `FilterOption[]`），每次打开页面取一次；取失败时该组只显示「重试」，
+  其值为空字符串，列表照常加载。静态 `options` 与 `optionsFrom` 二选一。
+- 筛选值变化时列表从第 1 页重新加载（进行中的调用取消，过时结果丢弃）。
+- 页面的数据规则中，`{{filter.<key>}}` 为当前选中值，`{{page}}` 为页码（从 1 开始），`{{param.<k>}}` 为页面参数。
+
+### 9.4 数据规则
+
+每个分区的 `data`、`feed` 页的 `data` 与 `optionsFrom` 都是一条**数据规则**，按引擎有两种写法；一个源只用自己 `engine` 对应的写法。
+
+**声明式**（`engine = "declarative"`）：与 §3.1 的 `search` / `explore` 规则相同的 `request` + `list` + `fields`（+ `hasMore`），
+一条规则只发一次请求。`fields` 按产出结构取键：
+
+| 产出 | `fields` 的键 |
+|---|---|
+| `SearchItem[]` | `id`、`title`（必需）、`cover`、`subtitle`、`tags`，以及可选的 `link`（见下） |
+| `BannerItem[]` | `image`（必需）、`title`、`subtitle`、`link` |
+| `LinkItem[]` | `title`（必需）、`link`（必需） |
+| `FilterOption[]` | `name`、`value`（必需）；声明式不支持 `children`（需要多级动态选项时用脚本） |
+
+`link` 不是表达式，而是一个对象（§9.5 的 `Link`），其中的**值**可以是表达式：
+
+```jsonc
+"fields": {
+  "title": "css:a@text",
+  "link": { "page": "author", "params": { "id": "css:a@href", "title": "css:a@text" } }
+}
+// 或打开条目详情：  "link": { "item": "css:a@href" }
+// 或本源搜索：      "link": { "search": "css:a@text" }
+```
+
+`page` 必须是常量（本源声明的页面 id），`item` / `search` / `params` 的值为表达式。
+
+**脚本**（`engine = "script"`）：脚本导出一个入口函数，客户端用规则中声明的 `key` 调用它：
+
+```jsonc
+"data": { "key": "home.banner" }      // key：[A-Za-z0-9._-]{1,64}，由源自己约定
+```
+
+```js
+// ctx: { params: Record<string,string>, filters: Record<string,string>, page: number }
+export async function appData(key, ctx) {
+  switch (key) {
+    case "home.banner": return { items: [ { image: "/img/1.jpg", title: "专题", link: { page: "topic", params: { id: "42" } } } ] };
+    case "browse":      return { items: [ /* SearchItem */ ], hasMore: true };
+    case "browse.tags": return [ { name: "热血", value: "action" } ];          // FilterOption[]
+  }
+  throw { code: "E_UNSUPPORTED" };
+}
+```
+
+- 返回值：`SearchItem[]` / `BannerItem[]` / `LinkItem[]` 的分区返回 `{ items, hasMore? }`（`hasMore` 只对 `feed` 页有意义），`optionsFrom` 返回 `FilterOption[]`。
+  §4.1 的返回值规范化（相对地址解析、清单 headers 合并、字符串简写）同样适用于 `cover`、`image`。
+- `appData` 与 `search` 等入口函数完全相同：受 §4.4 全部限制（每次调用 30 s、50 个请求……），与本源的其他调用串行，宿主 API 不变。
+- 没有导出 `appData` 时，所有数据规则报 `E_UNSUPPORTED`。
+
+**两种写法共同的规则**
+
+- 结构不符（缺必需字段、类型不对）的条目丢弃并记调试日志；整个结果不是预期结构 → `E_PARSE`。
+- 超出 §9.2 显示上限的条目丢弃；`FilterOption` 超过 300 个或 3 级的部分丢弃。
+- 文字字段去首尾空白；`title` 为空的条目丢弃。
+
+### 9.5 跳转（`Link`）
+
+```ts
+type Link =
+  | { item: string }                                          // 打开本源条目详情（等同 SearchItem.id）
+  | { page: string; params?: Record<string, string>; title?: string }  // 打开本源声明的页面
+  | { search: string };                                       // 本源搜索该关键词
+```
+
+- `page` 必须是 `app.pages` 中的 id（可以是标签页，此时切换到该标签并带上参数）；不存在的 → 该条目 / 分区的跳转丢弃（调试日志）。
+- `params` 只保留目标页 `params` 中声明的名称，以及目标 `feed` 页的筛选 `key`（作为该组的初始选中值）；值转为字符串，最长 1024 个字符。
+  `title` 作为参数 `title` 传入（目标页声明了 `title` 参数时），方便页面标题显示“作者：xxx”。
+- 跳转只在客户端内部发生：没有外部链接、`javascript:`、其他源或客户端路由，源无法借跳转离开自己的范围。
+- **详情页的跳转**：`Detail`（§2.1）新增可选字段 `links?: LinkItem[]`（最多 20 个），显示在详情页简介下方（如“作者：xxx”“所属专题”）。
+  声明式写在 `detail.links`：`{ "list": "<表达式>", "fields": { "title": "…", "link": { … } } }`；脚本由 `detail()` 直接返回。
+  旧客户端忽略该字段。
+
+### 9.6 加载、并发与错误
+
+- 分区**懒加载**：进入可视区域（含下方一屏的预取）才请求；一个页面同时最多 2 个分区在请求，其余排队（脚本源本身还按 §4.4 串行）。
+- 一次分区加载、一次 `optionsFrom`、`feed` 的一页各是一次独立调用：声明式一个请求，脚本一次 `appData`。
+- 结果只缓存在内存：同一个源应用打开期间，标签页与已打开的子页面保留已加载的数据，切换标签不重新请求；离开源应用后释放。
+  下拉刷新重新取当前页的全部分区。不写磁盘缓存。
+- 出错：分区内显示简短错误与「重试」；`E_CHALLENGE` / `E_LOGIN_REQUIRED` 显示「打开验证页」，用户在 WebView 中**手动**完成后，
+  自动重试当前页**所有**出错的分区（architecture §5.3）；页面上全部分区都因同一个验证错误失败时，改为整页的错误视图。
+  `feed` 页的出错与翻页失败同源主页（保留已加载条目，末尾「重试」）。
+- 源升级或设置变化（实例重建）时，已打开的页面重新加载；新清单中不存在的页面显示“页面不存在”。
+
+### 9.7 清单校验与兼容
+
+- `app` 存在时，安装 / 导入时校验结构与 §9.1 的数量限制、页面 id 格式、`tabs[].page` 与静态 `more` / `link` 中的 `page` 都指向已声明的页面、
+  数据规则与 `engine` 一致（声明式规则格式正确；脚本规则有 `key`）、`switch` 与筛选的选项数量；不通过 → 清单校验失败（与其他字段相同，不能安装）。
+- `app.version` 高于客户端支持的版本：不视为错误，`app` 被忽略，源按普通源主页显示（调试日志），因此源作者可以先写新版本、旧客户端照常可用。
+- 声明了 `app` 的源也应尽量保留 `search`，客户端在源应用顶栏提供「在此源中搜索」（调用 `search`）；没有 `search` 的源不显示该入口。
+- `tabs[].icon` 取客户端固定的图标名：`home`、`category`、`ranking`、`update`、`star`、`list`、`search`、`tag`、`person`、`book`、`video`、`music`；
+  未知名称显示通用图标。
+
+### 9.8 模板变量（补充 §3.2）
+
+| 变量 | 可用位置 | 说明 |
+|---|---|---|
+| `{{param.<k>}}` | 本页的数据规则（`request.url`、`body`）、页面 `title` | 页面参数；缺省为空字符串 |
+| `{{filter.<k>}}` | 本页 / 本分区的数据规则（`request.url`、`body`） | 筛选组或分区 `switch` 的当前值；缺省为空字符串 |
+| `{{page}}` | `feed` 页的数据规则 | 页码，从 1 开始；分区与 `optionsFrom` 恒为 1 |
+
+- 代入 `url` 与 `body` 时**按 URL 编码**（与 `{{keyword}}` 相同），值中的 `/`、`?`、`#`、`&` 不能改变请求的路径与参数结构。
+- **例外**：`request.url` 整个模板恰好是一个 `{{param.<k>}}` 时，原样代入，用作完整地址（与 `detail` 中的 `{{id}}` 相同，用于“作者页地址就是抓到的链接”）；
+  它基于 `baseUrl` 解析，必须是 http(s)，且主机必须在白名单内（§5），否则 `E_HOST_NOT_ALLOWED`。
+- **不能用于 `headers`**（出现时按未定义处理，代入空字符串并记调试日志）：参数与筛选值可能来自站点内容，不能拼进请求头。
+- 页面 `title` 中的代入按纯文本显示。
