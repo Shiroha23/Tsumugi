@@ -1046,7 +1046,8 @@ export async function appData(key, ctx) {
   分区 / `feed` 的结果不是带 `items` 数组的对象（声明式为列表表达式求值失败），`optionsFrom` 的结果不是数组。
   这对脚本是 §4.1“不会被静默丢弃”的**例外**：应用数据常来自形态不一的站点内容，丢掉坏条目比整个分区失败更合理。
 - 超出 §9.2 显示上限的条目丢弃；`FilterOption` 超过 300 个或 3 级的部分丢弃。
-- 文字字段去首尾空白；`title` 为空的条目丢弃。
+- 文字字段去首尾空白；去空白后必需的文字为空的条目丢弃：`SearchItem` 与 `LinkItem` 看 `title`，`FilterOption` 看 `name`（`value` 可以是空字符串，表示“全部”）；
+  `BannerItem` 的 `title` 是可选的，没有标题的横幅照常保留（只要求 `image`）。
 
 ### 9.5 跳转（`Link`）
 
