@@ -246,6 +246,49 @@ void main() {
     });
   }
 
+  test('switch 选项值同样最多 256 字符', () {
+    final json = _fixture();
+    _set(json, '$selection.options.0.value', 'v' * 257);
+    _set(json, '$selection.default', 'v' * 257);
+    final result = parseAppStructure(SourceManifest.fromJson(json));
+    expect(result.structure, isNull);
+    expect(result.problems, contains(contains('value 最多 256 字符')));
+  });
+
+  test('超大数组与超长键不会放大诊断', () {
+    final longId = 'p' * 4000;
+    final cases = <void Function(Map<String, dynamic>)>[
+      // 超长页面 id 下有大量不合法的分区。
+      (json) => (json['app'] as Map)['pages'] = {
+        longId: {
+          'sections': [for (var i = 0; i < 5000; i++) {}],
+        },
+      },
+      // 大量不合法的页面。
+      (json) => (json['app'] as Map)['pages'] = {
+        for (var i = 0; i < 5000; i++) '$longId$i': {'type': 'x'},
+      },
+      // 超大的静态选项数组。
+      (json) => _set(json, '$filter.options', [
+        for (var i = 0; i < 20000; i++) {'name': 1},
+      ]),
+      // 数据规则字段中的大量超长键。
+      (json) => _set(json, '$data.fields', {
+        for (var i = 0; i < 2000; i++) '$longId$i': 1,
+      }),
+    ];
+    for (final mutate in cases) {
+      final json = _fixture();
+      mutate(json);
+      final result = parseAppStructure(SourceManifest.fromJson(json));
+      expect(result.structure, isNull);
+      expect(result.problems.length, lessThanOrEqualTo(maxAppProblems + 1));
+      expect(result.problems.last, startsWith('另有 '));
+      final total = result.problems.fold<int>(0, (n, p) => n + p.length);
+      expect(total, lessThan(10000));
+    }
+  });
+
   test('list 限额校验', () {
     final json = _fixture();
     _set(json, '$home.sections.3.type', 'list');
@@ -337,12 +380,18 @@ void main() {
       final preview = await registry.prepareImport(raw);
       expect(preview.manifest.validate(), isEmpty);
       expect(preview.parsed.unknownFields, isEmpty);
-      expect(preview.warnings, preview.parsed.appParse.problems);
-      expect(preview.warnings, isNotEmpty);
       final future = i == invalid.length - 1;
       expect(preview.parsed.appParse.versionTooHigh, future);
       if (future) {
-        expect(preview.warnings.single, contains('当前客户端仅支持'));
+        // 版本过高不是问题（§9.7）：预览不提示，诊断只留作调试信息。
+        expect(preview.warnings, isEmpty);
+        expect(
+          preview.parsed.appParse.problems.single,
+          contains('当前客户端仅支持'),
+        );
+      } else {
+        expect(preview.warnings, preview.parsed.appParse.problems);
+        expect(preview.warnings, isNotEmpty);
       }
 
       final installed = await registry.install(preview);
@@ -350,7 +399,7 @@ void main() {
       expect(installed.isUsable, isTrue);
       expect(installed.loadError, isNull);
       expect(installed.appStructure, isNull);
-      expect(installed.appParse?.problems, preview.warnings);
+      expect(installed.appParse?.problems, preview.parsed.appParse.problems);
     }
   });
 

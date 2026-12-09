@@ -54,7 +54,16 @@ Link? parseAppLink(Object? json, Map<String, AppPage> pages) {
   final params = <String, String>{};
   if (rawParams is Map<String, Object?>) {
     for (final entry in rawParams.entries) {
-      final value = entry.value.toString();
+      // 只接受标量：null、对象、数组转成的字符串（"null"、"{a: 1}"）会被代入请求地址。
+      final value = switch (entry.value) {
+        final String v => v,
+        final num v => v.toString(),
+        final bool v => v.toString(),
+        _ => null,
+      };
+      if (value == null) {
+        return null;
+      }
       if (exceedsAppTextLimit(value, 1024)) {
         return null;
       }

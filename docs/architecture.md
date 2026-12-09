@@ -610,8 +610,9 @@ UI(explore) → exploreSources（已启用、清单可用、提供分类）+ exp
 
 **引擎侧**（`sources/`、`core/engine/`）
 
-- 模型：`SourceManifest.app`（freezed，`AppStructure` / `AppPage` / `AppSection` / `AppFilter` / `Link` 等），解析与 §9.7 的校验放在
-  `sources/model/app_structure.dart`，由 `SourceManifest.validate()` 调用；`Detail.links`。
+- 模型：`SourceManifest.app` 保留原始 JSON；`sources/model/app_structure.dart` 把它解析为 `AppStructure` / `AppPage` / `AppSection` / `AppFilter` / `Link` 等
+  并做 §9.7 的校验，按清单对象缓存，由 `InstalledSource.appStructure` 与导入预览按需读取。`SourceManifest.validate()` **不**调用它：
+  `app` 不合法只忽略 `app`，不影响安装。`Detail.links` 与 `SearchItem.link` 只在有可用 `app` 时解析，不写入快照。
 - `Source` 接口新增 `appData(AppDataRequest request)`（请求含规则引用、`params`、`filters`、`page`），返回 `AppDataResult`
   （`items` / `hasMore` 或 `FilterOption[]`）。声明式源按规则执行（复用 `search` / `explore` 的请求与列表求值，新增 `link` 对象字段的求值）；
   脚本源调用 `appData(key, ctx)`，走现有入口调用路径（串行、限时、请求计数、取消）。没有 `app` 的源调用时报 `E_UNSUPPORTED`。

@@ -51,9 +51,7 @@ abstract class SearchItem with _$SearchItem {
   factory SearchItem.fromJson(Map<String, dynamic> json) =>
       _$SearchItemFromJson(json);
 
-  /// 只有源应用的条目解析需要读取跳转。无效的跳转按缺省处理。
-  static SearchItem fromAppJson(Map<String, dynamic> json, AppStructure app) =>
-      SearchItem.fromJson(json).copyWith(link: parseLink(json['link'], app));
+  // 源应用分区中的条目（含 link）统一由 normalizeSearchItems 解析：坏条目丢弃，不抛异常。
 }
 
 /// 章节 / 剧集 / 曲目的统一抽象。

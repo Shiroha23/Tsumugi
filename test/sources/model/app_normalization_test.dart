@@ -77,6 +77,30 @@ void main() {
     expect(parseLink({'item': boundary}, app), ItemLink(boundary));
   });
 
+  test('跳转参数只接受字符串、数字与布尔值，其他类型丢弃整条跳转', () {
+    final link =
+        parseLink({
+              'page': 'author',
+              'params': {'id': 42, 'title': true},
+            }, app)
+            as PageLink;
+    expect(link.params, {'id': '42', 'title': 'true'});
+    for (final value in [
+      null,
+      {'a': 1},
+      [1],
+    ]) {
+      expect(
+        parseLink({
+          'page': 'author',
+          'params': {'id': value},
+        }, app),
+        isNull,
+        reason: '$value',
+      );
+    }
+  });
+
   test('整个结果与单项错误分别处理', () {
     expect(readAppItemsResult([]), isNull);
     expect(readAppItemsResult({'items': {}}), isNull);
@@ -283,12 +307,14 @@ void main() {
     };
     final ordinary = SearchItem.fromJson(raw);
     expect(ordinary.link, isNull);
-    expect(SearchItem.fromAppJson(raw, app), ordinary);
-    expect(SearchItem.fromAppJson({...raw, 'link': 42}, app), ordinary);
-    final withLink = SearchItem.fromAppJson({
+    SearchItem appItem(Map<String, Object?> json) =>
+        normalizeSearchItems([json], app, baseUrl: baseUrl)!.single;
+    expect(appItem(raw), ordinary);
+    expect(appItem({...raw, 'link': 42}), ordinary);
+    final withLink = appItem({
       ...raw,
       'link': {'page': 'author'},
-    }, app);
+    });
     expect(withLink.link, PageLink('author'));
     expect(withLink.toJson(), ordinary.toJson());
     expect(withLink.toJson(), isNot(contains('link')));

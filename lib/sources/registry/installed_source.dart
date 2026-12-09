@@ -117,11 +117,8 @@ final class InstalledSource {
   AppStructureParse? get appParse {
     final current = manifest;
     if (current == null) return null;
-    // 解析与校验较重，界面会频繁读取：按清单对象缓存（清单不可变，升级时是新对象）。
-    return _appParseCache[current] ??= parseAppStructure(current);
+    return cachedAppStructure(current);
   }
-
-  static final _appParseCache = Expando<AppStructureParse>('appParse');
 
   AppStructure? get appStructure => appParse?.structure;
 

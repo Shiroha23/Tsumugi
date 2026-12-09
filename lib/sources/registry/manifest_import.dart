@@ -66,7 +66,7 @@ final class ParsedManifest {
   final List<String> unknownFields;
 
   /// 应用结构不可用时的诊断，不影响清单的安装。
-  AppStructureParse get appParse => parseAppStructure(manifest);
+  AppStructureParse get appParse => cachedAppStructure(manifest);
 }
 
 /// docs/source-spec.md §1 定义的顶层字段。

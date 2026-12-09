@@ -16,6 +16,17 @@ typedef AppStructureParse = ({
   bool versionTooHigh,
 });
 
+/// 诊断最多保留的条数；其余汇总为一条“另有 N 处问题”。
+///
+/// 清单来自外部，超限的数组、超长的键会让诊断成倍放大，所以条数与每条中引用的键长都有上限。
+const maxAppProblems = 20;
+
+/// 按清单对象缓存的 [parseAppStructure]（清单不可变，升级时是新对象）。界面会频繁读取。
+AppStructureParse cachedAppStructure(SourceManifest manifest) =>
+    _appParseCache[manifest] ??= parseAppStructure(manifest);
+
+final _appParseCache = Expando<AppStructureParse>('appParse');
+
 /// 应用结构的诊断独立于清单的安装校验（source-spec §9.7）。
 AppStructureParse parseAppStructure(SourceManifest manifest) {
   final raw = manifest.app;
@@ -47,10 +58,35 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
   }
   return (
     structure: parser.problems.isEmpty ? app : null,
-    problems: List.unmodifiable(parser.problems),
+    problems: parser.problems.toList(),
     versionTooHigh: false,
   );
 }
+
+/// 有上限的诊断列表，见 [maxAppProblems]。
+class _Problems {
+  final _items = <String>[];
+  var _omitted = 0;
+
+  bool get isEmpty => _items.isEmpty;
+
+  void add(String problem) {
+    if (_items.length < maxAppProblems) {
+      _items.add(problem);
+    } else {
+      _omitted++;
+    }
+  }
+
+  List<String> toList() => List.unmodifiable([
+    ..._items,
+    if (_omitted > 0) '另有 $_omitted 处问题',
+  ]);
+}
+
+/// 诊断路径中引用的、由源控制的键：超过 32 字符时截断显示。
+String _key(String key) =>
+    key.length <= 32 ? key : '${key.substring(0, 32)}…';
 
 final _pagePattern = RegExp(r'^[a-z0-9_-]{1,32}$');
 final _namePattern = RegExp(r'^[A-Za-z0-9_]{1,32}$');
@@ -62,7 +98,7 @@ class _AppParser {
   _AppParser(this.engine);
 
   final SourceEngine engine;
-  final problems = <String>[];
+  final problems = _Problems();
   Map<String, Object?> _rawPages = const {};
 
   void validateDetailLinks(Object raw) {
@@ -74,12 +110,13 @@ class _AppParser {
 
   AppStructure parse(Map<String, Object?> raw) {
     _rawPages = _object(raw['pages'], 'app.pages');
+    final pages = <String, AppPage>{};
     if (_rawPages.length > 50) {
+      // 超限时不再逐页解析：结构已不可用，只报一条。
       problems.add('app.pages 最多 50 个页面');
     }
-    final pages = <String, AppPage>{};
-    for (final entry in _rawPages.entries) {
-      final path = 'app.pages.${entry.key}';
+    for (final entry in _rawPages.entries.take(50)) {
+      final path = 'app.pages.${_key(entry.key)}';
       _checkName(entry.key, path, _pagePattern, '[a-z0-9_-]{1,32}');
       pages[entry.key] = _page(entry.key, _object(entry.value, path), path);
     }
@@ -89,7 +126,7 @@ class _AppParser {
       final rawPage = _rawPages[id];
       if (page.kind == AppPageKind.sections &&
           rawPage is Map<String, Object?>) {
-        final path = 'app.pages.$id.sections';
+        final path = 'app.pages.${_key(id)}.sections';
         final sections = _list(rawPage['sections'], path, max: 20);
         pages[id] = AppPage(
           id: id,
@@ -293,11 +330,14 @@ class _AppParser {
   }) {
     var count = 0;
     List<FilterOption> visit(List<Object?> entries, String path, int depth) {
-      count += entries.length;
       final options = <FilterOption>[];
       // 同一级 = 同一个父选项下的兄弟选项；不同父选项下可以各有一个“全部”。
       final siblingValues = <String>{};
       for (var i = 0; i < entries.length; i++) {
+        // 超过总数上限后不再遍历（只报一条），避免超大数组放大诊断与耗时。
+        if (++count > 300) {
+          return options;
+        }
         final optionPath = '$path[$i]';
         final map = _object(entries[i], optionPath);
         final name = _string(map['name'], '$optionPath.name');
@@ -307,7 +347,8 @@ class _AppParser {
           allowEmpty: true,
         );
         if (value != null) {
-          if (maxDepth > 1 && exceedsAppTextLimit(value, 256)) {
+          // switch 的值同样代入 {{filter.*}}，与筛选选项同一上限。
+          if (exceedsAppTextLimit(value, 256)) {
             problems.add('$optionPath.value 最多 256 字符');
           }
           if (!siblingValues.add(value)) {
@@ -421,7 +462,7 @@ class _AppParser {
       }
     }
     for (final entry in fields.entries) {
-      final fieldPath = '$path.${entry.key}';
+      final fieldPath = '$path.${_key(entry.key)}';
       if (entry.key == 'link') {
         _linkExpressions(entry.value, fieldPath);
       } else {
@@ -461,7 +502,7 @@ class _AppParser {
 
   void _checkPage(String id, String path) {
     if (!_rawPages.containsKey(id)) {
-      problems.add('$path 指向未声明的页面 $id');
+      problems.add('$path 指向未声明的页面 ${_key(id)}');
     }
   }
 
@@ -513,7 +554,7 @@ class _AppParser {
 
   void _stringMap(Object? value, String path) {
     for (final entry in _object(value, path).entries) {
-      _string(entry.value, '$path.${entry.key}', allowEmpty: true);
+      _string(entry.value, '$path.${_key(entry.key)}', allowEmpty: true);
     }
   }
 
@@ -529,7 +570,9 @@ class _AppParser {
         problems.add('$path 至少 $min 项');
       }
       if (max != null && value.length > max) {
+        // 只处理前 max 项：结构已不可用，其余不再逐项诊断。
         problems.add('$path 最多 $max 项');
+        return value.sublist(0, max);
       }
       return value;
     }
