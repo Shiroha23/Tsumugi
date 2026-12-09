@@ -8,6 +8,7 @@ import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_runtime.dart';
 import '../../sources/source.dart';
 import '../common/paged_feed.dart';
+import '../common/source_session.dart';
 import '../explore/explore_controller.dart';
 import '../explore/explore_preferences.dart';
 import '../search/search_controller.dart';
@@ -65,67 +66,25 @@ final class SourceHomeState {
 class SourceHomeController extends _$SourceHomeController {
   final _categoryCalls = PagedFeedCalls();
   final _searchCalls = PagedFeedCalls();
-  AsyncValue<InstalledSource?> _installed = const AsyncLoading();
-  Timer? _syncTimer;
-  bool _evicted = false;
-  bool _recordedOpen = false;
 
   @override
   SourceHomeState build(String sourceId) {
-    ref.listen(installedSourcesProvider(), (_, next) {
-      _installed = next.whenData(
-        (list) => list.where((source) => source.id == sourceId).firstOrNull,
-      );
-      _scheduleSync();
-    }, fireImmediately: true);
-    final evictions = ref.read(sourceRuntimeProvider).evictions.listen((id) {
-      if (id != sourceId) return;
-      _evicted = true;
-      _scheduleSync();
-    });
-    ref.onDispose(evictions.cancel);
-    ref.onDispose(() {
-      _syncTimer?.cancel();
-      _syncTimer = null;
-      _evicted = false;
-      _recordedOpen = false;
-    });
+    watchSourceChanges(ref, sourceId, _syncSource);
     ref.onDispose(_categoryCalls.nextGeneration);
     ref.onDispose(_searchCalls.nextGeneration);
     return const SourceHomeState();
   }
 
-  // 先等注册表推送这一轮的清单和启用状态，再处理运行时的驱逐通知。
-  void _scheduleSync() => _syncTimer ??= Timer(Duration.zero, _syncSource);
-
-  void _syncSource() {
-    _syncTimer = null;
-    if (!ref.mounted) return;
-    final evicted = _evicted;
-    _evicted = false;
+  void _syncSource(AsyncValue<InstalledSource?> installed, bool changed) {
     final previous = state;
-    final source = _installed.value;
+    final source = installed.value;
     if (source == null || !source.isUsable) {
       _categoryCalls.nextGeneration();
       _searchCalls.nextGeneration();
-      state = SourceHomeState(installed: _installed);
+      state = SourceHomeState(installed: installed);
       return;
     }
-    if (!_recordedOpen) {
-      _recordedOpen = true;
-      final now = ref.read(exploreNowProvider)().millisecondsSinceEpoch;
-      unawaited(
-        ref
-            .read(exploreSettingsProvider.notifier)
-            .change((preferences) => preferences.opened(source.id, now)),
-      );
-    }
-    final oldSource = previous.source;
-    final changed =
-        evicted ||
-        (oldSource != null &&
-            SourceRevision(oldSource) != SourceRevision(source));
-    state = state.copyWith(installed: _installed);
+    state = state.copyWith(installed: installed);
     if (state.hasExplore && (!previous.hasExplore || changed)) {
       if (!previous.hasExplore && state.keyword.isNotEmpty) enterSearch();
       unawaited(reload());
@@ -254,22 +213,11 @@ class SourceHomeController extends _$SourceHomeController {
         !feed.canLoadNext) {
       return;
     }
-    final generation = _searchCalls.generation;
-    state = state.copyWith(
-      searchFeed: feed.copyWith(loading: true, error: () => null),
-    );
-    final result = await _searchCalls.loadPage(
-      generation,
+    await _searchCalls.loadNext(
       feed,
-      feed.page + 1,
-      () => _call(
-        _searchCalls,
-        (source) => source.search(keyword, feed.page + 1),
-      ),
+      (result) => state = state.copyWith(searchFeed: result),
+      (page) => _call(_searchCalls, (source) => source.search(keyword, page)),
     );
-    if (result != null && ref.mounted && _searchCalls.isCurrent(generation)) {
-      state = state.copyWith(searchFeed: result);
-    }
   }
 
   Future<T> _call<T>(PagedFeedCalls calls, Future<T> Function(Source) run) =>

@@ -100,9 +100,11 @@ Future<T> runSourceCall<T>({
   Timer? timer;
   StreamSubscription<bool>? waits;
   var paused = false;
+  void Function()? removeCancellationListener;
 
   void finish() {
     timer?.cancel();
+    removeCancellationListener?.call();
     clock.stop();
     unawaited(waits?.cancel());
   }
@@ -136,6 +138,13 @@ Future<T> runSourceCall<T>({
       arm();
     }
   }
+
+  removeCancellationListener = t.onCancel(() {
+    if (done.isCompleted) return;
+    finish();
+    done.completeError(const SourceCallCancelledException());
+  });
+  if (done.isCompleted) return done.future;
 
   arm();
   t
