@@ -385,10 +385,7 @@ void main() {
       if (future) {
         // 版本过高不是问题（§9.7）：预览不提示，诊断只留作调试信息。
         expect(preview.warnings, isEmpty);
-        expect(
-          preview.parsed.appParse.problems.single,
-          contains('当前客户端仅支持'),
-        );
+        expect(preview.parsed.appParse.problems.single, contains('当前客户端仅支持'));
       } else {
         expect(preview.warnings, preview.parsed.appParse.problems);
         expect(preview.warnings, isNotEmpty);

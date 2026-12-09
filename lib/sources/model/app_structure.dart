@@ -78,15 +78,12 @@ class _Problems {
     }
   }
 
-  List<String> toList() => List.unmodifiable([
-    ..._items,
-    if (_omitted > 0) '另有 $_omitted 处问题',
-  ]);
+  List<String> toList() =>
+      List.unmodifiable([..._items, if (_omitted > 0) '另有 $_omitted 处问题']);
 }
 
 /// 诊断路径中引用的、由源控制的键：超过 32 字符时截断显示。
-String _key(String key) =>
-    key.length <= 32 ? key : '${key.substring(0, 32)}…';
+String _key(String key) => key.length <= 32 ? key : '${key.substring(0, 32)}…';
 
 final _pagePattern = RegExp(r'^[a-z0-9_-]{1,32}$');
 final _namePattern = RegExp(r'^[A-Za-z0-9_]{1,32}$');

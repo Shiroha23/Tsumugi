@@ -78,12 +78,10 @@ void main() {
   });
 
   test('跳转参数只接受字符串、数字与布尔值，其他类型丢弃整条跳转', () {
-    final link =
-        parseLink({
-              'page': 'author',
-              'params': {'id': 42, 'title': true},
-            }, app)
-            as PageLink;
+    final link = parseLink({
+      'page': 'author',
+      'params': {'id': 42, 'title': true},
+    }, app) as PageLink;
     expect(link.params, {'id': '42', 'title': 'true'});
     for (final value in [
       null,
