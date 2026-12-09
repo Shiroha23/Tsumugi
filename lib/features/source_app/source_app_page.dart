@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,9 +7,8 @@ import '../../app/shell.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/app_structure.dart';
-import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
-import '../common/search_item_tile.dart';
+import '../common/source_app_link.dart';
 import '../common/source_header.dart';
 import '../common/source_search.dart';
 import '../common/source_session.dart';
@@ -23,9 +20,16 @@ import 'source_app_controller.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
-  const SourceEntryPage({super.key, required this.sourceId});
+  const SourceEntryPage({
+    super.key,
+    required this.sourceId,
+    this.session,
+    this.query = const {},
+  });
 
   final String sourceId;
+  final Object? session;
+  final Map<String, String> query;
 
   @override
   ConsumerState<SourceEntryPage> createState() => _SourceEntryPageState();
@@ -71,22 +75,44 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
       );
     }
     if (source?.isUsable == true && source!.appStructure != null) {
-      return SourceAppPage(source: source);
+      return SourceAppPage(
+        source: source,
+        session: widget.session,
+        query: widget.query,
+      );
     }
     return SourceHomePage(sourceId: widget.sourceId);
   }
 }
 
 class SourceAppPage extends ConsumerWidget {
-  const SourceAppPage({super.key, required this.source});
+  const SourceAppPage({
+    super.key,
+    required this.source,
+    this.session,
+    this.query = const {},
+  });
 
   final InstalledSource source;
+  final Object? session;
+  final Map<String, String> query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = sourceAppControllerProvider(source.id);
+    final provider = sourceAppControllerProvider((
+      sourceId: source.id,
+      session: session,
+    ));
     final view = ref.watch(provider);
     final controller = ref.read(provider.notifier);
+    final settings = ref.watch(exploreSettingsProvider);
+    if (settings.hasValue) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          controller.configureRoot(query, settings.value?.tabOf(source.id));
+        }
+      });
+    }
     final structure = view.structure;
     final tab = view.tab;
     final searching = view.searching;
@@ -103,8 +129,15 @@ class SourceAppPage extends ConsumerWidget {
       }
     }
 
-    void follow(Link link) =>
-        _followLink(context, source, view, controller, link, subpage: false);
+    void follow(Link link) => _followLink(
+      context,
+      source,
+      view,
+      controller,
+      link,
+      scope: (session: session, hasRoot: true),
+      subpage: false,
+    );
 
     final tabs = structure?.tabs ?? const <AppTab>[];
     final keys = structure == null
@@ -248,11 +281,13 @@ class SourceAppSubpage extends ConsumerStatefulWidget {
     required this.sourceId,
     required this.pageId,
     required this.query,
+    required this.scope,
   });
 
   final String sourceId;
   final String pageId;
   final Map<String, String> query;
+  final SourceAppRouteScope scope;
 
   @override
   ConsumerState<SourceAppSubpage> createState() => _SourceAppSubpageState();
@@ -261,7 +296,10 @@ class SourceAppSubpage extends ConsumerStatefulWidget {
 class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
   final _instance = Object();
   late final _controller = ref.read(
-    sourceAppControllerProvider(widget.sourceId).notifier,
+    sourceAppControllerProvider((
+      sourceId: widget.sourceId,
+      session: widget.scope.session,
+    )).notifier,
   );
   bool _registered = false;
 
@@ -298,7 +336,12 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
 
   @override
   Widget build(BuildContext context) {
-    final view = ref.watch(sourceAppControllerProvider(widget.sourceId));
+    final view = ref.watch(
+      sourceAppControllerProvider((
+        sourceId: widget.sourceId,
+        session: widget.scope.session,
+      )),
+    );
     final installed = ref.watch(installedSourcesProvider());
     final source = view.source;
     final page = view.pages[_instance];
@@ -354,6 +397,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
                   view,
                   _controller,
                   link,
+                  scope: widget.scope,
                   subpage: true,
                 ),
               ),
@@ -377,13 +421,13 @@ void _reportVisibility(
   });
 }
 
-/// 源给出的 Link 只有本源页面、条目和搜索三个目的地。
 void _followLink(
   BuildContext context,
   InstalledSource source,
   SourceAppView view,
   SourceAppController controller,
   Link link, {
+  required SourceAppRouteScope scope,
   required bool subpage,
 }) {
   void returnToRoot() {
@@ -393,35 +437,28 @@ void _followLink(
     }
   }
 
-  switch (link) {
-    case ItemLink(:final id):
-      openSearchItem(
-        context,
-        sourceId: source.id,
-        type: source.type,
-        item: SearchItem(id: id, title: ''),
-      );
-    case PageLink(:final page, :final params):
-      final structure = view.structure;
-      if (structure == null || !structure.pages.containsKey(page)) return;
-      final tab = appTabKeys(structure)
-          .where((tab) => tab.page == page)
-          .firstOrNull;
-      if (tab != null) {
-        returnToRoot();
-        controller.selectTab(tab, params: params);
-      } else {
-        unawaited(
-          context.push<void>(
-            SourceHomeRoutes.page(source.id, page, params: params),
-          ),
-        );
-      }
-    case SearchLink(:final keyword):
-      if (!supportsSourceSearch(source.manifest!)) return;
-      returnToRoot();
-      controller.enterSearch(keyword);
-  }
+  final structure = view.structure;
+  if (structure == null) return;
+  followSourceAppLink(
+    context,
+    source,
+    link,
+    scope: scope,
+    onTab: scope.hasRoot
+        ? (page, params) {
+            final tab = appTabKeys(structure)
+                .firstWhere((tab) => tab.page == page);
+            returnToRoot();
+            controller.selectTab(tab, params: params);
+          }
+        : null,
+    onSearch: scope.hasRoot
+        ? (keyword) {
+            returnToRoot();
+            controller.enterSearch(keyword);
+          }
+        : null,
+  );
 }
 
 IconData _tabIcon(String name) => switch (name) {

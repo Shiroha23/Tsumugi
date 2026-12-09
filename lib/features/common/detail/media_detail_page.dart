@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/download/providers.dart';
@@ -8,10 +9,14 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/widgets/source_error_view.dart';
+import '../../../sources/model/app_structure.dart';
 import '../../../sources/model/common.dart';
+import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../downloads/download_dialog.dart';
 import '../reading_order.dart';
+import '../source_app_link.dart';
+import '../source_session.dart';
 import 'media_detail_provider.dart';
 
 /// 由章节 id 得到阅读器地址。[resume] 为该章节的最新进度（从“上次读到”的章节继续时），否则为 null。
@@ -358,6 +363,38 @@ class _HeaderState extends State<_Header> {
               ),
             ),
           ],
+          if (detail.links.isNotEmpty)
+            Consumer(
+              builder: (context, ref, _) {
+                final installed = ref.watch(installedSourcesProvider()).value;
+                if (installed == null) return const SizedBox.shrink();
+                final source = findInstalledSource(installed, widget.sourceId);
+                if (source == null) return const SizedBox.shrink();
+                final links = detail.links
+                    .where(
+                      (item) =>
+                          item.link is! SearchLink ||
+                          canFollowSourceAppSearch(source),
+                    )
+                    .toList();
+                if (links.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final item in links)
+                        ActionChip(
+                          label: Text(item.title),
+                          onPressed: () =>
+                              followSourceAppLink(context, source, item.link),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: 12),
           widget.actions,
         ],

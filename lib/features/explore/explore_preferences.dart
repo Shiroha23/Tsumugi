@@ -14,22 +14,26 @@ final class ExploreRecent {
   const ExploreRecent({
     required this.sourceId,
     this.categoryId,
+    this.tab,
     required this.openedAt,
   });
 
   factory ExploreRecent.fromJson(Map<String, dynamic> json) => ExploreRecent(
     sourceId: json['sourceId'] as String,
     categoryId: json['categoryId'] as String?,
+    tab: json['tab'] is String ? json['tab'] as String : null,
     openedAt: json['openedAt'] as int,
   );
 
   final String sourceId;
   final String? categoryId;
+  final String? tab;
   final int openedAt;
 
   Map<String, dynamic> toJson() => {
     'sourceId': sourceId,
     'categoryId': categoryId,
+    'tab': ?tab,
     'openedAt': openedAt,
   };
 
@@ -38,13 +42,14 @@ final class ExploreRecent {
       other is ExploreRecent &&
       other.sourceId == sourceId &&
       other.categoryId == categoryId &&
+      other.tab == tab &&
       other.openedAt == openedAt;
 
   @override
-  int get hashCode => Object.hash(sourceId, categoryId, openedAt);
+  int get hashCode => Object.hash(sourceId, categoryId, tab, openedAt);
 }
 
-/// 发现页类型过滤与每个源的打开时间、分类选择。
+/// 发现页类型过滤与每个源的打开时间、分类与标签选择。
 @immutable
 final class ExplorePreferences {
   ExplorePreferences({this.type, Iterable<ExploreRecent> recent = const []})
@@ -64,6 +69,7 @@ final class ExplorePreferences {
             ExploreRecent(
               sourceId: sourceId,
               categoryId: json['categoryId'] as String?,
+              tab: json['tab'] is String ? json['tab'] as String : null,
               openedAt: 0,
             ),
           ],
@@ -118,6 +124,7 @@ final class ExplorePreferences {
       ExploreRecent(
         sourceId: sourceId,
         categoryId: categoryOf(sourceId),
+        tab: tabOf(sourceId),
         openedAt: now,
       ),
       ...recent.where((entry) => entry.sourceId != sourceId),
@@ -126,10 +133,22 @@ final class ExplorePreferences {
 
   /// 新建记录时使用 0；只有进入源主页才记录实际打开时间。
   ExplorePreferences withCategory(String sourceId, String? categoryId) {
+    return _withSelection(sourceId, categoryId, tabOf(sourceId));
+  }
+
+  ExplorePreferences withTab(String sourceId, String? tab) =>
+      _withSelection(sourceId, categoryOf(sourceId), tab);
+
+  ExplorePreferences _withSelection(
+    String sourceId,
+    String? categoryId,
+    String? tab,
+  ) {
     final existing = _recentFor(sourceId);
     final updated = ExploreRecent(
       sourceId: sourceId,
       categoryId: categoryId,
+      tab: tab,
       openedAt: existing?.openedAt ?? 0,
     );
     return ExplorePreferences(
@@ -146,6 +165,8 @@ final class ExplorePreferences {
       recent.where((entry) => entry.sourceId == sourceId).firstOrNull;
 
   String? categoryOf(String sourceId) => _recentFor(sourceId)?.categoryId;
+
+  String? tabOf(String sourceId) => _recentFor(sourceId)?.tab;
 
   ExplorePreferences withType(MediaType? type) =>
       ExplorePreferences(type: type, recent: recent);

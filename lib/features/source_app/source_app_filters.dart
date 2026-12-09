@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/shell.dart';
+import '../../sources/model/app_structure.dart';
+import '../../sources/runtime/source_error_text.dart';
+import 'source_app_controller.dart';
+
+class SourceAppFilters extends StatelessWidget {
+  const SourceAppFilters({
+    super.key,
+    required this.page,
+    required this.controller,
+    required this.instance,
+  });
+
+  final AppPageView page;
+  final SourceAppController controller;
+  final Object instance;
+
+  Widget _group(AppPageView view, int index) => _FilterGroup(
+    filter: view.filters[index],
+    onSelect: (level, option) => controller.selectFilter(
+      instance,
+      view.contentKey,
+      index,
+      level,
+      option,
+    ),
+    onRetry: view.waitingForOptions
+        ? null
+        : () => controller.retryOptions(instance, index, view.contentKey),
+  );
+
+  void _openSheet(BuildContext context) {
+    // 底部面板属于当前页面，面板内的修改仍可立即发出请求。
+    late final PersistentBottomSheetController sheet;
+    sheet = Scaffold.of(context).showBottomSheet(
+      (context) => Consumer(
+        builder: (context, ref, _) {
+          final view = ref
+              .watch(
+                sourceAppControllerProvider((
+                  sourceId: controller.sourceId,
+                  session: controller.session,
+                )),
+              )
+              .pages[instance];
+          if (view == null) return const SizedBox.shrink();
+          return SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('更多筛选')),
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: () => sheet.close(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    children: [
+                      for (final (index, _) in view.filters.indexed.skip(3))
+                        _group(view, index),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint;
+    final hidden = wide
+        ? const <AppFilterView>[]
+        : page.filters.skip(3).where(_hasRow).toList();
+    final changed = hidden.where((filter) => filter.changed).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, _) in page.filters.indexed.take(
+          wide ? page.filters.length : 3,
+        ))
+          _group(page, index),
+        if (hidden.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextButton(
+              onPressed: () => _openSheet(context),
+              child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+bool _hasRow(AppFilterView filter) =>
+    filter.options.isNotEmpty || filter.error != null || filter.loading;
+
+class _FilterGroup extends StatelessWidget {
+  const _FilterGroup({
+    required this.filter,
+    required this.onSelect,
+    required this.onRetry,
+  });
+
+  final AppFilterView filter;
+  final void Function(int level, FilterOption option) onSelect;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_hasRow(filter)) return const SizedBox.shrink();
+    final name = Text(
+      filter.definition.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        children: [
+          if (filter.error case final error?)
+            _row(
+              context,
+              name,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Tooltip(
+                  message: describeSourceError(error).title,
+                  child: TextButton(
+                    onPressed: onRetry,
+                    child: const Text('重试'),
+                  ),
+                ),
+              ),
+            )
+          else if (filter.options.isEmpty)
+            _row(
+              context,
+              name,
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            _row(context, name, _choices(0, filter.options)),
+            for (final (level, option) in filter.selected.indexed)
+              if (option.children.isNotEmpty)
+                _row(context, null, _choices(level + 1, option.children)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, Widget? name, Widget choices) => Row(
+    children: [
+      SizedBox(
+        width: (MediaQuery.sizeOf(context).width * 0.23)
+            .clamp(56.0, 112.0)
+            .toDouble(),
+        child: name,
+      ),
+      const SizedBox(width: 8),
+      Expanded(child: choices),
+    ],
+  );
+
+  Widget _choices(int level, List<FilterOption> options) =>
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final option in options)
+              ChoiceChip(
+                label: Text(option.name),
+                selected: filter.selected[level] == option,
+                onSelected: filter.loading
+                    ? null
+                    : (selected) {
+                        if (selected) onSelect(level, option);
+                      },
+              ),
+          ],
+        ),
+      );
+}

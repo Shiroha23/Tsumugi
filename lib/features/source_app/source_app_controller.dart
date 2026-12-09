@@ -12,10 +12,13 @@ import '../common/paged_feed.dart';
 import '../common/source_search.dart';
 import '../common/source_session.dart';
 import '../explore/explore_controller.dart';
+import '../explore/explore_preferences.dart';
 import '../search/search_controller.dart';
 import 'source_app_queue.dart';
 
 part 'source_app_controller.g.dart';
+
+typedef SourceAppKey = ({String sourceId, Object? session});
 
 typedef AppTabKey = ({String page, int occurrence});
 
@@ -40,11 +43,22 @@ typedef AppSectionView = ({
   AsyncValue<AppDataResult>? result,
 });
 
+typedef AppFilterView = ({
+  AppFilter definition,
+  List<FilterOption> options,
+  List<FilterOption> selected,
+  bool changed,
+  bool loading,
+  Object? error,
+});
+
 typedef AppPageView = ({
   AppPage definition,
   Map<String, String> params,
   List<AppSectionView> sections,
   PagedFeed feed,
+  List<AppFilterView> filters,
+  bool waitingForOptions,
   Object contentKey,
 });
 
@@ -69,14 +83,21 @@ class SourceAppController extends _$SourceAppController {
   InstalledSource? _source;
   AppStructure? _structure;
   AppTabKey? _tab;
+  Map<String, String>? _rootQuery;
+  String? _savedTab;
+  bool _applyRootQuery = false;
   Object? _visible;
   bool Function()? _routeIsCurrent;
   bool _searching = false;
   String _keyword = '';
   PagedFeed _searchFeed = const PagedFeed();
 
+  String get sourceId => app.sourceId;
+  Object? get session => app.session;
+
   @override
-  SourceAppView build(String sourceId) {
+  SourceAppView build(SourceAppKey app) {
+    final sourceId = app.sourceId;
     _queue = SourceAppQueue(
       () => ref.read(sourceRuntimeProvider).get(sourceId),
     );
@@ -133,7 +154,9 @@ class SourceAppController extends _$SourceAppController {
 
     final tabs = appTabKeys(structure);
     final previousTab = _tab;
-    if (!tabs.contains(_tab)) _tab = tabs.first;
+    if (_rootQuery != null && !tabs.contains(_tab)) {
+      _tab = _preferredTab(tabs, _rootQuery!['tab']);
+    }
     if (previousTab != null && _visible == previousTab) _visible = _tab;
     for (final tab in tabs) {
       final old = previousPages[tab];
@@ -144,6 +167,10 @@ class SourceAppController extends _$SourceAppController {
     for (final entry in _routes.entries) {
       _putPage(entry.key, entry.value);
     }
+    if (_applyRootQuery) {
+      _configureRoot();
+      return;
+    }
     if (!supportsSourceSearch(source!.manifest!)) {
       exitSearch();
       return;
@@ -153,6 +180,42 @@ class SourceAppController extends _$SourceAppController {
     _publish();
     if (_searching && _keyword.isNotEmpty) {
       unawaited(loadMoreSearch());
+    }
+  }
+
+  void configureRoot(Map<String, String> query, String? savedTab) {
+    if (mapEquals(_rootQuery, query)) return;
+    _rootQuery = query;
+    _savedTab = savedTab;
+    _applyRootQuery = true;
+    _configureRoot();
+  }
+
+  AppTabKey _preferredTab(List<AppTabKey> tabs, String? requested) =>
+      tabs.where((tab) => tab.page == requested).firstOrNull ??
+      tabs.where((tab) => tab.page == _savedTab).firstOrNull ??
+      tabs.first;
+
+  void _configureRoot() {
+    final structure = _structure;
+    if (structure == null) return;
+    _applyRootQuery = false;
+    final query = _rootQuery!;
+    final requested = query['tab'];
+    final tab = _preferredTab(appTabKeys(structure), requested);
+    selectTab(
+      tab,
+      params: tab.page == requested
+          ? {
+              for (final entry in query.entries)
+                if (entry.key.startsWith('param.'))
+                  entry.key.substring('param.'.length): entry.value,
+            }
+          : const {},
+      remember: false,
+    );
+    if (query['search'] case final keyword? when keyword.trim().isNotEmpty) {
+      enterSearch(keyword);
     }
   }
 
@@ -208,12 +271,19 @@ class SourceAppController extends _$SourceAppController {
   bool _isVisible(Object page) =>
       _visible == page && !(page == _tab && _searching);
 
-  void selectTab(AppTabKey tab, {Map<String, String>? params}) {
+  void selectTab(
+    AppTabKey tab, {
+    Map<String, String>? params,
+    bool remember = true,
+  }) {
     final structure = _structure;
     if (structure == null || !appTabKeys(structure).contains(tab)) {
       return;
     }
     final previous = _tab;
+    if (params != null) {
+      params = _checkedPageLink(PageLink(tab.page, params: params)).params;
+    }
     final old = _pages[tab];
     if (old == null ||
         (params != null && !mapEquals(params, old.link.params))) {
@@ -224,22 +294,28 @@ class SourceAppController extends _$SourceAppController {
     if (_visible == previous) _visible = tab;
     _tab = tab;
     exitSearch();
+    if (remember && previous != tab) {
+      _savedTab = tab.page;
+      unawaited(
+        ref
+            .read(exploreSettingsProvider.notifier)
+            .change((preferences) => preferences.withTab(sourceId, tab.page)),
+      );
+    }
   }
 
   void _putPage(Object instance, PageLink link) {
     final structure = _structure;
     final definition = structure?.pages[link.page];
     if (structure == null || definition == null) return;
-    // 手工输入的路由也走同一套参数校验。
-    final checked = parseLink({
-      'page': link.page,
-      'params': link.params,
-    }, structure) as PageLink?;
-    _pages[instance] = _PageInstance(
-      definition,
-      checked ?? PageLink(link.page),
-    );
+    _pages[instance] = _PageInstance(definition, _checkedPageLink(link));
   }
+
+  // 手工输入的路由也走同一套参数校验。
+  PageLink _checkedPageLink(PageLink link) =>
+      parseLink({'page': link.page, 'params': link.params}, _structure!)
+          as PageLink? ??
+      PageLink(link.page);
 
   void ensureSection(Object instance, int index, Object contentKey) {
     final page = _pages[instance];
@@ -296,7 +372,8 @@ class SourceAppController extends _$SourceAppController {
     page.invalidate();
     page.feed = const PagedFeed();
     if (page.definition.kind == AppPageKind.feed) {
-      await loadFeed(instance);
+      page.optionsReady = false;
+      if (await _loadOptions(instance, page)) await loadFeed(instance);
     } else {
       await Future.wait([
         for (var i = 0; i < page.sections.length; i++)
@@ -336,6 +413,114 @@ class SourceAppController extends _$SourceAppController {
     _publish();
   }
 
+  Future<bool> _loadOptions(Object instance, _PageInstance page) async {
+    final generation = page.optionsCalls.generation;
+    page.loadingOptions = true;
+    _publish();
+    await Future.wait([
+      for (final filter in page.filters)
+        if (filter.definition.optionsFrom != null)
+          _loadOption(instance, page, filter, preserve: true),
+    ]);
+    if (!ref.mounted || !page.optionsCalls.isCurrent(generation)) return false;
+    page.loadingOptions = false;
+    page.optionsReady = true;
+    return true;
+  }
+
+  Future<void> _loadOption(
+    Object instance,
+    _PageInstance page,
+    _FilterInstance filter, {
+    required bool preserve,
+  }) async {
+    final generation = page.optionsCalls.generation;
+    filter.loading = true;
+    filter.error = null;
+    _publish();
+    final request = AppDataRequest.optionsFrom(
+      filter.definition.optionsFrom!,
+      params: page.params,
+      filters: {
+        for (final group in page.filters)
+          if (group.definition.optionsFrom == null)
+            group.definition.key: group.value,
+      },
+    );
+    final result = await AsyncValue.guard(
+      () => _queue.call(
+        instance,
+        page.optionsCalls,
+        ref.read(exploreTimeoutProvider),
+        (source) async =>
+            await source.appData(request) as AppFilterOptionsResult,
+      ),
+    );
+    if (!ref.mounted || !page.optionsCalls.isCurrent(generation)) return;
+    filter.loading = false;
+    filter.error = result.error;
+    filter.setOptions(result.value?.options ?? const [], preserve: preserve);
+    _publish();
+  }
+
+  Future<void> retryOptions(
+    Object instance,
+    int index,
+    Object contentKey,
+  ) async {
+    final page = _pages[instance];
+    if (page == null ||
+        page.contentKey != contentKey ||
+        !_isVisible(instance) ||
+        !page.optionsReady) {
+      return;
+    }
+    final filter = page.filters[index];
+    if (filter.error == null || filter.loading) return;
+    final previous = filter.value;
+    final generation = page.optionsCalls.generation;
+    await _loadOption(instance, page, filter, preserve: false);
+    if (!ref.mounted || !page.optionsCalls.isCurrent(generation)) return;
+    if (filter.value != previous) await _restartFeed(instance, page);
+  }
+
+  Future<void> selectFilter(
+    Object instance,
+    Object contentKey,
+    int index,
+    int level,
+    FilterOption option,
+  ) async {
+    final page = _pages[instance];
+    if (page == null ||
+        page.contentKey != contentKey ||
+        !_isVisible(instance)) {
+      return;
+    }
+    final filter = page.filters[index];
+    if (filter.loading || level >= filter.selected.length) return;
+    final options = level == 0
+        ? filter.options
+        : filter.selected[level - 1].children;
+    if (!options.contains(option) || filter.selected[level] == option) {
+      return;
+    }
+    final previous = filter.value;
+    filter.selected = _completePath([...filter.selected.take(level), option]);
+    if (previous != filter.value && page.optionsReady) {
+      await _restartFeed(instance, page);
+    } else {
+      _publish();
+    }
+  }
+
+  Future<void> _restartFeed(Object instance, _PageInstance page) async {
+    page.feedCalls.nextGeneration();
+    _queue.cancel(page: instance, owner: page.feedCalls);
+    page.feed = const PagedFeed();
+    await loadFeed(instance);
+  }
+
   Future<void> loadFeed(Object instance, {Object? initialContentKey}) async {
     final page = _pages[instance];
     if (page == null) return;
@@ -346,6 +531,12 @@ class SourceAppController extends _$SourceAppController {
             page.feed.error != null)) {
       return;
     }
+    if (!page.optionsReady) {
+      if (page.loadingOptions || !await _loadOptions(instance, page)) return;
+    }
+    final filters = {
+      for (final filter in page.filters) filter.definition.key: filter.value,
+    };
     await page.feedCalls.loadNext(
       page.feed,
       (result) {
@@ -362,7 +553,7 @@ class SourceAppController extends _$SourceAppController {
               page.definition.data!,
               page: number,
               params: page.params,
-              filters: page.filters,
+              filters: filters,
             ),
           ) as AppSearchItemsResult;
           return PageResult(items: result.items, hasMore: result.hasMore);
@@ -425,10 +616,13 @@ final class _PageInstance {
     : params = Map.unmodifiable({
         for (final key in definition.params) key: ?link.params[key],
       }),
-      filters = Map.unmodifiable({
+      optionsReady = !definition.filters.any(
+        (filter) => filter.optionsFrom != null,
+      ),
+      filters = [
         for (final filter in definition.filters)
-          filter.key: _initialValue(filter, link.params[filter.key]),
-      }),
+          _FilterInstance(filter, link.params[filter.key]),
+      ],
       sections = [
         for (final section in definition.sections)
           _SectionInstance(section.switchConfig?.defaultValue),
@@ -437,7 +631,10 @@ final class _PageInstance {
   final AppPage definition;
   final PageLink link;
   final Map<String, String> params;
-  final Map<String, String> filters;
+  final List<_FilterInstance> filters;
+  final optionsCalls = PagedFeedCalls();
+  bool optionsReady;
+  bool loadingOptions = false;
   final List<_SectionInstance> sections;
   final contentKey = Object();
   final feedCalls = PagedFeedCalls();
@@ -450,12 +647,16 @@ final class _PageInstance {
       for (final section in sections)
         (selected: section.selected, result: section.result),
     ]),
-    feed: feed,
+    feed: !optionsReady ? feed.copyWith(loading: true) : feed,
+    filters: List.unmodifiable(filters.map((filter) => filter.view)),
+    waitingForOptions: !optionsReady,
     contentKey: contentKey,
   );
 
   void invalidate() {
     feedCalls.nextGeneration();
+    optionsCalls.nextGeneration();
+    loadingOptions = false;
     for (final section in sections) {
       section.calls.nextGeneration();
     }
@@ -470,17 +671,81 @@ final class _SectionInstance {
   AsyncValue<AppDataResult>? result;
 }
 
-String _initialValue(AppFilter filter, String? param) {
-  final options = filter.options;
-  if (options == null || options.isEmpty) return '';
-  final fromParam = param == null ? null : findFilterOptionPath(options, param);
-  final fallback = filter.defaultValue;
-  final path =
-      fromParam ??
-      (fallback == null ? null : findFilterOptionPath(options, fallback));
-  var option = path?.last ?? options.first;
-  while (option.children.isNotEmpty) {
-    option = option.children.first;
+final class _FilterInstance {
+  _FilterInstance(this.definition, this.param) {
+    setOptions(definition.options ?? const [], preserve: false);
   }
-  return option.value;
+
+  final AppFilter definition;
+  final String? param;
+  List<FilterOption> options = const [];
+  List<FilterOption> selected = const [];
+  String initialValue = '';
+  bool loading = false;
+  Object? error;
+
+  String get value => selected.lastOrNull?.value ?? '';
+
+  AppFilterView get view => (
+    definition: definition,
+    options: options,
+    selected: selected,
+    changed: value != initialValue,
+    loading: loading,
+    error: error,
+  );
+
+  void setOptions(List<FilterOption> next, {required bool preserve}) {
+    final initial = next.isEmpty
+        ? const <FilterOption>[]
+        : _completePath(
+            _findPath(next, param) ??
+                _findPath(next, definition.defaultValue) ??
+                [next.first],
+          );
+    initialValue = initial.lastOrNull?.value ?? '';
+    // 优先恢复整条路径，保留不同分支中值相同的选项。
+    var siblings = next;
+    final restored = <FilterOption>[];
+    if (preserve) {
+      for (final previous in selected) {
+        final match = siblings
+            .where((option) => option.value == previous.value)
+            .firstOrNull;
+        if (match == null) break;
+        restored.add(match);
+        siblings = match.children;
+      }
+    }
+    final samePath = restored.isNotEmpty && restored.length == selected.length
+        ? _completePath(restored)
+        : null;
+    final preserved = samePath?.last.value == value
+        ? samePath
+        : preserve && selected.isNotEmpty
+        ? _findLeafPath(next, value)
+        : null;
+    options = next;
+    selected = preserved ?? initial;
+  }
+}
+
+List<FilterOption>? _findPath(List<FilterOption> options, String? value) =>
+    value == null ? null : findFilterOptionPath(options, value);
+
+List<FilterOption>? _findLeafPath(List<FilterOption> options, String value) {
+  for (final option in options) {
+    if (option.children.isEmpty && option.value == value) return [option];
+    final path = _findLeafPath(option.children, value);
+    if (path != null) return [option, ...path];
+  }
+  return null;
+}
+
+List<FilterOption> _completePath(List<FilterOption> path) {
+  final result = [...path];
+  while (result.last.children.isNotEmpty) {
+    result.add(result.last.children.first);
+  }
+  return List.unmodifiable(result);
 }

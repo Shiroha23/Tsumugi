@@ -21,6 +21,7 @@ class SearchItemGrid extends SearchItemFeed {
     super.active,
     super.emptyMessage,
     super.onItemTap,
+    super.header,
   });
 }
 
@@ -34,6 +35,7 @@ class SearchItemList extends SearchItemFeed {
     super.active,
     super.emptyMessage,
     super.onItemTap,
+    super.header,
   }) : super(list: true);
 }
 
@@ -47,6 +49,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     this.active = true,
     this.emptyMessage = '这个分类暂时没有内容',
     this.onItemTap,
+    this.header,
     this.list = false,
   });
 
@@ -58,6 +61,7 @@ abstract class SearchItemFeed extends StatefulWidget {
   final String emptyMessage;
   final ValueChanged<SearchItem>? onItemTap;
   final bool list;
+  final Widget? header;
 
   @override
   State<SearchItemFeed> createState() => _SearchItemFeedState();
@@ -96,24 +100,25 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
   Widget build(BuildContext context) {
     final feed = widget.feed;
     final error = feed.error;
+    Widget? placeholder;
     if (feed.items.isEmpty) {
       if (feed.loading) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (error != null) {
-        return SourceErrorView(
+        placeholder = const Center(child: CircularProgressIndicator());
+      } else if (error != null) {
+        placeholder = SourceErrorView(
           error: error,
           sourceId: widget.sourceId,
           onRetry: widget.onLoadMore,
         );
-      }
-      if (!feed.hasMore) {
-        return EmptyState(
+      } else if (!feed.hasMore) {
+        placeholder = EmptyState(
           icon: Icons.inbox_outlined,
           message: widget.emptyMessage,
         );
       }
     }
+
+    if (widget.header == null && placeholder != null) return placeholder;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -126,8 +131,15 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
 
         return CustomScrollView(
           controller: _scroll,
+          physics: widget.header == null
+              ? null
+              : const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (widget.list)
+            if (widget.header case final header?)
+              SliverToBoxAdapter(child: header),
+            if (placeholder != null)
+              SliverFillRemaining(hasScrollBody: false, child: placeholder)
+            else if (widget.list)
               SliverList.builder(
                 itemCount: feed.items.length,
                 itemBuilder: (context, i) => SearchItemTile(
@@ -154,14 +166,14 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
                   ),
                 ),
               ),
-            if (feed.loading)
+            if (placeholder == null && feed.loading)
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(8),
                   child: Center(child: CircularProgressIndicator()),
                 ),
               )
-            else if (error != null)
+            else if (placeholder == null && error != null)
               SliverToBoxAdapter(
                 child: SourceErrorView(
                   error: error,

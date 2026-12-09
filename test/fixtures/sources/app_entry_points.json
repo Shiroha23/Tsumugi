@@ -1,0 +1,52 @@
+{
+  "apiVersion": 1,
+  "id": "com.example.entry-points",
+  "name": "示例源应用",
+  "type": "comic",
+  "version": "1.0.0",
+  "baseUrl": "https://example.com",
+  "engine": "declarative",
+  "rules": {
+    "search": {
+      "request": {"url": "/search?q={{keyword}}"},
+      "list": "css:li",
+      "fields": {"id": "css:a@href", "title": "css:a@text"}
+    }
+  },
+  "app": {
+    "version": 1,
+    "tabs": [
+      {"page": "home", "title": "首页", "icon": "home"},
+      {"page": "browse", "title": "分类", "icon": "category"}
+    ],
+    "pages": {
+      "home": {
+        "type": "feed",
+        "data": {
+          "request": {"url": "/home"},
+          "list": "css:li",
+          "fields": {"id": "css:a@href", "title": "css:a@text"}
+        }
+      },
+      "browse": {
+        "type": "feed",
+        "params": ["id"],
+        "data": {
+          "request": {"url": "/browse"},
+          "list": "css:li",
+          "fields": {"id": "css:a@href", "title": "css:a@text"}
+        }
+      },
+      "author": {
+        "type": "feed",
+        "title": "作者 {{param.id}}",
+        "params": ["id"],
+        "data": {
+          "request": {"url": "/author"},
+          "list": "css:li",
+          "fields": {"id": "css:a@href", "title": "css:a@text"}
+        }
+      }
+    }
+  }
+}

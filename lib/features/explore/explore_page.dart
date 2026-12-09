@@ -41,7 +41,7 @@ class ExplorePage extends ConsumerWidget {
     if (sources.isEmpty) {
       return const EmptyState(
         icon: Icons.explore_off_outlined,
-        message: '没有提供分类的已启用源\n先在「源」页面导入并启用',
+        message: '没有提供分类或源应用的已启用源\n先在「源」页面导入并启用',
       );
     }
 
@@ -85,7 +85,7 @@ class ExplorePage extends ConsumerWidget {
           child: visible.isEmpty
               ? const EmptyState(
                   icon: Icons.filter_list_off,
-                  message: '当前类型没有提供分类的已启用源',
+                  message: '当前类型没有提供分类或源应用的已启用源',
                 )
               : ListView.builder(
                   itemCount: visible.length,
