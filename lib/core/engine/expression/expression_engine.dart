@@ -101,10 +101,15 @@ class ExpressionEngine {
 
   /// 保留最后一步的 JSON 值，供应用跳转检查参数类型及动态选项读取空字符串。
   /// 空字符串只在最后一个 `||` 分支保留（§3.3：前面分支的空串仍触发回退）。
+  /// HTML 节点在选择回退分支之前就按默认规则提取文字（空元素照常触发回退）。
   Future<Object?> appField(String? source, Object? input) async {
-    final result = await values(source, input, nodes: true, allowEmpty: true);
-    final first = result.firstOrNull;
-    return first is dom.Node ? stringify(first) : first;
+    final result = await values(
+      source,
+      input,
+      allowEmpty: true,
+      keepJson: true,
+    );
+    return result.firstOrNull;
   }
 
   /// 结果是否非空（用于 `hasMore`）：匹配到节点即为真（即使节点没有文本），
@@ -126,6 +131,7 @@ class ExpressionEngine {
     bool nodes = false,
     bool throwOnFailure = false,
     bool allowEmpty = false,
+    bool keepJson = false,
   }) async {
     if (source == null || input == null) return const [];
     final expr = parse(source);
@@ -139,12 +145,14 @@ class ExpressionEngine {
     final alternatives = expr.alternatives;
     for (var i = 0; i < alternatives.length; i++) {
       var failed = false;
+      final keepEmpty = allowEmpty && i == alternatives.length - 1;
       final result = await _runPipeline(
         expr,
         alternatives[i],
         input,
         nodes,
-        allowEmpty && i == alternatives.length - 1,
+        keepEmpty,
+        keepJson,
         onFailure: (error, stack) {
           failed = true;
           failure = (error, stack);
@@ -152,6 +160,7 @@ class ExpressionEngine {
       );
       if (!failed) anyEvaluated = true;
       if (nodes ? result.isNotEmpty : !_isEmpty(result)) return result;
+      if (keepEmpty && result.isNotEmpty) return result;
     }
     if (throwOnFailure && !anyEvaluated) {
       if (failure case (final error, final stack)) {
@@ -171,7 +180,8 @@ class ExpressionEngine {
     Pipeline pipeline,
     Object input,
     bool nodes,
-    bool allowEmpty, {
+    bool allowEmpty,
+    bool keepJson, {
     void Function(Object, StackTrace)? onFailure,
   }) async {
     var values = <Object?>[input];
@@ -201,7 +211,12 @@ class ExpressionEngine {
           for (final v in values) {
             if (v == null) continue;
             final matches = _apply(step, v, all: all);
-            final extracted = _extract(step, matches, defaults: last && !nodes);
+            final extracted = _extract(
+              step,
+              matches,
+              defaults: last && !nodes,
+              keepJson: keepJson,
+            );
             out.addAll(all ? extracted : extracted.take(1));
           }
           values = out;
@@ -258,10 +273,16 @@ class ExpressionEngine {
     Step step,
     List<Object> matches, {
     required bool defaults,
+    bool keepJson = false,
   }) {
     final extract = step.extract;
     if (extract == null || extract is GroupExtract) {
-      return defaults ? [for (final m in matches) ?stringify(m)] : matches;
+      if (!defaults) return matches;
+      // keepJson：JSON 标量与对象保留原类型（供跳转参数检查类型），HTML 节点仍提取文字。
+      return [
+        for (final m in matches)
+          ?(keepJson && m is! dom.Node ? m : stringify(m)),
+      ];
     }
     return [for (final m in matches) ?_extractOne(extract, m)];
   }
