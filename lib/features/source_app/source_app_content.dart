@@ -15,6 +15,7 @@ import '../common/search_item_grid.dart';
 import '../common/search_item_tile.dart';
 import 'source_app_banner.dart';
 import 'source_app_controller.dart';
+import 'source_app_filters.dart';
 
 class SourceAppContent extends StatelessWidget {
   const SourceAppContent({
@@ -78,7 +79,7 @@ class SourceAppContent extends StatelessWidget {
     if (active &&
         page.feed.page == 0 &&
         page.feed.error == null &&
-        !page.feed.loading) {
+        (page.waitingForOptions || !page.feed.loading)) {
       final route = ModalRoute.of(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted || route?.isCurrent != true) return;
@@ -91,6 +92,11 @@ class SourceAppContent extends StatelessWidget {
     void loadMore() => unawaited(controller.loadFeed(instance));
     void tap(SearchItem item) => _openItem(context, item);
     const emptyMessage = '暂无内容';
+    final header = SourceAppFilters(
+      page: page,
+      controller: controller,
+      instance: instance,
+    );
     final list = switch (page.definition.layout) {
       AppFeedLayout.list => SearchItemList(
         sourceId: source.id,
@@ -100,6 +106,7 @@ class SourceAppContent extends StatelessWidget {
         emptyMessage: emptyMessage,
         active: active,
         onItemTap: tap,
+        header: header,
       ),
       _ => SearchItemGrid(
         sourceId: source.id,
@@ -109,6 +116,7 @@ class SourceAppContent extends StatelessWidget {
         emptyMessage: emptyMessage,
         active: active,
         onItemTap: tap,
+        header: header,
       ),
     };
     return RefreshIndicator(

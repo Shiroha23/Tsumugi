@@ -65,6 +65,7 @@ void main() {
       'categoryId': 'latest',
     });
     expect(prefs.type, isNull);
+    expect(prefs.tabOf(_one), isNull);
     expect(prefs.recent, const [
       ExploreRecent(sourceId: _one, categoryId: 'latest', openedAt: 0),
     ]);
@@ -72,6 +73,39 @@ void main() {
     expect(
       ExplorePreferences.fromJson({'sourceId': _one}).categoryOf(_one),
       isNull,
+    );
+  });
+
+  test('v2 标签可选，忽略未知键，更新时保留打开时间及分类', () {
+    final previous = ExplorePreferences.fromJson({
+      'version': 2,
+      'extra': '忽略',
+      'recent': [
+        {
+          'sourceId': _one,
+          'categoryId': 'latest',
+          'openedAt': 10,
+          'extra': true,
+        },
+      ],
+    });
+    expect(previous.tabOf(_one), isNull);
+    final next = previous.withTab(_one, 'browse');
+    expect(next.recent.single.openedAt, 10);
+    expect(next.categoryOf(_one), 'latest');
+    final json = next.toJson();
+    expect(json['recent'], [
+      {
+        'sourceId': _one,
+        'categoryId': 'latest',
+        'openedAt': 10,
+        'tab': 'browse',
+      },
+    ]);
+    expect(ExplorePreferences.fromJson(json), next);
+    expect(
+      next.opened(_one, 20).withCategory(_one, 'rank').tabOf(_one),
+      'browse',
     );
   });
 
@@ -154,7 +188,7 @@ void main() {
     await file.writeAsString('{坏数据');
     expect(await store.load(), empty);
 
-    final prefs = ExplorePreferences().opened(_one, 10);
+    final prefs = ExplorePreferences().opened(_one, 10).withTab(_one, 'browse');
     await store.save(prefs);
     expect(await store.load(), prefs);
 

@@ -1,23 +1,47 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
+
+import '../../sources/runtime/source_runtime.dart';
 import '../../sources/source.dart';
 import '../../sources/source_call.dart';
 
+final sourceAppQueueProvider = Provider.autoDispose
+    .family<SourceAppQueue, String>(
+      (ref, sourceId) => SourceAppQueue(
+        () => ref.read(sourceRuntimeProvider).get(sourceId),
+        ref.keepAlive,
+      ),
+    );
+
 /// 每个源应用共享两个调用名额。未显示的页面保留排队位置，恢复显示时继续。
 final class SourceAppQueue {
-  SourceAppQueue(this.acquire);
+  SourceAppQueue(this.acquire, this._keepAlive);
 
   final Future<Source> Function() acquire;
+  final KeepAliveLink Function() _keepAlive;
   final _pending = <_QueuedCall>[];
   final _running = <_QueuedCall>{};
+  KeepAliveLink? _runningLink;
+  Object? _visibleSession;
   Object? _visible;
   bool Function()? _isCurrent;
   bool _scheduled = false;
 
-  void show(Object? page, bool Function()? isCurrent) {
+  void show(Object session, Object page, bool Function() isCurrent) {
+    if (!isCurrent()) return;
+    _visibleSession = session;
     _visible = page;
     _isCurrent = isCurrent;
     _schedule();
+  }
+
+  void hide(Object session) {
+    if (!identical(_visibleSession, session)) return;
+    _visibleSession = null;
+    _visible = null;
+    _isCurrent = null;
   }
 
   Future<T> call<T>(
@@ -35,7 +59,7 @@ final class SourceAppQueue {
         ticket: ticket,
         cancelPending: () =>
             result.completeError(const SourceCallCancelledException()),
-        start: () async {
+        start: (onSettled) async {
           try {
             result.complete(
               await runSourceCall(
@@ -43,6 +67,7 @@ final class SourceAppQueue {
                 run: run,
                 timeout: timeout,
                 ticket: ticket,
+                onSettled: onSettled,
               ),
             );
           } catch (error, stack) {
@@ -55,10 +80,10 @@ final class SourceAppQueue {
     return result.future;
   }
 
-  void cancel({Object? page, Object? owner}) {
+  void cancel(Object page, {Object? owner}) {
     bool matches(_QueuedCall call) =>
-        (page == null || page == call.page) &&
-        (owner == null || owner == call.owner);
+        identical(page, call.page) &&
+        (owner == null || identical(owner, call.owner));
     _pending.removeWhere((call) {
       if (!matches(call)) return false;
       call.cancelPending();
@@ -77,13 +102,21 @@ final class SourceAppQueue {
       while (_running.length < 2 &&
           _visible != null &&
           _isCurrent?.call() == true) {
-        final index = _pending.indexWhere((call) => call.page == _visible);
+        final index = _pending.indexWhere(
+          (call) => identical(call.page, _visible),
+        );
         if (index < 0) break;
         final call = _pending.removeAt(index);
+        // 最后一个会话关闭后，重开同一源也要等仍在执行的调用。
+        _runningLink ??= _keepAlive();
         _running.add(call);
         unawaited(
-          call.start().whenComplete(() {
+          call.start(() {
             _running.remove(call);
+            if (_running.isEmpty) {
+              _runningLink?.close();
+              _runningLink = null;
+            }
             _schedule();
           }),
         );
@@ -105,5 +138,5 @@ final class _QueuedCall {
   final Object owner;
   final SourceCallTicket ticket;
   final void Function() cancelPending;
-  final Future<void> Function() start;
+  final Future<void> Function(void Function() onSettled) start;
 }

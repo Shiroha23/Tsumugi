@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
@@ -10,7 +14,7 @@ import '../app_harness.dart';
 const _comic = 'com.example.comic';
 const _novel = 'com.example.novel';
 const _plain = 'com.example.plain';
-const _empty = '没有提供分类的已启用源\n先在「源」页面导入并启用';
+const _empty = '没有提供分类或源应用的已启用源\n先在「源」页面导入并启用';
 
 Finder _row(String id) => find.byKey(ValueKey('explore-source-$id'));
 
@@ -48,6 +52,27 @@ Future<AppHarness> _open(
 }
 
 void main() {
+  testWidgets('可用 app 无分类也显示，非法 app 无分类时隐藏', (tester) async {
+    const valid = 'com.example.entry-points';
+    const invalid = 'com.example.invalid-app';
+    final fixture = File('test/fixtures/sources/app_entry_points.json')
+        .readAsStringSync();
+    final rejected = jsonDecode(fixture) as Map<String, dynamic>;
+    rejected['id'] = invalid;
+    (rejected['app'] as Map)['tabs'] = [];
+    final app = AppHarness(FakeFactory(FakeSource.new));
+    await app.install(tester, [fixture, jsonEncode(rejected)]);
+    await app.pump(tester);
+    app.router.go('/explore');
+    await tester.pumpAndSettle();
+    expect(_row(valid), findsOneWidget);
+    expect(_row(invalid), findsNothing);
+    await tester.tap(_row(valid));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceAppPage), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   testWidgets('源行显示类型和语言，按最近打开排序，点击进入源主页', (tester) async {
     final app = await _open(
       tester,

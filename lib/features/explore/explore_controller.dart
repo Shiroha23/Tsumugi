@@ -28,7 +28,7 @@ bool supportsExplore(SourceManifest manifest) => switch (manifest.engine) {
 
 final _exploreName = RegExp(r'\bexplore\b');
 
-/// 已启用、清单可用且提供发现页的源（按注册表排序，所有媒体类型）。
+/// 已启用、清单可用且提供分类或源应用的源（按注册表排序，所有媒体类型）。
 @riverpod
 Stream<List<InstalledSource>> exploreSources(Ref ref) => ref
     .watch(sourceRegistryProvider)
@@ -36,7 +36,9 @@ Stream<List<InstalledSource>> exploreSources(Ref ref) => ref
     .map(
       (list) => [
         for (final s in list)
-          if (s.isUsable && supportsExplore(s.manifest!)) s,
+          if (s.isUsable &&
+              (supportsExplore(s.manifest!) || s.appStructure != null))
+            s,
       ],
     );
 

@@ -111,10 +111,17 @@ GoRouter router(Ref ref) {
         name: SourceHomeRoutes.name,
         pageBuilder: (_, state) {
           final sourceId = state.pathParameters['sourceId']!;
+          final root = state.uri.pathSegments.length == 2;
+          final session = root && state.uri.hasQuery ? state.pageKey : null;
           return MaterialPage<void>(
             key: state.pageKey,
             name: SourceHomeRoutes.name,
-            child: SourceEntryPage(key: ValueKey(sourceId), sourceId: sourceId),
+            child: SourceEntryPage(
+              key: ValueKey(sourceId),
+              sourceId: sourceId,
+              session: session,
+              query: root ? state.uri.queryParameters : const {},
+            ),
           );
         },
         routes: [
@@ -125,6 +132,10 @@ GoRouter router(Ref ref) {
               sourceId: state.pathParameters['sourceId']!,
               pageId: state.pathParameters['pageId']!,
               query: state.uri.queryParameters,
+              scope: switch (state.extra) {
+                final SourceAppRouteScope scope => scope,
+                _ => (session: null, hasRoot: true),
+              },
             ),
           ),
         ],
