@@ -46,6 +46,8 @@ void main() {
     Map<String, Object?>? link,
     Map<String, String> params = const {},
     Map<String, String> filters = const {},
+    int? limit,
+    void Function()? checkCancelled,
   }) async => await engine.appData(
     {
       'request': {'url': url, ...request},
@@ -64,6 +66,8 @@ void main() {
     params: params,
     filters: filters,
     page: 3,
+    limit: limit,
+    checkCancelled: checkCancelled,
   ) as Map<String, Object?>;
 
   test('应用变量在 URL 和请求体中编码，头模板仍可使用设置和登录值', () async {
@@ -195,5 +199,67 @@ void main() {
       (await search(list: r'json:$[ || json:$.items[*]'))['items'],
       hasLength(3),
     );
+    // 有分支正常求值（零匹配）就是空列表，不算求值失败。
+    expect(
+      (await search(list: r'json:$[ || json:$.missing[*]'))['items'],
+      isEmpty,
+    );
   });
+
+  test('够数即停，取消后不再求值后面的节点', () async {
+    var checks = 0;
+    final limited = await search(limit: 1, checkCancelled: () => checks++);
+    expect(limited['items'], hasLength(1));
+    expect(checks, 1);
+
+    var calls = 0;
+    await expectLater(
+      search(
+        checkCancelled: () {
+          if (++calls == 2) throw const _Cancelled();
+        },
+      ),
+      throwsA(isA<_Cancelled>()),
+    );
+    expect(calls, 2);
+  });
+
+  test('前面分支的空字符串照常回退，最后一个分支的空字符串保留', () async {
+    final result = await search(
+      link: const {
+        'page': 'author',
+        'params': {
+          'fallback': r'json:$.genre || json:$.author',
+          'last': r'json:$.missing || json:$.genre',
+        },
+      },
+    );
+    expect((result['items']! as List).first['link'], {
+      'page': 'author',
+      'params': {'fallback': 'Example Author', 'last': ''},
+    });
+  });
+
+  test('整个地址来自参数而参数缺省或为空时报 E_PARSE', () async {
+    for (final params in [
+      const <String, String>{},
+      const {'k': ' '},
+    ]) {
+      await expectLater(
+        search(url: '{{param.k}}', params: params),
+        throwsA(
+          isA<DeclarativeException>().having(
+            (e) => e.code,
+            'code',
+            DeclarativeException.parse,
+          ),
+        ),
+      );
+    }
+    expect(fetcher.requests, isEmpty);
+  });
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
 }

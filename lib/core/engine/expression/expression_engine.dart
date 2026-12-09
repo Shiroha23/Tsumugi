@@ -100,6 +100,7 @@ class ExpressionEngine {
   ];
 
   /// 保留最后一步的 JSON 值，供应用跳转检查参数类型及动态选项读取空字符串。
+  /// 空字符串只在最后一个 `||` 分支保留（§3.3：前面分支的空串仍触发回退）。
   Future<Object?> appField(String? source, Object? input) async {
     final result = await values(source, input, nodes: true, allowEmpty: true);
     final first = result.firstOrNull;
@@ -132,22 +133,30 @@ class ExpressionEngine {
       if (throwOnFailure) throw const FormatException('列表表达式语法错误');
       return const [];
     }
+    // 只有所有分支都求值失败时才抛出：有分支正常求值（哪怕零匹配）就是“空列表”。
     (Object, StackTrace)? failure;
-    for (final pipeline in expr.alternatives) {
+    var anyEvaluated = false;
+    final alternatives = expr.alternatives;
+    for (var i = 0; i < alternatives.length; i++) {
+      var failed = false;
       final result = await _runPipeline(
         expr,
-        pipeline,
+        alternatives[i],
         input,
         nodes,
-        allowEmpty,
-        onFailure: throwOnFailure
-            ? (error, stack) => failure = (error, stack)
-            : null,
+        allowEmpty && i == alternatives.length - 1,
+        onFailure: (error, stack) {
+          failed = true;
+          failure = (error, stack);
+        },
       );
+      if (!failed) anyEvaluated = true;
       if (nodes ? result.isNotEmpty : !_isEmpty(result)) return result;
     }
-    if (failure case (final error, final stack)) {
-      Error.throwWithStackTrace(error, stack);
+    if (throwOnFailure && !anyEvaluated) {
+      if (failure case (final error, final stack)) {
+        Error.throwWithStackTrace(error, stack);
+      }
     }
     return const [];
   }

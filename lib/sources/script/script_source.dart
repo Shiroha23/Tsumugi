@@ -178,7 +178,8 @@ class ScriptSource implements Source, UserWaitReporting {
       );
 
   @override
-  Future<AppDataResult> appData(AppDataRequest request) async {
+  Future<AppDataResult> appData(AppDataRequest raw) async {
+    final request = raw.sanitized(log: _host.log);
     final app = cachedAppStructure(manifest).structure;
     final rule = request.rule;
     if (app == null || rule is! ScriptAppDataRule) {

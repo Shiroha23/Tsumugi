@@ -1,3 +1,4 @@
+import '../../../core/engine/declarative/template.dart' show isAppTemplateKey;
 import '../common.dart';
 import 'app_links.dart';
 import 'app_models.dart';
@@ -61,6 +62,39 @@ final class AppDataRequest {
   final Map<String, String> filters;
   final int page;
   final int? limit;
+
+  /// 本次最多保留的条目数（§9.2 的显示上限、横幅 10、链接 50、选项 300）；feed 页为 null。
+  int? get maxItems => switch (output) {
+    AppDataOutput.banners => limit == null || limit! > 10 ? 10 : limit,
+    AppDataOutput.links => limit ?? 50,
+    AppDataOutput.filterOptions => 300,
+    AppDataOutput.searchItems => limit,
+  };
+
+  /// 引擎入口的纵深防御：参数与筛选通常来自已校验的跳转与选项，这里再丢弃
+  /// 名称不合法、参数超过 1024 字符或筛选值超过 256 字符的项（source-spec §9.3、§9.5）。
+  AppDataRequest sanitized({void Function(String)? log}) {
+    Map<String, String> keep(Map<String, String> values, String kind, int max) {
+      final out = <String, String>{};
+      for (final MapEntry(:key, :value) in values.entries) {
+        if (!isAppTemplateKey(key) || exceedsAppTextLimit(value, max)) {
+          log?.call('忽略无效的应用$kind：名称或长度不合法');
+          continue;
+        }
+        out[key] = value;
+      }
+      return out;
+    }
+
+    return AppDataRequest(
+      rule: rule,
+      output: output,
+      params: keep(params, '参数', 1024),
+      filters: keep(filters, '筛选值', 256),
+      page: page < 1 ? 1 : page,
+      limit: limit,
+    );
+  }
 }
 
 sealed class AppDataResult {

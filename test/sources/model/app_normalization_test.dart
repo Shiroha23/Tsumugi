@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/sources/model/app/app_data.dart';
 import 'package:tsumugi/sources/model/app_structure.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -379,5 +380,22 @@ void main() {
       },
     ])!;
     expect(options.map((o) => o.children.length), [2, 2]);
+  });
+
+  test('请求入口丢弃不合法的参数名与超长的参数 / 筛选值', () {
+    final logs = <String>[];
+    final request = AppDataRequest(
+      rule: const ScriptAppDataRule('browse'),
+      output: AppDataOutput.banners,
+      params: {'id': '1', 'bad-key': 'x', 'long': 'x' * 1025, 'ok': 'x' * 1024},
+      filters: {'genre': 'a', 'long': 'x' * 257, '': 'x'},
+      page: 0,
+      limit: 30,
+    ).sanitized(log: logs.add);
+    expect(request.params.keys, ['id', 'ok']);
+    expect(request.filters.keys, ['genre']);
+    expect(request.page, 1);
+    expect(request.maxItems, 10);
+    expect(logs, hasLength(4));
   });
 }

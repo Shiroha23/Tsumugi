@@ -493,7 +493,7 @@ class _AppParser {
       _stringMap(map['params'], '$path.params');
     }
     if (map.containsKey('title')) {
-      _string(map['title'], '$path.title', allowEmpty: true);
+      _string(map['title'], '$path.title');
     }
   }
 

@@ -15,6 +15,7 @@ import '../model/common.dart';
 import '../model/content.dart';
 import '../model/manifest.dart';
 import '../source.dart';
+import '../source_call.dart';
 
 /// `engine: "declarative"` 的 [Source] 实现：把 [DeclarativeEngine] 产出的 JSON
 /// 转成 `lib/sources/model/` 中的模型，并把引擎错误映射为 [SourceException]。
@@ -149,7 +150,8 @@ class DeclarativeSource implements Source {
       );
 
   @override
-  Future<AppDataResult> appData(AppDataRequest request) => _guard(() async {
+  Future<AppDataResult> appData(AppDataRequest raw) => _guard(() async {
+    final request = raw.sanitized(log: _log);
     final app = cachedAppStructure(manifest).structure;
     final rule = request.rule;
     if (app == null || rule is! DeclarativeAppDataRule) {
@@ -167,6 +169,12 @@ class DeclarativeSource implements Source {
       params: request.params,
       filters: request.filters,
       page: request.page,
+      limit: request.maxItems,
+      checkCancelled: () {
+        if (SourceCallTicket.current?.cancelled ?? false) {
+          throw const SourceCallCancelledException();
+        }
+      },
     );
     return normalizeAppDataResult(
       json,
@@ -216,6 +224,8 @@ class DeclarativeSource implements Source {
         e.status,
       );
     } on SourceException {
+      rethrow;
+    } on SourceCallCancelledException {
       rethrow;
     } on Object catch (e) {
       // 模型转换失败等。

@@ -11,6 +11,7 @@ class DeclarativeException implements Exception {
   static const network = 'E_NETWORK';
   static const http = 'E_HTTP';
   static const hostNotAllowed = 'E_HOST_NOT_ALLOWED';
+  static const parse = 'E_PARSE';
   static const unsupported = 'E_UNSUPPORTED';
 
   final String code;
@@ -118,6 +119,8 @@ class DeclarativeEngine {
     required Map<String, String> params,
     required Map<String, String> filters,
     required int page,
+    int? limit,
+    void Function()? checkCancelled,
   }) async {
     final rule = AppRequestRule.fromJson(json);
     final doc = await _fetch(
@@ -132,6 +135,8 @@ class DeclarativeEngine {
       doc,
       'app.data',
       throwOnFailure: true,
+      limit: limit,
+      checkCancelled: checkCancelled,
     );
     if (output == DeclarativeAppOutput.filterOptions) return items;
     return {
@@ -146,6 +151,8 @@ class DeclarativeEngine {
     SourceDocument doc,
     String where, {
     bool throwOnFailure = false,
+    int? limit,
+    void Function()? checkCancelled,
   }) async {
     final known = switch (output) {
       DeclarativeAppOutput.searchItems => _searchFields,
@@ -168,6 +175,10 @@ class DeclarativeEngine {
       doc,
       throwOnFailure: throwOnFailure,
     )) {
+      // 字段可能含 js: 片段：够数即停，被放弃的调用不再继续求值（§9.6）。
+      // 规范化还可能再丢弃个别条目，所以结果可能少于上限。
+      if (limit != null && items.length >= limit) break;
+      checkCancelled?.call();
       final item = switch (output) {
         DeclarativeAppOutput.searchItems => await _searchItem(f, node, where),
         DeclarativeAppOutput.banners => <String, Object?>{
@@ -257,6 +268,7 @@ class DeclarativeEngine {
           DeclarativeAppOutput.links,
           doc,
           'detail.links',
+          limit: 20,
         ),
     };
   }
@@ -469,8 +481,14 @@ class DeclarativeEngine {
         renderTemplate(t, requestVars, onMissing: missing);
 
     final urlParam = wholeUrlParam(rule.url);
-    final rendered =
-        (urlParam == null ? null : params[urlParam]) ?? render(rule.url);
+    if (urlParam != null && (params[urlParam]?.trim() ?? '').isEmpty) {
+      // 地址整个来自参数而参数缺省：是规则与调用不匹配，不是网络问题。
+      throw DeclarativeException(
+        DeclarativeException.parse,
+        '地址参数 $urlParam 为空',
+      );
+    }
+    final rendered = urlParam == null ? render(rule.url) : params[urlParam]!;
     final url = resolveUrl(baseUrl, rendered);
     if (url == null) {
       throw DeclarativeException(
