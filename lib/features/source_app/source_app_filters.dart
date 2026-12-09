@@ -18,26 +18,62 @@ class SourceAppFilters extends StatelessWidget {
   final SourceAppController controller;
   final Object instance;
 
-  Widget _group(AppPageView view, int index) => _FilterGroup(
-    filter: view.filters[index],
-    onSelect: (level, option) => controller.selectFilter(
-      instance,
-      view.contentKey,
-      index,
-      level,
-      option,
-    ),
-    onRetry: view.waitingForOptions
-        ? null
-        : () => controller.retryOptions(instance, index, view.contentKey),
-  );
+  Widget _group(AppPageView view, int index, {bool Function()? canAct}) =>
+      _FilterGroup(
+        filter: view.filters[index],
+        onSelect: (level, option) {
+          if (canAct?.call() == false) return;
+          controller.selectFilter(
+            instance,
+            view.contentKey,
+            index,
+            level,
+            option,
+          );
+        },
+        onRetry: view.waitingForOptions
+            ? null
+            : () {
+                if (canAct?.call() == false) return;
+                controller.retryOptions(instance, index, view.contentKey);
+              },
+      );
 
-  void _openSheet(BuildContext context) {
-    // 底部面板属于当前页面，面板内的修改仍可立即发出请求。
-    late final PersistentBottomSheetController sheet;
-    sheet = Scaffold.of(context).showBottomSheet(
-      (context) => Consumer(
-        builder: (context, ref, _) {
+  Future<void> _openSheet(BuildContext context) async {
+    final pageRoute = ModalRoute.of(context);
+    final contentKey = page.contentKey;
+    ModalRoute<dynamic>? sheetRoute;
+    bool isCurrent() => sheetRoute?.isCurrent == true;
+    bool isValid() =>
+        context.mounted &&
+        pageRoute?.isActive == true &&
+        controller.canUseFilterSheet(instance, contentKey);
+
+    void close() {
+      final route = sheetRoute;
+      if (route == null || !route.isActive) return;
+      if (route.isCurrent) {
+        route.navigator!.pop();
+      } else {
+        route.navigator!.removeRoute(route);
+      }
+    }
+
+    bool canAct() {
+      if (!isValid() || !isCurrent()) {
+        close();
+        return false;
+      }
+      return true;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, ref, _) {
+          sheetRoute = ModalRoute.of(sheetContext);
+          final current = ModalRoute.isCurrentOf(sheetContext) == true;
           final view = ref
               .watch(
                 sourceAppControllerProvider((
@@ -46,7 +82,16 @@ class SourceAppFilters extends StatelessWidget {
                 )),
               )
               .pages[instance];
-          if (view == null) return const SizedBox.shrink();
+          final valid = view != null && isValid();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!sheetContext.mounted) return;
+            if (!isValid()) {
+              close();
+            } else if (current && isCurrent()) {
+              controller.showFilterSheet(instance, contentKey, isCurrent);
+            }
+          });
+          if (!valid) return const SizedBox.shrink();
           return SafeArea(
             top: false,
             child: Column(
@@ -58,7 +103,7 @@ class SourceAppFilters extends StatelessWidget {
                     const Expanded(child: Text('更多筛选')),
                     IconButton(
                       tooltip: '关闭',
-                      onPressed: () => sheet.close(),
+                      onPressed: close,
                       icon: const Icon(Icons.close),
                     ),
                   ],
@@ -69,7 +114,7 @@ class SourceAppFilters extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     children: [
                       for (final (index, _) in view.filters.indexed.skip(3))
-                        _group(view, index),
+                        _group(view, index, canAct: canAct),
                     ],
                   ),
                 ),
@@ -82,6 +127,7 @@ class SourceAppFilters extends StatelessWidget {
         maxHeight: MediaQuery.sizeOf(context).height * 0.7,
       ),
     );
+    controller.hideFilterSheet(isCurrent);
   }
 
   @override

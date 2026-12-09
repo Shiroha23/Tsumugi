@@ -6,7 +6,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
-import '../../sources/runtime/source_runtime.dart';
 import '../../sources/source.dart';
 import '../common/paged_feed.dart';
 import '../common/source_search.dart';
@@ -88,6 +87,8 @@ class SourceAppController extends _$SourceAppController {
   bool _applyRootQuery = false;
   Object? _visible;
   bool Function()? _routeIsCurrent;
+  ({Object instance, Object contentKey, bool Function() isCurrent})?
+  _filterSheet;
   bool _searching = false;
   String _keyword = '';
   PagedFeed _searchFeed = const PagedFeed();
@@ -98,16 +99,12 @@ class SourceAppController extends _$SourceAppController {
   @override
   SourceAppView build(SourceAppKey app) {
     final sourceId = app.sourceId;
-    _queue = SourceAppQueue(
-      () => ref.read(sourceRuntimeProvider).get(sourceId),
-    );
+    _queue = ref.watch(sourceAppQueueProvider(sourceId));
     watchSourceChanges(ref, sourceId, _syncSource);
     ref.onDispose(() {
-      _queue.cancel();
+      _queue.hide(this);
+      _cancelSessionCalls();
       _searchCalls.nextGeneration();
-      for (final page in _pages.values) {
-        page.invalidate();
-      }
       _pages.clear();
       _routes.clear();
     });
@@ -128,6 +125,14 @@ class SourceAppController extends _$SourceAppController {
 
   void _publish() => state = _view;
 
+  void _cancelSessionCalls() {
+    _queue.cancel(_searchOwner);
+    for (final page in _pages.values) {
+      _queue.cancel(page);
+      page.invalidate();
+    }
+  }
+
   void _syncSource(AsyncValue<InstalledSource?> installed, bool changed) {
     final source = installed.value;
     final structure = source?.isUsable == true ? source!.appStructure : null;
@@ -139,11 +144,8 @@ class SourceAppController extends _$SourceAppController {
       return;
     }
 
-    _queue.cancel();
+    _cancelSessionCalls();
     _searchCalls.nextGeneration();
-    for (final page in _pages.values) {
-      page.invalidate();
-    }
     final previousPages = Map.of(_pages);
     _pages.clear();
     if (structure == null) {
@@ -221,10 +223,13 @@ class SourceAppController extends _$SourceAppController {
 
   void registerPage(Object instance, String pageId, Map<String, String> query) {
     final link = PageLink(pageId, params: query);
-    _queue.cancel(page: instance);
-    _pages.remove(instance)?.invalidate();
+    if (_pages.remove(instance) case final old?) {
+      _queue.cancel(old);
+      old.invalidate();
+    }
     _routes[instance] = link;
     _putPage(instance, link);
+    _updateQueueVisibility();
     _publish();
   }
 
@@ -239,12 +244,14 @@ class SourceAppController extends _$SourceAppController {
   }
 
   void cancelPage(Object instance) {
-    _queue.cancel(page: instance);
-    _pages[instance]?.invalidate();
+    if (_pages[instance] case final page?) {
+      _queue.cancel(page);
+      page.invalidate();
+    }
     if (_visible == instance) {
       _visible = null;
-      _updateQueueVisibility();
     }
+    _updateQueueVisibility();
   }
 
   void setVisible(Object page, bool visible, bool Function() isCurrent) {
@@ -258,18 +265,60 @@ class SourceAppController extends _$SourceAppController {
   }
 
   void _updateQueueVisibility() {
-    _queue.show(
-      _structure == null
-          ? null
-          : _searching && _visible != null && _visible == _tab
-          ? _searchOwner
-          : _visible,
-      _routeIsCurrent,
-    );
+    final sheet = _filterSheet;
+    if (sheet != null &&
+        sheet.isCurrent() &&
+        canUseFilterSheet(sheet.instance, sheet.contentKey)) {
+      _queue.show(this, _pages[sheet.instance]!, sheet.isCurrent);
+      return;
+    }
+    final routeIsCurrent = _routeIsCurrent;
+    final page = _searching && _visible != null && _visible == _tab
+        ? _searchOwner
+        : _pages[_visible];
+    if (page != null && routeIsCurrent != null && routeIsCurrent()) {
+      _queue.show(this, page, routeIsCurrent);
+    } else {
+      _queue.hide(this);
+    }
   }
 
-  bool _isVisible(Object page) =>
-      _visible == page && !(page == _tab && _searching);
+  bool canUseFilterSheet(Object instance, Object contentKey) =>
+      ref.mounted &&
+      identical(_pages[instance]?.contentKey, contentKey) &&
+      (instance is! AppTabKey || (instance == _tab && !_searching));
+
+  /// 面板占据最上层路由时，筛选调用仍归属于打开面板的页面。
+  void showFilterSheet(
+    Object instance,
+    Object contentKey,
+    bool Function() isCurrent,
+  ) {
+    if (!canUseFilterSheet(instance, contentKey)) return;
+    _filterSheet = (
+      instance: instance,
+      contentKey: contentKey,
+      isCurrent: isCurrent,
+    );
+    _updateQueueVisibility();
+  }
+
+  void hideFilterSheet(bool Function() isCurrent) {
+    if (!ref.mounted || _filterSheet?.isCurrent != isCurrent) return;
+    _filterSheet = null;
+    _updateQueueVisibility();
+  }
+
+  bool _isVisible(Object page) {
+    final sheet = _filterSheet;
+    return (sheet != null &&
+            sheet.instance == page &&
+            sheet.isCurrent() &&
+            canUseFilterSheet(page, sheet.contentKey)) ||
+        (_visible == page &&
+            _routeIsCurrent?.call() == true &&
+            !(page == _tab && _searching));
+  }
 
   void selectTab(
     AppTabKey tab, {
@@ -287,8 +336,10 @@ class SourceAppController extends _$SourceAppController {
     final old = _pages[tab];
     if (old == null ||
         (params != null && !mapEquals(params, old.link.params))) {
-      _queue.cancel(page: tab);
-      old?.invalidate();
+      if (old != null) {
+        _queue.cancel(old);
+        old.invalidate();
+      }
       _putPage(tab, PageLink(tab.page, params: params ?? const {}));
     }
     if (_visible == previous) _visible = tab;
@@ -325,7 +376,7 @@ class SourceAppController extends _$SourceAppController {
         page.sections[index].result != null) {
       return;
     }
-    unawaited(_loadSection(instance, page, index));
+    unawaited(_loadSection(page, index));
   }
 
   Future<void> switchSection(Object instance, int index, String value) async {
@@ -333,15 +384,15 @@ class SourceAppController extends _$SourceAppController {
     if (page == null || !_isVisible(instance)) return;
     final section = page.sections[index];
     if (section.selected == value) return;
-    _cancelSection(instance, page, index);
+    _cancelSection(page, index);
     section.selected = value;
-    await _loadSection(instance, page, index);
+    await _loadSection(page, index);
   }
 
-  void _cancelSection(Object instance, _PageInstance page, int index) {
+  void _cancelSection(_PageInstance page, int index) {
     final section = page.sections[index];
     section.calls.nextGeneration();
-    _queue.cancel(page: instance, owner: section.calls);
+    _queue.cancel(page, owner: section.calls);
     section.result = null;
   }
 
@@ -352,7 +403,7 @@ class SourceAppController extends _$SourceAppController {
         page.sections[index].result is! AsyncError) {
       return;
     }
-    await _loadSection(instance, page, index);
+    await _loadSection(page, index);
   }
 
   Future<void> retryErrors(Object instance) async {
@@ -360,33 +411,27 @@ class SourceAppController extends _$SourceAppController {
     if (page == null) return;
     await Future.wait([
       for (var i = 0; i < page.sections.length; i++)
-        if (page.sections[i].result is AsyncError)
-          _loadSection(instance, page, i),
+        if (page.sections[i].result is AsyncError) _loadSection(page, i),
     ]);
   }
 
   Future<void> refresh(Object instance) async {
     final page = _pages[instance];
     if (page == null || !_isVisible(instance)) return;
-    _queue.cancel(page: instance);
+    _queue.cancel(page);
     page.invalidate();
     page.feed = const PagedFeed();
     if (page.definition.kind == AppPageKind.feed) {
       page.optionsReady = false;
-      if (await _loadOptions(instance, page)) await loadFeed(instance);
+      if (await _loadOptions(page)) await loadFeed(instance);
     } else {
       await Future.wait([
-        for (var i = 0; i < page.sections.length; i++)
-          _loadSection(instance, page, i),
+        for (var i = 0; i < page.sections.length; i++) _loadSection(page, i),
       ]);
     }
   }
 
-  Future<void> _loadSection(
-    Object instance,
-    _PageInstance page,
-    int index,
-  ) async {
+  Future<void> _loadSection(_PageInstance page, int index) async {
     final section = page.sections[index];
     final definition = page.definition.sections[index];
     final generation = section.calls.generation;
@@ -402,7 +447,7 @@ class SourceAppController extends _$SourceAppController {
     );
     final AsyncValue<AppDataResult> result = await AsyncValue.guard(
       () => _queue.call(
-        instance,
+        page,
         section.calls,
         ref.read(exploreTimeoutProvider),
         (source) => source.appData(request),
@@ -413,14 +458,14 @@ class SourceAppController extends _$SourceAppController {
     _publish();
   }
 
-  Future<bool> _loadOptions(Object instance, _PageInstance page) async {
+  Future<bool> _loadOptions(_PageInstance page) async {
     final generation = page.optionsCalls.generation;
     page.loadingOptions = true;
     _publish();
     await Future.wait([
       for (final filter in page.filters)
         if (filter.definition.optionsFrom != null)
-          _loadOption(instance, page, filter, preserve: true),
+          _loadOption(page, filter, preserve: true),
     ]);
     if (!ref.mounted || !page.optionsCalls.isCurrent(generation)) return false;
     page.loadingOptions = false;
@@ -429,7 +474,6 @@ class SourceAppController extends _$SourceAppController {
   }
 
   Future<void> _loadOption(
-    Object instance,
     _PageInstance page,
     _FilterInstance filter, {
     required bool preserve,
@@ -449,7 +493,7 @@ class SourceAppController extends _$SourceAppController {
     );
     final result = await AsyncValue.guard(
       () => _queue.call(
-        instance,
+        page,
         page.optionsCalls,
         ref.read(exploreTimeoutProvider),
         (source) async =>
@@ -479,7 +523,7 @@ class SourceAppController extends _$SourceAppController {
     if (filter.error == null || filter.loading) return;
     final previous = filter.value;
     final generation = page.optionsCalls.generation;
-    await _loadOption(instance, page, filter, preserve: false);
+    await _loadOption(page, filter, preserve: false);
     if (!ref.mounted || !page.optionsCalls.isCurrent(generation)) return;
     if (filter.value != previous) await _restartFeed(instance, page);
   }
@@ -507,7 +551,16 @@ class SourceAppController extends _$SourceAppController {
     }
     final previous = filter.value;
     filter.selected = _completePath([...filter.selected.take(level), option]);
-    if (previous != filter.value && page.optionsReady) {
+    if (previous == filter.value) {
+      _publish();
+    } else if (filter.definition.optionsFrom == null &&
+        page.filters.any((group) => group.definition.optionsFrom != null)) {
+      page.optionsCalls.nextGeneration();
+      _queue.cancel(page, owner: page.optionsCalls);
+      page.optionsReady = false;
+      _resetFeed(page);
+      if (await _loadOptions(page)) await loadFeed(instance);
+    } else if (page.optionsReady) {
       await _restartFeed(instance, page);
     } else {
       _publish();
@@ -515,10 +568,14 @@ class SourceAppController extends _$SourceAppController {
   }
 
   Future<void> _restartFeed(Object instance, _PageInstance page) async {
-    page.feedCalls.nextGeneration();
-    _queue.cancel(page: instance, owner: page.feedCalls);
-    page.feed = const PagedFeed();
+    _resetFeed(page);
     await loadFeed(instance);
+  }
+
+  void _resetFeed(_PageInstance page) {
+    page.feedCalls.nextGeneration();
+    _queue.cancel(page, owner: page.feedCalls);
+    page.feed = const PagedFeed();
   }
 
   Future<void> loadFeed(Object instance, {Object? initialContentKey}) async {
@@ -532,7 +589,7 @@ class SourceAppController extends _$SourceAppController {
       return;
     }
     if (!page.optionsReady) {
-      if (page.loadingOptions || !await _loadOptions(instance, page)) return;
+      if (page.loadingOptions || !await _loadOptions(page)) return;
     }
     final filters = {
       for (final filter in page.filters) filter.definition.key: filter.value,
@@ -544,7 +601,7 @@ class SourceAppController extends _$SourceAppController {
         _publish();
       },
       (number) => _queue.call(
-        instance,
+        page,
         page.feedCalls,
         ref.read(exploreTimeoutProvider),
         (source) async {
@@ -574,7 +631,7 @@ class SourceAppController extends _$SourceAppController {
 
   void exitSearch() {
     _searchCalls.nextGeneration();
-    _queue.cancel(page: _searchOwner);
+    _queue.cancel(_searchOwner);
     _searching = false;
     _keyword = '';
     _searchFeed = const PagedFeed();
@@ -585,7 +642,7 @@ class SourceAppController extends _$SourceAppController {
   Future<void> search(String keyword) async {
     if (!_searching) return;
     _searchCalls.nextGeneration();
-    _queue.cancel(page: _searchOwner);
+    _queue.cancel(_searchOwner);
     _keyword = keyword.trim();
     _searchFeed = const PagedFeed();
     _publish();

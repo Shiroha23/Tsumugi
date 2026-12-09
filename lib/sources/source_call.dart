@@ -88,11 +88,13 @@ class SourceCallTimeoutException extends TimeoutException {
 /// - 超时后取消这次调用（[ticket]，缺省新建），以 [SourceCallTimeoutException] 失败；
 ///   之后底层调用的结果或错误被丢弃。调用方也可以自行 `ticket.cancel()`（如被新的搜索取代），
 ///   此时以 [SourceCallCancelledException] 失败。
+/// - [onSettled] 在底层工作完成时调用，包括界面已经超时的情况。
 Future<T> runSourceCall<T>({
   required Future<Source> Function() acquire,
   required Future<T> Function(Source source) run,
   required Duration timeout,
   SourceCallTicket? ticket,
+  void Function()? onSettled,
 }) {
   final t = ticket ?? SourceCallTicket();
   final done = Completer<T>();
@@ -151,11 +153,13 @@ Future<T> runSourceCall<T>({
       })
       .then(
         (value) {
+          onSettled?.call();
           if (done.isCompleted) return;
           finish();
           done.complete(value);
         },
         onError: (Object e, StackTrace st) {
+          onSettled?.call();
           if (done.isCompleted) return;
           finish();
           done.completeError(e, st);

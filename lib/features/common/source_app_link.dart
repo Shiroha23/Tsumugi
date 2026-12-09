@@ -10,11 +10,15 @@ import '../source_home/source_home_routes.dart';
 import 'search_item_tile.dart';
 import 'source_search.dart';
 
-bool canFollowSourceAppSearch(InstalledSource source) =>
-    switch (source.manifest) {
-      final manifest? => supportsSourceSearch(manifest),
-      null => false,
-    };
+bool canFollowSourceAppLink(InstalledSource source, Link link) {
+  final structure = source.isUsable ? source.appStructure : null;
+  if (structure == null) return false;
+  return switch (link) {
+    ItemLink() => true,
+    PageLink(:final page) => structure.pages.containsKey(page),
+    SearchLink() => supportsSourceSearch(source.manifest!),
+  };
+}
 
 /// 源给出的 Link 只有本源页面、条目和搜索三个目的地。
 void followSourceAppLink(
@@ -25,8 +29,7 @@ void followSourceAppLink(
   void Function(String page, Map<String, String> params)? onTab,
   ValueChanged<String>? onSearch,
 }) {
-  final structure = source.isUsable ? source.appStructure : null;
-  if (structure == null) return;
+  if (!canFollowSourceAppLink(source, link)) return;
   switch (link) {
     case ItemLink(:final id):
       openSearchItem(
@@ -36,8 +39,7 @@ void followSourceAppLink(
         item: SearchItem(id: id, title: ''),
       );
     case PageLink(:final page, :final params):
-      if (!structure.pages.containsKey(page)) return;
-      if (structure.tabs.any((tab) => tab.page == page)) {
+      if (source.appStructure!.tabs.any((tab) => tab.page == page)) {
         if (onTab != null) {
           onTab(page, params);
         } else {
@@ -56,7 +58,6 @@ void followSourceAppLink(
         );
       }
     case SearchLink(:final keyword):
-      if (!canFollowSourceAppSearch(source)) return;
       if (onSearch != null) {
         onSearch(keyword);
       } else {

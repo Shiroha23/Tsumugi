@@ -9,7 +9,6 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/widgets/source_error_view.dart';
-import '../../../sources/model/app_structure.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
@@ -371,11 +370,7 @@ class _HeaderState extends State<_Header> {
                 final source = findInstalledSource(installed, widget.sourceId);
                 if (source == null) return const SizedBox.shrink();
                 final links = detail.links
-                    .where(
-                      (item) =>
-                          item.link is! SearchLink ||
-                          canFollowSourceAppSearch(source),
-                    )
+                    .where((item) => canFollowSourceAppLink(source, item.link))
                     .toList();
                 if (links.isEmpty) return const SizedBox.shrink();
                 return Padding(

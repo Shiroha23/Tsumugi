@@ -204,7 +204,8 @@ void main() {
             _filter('language', '语言', [_option('全部语言', '')]),
             _filter('sort', '排序', [_option('最新', 'new'), _option('热门', 'hot')]),
           ]),
-        }),
+          'browse': _sections([_section('分类内容')]),
+        }, secondTab: true),
         size: Size(wide ? 920 : 390, 760),
         onData: (request) async {
           requests.add(request);
@@ -223,6 +224,7 @@ void main() {
       } else {
         expect(find.text('热门'), findsNothing);
         await _tap(tester, '更多筛选');
+        expect(find.text('分类').hitTestable(), findsNothing);
       }
       await _tap(tester, '热门');
       expect(requests.last.filters, {
@@ -236,10 +238,46 @@ void main() {
         await tester.tap(find.byTooltip('关闭'));
         await tester.pumpAndSettle();
         expect(find.text('更多筛选（1）'), findsOneWidget);
+        await _tap(tester, '分类');
+        expect(find.text('分类内容'), findsOneWidget);
+        expect(find.text('更多筛选（1）'), findsNothing);
       }
       await app.dispose(tester);
     });
   }
+
+  testWidgets('更多筛选面板在源更新重建页面后关闭', (tester) async {
+    final structure = _app({
+      'home': _feed([
+        _filter('one', '第一组', [_option('甲', '')]),
+        _filter('two', '第二组', [_option('乙', '')]),
+        _filter('three', '第三组', [_option('丙', '')]),
+        _filter('sort', '排序', [_option('最新', ''), _option('热门', 'hot')]),
+      ]),
+    });
+    final requests = <AppDataRequest>[];
+    final app = await _open(
+      tester,
+      structure,
+      onData: (request) async {
+        requests.add(request);
+        return _items('列表');
+      },
+    );
+    await _tap(tester, '更多筛选');
+    final staleSelect = tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '热门'))
+        .onSelected!;
+    await app.install(tester, [_manifest(structure, version: '2.0.0')]);
+    await tester.pumpAndSettle();
+    expect(find.text('热门'), findsNothing);
+    expect(find.byTooltip('关闭'), findsNothing);
+    expect(find.text('更多筛选').hitTestable(), findsOneWidget);
+    staleSelect(true);
+    await tester.pumpAndSettle();
+    expect(requests.map((call) => call.filters['sort']), ['', '']);
+    await app.dispose(tester);
+  });
 
   testWidgets('筛选改动取消旧调用及排队请求，过时结果不会显示', (tester) async {
     final pending = <Completer<AppDataResult>>[];
@@ -347,6 +385,95 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('改静态筛选取消旧动态选项并在新选项结束后加载，改动态筛选只加载列表', (tester) async {
+    final requests = <AppDataRequest>[];
+    final options = <Completer<AppDataResult>>[];
+    final tickets = <SourceCallTicket>[];
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([
+          _filter('status', '状态', [
+            _option('全部状态', ''),
+            _option('连载', 'ongoing'),
+          ]),
+          _dynamic('tag', '标签'),
+        ]),
+      }),
+      settle: false,
+      onData: (request) {
+        requests.add(request);
+        if (_ruleName(request) == '/feed') return Future.value(_items('列表'));
+        tickets.add(SourceCallTicket.current!);
+        final done = Completer<AppDataResult>();
+        options.add(done);
+        return done.future;
+      },
+    );
+    expect(requests.single.filters, {'status': ''});
+    await tester.tap(find.text('连载'));
+    await _frames(tester);
+    expect(tickets.first.cancelled, isTrue);
+    expect(requests.map(_ruleName), ['/tag', '/tag']);
+    expect(requests.last.filters, {'status': 'ongoing'});
+    options.first.complete(
+      AppFilterOptionsResult([FilterOption(name: '旧选项', value: 'old')]),
+    );
+    await _frames(tester);
+    expect(find.text('旧选项'), findsNothing);
+    expect(requests.map(_ruleName), ['/tag', '/tag']);
+    options.last.complete(
+      AppFilterOptionsResult([
+        FilterOption(name: '热门', value: 'hot'),
+        FilterOption(name: '最新', value: 'new'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.map(_ruleName), ['/tag', '/tag', '/feed']);
+    expect(requests.last.page, 1);
+    expect(requests.last.filters, {'status': 'ongoing', 'tag': 'hot'});
+    await _tap(tester, '最新');
+    expect(requests.map(_ruleName), ['/tag', '/tag', '/feed', '/feed']);
+    expect(requests.last.page, 1);
+    expect(requests.last.filters, {'status': 'ongoing', 'tag': 'new'});
+    expect(find.text('旧选项'), findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('动态选项超时显示重试并以空值加载列表', (tester) async {
+    final pending = Completer<AppDataResult>();
+    late SourceCallTicket ticket;
+    final requests = <AppDataRequest>[];
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([_dynamic('tag', '标签')]),
+      }),
+      overrides: [
+        exploreTimeoutProvider.overrideWithValue(
+          const Duration(milliseconds: 20),
+        ),
+      ],
+      onData: (request) {
+        requests.add(request);
+        if (_ruleName(request) == '/feed') return Future.value(_items('列表'));
+        ticket = SourceCallTicket.current!;
+        return pending.future;
+      },
+    );
+    expect(ticket.cancelled, isTrue);
+    expect(find.widgetWithText(TextButton, '重试'), findsOneWidget);
+    expect(find.text('列表0'), findsOneWidget);
+    expect(requests.map(_ruleName), ['/tag', '/feed']);
+    expect(requests.last.filters, {'tag': ''});
+    pending.complete(
+      AppFilterOptionsResult([FilterOption(name: '迟到选项', value: 'late')]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('迟到选项'), findsNothing);
+    await app.dispose(tester);
+  });
+
   testWidgets('离开页面取消动态选项与排队调用', (tester) async {
     final tickets = <SourceCallTicket>[];
     final requests = <String>[];
@@ -400,12 +527,12 @@ void main() {
         if (_ruleName(request) == '/feed') return _items('列表');
         return AppFilterOptionsResult([
           FilterOption(name: '热门', value: 'hot'),
-          if (++fetches < 3) FilterOption(name: '最新', value: 'new'),
+          if (++fetches < 4) FilterOption(name: '最新', value: 'new'),
         ]);
       },
     );
-    await _tap(tester, '连载');
     await _tap(tester, '最新');
+    await _tap(tester, '连载');
     await tester.tap(find.byTooltip('刷新'));
     await tester.pumpAndSettle();
     expect(_selected(tester, '最新'), isTrue);
@@ -413,7 +540,7 @@ void main() {
     expect(requests.last.filters, {'status': 'ongoing', 'tag': 'new'});
     await tester.drag(find.byType(RefreshIndicator), const Offset(0, 320));
     await tester.pumpAndSettle();
-    expect(fetches, 3);
+    expect(fetches, 4);
     expect(_selected(tester, '热门'), isTrue);
     expect(_selected(tester, '连载'), isTrue);
     expect(requests.last.filters, {'status': 'ongoing', 'tag': 'hot'});
@@ -573,6 +700,92 @@ void main() {
       await _tap(tester, '首页');
       expect(calls, ['/first', '/second']);
       expect(find.text('/first0'), findsOneWidget);
+      await app.dispose(tester);
+    });
+  }
+
+  for (final closeUpper in [false, true]) {
+    testWidgets(closeUpper ? '关闭上层源应用会话只取消该会话的调用' : '详情标签打开同源新会话后仍共用两个调用名额', (
+      tester,
+    ) async {
+      final pending = <String, Completer<AppDataResult>>{};
+      final tickets = <String, SourceCallTicket>{};
+      var running = 0;
+      var peak = 0;
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            _section('entry', type: 'links'),
+            _section('lower-one'),
+            _section('lower-two'),
+          ]),
+          'browse': _sections([_section('upper-one'), _section('upper-two')]),
+        }, secondTab: true),
+        settle: false,
+        source: (manifest) => FakeSource(
+          manifest,
+          onDetail: (id) async => Detail(
+            id: id,
+            title: '详情',
+            links: [LinkItem(title: '分类入口', link: PageLink('browse'))],
+          ),
+          onAppData: (request) async {
+            peak = max(peak, ++running);
+            final name = _ruleName(request);
+            try {
+              if (name == '/entry') {
+                return const AppLinksResult([
+                  LinkItem(title: '详情入口', link: ItemLink('/one')),
+                ]);
+              }
+              tickets[name] = SourceCallTicket.current!;
+              final done = pending[name] = Completer<AppDataResult>();
+              return await done.future;
+            } finally {
+              running--;
+            }
+          },
+        ),
+      );
+      expect(pending.keys, ['/lower-one', '/lower-two']);
+      await tester.tap(find.text('详情入口'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, '分类入口'));
+      await _frames(tester);
+      expect(find.byType(SourceAppPage), findsOneWidget);
+      expect(pending.keys, ['/lower-one', '/lower-two']);
+
+      pending['/lower-one']!.complete(_items('下层一'));
+      await _frames(tester);
+      expect(pending.keys, ['/lower-one', '/lower-two', '/upper-one']);
+      if (closeUpper) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(tickets['/lower-two']!.cancelled, isFalse);
+        expect(tickets['/upper-one']!.cancelled, isTrue);
+        pending['/lower-two']!.complete(_items('下层二'));
+        pending['/upper-one']!.complete(_items('上层一'));
+        await tester.pumpAndSettle();
+        expect(pending.containsKey('/upper-two'), isFalse);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('下层二0'), findsOneWidget);
+      } else {
+        pending['/lower-two']!.complete(_items('下层二'));
+        await _frames(tester);
+        expect(pending.keys, [
+          '/lower-one',
+          '/lower-two',
+          '/upper-one',
+          '/upper-two',
+        ]);
+        pending['/upper-one']!.complete(_items('上层一'));
+        pending['/upper-two']!.complete(_items('上层二'));
+        await tester.pumpAndSettle();
+        expect(find.text('上层一0'), findsOneWidget);
+      }
+      expect(peak, 2);
       await app.dispose(tester);
     });
   }
