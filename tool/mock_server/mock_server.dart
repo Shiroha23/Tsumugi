@@ -18,6 +18,11 @@
 /// | `GET /novel/book/1/chapter/2` | 小说章节（无分页） |
 /// | `GET /api/search?q=&page=` | JSON 搜索 API（分页） |
 /// | `GET /api/book/b101` | JSON 详情 API |
+/// | `GET /app/home/banner`、`/app/home/genres`、`/app/home/hot`、`/app/home/new` | 源应用首页：横幅、题材链接、热门行、新作网格 |
+/// | `GET /app/ranking?period=day\|week\|month` | 源应用排行，按周期排序 |
+/// | `GET /app/browse/tags`、`/app/browse?genre=&region=&sort=&tag=&page=` | 动态选项、组合筛选及两页结果 |
+/// | `GET /app/updates?page=`、`/app/author?id=&page=` | 更新与作者作品 |
+/// | `GET /app/search?q=&page=`、`/app/book/<id>`、`/app/chapter/1` | 搜索、详情（带作者跳转）与漫画章节 |
 /// | `GET /gbk/search?q=` | GBK 编码的小说搜索页：`Content-Type` 不带 charset，只靠 `<meta http-equiv>`（gb2312） |
 /// | `GET /gbk/book/1` | GBK 小说详情：不带 charset，只靠 `<meta charset="gbk">` |
 /// | `GET /gbk/book/1/chapter/1\|2` | GBK 章节：`Content-Type: text/html; charset=GBK` |
@@ -428,6 +433,8 @@ class MockServer {
     switch (path) {
       case '/':
         return _html(res, 'pages/index.html');
+      case final appPath when appPath.startsWith('/app/'):
+        return _app(res, appPath, q);
       case '/comic/search':
         final page = int.tryParse(q['page'] ?? '1') ?? 1;
         final file = switch (page) {
@@ -655,6 +662,89 @@ class MockServer {
 
     res.statusCode = HttpStatus.notFound;
     return _json(res, {'error': 'not found', 'path': path});
+  }
+
+  /// 源应用示例的 JSON 接口（`/app/...`，数据见 `mock_site/app/catalog.json`）。
+  Future<void> _app(
+    HttpResponse res,
+    String path,
+    Map<String, String> query,
+  ) async {
+    final catalog = jsonDecode(
+      await File('${fixturesDir.path}/app/catalog.json').readAsString(),
+    ) as Map<String, dynamic>;
+    final books = (catalog['books'] as List).cast<Map<String, Object?>>();
+    final page = int.tryParse(query['page'] ?? '') ?? 1;
+    Future<void> items(Iterable<Object?> values) =>
+        _json(res, {'items': values.toList()});
+    Future<void> feed(Iterable<Object?> values) => _json(res, {
+      'items': page < 1 || page > 2
+          ? []
+          : values.skip((page - 1) * 2).take(2).toList(),
+      'hasMore': page == 1 && values.length > 2,
+    });
+
+    switch (path) {
+      case '/app/home/banner':
+        return items(catalog['banners'] as List);
+      case '/app/home/genres':
+        return items(catalog['genres'] as List);
+      case '/app/home/hot':
+        return items(books);
+      case '/app/home/new':
+        return items(books.reversed);
+      case '/app/ranking':
+        final period = switch (query['period']) {
+          'week' => 'week',
+          'month' => 'month',
+          _ => 'day',
+        };
+        final ranked = [...books]
+          ..sort((a, b) => (b[period] as int).compareTo(a[period] as int));
+        return items(ranked);
+      case '/app/browse/tags':
+        return items(catalog['tags'] as List);
+      case '/app/browse':
+        bool matches(Map<String, Object?> book, String key) {
+          final value = query[key];
+          return value == null || value.isEmpty || book[key] == value;
+        }
+        final sorted = query['sort'] == 'new' ? books.reversed : books;
+        return feed(
+          sorted.where(
+            (book) =>
+                matches(book, 'genre') &&
+                matches(book, 'region') &&
+                matches(book, 'tag'),
+          ),
+        );
+      case '/app/updates':
+        return feed(books.reversed);
+      case '/app/author':
+        return feed(books.where((book) => book['authorId'] == query['id']));
+      case '/app/search':
+        final keyword = (query['q'] ?? '').toLowerCase();
+        return feed(
+          books.where(
+            (book) => (book['title'] as String).toLowerCase().contains(keyword),
+          ),
+        );
+      case '/app/chapter/1':
+        return _file(res, 'app/chapter.json', ContentType.json);
+      default:
+        final book = books.where((book) => book['id'] == path).firstOrNull;
+        if (book == null) {
+          res.statusCode = HttpStatus.notFound;
+          return res.close();
+        }
+        return _json(res, {
+          ...book,
+          'authors': [
+            {'id': book['authorId'], 'name': book['author']},
+          ],
+          'chapters': catalog['chapters'],
+        });
+    }
   }
 
   /// 多线路 / 多清晰度的 JSON 接口（`mock_video_script.json` 使用）。

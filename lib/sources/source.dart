@@ -1,6 +1,9 @@
+import 'model/app/app_data.dart';
 import 'model/common.dart';
 import 'model/content.dart';
 import 'model/manifest.dart';
+
+export 'model/app/app_data.dart' hide normalizeAppDataResult;
 
 /// 所有引擎（declarative / script）实现的统一源接口（docs/source-spec.md §4.1）。
 abstract interface class Source {
@@ -12,6 +15,9 @@ abstract interface class Source {
   Future<List<ExploreCategory>> explore();
 
   Future<PageResult<SearchItem>> exploreList(String categoryId, int page);
+
+  /// 加载应用分区、feed 的一页或动态筛选选项。
+  Future<AppDataResult> appData(AppDataRequest request);
 
   Future<Detail> detail(String id);
 

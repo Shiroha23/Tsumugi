@@ -6,6 +6,7 @@ import 'package:tsumugi/core/engine/declarative/fetcher.dart';
 import 'package:tsumugi/core/engine/script/quickjs_script_runtime.dart';
 import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/sources/declarative/declarative_source.dart';
+import 'package:tsumugi/sources/model/app_structure.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
@@ -22,6 +23,108 @@ Matcher throwsSource(SourceErrorCode code, {int? status}) => throwsA(
 void main() {
   late List<String> logs;
   setUp(() => logs = []);
+
+  test('应用列表丢弃坏条目和坏跳转，保留合格条目', () async {
+    final manifest = SourceManifest.fromJson(
+      jsonDecode(
+        File('test/fixtures/sources/app_declarative_comic.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>,
+    ).copyWith(baseUrl: 'https://example.com');
+    final fetcher = FixtureFetcher({
+      'GET https://example.com/items': 'app/items.json',
+    });
+    final source = DeclarativeSource(
+      manifest: manifest,
+      fetcher: fetcher,
+      log: logs.add,
+    );
+    addTearDown(source.dispose);
+    final rule = DeclarativeAppDataRule({
+      'request': {'url': '/items'},
+      'list': r'json:$.items[*]',
+      'fields': {
+        'id': r'json:$.id',
+        'title': r'json:$.title',
+        'link': {
+          'page': 'author',
+          'params': {'id': r'json:$.authorId', 'extra': r'json:$.id'},
+          'title': r'json:$.author',
+        },
+      },
+      'hasMore': r'json:$.hasMore',
+    });
+    final result = await source.appData(
+      AppDataRequest.feed(rule, page: 1),
+    ) as AppSearchItemsResult;
+    expect(result.hasMore, isTrue);
+    expect(result.items.map((item) => item.id), [
+      '/book/1',
+      '/book/2',
+      '/book/4',
+    ]);
+    expect(
+      result.items.first.link,
+      PageLink(
+        'author',
+        params: {'id': '42', 'title': 'Example Author'},
+        title: 'Example Author',
+      ),
+    );
+    expect(result.items[1].link, isNull);
+    expect(logs, contains(contains('无效的应用跳转')));
+    expect(fetcher.requests, hasLength(1));
+  });
+
+  test('应用规则和详情跳转中的 js 片段随普通规则一同注册', () async {
+    final json = jsonDecode(
+      File('test/fixtures/sources/app_declarative_comic.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    json['baseUrl'] = 'https://example.com';
+    json['app']['pages']['author']['data'] = {
+      'request': {'url': '/items'},
+      'list': 'js: JSON.parse(result).items',
+      'fields': {
+        'id': r'json:$.id',
+        'title': r'json:$.title',
+        'link': {
+          'page': 'author',
+          'params': {'id': 'js: result.authorId ?? null'},
+          'title': 'js: result.author ?? null',
+        },
+      },
+    };
+    json['rules']['detail']['fields']['title'] =
+        'js: JSON.parse(result).items[0].title';
+    json['rules']['detail']['links'] = {
+      'list': r'json:$.items[*]',
+      'fields': {
+        'title': 'js: result.author ?? null',
+        'link': {'search': 'js: result.author?.toLowerCase() ?? null'},
+      },
+    };
+    final manifest = SourceManifest.fromJson(json);
+    final source = DeclarativeSource(
+      manifest: manifest,
+      fetcher: FixtureFetcher({
+        'GET https://example.com/items': 'app/items.json',
+        'GET https://example.com/book/1': 'app/items.json',
+      }),
+      scriptRuntimeFactory: QuickJsScriptRuntime.create,
+    );
+    addTearDown(source.dispose);
+    final rule = cachedAppStructure(manifest).structure!.pages['author']!.data!;
+    final result = await source.appData(
+      AppDataRequest.feed(rule, page: 1),
+    ) as AppSearchItemsResult;
+    final link = result.items.first.link as PageLink;
+    expect(link.params, {'id': '42', 'title': 'Example Author'});
+    expect(
+      (await source.detail('/book/1')).links.single.link,
+      const SearchLink('example author'),
+    );
+  });
 
   test('普通和分层登录键只代入请求头，并标记实际代入的头', () async {
     final json = jsonDecode(

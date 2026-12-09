@@ -1,0 +1,53 @@
+{
+  "banners": [
+    {"image": "/covers/app-spotlight.png", "title": "Comic Spotlight", "id": "/app/book/1"}
+  ],
+  "genres": [
+    {"title": "Adventure", "value": "adventure"},
+    {"title": "Action", "value": "action"}
+  ],
+  "tags": [
+    {"name": "All", "value": ""},
+    {"name": "Fantasy", "value": "fantasy"},
+    {"name": "Comedy", "value": "comedy"}
+  ],
+  "chapters": [{"id": "/app/chapter/1", "title": "Opening Chapter"}],
+  "books": [
+    {
+      "id": "/app/book/1", "title": "Lantern Trail", "cover": "/covers/app-1.png",
+      "author": "Example Author", "authorId": "42", "subtitle": "Forest maps",
+      "genre": "adventure", "region": "jp", "tag": "fantasy", "tags": ["Fantasy", "Adventure"],
+      "day": 4, "week": 1, "month": 2
+    },
+    {
+      "id": "/app/book/2", "title": "City of Kites", "cover": "/covers/app-2.png",
+      "author": "Example Author", "authorId": "42",
+      "genre": "adventure", "region": "jp", "tag": "fantasy", "tags": ["Fantasy"],
+      "day": 2, "week": 4, "month": 1
+    },
+    {
+      "id": "/app/book/3", "title": "Glass Orchard", "cover": "/covers/app-3.png",
+      "author": "Second Author", "authorId": "7",
+      "genre": "adventure", "region": "jp", "tag": "fantasy", "tags": ["Fantasy"],
+      "day": 1, "week": 3, "month": 4
+    },
+    {
+      "id": "/app/book/4", "title": "Paper Rivals", "cover": "/covers/app-4.png",
+      "author": "Second Author", "authorId": "7",
+      "genre": "action", "region": "jp", "tag": "comedy", "tags": ["Comedy"],
+      "day": 3, "week": 2, "month": 3
+    },
+    {
+      "id": "/app/book/5", "title": "Cloud Post", "cover": "/covers/app-5.png",
+      "author": "Example Author", "authorId": "42",
+      "genre": "adventure", "region": "us", "tag": "fantasy", "tags": ["Fantasy"],
+      "day": 0, "week": 0, "month": 0
+    },
+    {
+      "id": "/app/book/6", "title": "Sailing Club", "cover": "/covers/app-6.png",
+      "author": "Second Author", "authorId": "7",
+      "genre": "adventure", "region": "jp", "tag": "comedy", "tags": ["Comedy"],
+      "day": -1, "week": -1, "month": -1
+    }
+  ]
+}

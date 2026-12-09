@@ -101,13 +101,18 @@ abstract class Detail with _$Detail {
   factory Detail.fromJson(Map<String, dynamic> json) => _$DetailFromJson(json);
 
   /// 取得已校验的应用结构后才能解析详情跳转。普通详情与下载快照默认无跳转。
-  static Detail fromAppJson(Map<String, dynamic> json, AppStructure? app) {
+  static Detail fromAppJson(
+    Map<String, dynamic> json,
+    AppStructure? app, {
+    void Function(String)? log,
+  }) {
     final detail = Detail.fromJson(json);
     return app == null
         ? detail
         : detail.copyWith(
             links:
-                normalizeLinkItems(json['links'], app, limit: 20) ?? const [],
+                normalizeLinkItems(json['links'], app, limit: 20, log: log) ??
+                const [],
           );
   }
 }

@@ -8,6 +8,7 @@ import 'package:tsumugi/core/engine/script/script_runtime.dart';
 import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/core/storage/source_storage.dart';
+import 'package:tsumugi/sources/model/app_structure.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -180,6 +181,173 @@ void main() {
     created.add(source);
     return source;
   }
+
+  group('应用数据', () {
+    SourceManifest manifest() {
+      final json = jsonDecode(
+        File('test/fixtures/sources/app_script_comic.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      return SourceManifest.fromJson(json).copyWith(
+        baseUrl: 'http://comic.example.com',
+        script: File('$_fixtures/comic/app_data.js').readAsStringSync(),
+        headers: {'X-Default': 'source', 'X-Override': 'default'},
+      );
+    }
+
+    test('传递 ctx，四种产出统一规范化并执行各自上限', () async {
+      final m = manifest();
+      final source = await open(m);
+      final app = cachedAppStructure(m).structure!;
+      final home = app.pages['home']!.sections;
+      final browse = app.pages['browse']!;
+      final result = await source.appData(
+        AppDataRequest.feed(
+          browse.data!,
+          page: 2,
+          params: {'id': '42'},
+          filters: {'genre': 'fantasy'},
+        ),
+      ) as AppSearchItemsResult;
+      expect(result.hasMore, isTrue);
+      expect(jsonDecode(result.items.first.title), {
+        'params': {'id': '42'},
+        'filters': {'genre': 'fantasy'},
+        'page': 2,
+      });
+      expect(result.items.first.cover, '${m.baseUrl}/covers/1.png');
+      expect(result.items.first.coverHeaders, {
+        'X-Default': 'source',
+        'X-Override': 'cover',
+      });
+      final author = PageLink(
+        'author',
+        params: {'id': '42', 'title': 'Example Author'},
+        title: 'Example Author',
+      );
+      expect(result.items.first.link, author);
+      expect(result.items.last.title.length, 200);
+      expect(result.items.last.link, isNull);
+      final grid = await source.appData(
+        AppDataRequest.section(home.last),
+      ) as AppSearchItemsResult;
+      expect(grid.items, hasLength(9));
+      expect(grid.items.first.title, 'Example Comic');
+
+      final banners = await source.appData(
+        AppDataRequest.section(home.first),
+      ) as AppBannersResult;
+      expect(banners.items, hasLength(10));
+      expect(banners.items.first.imageHeaders, {
+        'X-Default': 'source',
+        'X-Override': 'banner',
+      });
+      expect(banners.items[1].image, '${m.baseUrl}/covers/banner-0.png');
+      expect(banners.items.first.title, isNull);
+      final links = await source.appData(
+        AppDataRequest.section(home[1]),
+      ) as AppLinksResult;
+      expect(links.items, hasLength(50));
+      expect(
+        links.items.first,
+        LinkItem(title: 'Example Author', link: author),
+      );
+      expect(
+        links.items.map((item) => item.title),
+        isNot(contains('Missing page')),
+      );
+
+      final filters = await source.appData(
+        AppDataRequest.optionsFrom(browse.filters.last.optionsFrom!),
+      ) as AppFilterOptionsResult;
+      expect(filters.options, hasLength(298));
+      final all = filters.options.first;
+      expect(all.name, 'All');
+      expect(all.value, '');
+      expect(all.children.single.children.single.children, isEmpty);
+      expect(
+        logs,
+        containsAll([
+          contains('无效的应用数据条目'),
+          contains('无效的应用跳转'),
+          contains('无效的筛选选项'),
+        ]),
+      );
+    });
+
+    test('缺少 app 或导出、错误引擎和整体返回值结构', () async {
+      final m = manifest();
+      final source = await open(m);
+      for (final request in [
+        const AppDataRequest.feed(ScriptAppDataRule('bad.items'), page: 1),
+        const AppDataRequest.optionsFrom(ScriptAppDataRule('bad.options')),
+      ]) {
+        await expectLater(
+          source.appData(request),
+          throwsA(_sourceError(SourceErrorCode.parse)),
+        );
+      }
+      await expectLater(
+        source.appData(
+          AppDataRequest.feed(DeclarativeAppDataRule({}), page: 1),
+        ),
+        throwsA(_sourceError(SourceErrorCode.unsupported)),
+      );
+      const request = AppDataRequest.feed(ScriptAppDataRule('browse'), page: 1);
+      for (final source in [
+        await open(m.copyWith(app: null)),
+        await open(m.copyWith(script: _comicManifest().script)),
+      ]) {
+        await expectLater(
+          source.appData(request),
+          throwsA(_sourceError(SourceErrorCode.unsupported)),
+        );
+      }
+    });
+
+    test('详情跳转限制为 20 项，仅在 app 可用时解析', () async {
+      final m = manifest();
+      final source = await open(m);
+      final result = await source.detail('/book/1');
+      expect(result.links, hasLength(20));
+      expect((result.links.first.link as PageLink).params, {
+        'id': '42',
+        'title': 'Example Author',
+      });
+      expect(result.units, isEmpty);
+      final legacy = await open(m.copyWith(app: null));
+      expect((await legacy.detail('/book/1')).links, isEmpty);
+    });
+
+    test('取消等待验证的 appData 后，排队的搜索无需等待验证完成', () async {
+      final ui = _GatedUi();
+      addTearDown(() {
+        if (!ui.gate.isCompleted) ui.gate.complete();
+      });
+      final source = await open(manifest(), ui: ui);
+      final started = source.waitingForUserChanges.firstWhere(
+        (waiting) => waiting,
+      );
+      final ticket = SourceCallTicket();
+      final waiting = ticket.run(
+        () => source.appData(
+          const AppDataRequest.feed(ScriptAppDataRule('wait'), page: 1),
+        ),
+      );
+      final cancelled = expectLater(
+        waiting,
+        throwsA(isA<SourceCallCancelledException>()),
+      );
+      await started.timeout(const Duration(seconds: 5));
+      final queued = source.search('fast', 1);
+      ticket.cancel();
+      await cancelled;
+      expect(
+        (await queued.timeout(const Duration(seconds: 5))).items.single.title,
+        'fast',
+      );
+      expect(ui.gate.isCompleted, isFalse);
+    });
+  });
 
   test('login.get 只读声明键（含冒号），openWebView 后能在同一次调用读到新值', () async {
     final manifest = _hostManifest().copyWith(

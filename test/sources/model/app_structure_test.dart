@@ -226,6 +226,7 @@ void main() {
     ('$data.fields.link.params.id', 8, 'link.params.id'),
     ('$data.fields.link.params', [], 'link.params 必须是对象'),
     ('$data.fields.link.title', 5, 'fields.link.title'),
+    ('$data.fields.link.title', ' ', 'fields.link.title'),
     (
       'rules.detail.links.fields.link.page',
       'missing',

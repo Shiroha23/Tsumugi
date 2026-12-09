@@ -2,14 +2,14 @@
   "apiVersion": 1,
   "type": "comic",
   "version": "1.0.0",
-  "baseUrl": "https://example.com",
+  "baseUrl": "http://127.0.0.1:8080",
   "id": "com.example.app.declarative",
   "name": "Example Comics (declarative)",
   "engine": "declarative",
   "rules": {
     "search": {
       "request": {
-        "url": "/search?q={{keyword}}&page={{page}}"
+        "url": "/app/search?q={{keyword}}&page={{page}}"
       },
       "list": "json:$.items[*]",
       "fields": {
@@ -24,6 +24,10 @@
         "title": "json:$.title",
         "cover": "json:$.cover",
         "author": "json:$.author"
+      },
+      "units": {
+        "list": "json:$.chapters[*]",
+        "fields": { "id": "json:$.id", "title": "json:$.title" }
       },
       "links": {
         "list": "json:$.authors[*]",
@@ -74,7 +78,7 @@
             "type": "banner",
             "data": {
               "request": {
-                "url": "/home/banner"
+                "url": "/app/home/banner"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -91,7 +95,7 @@
             "title": "Genres",
             "data": {
               "request": {
-                "url": "/home/genres"
+                "url": "/app/home/genres"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -110,7 +114,7 @@
             "title": "Popular series",
             "data": {
               "request": {
-                "url": "/home/hot"
+                "url": "/app/home/hot"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -118,7 +122,7 @@
                 "title": "json:$.title",
                 "cover": "json:$.cover",
                 "subtitle": "json:$.subtitle",
-                "tags": "json:$.tags",
+                "tags": "json:$.tags[*][]",
                 "link": {
                   "page": "author",
                   "params": {
@@ -141,7 +145,7 @@
             "limit": 9,
             "data": {
               "request": {
-                "url": "/home/new"
+                "url": "/app/home/new"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -149,7 +153,7 @@
                 "title": "json:$.title",
                 "cover": "json:$.cover",
                 "subtitle": "json:$.subtitle",
-                "tags": "json:$.tags",
+                "tags": "json:$.tags[*][]",
                 "link": {
                   "page": "author",
                   "params": {
@@ -192,7 +196,7 @@
             },
             "data": {
               "request": {
-                "url": "/ranking?period={{filter.period}}"
+                "url": "/app/ranking?period={{filter.period}}"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -200,7 +204,7 @@
                 "title": "json:$.title",
                 "cover": "json:$.cover",
                 "subtitle": "json:$.subtitle",
-                "tags": "json:$.tags",
+                "tags": "json:$.tags[*][]",
                 "link": {
                   "page": "author",
                   "params": {
@@ -280,7 +284,7 @@
             "name": "Tag",
             "optionsFrom": {
               "request": {
-                "url": "/browse/tags"
+                "url": "/app/browse/tags"
               },
               "list": "json:$.items[*]",
               "fields": {
@@ -292,7 +296,7 @@
         ],
         "data": {
           "request": {
-            "url": "/browse?genre={{filter.genre}}&region={{filter.region}}&sort={{filter.sort}}&tag={{filter.tag}}&page={{page}}"
+            "url": "/app/browse?genre={{filter.genre}}&region={{filter.region}}&sort={{filter.sort}}&tag={{filter.tag}}&page={{page}}"
           },
           "list": "json:$.items[*]",
           "fields": {
@@ -300,7 +304,7 @@
             "title": "json:$.title",
             "cover": "json:$.cover",
             "subtitle": "json:$.subtitle",
-            "tags": "json:$.tags",
+            "tags": "json:$.tags[*][]",
             "link": {
               "page": "author",
               "params": {
@@ -317,7 +321,7 @@
         "layout": "list",
         "data": {
           "request": {
-            "url": "/updates?page={{page}}"
+            "url": "/app/updates?page={{page}}"
           },
           "list": "json:$.items[*]",
           "fields": {
@@ -325,7 +329,7 @@
             "title": "json:$.title",
             "cover": "json:$.cover",
             "subtitle": "json:$.subtitle",
-            "tags": "json:$.tags",
+            "tags": "json:$.tags[*][]",
             "link": {
               "page": "author",
               "params": {
@@ -346,7 +350,7 @@
         "type": "feed",
         "data": {
           "request": {
-            "url": "/author?id={{param.id}}&page={{page}}"
+            "url": "/app/author?id={{param.id}}&page={{page}}"
           },
           "list": "json:$.items[*]",
           "fields": {
@@ -354,7 +358,7 @@
             "title": "json:$.title",
             "cover": "json:$.cover",
             "subtitle": "json:$.subtitle",
-            "tags": "json:$.tags",
+            "tags": "json:$.tags[*][]",
             "link": {
               "page": "author",
               "params": {

@@ -5,6 +5,20 @@ library;
 // 其他变量名沿用 [\w.-]+。这里不限制长度：未声明的键（含空键、超长键）
 // 与其他未定义变量一样代入空字符串。
 final _placeholder = RegExp(r'\{\{\s*(login\.[\w.:@/-]*|[\w.-]+)\s*\}\}');
+final _appTemplateKey = RegExp(r'^[A-Za-z0-9_]{1,32}$');
+
+bool isAppTemplateKey(String key) =>
+    _appTemplateKey.firstMatch(key)?.end == key.length;
+
+/// 仅完整的单个页面参数模板可以作为原样 URL。
+String? wholeUrlParam(String template) {
+  final match = _placeholder.matchAsPrefix(template);
+  if (match == null || match.end != template.length) return null;
+  final name = match.group(1)!;
+  if (!name.startsWith('param.')) return null;
+  final key = name.substring('param.'.length);
+  return isAppTemplateKey(key) ? key : null;
+}
 
 /// 把 [template] 中的 `{{name}}` 替换为 [vars] 中的值。
 ///

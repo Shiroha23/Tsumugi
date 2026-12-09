@@ -22,6 +22,20 @@ void main() {
     data = fixture('data.json');
   });
 
+  test('appField：空的 HTML 元素照常回退，JSON 值保留类型', () async {
+    final html = SourceDocument(
+      '<div><span class="primary"></span><span class="fallback">42</span></div>',
+    );
+    expect(await engine.appField('css:.primary || css:.fallback', html), '42');
+    expect(await engine.appField('css:.missing || css:.primary', html), '');
+    final json = SourceDocument('{"n": 7, "b": false, "s": "", "o": {"a": 1}}');
+    expect(await engine.appField(r'json:$.n', json), 7);
+    expect(await engine.appField(r'json:$.b', json), false);
+    expect(await engine.appField(r'json:$.s || json:$.n', json), 7);
+    expect(await engine.appField(r'json:$.missing || json:$.s', json), '');
+    expect(await engine.appField(r'json:$.o', json), {'a': 1});
+  });
+
   group('css', () {
     test('default extract is trimmed text', () async {
       expect(await engine.string('css:h1', page), 'Example Title');

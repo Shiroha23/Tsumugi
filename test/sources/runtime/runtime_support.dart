@@ -125,6 +125,10 @@ class FakeSource implements DisposableSource {
   }
 
   @override
+  Future<AppDataResult> appData(AppDataRequest request) async =>
+      throw const SourceException(SourceErrorCode.unsupported);
+
+  @override
   Future<Detail> detail(String id) {
     details.add(id);
     return onDetail?.call(id) ??

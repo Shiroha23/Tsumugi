@@ -85,9 +85,32 @@ class ExpressionEngine {
 
   /// 取列表节点（用于 `list` 规则）：最后一步总是取全部匹配，且不做默认提取，
   /// 结果可作为字段表达式的输入。
-  Future<List<Object>> nodes(String? source, Object? input) async => [
-    for (final v in await values(source, input, nodes: true)) ?v,
+  Future<List<Object>> nodes(
+    String? source,
+    Object? input, {
+    bool throwOnFailure = false,
+  }) async => [
+    for (final v in await values(
+      source,
+      input,
+      nodes: true,
+      throwOnFailure: throwOnFailure,
+    ))
+      ?v,
   ];
+
+  /// 保留最后一步的 JSON 值，供应用跳转检查参数类型及动态选项读取空字符串。
+  /// 空字符串只在最后一个 `||` 分支保留（§3.3：前面分支的空串仍触发回退）。
+  /// HTML 节点在选择回退分支之前就按默认规则提取文字（空元素照常触发回退）。
+  Future<Object?> appField(String? source, Object? input) async {
+    final result = await values(
+      source,
+      input,
+      allowEmpty: true,
+      keepJson: true,
+    );
+    return result.firstOrNull;
+  }
 
   /// 结果是否非空（用于 `hasMore`）：匹配到节点即为真（即使节点没有文本），
   /// 单个标量值 `false` / `0` 视为假。
@@ -106,13 +129,43 @@ class ExpressionEngine {
     String? source,
     Object? input, {
     bool nodes = false,
+    bool throwOnFailure = false,
+    bool allowEmpty = false,
+    bool keepJson = false,
   }) async {
     if (source == null || input == null) return const [];
     final expr = parse(source);
-    if (expr == null) return const [];
-    for (final pipeline in expr.alternatives) {
-      final result = await _runPipeline(expr, pipeline, input, nodes);
+    if (expr == null) {
+      if (throwOnFailure) throw const FormatException('列表表达式语法错误');
+      return const [];
+    }
+    // 只有所有分支都求值失败时才抛出：有分支正常求值（哪怕零匹配）就是“空列表”。
+    (Object, StackTrace)? failure;
+    var anyEvaluated = false;
+    final alternatives = expr.alternatives;
+    for (var i = 0; i < alternatives.length; i++) {
+      var failed = false;
+      final keepEmpty = allowEmpty && i == alternatives.length - 1;
+      final result = await _runPipeline(
+        expr,
+        alternatives[i],
+        input,
+        nodes,
+        keepEmpty,
+        keepJson,
+        onFailure: (error, stack) {
+          failed = true;
+          failure = (error, stack);
+        },
+      );
+      if (!failed) anyEvaluated = true;
       if (nodes ? result.isNotEmpty : !_isEmpty(result)) return result;
+      if (keepEmpty && result.isNotEmpty) return result;
+    }
+    if (throwOnFailure && !anyEvaluated) {
+      if (failure case (final error, final stack)) {
+        Error.throwWithStackTrace(error, stack);
+      }
     }
     return const [];
   }
@@ -127,7 +180,10 @@ class ExpressionEngine {
     Pipeline pipeline,
     Object input,
     bool nodes,
-  ) async {
+    bool allowEmpty,
+    bool keepJson, {
+    void Function(Object, StackTrace)? onFailure,
+  }) async {
     var values = <Object?>[input];
     var multi = false;
     for (var i = 0; i < pipeline.steps.length; i++) {
@@ -155,20 +211,28 @@ class ExpressionEngine {
           for (final v in values) {
             if (v == null) continue;
             final matches = _apply(step, v, all: all);
-            final extracted = _extract(step, matches, defaults: last && !nodes);
+            final extracted = _extract(
+              step,
+              matches,
+              defaults: last && !nodes,
+              keepJson: keepJson,
+            );
             out.addAll(all ? extracted : extracted.take(1));
           }
           values = out;
           multi = multi || all;
         }
-      } on Object catch (e) {
+      } on Object catch (e, stack) {
         _log('表达式 `${expr.source}` 的步骤 `$step` 求值失败: $e');
+        onFailure?.call(e, stack);
         return const [];
       }
       // 提取出的空字符串视为缺失，不再传给下一步；没有文本的节点保留。
       values = [
         for (final v in values)
-          if (v != null && !(v is String && v.trim().isEmpty)) v,
+          if (v != null &&
+              (allowEmpty && last || v is! String || v.trim().isNotEmpty))
+            v,
       ];
       if (values.isEmpty) return const [];
     }
@@ -209,10 +273,16 @@ class ExpressionEngine {
     Step step,
     List<Object> matches, {
     required bool defaults,
+    bool keepJson = false,
   }) {
     final extract = step.extract;
     if (extract == null || extract is GroupExtract) {
-      return defaults ? [for (final m in matches) ?stringify(m)] : matches;
+      if (!defaults) return matches;
+      // keepJson：JSON 标量与对象保留原类型（供跳转参数检查类型），HTML 节点仍提取文字。
+      return [
+        for (final m in matches)
+          ?(keepJson && m is! dom.Node ? m : stringify(m)),
+      ];
     }
     return [for (final m in matches) ?_extractOne(extract, m)];
   }

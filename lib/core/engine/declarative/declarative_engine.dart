@@ -11,6 +11,7 @@ class DeclarativeException implements Exception {
   static const network = 'E_NETWORK';
   static const http = 'E_HTTP';
   static const hostNotAllowed = 'E_HOST_NOT_ALLOWED';
+  static const parse = 'E_PARSE';
   static const unsupported = 'E_UNSUPPORTED';
 
   final String code;
@@ -112,6 +113,115 @@ class DeclarativeEngine {
     return _list(rules.explore[i], {'page': '$page'});
   }
 
+  Future<Object> appData(
+    Map<String, Object?> json,
+    DeclarativeAppOutput output, {
+    required Map<String, String> params,
+    required Map<String, String> filters,
+    required int page,
+    int? limit,
+    void Function()? checkCancelled,
+  }) async {
+    final rule = AppRequestRule.fromJson(json);
+    final doc = await _fetch(
+      rule.request,
+      {'page': '$page'},
+      params: params,
+      filters: filters,
+    );
+    final items = await _appItems(
+      rule.items,
+      output,
+      doc,
+      'app.data',
+      throwOnFailure: true,
+      limit: limit,
+      checkCancelled: checkCancelled,
+    );
+    if (output == DeclarativeAppOutput.filterOptions) return items;
+    return {
+      'items': items,
+      'hasMore': await expressions.truthy(rule.hasMore, doc),
+    };
+  }
+
+  Future<List<Map<String, Object?>>> _appItems(
+    AppListRule rule,
+    DeclarativeAppOutput output,
+    SourceDocument doc,
+    String where, {
+    bool throwOnFailure = false,
+    int? limit,
+    void Function()? checkCancelled,
+  }) async {
+    final known = switch (output) {
+      DeclarativeAppOutput.searchItems => _searchFields,
+      DeclarativeAppOutput.banners => const {'image', 'title', 'subtitle'},
+      DeclarativeAppOutput.links => const {'title'},
+      DeclarativeAppOutput.filterOptions => const {'name', 'value'},
+    };
+    final requiredFields = switch (output) {
+      DeclarativeAppOutput.searchItems => const <String>[],
+      DeclarativeAppOutput.banners => const ['image'],
+      DeclarativeAppOutput.links => const ['title', 'link'],
+      DeclarativeAppOutput.filterOptions => const ['name', 'value'],
+    };
+    _warnUnknown('$where.fields', rule.fields.keys, known);
+    final e = expressions;
+    final f = rule.fields;
+    final items = <Map<String, Object?>>[];
+    for (final node in await e.nodes(
+      rule.list,
+      doc,
+      throwOnFailure: throwOnFailure,
+    )) {
+      // 字段可能含 js: 片段：够数即停，被放弃的调用不再继续求值（§9.6）。
+      // 规范化还可能再丢弃个别条目，所以结果可能少于上限。
+      if (limit != null && items.length >= limit) break;
+      checkCancelled?.call();
+      final item = switch (output) {
+        DeclarativeAppOutput.searchItems => await _searchItem(f, node, where),
+        DeclarativeAppOutput.banners => <String, Object?>{
+          'image': ?await e.string(f['image'], node),
+          'title': ?await e.string(f['title'], node),
+          'subtitle': ?await e.string(f['subtitle'], node),
+        },
+        DeclarativeAppOutput.links => <String, Object?>{
+          'title': ?await e.string(f['title'], node),
+        },
+        DeclarativeAppOutput.filterOptions => <String, Object?>{
+          'name': ?await e.string(f['name'], node),
+          'value': ?switch (await e.appField(f['value'], node)) {
+            final String value => value,
+            final value => ExpressionEngine.stringify(value),
+          },
+        },
+      };
+      if (item == null) continue;
+      if (output != DeclarativeAppOutput.filterOptions && rule.link != null) {
+        item['link'] = await _appLink(rule.link!, node);
+      }
+      if (!requiredFields.every(item.containsKey)) {
+        _log('$where: 跳过缺少必需字段的条目');
+        continue;
+      }
+      items.add(item);
+    }
+    return items;
+  }
+
+  Future<Map<String, Object?>> _appLink(AppLinkRule rule, Object node) async =>
+      {
+        'page': ?rule.page,
+        for (final MapEntry(:key, :value) in rule.fields.entries)
+          key: ?await expressions.string(value, node),
+        if (rule.params case final params?)
+          'params': {
+            for (final MapEntry(:key, :value) in params.entries)
+              key: ?await expressions.appField(value, node),
+          },
+      };
+
   Future<Map<String, Object?>> detail(String id) async {
     final rule = rules.detail ?? _unsupported('detail');
     final doc = await _fetch(rule.request, {'id': id});
@@ -152,6 +262,14 @@ class DeclarativeEngine {
       'status': ?await e.string(f['status'], doc),
       'updatedAt': ?await e.string(f['updatedAt'], doc),
       'units': units,
+      if (rule.links case final links?)
+        'links': await _appItems(
+          links,
+          DeclarativeAppOutput.links,
+          doc,
+          'detail.links',
+          limit: 20,
+        ),
     };
   }
 
@@ -305,45 +423,72 @@ class DeclarativeEngine {
     final doc = await _fetch(rule.request, vars);
     final where = rule.name == null ? 'search' : 'explore(${rule.name})';
     _warnUnknown('$where.fields', rule.fields.keys, _searchFields);
-    final f = rule.fields;
     final e = expressions;
-    final items = <Map<String, Object?>>[];
-    for (final node in await e.nodes(rule.list, doc)) {
-      final id = await e.string(f['id'], node);
-      final title = await e.string(f['title'], node);
-      if (id == null || title == null) {
-        _log('$where: 跳过缺少 id 或 title 的条目');
-        continue;
-      }
-      final cover = _url(await e.string(f['cover'], node));
-      items.add({
-        'id': id,
-        'title': title,
-        'cover': ?cover,
-        if (cover != null) 'coverHeaders': ?_mediaHeaders,
-        'subtitle': ?await e.string(f['subtitle'], node),
-        'tags': await e.strings(f['tags'], node),
-      });
-    }
+    final items = [
+      for (final node in await e.nodes(rule.list, doc))
+        ?await _searchItem(rule.fields, node, where),
+    ];
     return {'items': items, 'hasMore': await e.truthy(rule.hasMore, doc)};
+  }
+
+  Future<Map<String, Object?>?> _searchItem(
+    Map<String, String> fields,
+    Object node,
+    String where,
+  ) async {
+    final e = expressions;
+    final id = await e.string(fields['id'], node);
+    final title = await e.string(fields['title'], node);
+    if (id == null || title == null) {
+      _log('$where: 跳过缺少 id 或 title 的条目');
+      return null;
+    }
+    final cover = _url(await e.string(fields['cover'], node));
+    return {
+      'id': id,
+      'title': title,
+      'cover': ?cover,
+      if (cover != null) 'coverHeaders': ?_mediaHeaders,
+      'subtitle': ?await e.string(fields['subtitle'], node),
+      'tags': await e.strings(fields['tags'], node),
+    };
   }
 
   final Future<Map<String, String>> Function()? readLoginValues;
 
   Future<SourceDocument> _fetch(
     RequestRule rule,
-    Map<String, String> vars,
-  ) async {
+    Map<String, String> vars, {
+    Map<String, String> params = const {},
+    Map<String, String> filters = const {},
+  }) async {
     final all = {
       ...vars,
       'baseUrl': baseUrl.toString(),
       for (final MapEntry(:key, :value) in settings.entries)
         'setting.$key': value,
     };
+    // 应用参数与筛选可能来自站点内容，仅加入 URL 和请求体的变量表。
+    final requestVars = {
+      ...all,
+      for (final MapEntry(:key, :value) in params.entries)
+        if (isAppTemplateKey(key)) 'param.$key': Uri.encodeComponent(value),
+      for (final MapEntry(:key, :value) in filters.entries)
+        if (isAppTemplateKey(key)) 'filter.$key': Uri.encodeComponent(value),
+    };
     void missing(String name) => _log('模板变量 {{$name}} 未定义');
-    String render(String t) => renderTemplate(t, all, onMissing: missing);
+    String render(String t) =>
+        renderTemplate(t, requestVars, onMissing: missing);
 
-    final rendered = render(rule.url);
+    final urlParam = wholeUrlParam(rule.url);
+    if (urlParam != null && (params[urlParam]?.trim() ?? '').isEmpty) {
+      // 地址整个来自参数而参数缺省：是规则与调用不匹配，不是网络问题。
+      throw DeclarativeException(
+        DeclarativeException.parse,
+        '地址参数 $urlParam 为空',
+      );
+    }
+    final rendered = urlParam == null ? render(rule.url) : params[urlParam]!;
     final url = resolveUrl(baseUrl, rendered);
     if (url == null) {
       throw DeclarativeException(
