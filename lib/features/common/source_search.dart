@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../core/engine/script/static_exports.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/manifest.dart';
 import 'paged_feed.dart';
 import 'search_item_grid.dart';
 
-/// 与发现页相同，通过清单静态判断入口是否可用。
+/// 只看清单判断搜索入口：声明式检查规则，脚本静态识别 search 导出。
 bool supportsSourceSearch(SourceManifest manifest) => switch (manifest.engine) {
   SourceEngine.declarative => manifest.rules?['search'] != null,
-  SourceEngine.script => _searchName.hasMatch(manifest.script ?? ''),
+  SourceEngine.script => staticScriptExports(
+    manifest.script ?? '',
+  ).contains('search'),
 };
-
-final _searchName = RegExp(r'\bsearch\b');
 
 class SourceSearchField extends StatelessWidget {
   const SourceSearchField({

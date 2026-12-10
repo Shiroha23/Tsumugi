@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/engine/script/static_exports.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/registry/providers.dart';
@@ -15,18 +16,16 @@ Duration exploreTimeout(Ref ref) => const Duration(seconds: 30);
 /// 源是否（可能）提供发现页，只看清单、不创建源实例：
 ///
 /// - 声明式：`rules.explore` 是非空数组。
-/// - 脚本：脚本源码中出现 `explore` 这个名字。ES 模块的导出名是静态的，导出了 `explore`
-///   的脚本一定包含它，所以不会漏掉源；误判（只是出现了这个词）的源在调用时得到
-///   `E_UNSUPPORTED`，按出错显示。
+/// - 脚本：按 source-spec §4.1 静态识别到 explore 导出。
 bool supportsExplore(SourceManifest manifest) => switch (manifest.engine) {
   SourceEngine.declarative => switch (manifest.rules?['explore']) {
     final List<Object?> list => list.isNotEmpty,
     _ => false,
   },
-  SourceEngine.script => _exploreName.hasMatch(manifest.script ?? ''),
+  SourceEngine.script => staticScriptExports(
+    manifest.script ?? '',
+  ).contains('explore'),
 };
-
-final _exploreName = RegExp(r'\bexplore\b');
 
 /// 已启用、清单可用且提供分类或源应用的源（按注册表排序，所有媒体类型）。
 @riverpod
