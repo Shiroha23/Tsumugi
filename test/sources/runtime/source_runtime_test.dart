@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
@@ -150,6 +152,39 @@ void main() {
       );
       fail = false;
       expect(await runtime.get('com.example.a'), isA<FakeSource>());
+    });
+
+    test('sourceInstanceProvider 创建失败只尝试一次', () async {
+      const sourceId = 'com.example.a';
+      const failure = SourceException(SourceErrorCode.parse);
+      final firstAttempt = Completer<void>();
+      var attempts = 0;
+      final failingFactory = FakeFactory((_) {
+        attempts++;
+        if (attempts == 1) firstAttempt.complete();
+        throw failure;
+      });
+      final failingContainer = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sourceFactoriesProvider.overrideWithValue(
+            SourceFactories([failingFactory]),
+          ),
+        ],
+      );
+      addTearDown(failingContainer.dispose);
+      await registry.importText(fakeManifestJson(sourceId));
+      final sub = failingContainer.listen(
+        sourceInstanceProvider(sourceId),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+
+      await firstAttempt.future;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(attempts, 1);
+      expect(sub.read().error, same(failure));
+      expect(sub.read().isLoading, isFalse);
     });
 
     test('sourceInstanceProvider 在源变化时失效并重新获取', () async {

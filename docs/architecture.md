@@ -144,6 +144,10 @@ docs/
   与升级时一致；
   创建失败不缓存。`sourceInstanceProvider(id)` 在实例被移除时自动失效，依赖它的 provider（如详情）随之重建。
   不直接用 stream provider 的 `.future`：Riverpod 3 会暂停没有监听者的 provider，`ref.read` 读取可能永远等不到值。
+- **provider 不自动重试**：Riverpod 3 默认在 provider 失败后最多重试 10 次（指数退避），会把注定失败的请求反复发往站点。
+  应用根的 `ProviderScope` 设 `retry: noRetry` 统一关闭（`sources/runtime/no_retry.dart`）；直接访问源的 provider
+  （`sourceInstance`、`mediaDetail`、阅读器与播放器的详情等）再显式标注 `@Riverpod(retry: noRetry)`，测试中自建的容器同样生效。
+  失败交给界面上的「重试」。
 - **脚本存储表** `source_storage_entries`：`tsumugi.storage` 的按源 KV（主键 `(sourceId, key)`，值为 JSON 文本），
   经 `core/storage/source_storage.dart` 的 `SourceStorage` 访问；`SourceRegistry.remove` 在同一事务中删除该源的数据。
   用量按 Unicode 码点计（与 SQLite `length()` 一致）；`write(quota:)` 在一个 drift 事务中完成“算用量 → 查配额 → 写入”，

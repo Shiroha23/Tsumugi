@@ -6,6 +6,7 @@ import 'app/app.dart';
 import 'features/settings/about/native_licenses.dart';
 import 'shared/webview/providers.dart';
 import 'sources/registry/providers.dart';
+import 'sources/runtime/no_retry.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ void main() {
   registerNativeLicenses();
   runApp(
     ProviderScope(
+      retry: noRetry,
       overrides: [
         // 脚本宿主 API `tsumugi.ui` 接入 WebView 验证页与 SnackBar（architecture §5.3）。
         scriptUiProvider.overrideWith(

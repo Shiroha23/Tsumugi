@@ -9,6 +9,7 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/library/library_item.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
+import '../../../sources/runtime/no_retry.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 
@@ -55,10 +56,6 @@ final class ComicReadingProgress {
       'ComicReadingProgress($sourceId, $itemId, $unitId "$unitTitle", '
       '${pageIndex + 1}/$pageCount)';
 }
-
-/// 不自动重试：网络层已对连接错误 / 5xx 重试，其余错误（验证、白名单、解析）重试无益；
-/// 界面提供手动“重试”。
-Duration? _noRetry(int retryCount, Object error) => null;
 
 typedef ComicProgressCallback = void Function(ComicReadingProgress progress);
 
@@ -178,14 +175,14 @@ class ComicProgressRecorder {
 
 /// 阅读器使用的可运行 [Source]：复用全局的源实例（`sourceInstanceProvider`），
 /// 与搜索 / 详情共享同一个实例与脚本 worker；源被禁用 / 删除 / 升级时自动失效。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<Source> comicReaderSource(Ref ref, String sourceId) =>
     ref.watch(sourceInstanceProvider(sourceId).future);
 
 /// 作品详情（用于章节列表），在阅读器打开期间缓存。
 ///
 /// 取不到（离线、源被删除 / 禁用）时，若该条目有下载，改用下载时的详情快照（architecture §4.5）。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<Detail> comicReaderDetail(
   Ref ref,
   String sourceId,
@@ -214,7 +211,7 @@ final class ComicReaderChapter {
 
 /// 章节内容（图片列表）：已下载（`done` 且完成标记存在）时从本地读取、不调用 `content()`；
 /// 文件缺失或损坏时回退到网络，并把该章标为未下载。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<ComicReaderChapter> comicReaderChapter(
   Ref ref,
   String sourceId,

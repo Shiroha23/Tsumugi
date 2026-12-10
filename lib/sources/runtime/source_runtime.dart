@@ -8,6 +8,7 @@ import '../declarative/declarative_source_factory.dart';
 import '../registry/providers.dart';
 import '../script/script_source.dart';
 import '../source.dart';
+import 'no_retry.dart';
 
 part 'source_runtime.g.dart';
 
@@ -175,7 +176,7 @@ SourceRuntime sourceRuntime(Ref ref) {
 
 /// [sourceId] 的实例；源被禁用 / 删除 / 升级时自动失效并重新获取，
 /// 依赖它的 provider（如详情）随之重建。
-@riverpod
+@Riverpod(retry: noRetry)
 Future<Source> sourceInstance(Ref ref, String sourceId) {
   final runtime = ref.watch(sourceRuntimeProvider);
   final sub = runtime.evictions
