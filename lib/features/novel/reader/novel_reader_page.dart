@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
@@ -606,6 +607,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       data: ThemeData(
         brightness: theme.brightness,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
+        fontFamilyFallback: platformCjkFontFallback,
       ),
       child: Scaffold(
         backgroundColor: theme.background,

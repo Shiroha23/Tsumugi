@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
 
 /// 阅读器中的单页图片：自行监听 [ImageStream]，以便把图片宽高比报告给阅读器
@@ -122,7 +123,10 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
             Text('${widget.pageNumber}', style: TextStyle(color: color)),
             const SizedBox(height: 8),
             Theme(
-              data: ThemeData.dark(),
+              data: ThemeData(
+                brightness: Brightness.dark,
+                fontFamilyFallback: platformCjkFontFallback,
+              ),
               child: ImageErrorPlaceholder(onRetry: _retry),
             ),
           ],
