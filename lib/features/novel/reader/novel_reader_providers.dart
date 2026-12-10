@@ -6,6 +6,7 @@ import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/library/library_item.dart';
 import '../../../sources/model/common.dart';
+import '../../../sources/runtime/no_retry.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../../shared/novel/novel_chapter_loader.dart';
@@ -59,9 +60,6 @@ final class NovelReadingProgress {
 }
 
 typedef NovelProgressCallback = void Function(NovelReadingProgress progress);
-
-/// 不自动重试：网络层已对连接错误 / 5xx 重试；界面提供手动“重试”。
-Duration? _noRetry(int retryCount, Object error) => null;
 
 /// 阅读进度的接收方：写入阅读进度与历史（节流，见 [NovelProgressRecorder]）。
 @Riverpod(keepAlive: true)
@@ -177,14 +175,14 @@ class NovelProgressRecorder {
 }
 
 /// 阅读器使用的源实例（与搜索 / 详情共享）。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<Source> novelReaderSource(Ref ref, String sourceId) =>
     ref.watch(sourceInstanceProvider(sourceId).future);
 
 /// 作品详情（章节列表），在阅读器打开期间缓存。
 ///
 /// 取不到（离线、源被删除 / 禁用）时，若该条目有下载，改用下载时的详情快照（architecture §4.5）。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<Detail> novelReaderDetail(
   Ref ref,
   String sourceId,
@@ -205,7 +203,7 @@ Future<Detail> novelReaderDetail(
 
 /// 一章的正文：已下载时从本地读取（`chapter.json`，正文图片按 `unit.json` 的映射从本地加载，
 /// 见 [NovelChapter.localImages]）；否则取 `content(unitId)`，按 `nextPageId` 依次拉取章节内的后续分页并拼接（§2.2.1）。
-@Riverpod(retry: _noRetry)
+@Riverpod(retry: noRetry)
 Future<NovelChapter> novelReaderChapter(
   Ref ref,
   String sourceId,

@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../sources/model/common.dart';
+import '../../../sources/runtime/no_retry.dart';
 import '../../../sources/runtime/source_runtime.dart';
 
 part 'media_detail_provider.g.dart';
@@ -16,7 +17,7 @@ final class MediaDetailData {
   final Headers sourceHeaders;
 }
 
-@riverpod
+@Riverpod(retry: noRetry)
 Future<MediaDetailData> mediaDetail(
   Ref ref,
   String sourceId,

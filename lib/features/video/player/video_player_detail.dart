@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/download/providers.dart';
+import '../../../sources/runtime/no_retry.dart';
 import '../../common/detail/media_detail_provider.dart';
 
 /// 播放页的详情（选集、进度快照）：即详情页的 [mediaDetailProvider]；取不到（离线、源被删除 / 禁用）且该条目有下载时，
@@ -22,5 +23,5 @@ final videoPlayerDetailProvider = FutureProvider.autoDispose
         }
       },
       // 失败（离线等）不自动重试：快照已是回退结果，重试只会反复请求。
-      retry: (_, _) => null,
+      retry: noRetry,
     );
