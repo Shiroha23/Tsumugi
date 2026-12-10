@@ -4,11 +4,10 @@ import 'source.dart';
 
 /// 界面层的一次源调用（含首次创建源实例）的控制：可取消（docs/architecture.md §5.3，#65）。
 ///
-/// 通过 zone 传给源：在 [run] 内发起的入口调用归属于本票据。支持取消的源（脚本源）
-/// 在入口调用开始时读取 [current]：
-/// - 票据已取消时不再执行，直接以 [SourceCallCancelledException] 失败（排队中的调用因此不会占用该源）；
-/// - 执行中被取消时中止脚本调用，释放该源的串行队列。
-/// 不支持取消的源忽略票据，调用照常完成（结果被调用方丢弃）。
+/// 通过 zone 传给源：在 [run] 内发起的入口调用归属于本票据，可通过 [current] 读取。
+/// 脚本源跳过已取消的排队调用，中止执行中的调用及其请求，随后释放串行队列。
+/// 声明式源将票据接到每个 HTTP 请求的取消机制上，已取消的请求不会发出，进行中的请求会中止。
+/// 两类源的取消均以 [SourceCallCancelledException] 报告。
 final class SourceCallTicket {
   static final _zoneKey = Object();
 

@@ -205,31 +205,40 @@ class DeclarativeSource implements Source {
   void dispose() => _js?.dispose();
 
   Future<T> _guard<T>(Future<T> Function() body) async {
+    final ticket = SourceCallTicket.current;
+    final T result;
     try {
-      return await body();
-    } on ScriptException catch (e) {
-      // `js:` 片段的 worker 曾长时间无响应（#29，architecture §5.5）。
-      if (e.code == ScriptException.suspended) {
-        throw SourceSuspendedException(
-          manifest.name,
-          processWide:
-              e.message == IsolateScriptRuntime.processWideSuspensionMessage,
+      result = await body();
+    } on Object catch (e) {
+      // 引擎会将请求取消包装成网络错误，源层按票据恢复取消语义。
+      if (ticket?.cancelled ?? false) {
+        throw const SourceCallCancelledException();
+      }
+      if (e is ScriptException) {
+        // `js:` 片段的 worker 曾长时间无响应（#29，architecture §5.5）。
+        if (e.code == ScriptException.suspended) {
+          throw SourceSuspendedException(
+            manifest.name,
+            processWide:
+                e.message == IsolateScriptRuntime.processWideSuspensionMessage,
+          );
+        }
+        throw SourceException(SourceErrorCode.parse, '$e');
+      }
+      if (e is DeclarativeException) {
+        throw SourceException(
+          SourceErrorCode.fromWire(e.code) ?? SourceErrorCode.network,
+          e.message,
+          e.status,
         );
       }
-      throw SourceException(SourceErrorCode.parse, '$e');
-    } on DeclarativeException catch (e) {
-      throw SourceException(
-        SourceErrorCode.fromWire(e.code) ?? SourceErrorCode.network,
-        e.message,
-        e.status,
-      );
-    } on SourceException {
-      rethrow;
-    } on SourceCallCancelledException {
-      rethrow;
-    } on Object catch (e) {
+      if (e is SourceException || e is SourceCallCancelledException) rethrow;
       // 模型转换失败等。
       throw SourceException(SourceErrorCode.parse, '$e');
     }
+    if (ticket?.cancelled ?? false) {
+      throw const SourceCallCancelledException();
+    }
+    return result;
   }
 }
