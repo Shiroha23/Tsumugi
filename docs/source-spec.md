@@ -434,6 +434,11 @@ export async function content(unitId) { /* → ComicContent | NovelContent | Vid
 export async function appData(key, ctx) { /* 应用结构的数据，可选，见 §9.4 */ }
 ```
 
+**能力检测**：客户端只从源码静态判断脚本提供了哪些入口，用于决定是否显示搜索、分类等入口，无需创建源实例。
+识别 `export [async] function[*] 名字`、`export const|let|var 名字 = …`（含同一声明中逗号分隔的简单绑定），
+以及 `export { 名字, 本地名 as 名字 }`（忽略 `default` 和带引号的导出名）。注释中的导出声明一般不计入，但块注释里位于行首的仍可能被计入。
+其他导出写法（如 `export default`、解构导出）仍按运行时规则处理，对应入口可能不显示。
+
 **返回值规范化**（客户端在解析为 §2 模型之前进行）：
 
 - `cover`、图片 / 流 / 字幕的 `url` 为相对地址时基于 `baseUrl` 解析为绝对地址；`id`、unit `id`、`nextPageId` 保持原样。

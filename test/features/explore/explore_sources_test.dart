@@ -30,7 +30,7 @@ InstalledSource _source(String id) => InstalledSource(
 
 void main() {
   group('supportsExplore', () {
-    test('声明式看 rules.explore；脚本看是否出现 explore', () {
+    test('声明式检查 rules.explore，脚本检查 explore 导出', () {
       expect(supportsExplore(_manifest(mockSourceJson('declarative'))), isTrue);
       expect(supportsExplore(_manifest(mockSourceJson('script'))), isTrue);
       expect(supportsExplore(_manifest(fakeManifestJson('x'))), isFalse);
@@ -51,6 +51,15 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('脚本只在注释中提到 explore 时不提供发现入口', () {
+      final manifest = _manifest(mockSourceJson('script')).copyWith(
+        script:
+            '// export async function explore() {}\n'
+            'export const detail = 1;',
+      );
+      expect(supportsExplore(manifest), isFalse);
     });
   });
 
