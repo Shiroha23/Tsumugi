@@ -12,12 +12,14 @@ import '../model/manifest.dart';
 import '../network_error_mapping.dart';
 import '../registry/source_factory.dart';
 import '../source.dart';
+import '../source_call.dart';
 import 'declarative_source.dart';
 
 /// 把按源的 [SourceHttpClient] 适配为声明式引擎的 [Fetcher]。
 ///
 /// 非 2xx 响应原样返回（由引擎转换为 `E_HTTP`）；网络层错误转换为带 §6 错误码的
 /// [FetchException]（例如 `E_CHALLENGE`、`E_HOST_NOT_ALLOWED`）。
+/// 票据取消时中止请求，并以 [SourceCallCancelledException] 失败。
 class SourceHttpFetcher implements Fetcher {
   SourceHttpFetcher(this.http);
 
@@ -25,6 +27,9 @@ class SourceHttpFetcher implements Fetcher {
 
   @override
   Future<FetchResponse> fetch(FetchRequest request) async {
+    final ticket = SourceCallTicket.current;
+    final cancellation = ticket == null ? null : NetCancellation();
+    final unregister = ticket?.onCancel(cancellation!.cancel);
     final NetResponse response;
     try {
       response = await http.request(
@@ -34,11 +39,21 @@ class SourceHttpFetcher implements Fetcher {
           headers: request.headers,
           sensitiveHeaders: request.sensitiveHeaders,
           body: request.body == null ? null : NetBody.text(request.body!),
+          cancellation: cancellation,
         ),
       );
     } on NetworkException catch (e) {
+      if (e.kind == NetworkErrorKind.cancelled &&
+          (ticket?.cancelled ?? false)) {
+        throw const SourceCallCancelledException();
+      }
       final mapped = e.toSourceException();
       throw FetchException(mapped.code.wire, mapped.message, mapped.status);
+    } finally {
+      unregister?.call();
+    }
+    if (ticket?.cancelled ?? false) {
+      throw const SourceCallCancelledException();
     }
     return FetchResponse(
       status: response.status,
