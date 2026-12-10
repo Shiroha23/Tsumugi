@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';
@@ -619,6 +620,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       data: ThemeData(
         brightness: Brightness.dark,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
+        fontFamilyFallback: platformCjkFontFallback,
       ),
       child: Scaffold(
         backgroundColor: Colors.black,
