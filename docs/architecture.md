@@ -38,7 +38,7 @@
 | 文件选择 / 保存 | [`file_picker`](https://pub.dev/packages/file_picker)（MIT） | M1 导入清单；M3 起 `saveFile` 用于保存导出文件 |
 | 凭据存储 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) 11.2.0（BSD-3，含各平台实现包） | M6：WebDAV 密码，见 §4.6；Android 7.0+（插件 minSdk 24；RSA OAEP + AES-GCM）、iOS 13+（Keychain）、Windows（DPAPI 加密的 JSON 文件，旧版凭据管理器数据经 C++ 插件兼容读取，构建需 VS 的 C++ ATL） |
 | WebDAV | 自实现（基于 dio） | M6：只需 `PROPFIND` / `MKCOL` / `GET` / `PUT`，见 §4.6 |
-| 界面风格 | Material 3 / Cupertino / [`fluent_ui`](https://pub.dev/packages/fluent_ui)（BSD-3）按平台；iOS 26 原生控件 [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better)（MIT） | 2026-12 设计已定、未引入：内容统一、控件原生，窗口材质等依赖见 §4.8 |
+| 界面风格 | iOS 用 Cupertino 与原生控件 [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better)（MIT）；Android / Windows 用 Tsumugi 自己的控件 | 2026-12 设计已定、未引入：内容统一、iOS 控件原生，窗口材质等依赖见 §4.8 |
 
 依赖版本在引入时以 pub.dev 最新稳定版为准，并锁定在 `pubspec.lock`。
 
@@ -95,7 +95,7 @@ lib/
     video/                # 播放器选项、按源建立代理会话（M4）
     download/             # 下载管理
     sync/                 # WebDAV 同步
-    ui/adaptive/          # 自适应控件：按平台选 Material / Cupertino / Fluent / iOS 原生（§4.8，设计）
+    ui/adaptive/          # 自适应控件：iOS 原生 / Cupertino，其余平台 Tsumugi 控件（§4.8，设计）
   features/
     comic/  novel/  video/  music/
     common/               # 各媒体共用的页面组件（作品详情、阅读顺序、列表条目行）
@@ -583,9 +583,9 @@ docs/
 
 完成后再进入视觉设计（颜色、字体、封面与组件样式），不与以上结构 PR 混在一起；视觉设计见 §4.8。
 
-### 4.8 视觉设计：内容统一、控件原生（2026-12，设计）
+### 4.8 视觉设计：内容统一，iOS 控件原生（2026-12，设计）
 
-> 状态：方向已定（2026-12-12），未实现。只改视觉与控件，不改 §4.7 的结构与路由。
+> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；未实现。只改视觉与控件，不改 §4.7 的结构与路由。
 
 **取舍**（三轮草图，在设计讨论中给用户看过）
 
@@ -593,17 +593,27 @@ docs/
 |---|---|
 | 第一轮：藍染与纸 / 夜幕影院 / 青瓷柔和（同一线框换三套配色与圆角） | 不采用：差别只在颜色，与此前几轮“都差不多”是同一个问题 |
 | 第二轮：简约统一（黑白灰 + 一个强调色，平面、无阴影） | **采用为内容层**的样式 |
-| 第三轮：内容统一、控件原生 | **采用**。用户要“简单、多端统一”，同时控件外观与窗口材质用各平台原生的（iOS 液态玻璃、Windows Mica 等） |
-| 对比：Android 与 Windows 也用自己画的控件（与 iOS 之外的平台完全一致） | 不采用：不像各自系统里的其他应用，且所有控件要自己实现与维护（无障碍、键盘、深色）；Android 保持 Material 3，Windows 保持 Fluent |
+| 第三轮：内容统一、控件原生（iOS 液态玻璃、Android Material 3、Windows Fluent；窗口材质如 Mica 也跟随平台） | iOS 部分与窗口材质**采用**；Android 与 Windows 的原生控件暂不采用（见下行） |
+| 对比：Android 与 Windows 用 Tsumugi 自己画的控件（两端同一套） | **采用（暂定）**。用户决定 Android、Windows 先不用原生控件；Windows 仍保留 Mica 与标题栏融合。代价是控件要自己保证无障碍、键盘操作与深色 |
 
-**原则**：页面结构与内容三端一致，控件与外框跟随平台。
+以后若改回原生：Android 用 Material 3 Expressive（Flutter 自带的 Material 库未实现 Expressive；候选为社区包
+[`material_3_expressive`](https://pub.dev/packages/material_3_expressive)，MIT，个人维护，要求全项目改用官方拆出的 `material_ui`），Windows 用 `fluent_ui`。届时另行评估。
 
-| 三端一致（Tsumugi 自己的样式） | 跟随平台 |
-|---|---|
-| 页面结构与布局（§4.7）、分组与文案 | 开关、滑块、分段选择、下拉、按钮、输入框 |
-| 内容：封面卡片、「继续」卡片、源图块、章节列表、类型筛选 | 对话框、操作菜单、右键 / 弹出菜单、底部面板、提示 |
-| 配色（下表）与强调色，强调色填入各平台控件的主题色 | 底栏 / 侧栏 / 顶栏与返回按钮的样式、窗口材质与标题栏 |
-| 字号层级、间距、导航与内容图标（书架 · 源 · 我的等） | 系统字体、控件自带的图标、页面转场、返回手势、滚动效果 |
+**原则**：页面结构与内容三端一致；控件 iOS 用原生，Android 与 Windows 用同一套 Tsumugi 控件；窗口材质与系统交互跟随平台。
+
+| 三端一致（Tsumugi 自己的样式） | iOS 原生，Android / Windows 用 Tsumugi 控件 | 跟随平台 |
+|---|---|---|
+| 页面结构与布局（§4.7）、分组与文案 | 开关、滑块、分段选择、下拉、按钮、输入框 | 系统字体 |
+| 内容：封面卡片、「继续」卡片、源图块、章节列表、类型筛选 | 对话框、操作菜单、右键 / 弹出菜单、底部面板、提示 | 窗口材质与标题栏（Windows）、状态栏与导航栏（Android） |
+| 配色（下表）与强调色，强调色也用于各控件的开启态 | 底栏 / 侧栏 / 顶栏与返回按钮 | 页面转场、返回手势、滚动效果 |
+| 字号层级、间距、导航与内容图标（书架 · 源 · 我的等） | 控件自带的图标 | |
+
+**Tsumugi 控件**（Android 与 Windows 共用；颜色取下面配色表的灰阶，深浅色各一套）：
+开关开启为强调色、关闭为灰底，白色圆钮；分段选择为灰底（选中底色）中的白色滑块（深色为提亮的灰块），圆角 10；
+滑块为 4px 细轨道（已选部分强调色）加白色圆钮；按钮圆角 10，主按钮强调色、次要按钮灰底、危险操作红底白字；
+对话框圆角 16、白底（深色为卡片色），按钮右对齐；底栏与侧栏的选中项为灰底圆角加粗，不用强调色指示条。
+设置页的分组卡片为浅灰底、圆角 12、行间分隔线；分段选择等控件直接放在分组标题下，不再套进额外的卡片。
+所有控件都要有悬停、按下、键盘焦点框与禁用态；实现时可以基于 Material 组件加主题与自定义绘制，以沿用其无障碍与键盘支持。
 
 **配色**（浅色 / 深色）。界面本身只有黑白灰，强调色只用于进度条、链接、更新标记、主按钮和控件的开启态。
 
@@ -632,17 +642,18 @@ docs/
 
 | | iOS 26 及以上 | iOS 15–25 | Android | Windows |
 |---|---|---|---|---|
-| 控件 | 原生 UIKit 液态玻璃（`cupertino_native_better`）：底栏、按钮、对话框、操作菜单；数量多的地方（如长列表里的开关）用 Cupertino 控件 | Flutter Cupertino 控件 | Flutter Material 3 控件 | `fluent_ui` 控件（开关、下拉、滑块、`ContentDialog`、弹出菜单、提示） |
-| 栏与导航 | 原生液态玻璃底栏（< 600）；宽屏侧栏用 Flutter 绘制 | 自绘毛玻璃底栏 / 顶栏（背景模糊 + 半透明） | `NavigationBar` / `NavigationRail` | 侧栏为 Fluent 导航样式（选中项左侧强调色指示条） |
+| 控件 | 原生 UIKit 液态玻璃（`cupertino_native_better`）：底栏、按钮、对话框、操作菜单；数量多的地方（如长列表里的开关）用 Cupertino 控件 | Flutter Cupertino 控件 | Tsumugi 控件（与 Windows 同一套） | Tsumugi 控件（与 Android 同一套） |
+| 栏与导航 | 原生液态玻璃底栏（< 600）；宽屏侧栏用 Flutter 绘制 | 自绘毛玻璃底栏 / 顶栏（背景模糊 + 半透明） | Tsumugi 底栏 / 导航轨（白底、上边分隔线，选中灰底加粗） | Tsumugi 侧栏（透出 Mica，选中灰底加粗）；窄窗口同 Android |
 | 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | Mica 窗口背景（Windows 11；Windows 10 退回纯色）、标题栏融合（自绘最小化 / 最大化 / 关闭，保留贴靠布局） |
 | 交互 | 系统转场、边缘右滑返回、回弹 | 同左 | 系统转场、预测性返回、拉伸效果 | 淡入、悬停高亮、键盘焦点框、细滚动条（悬停变粗）、右键等同长按（§4.7） |
 
-- 控件自带的图标跟随平台（SF Symbols / Material Symbols / Fluent 图标），导航与内容图标三端用同一套。
-- Mica 下，侧栏直接透出窗口材质，内容区为不透明浅层；与 Mica Alt（`tabbed`）哪个更好按截图定。
+- 控件自带的图标：iOS 用 SF Symbols；Android 与 Windows 用与导航相同的那套线性图标。导航与内容图标三端用同一套。
+- Mica 下，侧栏与标题栏同为窗口材质（同一底色），内容区为不透明浅层；与 Mica Alt（`tabbed`）哪个更好按截图定。
   菜单与对话框的亚克力模糊、任务栏下载进度、系统媒体控制、跳转列表不在本节范围。
 
-**实现方式**：新增自适应控件层 `lib/shared/ui/adaptive/`。启动时按平台与系统版本确定 `AppPlatformStyle`（`cupertinoGlass` / `cupertino` / `material` / `fluent`），
-页面只用 `AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、`showAppDialog`、`showAppMenu`、`AppTextField`、`AppNavigationBar` 等，不直接用 Material / Cupertino / Fluent 控件。
+**实现方式**：新增自适应控件层 `lib/shared/ui/adaptive/`。启动时按平台与系统版本确定 `AppPlatformStyle`（`cupertinoGlass` / `cupertino` / `tsumugi`；Android、Windows 与其他平台为 `tsumugi`），
+页面只用 `AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、`showAppDialog`、`showAppMenu`、`AppTextField`、`AppNavigationBar` 等，不直接用 Material / Cupertino 控件。
+以后若 Android / Windows 改回原生，只需在这一层增加风格。
 内容组件与配色放在 `ThemeExtension`（`AppColors`、`AppTypography`）中，三种风格共用。widget 测试可强制指定风格，各风格分别测试与截图（iOS 26 原生控件只能在 iOS 模拟器上截图）。
 
 **依赖**（均与 GPL-3.0 兼容；都是平台专属依赖，只在对应平台调用，其他平台的构建由 CI 验证）
@@ -650,7 +661,6 @@ docs/
 | 包 | 版本 / 许可 | 平台 | 用途与注意 |
 |---|---|---|---|
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
-| [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3 | 纯 Dart | Windows 控件；能否直接放在 `MaterialApp` 中使用（或需 `FluentTheme` 包一层）在实现时验证 |
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
 | [`window_manager`](https://pub.dev/packages/window_manager) | 0.7.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；0.7.2 要求 Flutter 3.50 / Dart 3.14，高于当前 3.47，须选用兼容的旧版或先升级 Flutter（另行决定） |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
@@ -658,8 +668,8 @@ docs/
 **实现拆分**（每步一个 PR；界面视觉由 Claude 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
 
 1. 主题基础：配色、字号、`ThemeExtension`；内容组件按上文；「我的」中新增「外观」设置页（主题模式、强调色）。不引入新依赖。
-2. 自适应控件层，先做 `material` 与 `cupertino` 两种风格；各页改用自适应控件；平台转场与滚动效果。
-3. Windows：`fluent` 风格控件、Fluent 侧栏、标题栏融合与 Mica。
+2. 自适应控件层，先做 `tsumugi` 与 `cupertino` 两种风格；各页改用自适应控件；Tsumugi 底栏 / 侧栏；平台转场与滚动效果。
+3. Windows：标题栏融合与 Mica（侧栏透出窗口材质）。
 4. iOS：`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；在 CI 的 iOS 模拟器上跑测试并截图。
 5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。
 
