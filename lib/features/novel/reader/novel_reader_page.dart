@@ -10,11 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
+import '../../../shared/novel/novel_document.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../common/reading_order.dart';
-import '../../../shared/novel/novel_document.dart';
 import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
 import 'novel_reader_providers.dart';
@@ -606,8 +607,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     return Theme(
       data: ThemeData(
         brightness: theme.brightness,
+        platform: Theme.of(context).platform,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
         fontFamilyFallback: platformCjkFontFallback,
+        extensions: [AppColors.of(context)],
       ),
       child: Scaffold(
         backgroundColor: theme.background,
@@ -903,10 +906,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       return;
     }
     final current = chapters.indexWhere((u) => u.id == _unitId);
-    final picked = await showModalBottomSheet<Unit>(
+    final picked = await showAppSheet<Unit>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) => _Contents(chapters: chapters, current: current),
     );
     if (picked != null && mounted) {
@@ -915,9 +917,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     }
   }
 
-  Future<void> _showSettings() => showModalBottomSheet<void>(
+  Future<void> _showSettings() => showAppSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => const _SettingsSheet(),
   );
@@ -1202,11 +1203,12 @@ class _SeekSliderState extends State<_SeekSlider> {
   @override
   Widget build(BuildContext context) {
     final value = (_dragging ?? widget.value).clamp(0.0, widget.max);
-    return Slider(
+    return AppSlider(
+      semanticLabel: '章节进度',
       value: value,
       max: widget.max,
       divisions: widget.divisions,
-      label: widget.label(value),
+      semanticFormatterCallback: widget.label,
       onChanged: (v) => setState(() => _dragging = v),
       onChangeEnd: (v) {
         setState(() => _dragging = null);
@@ -1304,12 +1306,13 @@ class _SettingsSheet extends ConsumerWidget {
       children: [
         SizedBox(width: 64, child: Text(label)),
         Expanded(
-          child: Slider(
+          child: AppSlider(
+            semanticLabel: label,
             value: value.clamp(min, max),
             min: min,
             max: max,
             divisions: divisions,
-            label: format(value),
+            semanticFormatterCallback: format,
             onChanged: (v) => notifier.change((_) => apply(v)),
           ),
         ),
@@ -1324,24 +1327,22 @@ class _SettingsSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SegmentedButton<NovelReaderMode>(
+            AppSegmented<NovelReaderMode>(
               segments: [
                 for (final m in NovelReaderMode.values)
-                  ButtonSegment(value: m, label: Text(m.label)),
+                  AppSegment(value: m, label: Text(m.label)),
               ],
-              selected: {prefs.mode},
-              onSelectionChanged: (s) =>
-                  notifier.change((p) => p.copyWith(mode: s.first)),
+              selected: prefs.mode,
+              onChanged: (s) => notifier.change((p) => p.copyWith(mode: s)),
             ),
             const SizedBox(height: 12),
-            SegmentedButton<NovelReaderTheme>(
+            AppSegmented<NovelReaderTheme>(
               segments: [
                 for (final t in NovelReaderTheme.values)
-                  ButtonSegment(value: t, label: Text(t.label)),
+                  AppSegment(value: t, label: Text(t.label)),
               ],
-              selected: {prefs.theme},
-              onSelectionChanged: (s) =>
-                  notifier.change((p) => p.copyWith(theme: s.first)),
+              selected: prefs.theme,
+              onChanged: (s) => notifier.change((p) => p.copyWith(theme: s)),
             ),
             const SizedBox(height: 12),
             slider(

@@ -12,6 +12,7 @@ import '../../../shared/download/providers.dart';
 import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';
 import '../../../shared/image/source_image_provider.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
@@ -619,8 +620,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     return Theme(
       data: ThemeData(
         brightness: Brightness.dark,
+        platform: Theme.of(context).platform,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
         fontFamilyFallback: platformCjkFontFallback,
+        extensions: [AppColors.of(context)],
       ),
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -1129,11 +1132,12 @@ class _PageSliderState extends State<_PageSlider> {
   Widget build(BuildContext context) {
     final max = (widget.count - 1).toDouble();
     final value = (_dragging ?? widget.page.toDouble()).clamp(0.0, max);
-    return Slider(
+    return AppSlider(
+      semanticLabel: '漫画页码',
       value: value,
       max: max,
       divisions: widget.count - 1,
-      label: '${value.round() + 1}',
+      semanticFormatterCallback: (value) => '${value.round() + 1}',
       onChanged: (v) => setState(() => _dragging = v),
       onChangeEnd: (v) {
         setState(() => _dragging = null);

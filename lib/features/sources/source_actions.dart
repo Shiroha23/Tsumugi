@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/webview/providers.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/installed_source.dart';
@@ -21,25 +22,21 @@ class SourceActions {
   }
 
   Future<void> confirmClearSession(InstalledSource source) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清除 Cookie 与登录状态'),
-        content: Text(
-          '确定清除「${source.name}」保存的 Cookie 与登录 / 验证状态吗？'
-          '之后访问需要登录或验证的内容时需重新完成。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清除'),
-          ),
-        ],
+      title: const Text('清除 Cookie 与登录状态'),
+      content: Text(
+        '确定清除「${source.name}」保存的 Cookie 与登录 / 验证状态吗？'
+        '之后访问需要登录或验证的内容时需重新完成。',
       ),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '清除',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     await ref.read(sourceSessionsProvider).clear(source.id);

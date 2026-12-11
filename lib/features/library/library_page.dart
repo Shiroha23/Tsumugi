@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../app/theme.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
@@ -33,22 +34,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   bool _downloaded = false;
 
   Future<void> _confirmRemove(LibraryEntry entry) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('移出书架'),
-        content: Text('确定把「${entry.item.title}」移出书架吗？阅读进度会保留。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('移出'),
-          ),
-        ],
-      ),
+      title: const Text('移出书架'),
+      content: Text('确定把「${entry.item.title}」移出书架吗？阅读进度会保留。'),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '移出',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     await ref

@@ -173,7 +173,7 @@ void main() {
 
     await tester.longPress(find.text('作品 a'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '移出'));
+    await tester.tap(find.widgetWithText(TextButton, '移出'));
     await tester.pumpAndSettle();
     expect(find.text('书架是空的'), findsOneWidget);
     expect(find.text('已移出「作品 a」'), findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
 
     await tester.tap(find.byTooltip('清空历史'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '清空'));
+    await tester.tap(find.widgetWithText(TextButton, '清空'));
     await tester.pumpAndSettle();
     expect(find.text('还没有阅读记录'), findsOneWidget);
     await unmount(tester);

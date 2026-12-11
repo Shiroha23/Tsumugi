@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../sources/repository/providers.dart';
 import 'repository_browse_page.dart';
@@ -44,22 +45,18 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
   }
 
   Future<void> _confirmUnsubscribe(SubscribedRepository repo) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('退订仓库'),
-        content: Text('确定退订「${repo.name}」吗？已安装的源会保留，但不再检查更新。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('退订'),
-          ),
-        ],
-      ),
+      title: const Text('退订仓库'),
+      content: Text('确定退订「${repo.name}」吗？已安装的源会保留，但不再检查更新。'),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '退订',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     await _service.unsubscribe(repo.url);

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/theme.dart';
 import '../../shared/appearance/appearance_preferences.dart';
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 
 /// 「外观」设置：主题模式与强调色（architecture §4.8）。
 class AppearancePage extends ConsumerWidget {
@@ -26,19 +27,15 @@ class AppearancePage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _GroupLabel('主题', style: type.caption),
-                  SegmentedButton<ThemeMode>(
+                  AppSegmented<ThemeMode>(
                     key: const ValueKey('appearance-theme-mode'),
-                    showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('跟随系统'),
-                      ),
-                      ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
+                      AppSegment(value: ThemeMode.system, label: Text('跟随系统')),
+                      AppSegment(value: ThemeMode.light, label: Text('浅色')),
+                      AppSegment(value: ThemeMode.dark, label: Text('深色')),
                     ],
-                    selected: {prefs.themeMode},
-                    onSelectionChanged: (s) => settings.setThemeMode(s.single),
+                    selected: prefs.themeMode,
+                    onChanged: (s) => settings.setThemeMode(s),
                   ),
                   const SizedBox(height: 20),
                   _GroupLabel('强调色', style: type.caption),

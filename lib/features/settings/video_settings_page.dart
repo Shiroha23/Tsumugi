@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/media_session/media_session.dart';
 import '../../shared/video/video_settings.dart';
 
@@ -58,7 +59,7 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
       appBar: AppBar(title: const Text('视频')),
       body: ListView(
         children: [
-          SwitchListTile(
+          AppSwitchTile(
             title: const Text('后台继续播放'),
             subtitle: const Text(
               '切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和通知栏显示播放控件。下次打开播放页时生效。',

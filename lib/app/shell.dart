@@ -64,16 +64,22 @@ class _AppShellState extends State<AppShell> {
     final Widget body = switch (WindowClass.of(context)) {
       WindowClass.compact => Scaffold(
         body: widget.shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.shell.currentIndex,
-          onDestinationSelected: _goBranch,
-          destinations: [
-            for (final d in AppShell._destinations)
-              NavigationDestination(
-                icon: Icon(d.icon),
-                selectedIcon: Icon(d.selected),
-                label: d.label,
-              ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Divider(height: 1),
+            NavigationBar(
+              selectedIndex: widget.shell.currentIndex,
+              onDestinationSelected: _goBranch,
+              destinations: [
+                for (final d in AppShell._destinations)
+                  NavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selected),
+                    label: d.label,
+                  ),
+              ],
+            ),
           ],
         ),
       ),
