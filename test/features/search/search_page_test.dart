@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('输入关键词，在所有已启用的源中搜索'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '星');
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -104,7 +104,7 @@ void main() {
     await app.pump(tester);
     app.router.go('/search');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '星');
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.textContaining('没有已启用的漫画源'), findsOneWidget);

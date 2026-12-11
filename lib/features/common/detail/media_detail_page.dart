@@ -18,6 +18,9 @@ import '../source_app_link.dart';
 import '../source_session.dart';
 import 'media_detail_provider.dart';
 
+/// 详情页改为左右两栏的最小内容宽度（窗口 ≥ 960 且带侧栏时，architecture §4.7）。
+const detailTwoColumnMinWidth = 720.0;
+
 /// 由章节 id 得到阅读器地址。[resume] 为该章节的最新进度（从“上次读到”的章节继续时），否则为 null。
 typedef ReaderLocationBuilder = String Function(
   String unitId,
@@ -125,48 +128,43 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         ? preview.coverHeaders
         : data.sourceHeaders;
 
-    return CustomScrollView(
-      slivers: [
-        SliverAppBar(pinned: true, title: Text(detail.title)),
-        SliverToBoxAdapter(
-          child: _Header(
-            sourceId: widget.sourceId,
-            itemId: widget.itemId,
-            detail: detail,
-            coverHeaders: coverHeaders,
-            actions: _Actions(
-              sourceId: widget.sourceId,
-              itemId: widget.itemId,
-              detail: detail,
-              coverHeaders: coverHeaders,
-              mediaType: widget.mediaType,
-              readerLocation: widget.readerLocation,
-              progressLabel: widget.progressLabel,
-              extraActions: widget.extraActions,
+    final header = _Header(
+      sourceId: widget.sourceId,
+      itemId: widget.itemId,
+      detail: detail,
+      coverHeaders: coverHeaders,
+      actions: _Actions(
+        sourceId: widget.sourceId,
+        itemId: widget.itemId,
+        detail: detail,
+        coverHeaders: coverHeaders,
+        mediaType: widget.mediaType,
+        readerLocation: widget.readerLocation,
+        progressLabel: widget.progressLabel,
+        extraActions: widget.extraActions,
+      ),
+    );
+    final unitsHeader = SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+        child: Row(
+          children: [
+            Text(
+              '章节（${units.length}）',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-            child: Row(
-              children: [
-                Text(
-                  '章节（${units.length}）',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  icon: const Icon(Icons.swap_vert),
-                  label: Text(_descending ? '倒序' : '正序'),
-                  onPressed: () => setState(() => _descending = !_descending),
-                ),
-              ],
+            const Spacer(),
+            TextButton.icon(
+              icon: const Icon(Icons.swap_vert),
+              label: Text(_descending ? '倒序' : '正序'),
+              onPressed: () => setState(() => _descending = !_descending),
             ),
-          ),
+          ],
         ),
-        if (groups.length > 1)
-          SliverToBoxAdapter(
+      ),
+    );
+    final groupChips = groups.length > 1
+        ? SliverToBoxAdapter(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -184,45 +182,107 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                 ],
               ),
             ),
-          ),
-        if (ordered.isEmpty)
-          const SliverToBoxAdapter(child: ListTile(title: Text('没有章节')))
-        else
-          SliverList.builder(
-            itemCount: ordered.length,
-            itemBuilder: (context, i) {
-              final unit = ordered[i];
-              final read = readUnits.contains(unit.id);
-              final current = progress?.unitId == unit.id;
-              final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-              final mark = current
-                  ? const Icon(Icons.bookmark, semanticLabel: '上次读到')
-                  : read
-                  ? Icon(Icons.check, color: muted, semanticLabel: '已读')
-                  : null;
-              final download = _downloadMark(downloaded[unit.id], muted);
-              return ListTile(
-                title: Text(
-                  unit.title,
-                  style: read && !current ? TextStyle(color: muted) : null,
+          )
+        : null;
+
+    Widget unitTile(BuildContext context, int i) {
+      final unit = ordered[i];
+      final read = readUnits.contains(unit.id);
+      final current = progress?.unitId == unit.id;
+      final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+      final mark = current
+          ? const Icon(Icons.bookmark, semanticLabel: '上次读到')
+          : read
+          ? Icon(Icons.check, color: muted, semanticLabel: '已读')
+          : null;
+      final download = _downloadMark(downloaded[unit.id], muted);
+      return ListTile(
+        title: Text(
+          unit.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: read && !current ? TextStyle(color: muted) : null,
+        ),
+        subtitle: unit.updatedAt == null
+            ? null
+            : Text(unit.updatedAt!, maxLines: 1),
+        trailing: download == null
+            ? mark
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [download, ?mark],
+              ),
+        // 打开上次读到的章节时从记录的页码继续。
+        onTap: () => context.push(
+          widget.readerLocation(unit.id, current ? progress : null),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final twoColumns = constraints.maxWidth >= detailTwoColumnMinWidth;
+        final unitList = ordered.isEmpty
+            ? const SliverToBoxAdapter(child: ListTile(title: Text('没有章节')))
+            : twoColumns
+            ? SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverGrid.builder(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 360,
+                    mainAxisExtent: 72,
+                  ),
+                  itemCount: ordered.length,
+                  itemBuilder: unitTile,
                 ),
-                subtitle: unit.updatedAt == null ? null : Text(unit.updatedAt!),
-                trailing: download == null
-                    ? mark
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: [download, ?mark],
-                      ),
-                // 打开上次读到的章节时从记录的页码继续。
-                onTap: () => context.push(
-                  widget.readerLocation(unit.id, current ? progress : null),
-                ),
+              )
+            : SliverList.builder(
+                itemCount: ordered.length,
+                itemBuilder: unitTile,
               );
-            },
-          ),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-      ],
+        const bottom = SliverPadding(padding: EdgeInsets.only(bottom: 24));
+        if (!twoColumns) {
+          return CustomScrollView(
+            slivers: [
+              SliverAppBar(pinned: true, title: Text(detail.title)),
+              SliverToBoxAdapter(child: header),
+              unitsHeader,
+              ?groupChips,
+              unitList,
+              bottom,
+            ],
+          );
+        }
+        // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
+        return Column(
+          children: [
+            AppBar(title: Text(detail.title)),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    key: const ValueKey('detail-info-column'),
+                    width: 360,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: header,
+                    ),
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: CustomScrollView(
+                      key: const ValueKey('detail-units-column'),
+                      slivers: [unitsHeader, ?groupChips, unitList, bottom],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

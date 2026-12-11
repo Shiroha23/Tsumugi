@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../app/shell.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
@@ -195,9 +195,7 @@ SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
   BuildContext context,
   double viewportWidth,
 ) {
-  final minWidth = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint
-      ? 140
-      : 104;
+  final minWidth = WindowClass.of(context) != WindowClass.compact ? 140 : 104;
   const gap = 8.0;
   final width = math.max(0.0, viewportWidth - 2 * searchItemGridPadding);
   final columns = math.max(2, (width / minWidth).floor());

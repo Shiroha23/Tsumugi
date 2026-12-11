@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/shell.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/app_structure.dart';
@@ -144,7 +144,8 @@ class SourceAppPage extends ConsumerWidget {
         ? const <AppTabKey>[]
         : appTabKeys(structure);
     final selected = tab == null ? -1 : keys.indexOf(tab);
-    final wide = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint;
+    // 宽屏（≥ 840）标签在顶部，其他宽度在底部（architecture §4.7）。
+    final topTabs = WindowClass.of(context) == WindowClass.expanded;
     final showTabs = tabs.length > 1 && selected >= 0;
 
     return PopScope(
@@ -181,6 +182,14 @@ class SourceAppPage extends ConsumerWidget {
               ),
             SourceMenu(source: source),
           ],
+          bottom: showTabs && topTabs && !searching
+              ? _TopTabs(
+                  titles: [for (final entry in tabs) entry.title],
+                  icons: [for (final entry in tabs) _tabIcon(entry.icon)],
+                  selected: selected,
+                  onSelect: (index) => controller.selectTab(keys[index]),
+                )
+              : null,
         ),
         body: selected < 0
             ? const Center(child: CircularProgressIndicator())
@@ -193,21 +202,6 @@ class SourceAppPage extends ConsumerWidget {
                       Expanded(
                         child: Row(
                           children: [
-                            if (showTabs && wide)
-                              NavigationRail(
-                                labelType: NavigationRailLabelType.all,
-                                scrollable: true,
-                                selectedIndex: selected,
-                                onDestinationSelected: (index) =>
-                                    controller.selectTab(keys[index]),
-                                destinations: [
-                                  for (final entry in tabs)
-                                    NavigationRailDestination(
-                                      icon: Icon(_tabIcon(entry.icon)),
-                                      label: Text(entry.title),
-                                    ),
-                                ],
-                              ),
                             Expanded(
                               child: IndexedStack(
                                 sizing: StackFit.expand,
@@ -242,7 +236,7 @@ class SourceAppPage extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (showTabs && !wide)
+                      if (showTabs && !topTabs)
                         NavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>
@@ -476,3 +470,71 @@ IconData _tabIcon(String name) => switch (name) {
   'music' => Icons.music_note_outlined,
   _ => Icons.apps,
 };
+
+/// 宽屏时源应用的顶部标签栏（architecture §4.7）；选中项由控制器决定。
+class _TopTabs extends StatefulWidget implements PreferredSizeWidget {
+  const _TopTabs({
+    required this.titles,
+    required this.icons,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> titles;
+  final List<IconData> icons;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kTextTabBarHeight);
+
+  @override
+  State<_TopTabs> createState() => _TopTabsState();
+}
+
+class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
+  late TabController _controller = _create();
+
+  TabController _create() => TabController(
+    length: widget.titles.length,
+    initialIndex: widget.selected,
+    vsync: this,
+  );
+
+  @override
+  void didUpdateWidget(covariant _TopTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.titles.length != _controller.length) {
+      _controller.dispose();
+      _controller = _create();
+    } else if (widget.selected != _controller.index) {
+      _controller.animateTo(widget.selected);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TabBar(
+    key: const ValueKey('source-app-top-tabs'),
+    controller: _controller,
+    isScrollable: true,
+    tabAlignment: TabAlignment.start,
+    onTap: widget.onSelect,
+    tabs: [
+      for (final (i, title) in widget.titles.indexed)
+        Tab(
+          height: kTextTabBarHeight,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [Icon(widget.icons[i], size: 18), Text(title)],
+          ),
+        ),
+    ],
+  );
+}

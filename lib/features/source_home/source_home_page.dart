@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/shell.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
@@ -200,8 +200,7 @@ class _Categories extends StatelessWidget {
             active: !state.searching,
           ),
         );
-        final wide =
-            MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint;
+        final wide = WindowClass.of(context) != WindowClass.compact;
         return Flex(
           direction: wide ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,

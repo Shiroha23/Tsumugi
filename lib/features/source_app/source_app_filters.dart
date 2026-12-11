@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/shell.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
 import 'source_app_controller.dart';
@@ -132,7 +132,7 @@ class SourceAppFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= AppShell.wideBreakpoint;
+    final wide = WindowClass.of(context) != WindowClass.compact;
     final hidden = wide
         ? const <AppFilterView>[]
         : page.filters.skip(3).where(_hasRow).toList();

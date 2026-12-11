@@ -23,9 +23,6 @@ class AppShell extends StatefulWidget {
   /// 当前地址的路径，用于计算侧栏的选中项。
   final String location;
 
-  /// 源应用、源主页等外壳之外页面仍在使用的宽屏断点；按 §4.7 第 3 步改为 [WindowClass]。
-  static const wideBreakpoint = 640.0;
-
   static const _destinations = [
     (
       icon: Icons.collections_bookmark_outlined,

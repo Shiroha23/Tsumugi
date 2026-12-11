@@ -87,9 +87,26 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     });
   }
 
+  /// 外壳内（书架、启动台、我的）压栈打开，返回回到原处；在外壳之外的页面（源应用、详情、搜索）上
+  /// 用 `go`，离开当前页面栈（architecture §4.7）。
+  void _openSource(String sourceId) {
+    final location = SourceHomeRoutes.path(sourceId);
+    if (sidebarSelection(widget.location) != null) {
+      context.push(location);
+    } else {
+      context.go(location);
+    }
+  }
+
   void _submit(String query) {
     if (query.trim().isEmpty) return;
-    context.push(SearchRoutes.location(query));
+    final location = SearchRoutes.location(query);
+    // 已在搜索页时替换它，不叠加多层搜索页。
+    if (widget.location == SearchRoutes.path) {
+      context.pushReplacement(location);
+    } else {
+      context.push(location);
+    }
   }
 
   void _clear() {
@@ -219,8 +236,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                         leading: SourceMonogram(name: source.name, size: 24),
                         label: source.name,
                         selected: selectedSource == source.id,
-                        onTap: () =>
-                            context.push(SourceHomeRoutes.path(source.id)),
+                        onTap: () => _openSource(source.id),
                       ),
                     _SidebarTile(
                       key: const ValueKey('sidebar-sources'),

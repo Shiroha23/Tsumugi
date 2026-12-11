@@ -247,11 +247,16 @@ void main() {
     await app.pump(tester);
 
     app.container.read(routerProvider).go('/search');
-    await _pumpUntil(tester, find.byType(TextField));
-    await tester.enterText(find.byType(TextField), '星');
+    await _pumpUntil(tester, find.byKey(const ValueKey('search-field')));
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await _pumpUntil(tester, find.text('星之栖处'));
-    expect(find.text('Mock 漫画（脚本）'), findsOneWidget);
+    // 宽屏时侧栏也列出该源，只看内容区。
+    final content = find.byKey(const ValueKey('framed-content'));
+    expect(
+      find.descendant(of: content, matching: find.text('Mock 漫画（脚本）')),
+      findsOneWidget,
+    );
     expect(find.text('雨夜纸鹤'), findsOneWidget);
 
     // 详情：脚本把倒序的章节列表反转。
