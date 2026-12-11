@@ -57,3 +57,18 @@ List<InstalledSource> orderExploreSources(
     ...remaining.values,
   ];
 }
+
+/// 已启用、清单可用但只提供搜索（没有分类也没有可用源应用）的源：在源启动台末尾折叠显示（architecture §4.7）。
+@riverpod
+Stream<List<InstalledSource>> searchOnlySources(Ref ref) => ref
+    .watch(sourceRegistryProvider)
+    .watchAll(enabled: true)
+    .map(
+      (list) => [
+        for (final s in list)
+          if (s.isUsable &&
+              !supportsExplore(s.manifest!) &&
+              s.appStructure == null)
+            s,
+      ],
+    );

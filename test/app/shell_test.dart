@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/app/router.dart';
-import 'package:tsumugi/app/shell.dart';
+import 'package:tsumugi/app/sidebar.dart';
+import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 
@@ -52,14 +53,14 @@ void main() {
   });
 
   test('侧栏按地址选中', () {
-    expect(AppShell.sidebarSelection('/library'), SidebarItem.library);
-    expect(AppShell.sidebarSelection('/me/history'), SidebarItem.history);
-    expect(AppShell.sidebarSelection('/me/downloads'), SidebarItem.downloads);
-    expect(AppShell.sidebarSelection('/sources'), SidebarItem.sources);
-    expect(AppShell.sidebarSelection('/sources/manage'), SidebarItem.sources);
-    expect(AppShell.sidebarSelection('/me'), SidebarItem.settings);
-    expect(AppShell.sidebarSelection('/me/about'), SidebarItem.settings);
-    expect(AppShell.sidebarSelection('/source/a'), isNull);
+    expect(sidebarSelection('/library'), SidebarItem.library);
+    expect(sidebarSelection('/me/history'), SidebarItem.history);
+    expect(sidebarSelection('/me/downloads'), SidebarItem.downloads);
+    expect(sidebarSelection('/sources'), SidebarItem.sources);
+    expect(sidebarSelection('/sources/manage'), SidebarItem.sources);
+    expect(sidebarSelection('/me'), SidebarItem.settings);
+    expect(sidebarSelection('/me/about'), SidebarItem.settings);
+    expect(sidebarSelection('/source/a'), isNull);
   });
 
   testWidgets('窄屏：底部导航三项，切换书架 / 源 / 我的', (tester) async {
@@ -73,7 +74,7 @@ void main() {
 
     await tester.tap(find.text('源'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('没有提供分类或源应用的已启用源'), findsOneWidget);
+    expect(find.textContaining('还没有启用的源'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, '管理'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/sources/manage');
@@ -148,6 +149,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('书架是空的'), findsOneWidget);
     await app.dispose(tester);
+  });
+
+  testWidgets('宽屏：侧栏「源」分组列出最近打开的前 8 个源，管理与全部源可达', (tester) async {
+    final ids = [for (var i = 0; i < 10; i++) 'com.example.s$i'];
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      explorePreferences: MemoryExplorePreferencesStore(
+        ExplorePreferences().opened(ids[9], 100).opened(ids[8], 200),
+      ),
+    );
+    await app.install(tester, [
+      for (final (i, id) in ids.indexed)
+        fakeManifestJson(id, name: '源$i', explore: true),
+      fakeManifestJson('com.example.plain', name: '只搜'),
+    ]);
+    await app.pump(tester, size: _expanded);
+    Finder source(String id) => find.byKey(ValueKey('sidebar-source-$id'));
+
+    // 最近打开的在前，其余按注册表顺序；只支持搜索的源不列出。
+    final listed = [
+      for (final id in ids)
+        if (source(id).evaluate().isNotEmpty) id,
+    ];
+    expect(listed.length, sidebarSourceLimit);
+    expect(listed, containsAll([ids[8], ids[9]]));
+    expect(source('com.example.plain'), findsNothing);
+    expect(
+      tester.getTopLeft(source(ids[8])).dy,
+      lessThan(tester.getTopLeft(source(ids[9])).dy),
+    );
+    expect(
+      tester.getTopLeft(source(ids[9])).dy,
+      lessThan(tester.getTopLeft(source(ids[0])).dy),
+    );
+    expect(find.text('全部源（10）'), findsOneWidget);
+
+    await tester.tap(source(ids[0]));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/source/${ids[0]}');
+
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/sources/manage');
+    expect(find.text('源管理'), findsOneWidget);
+    expect(_selected(tester, SidebarItem.sources), isTrue);
+    await app.dispose(tester);
+  });
+
+  test('侧栏按地址选中源', () {
+    expect(sidebarSourceOf('/source/com.example.a'), 'com.example.a');
+    expect(sidebarSourceOf('/source/com.example.a/page/x'), 'com.example.a');
+    expect(sidebarSourceOf('/sources'), isNull);
+    expect(sidebarSourceOf('/library'), isNull);
   });
 
   testWidgets('宽屏：侧栏搜索框回车进入搜索页并带入关键词', (tester) async {

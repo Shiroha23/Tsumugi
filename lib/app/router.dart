@@ -7,7 +7,6 @@ import '../features/comic/detail/comic_routes.dart';
 import '../features/comic/reader/reader_route.dart';
 import '../features/downloads/download_routes.dart';
 import '../features/downloads/downloads_page.dart';
-import '../features/explore/explore_page.dart';
 import '../features/library/history_page.dart';
 import '../features/library/library_page.dart';
 import '../features/me/me_page.dart';
@@ -21,6 +20,7 @@ import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
+import '../features/sources/sources_launcher_page.dart';
 import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
@@ -68,7 +68,7 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: Routes.sources,
-                builder: (_, _) => const ExplorePage(),
+                builder: (_, _) => const SourcesLauncherPage(),
                 routes: [
                   GoRoute(
                     path: SourcesRoutes.managePattern,
