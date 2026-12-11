@@ -5,6 +5,7 @@ import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/library/open_item.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -152,6 +153,15 @@ void main() {
       ],
     );
     await app.install(tester, [fakeManifestJson('com.example.a', name: '源甲')]);
+    const coverHeaders = {'Referer': 'http://comic.example.com/'};
+    const matchingItem = LibraryItem(
+      sourceId: 'com.example.a',
+      itemId: 's1',
+      title: '星海旅人',
+      mediaType: MediaType.comic,
+      cover: 'http://img.example.com/c.png',
+      coverHeaders: coverHeaders,
+    );
     LibraryItem shelf(String id, String title, [MediaType? type]) =>
         LibraryItem(
           sourceId: 'com.example.a',
@@ -161,22 +171,22 @@ void main() {
         );
     await tester.runAsync(() async {
       final library = app.container.read(libraryRepositoryProvider);
-      await library.add(shelf('s1', '星海旅人'));
+      await library.add(matchingItem);
       await library.add(shelf('s2', '月下小镇'));
       await library.add(shelf('s3', '星星小说', MediaType.novel));
       await app.container
           .read(historyRepositoryProvider)
-          .recordProgress(
-            shelf('s1', '星海旅人'),
-            unitId: 'u2',
-            unitTitle: '第 2 话',
-          );
+          .recordProgress(matchingItem, unitId: 'u2', unitTitle: '第 2 话');
     });
     await app.pump(tester);
     app.router.go('/search?q=%E6%98%9F');
     await tester.pumpAndSettle();
 
     final group = find.byKey(const ValueKey('search-shelf'));
+    final cover = tester.widget<CoverImage>(
+      find.descendant(of: group, matching: find.byType(CoverImage)),
+    );
+    expect(cover.headers, coverHeaders);
     expect(find.text('书架中（1）'), findsOneWidget, reason: '只匹配当前类型');
     expect(
       find.descendant(of: group, matching: find.text('星海旅人')),

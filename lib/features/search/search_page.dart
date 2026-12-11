@@ -230,6 +230,7 @@ class _ShelfMatchTile extends ConsumerWidget {
         child: CoverImage(
           sourceId: item.sourceId,
           url: item.cover,
+          headers: item.coverHeaders,
           aspectRatio: SearchItemCard.coverAspectRatio,
         ),
       ),
