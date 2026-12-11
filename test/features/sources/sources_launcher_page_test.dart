@@ -222,4 +222,20 @@ void main() {
     await tester.pumpAndSettle();
     await app.dispose(tester);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('文字缩放 ${scale}x 时图块不溢出', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = await _open(tester);
+      // 溢出会在布局时报错（测试框架把 FlutterError 视为失败）。
+      expect(tester.takeException(), isNull);
+      final tile = tester.getRect(_row(_comic));
+      final label = tester.getRect(
+        find.descendant(of: _row(_comic), matching: find.text('漫画')),
+      );
+      expect(label.bottom, lessThanOrEqualTo(tile.bottom));
+      await app.dispose(tester);
+    });
+  }
 }

@@ -148,9 +148,9 @@ class _Body extends ConsumerWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 104,
-                mainAxisExtent: 116,
+                mainAxisExtent: _SourceTile.extent(context),
                 crossAxisSpacing: 4,
                 mainAxisSpacing: 8,
               ),
@@ -170,6 +170,25 @@ class _Body extends ConsumerWidget {
 class _SourceTile extends ConsumerWidget {
   const _SourceTile({required this.source});
 
+  static const _iconSize = 56.0;
+
+  /// 图块高度：图标与边距固定，两行文字按当前文字缩放计算（系统放大字体时不溢出）。
+  static double extent(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? style) {
+      final size = style?.fontSize ?? 14;
+      return scaler.scale(size) * (style?.height ?? 1.4);
+    }
+
+    return 2 * 6 +
+        _iconSize +
+        6 +
+        line(theme.labelMedium) +
+        line(theme.labelSmall) +
+        4;
+  }
+
   final InstalledSource source;
 
   @override
@@ -186,7 +205,7 @@ class _SourceTile extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(
           children: [
-            SourceMonogram(name: source.name, size: 56),
+            SourceMonogram(name: source.name, size: _iconSize),
             const SizedBox(height: 6),
             Text(
               source.name,
