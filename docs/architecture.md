@@ -38,6 +38,7 @@
 | 文件选择 / 保存 | [`file_picker`](https://pub.dev/packages/file_picker)（MIT） | M1 导入清单；M3 起 `saveFile` 用于保存导出文件 |
 | 凭据存储 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) 11.2.0（BSD-3，含各平台实现包） | M6：WebDAV 密码，见 §4.6；Android 7.0+（插件 minSdk 24；RSA OAEP + AES-GCM）、iOS 13+（Keychain）、Windows（DPAPI 加密的 JSON 文件，旧版凭据管理器数据经 C++ 插件兼容读取，构建需 VS 的 C++ ATL） |
 | WebDAV | 自实现（基于 dio） | M6：只需 `PROPFIND` / `MKCOL` / `GET` / `PUT`，见 §4.6 |
+| 界面风格 | Material 3 / Cupertino / [`fluent_ui`](https://pub.dev/packages/fluent_ui)（BSD-3）按平台；iOS 26 原生控件 [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better)（MIT） | 2026-12 设计已定、未引入：内容统一、控件原生，窗口材质等依赖见 §4.8 |
 
 依赖版本在引入时以 pub.dev 最新稳定版为准，并锁定在 `pubspec.lock`。
 
@@ -94,6 +95,7 @@ lib/
     video/                # 播放器选项、按源建立代理会话（M4）
     download/             # 下载管理
     sync/                 # WebDAV 同步
+    ui/adaptive/          # 自适应控件：按平台选 Material / Cupertino / Fluent / iOS 原生（§4.8，设计）
   features/
     comic/  novel/  video/  music/
     common/               # 各媒体共用的页面组件（作品详情、阅读顺序、列表条目行）
@@ -476,7 +478,7 @@ docs/
 
 ### 4.7 界面结构：导航与信息架构（2026-12，设计）
 
-> 状态：方向已定（2026-12-11，用户选定“方案 A：书架 + 源”），第 1–4 步已实现（外壳、「我的」与搜索入口；源启动台与源管理；宽屏内容区；书架与搜索的内容）。只定结构与交互；颜色、字体、封面样式等视觉在结构完成后另行设计。
+> 状态：方向已定（2026-12-11，用户选定“方案 A：书架 + 源”），第 1–4 步已实现（外壳、「我的」与搜索入口；源启动台与源管理；宽屏内容区；书架与搜索的内容）。只定结构与交互；颜色、字体、封面样式等视觉见 §4.8。
 > 本节取代 2026-12-07 方案（PR #116，已关闭）中“源管理移入设置页”的设想，以及 §5.1 中「发现」作为独立标签页的安排。
 
 **起因**：此前几轮界面改造只换视觉，导航与跳转没变，用户的评价是“都差不多”。按代码梳理，结构上的问题是：
@@ -579,7 +581,86 @@ docs/
    源分组：窄屏横向滚动一行，其他宽度只显示一行放得下的卡片；只在有结果时显示「全部 ›」；全局搜索不再分页（「加载更多」去掉，出错时仍可重试），
    继续翻页经「全部 ›」进入源内搜索。没有结果的源折叠为末尾「N 个源没有结果」。搜索入口提示改为「搜索书架和所有源」。
 
-完成后再进入视觉设计（颜色、字体、封面与组件样式），不与以上结构 PR 混在一起。
+完成后再进入视觉设计（颜色、字体、封面与组件样式），不与以上结构 PR 混在一起；视觉设计见 §4.8。
+
+### 4.8 视觉设计：内容统一、控件原生（2026-12，设计）
+
+> 状态：方向已定（2026-12-12），未实现。只改视觉与控件，不改 §4.7 的结构与路由。
+
+**取舍**（三轮草图，在设计讨论中给用户看过）
+
+| 方向 | 结论 |
+|---|---|
+| 第一轮：藍染与纸 / 夜幕影院 / 青瓷柔和（同一线框换三套配色与圆角） | 不采用：差别只在颜色，与此前几轮“都差不多”是同一个问题 |
+| 第二轮：简约统一（黑白灰 + 一个强调色，平面、无阴影） | **采用为内容层**的样式 |
+| 第三轮：内容统一、控件原生 | **采用**。用户要“简单、多端统一”，同时控件外观与窗口材质用各平台原生的（iOS 液态玻璃、Windows Mica 等） |
+
+**原则**：页面结构与内容三端一致，控件与外框跟随平台。
+
+| 三端一致（Tsumugi 自己的样式） | 跟随平台 |
+|---|---|
+| 页面结构与布局（§4.7）、分组与文案 | 开关、滑块、分段选择、下拉、按钮、输入框 |
+| 内容：封面卡片、「继续」卡片、源图块、章节列表、类型筛选 | 对话框、操作菜单、右键 / 弹出菜单、底部面板、提示 |
+| 配色（下表）与强调色，强调色填入各平台控件的主题色 | 底栏 / 侧栏 / 顶栏与返回按钮的样式、窗口材质与标题栏 |
+| 字号层级、间距、导航与内容图标（书架 · 源 · 我的等） | 系统字体、控件自带的图标、页面转场、返回手势、滚动效果 |
+
+**配色**（浅色 / 深色）。界面本身只有黑白灰，强调色只用于进度条、链接、更新标记、主按钮和控件的开启态。
+
+| 角色 | 浅色 | 深色 |
+|---|---|---|
+| 背景 | `#FFFFFF` | `#111111` |
+| 侧栏 / 栏 | `#FAFAFA` | `#151515` |
+| 卡片、输入框底 | `#F5F5F5` / `#F2F2F2` | `#1B1B1B` / `#1F1F1F` |
+| 选中底（侧栏、导航） | `#EDEDED` | `#262626` |
+| 分隔线 | `#E3E3E3` | `#2C2C2C` |
+| 文字 / 次要文字 | `#141414` / `#6B6B6B` | `#F0F0F0` / `#9A9A9A` |
+| 强调色（默认蓝） | `#2F6BFF` | 同色相提亮，文字用时对背景 ≥ 4.5:1 |
+
+- 强调色可选预设：蓝 `#2F6BFF`（默认）、红 `#E5484D`、青绿 `#12A594`、橙 `#F76B15`；深色下各自提亮，对比度由测试校验。
+- 「跟随系统颜色」（默认关）：Android 12+ 取壁纸色，Windows 取系统强调色，开启后替换强调色，灰阶不变；iOS 不提供此项。
+- 类型筛选的选中项为反色（浅色黑底白字、深色白底黑字），不用强调色。
+
+**字体与字号**：各平台系统字体（Windows 微软雅黑 UI / Segoe UI，iOS 苹方 / SF，Android 系统黑体，国产系统为厂商字体），不打包字体；
+小说阅读器的正文字体是阅读设置，不受此约束。页面内的层级：页面标题 22 粗、分组标题 15 粗、封面标题 13 中、正文 14 常规（行高 1.6）、辅助信息 12 次要色。
+导航栏标题按平台（如 iOS 大标题）。实现时在 Android 国产系统上截图确认中英文混排（英文若仍为 Roboto 而中文为厂商字体，则改为英文也跟随系统）。
+
+**内容组件**（三端一致）：封面 3:4、圆角 8、无阴影，加 1px 半透明内描边以免浅色封面融进背景；标题两行在封面下，源名称为次要色。
+「继续」卡片与其他卡片为浅灰底、圆角 12、无描边；进度条 3px、强调色。源图块为圆角 14 的灰底方块加源名称首字。间距为 4 的倍数，页边 24（窄屏 16）。
+
+**各平台**
+
+| | iOS 26 及以上 | iOS 15–25 | Android | Windows |
+|---|---|---|---|---|
+| 控件 | 原生 UIKit 液态玻璃（`cupertino_native_better`）：底栏、按钮、对话框、操作菜单；数量多的地方（如长列表里的开关）用 Cupertino 控件 | Flutter Cupertino 控件 | Flutter Material 3 控件 | `fluent_ui` 控件（开关、下拉、滑块、`ContentDialog`、弹出菜单、提示） |
+| 栏与导航 | 原生液态玻璃底栏（< 600）；宽屏侧栏用 Flutter 绘制 | 自绘毛玻璃底栏 / 顶栏（背景模糊 + 半透明） | `NavigationBar` / `NavigationRail` | 侧栏为 Fluent 导航样式（选中项左侧强调色指示条） |
+| 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | Mica 窗口背景（Windows 11；Windows 10 退回纯色）、标题栏融合（自绘最小化 / 最大化 / 关闭，保留贴靠布局） |
+| 交互 | 系统转场、边缘右滑返回、回弹 | 同左 | 系统转场、预测性返回、拉伸效果 | 淡入、悬停高亮、键盘焦点框、细滚动条（悬停变粗）、右键等同长按（§4.7） |
+
+- 控件自带的图标跟随平台（SF Symbols / Material Symbols / Fluent 图标），导航与内容图标三端用同一套。
+- Mica 下，侧栏直接透出窗口材质，内容区为不透明浅层；与 Mica Alt（`tabbed`）哪个更好按截图定。
+  菜单与对话框的亚克力模糊、任务栏下载进度、系统媒体控制、跳转列表不在本节范围。
+
+**实现方式**：新增自适应控件层 `lib/shared/ui/adaptive/`。启动时按平台与系统版本确定 `AppPlatformStyle`（`cupertinoGlass` / `cupertino` / `material` / `fluent`），
+页面只用 `AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、`showAppDialog`、`showAppMenu`、`AppTextField`、`AppNavigationBar` 等，不直接用 Material / Cupertino / Fluent 控件。
+内容组件与配色放在 `ThemeExtension`（`AppColors`、`AppTypography`）中，三种风格共用。widget 测试可强制指定风格，各风格分别测试与截图（iOS 26 原生控件只能在 iOS 模拟器上截图）。
+
+**依赖**（均与 GPL-3.0 兼容；都是平台专属依赖，只在对应平台调用，其他平台的构建由 CI 验证）
+
+| 包 | 版本 / 许可 | 平台 | 用途与注意 |
+|---|---|---|---|
+| [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
+| [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3 | 纯 Dart | Windows 控件；能否直接放在 `MaterialApp` 中使用（或需 `FluentTheme` 包一层）在实现时验证 |
+| [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
+| [`window_manager`](https://pub.dev/packages/window_manager) | 0.7.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；0.7.2 要求 Flutter 3.50 / Dart 3.14，高于当前 3.47，须选用兼容的旧版或先升级 Flutter（另行决定） |
+| [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
+
+**实现拆分**（每步一个 PR；界面视觉由 Claude 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
+
+1. 主题基础：配色、字号、`ThemeExtension`；内容组件按上文；「我的」中新增「外观」设置页（主题模式、强调色）。不引入新依赖。
+2. 自适应控件层，先做 `material` 与 `cupertino` 两种风格；各页改用自适应控件；平台转场与滚动效果。
+3. Windows：`fluent` 风格控件、Fluent 侧栏、标题栏融合与 Mica。
+4. iOS：`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；在 CI 的 iOS 模拟器上跑测试并截图。
+5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。
 
 ## 5. 关键流程
 
