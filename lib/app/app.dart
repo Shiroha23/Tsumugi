@@ -6,8 +6,11 @@ import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
+import 'app_shortcuts.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'windows_chrome.dart';
+import 'windows_window.dart';
 
 class TsumugiApp extends ConsumerWidget {
   const TsumugiApp({super.key});
@@ -23,12 +26,34 @@ class TsumugiApp extends ConsumerWidget {
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
     final appearance = ref.watch(appearanceSettingsProvider);
+    final router = ref.watch(routerProvider);
+    final window = ref.watch(windowsWindowProvider);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    ThemeData theme(Brightness brightness, {bool highContrast = false}) =>
+        buildTheme(
+          brightness,
+          accent: appearance.accent,
+          highContrast: highContrast,
+          disableAnimations: disableAnimations,
+        );
     return MaterialApp.router(
       title: 'Tsumugi',
-      theme: buildTheme(Brightness.light, accent: appearance.accent),
-      darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      theme: theme(Brightness.light),
+      darkTheme: theme(Brightness.dark),
+      highContrastTheme: theme(Brightness.light, highContrast: true),
+      highContrastDarkTheme: theme(Brightness.dark, highContrast: true),
       themeMode: appearance.themeMode,
-      routerConfig: ref.watch(routerProvider),
+      themeAnimationDuration: disableAnimations
+          ? Duration.zero
+          : kThemeAnimationDuration,
+      routerConfig: router,
+      scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) => AppShortcuts(
+        router: router,
+        child: window == null
+            ? child!
+            : WindowsChrome(window: window, child: child!),
+      ),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );

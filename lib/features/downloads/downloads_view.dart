@@ -59,29 +59,34 @@ class DownloadsList extends ConsumerWidget {
           ];
           final done = mine.where((u) => u.status == DownloadStatus.done);
           final source = sources[d.sourceId];
-          return ListTile(
-            leading: SizedBox(
-              width: 42,
-              child: CoverImage(
-                sourceId: d.sourceId,
-                url: d.item.cover,
-                headers: d.item.coverHeaders,
+          void open() =>
+              context.push(DownloadRoutes.item(d.sourceId, d.itemId));
+          return AppRowActions(
+            actions: [AppDialogAction(label: '查看下载', onPressed: () => open)],
+            builder: (onLongPress) => ListTile(
+              leading: SizedBox(
+                width: 42,
+                child: CoverImage(
+                  sourceId: d.sourceId,
+                  url: d.item.cover,
+                  headers: d.item.coverHeaders,
+                ),
               ),
+              title: Text(
+                d.item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
+                '${d.item.mediaType == MediaType.video ? '集' : '章'}'
+                '${_summary(mine)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: open,
+              onLongPress: onLongPress,
             ),
-            title: Text(
-              d.item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
-              '${d.item.mediaType == MediaType.video ? '集' : '章'}'
-              '${_summary(mine)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () =>
-                context.push(DownloadRoutes.item(d.sourceId, d.itemId)),
           );
         },
       ),
@@ -290,50 +295,70 @@ class _UnitTile extends ConsumerWidget {
     final size = u.status == DownloadStatus.done
         ? ' · ${formatBytes(u.bytes)}'
         : '';
-    return ListTile(
-      title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
-          if (u.status == DownloadStatus.running && u.totalFiles > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: LinearProgressIndicator(
-                value: u.completedFiles / u.totalFiles,
-              ),
-            ),
-        ],
-      ),
-      onTap: onOpen,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (u.status == DownloadStatus.queued ||
-              u.status == DownloadStatus.running)
-            IconButton(
-              tooltip: '暂停',
-              icon: const Icon(Icons.pause),
-              onPressed: () => manager.pause(u),
-            ),
-          if (u.status == DownloadStatus.paused)
-            IconButton(
-              tooltip: '继续',
-              icon: const Icon(Icons.play_arrow),
-              onPressed: () => manager.resume(u),
-            ),
-          if (u.status == DownloadStatus.failed)
-            IconButton(
-              tooltip: '重试',
-              icon: const Icon(Icons.refresh),
-              onPressed: () => manager.resume(u),
-            ),
-          IconButton(
-            tooltip: '删除',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: onDelete,
+    final commands = [
+      if (u.status == DownloadStatus.queued ||
+          u.status == DownloadStatus.running)
+        (label: '暂停', icon: Icons.pause, callback: () => manager.pause(u)),
+      if (u.status == DownloadStatus.paused ||
+          u.status == DownloadStatus.failed)
+        (
+          label: u.status == DownloadStatus.failed ? '重试' : '继续',
+          icon: u.status == DownloadStatus.failed
+              ? Icons.refresh
+              : Icons.play_arrow,
+          callback: () => manager.resume(u),
+        ),
+    ];
+    return AppRowActions(
+      actions: [
+        if (onOpen != null)
+          AppDialogAction(label: '打开', onPressed: () => onOpen),
+        for (final command in commands)
+          AppDialogAction(
+            label: command.label,
+            icon: command.icon,
+            onPressed: () => command.callback,
           ),
-        ],
+        AppDialogAction(
+          label: '删除',
+          icon: Icons.delete_outline,
+          onPressed: () => onDelete,
+          isDestructive: true,
+        ),
+      ],
+      builder: (onLongPress) => ListTile(
+        title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
+            if (u.status == DownloadStatus.running && u.totalFiles > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: LinearProgressIndicator(
+                  value: u.completedFiles / u.totalFiles,
+                ),
+              ),
+          ],
+        ),
+        onTap: onOpen,
+        onLongPress: onLongPress,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final command in commands)
+              IconButton(
+                tooltip: command.label,
+                icon: Icon(command.icon),
+                onPressed: command.callback,
+              ),
+            IconButton(
+              tooltip: '删除',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
       ),
     );
   }

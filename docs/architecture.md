@@ -587,7 +587,7 @@ docs/
 
 ### 4.8 视觉设计：内容统一，iOS 控件原生（2026-12，设计）
 
-> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；未实现。只改视觉与控件，不改 §4.7 的结构与路由。
+> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1 步、第 2 步第一部分及第 3 步已实现。只改视觉与控件，不改 §4.7 的结构与路由。
 
 **取舍**（三轮草图，在设计讨论中给用户看过）
 
@@ -689,7 +689,7 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 |---|---|---|---|
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
-| [`window_manager`](https://pub.dev/packages/window_manager) | 0.7.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；0.7.2 要求 Flutter 3.50 / Dart 3.14，高于当前 3.47，须选用兼容的旧版或先升级 Flutter（另行决定） |
+| [`window_manager`](https://pub.dev/packages/window_manager) | 0.6.0 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；当前 Flutter 3.47 选用 0.6.0，0.7.x 要求 Flutter 3.50 / Dart 3.14 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
 
 **实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
@@ -698,7 +698,9 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 2. 自适应控件层，先做 `tsumugi` 与 `cupertino` 两种风格；各页改用自适应控件；Tsumugi 底栏 / 侧栏；
    原生体验中与平台无关的部分：点按反馈（去掉水波纹）、平台转场与返回手势（含 Android 预测性返回）、滚动效果、触感反馈、
    字号随系统缩放且最大字号下不溢出、读屏标签。
-3. Windows：标题栏融合与 Mica（侧栏透出窗口材质）；鼠标密度、悬停、右键菜单、键盘快捷键与焦点遍历、系统设置（高对比度、关闭动画）。
+3. （已实现）Windows：标题栏融合与 Mica（Windows 11 侧栏透出窗口材质，Windows 10 用侧栏底色）；桌面紧凑密度、悬停、右键菜单、键盘快捷键与焦点遍历；增强对比度与关闭动画。
+   标题栏按钮自绘线条。书架移出与「继续」卡片长按仍直接执行原操作，右键菜单提供对应入口。高对比度采用应用的黑白灰变体。
+   Mica、窗口贴靠及与 libmpv / WebView2 同窗显示待实机验证。
 4. iOS：先出示意图定上文两项；`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；大标题导航栏、底栏收小与搜索按钮、
    左滑操作、长按预览菜单、底部面板、辅助功能设置、iPad 侧栏；在 CI 的 iOS 模拟器上跑测试并截图。
 5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../shared/image/source_image.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/desktop_interaction.dart';
 import '../../sources/model/common.dart';
 import 'search_item_tile.dart';
 
@@ -41,31 +43,47 @@ class SearchItemCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap:
-        onTap ??
-        () =>
-            openSearchItem(context, sourceId: sourceId, type: type, item: item),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CoverImage(
-          sourceId: sourceId,
-          url: item.cover,
-          headers: item.coverHeaders,
-          aspectRatio: coverAspectRatio,
-        ),
-        const SizedBox(height: titleGap),
-        Flexible(
-          child: Text(
-            item.title,
-            style: AppTypography.of(context).coverTitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    void open() {
+      if (onTap case final callback?) {
+        callback();
+      } else {
+        openSearchItem(context, sourceId: sourceId, type: type, item: item);
+      }
+    }
+
+    Future<void> show([Offset? position]) => runAppActions(
+      context: context,
+      position: position,
+      actions: [AppDialogAction(label: '打开', onPressed: () => open)],
+    );
+
+    final desktop = isDesktopPlatform(Theme.of(context).platform);
+    return DesktopInkWell(
+      onTap: open,
+      onLongPress: desktop ? show : null,
+      onSecondaryTapUp: (details) => show(details.globalPosition),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CoverImage(
+            sourceId: sourceId,
+            url: item.cover,
+            headers: item.coverHeaders,
+            aspectRatio: coverAspectRatio,
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: titleGap),
+          Flexible(
+            child: Text(
+              item.title,
+              style: AppTypography.of(context).coverTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

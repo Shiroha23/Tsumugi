@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -219,7 +220,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     return SliverReorderableList(
       itemCount: group.length,
       onReorderItem: (from, to) => _reorder(type, group, from, to),
-      proxyDecorator: (child, _, _) => Material(elevation: 4, child: child),
+      proxyDecorator: (child, _, _) => Material(child: child),
       itemBuilder: (context, i) {
         final s = group[i];
         return _SourceTile(
@@ -230,7 +231,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           repositoryStatus: statuses[s.id],
           onEnabledChanged: (v) =>
               ref.read(sourceRegistryProvider).setEnabled(s.id, v),
-          onTap: () => _showActions(s, statuses[s.id]),
+          onActions: (position) => _showActions(s, statuses[s.id], position),
         );
       },
     );
@@ -240,12 +241,14 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   Future<void> _showActions(
     InstalledSource source,
     SourceRepositoryStatus? status,
+    Offset? position,
   ) async {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
-    final action = await showAppActionSheet<_SourceAction>(
+    final action = await showAppActions<_SourceAction>(
       context: context,
       title: Text(source.name),
+      position: position,
       actions: [
         if (m != null && source.enabled)
           AppDialogAction(
@@ -333,7 +336,7 @@ class _SourceTile extends StatelessWidget {
     required this.sorting,
     this.repositoryStatus,
     required this.onEnabledChanged,
-    required this.onTap,
+    required this.onActions,
   });
 
   final int index;
@@ -343,7 +346,7 @@ class _SourceTile extends StatelessWidget {
   /// 来自仓库的源的状态（可更新 / 需要更新客户端 / 仓库已移除）。
   final SourceRepositoryStatus? repositoryStatus;
   final ValueChanged<bool> onEnabledChanged;
-  final VoidCallback onTap;
+  final ValueChanged<Offset?> onActions;
 
   @override
   Widget build(BuildContext context) {
@@ -367,7 +370,8 @@ class _SourceTile extends StatelessWidget {
         ].join(' · ');
     final muted = theme.colorScheme.onSurfaceVariant;
 
-    return Material(
+    final desktop = isDesktopPlatform(theme.platform);
+    final row = Material(
       type: MaterialType.transparency,
       child: ListTile(
         leading: Icon(
@@ -390,7 +394,8 @@ class _SourceTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
         ),
-        onTap: sorting ? null : onTap,
+        onTap: sorting ? null : () => onActions(null),
+        onLongPress: sorting || !desktop ? null : () => onActions(null),
         trailing: sorting
             ? ReorderableDragStartListener(
                 index: index,
@@ -405,6 +410,12 @@ class _SourceTile extends StatelessWidget {
                 onChanged: m == null ? null : onEnabledChanged,
               ),
       ),
+    );
+    if (sorting || !desktop) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (details) => onActions(details.globalPosition),
+      child: DesktopFocusRing(child: row),
     );
   }
 }

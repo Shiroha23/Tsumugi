@@ -477,6 +477,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
         if (!didPop) _cancel();
       },
       child: Scaffold(
+        backgroundColor: theme.colorScheme.surface,
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.close),

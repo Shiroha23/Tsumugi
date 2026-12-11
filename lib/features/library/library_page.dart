@@ -8,6 +8,7 @@ import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
+import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -150,7 +151,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 itemBuilder: (context, i) => _ShelfTile(
                   entry: value[i],
                   onTap: () => openFromLibrary(context, ref, value[i].item),
-                  onLongPress: () => _confirmRemove(value[i]),
+                  onRemove: () => _confirmRemove(value[i]),
                 ),
               ),
             ),
@@ -227,6 +228,13 @@ class _ContinueCard extends ConsumerWidget {
     final fraction = page != null && count != null && count > 0
         ? ((page + 1) / count).clamp(0.0, 1.0)
         : null;
+    void openDetails() => openFromLibrary(context, ref, p.item);
+    Future<void> showDetails([Offset? position]) => runAppActions(
+      context: context,
+      actions: [AppDialogAction(label: '查看详情', onPressed: () => openDetails)],
+      position: position,
+      activateSingleOnLongPress: true,
+    );
     return SizedBox(
       width: 248,
       child: Card.filled(
@@ -236,10 +244,11 @@ class _ContinueCard extends ConsumerWidget {
         ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: DesktopInkWell(
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
-          onLongPress: () => openFromLibrary(context, ref, p.item),
+          onLongPress: showDetails,
+          onSecondaryTapUp: (details) => showDetails(details.globalPosition),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
@@ -298,21 +307,33 @@ class _ShelfTile extends StatelessWidget {
   const _ShelfTile({
     required this.entry,
     required this.onTap,
-    required this.onLongPress,
+    required this.onRemove,
   });
 
   final LibraryEntry entry;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final item = entry.item;
-    return InkWell(
+    Future<void> showRemoval([Offset? position]) => runAppActions(
+      context: context,
+      actions: [
+        AppDialogAction(
+          label: '移出书架',
+          onPressed: () => onRemove,
+          isDestructive: true,
+        ),
+      ],
+      position: position,
+      activateSingleOnLongPress: true,
+    );
+    return DesktopInkWell(
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
-      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      onLongPress: onLongPress,
+      onLongPress: showRemoval,
+      onSecondaryTapUp: (details) => showRemoval(details.globalPosition),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

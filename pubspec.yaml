@@ -17,6 +17,7 @@ dependencies:
   file_picker: ^13.3.3
   flutter:
     sdk: flutter
+  flutter_acrylic: 1.1.4
   flutter_inappwebview: 6.2.0-beta.3
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: 11.2.0
@@ -38,6 +39,7 @@ dependencies:
   # 固定版本：native_stack.dart 依赖 qjs 内部的 JSRuntime.ptr 布局，升级前须复查（#28）。
   qjs: 0.2.3
   riverpod_annotation: ^4.0.8
+  window_manager: 0.6.0
   xml: 7.1.0
 
 dev_dependencies:

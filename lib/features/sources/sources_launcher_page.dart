@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -200,9 +201,9 @@ class _SourceTile extends ConsumerWidget {
     final update =
         ref.watch(sourceRepositoryStatusProvider)[source.id]
             is SourceUpdateAvailable;
-    return InkWell(
+    return DesktopInkWell(
       key: ValueKey('launcher-source-${source.id}'),
-      borderRadius: BorderRadius.circular(12),
+      radius: 12,
       onTap: () => context.push(SourceHomeRoutes.path(source.id)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
