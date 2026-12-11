@@ -50,6 +50,26 @@ void main() {
       }
     });
 
+    test('$brightness uses the custom accent pair in the theme', () {
+      const custom = (light: Color(0xFF008574), dark: Color(0xFF8BE3D9));
+      final dark = brightness == Brightness.dark;
+      final expected = dark ? custom.dark : custom.light;
+      final theme = buildTheme(brightness, customAccent: custom);
+      final defaults = buildTheme(brightness).extension<AppColors>()!;
+      expect(theme.colorScheme.primary, expected);
+      expect(
+        theme.colorScheme.inversePrimary,
+        dark ? custom.light : custom.dark,
+      );
+      final colors = theme.extension<AppColors>()!;
+      expect(colors.accent, expected);
+      expect(colors.background, defaults.background);
+      expect(colors.sidebar, defaults.sidebar);
+      expect(colors.card, defaults.card);
+      expect(colors.divider, defaults.divider);
+      expect(theme.progressIndicatorTheme.color, expected);
+    });
+
     test('$brightness inverts the chip label when selected', () {
       final theme = buildTheme(brightness);
       final colors = theme.extension<AppColors>()!;
