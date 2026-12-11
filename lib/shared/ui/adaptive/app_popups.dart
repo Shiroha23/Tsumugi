@@ -45,7 +45,9 @@ Future<T?> showAppDialog<T>({
         data: CupertinoTheme.of(context).copyWith(primaryColor: colors.accent),
         child: CupertinoAlertDialog(
           title: title,
-          content: content,
+          // 根路由的对话框不在页面的 Scaffold 之下；给内容一个透明 Material，
+          // 内容里的 Material 控件（如 CheckboxListTile）才能正常显示。
+          content: Material(type: MaterialType.transparency, child: content),
           actions: [
             for (final action in actions)
               CupertinoDialogAction(

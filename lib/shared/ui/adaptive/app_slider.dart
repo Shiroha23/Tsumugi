@@ -31,35 +31,56 @@ class AppSlider extends StatefulWidget {
 class _AppSliderState extends State<AppSlider> {
   bool _focused = false;
   bool _hovered = false;
-  bool _dragging = false;
+
+  String _semanticValue(double value) =>
+      widget.semanticFormatterCallback?.call(value) ??
+      '${((value - widget.min) / (widget.max - widget.min) * 100).round()}%';
+
+  double _stepped(int direction) {
+    final range = widget.max - widget.min;
+    final divisions = widget.divisions;
+    final step = divisions != null && divisions > 0
+        ? range / divisions
+        : range * 0.1;
+    return (widget.value + step * direction).clamp(widget.min, widget.max);
+  }
+
+  void _semanticAdjust(int direction) {
+    final next = _stepped(direction);
+    if (next == widget.value) return;
+    widget.onChangeStart?.call(widget.value);
+    widget.onChanged!(next);
+    widget.onChangeEnd?.call(next);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final enabled = widget.onChanged != null && widget.max > widget.min;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-      return MergeSemantics(
-        child: Semantics(
-          label: widget.semanticLabel,
+      // CupertinoSlider 自己只播报百分比：排除它的语义，改用调用方的格式化回调
+      // 播报当前值与增减后的值（如页码、字号），读屏的增减操作在这里处理。
+      return Semantics(
+        container: true,
+        slider: true,
+        enabled: enabled,
+        label: widget.semanticLabel,
+        value: _semanticValue(widget.value),
+        increasedValue: enabled ? _semanticValue(_stepped(1)) : null,
+        decreasedValue: enabled ? _semanticValue(_stepped(-1)) : null,
+        onIncrease: enabled ? () => _semanticAdjust(1) : null,
+        onDecrease: enabled ? () => _semanticAdjust(-1) : null,
+        child: ExcludeSemantics(
           child: CupertinoSlider(
             value: widget.value,
             min: widget.min,
             max: widget.max,
             divisions: widget.divisions,
-            onChanged: enabled
-                ? (value) {
-                    // Cupertino 的读屏调整只触发 onChanged。
-                    if (!_dragging) widget.onChangeStart?.call(widget.value);
-                    widget.onChanged!(value);
-                    if (!_dragging) widget.onChangeEnd?.call(value);
-                  }
-                : null,
+            onChanged: enabled ? widget.onChanged : null,
             onChangeStart: (value) {
-              _dragging = true;
               widget.onChangeStart?.call(value);
             },
             onChangeEnd: (value) {
-              _dragging = false;
               widget.onChangeEnd?.call(value);
             },
             activeColor: colors.accent,

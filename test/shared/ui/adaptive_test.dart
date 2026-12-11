@@ -161,6 +161,72 @@ void main() {
       expect(committed, value);
     });
 
+    testWidgets('$style slider announces values from the formatter', (
+      tester,
+    ) async {
+      var value = 4.0;
+      await tester.pumpWidget(
+        _host(
+          style,
+          StatefulBuilder(
+            builder: (context, setState) => AppSlider(
+              semanticLabel: '页码',
+              value: value,
+              min: 1,
+              max: 9,
+              divisions: 8,
+              semanticFormatterCallback: (v) => '第 ${v.round()} 页',
+              onChanged: (next) => setState(() => value = next),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('页码')),
+        isSemantics(
+          value: '第 4 页',
+          increasedValue: '第 5 页',
+          decreasedValue: '第 3 页',
+          isSlider: true,
+        ),
+      );
+      final node = tester.getSemantics(find.bySemanticsLabel('页码'));
+      node.owner!.performAction(node.id, SemanticsAction.increase);
+      await tester.pumpAndSettle();
+      expect(value, 5);
+    });
+
+    testWidgets('$style dialog content can hold Material controls', (
+      tester,
+    ) async {
+      var checked = false;
+      await tester.pumpWidget(
+        _host(
+          style,
+          _open(
+            (context) => showAppDialog<bool>(
+              context: context,
+              title: const Text('删除源'),
+              content: StatefulBuilder(
+                builder: (context, setState) => CheckboxListTile(
+                  value: checked,
+                  onChanged: (v) => setState(() => checked = v ?? false),
+                  title: const Text('同时删除该源的下载'),
+                ),
+              ),
+              actions: [AppDialogAction(label: '取消', onPressed: () => false)],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('同时删除该源的下载'));
+      await tester.pumpAndSettle();
+      expect(checked, isTrue);
+    });
+
     testWidgets('$style segmented control selects and announces one option', (
       tester,
     ) async {
