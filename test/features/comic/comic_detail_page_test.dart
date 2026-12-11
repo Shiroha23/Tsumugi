@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/comic/reader/comic_reader_page.dart';
+import 'package:tsumugi/shared/share/item_share.dart';
+import 'package:tsumugi/shared/share/share_service.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 
+import '../../shared/share/fake_share_service.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
@@ -39,6 +42,35 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  for (final (id, width, expected) in [
+    ('/comic/book/1', 400.0, '星之栖处\nhttps://example.com/comic/book/1'),
+    ('file:///books/1', 1200.0, '星之栖处\n测试漫画源'),
+  ]) {
+    testWidgets('详情顶栏分享条目（$id）', (tester) async {
+      final share = FakeShareService();
+      final app = AppHarness(
+        FakeFactory(
+          (m) =>
+              FakeSource(m, onDetail: (id) async => _detail.copyWith(id: id)),
+        ),
+        overrides: [shareServiceProvider.overrideWithValue(share)],
+      );
+      await app.install(tester, [
+        fakeManifestJson('com.example.a', name: '测试漫画源'),
+      ]);
+      await app.pump(tester, size: Size(width, 1000));
+      app.router.push(ComicRoutes.detail('com.example.a', id));
+      await tester.pumpAndSettle();
+
+      final button = find.byTooltip('分享');
+      expect(button, findsOneWidget);
+      final origin = tester.getRect(find.byType(ItemShareButton));
+      await tester.tap(button);
+      expect(share.calls, [(text: expected, origin: origin)]);
+      await app.dispose(tester);
+    });
+  }
+
   testWidgets('渲染详情；多线路切换；正序 / 倒序；点击章节跳转阅读器路径', (tester) async {
     final app = AppHarness(
       FakeFactory((m) => FakeSource(m, onDetail: (id) async => _detail)),

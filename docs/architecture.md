@@ -587,7 +587,7 @@ docs/
 
 ### 4.8 视觉设计：内容统一，iOS 控件原生（2026-12，设计）
 
-> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；未实现。只改视觉与控件，不改 §4.7 的结构与路由。
+> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1 步、第 2 步第一部分与第 6 步已实现。只改视觉、控件与系统交互，不改 §4.7 的结构与路由。
 
 **取舍**（三轮草图，在设计讨论中给用户看过）
 
@@ -691,6 +691,7 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
 | [`window_manager`](https://pub.dev/packages/window_manager) | 0.7.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；0.7.2 要求 Flutter 3.50 / Dart 3.14，高于当前 3.47，须选用兼容的旧版或先升级 Flutter（另行决定） |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
+| [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | Android、iOS、Windows | 系统文本分享；iPad 用入口的渲染矩形定位弹窗 |
 
 **实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
 
@@ -702,7 +703,9 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 4. iOS：先出示意图定上文两项；`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；大标题导航栏、底栏收小与搜索按钮、
    左滑操作、长按预览菜单、底部面板、辅助功能设置、iPad 侧栏；在 CI 的 iOS 模拟器上跑测试并截图。
 5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。
-6. 系统分享（三端）。
+6. （已实现）系统分享（三端）：漫画、小说、视频的详情顶栏与书架封面长按操作加入「分享」。音乐详情尚无页面；
+   「继续」卡片长按仍直达详情。以源条目的详情地址为链接，相对路径按源的 `baseUrl` 解析，只接受 HTTP(S)；
+   分享文本为标题加链接，缺少可用链接时为标题加源名（源不可用时仅标题）。不传文件路径、请求头或 Cookie。
 
 ## 5. 关键流程
 

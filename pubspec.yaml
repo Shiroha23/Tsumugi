@@ -38,6 +38,7 @@ dependencies:
   # 固定版本：native_stack.dart 依赖 qjs 内部的 JSRuntime.ptr 布局，升级前须复查（#28）。
   qjs: 0.2.3
   riverpod_annotation: ^4.0.8
+  share_plus: ^13.3.1
   xml: 7.1.0
 
 dev_dependencies:

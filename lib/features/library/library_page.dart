@@ -2,20 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../app/theme.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
+import '../../shared/share/item_share.dart';
+import '../../shared/share/share_service.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/registry/providers.dart';
+import '../common/source_session.dart';
 import '../me/me_routes.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
 import 'history_page.dart';
 import 'open_item.dart';
+
+enum _ShelfAction { share, remove }
 
 /// 书架（首页，architecture §4.7）：搜索入口、「继续」、类型筛选与书架网格在同一页。
 /// 历史与下载在「我的」里（宽屏在侧栏）。
@@ -33,21 +39,41 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   /// 「已下载」筛选：只列有已下载章节的条目（与类型筛选互斥）。
   bool _downloaded = false;
 
-  Future<void> _confirmRemove(LibraryEntry entry) async {
-    final ok = await showAppDialog<bool>(
-      context: context,
+  Future<void> _showShelfActions(
+    BuildContext anchor,
+    LibraryEntry entry,
+  ) async {
+    final sources = ref.read(installedSourcesProvider()).value;
+    final source = sources == null
+        ? null
+        : findInstalledSource(sources, entry.sourceId);
+    final shareText = itemShareText(
+      title: entry.item.title,
+      itemId: entry.itemId,
+      baseUrl: source?.manifest?.baseUrl,
+      sourceName: source?.name,
+    );
+    final action = await showAppDialog<_ShelfAction>(
+      context: anchor,
       title: const Text('移出书架'),
       content: Text('确定把「${entry.item.title}」移出书架吗？阅读进度会保留。'),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: '取消', onPressed: () => null),
+        if (shareText != null)
+          AppDialogAction(label: '分享', onPressed: () => _ShelfAction.share),
         AppDialogAction(
           label: '移出',
-          onPressed: () => true,
+          onPressed: () => _ShelfAction.remove,
           isDestructive: true,
         ),
       ],
     );
-    if (ok != true) return;
+    if (!mounted) return;
+    if (action == _ShelfAction.share && shareText != null && anchor.mounted) {
+      await shareItemFrom(anchor, ref.read(shareServiceProvider), shareText);
+      return;
+    }
+    if (action != _ShelfAction.remove) return;
     await ref
         .read(libraryRepositoryProvider)
         .remove(entry.sourceId, entry.itemId);
@@ -60,6 +86,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(libraryEntriesProvider());
+    // 提前加载源清单，长按时可直接使用源名及相对详情地址。
+    ref.watch(installedSourcesProvider());
     final downloadedKeys = _downloaded
         ? ref.watch(downloadedItemKeysProvider)
         : const AsyncData(<(String, String)>{});
@@ -150,7 +178,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 itemBuilder: (context, i) => _ShelfTile(
                   entry: value[i],
                   onTap: () => openFromLibrary(context, ref, value[i].item),
-                  onLongPress: () => _confirmRemove(value[i]),
+                  onLongPress: (anchor) => _showShelfActions(anchor, value[i]),
                 ),
               ),
             ),
@@ -303,7 +331,7 @@ class _ShelfTile extends StatelessWidget {
 
   final LibraryEntry entry;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final void Function(BuildContext) onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +340,7 @@ class _ShelfTile extends StatelessWidget {
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      onLongPress: onLongPress,
+      onLongPress: () => onLongPress(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
