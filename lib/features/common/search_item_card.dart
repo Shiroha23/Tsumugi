@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
 import '../../shared/image/source_image.dart';
 import '../../sources/model/common.dart';
 import 'search_item_tile.dart';
@@ -18,13 +19,16 @@ class SearchItemCard extends StatelessWidget {
   static const titleGap = 4.0;
 
   static double titleHeight(BuildContext context) {
+    var style = DefaultTextStyle.of(context).style
+        .merge(AppTypography.of(context).coverTitle);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
     final painter = TextPainter(
-      text: TextSpan(
-        text: '标题\n标题',
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
+      text: TextSpan(text: '标题\n标题', style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
     )..layout();
     final height = painter.height;
     painter.dispose();
@@ -56,7 +60,7 @@ class SearchItemCard extends StatelessWidget {
         Flexible(
           child: Text(
             item.title,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: AppTypography.of(context).coverTitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),

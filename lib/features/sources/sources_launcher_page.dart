@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -238,22 +241,22 @@ class SourceMonogram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
     final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(size * 0.28),
+        color: colors.selected,
+        borderRadius: BorderRadius.circular(math.min(14, size * 0.28)),
       ),
       child: Text(
         initial,
         style: TextStyle(
           fontSize: size * 0.42,
           fontWeight: FontWeight.w600,
-          color: scheme.onSecondaryContainer,
+          color: colors.text,
           height: 1,
         ),
       ),

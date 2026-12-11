@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
@@ -231,7 +232,11 @@ class _ContinueCard extends ConsumerWidget {
         : null;
     return SizedBox(
       width: 248,
-      child: Card.outlined(
+      child: Card.filled(
+        color: AppColors.of(context).card,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -249,7 +254,6 @@ class _ContinueCard extends ConsumerWidget {
                     sourceId: p.item.sourceId,
                     url: p.item.cover,
                     headers: p.item.coverHeaders,
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
                   ),
                 ),
                 Expanded(
@@ -321,7 +325,6 @@ class _ShelfTile extends StatelessWidget {
               sourceId: item.sourceId,
               url: item.cover,
               headers: item.coverHeaders,
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
               expand: true,
             ),
           ),
@@ -330,7 +333,7 @@ class _ShelfTile extends StatelessWidget {
             item.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: AppTypography.of(context).coverTitle,
           ),
         ],
       ),

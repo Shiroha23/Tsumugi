@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../theme/app_tokens.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
 import 'image_providers.dart';
@@ -138,26 +139,29 @@ class ImageLoadingIndicator extends StatelessWidget {
 
 /// 默认的图片失败占位：图标 + “点击重试”。
 class ImageErrorPlaceholder extends StatelessWidget {
-  const ImageErrorPlaceholder({super.key, this.onRetry, this.compact = false});
+  const ImageErrorPlaceholder({
+    super.key,
+    this.onRetry,
+    this.compact = false,
+    this.color,
+  });
 
   final VoidCallback? onRetry;
   final bool compact;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final color = this.color ?? Theme.of(context).colorScheme.outline;
     return InkWell(
       onTap: onRetry,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.broken_image_outlined, color: scheme.outline),
+            Icon(Icons.broken_image_outlined, color: color),
             if (!compact && onRetry != null)
-              Text(
-                '点击重试',
-                style: TextStyle(color: scheme.outline, fontSize: 12),
-              ),
+              Text('点击重试', style: TextStyle(color: color, fontSize: 12)),
           ],
         ),
       ),
@@ -176,7 +180,7 @@ class CoverImage extends StatelessWidget {
     this.headers,
     this.width,
     this.aspectRatio = 3 / 4,
-    this.borderRadius = const BorderRadius.all(Radius.circular(6)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
     this.expand = false,
   });
 
@@ -194,14 +198,20 @@ class CoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
     final url = this.url;
     final image = ClipRRect(
       borderRadius: borderRadius,
-      child: ColoredBox(
-        color: scheme.surfaceContainerHighest,
+      child: Container(
+        color: colors.card,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: borderRadius,
+          border: Border.all(color: colors.coverHairline),
+        ),
         child: url == null || url.isEmpty
-            ? Center(child: Icon(Icons.image_outlined, color: scheme.outline))
+            ? Center(
+                child: Icon(Icons.image_outlined, color: colors.textSecondary),
+              )
             : SourceImage(
                 sourceId: sourceId,
                 image: ImageRef(url: url, headers: headers),
@@ -209,8 +219,11 @@ class CoverImage extends StatelessWidget {
                 width: double.infinity,
                 height: double.infinity,
                 compactProgress: true,
-                errorWidget: (_, _, retry) =>
-                    ImageErrorPlaceholder(onRetry: retry, compact: true),
+                errorWidget: (_, _, retry) => ImageErrorPlaceholder(
+                  onRetry: retry,
+                  compact: true,
+                  color: colors.textSecondary,
+                ),
               ),
       ),
     );
