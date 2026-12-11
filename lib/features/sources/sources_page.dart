@@ -134,7 +134,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('源'),
+        title: const Text('源管理'),
         actions: [
           IconButton(
             onPressed: _openRepositories,

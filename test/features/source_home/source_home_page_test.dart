@@ -119,7 +119,7 @@ void main() {
     final preferences = _LoadingExplorePreferences();
     final app = await _open(
       tester,
-      location: '/sources',
+      location: '/sources/manage',
       preferences: preferences,
     );
     app.router.go(SourceHomeRoutes.path(_id));
@@ -169,7 +169,7 @@ void main() {
       fakeManifestJson(_id, name: '源甲', explore: true),
     ]);
     await app.pump(tester);
-    app.router.go('/sources');
+    app.router.go('/sources/manage');
     await tester.pumpAndSettle();
     await tester.tap(find.text('源甲'));
     await tester.pumpAndSettle();
@@ -431,7 +431,7 @@ void main() {
   });
 
   testWidgets('源页行打开顶层源主页，清单损坏的行不可打开', (tester) async {
-    final app = await _open(tester, location: '/sources');
+    final app = await _open(tester, location: '/sources/manage');
     await tester.runAsync(
       () =>
           (app.db.update(
@@ -443,7 +443,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('源乙'));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources');
+    expect(app.router.state.uri.path, '/sources/manage');
 
     final broken = await tester.runAsync(() => app.registry.get(_other));
     app.router.go(SourceHomeRoutes.path(_other));

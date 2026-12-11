@@ -265,13 +265,11 @@ void main() {
       ]),
     );
 
-    // 断网，回到书架，从「下载」标签打开。
+    // 断网，从「我的 › 下载」打开。
     await tester.runAsync(server.goOffline);
-    router.go('/library');
-    await _pumpUntil(tester, find.widgetWithText(Tab, '下载'));
-    await tester.tap(find.widgetWithText(Tab, '下载'));
+    router.go('/me/downloads');
     await _pumpUntil(tester, find.text('星之栖处'));
-    // 等标签切换动画结束再点条目（冷启动时较慢，动画中点击可能落空）。
+    // 等页面转场结束再点条目（冷启动时较慢，动画中点击可能落空）。
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('已下载 1 / 1 章'), findsOneWidget);
     expect(find.textContaining('已下载 2 / 2 章'), findsOneWidget);
@@ -281,7 +279,7 @@ void main() {
     await _tapAndWait(tester, find.text('第 1 话 落脚点'), find.text('1 / 3'));
     await _pumpUntil(tester, find.byType(RawImage));
     expect(find.textContaining('失败'), findsNothing);
-    // 阅读器的工具栏默认隐藏，经路由返回到「下载」标签。
+    // 阅读器的工具栏默认隐藏，经路由返回到下载页。
     router.pop();
     await _pumpUntil(tester, find.byTooltip('删除全部下载'));
     router.pop();

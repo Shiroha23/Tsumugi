@@ -3,14 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
+import '../search/search_entry.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
+import '../sources/sources_routes.dart';
 import 'explore_controller.dart';
 import 'explore_preferences.dart';
 
-/// 从提供分类的已启用源进入源主页。
+/// 「源」标签的源启动台（architecture §4.7）：提供分类或源应用的已启用源，点源进入源应用 / 源主页；
+/// 右上「管理」进入源管理。列表规则与原发现页相同（§5.1）。
 class ExplorePage extends ConsumerWidget {
   const ExplorePage({super.key});
 
@@ -20,15 +24,33 @@ class ExplorePage extends ConsumerWidget {
     final preferences = ref.watch(exploreSettingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('发现')),
-      body: sources.isLoading || preferences.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _buildList(
-              context,
-              ref,
-              sources.value ?? const [],
-              preferences.value ?? const ExplorePreferences.empty(),
-            ),
+      appBar: AppBar(
+        title: const Text('源'),
+        actions: [
+          TextButton(
+            onPressed: () => context.push(SourcesRoutes.manage),
+            child: const Text('管理'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (WindowClass.of(context) != WindowClass.expanded)
+            const SearchEntry(),
+          Expanded(
+            child: sources.isLoading || preferences.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _buildList(
+                    context,
+                    ref,
+                    sources.value ?? const [],
+                    preferences.value ?? const ExplorePreferences.empty(),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -41,7 +63,7 @@ class ExplorePage extends ConsumerWidget {
     if (sources.isEmpty) {
       return const EmptyState(
         icon: Icons.explore_off_outlined,
-        message: '没有提供分类或源应用的已启用源\n先在「源」页面导入并启用',
+        message: '没有提供分类或源应用的已启用源\n点右上「管理」导入并启用',
       );
     }
 

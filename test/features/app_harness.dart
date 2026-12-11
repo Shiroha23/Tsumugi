@@ -75,8 +75,11 @@ class AppHarness {
         }
       });
 
-  Future<void> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(900, 1400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(

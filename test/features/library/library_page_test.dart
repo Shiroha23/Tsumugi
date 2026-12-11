@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
+import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/library/open_item.dart';
 import 'package:tsumugi/shared/history/providers.dart';
@@ -29,7 +30,11 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pumpPage(WidgetTester tester, {OpenLibraryItem? open}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    OpenLibraryItem? open,
+    Widget page = const LibraryPage(),
+  }) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -39,7 +44,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           openItemProvider.overrideWithValue(open),
         ],
-        child: const MaterialApp(home: LibraryPage()),
+        child: MaterialApp(home: page),
       ),
     );
     await tester.pumpAndSettle();
@@ -51,19 +56,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openHistoryTab(WidgetTester tester) async {
-    await tester.tap(find.widgetWithText(Tab, '历史'));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('空书架与空历史', (tester) async {
+  testWidgets('空书架：不显示「继续」，显示搜索入口', (tester) async {
     await pumpPage(tester);
     expect(find.text('书架是空的'), findsOneWidget);
-    expect(find.byTooltip('清空历史'), findsNothing);
-
-    await openHistoryTab(tester);
-    expect(find.text('还没有阅读记录'), findsOneWidget);
-    expect(find.byTooltip('清空历史'), findsOneWidget);
+    expect(find.text('继续'), findsNothing);
+    expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
     await unmount(tester);
   });
 
@@ -166,8 +163,9 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('历史列出最近阅读与进度，可删除与清空', (tester) async {
+  testWidgets('「继续」列出最近历史：点击从进度继续，长按进入详情', (tester) async {
     await tester.runAsync(() async {
+      await library.add(item('a'));
       await history.recordProgress(
         item('a'),
         unitId: 'c3',
@@ -182,7 +180,66 @@ void main() {
       tester,
       open: (context, item, {progress}) => opened.add((item, progress)),
     );
-    await openHistoryTab(tester);
+    expect(find.text('继续'), findsOneWidget);
+    expect(find.text('全部历史'), findsOneWidget);
+    final card = find.byKey(const ValueKey('continue-com.example.comic-a'));
+    expect(
+      find.descendant(of: card, matching: find.text('第 3 话 · 第 12/20 页')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.descendant(
+              of: card,
+              matching: find.byType(LinearProgressIndicator),
+            ),
+          )
+          .value,
+      closeTo(0.6, 1e-9),
+    );
+    // 「b」只在历史中、不在书架上，也出现在「继续」里。
+    expect(
+      find.byKey(const ValueKey('continue-com.example.comic-b')),
+      findsOneWidget,
+    );
+
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(opened.last.$1, item('a'));
+    expect(opened.last.$2?.unitId, 'c3');
+
+    await tester.longPress(card);
+    await tester.pumpAndSettle();
+    expect(opened.last.$1, item('a'));
+    expect(opened.last.$2, isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('历史页：空状态不显示清空按钮', (tester) async {
+    await pumpPage(tester, page: const HistoryPage());
+    expect(find.text('还没有阅读记录'), findsOneWidget);
+    expect(find.byTooltip('清空历史'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('历史页列出最近阅读与进度，可删除与清空', (tester) async {
+    await tester.runAsync(() async {
+      await history.recordProgress(
+        item('a'),
+        unitId: 'c3',
+        unitTitle: '第 3 话',
+        page: 11,
+        pageCount: 20,
+      );
+      await history.recordProgress(item('b'), unitId: 'c1', unitTitle: '第 1 话');
+    });
+    final opened = <(LibraryItem, ItemProgress?)>[];
+    await pumpPage(
+      tester,
+      open: (context, item, {progress}) => opened.add((item, progress)),
+      page: const HistoryPage(),
+    );
 
     expect(find.text('作品 a'), findsOneWidget);
     expect(find.textContaining('第 3 话 · 第 12/20 页'), findsOneWidget);

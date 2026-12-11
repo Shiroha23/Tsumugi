@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tsumugi/features/settings/settings_page.dart';
-import 'package:tsumugi/features/settings/settings_routes.dart';
+import 'package:tsumugi/features/me/me_page.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/video_settings_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
@@ -18,12 +18,12 @@ class _Session extends NoopMediaSessionController {
 
 void main() {
   for (final platform in TargetPlatform.values) {
-    testWidgets('设置页的视频入口在 $platform 上按平台显示', (tester) async {
+    testWidgets('「我的」的视频入口在 $platform 上按平台显示', (tester) async {
       final router = GoRouter(
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const SettingsPage()),
+          GoRoute(path: '/', builder: (_, _) => const MePage()),
           GoRoute(
-            path: SettingsRoutes.video,
+            path: MeRoutes.video,
             builder: (_, _) => const VideoSettingsPage(),
           ),
         ],

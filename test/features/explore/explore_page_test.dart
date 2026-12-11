@@ -14,7 +14,7 @@ import '../app_harness.dart';
 const _comic = 'com.example.comic';
 const _novel = 'com.example.novel';
 const _plain = 'com.example.plain';
-const _empty = '没有提供分类或源应用的已启用源\n先在「源」页面导入并启用';
+const _empty = '没有提供分类或源应用的已启用源\n点右上「管理」导入并启用';
 
 Finder _row(String id) => find.byKey(ValueKey('explore-source-$id'));
 
@@ -78,7 +78,8 @@ void main() {
       tester,
       saved: ExplorePreferences().opened(_comic, 100),
     );
-    expect(find.text('发现'), findsWidgets);
+    expect(find.text('源'), findsWidgets);
+    expect(find.widgetWithText(TextButton, '管理'), findsOneWidget);
     expect(find.byTooltip('刷新'), findsNothing);
     expect(find.byTooltip('打开源主页'), findsNothing);
     expect(find.text('漫画 · zh-CN'), findsOneWidget);

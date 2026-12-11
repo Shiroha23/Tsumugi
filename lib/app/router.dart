@@ -6,19 +6,23 @@ import '../features/comic/detail/comic_detail_page.dart';
 import '../features/comic/detail/comic_routes.dart';
 import '../features/comic/reader/reader_route.dart';
 import '../features/downloads/download_routes.dart';
+import '../features/downloads/downloads_page.dart';
 import '../features/explore/explore_page.dart';
+import '../features/library/history_page.dart';
 import '../features/library/library_page.dart';
+import '../features/me/me_page.dart';
+import '../features/me/me_routes.dart';
 import '../features/novel/detail/novel_detail_page.dart';
 import '../features/novel/novel_routes.dart';
 import '../features/search/search_page.dart';
+import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
-import '../features/settings/settings_page.dart';
-import '../features/settings/settings_routes.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_page.dart';
+import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
@@ -29,10 +33,9 @@ part 'router.g.dart';
 
 abstract final class Routes {
   static const library = '/library';
-  static const search = '/search';
-  static const explore = '/explore';
-  static const sources = '/sources';
-  static const settings = '/settings';
+  static const search = SearchRoutes.path;
+  static const sources = SourcesRoutes.launcher;
+  static const me = MeRoutes.root;
 
   /// 漫画阅读器；地址用 `comicReaderLocation(...)` 生成。
   static const comicReader = comicReaderRoutePath;
@@ -46,9 +49,12 @@ GoRouter router(Ref ref) {
   final router = GoRouter(
     navigatorKey: ref.watch(rootNavigatorKeyProvider),
     initialLocation: Routes.library,
+    redirect: (_, state) => legacyRedirect(state.uri),
     routes: [
+      // architecture §4.7：书架 · 源 · 我的。
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(shell: shell),
+        builder: (context, state, shell) =>
+            AppShell(shell: shell, location: state.uri.path),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -61,50 +67,54 @@ GoRouter router(Ref ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: Routes.search,
-                builder: (_, _) => const SearchPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.explore,
-                builder: (_, _) => const ExplorePage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: Routes.sources,
-                builder: (_, _) => const SourcesPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.settings,
-                builder: (_, _) => const SettingsPage(),
+                builder: (_, _) => const ExplorePage(),
                 routes: [
                   GoRoute(
-                    path: SettingsRoutes.aboutPattern,
-                    builder: (_, _) => const AboutPage(),
+                    path: SourcesRoutes.managePattern,
+                    builder: (_, _) => const SourcesPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.me,
+                builder: (_, _) => const MePage(),
+                routes: [
+                  GoRoute(
+                    path: MeRoutes.historyPattern,
+                    builder: (_, _) => const HistoryPage(),
                   ),
                   GoRoute(
-                    path: SettingsRoutes.syncPattern,
+                    path: MeRoutes.downloadsPattern,
+                    builder: (_, _) => const DownloadsPage(),
+                  ),
+                  GoRoute(
+                    path: MeRoutes.videoPattern,
+                    builder: (_, _) => const VideoSettingsPage(),
+                  ),
+                  GoRoute(
+                    path: MeRoutes.syncPattern,
                     builder: (_, _) => const SyncSettingsPage(),
                   ),
                   GoRoute(
-                    path: SettingsRoutes.videoPattern,
-                    builder: (_, _) => const VideoSettingsPage(),
+                    path: MeRoutes.aboutPattern,
+                    builder: (_, _) => const AboutPage(),
                   ),
                 ],
               ),
             ],
           ),
         ],
+      ),
+      // 全局搜索：外壳之外，从各处搜索入口进入（`?q=` 为带入的关键词）。
+      GoRoute(
+        path: Routes.search,
+        builder: (_, state) =>
+            SearchPage(initialQuery: state.uri.queryParameters['q']),
       ),
       GoRoute(
         path: SourceHomeRoutes.pattern,
@@ -201,4 +211,20 @@ GoRouter router(Ref ref) {
   );
   ref.onDispose(router.dispose);
   return router;
+}
+
+/// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
+/// `/explore` → `/sources`，`/settings[/…]` → `/me[/…]`；查询串保留。其他地址返回 null。
+String? legacyRedirect(Uri uri) {
+  const settings = '/settings';
+  final path = uri.path;
+  final String target;
+  if (path == '/explore') {
+    target = SourcesRoutes.launcher;
+  } else if (path == settings || path.startsWith('$settings/')) {
+    target = '${MeRoutes.root}${path.substring(settings.length)}';
+  } else {
+    return null;
+  }
+  return Uri(path: target, query: uri.hasQuery ? uri.query : null).toString();
 }
