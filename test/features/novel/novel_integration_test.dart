@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, '小说'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '钟表');
+    await tester.enterText(find.byKey(const ValueKey('search-field')), '钟表');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     await tester.tap(find.text('青石巷的钟表匠'));

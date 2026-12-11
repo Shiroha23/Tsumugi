@@ -241,6 +241,8 @@ void main() {
     // 小说：两章全部下载（第一章含章节内分页，共两张插图）。
     router.push(NovelRoutes.detail(_novelId, _novelItem));
     await _pumpUntil(tester, find.text('第二章 雨季'));
+    // 等转场结束、下层详情页离屏（宽屏为淡入）。
+    await tester.pump(const Duration(milliseconds: 400));
     await _tapAndWait(
       tester,
       find.widgetWithText(OutlinedButton, '下载'),

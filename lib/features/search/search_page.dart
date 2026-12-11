@@ -66,6 +66,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
+              key: const ValueKey('search-field'),
               controller: _text,
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,

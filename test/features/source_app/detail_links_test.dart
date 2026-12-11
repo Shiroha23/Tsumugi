@@ -93,8 +93,9 @@ void main() {
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(
         tester
-            .widget<NavigationRail>(find.byType(NavigationRail))
-            .selectedIndex,
+            .widget<TabBar>(find.byKey(const ValueKey('source-app-top-tabs')))
+            .controller!
+            .index,
         1,
       );
       expect(requests.last.params, {'id': '参数 /&'});

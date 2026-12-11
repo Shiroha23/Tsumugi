@@ -675,7 +675,7 @@ void main() {
   }
 
   for (final wide in [false, true]) {
-    testWidgets('${wide ? '宽屏侧栏' : '窄屏底栏'}按需加载标签并保留结果', (tester) async {
+    testWidgets('${wide ? '宽屏顶部标签' : '窄屏底栏'}按需加载标签并保留结果', (tester) async {
       final calls = <String>[];
       final app = await _open(
         tester,
@@ -691,7 +691,10 @@ void main() {
       );
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(find.byType(NavigationBar), wide ? findsNothing : findsOneWidget);
-      expect(find.byType(NavigationRail), wide ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('source-app-top-tabs')),
+        wide ? findsOneWidget : findsNothing,
+      );
       expect(calls, ['/first']);
       expect(app.explorePreferences.value.recent.single.sourceId, _id);
       await _tap(tester, '分类');

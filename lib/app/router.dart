@@ -27,6 +27,7 @@ import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
 import '../sources/model/common.dart';
+import 'framed_page.dart';
 import 'shell.dart';
 
 part 'router.g.dart';
@@ -113,8 +114,10 @@ GoRouter router(Ref ref) {
       // 全局搜索：外壳之外，从各处搜索入口进入（`?q=` 为带入的关键词）。
       GoRoute(
         path: Routes.search,
-        builder: (_, state) =>
-            SearchPage(initialQuery: state.uri.queryParameters['q']),
+        pageBuilder: (_, state) => _framed(
+          state,
+          SearchPage(initialQuery: state.uri.queryParameters['q']),
+        ),
       ),
       GoRoute(
         path: SourceHomeRoutes.pattern,
@@ -123,9 +126,10 @@ GoRouter router(Ref ref) {
           final sourceId = state.pathParameters['sourceId']!;
           final root = state.uri.pathSegments.length == 2;
           final session = root && state.uri.hasQuery ? state.pageKey : null;
-          return MaterialPage<void>(
+          return FramedPage<void>(
             key: state.pageKey,
             name: SourceHomeRoutes.name,
+            location: state.uri.path,
             child: SourceEntryPage(
               key: ValueKey(sourceId),
               sourceId: sourceId,
@@ -137,20 +141,26 @@ GoRouter router(Ref ref) {
         routes: [
           GoRoute(
             path: SourceHomeRoutes.pagePattern,
-            builder: (_, state) => SourceAppSubpage(
-              key: ValueKey((state.pageKey, state.pathParameters['sourceId'])),
-              sourceId: state.pathParameters['sourceId']!,
-              pageId: state.pathParameters['pageId']!,
-              query: state.uri.queryParameters,
-              scope: switch (state.extra) {
-                final SourceAppRouteScope scope => scope,
-                _ => (session: null, hasRoot: true),
-              },
+            pageBuilder: (_, state) => _framed(
+              state,
+              SourceAppSubpage(
+                key: ValueKey((
+                  state.pageKey,
+                  state.pathParameters['sourceId'],
+                )),
+                sourceId: state.pathParameters['sourceId']!,
+                pageId: state.pathParameters['pageId']!,
+                query: state.uri.queryParameters,
+                scope: switch (state.extra) {
+                  final SourceAppRouteScope scope => scope,
+                  _ => (session: null, hasRoot: true),
+                },
+              ),
             ),
           ),
         ],
       ),
-      // M6 下载：一个条目的下载章节（书架「下载」标签进入）。
+      // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
       GoRoute(
         path: DownloadRoutes.itemPattern,
         builder: (_, state) => downloadItemPage(state.pathParameters),
@@ -158,12 +168,15 @@ GoRouter router(Ref ref) {
       // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
       GoRoute(
         path: ComicRoutes.detailPattern,
-        builder: (_, state) => ComicDetailPage(
-          sourceId: state.pathParameters['sourceId']!,
-          itemId: state.pathParameters['itemId']!,
-          preview: state.extra is SearchItem
-              ? state.extra! as SearchItem
-              : null,
+        pageBuilder: (_, state) => _framed(
+          state,
+          ComicDetailPage(
+            sourceId: state.pathParameters['sourceId']!,
+            itemId: state.pathParameters['itemId']!,
+            preview: state.extra is SearchItem
+                ? state.extra! as SearchItem
+                : null,
+          ),
         ),
         routes: [
           // 漫画阅读器：完整路径即 Routes.comicReader（`?page=N` 为初始页，从 0 开始）。
@@ -176,12 +189,15 @@ GoRouter router(Ref ref) {
       // M3 小说：详情与阅读器（`?pos=N` 为章节内字符偏移）。
       GoRoute(
         path: NovelRoutes.detailPattern,
-        builder: (_, state) => NovelDetailPage(
-          sourceId: state.pathParameters['sourceId']!,
-          itemId: state.pathParameters['itemId']!,
-          preview: state.extra is SearchItem
-              ? state.extra! as SearchItem
-              : null,
+        pageBuilder: (_, state) => _framed(
+          state,
+          NovelDetailPage(
+            sourceId: state.pathParameters['sourceId']!,
+            itemId: state.pathParameters['itemId']!,
+            preview: state.extra is SearchItem
+                ? state.extra! as SearchItem
+                : null,
+          ),
         ),
         routes: [
           GoRoute(
@@ -193,12 +209,15 @@ GoRouter router(Ref ref) {
       // M4 视频（技术验证）：详情与最小播放页。
       GoRoute(
         path: VideoRoutes.detailPattern,
-        builder: (_, state) => VideoDetailPage(
-          sourceId: state.pathParameters['sourceId']!,
-          itemId: state.pathParameters['itemId']!,
-          preview: state.extra is SearchItem
-              ? state.extra! as SearchItem
-              : null,
+        pageBuilder: (_, state) => _framed(
+          state,
+          VideoDetailPage(
+            sourceId: state.pathParameters['sourceId']!,
+            itemId: state.pathParameters['itemId']!,
+            preview: state.extra is SearchItem
+                ? state.extra! as SearchItem
+                : null,
+          ),
         ),
         routes: [
           GoRoute(
@@ -228,3 +247,10 @@ String? legacyRedirect(Uri uri) {
   }
   return Uri(path: target, query: uri.hasQuery ? uri.query : null).toString();
 }
+
+/// 外壳之外、宽屏时带侧栏的页面（§4.7）。
+FramedPage<void> _framed(GoRouterState state, Widget child) => FramedPage<void>(
+  key: state.pageKey,
+  location: state.uri.path,
+  child: child,
+);

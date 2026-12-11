@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
+import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
+import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
@@ -279,5 +283,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/library');
     await app.dispose(tester);
+  });
+
+  group('外壳之外的页面（§4.7 第 3 步）', () {
+    const comic = 'com.example.comic';
+
+    Future<AppHarness> open(WidgetTester tester, Size size) async {
+      final app = AppHarness(
+        FakeFactory(
+          (manifest) => FakeSource(
+            manifest,
+            onDetail: (id) async => Detail(
+              id: id,
+              title: '星之书',
+              units: [
+                for (var i = 0; i < 6; i++) Unit(id: 'u$i', title: '第 $i 话'),
+              ],
+            ),
+          ),
+        ),
+      );
+      await app.install(tester, [
+        fakeManifestJson(comic, name: '漫画源', explore: true),
+      ]);
+      await app.pump(tester, size: size);
+      return app;
+    }
+
+    testWidgets('宽屏：搜索、源应用、详情带侧栏，侧栏跳转离开当前页面栈', (tester) async {
+      final app = await open(tester, _expanded);
+      for (final location in [
+        '/search',
+        '/source/$comic',
+        ComicRoutes.detail(comic, 'item-1'),
+      ]) {
+        unawaited(app.router.push(location));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sidebar-search')), findsOneWidget);
+        expect(_sidebar(SidebarItem.library), findsOneWidget);
+      }
+      // 在源应用里，侧栏选中当前源。
+      app.router.go('/source/$comic');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<Semantics>(
+              find.descendant(
+                of: find.byKey(const ValueKey('sidebar-source-$comic')),
+                matching: find.byType(Semantics),
+              ),
+            )
+            .singleWhere((s) => s.properties.selected != null)
+            .properties
+            .selected,
+        isTrue,
+      );
+      await tester.tap(_sidebar(SidebarItem.library));
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.path, '/library');
+      expect(find.text('书架是空的'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('宽屏 Ctrl+K 在外壳之外的页面聚焦侧栏搜索框', (tester) async {
+      final app = await open(tester, _expanded);
+      unawaited(app.router.push('/source/$comic'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('sidebar-search')),
+      );
+      expect(field.focusNode!.hasFocus, isTrue);
+      await app.dispose(tester);
+    });
+
+    for (final size in [_medium, _compact]) {
+      testWidgets('宽度 ${size.width.toInt()}：这些页面全屏，不带侧栏', (tester) async {
+        final app = await open(tester, size);
+        for (final location in [
+          '/search',
+          '/source/$comic',
+          ComicRoutes.detail(comic, 'item-1'),
+        ]) {
+          unawaited(app.router.push(location));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('sidebar-search')), findsNothing);
+          expect(find.byType(NavigationRail), findsNothing);
+          expect(find.byType(NavigationBar), findsNothing);
+        }
+        await app.dispose(tester);
+      });
+    }
+
+    testWidgets('详情：内容区够宽时左右两栏，章节多列', (tester) async {
+      final app = await open(tester, const Size(1400, 900));
+      unawaited(app.router.push(ComicRoutes.detail(comic, 'item-1')));
+      await tester.pumpAndSettle();
+      final info = find.byKey(const ValueKey('detail-info-column'));
+      final units = find.byKey(const ValueKey('detail-units-column'));
+      expect(info, findsOneWidget);
+      expect(units, findsOneWidget);
+      expect(
+        find.descendant(of: info, matching: find.text('开始阅读')),
+        findsOneWidget,
+      );
+      // 章节多列：前两话在同一行。
+      expect(
+        tester.getTopLeft(find.text('第 0 话')).dy,
+        tester.getTopLeft(find.text('第 1 话')).dy,
+      );
+      tester.view.physicalSize = const Size(900, 900);
+      await tester.pumpAndSettle();
+      expect(info, findsNothing, reason: '内容区不足 720 时单栏');
+      expect(find.text('第 0 话'), findsOneWidget);
+      await app.dispose(tester);
+    });
   });
 }
