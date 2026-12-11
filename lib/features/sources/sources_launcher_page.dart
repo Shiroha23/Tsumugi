@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../app/theme.dart';
 import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -309,19 +310,20 @@ class _EmptyLauncher extends StatelessWidget {
             runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
-              FilledButton.icon(
+              AppButton(
                 onPressed: () => showImportSourceDialog(context),
                 icon: const Icon(Icons.add),
-                label: const Text('导入源'),
+                child: const Text('导入源'),
               ),
-              OutlinedButton.icon(
+              AppButton(
+                variant: AppButtonVariant.secondary,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const RepositoriesPage(),
                   ),
                 ),
                 icon: const Icon(Icons.inventory_2_outlined),
-                label: const Text('浏览规则仓库'),
+                child: const Text('浏览规则仓库'),
               ),
             ],
           ),

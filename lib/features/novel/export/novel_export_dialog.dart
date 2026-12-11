@@ -14,7 +14,7 @@ Future<void> showNovelExportDialog(
   required String itemId,
   required Detail detail,
   Headers? coverHeaders,
-}) => showDialog<void>(
+}) => showAppDialog<void>(
   context: context,
   barrierDismissible: false,
   builder: (_) => NovelExportDialog(
@@ -144,92 +144,89 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
     final count = _mode == _RangeMode.all
         ? units.length
         : (_end - _start).abs() + 1;
-    return AlertDialog(
+    return AppDialog<void>(
       title: const Text('导出小说'),
       content: SizedBox(
         width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('格式', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 8),
-              AppSegmented<ExportFormat>(
-                segments: [
-                  for (final f in ExportFormat.values)
-                    AppSegment(value: f, label: Text(f.label)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('格式', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            AppSegmented<ExportFormat>(
+              segments: [
+                for (final f in ExportFormat.values)
+                  AppSegment(value: f, label: Text(f.label)),
+              ],
+              selected: _format,
+              onChanged: (s) => setState(() => _format = s),
+            ),
+            if (_format == ExportFormat.txt)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _bom,
+                onChanged: (v) => setState(() => _bom = v ?? false),
+                title: const Text('添加 UTF-8 BOM'),
+                subtitle: const Text('兼容旧版 Windows 记事本'),
+              ),
+            const SizedBox(height: 16),
+            if (_groups.length > 1) ...[
+              Text('线路', style: theme.textTheme.labelLarge),
+              DropdownButton<int>(
+                elevation: 0,
+                isExpanded: true,
+                value: _group,
+                items: [
+                  for (final (i, g) in _groups.indexed)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text('${g.name}（${g.units.length} 章）'),
+                    ),
                 ],
-                selected: _format,
-                onChanged: (s) => setState(() => _format = s),
+                onChanged: (v) => v == null ? null : _selectGroup(v),
               ),
-              if (_format == ExportFormat.txt)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _bom,
-                  onChanged: (v) => setState(() => _bom = v ?? false),
-                  title: const Text('添加 UTF-8 BOM'),
-                  subtitle: const Text('兼容旧版 Windows 记事本'),
-                ),
-              const SizedBox(height: 16),
-              if (_groups.length > 1) ...[
-                Text('线路', style: theme.textTheme.labelLarge),
-                DropdownButton<int>(
-                  isExpanded: true,
-                  value: _group,
-                  items: [
-                    for (final (i, g) in _groups.indexed)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text('${g.name}（${g.units.length} 章）'),
-                      ),
-                  ],
-                  onChanged: (v) => v == null ? null : _selectGroup(v),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Text('范围', style: theme.textTheme.labelLarge),
-              RadioGroup<_RangeMode>(
-                groupValue: _mode,
-                onChanged: (v) => setState(() => _mode = v ?? _mode),
-                child: Column(
-                  children: [
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RangeMode.all,
-                      title: Text('全部章节（${units.length} 章）'),
-                    ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RangeMode.span,
-                      title: const Text('起止章节'),
-                    ),
-                  ],
-                ),
-              ),
-              if (_mode == _RangeMode.span && units.isNotEmpty) ...[
-                _unitPicker('从', _start, (v) => setState(() => _start = v)),
-                _unitPicker('到', _end, (v) => setState(() => _end = v)),
-              ],
               const SizedBox(height: 8),
-              Text(
-                '将导出 $count 章。章节按顺序逐一请求，遵守该源的限速，章节较多时需要一些时间。',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
             ],
-          ),
+            Text('范围', style: theme.textTheme.labelLarge),
+            RadioGroup<_RangeMode>(
+              groupValue: _mode,
+              onChanged: (v) => setState(() => _mode = v ?? _mode),
+              child: Column(
+                children: [
+                  RadioListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _RangeMode.all,
+                    title: Text('全部章节（${units.length} 章）'),
+                  ),
+                  RadioListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _RangeMode.span,
+                    title: const Text('起止章节'),
+                  ),
+                ],
+              ),
+            ),
+            if (_mode == _RangeMode.span && units.isNotEmpty) ...[
+              _unitPicker('从', _start, (v) => setState(() => _start = v)),
+              _unitPicker('到', _end, (v) => setState(() => _end = v)),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              '将导出 $count 章。章节按顺序逐一请求，遵守该源的限速，章节较多时需要一些时间。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
+        AppDialogAction<void>(onPressed: () {}, label: '取消'),
+        AppDialogAction<void>.stayOpen(
+          isDefault: true,
           onPressed: units.isEmpty ? null : _beginExport,
-          child: const Text('开始导出'),
+          label: '开始导出',
         ),
       ],
     );
@@ -241,6 +238,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
           SizedBox(width: 32, child: Text(label)),
           Expanded(
             child: DropdownButton<int>(
+              elevation: 0,
               key: ValueKey('export-range-$label'),
               isExpanded: true,
               value: value.clamp(0, _units.length - 1),
@@ -270,7 +268,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final children = <Widget>[];
-    final actions = <Widget>[];
+    final actions = <AppDialogAction<void>>[];
 
     switch (s.phase) {
       case ExportPhase.fetching || ExportPhase.building:
@@ -285,7 +283,9 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
                 : '正在导出 ${s.completed + 1} / ${s.total}：${s.current?.title ?? ''}',
           ),
         ]);
-        actions.add(TextButton(onPressed: _close, child: const Text('取消导出')));
+        actions.add(
+          AppDialogAction<void>.stayOpen(onPressed: _close, label: '取消导出'),
+        );
       case ExportPhase.paused:
         children.addAll([
           LinearProgressIndicator(value: s.fraction),
@@ -301,12 +301,12 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         ]);
         final verify = describeSourceError(s.error!).needsVerification;
         actions.addAll([
-          TextButton(onPressed: _close, child: const Text('取消导出')),
-          TextButton(onPressed: job.skip, child: const Text('跳过本章')),
+          AppDialogAction<void>.stayOpen(onPressed: _close, label: '取消导出'),
+          AppDialogAction<void>.stayOpen(onPressed: job.skip, label: '跳过本章'),
           if (!verify)
-            TextButton(
+            AppDialogAction<void>.stayOpen(
               onPressed: () => job.skip(all: true),
-              child: const Text('跳过所有失败章节'),
+              label: '跳过所有失败章节',
             ),
         ]);
       case ExportPhase.done:
@@ -328,10 +328,11 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
           ],
         ]);
         actions.addAll([
-          TextButton(onPressed: _close, child: const Text('关闭')),
-          FilledButton.icon(
-            icon: const Icon(Icons.save_alt),
-            label: Text(_savedTo == null ? '保存文件' : '另存为'),
+          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+          AppDialogAction<void>.stayOpen(
+            isDefault: true,
+            icon: Icons.save_alt,
+            label: _savedTo == null ? '保存文件' : '另存为',
             onPressed: _saving ? null : () => _save(file),
           ),
         ]);
@@ -344,10 +345,14 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             style: TextStyle(color: theme.colorScheme.error),
           ),
         );
-        actions.add(TextButton(onPressed: _close, child: const Text('关闭')));
+        actions.add(
+          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+        );
       case ExportPhase.cancelled:
         children.add(const Text('已取消导出'));
-        actions.add(TextButton(onPressed: _close, child: const Text('关闭')));
+        actions.add(
+          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+        );
     }
 
     if (s.failures.isNotEmpty) {
@@ -362,16 +367,14 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
       ]);
     }
 
-    return AlertDialog(
+    return AppDialog<void>(
       title: const Text('导出小说'),
       content: SizedBox(
         width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
         ),
       ),
       actions: actions,

@@ -145,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('安装同步来的源'), findsOneWidget);
     expect(find.text('example.com'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '安装'));
+    await tester.tap(find.widgetWithText(TextButton, '安装'));
     await tester.pumpAndSettle();
 
     final installed = (await SourceRegistry(db).get('com.example.settings'))!;
@@ -173,12 +173,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('更新同步来的源'), findsOneWidget);
     expect(find.text('cdn.example.net（新增）'), findsOneWidget);
-    final install = find.widgetWithText(FilledButton, '更新');
-    expect(tester.widget<FilledButton>(install).onPressed, isNull);
+    final install = find.widgetWithText(TextButton, '更新');
+    expect(tester.widget<TextButton>(install).onPressed, isNull);
 
     await tester.tap(find.text('允许访问新增的 1 个主机'));
     await tester.pump();
-    expect(tester.widget<FilledButton>(install).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(install).onPressed, isNotNull);
     await tester.tap(install);
     await tester.pumpAndSettle();
     expect(

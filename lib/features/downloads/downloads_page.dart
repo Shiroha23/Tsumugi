@@ -69,7 +69,8 @@ class DownloadUsageTile extends ConsumerWidget {
         AsyncError() => '无法统计占用',
         _ => '正在统计…',
       }),
-      trailing: TextButton(
+      trailing: AppButton(
+        variant: AppButtonVariant.text,
         onPressed: total.value == null || total.value == 0
             ? null
             : () => _confirmClear(context, ref),

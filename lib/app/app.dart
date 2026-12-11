@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,6 +39,7 @@ class TsumugiApp extends ConsumerWidget {
         );
     return MaterialApp.router(
       title: 'Tsumugi',
+      localizationsDelegates: const [_MaterialLabels.delegate],
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),
       highContrastTheme: theme(Brightness.light, highContrast: true),
@@ -58,4 +60,37 @@ class TsumugiApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
     );
   }
+}
+
+class _MaterialLabels extends DefaultMaterialLocalizations {
+  const _MaterialLabels();
+
+  static const delegate = _MaterialLabelsDelegate();
+
+  @override
+  String get backButtonTooltip => '返回';
+
+  @override
+  String get closeButtonTooltip => '关闭';
+
+  @override
+  String get modalBarrierDismissLabel => '关闭弹层';
+
+  @override
+  String get popupMenuLabel => '操作菜单';
+}
+
+class _MaterialLabelsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
+  const _MaterialLabelsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      SynchronousFuture(const _MaterialLabels());
+
+  @override
+  bool shouldReload(_MaterialLabelsDelegate old) => false;
 }

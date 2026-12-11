@@ -62,6 +62,71 @@ void main() {
   for (final style in AppPlatformStyle.values) {
     final cupertino = style == AppPlatformStyle.cupertino;
 
+    testWidgets('$style 菜单保留操作结果，取消不触发操作', (tester) async {
+      final selected = <int>[];
+      await tester.pumpWidget(
+        _host(
+          style,
+          AppMenuButton<int>(
+            tooltip: '操作菜单',
+            items: const [
+              AppMenuItem(value: 1, label: '删除', isDestructive: true),
+            ],
+            onSelected: selected.add,
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('操作菜单'));
+      await tester.pumpAndSettle();
+      if (cupertino) {
+        expect(find.byType(CupertinoActionSheet), findsOneWidget);
+        await tester.tap(find.text('取消'));
+      } else {
+        final item = tester.widget<PopupMenuItem<int>>(
+          find.byType(PopupMenuItem<int>),
+        );
+        expect(item.value, 1);
+        await tester.tapAt(const Offset(5, 5));
+      }
+      await tester.pumpAndSettle();
+      expect(selected, isEmpty);
+      await tester.tap(find.byTooltip('操作菜单'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+      expect(selected, [1]);
+    });
+
+    testWidgets('$style 输入框提交并显示错误文字', (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      String? submitted;
+      await tester.pumpWidget(
+        _host(
+          style,
+          AppTextField(
+            labelText: '密码',
+            hintText: '请输入密码',
+            controller: controller,
+            obscureText: true,
+            errorText: '密码不能为空',
+            textInputAction: TextInputAction.done,
+            onSubmitted: (value) => submitted = value,
+          ),
+        ),
+      );
+      expect(
+        cupertino ? find.byType(CupertinoTextField) : find.byType(TextField),
+        findsOneWidget,
+      );
+      expect(find.text('密码'), findsOneWidget);
+      expect(find.text('密码不能为空'), findsOneWidget);
+      await tester.enterText(find.byType(AppTextField), '测试密码');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(submitted, '测试密码');
+      expect(controller.text, '测试密码');
+    });
+
     testWidgets('$style switch toggles and exposes its state', (tester) async {
       var value = false;
       await tester.pumpWidget(

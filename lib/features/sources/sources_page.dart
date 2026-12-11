@@ -175,10 +175,10 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                 icon: Icons.extension_outlined,
                 message: '还没有安装任何源',
               ),
-              FilledButton.icon(
+              AppButton(
                 onPressed: _import,
                 icon: const Icon(Icons.add),
-                label: const Text('导入源'),
+                child: const Text('导入源'),
               ),
             ],
           ),
@@ -401,7 +401,7 @@ class _SourceTile extends StatelessWidget {
                 index: index,
                 child: const Padding(
                   padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_handle),
+                  child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
                 ),
               )
             : AppSwitch(

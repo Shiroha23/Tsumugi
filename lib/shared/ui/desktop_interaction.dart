@@ -18,6 +18,7 @@ class DesktopInkWell extends StatelessWidget {
     this.onLongPress,
     this.onSecondaryTapUp,
     this.radius = 8,
+    this.enableFeedback = true,
   });
 
   final VoidCallback? onTap;
@@ -25,6 +26,9 @@ class DesktopInkWell extends StatelessWidget {
   final GestureTapUpCallback? onSecondaryTapUp;
   final Widget child;
   final double radius;
+
+  /// 为 false 时不触发 InkWell 自带的点按 / 长按反馈（调用方自己控制触感）。
+  final bool enableFeedback;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +38,7 @@ class DesktopInkWell extends StatelessWidget {
       return InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
+        enableFeedback: enableFeedback,
         borderRadius: corners,
         child: child,
       );
@@ -50,6 +55,7 @@ class DesktopInkWell extends StatelessWidget {
                 child: InkWell(
                   onTap: onTap,
                   onLongPress: onLongPress,
+                  enableFeedback: enableFeedback,
                   onSecondaryTapUp: onSecondaryTapUp,
                   borderRadius: corners,
                   hoverDuration: MediaQuery.disableAnimationsOf(context)

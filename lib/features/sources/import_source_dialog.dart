@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'manifest_file_picker.dart';
@@ -11,7 +12,7 @@ import 'source_permissions.dart';
 ///
 /// 安装成功时以 [InstalledSource] 关闭，取消时返回 null。
 Future<InstalledSource?> showImportSourceDialog(BuildContext context) =>
-    showDialog<InstalledSource>(
+    showAppDialog<InstalledSource>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const ImportSourceDialog(),
@@ -98,54 +99,51 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
-    return AlertDialog(
+    return AppDialog<InstalledSource>(
       title: Text(preview == null ? '导入源' : _previewTitle(preview)),
       content: SizedBox(
         width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (preview == null)
-                ..._inputStep()
-              else
-                ..._previewStep(preview),
-              if (_errors case final errors?) ...[
-                const SizedBox(height: 12),
-                _MessageBox(messages: errors, error: true),
-              ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (preview == null) ..._inputStep() else ..._previewStep(preview),
+            if (_errors case final errors?) ...[
+              const SizedBox(height: 12),
+              _MessageBox(messages: errors, error: true),
             ],
-          ),
+          ],
         ),
       ),
       actions: [
         if (preview == null) ...[
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+          AppDialogAction<InstalledSource>(
+            onPressed: _busy ? null : () => null,
+            label: '取消',
           ),
-          FilledButton(
+          AppDialogAction<InstalledSource>.stayOpen(
+            isDefault: true,
             onPressed: _busy ? null : _parseText,
-            child: const Text('下一步'),
+            label: '下一步',
           ),
         ] else ...[
-          TextButton(
+          AppDialogAction<InstalledSource>.stayOpen(
             onPressed: _busy
                 ? null
                 : () => setState(() {
                     _preview = null;
                     _errors = null;
                   }),
-            child: const Text('返回'),
+            label: '返回',
           ),
-          FilledButton(
+          AppDialogAction<InstalledSource>.stayOpen(
+            isDefault: true,
             onPressed: _busy ? null : _install,
-            child: Text(switch (preview.action) {
+            label: switch (preview.action) {
               ImportAction.install => '安装',
               ImportAction.upgrade => '更新',
               ImportAction.reinstall => '覆盖',
-            }),
+            },
           ),
         ],
       ],
@@ -159,30 +157,29 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   };
 
   List<Widget> _inputStep() => [
-    TextField(
+    AppTextField(
       controller: _text,
       enabled: !_busy,
       minLines: 8,
       maxLines: 14,
       style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-      decoration: const InputDecoration(
-        hintText: '在此粘贴源清单 JSON',
-        border: OutlineInputBorder(),
-      ),
+      hintText: '在此粘贴源清单 JSON',
     ),
     const SizedBox(height: 8),
     Wrap(
       spacing: 8,
       children: [
-        TextButton.icon(
+        AppButton(
+          variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pasteClipboard,
           icon: const Icon(Icons.content_paste),
-          label: const Text('从剪贴板粘贴'),
+          child: const Text('从剪贴板粘贴'),
         ),
-        TextButton.icon(
+        AppButton(
+          variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pickFile,
           icon: const Icon(Icons.file_open_outlined),
-          label: const Text('选择文件'),
+          child: const Text('选择文件'),
         ),
       ],
     ),

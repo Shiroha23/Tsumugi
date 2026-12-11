@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../shared/ui/adaptive/adaptive.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
@@ -62,11 +63,6 @@ class AppSidebar extends ConsumerStatefulWidget {
   @override
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
 }
-
-const _searchBorder = OutlineInputBorder(
-  borderRadius: BorderRadius.all(Radius.circular(12)),
-  borderSide: BorderSide.none,
-);
 
 class _AppSidebarState extends ConsumerState<AppSidebar> {
   final _search = TextEditingController();
@@ -172,42 +168,27 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                         ? _focus.unfocus
                         : _clear,
                   },
-                  child: TextField(
+                  child: AppTextField(
                     key: const ValueKey('sidebar-search'),
                     controller: _search,
                     focusNode: _focus,
                     textInputAction: TextInputAction.search,
                     onSubmitted: _submit,
-                    decoration: InputDecoration(
-                      hintText: '搜索',
-                      isDense: true,
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest,
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(
-                            'Ctrl K',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                    hintText: '搜索',
+                    compact: true,
+                    fillColor: scheme.surfaceContainerHighest,
+                    prefix: const Icon(Icons.search, size: 20),
+                    suffix: Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          'Ctrl K',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
-                      // 主题的输入框边框是 UnderlineInputBorder（为浮动标签留位置）；
-                      // 侧栏搜索框没有标签，各状态都用无边的圆角框，提示文字垂直居中。
-                      border: _searchBorder,
-                      enabledBorder: _searchBorder,
-                      focusedBorder: isDesktopPlatform(theme.platform)
-                          ? _searchBorder.copyWith(
-                              borderSide: BorderSide(
-                                color: scheme.primary,
-                                width: 2,
-                              ),
-                            )
-                          : _searchBorder,
                     ),
                   ),
                 ),

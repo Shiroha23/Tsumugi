@@ -148,7 +148,8 @@ class SourceAppFilters extends StatelessWidget {
         if (hidden.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextButton(
+            child: AppButton(
+              variant: AppButtonVariant.text,
               onPressed: () => _openSheet(context),
               child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
             ),
@@ -192,7 +193,8 @@ class _FilterGroup extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Tooltip(
                   message: describeSourceError(error).title,
-                  child: TextButton(
+                  child: AppButton(
+                    variant: AppButtonVariant.text,
                     onPressed: onRetry,
                     child: const Text('重试'),
                   ),

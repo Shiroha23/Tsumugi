@@ -8,11 +8,11 @@ import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
-import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../me/me_routes.dart';
+import '../common/cover_action.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
 import 'history_page.dart';
@@ -200,7 +200,13 @@ class _ContinueSection extends ConsumerWidget {
           ),
         ),
         SizedBox(
-          height: 96,
+          height:
+              96 +
+              3 *
+                  (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
+                    0,
+                    double.infinity,
+                  ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -244,7 +250,9 @@ class _ContinueCard extends ConsumerWidget {
         ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        child: DesktopInkWell(
+        child: CoverAction(
+          label:
+              '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
           onLongPress: showDetails,
@@ -263,35 +271,38 @@ class _ContinueCard extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        p.item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      Text(
-                        progressLabel(p),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      Text(
-                        relativeTime(p.updatedAt, DateTime.now()),
-                        maxLines: 1,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  child: Semantics(
+                    excludeSemantics: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          p.item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
                         ),
-                      ),
-                      if (fraction != null) ...[
-                        const SizedBox(height: 4),
-                        LinearProgressIndicator(value: fraction),
+                        Text(
+                          progressLabel(p),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        Text(
+                          relativeTime(p.updatedAt, DateTime.now()),
+                          maxLines: 1,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (fraction != null) ...[
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(value: fraction),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -303,7 +314,7 @@ class _ContinueCard extends ConsumerWidget {
   }
 }
 
-class _ShelfTile extends StatelessWidget {
+class _ShelfTile extends ConsumerWidget {
   const _ShelfTile({
     required this.entry,
     required this.onTap,
@@ -315,7 +326,7 @@ class _ShelfTile extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final item = entry.item;
     Future<void> showRemoval([Offset? position]) => runAppActions(
       context: context,
@@ -329,7 +340,8 @@ class _ShelfTile extends StatelessWidget {
       position: position,
       activateSingleOnLongPress: true,
     );
-    return DesktopInkWell(
+    return CoverAction(
+      label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       onTap: onTap,
       onLongPress: showRemoval,
@@ -347,11 +359,14 @@ class _ShelfTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            item.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.of(context).coverTitle,
+          Semantics(
+            excludeSemantics: true,
+            child: Text(
+              item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.of(context).coverTitle,
+            ),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
@@ -244,7 +245,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(
+    final field = tester.widget<AppTextField>(
       find.byKey(const ValueKey('sidebar-search')),
     );
     expect(field.focusNode!.hasFocus, isTrue);
@@ -353,7 +354,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
-      final field = tester.widget<TextField>(
+      final field = tester.widget<AppTextField>(
         find.byKey(const ValueKey('sidebar-search')),
       );
       expect(field.focusNode!.hasFocus, isTrue);
