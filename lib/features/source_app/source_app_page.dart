@@ -160,6 +160,7 @@ class SourceAppPage extends ConsumerWidget {
             icon: const BackButtonIcon(),
             onPressed: back,
           ),
+          toolbarHeight: SourceTitle.toolbarHeightOf(context),
           title: searching
               ? SourceSearchField(
                   autofocus: true,

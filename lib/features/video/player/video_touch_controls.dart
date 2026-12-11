@@ -207,20 +207,23 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              key: const ValueKey('video-gesture-area'),
-              behavior: HitTestBehavior.opaque,
-              onTap: loading ? null : _onTap,
-              onDoubleTap: loading ? null : _playOrPause,
-              onHorizontalDragStart: loading ? null : _onDragStart,
-              onHorizontalDragUpdate: loading
-                  ? null
-                  : (d) => _onDragUpdate(d, width),
-              onHorizontalDragEnd: loading ? null : _onDragEnd,
-              onHorizontalDragCancel: loading ? null : _onDragEnd,
-              onLongPressStart: loading ? null : _onLongPressStart,
-              onLongPressEnd: loading ? null : _onLongPressEnd,
-              onLongPressCancel: loading ? null : _onLongPressEnd,
+            Semantics(
+              label: loading ? null : (showBars ? '隐藏播放控件' : '显示播放控件'),
+              child: GestureDetector(
+                key: const ValueKey('video-gesture-area'),
+                behavior: HitTestBehavior.opaque,
+                onTap: loading ? null : _onTap,
+                onDoubleTap: loading ? null : _playOrPause,
+                onHorizontalDragStart: loading ? null : _onDragStart,
+                onHorizontalDragUpdate: loading
+                    ? null
+                    : (d) => _onDragUpdate(d, width),
+                onHorizontalDragEnd: loading ? null : _onDragEnd,
+                onHorizontalDragCancel: loading ? null : _onDragEnd,
+                onLongPressStart: loading ? null : _onLongPressStart,
+                onLongPressEnd: loading ? null : _onLongPressEnd,
+                onLongPressCancel: loading ? null : _onLongPressEnd,
+              ),
             ),
             if (!loading && state.buffering)
               const Center(

@@ -28,7 +28,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
   }
 
   Future<void> _add() async {
-    final added = await showDialog<SubscribedRepository>(
+    final added = await showAppDialog<SubscribedRepository>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const AddRepositoryDialog(),
@@ -121,10 +121,10 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                 message: '还没有订阅任何仓库\n仓库只是分发渠道，只订阅你信任的仓库',
               ),
               Center(
-                child: FilledButton.icon(
+                child: AppButton(
                   onPressed: _add,
                   icon: const Icon(Icons.add),
-                  label: const Text('添加仓库'),
+                  child: const Text('添加仓库'),
                 ),
               ),
             ],
@@ -137,7 +137,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                   child: ListTile(
                     leading: const Icon(Icons.system_update_alt),
                     title: Text('${updates.length} 个源可更新'),
-                    trailing: FilledButton(
+                    trailing: AppButton(
                       onPressed: _updating ? null : () => _updateAll(updates),
                       child: const Text('全部更新'),
                     ),
@@ -201,15 +201,15 @@ class _RepositoryTile extends StatelessWidget {
       ),
       isThreeLine: true,
       onTap: onTap,
-      trailing: PopupMenuButton<void>(
+      trailing: AppMenuButton<VoidCallback>(
         tooltip: '仓库菜单',
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            onTap: onUnsubscribe,
-            child: const ListTile(
-              leading: Icon(Icons.delete_outline),
-              title: Text('退订'),
-            ),
+        onSelected: (action) => action(),
+        items: [
+          AppMenuItem(
+            value: onUnsubscribe,
+            label: '退订',
+            icon: Icons.delete_outline,
+            isDestructive: true,
           ),
         ],
       ),
@@ -278,7 +278,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
   Widget build(BuildContext context) {
     final index = _index;
     final theme = Theme.of(context);
-    return AlertDialog(
+    return AppDialog<SubscribedRepository>(
       title: Text(index == null ? '添加仓库' : '订阅仓库'),
       content: SizedBox(
         width: 480,
@@ -287,16 +287,13 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (index == null) ...[
-              TextField(
+              AppTextField(
                 controller: _url,
                 enabled: !_busy,
                 autofocus: true,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: '仓库地址',
-                  hintText: 'https://example.com/index.json',
-                  border: OutlineInputBorder(),
-                ),
+                labelText: '仓库地址',
+                hintText: 'https://example.com/index.json',
                 onSubmitted: (_) => _busy ? null : _fetch(),
               ),
               const SizedBox(height: 8),
@@ -323,13 +320,14 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+        AppDialogAction<SubscribedRepository>(
+          onPressed: _busy ? null : () => null,
+          label: '取消',
         ),
-        FilledButton(
+        AppDialogAction<SubscribedRepository>.stayOpen(
+          isDefault: true,
           onPressed: _busy ? null : (index == null ? _fetch : _subscribe),
-          child: Text(index == null ? '下一步' : '订阅'),
+          label: index == null ? '下一步' : '订阅',
         ),
       ],
     );
