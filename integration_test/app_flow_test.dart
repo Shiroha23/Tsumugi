@@ -403,7 +403,7 @@ void main() {
         find.descendant(of: find.byType(AlertDialog), matching: f);
 
     // 订阅：回环地址允许 http（测试用）；连接经适配器接到 mock 服务器。
-    app.container.read(routerProvider).go('/sources');
+    app.container.read(routerProvider).go('/sources/manage');
     await _pumpUntil(tester, find.byTooltip('规则仓库'));
     await _tapAndWait(
       tester,
@@ -411,9 +411,13 @@ void main() {
       find.textContaining('还没有订阅任何仓库'),
     );
     await _settleTransition(tester);
-    await _tapAndWait(tester, find.byTooltip('添加仓库'), find.byType(TextField));
+    await _tapAndWait(
+      tester,
+      find.byTooltip('添加仓库'),
+      inDialog(find.byType(TextField)),
+    );
     await tester.enterText(
-      find.byType(TextField),
+      inDialog(find.byType(TextField)),
       'http://127.0.0.1/repo/live/index.json',
     );
     await _tapAndWait(tester, find.text('下一步'), find.text('共 1 个源'));

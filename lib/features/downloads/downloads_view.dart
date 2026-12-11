@@ -16,9 +16,9 @@ import '../novel/novel_routes.dart';
 import '../video/video_routes.dart';
 import 'download_routes.dart';
 
-/// 书架的「下载」标签：下载的条目，点击进入章节状态页（architecture §4.5）。
-class DownloadsTab extends ConsumerWidget {
-  const DownloadsTab({super.key});
+/// 「我的 › 下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
+class DownloadsList extends ConsumerWidget {
+  const DownloadsList({super.key});
 
   static bool get _iosHint => defaultTargetPlatform == TargetPlatform.iOS;
 

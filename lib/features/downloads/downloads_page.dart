@@ -1,41 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../shared/download/providers.dart';
-import '../downloads/downloads_view.dart' show formatBytes;
-import 'settings_routes.dart';
+import 'downloads_view.dart';
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+/// 「我的 › 下载」（architecture §4.7）：顶部为已下载内容的总占用与「清空」，下面是下载的条目。
+class DownloadsPage extends StatelessWidget {
+  const DownloadsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
-      body: ListView(
+      appBar: AppBar(title: const Text('下载')),
+      body: const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _DownloadsTile(),
-          if (Theme.of(context).platform == TargetPlatform.android ||
-              Theme.of(context).platform == TargetPlatform.iOS)
-            ListTile(
-              leading: const Icon(Icons.smart_display_outlined),
-              title: const Text('视频'),
-              subtitle: const Text('后台播放与锁屏控制'),
-              onTap: () => context.push(SettingsRoutes.video),
-            ),
-          ListTile(
-            leading: const Icon(Icons.sync),
-            title: const Text('WebDAV 同步'),
-            subtitle: const Text('在多台设备间同步书架、进度与源'),
-            onTap: () => context.push(SettingsRoutes.sync),
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('关于 Tsumugi'),
-            subtitle: const Text('版本、许可证与源码'),
-            onTap: () => context.push(SettingsRoutes.about),
-          ),
+          DownloadUsageTile(),
+          Divider(height: 1),
+          Expanded(child: DownloadsList()),
         ],
       ),
     );
@@ -43,8 +25,8 @@ class SettingsPage extends StatelessWidget {
 }
 
 /// 已下载内容的总占用与「清空」（architecture §4.5）。
-class _DownloadsTile extends ConsumerWidget {
-  const _DownloadsTile();
+class DownloadUsageTile extends ConsumerWidget {
+  const DownloadUsageTile({super.key});
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
@@ -83,7 +65,7 @@ class _DownloadsTile extends ConsumerWidget {
       (_, _) => ref.invalidate(downloadTotalBytesProvider),
     );
     return ListTile(
-      leading: const Icon(Icons.download_outlined),
+      leading: const Icon(Icons.sd_storage_outlined),
       title: const Text('已下载内容'),
       subtitle: Text(switch (total) {
         AsyncData(:final value) => '占用 ${formatBytes(value)}',

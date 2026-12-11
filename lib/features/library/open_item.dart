@@ -63,3 +63,20 @@ void openLibraryItem(
         ..showSnackBar(SnackBar(content: Text('${item.mediaType.label}尚未支持')));
   }
 }
+
+/// 按 [openItemProvider] 打开条目；未接入时提示“详情页暂不可用”。
+void openFromLibrary(
+  BuildContext context,
+  WidgetRef ref,
+  LibraryItem item, {
+  ItemProgress? progress,
+}) {
+  final open = ref.read(openItemProvider);
+  if (open == null) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('详情页暂不可用')));
+    return;
+  }
+  open(context, item, progress: progress);
+}

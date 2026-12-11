@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -8,15 +9,33 @@ import '../common/search_item_tile.dart';
 import '../sources/labels.dart';
 import 'search_controller.dart';
 
+/// 全局搜索（`/search?q=`，architecture §4.7）：根导航器上的页面，从各处搜索入口进入。
 class SearchPage extends ConsumerStatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.initialQuery});
+
+  /// 从侧栏搜索框等入口带入的关键词；非空时打开即搜索。
+  final String? initialQuery;
 
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
 }
 
 class _SearchPageState extends ConsumerState<SearchPage> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(
+    text: widget.initialQuery?.trim() ?? '',
+  );
+
+  late final bool _hasInitialQuery = _text.text.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasInitialQuery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _submit();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -31,13 +50,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(sourceSearchControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('搜索')),
+      appBar: AppBar(
+        title: const Text('搜索'),
+        // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
+        leading: context.canPop()
+            ? null
+            : IconButton(
+                tooltip: '关闭',
+                icon: const Icon(Icons.close),
+                onPressed: () => context.go('/library'),
+              ),
+      ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _text,
+              autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
@@ -96,7 +126,7 @@ class _Results extends StatelessWidget {
     if (state.groups.isEmpty) {
       return EmptyState(
         icon: Icons.extension_off_outlined,
-        message: '没有已启用的${state.type.label}源\n先在「源」页面导入并启用',
+        message: '没有已启用的${state.type.label}源\n先在「源」›「管理」中导入并启用',
       );
     }
     return ListView.builder(

@@ -187,7 +187,7 @@ void main() {
     });
     await app.pump(tester);
 
-    await tester.tap(find.text('青石巷的钟表匠'));
+    await tester.tap(find.byKey(const ValueKey('shelf-$_sourceId-$_itemId')));
     await tester.pumpAndSettle();
     expect(
       app.router.state.uri.toString(),
@@ -196,9 +196,9 @@ void main() {
 
     app.router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, '历史'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('青石巷的钟表匠'));
+    await tester.tap(
+      find.byKey(const ValueKey('continue-$_sourceId-$_itemId')),
+    );
     await tester.pumpAndSettle();
     expect(
       app.router.state.uri.toString(),
