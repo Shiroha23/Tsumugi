@@ -7,6 +7,7 @@ import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -210,12 +211,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('还没有启用的源\n导入一个源，或从规则仓库安装'), findsOneWidget);
     expect(find.text('仅支持搜索', findRichText: true), findsNothing);
-    await tester.tap(find.widgetWithText(OutlinedButton, '浏览规则仓库'));
+    await tester.tap(find.widgetWithText(AppButton, '浏览规则仓库'));
     await tester.pumpAndSettle();
     expect(find.text('规则仓库'), findsWidgets);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '导入源'));
+    await tester.tap(find.widgetWithText(AppButton, '导入源'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.tap(find.text('取消'));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
@@ -72,22 +73,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
+            child: AppTextField(
               key: const ValueKey('search-field'),
               controller: _text,
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                hintText: '输入关键词',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: IconButton(
-                  tooltip: '搜索',
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: _submit,
-                ),
+              hintText: '输入关键词',
+              prefix: const Icon(Icons.search),
+              compact: true,
+              suffix: IconButton(
+                tooltip: '搜索',
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: _submit,
               ),
             ),
           ),

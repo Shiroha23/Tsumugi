@@ -705,12 +705,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     final reader = prefs.mode.isPaged
         ? _buildPaged(prefs.mode, chapter)
         : _buildVertical(chapter);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _onTapUp,
-      onDoubleTapDown: (d) => _doubleTapPosition = d.localPosition,
-      onDoubleTap: _onDoubleTap,
-      child: reader,
+    return Semantics(
+      label: '漫画阅读区',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _onTapUp,
+        onDoubleTapDown: (d) => _doubleTapPosition = d.localPosition,
+        onDoubleTap: _onDoubleTap,
+        child: reader,
+      ),
     );
   }
 
@@ -879,7 +882,8 @@ class _ErrorView extends ConsumerWidget {
               spacing: 8,
               children: [
                 if (needsVerification)
-                  FilledButton.tonal(
+                  AppButton(
+                    variant: AppButtonVariant.secondary,
                     onPressed: () async {
                       try {
                         final done = await ref
@@ -896,7 +900,11 @@ class _ErrorView extends ConsumerWidget {
                     },
                     child: const Text('打开验证页'),
                   ),
-                FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+                AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: onRetry,
+                  child: const Text('重试'),
+                ),
               ],
             ),
           ],
@@ -933,14 +941,16 @@ class _EndOfChapter extends StatelessWidget {
           if (chapters is AsyncError) ...[
             const Text('章节列表加载失败', style: TextStyle(color: Colors.white38)),
             const SizedBox(height: 8),
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onRetryChapters,
               child: const Text('重试获取章节'),
             ),
           ] else if (chapters is! AsyncData)
             const Text('正在获取章节列表…', style: TextStyle(color: Colors.white38))
           else if (next != null)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onNext,
               child: Text('下一章：${next.title}'),
             )

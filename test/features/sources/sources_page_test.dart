@@ -85,7 +85,7 @@ void main() {
   testWidgets('没有源时显示空状态与导入按钮', (tester) async {
     await pumpPage(tester);
     expect(find.text('还没有安装任何源'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '导入源'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '导入源'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -118,7 +118,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, '安装'));
+    await tester.tap(find.widgetWithText(TextButton, '安装'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
@@ -179,7 +179,7 @@ void main() {
     expect(find.text('api.example.com'), findsOneWidget);
     expect(find.text('*.img.example.com'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, '安装'));
+    await tester.tap(find.widgetWithText(TextButton, '安装'));
     await tester.pumpAndSettle();
 
     expect(find.text('漫画（1）'), findsOneWidget);
@@ -213,7 +213,7 @@ void main() {
 
     expect(find.text('更新源'), findsOneWidget);
     expect(find.text('1.0.0 → 1.2.0'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '更新'));
+    await tester.tap(find.widgetWithText(TextButton, '更新'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('v1.2.0'), findsOneWidget);
@@ -238,7 +238,7 @@ void main() {
     expect(find.text('登录后读取的网页存储'), findsOneWidget);
     expect(find.text('access_token（新增）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, '更新'));
+    await tester.tap(find.widgetWithText(TextButton, '更新'));
     await tester.pumpAndSettle();
     final confirmation = find.ancestor(
       of: find.text('确认新增的源权限'),
@@ -476,7 +476,7 @@ void main() {
       await pumpPage(tester);
       await openMenuItem(tester, '源设置');
       await tester.enterText(find.byType(TextField), '😀' * 513);
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('最长 1024 个字符'), findsOneWidget);
@@ -492,7 +492,7 @@ void main() {
       await openMenuItem(tester, '源设置');
       await registry.remove(s.id);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
       expect(find.text('源不可用，设置未保存'), findsOneWidget);
       expect(find.textContaining('已保存「'), findsNothing);
@@ -533,7 +533,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '/m\nirror');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
@@ -553,7 +553,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('mid'), findsOneWidget);
       expect(find.text('/mirror'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
       expect((await registry.get(s.id))!.storedSettings, isEmpty);
       await unmount(tester);

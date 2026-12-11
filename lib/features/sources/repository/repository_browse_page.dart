@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
@@ -117,6 +118,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     ),
                 if (langs.isNotEmpty)
                   DropdownButton<String?>(
+                    elevation: 0,
                     value: lang,
                     hint: const Text('全部语言'),
                     onChanged: (v) => setState(() => _lang = v),
@@ -187,20 +189,23 @@ class _EntryTile extends StatelessWidget {
       if (state == RepositoryEntryState.needsClientUpdate) '需要更新客户端',
     ].join(' · ');
     final Widget trailing = switch (state) {
-      RepositoryEntryState.notInstalled => FilledButton.tonal(
+      RepositoryEntryState.notInstalled => AppButton(
+        variant: AppButtonVariant.secondary,
         onPressed: onInstall,
         child: const Text('安装'),
       ),
-      RepositoryEntryState.updateAvailable => FilledButton(
+      RepositoryEntryState.updateAvailable => AppButton(
         onPressed: onInstall,
         child: const Text('更新'),
       ),
-      RepositoryEntryState.installed => const TextButton(
+      RepositoryEntryState.installed => const AppButton(
+        variant: AppButtonVariant.text,
         onPressed: null,
         child: Text('已安装'),
       ),
       RepositoryEntryState.otherOrigin ||
-      RepositoryEntryState.needsClientUpdate => const TextButton(
+      RepositoryEntryState.needsClientUpdate => const AppButton(
+        variant: AppButtonVariant.text,
         onPressed: null,
         child: Text('不可用'),
       ),
