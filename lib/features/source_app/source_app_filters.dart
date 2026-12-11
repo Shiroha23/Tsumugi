@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
@@ -67,7 +68,7 @@ class SourceAppFilters extends StatelessWidget {
       return true;
     }
 
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => Consumer(

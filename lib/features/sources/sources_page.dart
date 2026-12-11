@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -43,40 +44,35 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     final hasDownloads = await downloads.repository.hasSource(source.id);
     if (!mounted) return;
     var deleteDownloads = false;
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('删除源'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('确定删除「${source.name}」吗？此操作不可撤销。'),
-              // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
-              if (hasDownloads)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: deleteDownloads,
-                  onChanged: (v) =>
-                      setState(() => deleteDownloads = v ?? false),
-                  title: const Text('同时删除该源的下载'),
-                  subtitle: const Text('不勾选则保留，仍可离线阅读'),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('删除'),
-            ),
+      title: const Text('删除源'),
+      content: StatefulBuilder(
+        builder: (context, setState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('确定删除「${source.name}」吗？此操作不可撤销。'),
+            // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
+            if (hasDownloads)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: deleteDownloads,
+                onChanged: (v) => setState(() => deleteDownloads = v ?? false),
+                title: const Text('同时删除该源的下载'),
+                subtitle: const Text('不勾选则保留，仍可离线阅读'),
+              ),
           ],
         ),
       ),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '删除',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     if (deleteDownloads) await downloads.deleteSource(source.id);
@@ -247,48 +243,46 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   ) async {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
-    final action = await showModalBottomSheet<_SourceAction>(
+    final action = await showAppActionSheet<_SourceAction>(
       context: context,
-      showDragHandle: true,
-      builder: (context) {
-        Widget item(_SourceAction value, IconData icon, String title) =>
-            ListTile(
-              leading: Icon(icon),
-              title: Text(title),
-              onTap: () => Navigator.of(context).pop(value),
-            );
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                  child: Text(
-                    source.name,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (m != null && source.enabled)
-                  item(_SourceAction.open, Icons.open_in_new, '打开'),
-                if (update != null)
-                  item(_SourceAction.update, Icons.system_update_alt, '更新'),
-                if (SourceActions.hasSettings(source))
-                  item(_SourceAction.settings, Icons.tune, '源设置'),
-                if (m != null)
-                  item(_SourceAction.login, Icons.login, '登录 / 打开网页'),
-                item(
-                  _SourceAction.clearSession,
-                  Icons.cookie_outlined,
-                  '清除 Cookie 与登录状态',
-                ),
-                item(_SourceAction.remove, Icons.delete_outline, '删除'),
-              ],
-            ),
+      title: Text(source.name),
+      actions: [
+        if (m != null && source.enabled)
+          AppDialogAction(
+            label: '打开',
+            icon: Icons.open_in_new,
+            onPressed: () => _SourceAction.open,
           ),
-        );
-      },
+        if (update != null)
+          AppDialogAction(
+            label: '更新',
+            icon: Icons.system_update_alt,
+            onPressed: () => _SourceAction.update,
+          ),
+        if (SourceActions.hasSettings(source))
+          AppDialogAction(
+            label: '源设置',
+            icon: Icons.tune,
+            onPressed: () => _SourceAction.settings,
+          ),
+        if (m != null)
+          AppDialogAction(
+            label: '登录 / 打开网页',
+            icon: Icons.login,
+            onPressed: () => _SourceAction.login,
+          ),
+        AppDialogAction(
+          label: '清除 Cookie 与登录状态',
+          icon: Icons.cookie_outlined,
+          onPressed: () => _SourceAction.clearSession,
+        ),
+        AppDialogAction(
+          label: '删除',
+          icon: Icons.delete_outline,
+          onPressed: () => _SourceAction.remove,
+          isDestructive: true,
+        ),
+      ],
     );
     if (action == null || !mounted) return;
     final actions = SourceActions(context, ref);
@@ -323,7 +317,7 @@ class _GroupHeader extends StatelessWidget {
       child: Text(
         '${type.label}（$count）',
         style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );
@@ -405,8 +399,9 @@ class _SourceTile extends StatelessWidget {
                   child: Icon(Icons.drag_handle),
                 ),
               )
-            : Switch(
+            : AppSwitch(
                 value: source.enabled,
+                semanticLabel: '启用 ${source.name}',
                 onChanged: m == null ? null : onEnabledChanged,
               ),
       ),

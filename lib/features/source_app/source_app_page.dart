@@ -236,7 +236,8 @@ class SourceAppPage extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (showTabs && !topTabs)
+                      if (showTabs && !topTabs) ...[
+                        const Divider(height: 1),
                         NavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>
@@ -249,6 +250,7 @@ class SourceAppPage extends ConsumerWidget {
                               ),
                           ],
                         ),
+                      ],
                     ],
                   ),
                   if (searching)

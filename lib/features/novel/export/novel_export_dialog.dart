@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/export/providers.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
@@ -154,13 +155,13 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             children: [
               Text('格式', style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
-              SegmentedButton<ExportFormat>(
+              AppSegmented<ExportFormat>(
                 segments: [
                   for (final f in ExportFormat.values)
-                    ButtonSegment(value: f, label: Text(f.label)),
+                    AppSegment(value: f, label: Text(f.label)),
                 ],
-                selected: {_format},
-                onSelectionChanged: (s) => setState(() => _format = s.first),
+                selected: _format,
+                onChanged: (s) => setState(() => _format = s),
               ),
               if (_format == ExportFormat.txt)
                 CheckboxListTile(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import 'downloads_view.dart';
 
@@ -29,22 +30,18 @@ class DownloadUsageTile extends ConsumerWidget {
   const DownloadUsageTile({super.key});
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清空下载'),
-        content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清空'),
-          ),
-        ],
-      ),
+      title: const Text('清空下载'),
+      content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '清空',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     await ref.read(downloadManagerProvider).deleteAll();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -120,26 +121,22 @@ class DownloadItemPage extends ConsumerWidget {
     String title, {
     DownloadUnit? unit,
   }) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除下载'),
-        content: Text(
-          unit == null
-              ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
-              : '确定删除「${unit.title}」的下载吗？',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
+      title: const Text('删除下载'),
+      content: Text(
+        unit == null
+            ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
+            : '确定删除「${unit.title}」的下载吗？',
       ),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '删除',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     final manager = ref.read(downloadManagerProvider);

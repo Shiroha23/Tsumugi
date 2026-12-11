@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/registry/providers.dart';
 
 const loginStorageKeysTitle = '登录后读取的网页存储';
@@ -23,40 +24,34 @@ Future<bool> confirmNewSourcePermissions(
   ImportPreview preview,
 ) async {
   if (!preview.needsPermissionConfirmation) return true;
-  return await showDialog<bool>(
+  return await showAppDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(
-            preview.newLoginStorageKeys.isEmpty ? '确认新增的主机' : '确认新增的源权限',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (preview.newHosts.isNotEmpty) ...[
-                  const Text('新增主机'),
-                  for (final host in preview.newHosts) SelectableText(host),
-                ],
-                if (preview.newLoginStorageKeys.isNotEmpty) ...[
-                  const Text(loginStorageKeysTitle),
-                  for (final key in preview.newLoginStorageKeys)
-                    SelectableText(key),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('确认并更新'),
-            ),
+        title: Text(
+          preview.newLoginStorageKeys.isEmpty ? '确认新增的主机' : '确认新增的源权限',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (preview.newHosts.isNotEmpty) ...[
+              const Text('新增主机'),
+              for (final host in preview.newHosts) SelectableText(host),
+            ],
+            if (preview.newLoginStorageKeys.isNotEmpty) ...[
+              const Text(loginStorageKeysTitle),
+              for (final key in preview.newLoginStorageKeys)
+                SelectableText(key),
+            ],
           ],
         ),
+        actions: [
+          AppDialogAction(label: '取消', onPressed: () => false),
+          AppDialogAction(
+            label: '确认并更新',
+            onPressed: () => true,
+            isDefault: true,
+          ),
+        ],
       ) ==
       true;
 }

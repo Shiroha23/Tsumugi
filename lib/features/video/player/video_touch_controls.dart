@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import 'video_playback.dart';
 
 /// `m:ss`，一小时以上为 `h:mm:ss`。
@@ -319,7 +320,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           ),
         ),
         Expanded(
-          child: Slider(
+          child: AppSlider(
+            semanticLabel: '播放进度',
             value: position,
             max: max > 0 ? max : 1,
             onChanged: max > 0
@@ -366,7 +368,6 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return IgnorePointer(
       ignoring: !visible,
       child: AnimatedOpacity(
@@ -387,18 +388,11 @@ class _Bar extends StatelessWidget {
               data: const IconThemeData(color: Colors.white),
               child: DefaultTextStyle.merge(
                 style: const TextStyle(color: Colors.white),
-                child: SliderTheme(
-                  data: theme.sliderTheme.copyWith(
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white38,
-                    thumbColor: Colors.white,
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: child,
-                    ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: child,
                   ),
                 ),
               ),

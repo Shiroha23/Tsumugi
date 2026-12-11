@@ -61,6 +61,11 @@ class AppSidebar extends ConsumerStatefulWidget {
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
 }
 
+const _searchBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(12)),
+  borderSide: BorderSide.none,
+);
+
 class _AppSidebarState extends ConsumerState<AppSidebar> {
   final _search = TextEditingController();
   FocusNode? _ownFocus;
@@ -176,10 +181,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                           ),
                         ),
                       ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
+                      // 主题的输入框边框是 UnderlineInputBorder（为浮动标签留位置）；
+                      // 侧栏搜索框没有标签，各状态都用无边的圆角框，提示文字垂直居中。
+                      border: _searchBorder,
+                      enabledBorder: _searchBorder,
+                      focusedBorder: _searchBorder,
                     ),
                   ),
                 ),

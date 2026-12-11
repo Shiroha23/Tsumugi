@@ -679,6 +679,10 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 以后若 Android / Windows 改回原生，只需在这一层增加风格。
 内容组件与配色放在 `ThemeExtension`（`AppColors`、`AppTypography`）中，三种风格共用。widget 测试可强制指定风格，各风格分别测试与截图（iOS 26 原生控件只能在 iOS 模拟器上截图）。
 
+第 2 步第一部分通过 `ThemeData.platform` 选择样式（iOS / macOS 用 Cupertino），测试也可通过
+`AppPlatformStyleScope` 覆盖。先迁移开关、滑块、分段选择和常用弹层；按钮、输入框以及带表单或复杂内容的
+对话框继续使用统一主题的 Material 控件。保留 §4.7 的导航结构与断点。
+
 **依赖**（均与 GPL-3.0 兼容；都是平台专属依赖，只在对应平台调用，其他平台的构建由 CI 验证）
 
 | 包 | 版本 / 许可 | 平台 | 用途与注意 |

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/providers.dart';
@@ -125,7 +126,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
         onChanged: _saving ? null : (v) => setState(() => _values[s.key] = v),
       ),
     ),
-    SourceSettingType.switchType => SwitchListTile(
+    SourceSettingType.switchType => AppSwitchTile(
       contentPadding: EdgeInsets.zero,
       title: Text(s.label),
       value: _values[s.key] == true,
