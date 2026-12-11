@@ -7,7 +7,18 @@ class AppDialogAction<T> {
     this.isDefault = false,
     this.isDestructive = false,
     this.icon,
-  });
+  }) : _run = null;
+
+  const AppDialogAction.stayOpen({
+    required this.label,
+    required VoidCallback? onPressed,
+    this.isDefault = false,
+    this.isDestructive = false,
+    this.icon,
+  }) : _run = onPressed,
+       onPressed = null;
+
+  final VoidCallback? _run;
 
   final String label;
 
@@ -20,7 +31,7 @@ class AppDialogAction<T> {
   VoidCallback? _activate(BuildContext context) {
     final callback = onPressed;
     return callback == null
-        ? null
+        ? _run
         : () {
             final navigator = Navigator.of(context);
             navigator.pop<T>(callback());
@@ -30,18 +41,63 @@ class AppDialogAction<T> {
 
 Future<T?> showAppDialog<T>({
   required BuildContext context,
-  required Widget title,
-  required Widget content,
-  required List<AppDialogAction<T>> actions,
+  Widget? title,
+  Widget? content,
+  List<AppDialogAction<T>>? actions,
+  WidgetBuilder? builder,
   bool barrierDismissible = true,
 }) {
+  assert(
+    builder == null
+        ? title != null && content != null && actions != null
+        : title == null && content == null && actions == null,
+  );
   final style = AppPlatformStyle.of(context);
-  final colors = AppColors.of(context);
+  final captured = InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  );
+  Widget buildDialog(BuildContext context) => captured.wrap(
+    AppPlatformStyleScope(
+      style: style,
+      child: builder == null
+          ? AppDialog<T>(title: title!, content: content!, actions: actions!)
+          : Builder(builder: builder),
+    ),
+  );
   if (style == AppPlatformStyle.cupertino) {
     return showCupertinoDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
-      builder: (context) => CupertinoTheme(
+      barrierLabel: '关闭对话框',
+      builder: buildDialog,
+    );
+  }
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: buildDialog,
+  );
+}
+
+/// Dialog surface for a stateful flow supplied to [showAppDialog].
+class AppDialog<T> extends StatelessWidget {
+  const AppDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  final Widget title;
+  final Widget content;
+  final List<AppDialogAction<T>> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return CupertinoTheme(
         data: CupertinoTheme.of(context).copyWith(primaryColor: colors.accent),
         child: CupertinoAlertDialog(
           title: title,
@@ -54,50 +110,44 @@ Future<T?> showAppDialog<T>({
                 isDefaultAction: action.isDefault,
                 isDestructiveAction: action.isDestructive,
                 onPressed: action._activate(context),
-                child: Text(action.label),
+                child: _actionLabel(action),
               ),
           ],
         ),
+      );
+    }
+    final brightness = Theme.of(context).brightness;
+    final dark = brightness == Brightness.dark;
+    return AlertDialog(
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: tsumugiSurface(colors, brightness),
+      shape: tsumugiDialogShape(colors),
+      title: title,
+      titleTextStyle: TextStyle(
+        color: colors.text,
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
       ),
+      content: content,
+      contentTextStyle: TextStyle(
+        color: dark ? colors.textSecondary : const Color(0xFF4D4D4D),
+        fontSize: 14,
+      ),
+      scrollable: true,
+      actionsAlignment: MainAxisAlignment.end,
+      buttonPadding: EdgeInsets.zero,
+      actionsOverflowButtonSpacing: 8,
+      actions: [
+        for (final (index, action) in actions.indexed)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 8),
+            child: _PopupActionButton(action: action),
+          ),
+      ],
     );
   }
-  return showDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    builder: (context) {
-      final brightness = Theme.of(context).brightness;
-      final dark = brightness == Brightness.dark;
-      return AlertDialog(
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: tsumugiSurface(colors, brightness),
-        shape: tsumugiDialogShape(colors),
-        title: title,
-        titleTextStyle: TextStyle(
-          color: colors.text,
-          fontSize: 17,
-          fontWeight: FontWeight.bold,
-        ),
-        content: content,
-        contentTextStyle: TextStyle(
-          color: dark ? colors.textSecondary : const Color(0xFF4D4D4D),
-          fontSize: 14,
-        ),
-        scrollable: true,
-        actionsAlignment: MainAxisAlignment.end,
-        buttonPadding: EdgeInsets.zero,
-        actionsOverflowButtonSpacing: 8,
-        actions: [
-          for (final (index, action) in actions.indexed)
-            Padding(
-              padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 8),
-              child: _PopupActionButton(action: action),
-            ),
-        ],
-      );
-    },
-  );
 }
 
 Future<T?> showAppActionSheet<T>({
@@ -178,6 +228,124 @@ Future<T?> showAppActionSheet<T>({
   );
 }
 
+class AppMenuItem<T> {
+  const AppMenuItem({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.isDestructive = false,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final bool isDestructive;
+}
+
+Future<T?> showAppMenu<T>({
+  required BuildContext context,
+  required RelativeRect position,
+  required List<AppMenuItem<T>> items,
+}) {
+  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    return showAppActionSheet<T>(
+      context: context,
+      actions: [
+        for (final item in items)
+          AppDialogAction<T>(
+            label: item.label,
+            isDestructive: item.isDestructive,
+            onPressed: () => item.value,
+          ),
+      ],
+    );
+  }
+  final theme = Theme.of(context);
+  final colors = AppColors.of(context);
+  return showMenu<T>(
+    context: context,
+    position: position,
+    semanticLabel: '操作菜单',
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    color: tsumugiSurface(colors, theme.brightness),
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      side: BorderSide(color: colors.divider),
+    ),
+    items: [
+      for (final item in items)
+        PopupMenuItem<T>(
+          value: item.value,
+          child: IconTheme.merge(
+            data: IconThemeData(
+              color: item.isDestructive ? theme.colorScheme.error : colors.text,
+            ),
+            child: Builder(
+              builder: (context) => DefaultTextStyle.merge(
+                style: TextStyle(color: IconTheme.of(context).color),
+                child: item.icon == null
+                    ? Text(item.label)
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 12,
+                        children: [
+                          Icon(item.icon, size: 20),
+                          Flexible(child: Text(item.label)),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Keeps an icon trigger anchored to its own bounds in the navigator overlay.
+class AppMenuButton<T> extends StatelessWidget {
+  const AppMenuButton({
+    super.key,
+    required this.tooltip,
+    required this.items,
+    required this.onSelected,
+  });
+
+  final String tooltip;
+  final List<AppMenuItem<T>> items;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => AppIconButton(
+    label: tooltip,
+    icon: const Icon(Icons.more_vert),
+    onPressed: items.isEmpty
+        ? null
+        : () async {
+            final trigger = context.findRenderObject()! as RenderBox;
+            final overlay =
+                Navigator.of(context).overlay!.context.findRenderObject()!
+                    as RenderBox;
+            final value = await showAppMenu<T>(
+              context: context,
+              position: RelativeRect.fromSize(
+                Rect.fromPoints(
+                  trigger.localToGlobal(Offset.zero, ancestor: overlay),
+                  trigger.localToGlobal(
+                    trigger.size.bottomRight(Offset.zero),
+                    ancestor: overlay,
+                  ),
+                ),
+                overlay.size,
+              ),
+              items: items,
+            );
+            if (context.mounted && value != null) onSelected(value);
+          },
+  );
+}
+
 class _PopupActionButton<T> extends StatelessWidget {
   const _PopupActionButton({required this.action, this.row = false});
 
@@ -231,7 +399,7 @@ class _PopupActionButton<T> extends StatelessWidget {
                 Flexible(child: Text(action.label)),
               ],
             )
-          : Text(action.label),
+          : _actionLabel(action),
     );
   }
 }
@@ -349,3 +517,14 @@ class _CupertinoSheetState extends State<_CupertinoSheet> {
     ),
   );
 }
+
+Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
+    ? Text(action.label)
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Icon(action.icon, size: 18),
+          Flexible(child: Text(action.label)),
+        ],
+      );

@@ -13,7 +13,7 @@ import '../../sources/registry/providers.dart';
 Future<bool?> showSourceSettingsDialog(
   BuildContext context,
   InstalledSource source,
-) => showDialog<bool>(
+) => showAppDialog<bool>(
   context: context,
   builder: (_) => SourceSettingsDialog(source: source),
 );
@@ -112,6 +112,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     SourceSettingType.select => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: DropdownButtonFormField<String>(
+        elevation: 0,
         key: ValueKey(_generation),
         initialValue: _values[s.key] as String?,
         isExpanded: true,
@@ -134,17 +135,15 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     ),
     SourceSettingType.text => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: TextField(
+      child: AppTextField(
         controller: _controllers[s.key],
         enabled: !_saving,
         // 不用 maxLength：它按字形簇计数，而上限按 UTF-16 码元（保存前由 accepts 检查）。
         inputFormatters: [
           FilteringTextInputFormatter.deny(settingTextForbidden),
         ],
-        decoration: InputDecoration(
-          labelText: s.label,
-          errorText: _errors[s.key],
-        ),
+        labelText: s.label,
+        errorText: _errors[s.key],
         onChanged: (v) {
           _values[s.key] = v;
           if (_errors.remove(s.key) != null) setState(() {});
@@ -156,41 +155,37 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog<bool>(
       title: Text('源设置 · ${widget.source.name}'),
       content: SizedBox(
         width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final s in _items)
-                KeyedSubtree(
-                  key: ValueKey('setting-${s.key}'),
-                  child: _buildItem(s),
-                ),
-              const SizedBox(height: 8),
-              Text(
-                '保存后从下一次请求起生效。',
-                style: Theme.of(context).textTheme.bodySmall,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in _items)
+              KeyedSubtree(
+                key: ValueKey('setting-${s.key}'),
+                child: _buildItem(s),
               ),
-            ],
-          ),
+            const SizedBox(height: 8),
+            Text('保存后从下一次请求起生效。', style: Theme.of(context).textTheme.bodySmall),
+          ],
         ),
       ),
       actions: [
-        TextButton(
+        AppDialogAction<bool>.stayOpen(
           onPressed: _saving ? null : _resetDefaults,
-          child: const Text('恢复默认'),
+          label: '恢复默认',
         ),
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
+        AppDialogAction<bool>(
+          onPressed: _saving ? null : () => false,
+          label: '取消',
         ),
-        FilledButton(
+        AppDialogAction<bool>.stayOpen(
+          isDefault: true,
           onPressed: _saving ? null : _save,
-          child: const Text('保存'),
+          label: '保存',
         ),
       ],
     );

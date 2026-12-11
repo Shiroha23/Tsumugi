@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -1243,7 +1244,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             child: ListTile(
               leading: const Icon(Icons.error_outline),
               title: Text('播放出错：$message'),
-              trailing: TextButton(onPressed: _load, child: const Text('重试')),
+              trailing: AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: _load,
+                child: const Text('重试'),
+              ),
             ),
           ),
       ],

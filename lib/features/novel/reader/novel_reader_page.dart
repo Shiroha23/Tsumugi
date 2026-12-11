@@ -683,10 +683,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     final reader = styles.prefs.mode == NovelReaderMode.paged
         ? _buildPaged(styles, chapter, unit)
         : _buildScroll(styles, chapter, unit);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _onTapUp,
-      child: reader,
+    return Semantics(
+      label: '小说阅读区',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _onTapUp,
+        child: reader,
+      ),
     );
   }
 
@@ -1010,14 +1013,16 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: muted),
           const SizedBox(height: 12),
           if (chapters is AsyncError)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onRetryChapters,
               child: const Text('重试获取章节'),
             )
           else if (chapters is! AsyncData)
             Text('正在获取章节列表…', style: muted)
           else if (next != null)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onNext,
               child: Text('下一章：${next.title}'),
             )
@@ -1047,7 +1052,6 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
-    elevation: 2,
     child: SafeArea(
       bottom: false,
       child: Row(
@@ -1119,7 +1123,6 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
-    elevation: 2,
     child: SafeArea(
       top: false,
       child: Row(
@@ -1385,6 +1388,7 @@ class _SettingsSheet extends ConsumerWidget {
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
                 DropdownButton<NovelFont>(
+                  elevation: 0,
                   value: prefs.font,
                   items: [
                     for (final f in NovelFont.values)

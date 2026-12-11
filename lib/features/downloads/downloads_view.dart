@@ -243,7 +243,11 @@ class _SourcePausedBanner extends ConsumerWidget {
           leading: const Icon(Icons.pause_circle_outline),
           title: const Text('源不可用，该源的下载已暂停'),
           subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
-          trailing: TextButton(onPressed: resume, child: const Text('继续')),
+          trailing: AppButton(
+            variant: AppButtonVariant.text,
+            onPressed: resume,
+            child: const Text('继续'),
+          ),
         ),
       );
     }

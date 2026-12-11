@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../sources/model/common.dart';
 import '../../common/detail/media_detail_page.dart';
@@ -33,9 +34,9 @@ class NovelDetailPage extends StatelessWidget {
     ),
     progressLabel: (p) => '上次读到：${p.unitTitle}',
     extraActions: (context, detail, coverHeaders) => [
-      OutlinedButton.icon(
+      AppButton(
+        variant: AppButtonVariant.secondary,
         icon: const Icon(Icons.file_download_outlined),
-        label: const Text('导出'),
         onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
             ? null
             : () => showNovelExportDialog(
@@ -45,6 +46,7 @@ class NovelDetailPage extends StatelessWidget {
                 detail: detail,
                 coverHeaders: coverHeaders,
               ),
+        child: const Text('导出'),
       ),
     ],
   );
