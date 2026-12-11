@@ -274,6 +274,19 @@ class DownloadRepository {
     return row == null ? null : DownloadUnit.fromRow(row);
   }
 
+  /// 至少有一个 unit 已下载完成的条目（书架「已下载」筛选，architecture §4.7）。
+  Stream<Set<(String, String)>> watchItemsWithDone() {
+    final query = _db.selectOnly(_units, distinct: true)
+      ..addColumns([_units.sourceId, _units.itemId])
+      ..where(_units.status.equals(DownloadStatus.done.name));
+    return query.watch().map(
+      (rows) => {
+        for (final r in rows)
+          (r.read(_units.sourceId)!, r.read(_units.itemId)!),
+      },
+    );
+  }
+
   /// 全部下载条目，最近加入 / 更新的在前。
   Stream<List<DownloadItem>> watchItems() =>
       (_db.select(_items)..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))

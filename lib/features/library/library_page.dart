@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
@@ -24,8 +25,11 @@ class LibraryPage extends ConsumerStatefulWidget {
 }
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
-  /// null 为全部类型。
+  /// 类型筛选；null 为全部类型。
   MediaType? _type;
+
+  /// 「已下载」筛选：只列有已下载章节的条目（与类型筛选互斥）。
+  bool _downloaded = false;
 
   Future<void> _confirmRemove(LibraryEntry entry) async {
     final ok = await showDialog<bool>(
@@ -57,7 +61,35 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = ref.watch(libraryEntriesProvider(type: _type));
+    final all = ref.watch(libraryEntriesProvider());
+    final downloadedKeys = _downloaded
+        ? ref.watch(downloadedItemKeysProvider)
+        : const AsyncData(<(String, String)>{});
+    // 筛选只列书架中出现的类型；所选类型已不在书架中时按全部显示。
+    final types = {
+      for (final e in all.value ?? const <LibraryEntry>[]) e.item.mediaType,
+    };
+    final type = types.contains(_type) ? _type : null;
+    final AsyncValue<List<LibraryEntry>> entries = switch ((
+      all,
+      downloadedKeys,
+    )) {
+      (AsyncData(value: final list), AsyncData(value: final keys)) => AsyncData(
+        [
+          for (final e in list)
+            if (_downloaded
+                ? keys.contains((e.sourceId, e.itemId))
+                : type == null || e.item.mediaType == type)
+              e,
+        ],
+      ),
+      (AsyncError(:final error, :final stackTrace), _) ||
+      (
+        _,
+        AsyncError(:final error, :final stackTrace),
+      ) => AsyncError(error, stackTrace),
+      _ => const AsyncLoading(),
+    };
     final expanded = WindowClass.of(context) == WindowClass.expanded;
     return Scaffold(
       appBar: AppBar(title: const Text('书架')),
@@ -72,12 +104,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               child: Row(
                 spacing: 8,
                 children: [
-                  for (final type in <MediaType?>[null, ...MediaType.values])
+                  for (final t in <MediaType?>[
+                    null,
+                    ...MediaType.values.where(types.contains),
+                  ])
                     ChoiceChip(
-                      label: Text(type?.label ?? '全部'),
-                      selected: _type == type,
-                      onSelected: (_) => setState(() => _type = type),
+                      label: Text(t?.label ?? '全部'),
+                      selected: !_downloaded && type == t,
+                      onSelected: (_) => setState(() {
+                        _type = t;
+                        _downloaded = false;
+                      }),
                     ),
+                  ChoiceChip(
+                    key: const ValueKey('shelf-filter-downloaded'),
+                    avatar: const Icon(Icons.download_done, size: 18),
+                    label: const Text('已下载'),
+                    selected: _downloaded,
+                    onSelected: (_) => setState(() => _downloaded = true),
+                  ),
                 ],
               ),
             ),
@@ -87,7 +132,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               hasScrollBody: false,
               child: EmptyState(
                 icon: Icons.collections_bookmark_outlined,
-                message: _type == null ? '书架是空的' : '书架里还没有${_type!.label}',
+                message: _downloaded
+                    ? '书架里还没有已下载的条目'
+                    : type == null
+                    ? '书架是空的'
+                    : '书架里还没有${type.label}',
               ),
             ),
             AsyncData(:final value) => SliverPadding(

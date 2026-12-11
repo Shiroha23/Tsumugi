@@ -96,6 +96,11 @@ DownloadLibrary downloadLibrary(Ref ref) => DownloadLibrary(
 Stream<List<DownloadItem>> downloadItems(Ref ref) =>
     ref.watch(downloadRepositoryProvider).watchItems();
 
+/// 至少有一个已下载完成章节的条目（`(sourceId, itemId)`）。
+@riverpod
+Stream<Set<(String, String)>> downloadedItemKeys(Ref ref) =>
+    ref.watch(downloadRepositoryProvider).watchItemsWithDone();
+
 @riverpod
 Stream<DownloadItem?> downloadItem(Ref ref, String sourceId, String itemId) =>
     ref.watch(downloadRepositoryProvider).watchItem(sourceId, itemId);

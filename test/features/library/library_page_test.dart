@@ -5,6 +5,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/library/open_item.dart';
+import 'package:tsumugi/shared/download/download_repository.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -78,9 +79,49 @@ void main() {
     expect(find.text('作品 a'), findsNothing);
     expect(find.text('作品 b'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '视频'));
+    // 只列书架中出现的类型，末尾是「已下载」。
+    expect(
+      tester
+          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .map((chip) => (chip.label as Text).data),
+      ['全部', '漫画', '小说', '已下载'],
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('「已下载」只列有已下载完成章节的条目', (tester) async {
+    Future<void> unit(String itemId, String unitId, DownloadStatus status) => db
+        .into(db.downloadUnits)
+        .insert(
+          DownloadUnitsCompanion.insert(
+            sourceId: 'com.example.comic',
+            itemId: itemId,
+            unitId: unitId,
+            title: unitId,
+            groupName: '',
+            unitIndex: 0,
+            status: status.name,
+            queueOrder: 0,
+            updatedAt: DateTime(2026),
+          ),
+        );
+    await tester.runAsync(() async {
+      await library.add(item('a'));
+      await library.add(item('b'));
+      await library.add(item('c'));
+      await unit('a', 'u1', DownloadStatus.done);
+      await unit('b', 'u1', DownloadStatus.queued);
+    });
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const ValueKey('shelf-filter-downloaded')));
     await tester.pumpAndSettle();
-    expect(find.text('书架里还没有视频'), findsOneWidget);
+    expect(find.text('作品 a'), findsOneWidget);
+    expect(find.text('作品 b'), findsNothing, reason: '只排队、未完成');
+    expect(find.text('作品 c'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.pumpAndSettle();
+    expect(find.text('作品 c'), findsOneWidget);
     await unmount(tester);
   });
 
