@@ -95,6 +95,8 @@ lib/
     video/                # 播放器选项、按源建立代理会话（M4）
     download/             # 下载管理
     sync/                 # WebDAV 同步
+    appearance/           # 「外观」设置：主题模式与强调色（§4.8）
+    theme/                # 配色与字号的 ThemeExtension（AppColors、AppTypography，§4.8）
     ui/adaptive/          # 自适应控件：iOS 原生 / Cupertino，其余平台 Tsumugi 控件（§4.8，设计）
   features/
     comic/  novel/  video/  music/
