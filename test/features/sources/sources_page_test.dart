@@ -290,6 +290,7 @@ void main() {
 
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     expect((await registry.get('com.example.comic'))!.enabled, isFalse);
+    expect(find.textContaining('已停用'), findsOneWidget);
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -298,7 +299,7 @@ void main() {
   });
 
   Future<void> openMenuItem(WidgetTester tester, String item) async {
-    await tester.tap(find.byTooltip('源菜单'));
+    await tester.tap(find.byType(ListTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(item).last);
     await tester.pumpAndSettle();
@@ -394,7 +395,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('拖动排序', (tester) async {
+  testWidgets('排序模式中拖动排序，完成后恢复开关', (tester) async {
     await registry.importText(fixture('declarative_comic.json'));
     await registry.importText(
       comicWith({'id': 'com.example.comic2', 'name': '漫画二'}),
@@ -404,6 +405,11 @@ void main() {
     );
     await pumpPage(tester);
 
+    expect(find.byIcon(Icons.drag_handle), findsNothing, reason: '排序模式外不显示拖动柄');
+    await tester.tap(find.byTooltip('排序'));
+    await tester.pumpAndSettle();
+    expect(find.text('拖动调整顺序'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
     final handle = find.byIcon(Icons.drag_handle).first;
     final tileHeight = tester.getSize(find.byType(ListTile).first).height;
     final gesture = await tester.startGesture(tester.getCenter(handle));
@@ -425,6 +431,10 @@ void main() {
         .map((t) => (t.title as Text).data)
         .toList();
     expect(titles, ['漫画二', '漫画三', '示例漫画']);
+    await tester.tap(find.widgetWithText(TextButton, '完成'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.drag_handle), findsNothing);
+    expect(find.byType(Switch), findsNWidgets(3));
     await unmount(tester);
   });
 
@@ -434,7 +444,7 @@ void main() {
     testWidgets('没有可显示设置的源不显示「源设置」', (tester) async {
       await registry.importText(comicWith({'settings': []}));
       await pumpPage(tester);
-      await tester.tap(find.byTooltip('源菜单'));
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
       expect(find.text('源设置'), findsNothing);
       expect(find.text('登录 / 打开网页'), findsOneWidget);
@@ -452,7 +462,7 @@ void main() {
         }),
       );
       await pumpPage(tester);
-      await tester.tap(find.byTooltip('源菜单'));
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
       expect(find.text('源设置'), findsNothing);
       await tester.tapAt(Offset.zero);
@@ -588,7 +598,7 @@ void main() {
         "UPDATE installed_sources SET manifest_json = '{oops'",
       );
       await pumpPage(tester);
-      await tester.tap(find.byTooltip('源菜单'));
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
       expect(find.text('登录 / 打开网页'), findsNothing);
       expect(find.text('源设置'), findsNothing);
@@ -633,7 +643,7 @@ void main() {
         find.descendant(of: find.byTooltip('规则仓库'), matching: find.text('1')),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('源菜单'));
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
       expect(find.text('更新'), findsOneWidget);
       await tester.tapAt(Offset.zero);
@@ -654,7 +664,7 @@ void main() {
       await service.unsubscribe(repoUrl);
       await tester.pumpAndSettle();
       expect(find.textContaining('仓库已移除'), findsOneWidget);
-      await tester.tap(find.byTooltip('源菜单'));
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
       expect(find.text('更新'), findsNothing);
       await tester.tapAt(Offset.zero);

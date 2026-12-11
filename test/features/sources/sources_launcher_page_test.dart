@@ -14,9 +14,11 @@ import '../app_harness.dart';
 const _comic = 'com.example.comic';
 const _novel = 'com.example.novel';
 const _plain = 'com.example.plain';
-const _empty = '没有提供分类或源应用的已启用源\n点右上「管理」导入并启用';
+const _empty = '没有提供分类或源应用的已启用源';
 
-Finder _row(String id) => find.byKey(ValueKey('explore-source-$id'));
+Finder _row(String id) => find.byKey(ValueKey('launcher-source-$id'));
+Finder _searchOnly(String id) =>
+    find.byKey(ValueKey('launcher-search-only-$id'));
 
 ChoiceChip _chip(WidgetTester tester, String label) =>
     tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
@@ -46,7 +48,7 @@ Future<AppHarness> _open(
     fakeManifestJson(_plain),
   ]);
   await app.pump(tester);
-  app.router.go('/explore');
+  app.router.go('/sources');
   await tester.pumpAndSettle();
   return app;
 }
@@ -63,7 +65,7 @@ void main() {
     final app = AppHarness(FakeFactory(FakeSource.new));
     await app.install(tester, [fixture, jsonEncode(rejected)]);
     await app.pump(tester);
-    app.router.go('/explore');
+    app.router.go('/sources');
     await tester.pumpAndSettle();
     expect(_row(valid), findsOneWidget);
     expect(_row(invalid), findsNothing);
@@ -73,28 +75,40 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('源行显示类型和语言，按最近打开排序，点击进入源主页', (tester) async {
+  testWidgets('图块显示名称与类型，按最近打开排序，点击进入源主页', (tester) async {
     final app = await _open(
       tester,
       saved: ExplorePreferences().opened(_comic, 100),
     );
     expect(find.text('源'), findsWidgets);
-    expect(find.widgetWithText(TextButton, '管理'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.widgetWithText(TextButton, '管理'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byTooltip('刷新'), findsNothing);
     expect(find.byTooltip('打开源主页'), findsNothing);
-    expect(find.text('漫画 · zh-CN'), findsOneWidget);
-    expect(find.text('小说'), findsWidgets);
+    for (final (id, name, type, initial) in [
+      (_comic, '漫画源', '漫画', '漫'),
+      (_novel, '小说源', '小说', '小'),
+    ]) {
+      for (final text in [name, type, initial]) {
+        expect(
+          find.descendant(of: _row(id), matching: find.text(text)),
+          findsOneWidget,
+          reason: '$id: $text',
+        );
+      }
+    }
+    // 图块按网格排列：最近打开的在前（同一行时更靠左）。
+    final comicAt = tester.getTopLeft(_row(_comic));
+    final novelAt = tester.getTopLeft(_row(_novel));
     expect(
-      tester
-          .widget<Icon>(
-            find.descendant(of: _row(_comic), matching: find.byType(Icon)),
-          )
-          .icon,
-      Icons.photo_library_outlined,
-    );
-    expect(
-      tester.getTopLeft(_row(_comic)).dy,
-      lessThan(tester.getTopLeft(_row(_novel)).dy),
+      comicAt.dy < novelAt.dy ||
+          (comicAt.dy == novelAt.dy && comicAt.dx < novelAt.dx),
+      isTrue,
     );
     expect(_row(_plain), findsNothing);
     expect(app.factory.created, isEmpty);
@@ -174,11 +188,38 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('没有提供分类的源时提示导入', (tester) async {
+  testWidgets('只支持搜索的源折叠在末尾，展开后可进入', (tester) async {
     final app = await _open(tester, comics: false, novels: false);
     expect(find.text(_empty), findsOneWidget);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(_row(_plain), findsNothing);
+    expect(find.text('仅支持搜索（1）'), findsOneWidget);
+    expect(_searchOnly(_plain), findsNothing);
+    await tester.tap(find.text('仅支持搜索（1）'));
+    await tester.pumpAndSettle();
+    await tester.tap(_searchOnly(_plain));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, SourceHomeRoutes.path(_plain));
+    await app.dispose(tester);
+  });
+
+  testWidgets('没有启用的源时显示导入与规则仓库入口', (tester) async {
+    final app = AppHarness(FakeFactory(FakeSource.new));
+    await app.pump(tester);
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    expect(find.text('还没有启用的源\n导入一个源，或从规则仓库安装'), findsOneWidget);
+    expect(find.text('仅支持搜索', findRichText: true), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, '浏览规则仓库'));
+    await tester.pumpAndSettle();
+    expect(find.text('规则仓库'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '导入源'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
     await app.dispose(tester);
   });
 }

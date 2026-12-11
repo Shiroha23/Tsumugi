@@ -151,7 +151,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('从源页打开后，发现页把它排在首位', (tester) async {
+  testWidgets('从源启动台打开后，它排在首位', (tester) async {
     var clockReads = 0;
     final app = AppHarness(
       FakeFactory(_source),
@@ -169,9 +169,9 @@ void main() {
       fakeManifestJson(_id, name: '源甲', explore: true),
     ]);
     await app.pump(tester);
-    app.router.go('/sources/manage');
+    app.router.go('/sources');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('源甲'));
+    await tester.tap(find.byKey(const ValueKey('launcher-source-$_id')));
     await tester.pumpAndSettle();
     expect(
       app.explorePreferences.value.recent.first,
@@ -188,12 +188,13 @@ void main() {
 
     app.router.go('/explore');
     await tester.pumpAndSettle();
+    // 图块在同一行：排在首位即更靠左。
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('explore-source-$_id'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('launcher-source-$_id'))).dx,
       lessThan(
         tester
-            .getTopLeft(find.byKey(const ValueKey('explore-source-$_other')))
-            .dy,
+            .getTopLeft(find.byKey(const ValueKey('launcher-source-$_other')))
+            .dx,
       ),
     );
     await app.dispose(tester);

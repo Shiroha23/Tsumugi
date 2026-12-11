@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/window_class.dart';
+import '../../sources/model/common.dart';
+import '../../sources/registry/providers.dart';
+import '../../sources/repository/providers.dart';
+import '../explore/explore_controller.dart';
+import '../explore/explore_preferences.dart';
+import '../search/search_entry.dart';
+import '../source_home/source_home_routes.dart';
+import 'import_source_dialog.dart';
+import 'labels.dart';
+import 'repository/repositories_page.dart';
+import 'sources_routes.dart';
+
+/// 源启动台（`/sources`，architecture §4.7）：可逛的已启用源以图块排列，最近打开的在前；
+/// 只支持搜索的源折叠在末尾。点源进入源应用 / 源主页，右上「管理」进入源管理。
+///
+/// 列表、顺序与类型筛选的规则沿用原发现页（§5.1），偏好仍存于 `explore.json`。
+class SourcesLauncherPage extends ConsumerWidget {
+  const SourcesLauncherPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final launchable = ref.watch(exploreSourcesProvider);
+    final searchOnly = ref.watch(searchOnlySourcesProvider);
+    final preferences = ref.watch(exploreSettingsProvider);
+    final updates = ref
+        .watch(sourceRepositoryStatusProvider)
+        .values
+        .whereType<SourceUpdateAvailable>()
+        .length;
+    final loading =
+        launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('源'),
+        actions: [
+          Badge(
+            isLabelVisible: updates > 0,
+            label: Text('$updates'),
+            offset: const Offset(-4, 4),
+            child: TextButton(
+              onPressed: () => context.push(SourcesRoutes.manage),
+              child: const Text('管理'),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : _Body(
+              launchable: launchable.value ?? const [],
+              searchOnly: searchOnly.value ?? const [],
+              preferences:
+                  preferences.value ?? const ExplorePreferences.empty(),
+            ),
+    );
+  }
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({
+    required this.launchable,
+    required this.searchOnly,
+    required this.preferences,
+  });
+
+  final List<InstalledSource> launchable;
+  final List<InstalledSource> searchOnly;
+  final ExplorePreferences preferences;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final expanded = WindowClass.of(context) == WindowClass.expanded;
+    if (launchable.isEmpty && searchOnly.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!expanded) const SearchEntry(),
+          const Expanded(child: _EmptyLauncher()),
+        ],
+      );
+    }
+
+    final types = {
+      for (final source in launchable) source.type,
+      for (final source in searchOnly) source.type,
+    };
+    final selected = types.contains(preferences.type) ? preferences.type : null;
+    bool matches(InstalledSource s) => selected == null || s.type == selected;
+    final tiles = orderExploreSources([
+      for (final source in launchable)
+        if (matches(source)) source,
+    ], preferences.recent);
+    final plain = [
+      for (final source in searchOnly)
+        if (matches(source)) source,
+    ];
+
+    return CustomScrollView(
+      slivers: [
+        if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+        if (types.length > 1)
+          SliverToBoxAdapter(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final type in [
+                    null,
+                    ...MediaType.values.where(types.contains),
+                  ])
+                    ChoiceChip(
+                      label: Text(type?.label ?? '全部'),
+                      selected: type == selected,
+                      onSelected: (checked) {
+                        if (!checked) return;
+                        ref
+                            .read(exploreSettingsProvider.notifier)
+                            .change((p) => p.withType(type));
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (tiles.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: EmptyState(
+                icon: Icons.filter_list_off,
+                message: selected == null
+                    ? '没有提供分类或源应用的已启用源'
+                    : '当前类型没有提供分类或源应用的源',
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 104,
+                mainAxisExtent: 116,
+                crossAxisSpacing: 4,
+                mainAxisSpacing: 8,
+              ),
+              itemCount: tiles.length,
+              itemBuilder: (context, i) => _SourceTile(source: tiles[i]),
+            ),
+          ),
+        if (plain.isNotEmpty)
+          SliverToBoxAdapter(child: _SearchOnlyGroup(sources: plain)),
+        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+      ],
+    );
+  }
+}
+
+/// 源图块：首字占位图标（不加载清单中的 `icon`，会对源站发请求）、名称、类型与状态。
+class _SourceTile extends ConsumerWidget {
+  const _SourceTile({required this.source});
+
+  final InstalledSource source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final update =
+        ref.watch(sourceRepositoryStatusProvider)[source.id]
+            is SourceUpdateAvailable;
+    return InkWell(
+      key: ValueKey('launcher-source-${source.id}'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => context.push(SourceHomeRoutes.path(source.id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Column(
+          children: [
+            SourceMonogram(name: source.name, size: 56),
+            const SizedBox(height: 6),
+            Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelMedium,
+            ),
+            Text(
+              update ? '${source.type.label} · 可更新' : source.type.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 源的首字占位图标（启动台与桌面侧栏共用）。
+class SourceMonogram extends StatelessWidget {
+  const SourceMonogram({super.key, required this.name, required this.size});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSecondaryContainer,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchOnlyGroup extends StatelessWidget {
+  const _SearchOnlyGroup({required this.sources});
+
+  final List<InstalledSource> sources;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      key: const ValueKey('launcher-search-only'),
+      title: Text('仅支持搜索（${sources.length}）'),
+      subtitle: const Text('没有首页可逛，参与全局搜索'),
+      shape: const Border(),
+      children: [
+        for (final source in sources)
+          ListTile(
+            key: ValueKey('launcher-search-only-${source.id}'),
+            leading: SourceMonogram(name: source.name, size: 36),
+            title: Text(source.name),
+            subtitle: Text(source.type.label),
+            onTap: () => context.push(SourceHomeRoutes.path(source.id)),
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyLauncher extends StatelessWidget {
+  const _EmptyLauncher();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const EmptyState(
+            icon: Icons.extension_outlined,
+            message: '还没有启用的源\n导入一个源，或从规则仓库安装',
+          ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              FilledButton.icon(
+                onPressed: () => showImportSourceDialog(context),
+                icon: const Icon(Icons.add),
+                label: const Text('导入源'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RepositoriesPage(),
+                  ),
+                ),
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: const Text('浏览规则仓库'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

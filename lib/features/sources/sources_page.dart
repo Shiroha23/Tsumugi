@@ -15,6 +15,7 @@ import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
 import 'source_actions.dart';
 
+/// 源管理（`/sources/manage`，architecture §4.7）：导入、规则仓库、启用、排序、更新与源操作。
 class SourcesPage extends ConsumerStatefulWidget {
   const SourcesPage({super.key});
 
@@ -25,6 +26,9 @@ class SourcesPage extends ConsumerStatefulWidget {
 class _SourcesPageState extends ConsumerState<SourcesPage> {
   /// 拖动排序后、数据库回推新顺序之前的本地顺序，避免列表闪回。
   final _pendingOrder = <MediaType, List<String>>{};
+
+  /// 排序模式：显示拖动柄、隐藏开关，点行无效。
+  var _sorting = false;
 
   Future<void> _import() async {
     final installed = await showImportSourceDialog(context);
@@ -134,23 +138,36 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('源管理'),
-        actions: [
-          IconButton(
-            onPressed: _openRepositories,
-            tooltip: '规则仓库',
-            icon: Badge(
-              isLabelVisible: updates > 0,
-              label: Text('$updates'),
-              child: const Icon(Icons.inventory_2_outlined),
-            ),
-          ),
-          IconButton(
-            onPressed: _import,
-            tooltip: '导入源',
-            icon: const Icon(Icons.add),
-          ),
-        ],
+        title: Text(_sorting ? '拖动调整顺序' : '源管理'),
+        actions: _sorting
+            ? [
+                TextButton(
+                  onPressed: () => setState(() => _sorting = false),
+                  child: const Text('完成'),
+                ),
+                const SizedBox(width: 8),
+              ]
+            : [
+                IconButton(
+                  onPressed: () => setState(() => _sorting = true),
+                  tooltip: '排序',
+                  icon: const Icon(Icons.swap_vert),
+                ),
+                IconButton(
+                  onPressed: _openRepositories,
+                  tooltip: '规则仓库',
+                  icon: Badge(
+                    isLabelVisible: updates > 0,
+                    label: Text('$updates'),
+                    child: const Icon(Icons.inventory_2_outlined),
+                  ),
+                ),
+                IconButton(
+                  onPressed: _import,
+                  tooltip: '导入源',
+                  icon: const Icon(Icons.add),
+                ),
+              ],
       ),
       body: switch (sources) {
         AsyncValue(:final value?) when value.isEmpty => Center(
@@ -209,25 +226,86 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       proxyDecorator: (child, _, _) => Material(elevation: 4, child: child),
       itemBuilder: (context, i) {
         final s = group[i];
-        final actions = SourceActions(this.context, ref);
         return _SourceTile(
           key: ValueKey(s.id),
           index: i,
           source: s,
+          sorting: _sorting,
           repositoryStatus: statuses[s.id],
-          onUpdate: switch (statuses[s.id]) {
-            final SourceUpdateAvailable u => () => _update(u),
-            _ => null,
-          },
           onEnabledChanged: (v) =>
               ref.read(sourceRegistryProvider).setEnabled(s.id, v),
-          onRemove: () => _confirmRemove(s),
-          onClearSession: () => actions.confirmClearSession(s),
-          onSettings: () => actions.openSettings(s),
-          onLogin: () => actions.openLogin(s),
+          onTap: () => _showActions(s, statuses[s.id]),
         );
       },
     );
+  }
+
+  /// 点行打开的操作面板（architecture §4.7「源管理」）。
+  Future<void> _showActions(
+    InstalledSource source,
+    SourceRepositoryStatus? status,
+  ) async {
+    final m = source.manifest;
+    final update = status is SourceUpdateAvailable ? status : null;
+    final action = await showModalBottomSheet<_SourceAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        Widget item(_SourceAction value, IconData icon, String title) =>
+            ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              onTap: () => Navigator.of(context).pop(value),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    source.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (m != null && source.enabled)
+                  item(_SourceAction.open, Icons.open_in_new, '打开'),
+                if (update != null)
+                  item(_SourceAction.update, Icons.system_update_alt, '更新'),
+                if (SourceActions.hasSettings(source))
+                  item(_SourceAction.settings, Icons.tune, '源设置'),
+                if (m != null)
+                  item(_SourceAction.login, Icons.login, '登录 / 打开网页'),
+                item(
+                  _SourceAction.clearSession,
+                  Icons.cookie_outlined,
+                  '清除 Cookie 与登录状态',
+                ),
+                item(_SourceAction.remove, Icons.delete_outline, '删除'),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (action == null || !mounted) return;
+    final actions = SourceActions(context, ref);
+    switch (action) {
+      case _SourceAction.open:
+        context.push(SourceHomeRoutes.path(source.id));
+      case _SourceAction.update:
+        if (update != null) await _update(update);
+      case _SourceAction.settings:
+        await actions.openSettings(source);
+      case _SourceAction.login:
+        await actions.openLogin(source);
+      case _SourceAction.clearSession:
+        await actions.confirmClearSession(source);
+      case _SourceAction.remove:
+        await _confirmRemove(source);
+    }
   }
 }
 
@@ -252,31 +330,26 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
+/// 源管理的一行：只有启用开关；点行打开操作面板。排序模式下开关换成拖动柄，点行无效。
 class _SourceTile extends StatelessWidget {
   const _SourceTile({
     super.key,
     required this.index,
     required this.source,
+    required this.sorting,
     this.repositoryStatus,
-    this.onUpdate,
     required this.onEnabledChanged,
-    required this.onRemove,
-    required this.onClearSession,
-    required this.onSettings,
-    required this.onLogin,
+    required this.onTap,
   });
 
   final int index;
   final InstalledSource source;
+  final bool sorting;
 
   /// 来自仓库的源的状态（可更新 / 需要更新客户端 / 仓库已移除）。
   final SourceRepositoryStatus? repositoryStatus;
-  final VoidCallback? onUpdate;
   final ValueChanged<bool> onEnabledChanged;
-  final VoidCallback onRemove;
-  final VoidCallback onClearSession;
-  final VoidCallback onSettings;
-  final VoidCallback onLogin;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -290,6 +363,7 @@ class _SourceTile extends StatelessWidget {
           if (m != null) m.engine.label,
           if (host != null && host.isNotEmpty) host,
           if (m?.nsfw ?? false) 'NSFW',
+          if (!source.enabled) '已停用',
           ?switch (repositoryStatus) {
             SourceUpdateAvailable(:final entry) => '可更新到 ${entry.version}',
             SourceUpdateNeedsClient(:final entry) => '${entry.version} 需要更新客户端',
@@ -297,94 +371,47 @@ class _SourceTile extends StatelessWidget {
             null => null,
           },
         ].join(' · ');
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Material(
       type: MaterialType.transparency,
       child: ListTile(
         leading: Icon(
           m == null ? Icons.error_outline : source.type.icon,
-          color: m == null ? theme.colorScheme.error : null,
+          color: m == null
+              ? theme.colorScheme.error
+              : source.enabled
+              ? null
+              : muted,
         ),
-        title: Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(
+          source.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: source.enabled ? null : TextStyle(color: muted),
+        ),
         subtitle: Text(
           subtitle,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
         ),
-        enabled: source.enabled,
-        onTap: m == null
-            ? null
-            : () => context.push(SourceHomeRoutes.path(source.id)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Switch(
-              value: source.enabled,
-              onChanged: m == null ? null : onEnabledChanged,
-            ),
-            PopupMenuButton<_SourceAction>(
-              tooltip: '源菜单',
-              onSelected: (action) => switch (action) {
-                _SourceAction.update => onUpdate?.call(),
-                _SourceAction.settings => onSettings(),
-                _SourceAction.login => onLogin(),
-                _SourceAction.clearSession => onClearSession(),
-                _SourceAction.remove => onRemove(),
-              },
-              itemBuilder: (context) => [
-                if (onUpdate != null)
-                  const PopupMenuItem(
-                    value: _SourceAction.update,
-                    child: ListTile(
-                      leading: Icon(Icons.system_update_alt),
-                      title: Text('更新'),
-                    ),
-                  ),
-                if (SourceActions.hasSettings(source))
-                  const PopupMenuItem(
-                    value: _SourceAction.settings,
-                    child: ListTile(
-                      leading: Icon(Icons.tune),
-                      title: Text('源设置'),
-                    ),
-                  ),
-                if (m != null)
-                  const PopupMenuItem(
-                    value: _SourceAction.login,
-                    child: ListTile(
-                      leading: Icon(Icons.login),
-                      title: Text('登录 / 打开网页'),
-                    ),
-                  ),
-                const PopupMenuItem(
-                  value: _SourceAction.clearSession,
-                  child: ListTile(
-                    leading: Icon(Icons.cookie_outlined),
-                    title: Text('清除 Cookie 与登录状态'),
-                  ),
+        onTap: sorting ? null : onTap,
+        trailing: sorting
+            ? ReorderableDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.drag_handle),
                 ),
-                const PopupMenuItem(
-                  value: _SourceAction.remove,
-                  child: ListTile(
-                    leading: Icon(Icons.delete_outline),
-                    title: Text('删除'),
-                  ),
-                ),
-              ],
-            ),
-            ReorderableDragStartListener(
-              index: index,
-              child: const Padding(
-                padding: EdgeInsets.all(8),
-                child: Icon(Icons.drag_handle),
+              )
+            : Switch(
+                value: source.enabled,
+                onChanged: m == null ? null : onEnabledChanged,
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
-enum _SourceAction { update, settings, login, clearSession, remove }
+enum _SourceAction { open, update, settings, login, clearSession, remove }
