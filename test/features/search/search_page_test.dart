@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
+import 'package:tsumugi/features/common/search_item_card.dart';
+import 'package:tsumugi/features/library/open_item.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
+import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
@@ -32,6 +37,10 @@ FakeSource _build(SourceManifest m) => switch (m.id) {
     onSearch: (_, _) =>
         Future.error(const SourceException(SourceErrorCode.challenge)),
   ),
+  'com.example.d' => FakeSource(
+    m,
+    onSearch: (_, _) async => const PageResult(items: [], hasMore: false),
+  ),
   _ => FakeSource(
     m,
     onSearch: (_, _) =>
@@ -40,18 +49,19 @@ FakeSource _build(SourceManifest m) => switch (m.id) {
 };
 
 void main() {
-  testWidgets('结果按源分组；失败只显示在该分组；分页；点击进入详情', (tester) async {
+  testWidgets('结果按源分组；失败只显示在该分组；无结果的源折叠；「全部」进入源内搜索；点击进入详情', (tester) async {
     final app = AppHarness(FakeFactory(_build));
     await app.install(tester, [
       fakeManifestJson('com.example.a', name: '源甲'),
       fakeManifestJson('com.example.b', name: '源乙'),
       fakeManifestJson('com.example.c', name: '源丙'),
+      fakeManifestJson('com.example.d', name: '源丁'),
       fakeManifestJson('com.example.novel', name: '小说源', type: MediaType.novel),
     ]);
     await app.pump(tester);
     app.router.go('/search');
     await tester.pumpAndSettle();
-    expect(find.text('输入关键词，在所有已启用的源中搜索'), findsOneWidget);
+    expect(find.text('输入关键词，搜索书架和所有已启用的源'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -62,7 +72,6 @@ void main() {
     expect(find.text('源丙'), findsOneWidget);
     expect(find.text('小说源'), findsNothing);
     expect(find.text('星之栖处'), findsOneWidget);
-    expect(find.text('1+ 条'), findsOneWidget);
     expect(find.text('需要验证'), findsOneWidget);
     expect(find.text('打开验证页'), findsOneWidget);
     expect(find.text('服务器返回错误（HTTP 502）'), findsOneWidget);
@@ -78,14 +87,35 @@ void main() {
     expect(app.verification.calls, ['com.example.b']);
     expect(b.searches, hasLength(2));
 
-    await tester.tap(find.text('加载更多'));
+    // 没有结果的源折叠在末尾一行，点开可见。
+    expect(find.text('1 个源没有结果'), findsOneWidget);
+    expect(find.text('源丁'), findsNothing);
+    await tester.tap(find.text('1 个源没有结果'));
     await tester.pumpAndSettle();
-    expect(find.text('灯塔与猫'), findsOneWidget);
-    expect(find.text('加载更多'), findsNothing);
+    expect(find.text('源丁'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('源丁')).dy,
+      greaterThan(tester.getTopLeft(find.text('源丙')).dy),
+    );
+
     final a = app.factory.created.singleWhere(
       (s) => s.manifest.id == 'com.example.a',
     );
-    expect(a.searches, [('星', 1), ('星', 2)]);
+    expect(a.searches, [('星', 1)]);
+    // 出错的源没有「全部」。
+    expect(
+      find.byKey(const ValueKey('search-all-com.example.b')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('search-all-com.example.a')));
+    await tester.pumpAndSettle();
+    expect(
+      app.router.state.uri.toString(),
+      SourceHomeRoutes.path('com.example.a', search: '星'),
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/search');
 
     await tester.tap(find.text('星之栖处'));
     await tester.pumpAndSettle();
@@ -110,4 +140,112 @@ void main() {
     expect(find.textContaining('没有已启用的漫画源'), findsOneWidget);
     await app.dispose(tester);
   });
+
+  testWidgets('「书架中」分组在最前：本地匹配标题，有进度时可继续', (tester) async {
+    final opened = <(LibraryItem, ItemProgress?)>[];
+    final app = AppHarness(
+      FakeFactory(_build),
+      overrides: [
+        openItemProvider.overrideWithValue(
+          (context, item, {progress}) => opened.add((item, progress)),
+        ),
+      ],
+    );
+    await app.install(tester, [fakeManifestJson('com.example.a', name: '源甲')]);
+    LibraryItem shelf(String id, String title, [MediaType? type]) =>
+        LibraryItem(
+          sourceId: 'com.example.a',
+          itemId: id,
+          title: title,
+          mediaType: type ?? MediaType.comic,
+        );
+    await tester.runAsync(() async {
+      final library = app.container.read(libraryRepositoryProvider);
+      await library.add(shelf('s1', '星海旅人'));
+      await library.add(shelf('s2', '月下小镇'));
+      await library.add(shelf('s3', '星星小说', MediaType.novel));
+      await app.container
+          .read(historyRepositoryProvider)
+          .recordProgress(
+            shelf('s1', '星海旅人'),
+            unitId: 'u2',
+            unitTitle: '第 2 话',
+          );
+    });
+    await app.pump(tester);
+    app.router.go('/search?q=%E6%98%9F');
+    await tester.pumpAndSettle();
+
+    final group = find.byKey(const ValueKey('search-shelf'));
+    expect(find.text('书架中（1）'), findsOneWidget, reason: '只匹配当前类型');
+    expect(
+      find.descendant(of: group, matching: find.text('星海旅人')),
+      findsOneWidget,
+    );
+    expect(find.text('月下小镇'), findsNothing);
+    expect(
+      tester.getTopLeft(group).dy,
+      lessThan(
+        tester
+            .getTopLeft(
+              find.byKey(const ValueKey('search-group-com.example.a')),
+            )
+            .dy,
+      ),
+    );
+
+    await tester.tap(find.descendant(of: group, matching: find.text('继续')));
+    await tester.pumpAndSettle();
+    expect(opened.single.$1.itemId, 's1');
+    expect(opened.single.$2?.unitId, 'u2');
+    await app.dispose(tester);
+  });
+
+  for (final (label, size, scrolls) in [
+    ('窄屏横向一行', const Size(400, 900), true),
+    ('宽屏一行网格', const Size(1200, 900), false),
+  ]) {
+    testWidgets('源分组为封面卡片：$label', (tester) async {
+      final app = AppHarness(
+        FakeFactory(
+          (m) => FakeSource(
+            m,
+            onSearch: (kw, page) async => PageResult(
+              items: [
+                for (var i = 0; i < 20; i++)
+                  SearchItem(id: '/b/$i', title: '结果$i'),
+              ],
+              hasMore: true,
+            ),
+          ),
+        ),
+      );
+      await app.install(tester, [
+        fakeManifestJson('com.example.a', name: '源甲'),
+      ]);
+      await app.pump(tester, size: size);
+      app.router.go('/search?q=x');
+      await tester.pumpAndSettle();
+      final group = find.byKey(const ValueKey('search-group-com.example.a'));
+      final cards = find.descendant(
+        of: group,
+        matching: find.byType(SearchItemCard),
+      );
+      final rows = {
+        for (final e in cards.evaluate())
+          tester.getTopLeft(find.byWidget(e.widget)).dy,
+      };
+      expect(rows, hasLength(1), reason: '只占一行');
+      expect(
+        find.descendant(of: group, matching: find.byType(ListView)),
+        scrolls ? findsOneWidget : findsNothing,
+      );
+      if (!scrolls) {
+        // 宽屏只显示一行放得下的数量。
+        expect(cards.evaluate().length, lessThan(20));
+        expect(cards.evaluate().length, greaterThan(3));
+      }
+      await app.dispose(tester);
+    });
+  }
 }

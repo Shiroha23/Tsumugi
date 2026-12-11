@@ -5,7 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
-import '../common/search_item_tile.dart';
+import '../../shared/history/providers.dart';
+import '../../shared/image/source_image.dart';
+import '../../shared/library/providers.dart';
+import '../../shared/widgets/window_class.dart';
+import '../common/search_item_card.dart';
+import '../library/history_page.dart' show progressLabel;
+import '../library/open_item.dart';
+import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
 import 'search_controller.dart';
 
@@ -121,63 +128,151 @@ class _Results extends StatelessWidget {
     if (!state.started) {
       return const EmptyState(
         icon: Icons.search_outlined,
-        message: '输入关键词，在所有已启用的源中搜索',
+        message: '输入关键词，搜索书架和所有已启用的源',
       );
     }
-    if (state.groups.isEmpty) {
-      return EmptyState(
-        icon: Icons.extension_off_outlined,
-        message: '没有已启用的${state.type.label}源\n先在「源」›「管理」中导入并启用',
-      );
-    }
-    return ListView.builder(
+    // 有结果、出错或仍在加载的源在前；已加载完且没有结果的源折叠到末尾一行。
+    bool empty(SourceSearchGroup g) =>
+        !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
+    final shown = [
+      for (final g in state.groups)
+        if (!empty(g)) g,
+    ];
+    final none = [
+      for (final g in state.groups)
+        if (empty(g)) g,
+    ];
+    return ListView(
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: state.groups.length,
-      itemBuilder: (context, i) =>
-          _GroupSection(group: state.groups[i], type: state.type),
+      children: [
+        _ShelfMatches(keyword: state.keyword, type: state.type),
+        if (state.groups.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: EmptyState(
+              icon: Icons.extension_off_outlined,
+              message: '没有已启用的${state.type.label}源\n先在「源」›「管理」中导入并启用',
+            ),
+          ),
+        for (final group in shown)
+          _GroupSection(group: group, type: state.type, keyword: state.keyword),
+        if (none.isNotEmpty)
+          ExpansionTile(
+            key: const ValueKey('search-no-results'),
+            title: Text('${none.length} 个源没有结果'),
+            shape: const Border(),
+            children: [
+              for (final g in none)
+                ListTile(
+                  key: ValueKey('search-group-${g.sourceId}'),
+                  dense: true,
+                  title: Text(g.sourceName),
+                  trailing: const Text('没有结果'),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
 
+/// 「书架中」：书架里标题包含关键词的条目（本地匹配，不发请求），每项可从进度继续。
+class _ShelfMatches extends ConsumerWidget {
+  const _ShelfMatches({required this.keyword, required this.type});
+
+  final String keyword;
+  final MediaType type;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needle = keyword.toLowerCase();
+    final matches = [
+      for (final e
+          in ref.watch(libraryEntriesProvider(type: type)).value ??
+              const <LibraryEntry>[])
+        if (e.item.title.toLowerCase().contains(needle)) e,
+    ];
+    if (matches.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('search-shelf'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            '书架中（${matches.length}）',
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        for (final entry in matches) _ShelfMatchTile(entry: entry),
+        const Divider(height: 1),
+      ],
+    );
+  }
+}
+
+class _ShelfMatchTile extends ConsumerWidget {
+  const _ShelfMatchTile({required this.entry});
+
+  final LibraryEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = entry.item;
+    final progress = ref
+        .watch(itemProgressProvider(item.sourceId, item.itemId))
+        .value;
+    return ListTile(
+      key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
+      leading: SizedBox(
+        width: 36,
+        child: CoverImage(
+          sourceId: item.sourceId,
+          url: item.cover,
+          aspectRatio: SearchItemCard.coverAspectRatio,
+        ),
+      ),
+      title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: progress == null ? null : Text(progressLabel(progress)),
+      onTap: () => openFromLibrary(context, ref, item),
+      trailing: progress == null
+          ? null
+          : TextButton(
+              onPressed: () =>
+                  openFromLibrary(context, ref, item, progress: progress),
+              child: const Text('继续'),
+            ),
+    );
+  }
+}
+
+/// 一个源的结果：封面卡片，窄屏横向一行、其他宽度为一行网格；「全部 ›」进入该源的源内搜索继续翻页。
 class _GroupSection extends ConsumerWidget {
-  const _GroupSection({required this.group, required this.type});
+  const _GroupSection({
+    required this.group,
+    required this.type,
+    required this.keyword,
+  });
 
   final SourceSearchGroup group;
   final MediaType type;
+  final String keyword;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final error = group.error;
-    void loadMore() => ref
+    void retry() => ref
         .read(sourceSearchControllerProvider.notifier)
         .loadMore(group.sourceId);
-
-    final Widget status;
-    if (group.loading) {
-      status = const SizedBox.square(
-        dimension: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    } else if (error != null && group.items.isEmpty) {
-      status = Icon(
-        Icons.error_outline,
-        size: 18,
-        color: theme.colorScheme.error,
-      );
-    } else {
-      status = Text(
-        '${group.items.length}${group.hasMore ? '+' : ''} 条',
-        style: theme.textTheme.labelMedium,
-      );
-    }
 
     return Column(
       key: ValueKey('search-group-${group.sourceId}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
           child: Row(
             children: [
               Expanded(
@@ -186,32 +281,105 @@ class _GroupSection extends ConsumerWidget {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-              status,
+              if (group.loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else if (error != null && group.items.isEmpty)
+                Icon(
+                  Icons.error_outline,
+                  size: 18,
+                  color: theme.colorScheme.error,
+                ),
+              if (group.items.isNotEmpty)
+                TextButton(
+                  key: ValueKey('search-all-${group.sourceId}'),
+                  onPressed: () => context.push(
+                    SourceHomeRoutes.path(group.sourceId, search: keyword),
+                  ),
+                  child: const Text('全部 ›'),
+                ),
             ],
           ),
         ),
-        for (final item in group.items)
-          SearchItemTile(sourceId: group.sourceId, item: item, type: type),
+        if (group.items.isNotEmpty)
+          _CardRow(sourceId: group.sourceId, items: group.items, type: type),
         if (error != null)
           SourceErrorView(
             error: error,
             sourceId: group.sourceId,
-            onRetry: loadMore,
+            onRetry: retry,
             compact: true,
-          )
-        else if (!group.loading && group.page > 0 && group.items.isEmpty)
-          const ListTile(dense: true, title: Text('没有结果')),
-        if (group.loading && group.items.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (!group.loading && error == null && group.hasMore)
-          Align(
-            child: TextButton(onPressed: loadMore, child: const Text('加载更多')),
           ),
-        const Divider(height: 1),
+        const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+class _CardRow extends StatelessWidget {
+  const _CardRow({
+    required this.sourceId,
+    required this.items,
+    required this.type,
+  });
+
+  final String sourceId;
+  final List<SearchItem> items;
+  final MediaType type;
+
+  static const _gap = 8.0;
+  static const _padding = 16.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = WindowClass.of(context) == WindowClass.compact;
+    final cardWidth = compact ? 104.0 : 132.0;
+    final height =
+        cardWidth / SearchItemCard.coverAspectRatio +
+        SearchItemCard.titleGap +
+        SearchItemCard.titleHeight(context);
+    Widget card(SearchItem item) => SizedBox(
+      width: cardWidth,
+      child: SearchItemCard(sourceId: sourceId, item: item, type: type),
+    );
+
+    if (compact) {
+      return SizedBox(
+        height: height,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: _padding),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: _gap),
+          itemBuilder: (_, i) => card(items[i]),
+        ),
+      );
+    }
+    // 一行网格：放得下几张就显示几张，其余经「全部 ›」查看。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth - 2 * _padding;
+        final columns = ((width + _gap) / (cardWidth + _gap)).floor().clamp(
+          1,
+          items.length,
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _padding),
+          child: SizedBox(
+            height: height,
+            child: Row(
+              spacing: _gap,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final item in items.take(columns)) card(item)],
+            ),
+          ),
+        );
+      },
     );
   }
 }
