@@ -106,8 +106,13 @@ void main() {
         matching: find.byType(EditableText),
       );
       expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      // 焦点离开搜索框后，再按 Ctrl+K 把焦点移回搜索框，不再压入第二个搜索页。
+      tester.widget<EditableText>(field).focusNode.unfocus();
+      await tester.pump();
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
       await _control(tester, LogicalKeyboardKey.keyK);
       expect(find.byType(SearchPage), findsOneWidget);
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
       await app.dispose(tester);
     });
   }

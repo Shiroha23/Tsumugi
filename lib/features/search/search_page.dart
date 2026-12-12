@@ -17,6 +17,13 @@ import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
 import 'search_controller.dart';
 
+/// 让已打开的搜索页把焦点移回搜索框（Ctrl+K 在搜索页上再按一次时）。
+abstract final class SearchFieldFocus {
+  static final _requests = ValueNotifier<int>(0);
+
+  static void request() => _requests.value++;
+}
+
 /// 全局搜索（`/search?q=`，architecture §4.7）：根导航器上的页面，从各处搜索入口进入。
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key, this.initialQuery});
@@ -35,9 +42,20 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   late final bool _hasInitialQuery = _text.text.isNotEmpty;
 
+  final _fieldFocus = FocusNode(debugLabel: 'search-field');
+
+  void _focusField() {
+    _fieldFocus.requestFocus();
+    _text.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _text.text.length,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    SearchFieldFocus._requests.addListener(_focusField);
     if (_hasInitialQuery) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _submit();
@@ -47,6 +65,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   @override
   void dispose() {
+    SearchFieldFocus._requests.removeListener(_focusField);
+    _fieldFocus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -76,6 +96,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             child: AppTextField(
               key: const ValueKey('search-field'),
               controller: _text,
+              focusNode: _fieldFocus,
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),

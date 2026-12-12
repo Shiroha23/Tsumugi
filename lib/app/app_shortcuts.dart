@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/comic/detail/comic_routes.dart';
 import '../features/novel/novel_routes.dart';
+import '../features/search/search_page.dart' show SearchFieldFocus;
 import '../features/search/search_routes.dart';
 import '../features/video/video_routes.dart';
 import 'back_navigation.dart';
@@ -33,6 +34,9 @@ class AppShortcuts extends StatelessWidget {
     if (_search.accepts(event, keyboard)) {
       if (router.state.uri.path != SearchRoutes.path) {
         unawaited(router.push<void>(SearchRoutes.path));
+      } else {
+        // 搜索页已打开但焦点在结果、筛选或侧栏上时，把焦点移回搜索框。
+        SearchFieldFocus.request();
       }
       return KeyEventResult.handled;
     }
