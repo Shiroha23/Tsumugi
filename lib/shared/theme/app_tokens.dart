@@ -18,6 +18,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accent,
     required this.onAccent,
     required this.coverHairline,
+    this.highContrast = false,
   });
 
   factory AppColors.resolve(Brightness brightness, AccentColor accent) =>
@@ -74,6 +75,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// 封面的 1px 内描边，避免浅色封面融进背景。
   final Color coverHairline;
+  final bool highContrast;
+
+  Color get focusColor => highContrast ? text : accent;
+  double get focusWidth => highContrast ? 3 : 2;
 
   static AppColors of(BuildContext context) {
     final theme = Theme.of(context);
@@ -98,6 +103,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accent,
     Color? onAccent,
     Color? coverHairline,
+    bool? highContrast,
   }) => AppColors(
     background: background ?? this.background,
     sidebar: sidebar ?? this.sidebar,
@@ -110,6 +116,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accent: accent ?? this.accent,
     onAccent: onAccent ?? this.onAccent,
     coverHairline: coverHairline ?? this.coverHairline,
+    highContrast: highContrast ?? this.highContrast,
   );
 
   @override
@@ -128,6 +135,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accent: mix(accent, other.accent),
       onAccent: mix(onAccent, other.onAccent),
       coverHairline: mix(coverHairline, other.coverHairline),
+      highContrast: t < 0.5 ? highContrast : other.highContrast,
     );
   }
 }

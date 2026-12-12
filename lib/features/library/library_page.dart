@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../app/theme.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
@@ -171,7 +171,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   return _ShelfTile(
                     entry: entry,
                     onTap: () => openFromLibrary(context, ref, entry.item),
-                    onLongPress: () => _confirmRemove(entry),
+                    onRemove: () => _confirmRemove(entry),
                   );
                 },
               ),
@@ -183,7 +183,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 }
 
-/// 「继续」：最近 10 条历史的横排卡片。点卡片从记录的进度继续，长按进入详情；没有历史时不显示。
+/// 「继续」：最近 10 条历史的横排卡片。点卡片从记录的进度继续。
 class _ContinueSection extends ConsumerWidget {
   const _ContinueSection();
 
@@ -271,7 +271,20 @@ class _ContinueCard extends ConsumerWidget {
               '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
-          onLongPress: () => openFromLibrary(context, ref, p.item),
+          actions: [
+            AppDialogAction(
+              label: '继续',
+              icon: Icons.play_arrow,
+              onPressed: () =>
+                  () => openFromLibrary(context, ref, p.item, progress: p),
+            ),
+            AppDialogAction(
+              label: '查看详情',
+              icon: Icons.open_in_new,
+              onPressed: () =>
+                  () => openFromLibrary(context, ref, p.item),
+            ),
+          ],
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
@@ -333,12 +346,12 @@ class _ShelfTile extends ConsumerWidget {
   const _ShelfTile({
     required this.entry,
     required this.onTap,
-    required this.onLongPress,
+    required this.onRemove,
   });
 
   final LibraryEntry entry;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -348,7 +361,19 @@ class _ShelfTile extends ConsumerWidget {
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      onLongPress: onLongPress,
+      actions: [
+        AppDialogAction(
+          label: '打开',
+          icon: Icons.open_in_new,
+          onPressed: () => onTap,
+        ),
+        AppDialogAction(
+          label: '移出书架',
+          icon: Icons.delete_outline,
+          isDestructive: true,
+          onPressed: () => onRemove,
+        ),
+      ],
       child: _ShelfTileLayout(
         cover: CoverImage(
           sourceId: item.sourceId,

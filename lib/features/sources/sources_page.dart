@@ -244,7 +244,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           repositoryStatus: statuses[s.id],
           onEnabledChanged: (v) =>
               ref.read(sourceRegistryProvider).setEnabled(s.id, v),
-          onTap: () => _showActions(s, statuses[s.id]),
+          onActions: ([position]) => _showActions(s, statuses[s.id], position),
         );
       },
     );
@@ -254,12 +254,14 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   Future<void> _showActions(
     InstalledSource source,
     SourceRepositoryStatus? status,
+    Offset? position,
   ) async {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
-    final action = await showAppActionSheet<_SourceAction>(
+    final action = await showAppContextActions<_SourceAction>(
       context: context,
       title: Text(source.name),
+      position: position,
       actions: [
         if (m != null && source.enabled)
           AppDialogAction(
@@ -347,7 +349,7 @@ class _SourceTile extends StatelessWidget {
     required this.sorting,
     this.repositoryStatus,
     required this.onEnabledChanged,
-    required this.onTap,
+    required this.onActions,
   });
 
   final int index;
@@ -357,7 +359,7 @@ class _SourceTile extends StatelessWidget {
   /// 来自仓库的源的状态（可更新 / 需要更新客户端 / 仓库已移除）。
   final SourceRepositoryStatus? repositoryStatus;
   final ValueChanged<bool> onEnabledChanged;
-  final VoidCallback onTap;
+  final void Function([Offset?]) onActions;
 
   @override
   Widget build(BuildContext context) {
@@ -383,41 +385,45 @@ class _SourceTile extends StatelessWidget {
 
     return Material(
       type: MaterialType.transparency,
-      child: ListTile(
-        leading: Icon(
-          m == null ? Icons.error_outline : source.type.icon,
-          color: m == null
-              ? theme.colorScheme.error
-              : source.enabled
-              ? null
-              : muted,
-        ),
-        title: Text(
-          source.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: source.enabled ? null : TextStyle(color: muted),
-        ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
-        ),
-        onTap: sorting ? null : onTap,
-        trailing: sorting
-            ? ReorderableDragStartListener(
-                index: index,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+      child: AppActionRegion(
+        onContextMenu: sorting ? null : onActions,
+        child: ListTile(
+          leading: Icon(
+            m == null ? Icons.error_outline : source.type.icon,
+            color: m == null
+                ? theme.colorScheme.error
+                : source.enabled
+                ? null
+                : muted,
+          ),
+          title: Text(
+            source.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: source.enabled ? null : TextStyle(color: muted),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
+          ),
+          onTap: sorting ? null : onActions,
+          onLongPress: sorting ? null : onActions,
+          trailing: sorting
+              ? ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                  ),
+                )
+              : AppSwitch(
+                  value: source.enabled,
+                  semanticLabel: '启用 ${source.name}',
+                  onChanged: m == null ? null : onEnabledChanged,
                 ),
-              )
-            : AppSwitch(
-                value: source.enabled,
-                semanticLabel: '启用 ${source.name}',
-                onChanged: m == null ? null : onEnabledChanged,
-              ),
+        ),
       ),
     );
   }

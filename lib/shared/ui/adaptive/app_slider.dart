@@ -49,7 +49,7 @@ class _AppSliderState extends State<AppSlider> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             border: enabled && _focused
-                ? Border.all(color: colors.accent, width: 2)
+                ? Border.all(color: colors.focusColor, width: colors.focusWidth)
                 : null,
           ),
           child: SliderTheme(

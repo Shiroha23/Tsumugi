@@ -8,6 +8,7 @@ import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
 import 'app_scroll_behavior.dart';
+import 'app_shortcuts.dart';
 import 'back_navigation.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -32,10 +33,29 @@ class TsumugiApp extends ConsumerWidget {
       localizationsDelegates: const [_MaterialLabels.delegate],
       theme: buildTheme(Brightness.light, accent: appearance.accent),
       darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      highContrastTheme: buildTheme(
+        Brightness.light,
+        accent: appearance.accent,
+        highContrast: true,
+      ),
+      highContrastDarkTheme: buildTheme(
+        Brightness.dark,
+        accent: appearance.accent,
+        highContrast: true,
+      ),
       themeMode: appearance.themeMode,
+      themeAnimationDuration:
+          MediaQuery.maybeDisableAnimationsOf(context) ?? false
+          ? Duration.zero
+          : kThemeAnimationDuration,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
-      builder: (_, child) => BackNavigation(router: router, child: child!),
+      builder: (context, child) {
+        return AppShortcuts(
+          router: router,
+          child: BackNavigation(router: router, child: child!),
+        );
+      },
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );

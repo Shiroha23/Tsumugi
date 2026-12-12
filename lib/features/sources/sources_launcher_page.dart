@@ -13,6 +13,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
+import '../common/cover_action.dart';
 import '../explore/explore_controller.dart';
 import '../explore/explore_preferences.dart';
 import '../search/search_entry.dart';
@@ -249,8 +250,9 @@ class _SourceTile extends ConsumerWidget {
     final update =
         ref.watch(sourceRepositoryStatusProvider)[source.id]
             is SourceUpdateAvailable;
-    return InkWell(
+    return CoverAction(
       key: ValueKey('launcher-source-${source.id}'),
+      label: source.name,
       borderRadius: BorderRadius.circular(12),
       onTap: () => context.push(SourceHomeRoutes.path(source.id)),
       child: Padding(
@@ -325,16 +327,34 @@ class _SearchOnlyGroup extends StatelessWidget {
       title: Text('仅支持搜索（${sources.length}）'),
       subtitle: const Text('没有首页可逛，参与全局搜索'),
       shape: const Border(),
-      children: [
-        for (final source in sources)
-          ListTile(
-            key: ValueKey('launcher-search-only-${source.id}'),
-            leading: SourceMonogram(name: source.name, size: 36),
-            title: Text(source.name),
-            subtitle: Text(source.type.label),
-            onTap: () => context.push(SourceHomeRoutes.path(source.id)),
-          ),
+      children: [for (final source in sources) _searchOnlyRow(context, source)],
+    );
+  }
+
+  Widget _searchOnlyRow(BuildContext context, InstalledSource source) {
+    void open() => context.push(SourceHomeRoutes.path(source.id));
+    void showActions([Offset? position]) => runAppContextAction(
+      context: context,
+      title: source.name,
+      position: position,
+      actions: [
+        AppDialogAction(
+          label: '打开',
+          icon: Icons.open_in_new,
+          onPressed: () => open,
+        ),
       ],
+    );
+    return AppActionRegion(
+      key: ValueKey('launcher-search-only-${source.id}'),
+      onContextMenu: showActions,
+      child: ListTile(
+        leading: SourceMonogram(name: source.name, size: 36),
+        title: Text(source.name),
+        subtitle: Text(source.type.label),
+        onTap: open,
+        onLongPress: showActions,
+      ),
     );
   }
 }

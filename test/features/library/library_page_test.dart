@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,11 +220,13 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('长按移出书架', (tester) async {
+  testWidgets('长按和右键都可打开移出书架的确认框', (tester) async {
     await tester.runAsync(() => library.add(item('a')));
     await pumpPage(tester);
 
     await tester.longPress(find.text('作品 a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移出书架'));
     await tester.pumpAndSettle();
     expect(find.text('移出书架'), findsOneWidget);
     // 取消不移出。
@@ -231,7 +234,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('作品 a'), findsOneWidget);
 
-    await tester.longPress(find.text('作品 a'));
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await mouse.down(tester.getCenter(find.text('作品 a')));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(find.text('移出书架'), findsOneWidget);
+    await tester.tap(find.text('移出书架'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '移出'));
     await tester.pumpAndSettle();
@@ -311,6 +322,8 @@ void main() {
     expect(opened.last.$2?.unitId, 'c3');
 
     await tester.longPress(card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看详情'));
     await tester.pumpAndSettle();
     expect(opened.last.$1, item('a'));
     expect(opened.last.$2, isNull);

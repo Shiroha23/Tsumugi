@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/registry/providers.dart';
 
 String watchCoverSourceName(WidgetRef ref, String sourceId) =>
@@ -21,26 +23,41 @@ class CoverAction extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.child,
-    this.onLongPress,
+    this.actions,
     this.borderRadius,
   });
 
   final String label;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
+  final List<AppDialogAction<VoidCallback>>? actions;
   final Widget child;
   final BorderRadius? borderRadius;
 
   @override
   Widget build(BuildContext context) {
-    final longPress = onLongPress;
+    final corners = borderRadius ?? BorderRadius.circular(8);
+    void showActions([Offset? position]) => runAppContextAction(
+      context: context,
+      title: label,
+      position: position,
+      actions:
+          actions ??
+          [
+            AppDialogAction(
+              label: '打开',
+              icon: Icons.open_in_new,
+              onPressed: () => onTap,
+            ),
+          ],
+    );
+
     void handleLongPress() {
       final platform = Theme.of(context).platform;
       if (platform == TargetPlatform.android ||
           platform == TargetPlatform.iOS) {
         HapticFeedback.mediumImpact();
       }
-      longPress!();
+      showActions();
     }
 
     return Semantics(
@@ -48,14 +65,20 @@ class CoverAction extends StatelessWidget {
       label: label,
       button: true,
       onTap: onTap,
-      onLongPress: longPress == null ? null : handleLongPress,
-      child: InkWell(
-        excludeFromSemantics: true,
-        enableFeedback: false,
-        borderRadius: borderRadius,
-        onTap: onTap,
-        onLongPress: longPress == null ? null : handleLongPress,
-        child: child,
+      onLongPress: handleLongPress,
+      child: AppActionRegion(
+        borderRadius: corners,
+        onContextMenu: showActions,
+        hoverOverlay: AppColors.of(context).text.withValues(alpha: 0.08),
+        child: InkWell(
+          excludeFromSemantics: true,
+          enableFeedback: false,
+          borderRadius: corners,
+          hoverColor: Colors.transparent,
+          onTap: onTap,
+          onLongPress: handleLongPress,
+          child: child,
+        ),
       ),
     );
   }
