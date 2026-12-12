@@ -212,6 +212,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('cover preview lists every menu item', (tester) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(
+      _host(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 120,
+              height: 160,
+              child: CoverAction(
+                label: '示例漫画',
+                onTap: () {},
+                onLongPress: () => chosen.add('desktop'),
+                menuItems: [
+                  (
+                    label: '分享',
+                    destructive: false,
+                    onPressed: () => chosen.add('分享'),
+                  ),
+                  (
+                    label: '移出书架',
+                    destructive: true,
+                    onPressed: () => chosen.add('移出书架'),
+                  ),
+                ],
+                child: const ColoredBox(color: Color(0xFF777777)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(CoverAction)),
+    );
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoContextMenuAction), findsNWidgets(2));
+    await tester.tap(find.text('分享'));
+    await tester.pumpAndSettle();
+    expect(chosen, ['分享']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('glass sheet snaps between half and full height', (tester) async {
     await tester.pumpWidget(
       _host(

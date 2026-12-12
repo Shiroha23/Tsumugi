@@ -67,6 +67,7 @@ const _materialIcons = [
   Icons.new_releases,
   Icons.ondemand_video,
   Icons.open_in_new,
+  Icons.share_outlined,
   Icons.palette_outlined,
   Icons.pause,
   Icons.pause_circle_outline,

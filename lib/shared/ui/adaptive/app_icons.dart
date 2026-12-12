@@ -148,6 +148,7 @@ final _cupertinoIcons = <IconData, IconData>{
   Icons.new_releases: CupertinoIcons.exclamationmark_circle_fill,
   Icons.ondemand_video: CupertinoIcons.tv,
   Icons.open_in_new: CupertinoIcons.arrow_up_right_square,
+  Icons.share_outlined: CupertinoIcons.share,
   Icons.palette_outlined: CupertinoIcons.paintbrush,
   Icons.pause: CupertinoIcons.pause,
   Icons.pause_circle_outline: CupertinoIcons.pause_circle,

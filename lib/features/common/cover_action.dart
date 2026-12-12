@@ -19,6 +19,13 @@ String watchCoverSourceName(WidgetRef ref, String sourceId) =>
     ) ??
     '未知源';
 
+/// iOS 长按预览菜单 / 操作表中的一项。
+typedef CoverMenuItem = ({
+  String label,
+  bool destructive,
+  VoidCallback onPressed,
+});
+
 class CoverAction extends StatelessWidget {
   const CoverAction({
     super.key,
@@ -28,6 +35,7 @@ class CoverAction extends StatelessWidget {
     this.onLongPress,
     this.longPressLabel,
     this.destructive = false,
+    this.menuItems = const [],
     this.onSecondaryTapUp,
     this.borderRadius,
   });
@@ -38,6 +46,9 @@ class CoverAction extends StatelessWidget {
   final String? longPressLabel;
   final bool destructive;
 
+  /// iOS 上长按预览菜单（或操作表）列出的多项操作；为空时只有 [longPressLabel] 一项。
+  final List<CoverMenuItem> menuItems;
+
   /// 桌面右键：弹出与长按相同的操作（architecture §4.8「原生体验」）。
   final GestureTapUpCallback? onSecondaryTapUp;
   final Widget child;
@@ -47,6 +58,16 @@ class CoverAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final longPress = onLongPress;
     final ios = isIosInterface(context);
+    final List<CoverMenuItem> items = menuItems.isNotEmpty
+        ? menuItems
+        : [
+            if (longPress != null && longPressLabel != null)
+              (
+                label: longPressLabel!,
+                destructive: destructive,
+                onPressed: longPress,
+              ),
+          ];
     final preview =
         ios && longPress != null && !MediaQuery.disableAnimationsOf(context);
     void handleLongPress() {
@@ -57,17 +78,18 @@ class CoverAction extends StatelessWidget {
         HapticFeedback.mediumImpact();
       }
       if (ios) {
-        showAppActionSheet<bool>(
+        showAppActionSheet<CoverMenuItem>(
           context: context,
           actions: [
-            AppDialogAction(
-              label: longPressLabel!,
-              isDestructive: destructive,
-              onPressed: () => true,
-            ),
+            for (final item in items)
+              AppDialogAction(
+                label: item.label,
+                isDestructive: item.destructive,
+                onPressed: () => item,
+              ),
           ],
         ).then((chosen) {
-          if (context.mounted && chosen == true) longPress!();
+          if (context.mounted) chosen?.onPressed();
         });
       } else {
         longPress!();
@@ -111,19 +133,22 @@ class CoverAction extends StatelessWidget {
                 var didVibrate = false;
                 return CupertinoContextMenu.builder(
                   actions: [
-                    Builder(
-                      builder: (menuContext) => CupertinoContextMenuAction(
-                        isDestructiveAction: destructive,
-                        trailingIcon: destructive
-                            ? CupertinoIcons.trash
-                            : CupertinoIcons.doc_text,
-                        onPressed: () {
-                          Navigator.of(menuContext).pop();
-                          longPress();
-                        },
-                        child: Text(longPressLabel!),
+                    for (final item in items)
+                      Builder(
+                        builder: (menuContext) => CupertinoContextMenuAction(
+                          isDestructiveAction: item.destructive,
+                          trailingIcon: item.destructive
+                              ? CupertinoIcons.trash
+                              : item.label == '分享'
+                              ? CupertinoIcons.share
+                              : CupertinoIcons.doc_text,
+                          onPressed: () {
+                            Navigator.of(menuContext).pop();
+                            item.onPressed();
+                          },
+                          child: Text(item.label),
+                        ),
                       ),
-                    ),
                   ],
                   builder: (context, animation) {
                     if (animation.value == 0) {

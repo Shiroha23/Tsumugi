@@ -9,6 +9,7 @@ import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
+import '../../../shared/share/item_share.dart';
 import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
@@ -104,6 +105,17 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
     final detail = data.detail;
+    final sources = ref.watch(installedSourcesProvider()).value;
+    final source = sources == null
+        ? null
+        : findInstalledSource(sources, widget.sourceId);
+    final shareText = itemShareText(
+      title: detail.title,
+      itemId: widget.itemId,
+      baseUrl: source?.manifest?.baseUrl,
+      sourceName: source?.name,
+    );
+    final actions = [if (shareText != null) ItemShareButton(text: shareText)];
     final groups = _groupsOf(detail);
     final index = _group.clamp(0, groups.length - 1);
     final units = groups.isEmpty ? const <Unit>[] : groups[index].units;
@@ -253,6 +265,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                 leading: appBarBackButton(context),
                 pinned: true,
                 title: Text(detail.title),
+                actions: actions,
               ),
               SliverToBoxAdapter(child: header),
               unitsHeader,
@@ -268,6 +281,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             AppBar(
               leading: appBarBackButton(context),
               title: Text(detail.title),
+              actions: actions,
             ),
             Expanded(
               child: Row(
