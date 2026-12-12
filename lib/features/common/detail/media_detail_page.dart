@@ -10,6 +10,7 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/widgets/source_error_view.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
@@ -93,9 +94,21 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             onRetry: _retry,
           ),
         ),
-        _ => _Bare(
-          title: title,
-          child: const Center(child: CircularProgressIndicator()),
+        _ => _layout(
+          appBarTitle: title.isEmpty
+              ? const SkeletonLine(width: 144)
+              : Text(title),
+          header: _loadingHeader(context),
+          unitsHeader: _unitsHeading(
+            const SkeletonLine(width: 92),
+            const AppButton(
+              variant: AppButtonVariant.text,
+              onPressed: null,
+              child: SkeletonLine(width: 48),
+            ),
+          ),
+          unitCount: 12,
+          unitTile: (_, _) => const SkeletonTile(),
         ),
       },
     );
@@ -145,24 +158,16 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         extraActions: widget.extraActions,
       ),
     );
-    final unitsHeader = SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-        child: Row(
-          children: [
-            Text(
-              '章节（${units.length}）',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const Spacer(),
-            AppButton(
-              variant: AppButtonVariant.text,
-              icon: const Icon(Icons.swap_vert),
-              child: Text(_descending ? '倒序' : '正序'),
-              onPressed: () => setState(() => _descending = !_descending),
-            ),
-          ],
-        ),
+    final unitsHeader = _unitsHeading(
+      Text(
+        '章节（${units.length}）',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      AppButton(
+        variant: AppButtonVariant.text,
+        icon: const Icon(Icons.swap_vert),
+        child: Text(_descending ? '倒序' : '正序'),
+        onPressed: () => setState(() => _descending = !_descending),
       ),
     );
     final groupChips = groups.length > 1
@@ -222,10 +227,76 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       );
     }
 
+    return _layout(
+      appBarTitle: Text(detail.title),
+      header: header,
+      unitsHeader: unitsHeader,
+      groupChips: groupChips,
+      unitCount: ordered.length,
+      unitTile: unitTile,
+    );
+  }
+
+  Widget _unitsHeading(Widget title, Widget action) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+      child: Row(children: [title, const Spacer(), action]),
+    ),
+  );
+
+  Widget _loadingHeader(BuildContext context) => Padding(
+    padding: _Header.padding,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SkeletonCover(
+              width: _Header.coverWidth,
+              aspectRatio: _Header.coverAspectRatio,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: DefaultTextStyle(
+                style: Theme.of(context).textTheme.titleLarge!,
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonLine(width: 180),
+                    SizedBox(height: 4),
+                    SkeletonLine(width: 96),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            SkeletonBox(width: 104, height: 48, radius: 10),
+            SkeletonBox(width: 104, height: 48, radius: 10),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _layout({
+    required Widget appBarTitle,
+    required Widget header,
+    required Widget unitsHeader,
+    Widget? groupChips,
+    required int unitCount,
+    required IndexedWidgetBuilder unitTile,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final twoColumns = constraints.maxWidth >= detailTwoColumnMinWidth;
-        final unitList = ordered.isEmpty
+        final unitList = unitCount == 0
             ? const SliverToBoxAdapter(child: ListTile(title: Text('没有章节')))
             : twoColumns
             ? SliverPadding(
@@ -235,19 +306,16 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                     maxCrossAxisExtent: 360,
                     mainAxisExtent: 72,
                   ),
-                  itemCount: ordered.length,
+                  itemCount: unitCount,
                   itemBuilder: unitTile,
                 ),
               )
-            : SliverList.builder(
-                itemCount: ordered.length,
-                itemBuilder: unitTile,
-              );
+            : SliverList.builder(itemCount: unitCount, itemBuilder: unitTile);
         const bottom = SliverPadding(padding: EdgeInsets.only(bottom: 24));
         if (!twoColumns) {
           return CustomScrollView(
             slivers: [
-              SliverAppBar(pinned: true, title: Text(detail.title)),
+              SliverAppBar(pinned: true, title: appBarTitle),
               SliverToBoxAdapter(child: header),
               unitsHeader,
               ?groupChips,
@@ -259,7 +327,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
         return Column(
           children: [
-            AppBar(title: Text(detail.title)),
+            AppBar(title: appBarTitle),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -308,7 +376,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
-/// 加载中 / 出错时的页面骨架。
+/// 保留出错页的标题与返回入口。
 class _Bare extends StatelessWidget {
   const _Bare({required this.title, required this.child});
 
@@ -325,6 +393,10 @@ class _Bare extends StatelessWidget {
 }
 
 class _Header extends StatefulWidget {
+  static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
+  static const coverWidth = 112.0;
+  static const coverAspectRatio = coverWidth / 156;
+
   const _Header({
     required this.sourceId,
     required this.itemId,
@@ -359,7 +431,7 @@ class _HeaderState extends State<_Header> {
     final description = detail.description?.trim();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: _Header.padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -370,8 +442,8 @@ class _HeaderState extends State<_Header> {
                 sourceId: widget.sourceId,
                 url: detail.cover,
                 headers: widget.coverHeaders,
-                width: 112,
-                aspectRatio: 112 / 156,
+                width: _Header.coverWidth,
+                aspectRatio: _Header.coverAspectRatio,
               ),
               const SizedBox(width: 16),
               Expanded(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
@@ -57,7 +58,39 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     if (repos == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  AppChoiceChip(
+                    label: const Text('全部'),
+                    selected: true,
+                    onSelected: null,
+                  ),
+                  AppFilterChip(
+                    label: const Text('隐藏 NSFW'),
+                    selected: _hideNsfw,
+                    onSelected: null,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
+            const Expanded(
+              child: SkeletonList(
+                tile: SkeletonTile(
+                  leading: SkeletonBox(width: 24, height: 24, radius: 6),
+                  subtitleLines: 1,
+                  trailing: SkeletonBox(width: 56, height: 36, radius: 10),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
     if (repo == null) {

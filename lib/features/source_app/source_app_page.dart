@@ -9,6 +9,7 @@ import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/registry/providers.dart';
+import '../common/search_item_grid.dart';
 import '../common/source_app_link.dart';
 import '../common/source_header.dart';
 import '../common/source_search.dart';
@@ -73,7 +74,7 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
           ),
           title: const SourceTitle(source: null),
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const SearchItemGridSkeleton(),
       );
     }
     if (source?.isUsable == true && source!.appStructure != null) {
@@ -195,7 +196,7 @@ class SourceAppPage extends ConsumerWidget {
               : null,
         ),
         body: selected < 0
-            ? const Center(child: CircularProgressIndicator())
+            ? const SearchItemGridSkeleton()
             : IndexedStack(
                 index: searching ? 1 : 0,
                 sizing: StackFit.expand,
@@ -384,7 +385,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
         ),
         body: page == null || source == null
             ? !_registered || installed is AsyncLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const SearchItemGridSkeleton()
                   : const EmptyState(
                       icon: Icons.article_outlined,
                       message: '页面不存在',

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import 'cover_action.dart';
 import 'search_item_tile.dart';
@@ -73,5 +74,37 @@ class SearchItemCard extends ConsumerWidget {
         ),
       ],
     ),
+  );
+}
+
+class SearchItemCardSkeleton extends StatelessWidget {
+  const SearchItemCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SkeletonCover(aspectRatio: SearchItemCard.coverAspectRatio),
+      SizedBox(height: SearchItemCard.titleGap),
+      Flexible(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SkeletonBox(width: 92, height: 8),
+              ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SkeletonBox(width: 60, height: 8),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }

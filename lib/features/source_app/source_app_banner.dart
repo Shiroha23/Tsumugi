@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../shared/image/source_image.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 
 class SourceAppBanner extends StatefulWidget {
@@ -93,114 +94,100 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
       child: Column(
         children: [
           // 宽屏上按宽度铺满会占满整屏：高度不超过 _maxHeight，居中显示。
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: _maxHeight * widget.aspectRatio,
-            ),
-            child: AspectRatio(
-              aspectRatio: widget.aspectRatio,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: PageView.builder(
-                    controller: _pages,
-                    physics: widget.items.length == 1
-                        ? const NeverScrollableScrollPhysics()
+          _BannerFrame(
+            aspectRatio: widget.aspectRatio,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: PageView.builder(
+                controller: _pages,
+                physics: widget.items.length == 1
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                itemCount: widget.items.length,
+                onPageChanged: (index) => setState(() => _index = index),
+                itemBuilder: (context, index) {
+                  final item = widget.items[index];
+                  final link = item.link;
+                  return Semantics(
+                    button: link != null,
+                    label:
+                        link != null &&
+                            (item.title?.isNotEmpty != true) &&
+                            (item.subtitle?.isNotEmpty != true)
+                        ? '打开横幅内容'
                         : null,
-                    itemCount: widget.items.length,
-                    onPageChanged: (index) => setState(() => _index = index),
-                    itemBuilder: (context, index) {
-                      final item = widget.items[index];
-                      final link = item.link;
-                      return Semantics(
-                        button: link != null,
-                        label:
-                            link != null &&
-                                (item.title?.isNotEmpty != true) &&
-                                (item.subtitle?.isNotEmpty != true)
-                            ? '打开横幅内容'
-                            : null,
-                        child: InkWell(
-                          onTap: link == null
-                              ? null
-                              : () => widget.onLink(link),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              CoverImage(
-                                sourceId: widget.sourceId,
-                                url: item.image,
-                                headers: item.imageHeaders,
-                                expand: true,
-                              ),
-                              if (item.title != null || item.subtitle != null)
-                                Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        // 叠在图片上，与主题无关：深色遮罩 + 白字。
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.transparent,
-                                            Colors.black.withValues(
-                                              alpha: 0.72,
+                    child: InkWell(
+                      onTap: link == null ? null : () => widget.onLink(link),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CoverImage(
+                            sourceId: widget.sourceId,
+                            url: item.image,
+                            headers: item.imageHeaders,
+                            expand: true,
+                          ),
+                          if (item.title != null || item.subtitle != null)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    // 叠在图片上，与主题无关：深色遮罩 + 白字。
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.72),
+                                      ],
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      24,
+                                      16,
+                                      12,
+                                    ),
+                                    child: DefaultTextStyle(
+                                      style: theme.textTheme.bodyMedium!
+                                          .copyWith(color: Colors.white),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (item.title case final title?)
+                                            Flexible(
+                                              child: Text(
+                                                title,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                             ),
-                                          ],
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          24,
-                                          16,
-                                          12,
-                                        ),
-                                        child: DefaultTextStyle(
-                                          style: theme.textTheme.bodyMedium!
-                                              .copyWith(color: Colors.white),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              if (item.title case final title?)
-                                                Flexible(
-                                                  child: Text(
-                                                    title,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              if (item.subtitle
-                                                  case final subtitle?)
-                                                Flexible(
-                                                  child: Text(
-                                                    subtitle,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
+                                          if (item.subtitle
+                                              case final subtitle?)
+                                            Flexible(
+                                              child: Text(
+                                                subtitle,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -232,3 +219,36 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
 }
 
 const _maxHeight = 360.0;
+
+class SourceAppBannerSkeleton extends StatelessWidget {
+  const SourceAppBannerSkeleton({super.key, required this.aspectRatio});
+
+  final double aspectRatio;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Center(
+      child: _BannerFrame(
+        aspectRatio: aspectRatio,
+        child: const SkeletonBox(radius: 6),
+      ),
+    ),
+  );
+}
+
+class _BannerFrame extends StatelessWidget {
+  const _BannerFrame({required this.aspectRatio, required this.child});
+
+  final double aspectRatio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: _maxHeight * aspectRatio),
+    child: AspectRatio(
+      aspectRatio: aspectRatio,
+      child: ClipRRect(borderRadius: BorderRadius.circular(6), child: child),
+    ),
+  );
+}

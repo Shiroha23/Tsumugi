@@ -9,6 +9,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
@@ -59,7 +60,7 @@ class SourcesLauncherPage extends ConsumerWidget {
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const _LauncherSkeleton()
           : _Body(
               launchable: launchable.value ?? const [],
               searchOnly: searchOnly.value ?? const [],
@@ -151,18 +152,9 @@ class _Body extends ConsumerWidget {
             ),
           )
         else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 104,
-                mainAxisExtent: _SourceTile.extent(context),
-                crossAxisSpacing: 4,
-                mainAxisSpacing: 8,
-              ),
-              itemCount: tiles.length,
-              itemBuilder: (context, i) => _SourceTile(source: tiles[i]),
-            ),
+          _SourceGrid(
+            count: tiles.length,
+            builder: (context, i) => _SourceTile(source: tiles[i]),
           ),
         if (plain.isNotEmpty)
           SliverToBoxAdapter(child: _SearchOnlyGroup(sources: plain)),
@@ -172,11 +164,65 @@ class _Body extends ConsumerWidget {
   }
 }
 
+class _LauncherSkeleton extends StatelessWidget {
+  const _LauncherSkeleton();
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      if (WindowClass.of(context) != WindowClass.expanded)
+        const SliverToBoxAdapter(child: SearchEntry()),
+      _SourceGrid(
+        count: 18,
+        builder: (context, _) => const Padding(
+          padding: _SourceTile.padding,
+          child: Column(
+            children: [
+              SkeletonBox(
+                width: _SourceTile.iconSize,
+                height: _SourceTile.iconSize,
+                radius: 14,
+              ),
+              SizedBox(height: 6),
+              SkeletonBox(width: 44, height: 8),
+              SizedBox(height: 4),
+              SkeletonBox(width: 32, height: 8),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _SourceGrid extends StatelessWidget {
+  const _SourceGrid({required this.count, required this.builder});
+
+  final int count;
+  final IndexedWidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+    sliver: SliverGrid.builder(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 104,
+        mainAxisExtent: _SourceTile.extent(context),
+        crossAxisSpacing: 4,
+        mainAxisSpacing: 8,
+      ),
+      itemCount: count,
+      itemBuilder: builder,
+    ),
+  );
+}
+
 /// 源图块：首字占位图标（不加载清单中的 `icon`，会对源站发请求）、名称、类型与状态。
 class _SourceTile extends ConsumerWidget {
   const _SourceTile({required this.source});
 
-  static const _iconSize = 56.0;
+  static const iconSize = 56.0;
+  static const padding = EdgeInsets.symmetric(horizontal: 4, vertical: 6);
 
   /// 图块高度：图标与边距固定，两行文字按当前文字缩放计算（系统放大字体时不溢出）。
   static double extent(BuildContext context) {
@@ -188,7 +234,7 @@ class _SourceTile extends ConsumerWidget {
     }
 
     return 2 * 6 +
-        _iconSize +
+        iconSize +
         6 +
         line(theme.labelMedium) +
         line(theme.labelSmall) +
@@ -208,10 +254,10 @@ class _SourceTile extends ConsumerWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: () => context.push(SourceHomeRoutes.path(source.id)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        padding: padding,
         child: Column(
           children: [
-            SourceMonogram(name: source.name, size: _iconSize),
+            SourceMonogram(name: source.name, size: iconSize),
             const SizedBox(height: 6),
             Text(
               source.name,

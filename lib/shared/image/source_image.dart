@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import '../widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
 import 'image_providers.dart';
@@ -28,7 +29,6 @@ class SourceImage extends ConsumerStatefulWidget {
     this.fit,
     this.alignment = Alignment.center,
     this.placeholder,
-    this.compactProgress = false,
     this.errorWidget,
     this.semanticLabel,
   });
@@ -40,11 +40,8 @@ class SourceImage extends ConsumerStatefulWidget {
   final BoxFit? fit;
   final AlignmentGeometry alignment;
 
-  /// 加载中显示；默认为居中的 [ImageLoadingIndicator]（有总长度时为确定进度）。
+  /// 首帧解码前显示；未提供时使用 [ImageLoadingIndicator]。
   final Widget? placeholder;
-
-  /// 默认进度指示器使用小尺寸（封面等小图）。给出 [placeholder] 时无效。
-  final bool compactProgress;
 
   /// 失败时显示；为 null 时显示默认的“点击重试”占位。
   final Widget Function(BuildContext context, Object error, VoidCallback retry)?
@@ -75,18 +72,17 @@ class _SourceImageState extends ConsumerState<SourceImage> {
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return _sized(
-          widget.placeholder ??
-              Center(
-                child: ImageLoadingIndicator(
-                  progress: progress,
-                  compact: widget.compactProgress,
-                ),
-              ),
-        );
-      },
+      frameBuilder: widget.placeholder == null
+          ? null
+          : (context, child, frame, synchronous) =>
+                frame == null ? _sized(widget.placeholder!) : child,
+      loadingBuilder: widget.placeholder != null
+          ? null
+          : (context, child, progress) => progress == null
+                ? child
+                : _sized(
+                    Center(child: ImageLoadingIndicator(progress: progress)),
+                  ),
       errorBuilder: (context, error, _) {
         void retry() => _retry(provider);
         return _sized(
@@ -225,7 +221,7 @@ class CoverImage extends StatelessWidget {
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,
-                compactProgress: true,
+                placeholder: SkeletonBox(radius: borderRadius.topLeft.x),
                 errorWidget: (_, _, retry) => ImageErrorPlaceholder(
                   onRetry: retry,
                   compact: true,

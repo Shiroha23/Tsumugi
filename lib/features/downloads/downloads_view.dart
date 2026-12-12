@@ -8,6 +8,7 @@ import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_error_text.dart';
@@ -20,6 +21,9 @@ import 'download_routes.dart';
 /// 「我的 › 下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
 class DownloadsList extends ConsumerWidget {
   const DownloadsList({super.key});
+
+  static const _padding = EdgeInsets.symmetric(vertical: 8);
+  static const _coverWidth = 42.0;
 
   static bool get _iosHint => defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -37,19 +41,12 @@ class DownloadsList extends ConsumerWidget {
         message: '还没有下载的内容',
       ),
       AsyncData(:final value) => ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: _padding,
         itemCount: value.length + (_iosHint ? 1 : 0),
         itemBuilder: (context, index) {
           if (_iosHint && index == 0) {
             // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
-            return ListTile(
-              dense: true,
-              leading: const Icon(Icons.info_outline),
-              title: Text(
-                'iOS 上切到后台约 30 秒后下载会暂停，回到应用时自动继续。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            );
+            return _backgroundHint(context);
           }
           final i = index - (_iosHint ? 1 : 0);
           final d = value[i];
@@ -61,7 +58,7 @@ class DownloadsList extends ConsumerWidget {
           final source = sources[d.sourceId];
           return ListTile(
             leading: SizedBox(
-              width: 42,
+              width: _coverWidth,
               child: CoverImage(
                 sourceId: d.sourceId,
                 url: d.item.cover,
@@ -89,9 +86,26 @@ class DownloadsList extends ConsumerWidget {
         icon: Icons.error_outline,
         message: '下载列表加载失败：$error',
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => SkeletonList(
+        header: _iosHint ? _backgroundHint(context) : null,
+        padding: _padding,
+        tile: const SkeletonTile(
+          leading: SkeletonCover(width: _coverWidth),
+          subtitleLines: 1,
+        ),
+      ),
     };
   }
+
+  // iOS 在后台继续下载的时间有限（architecture §4.5.1）。
+  Widget _backgroundHint(BuildContext context) => ListTile(
+    dense: true,
+    leading: const Icon(Icons.info_outline),
+    title: Text(
+      'iOS 上切到后台约 30 秒后下载会暂停，回到应用时自动继续。',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
 
   static String _summary(List<DownloadUnit> units) {
     if (units.any((u) => u.status == DownloadStatus.running)) return ' · 下载中';
@@ -151,8 +165,8 @@ class DownloadItemPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(downloadItemProvider(sourceId, itemId)).value;
-    final units =
-        ref.watch(downloadUnitsProvider(sourceId, itemId)).value ?? const [];
+    final unitsState = ref.watch(downloadUnitsProvider(sourceId, itemId));
+    final units = unitsState.value ?? const [];
     final manager = ref.read(downloadManagerProvider);
     final title = item?.item.title ?? '';
     // 按源判断：同源其他条目的验证错误同样让本条目停在排队中。
@@ -194,33 +208,40 @@ class DownloadItemPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        children: [
-          if (pausing != null) _SourcePausedBanner(unit: pausing),
-          for (final u in units)
-            _UnitTile(
-              unit: u,
-              showGroup: groups.length > 1,
-              onOpen: item == null || u.status != DownloadStatus.done
-                  ? null
-                  : () => context.push(switch (item.item.mediaType) {
-                      MediaType.novel => NovelRoutes.reader(
-                        sourceId,
-                        itemId,
-                        u.unitId,
-                      ),
-                      MediaType.video => VideoRoutes.player(
-                        sourceId,
-                        itemId,
-                        u.unitId,
-                      ),
-                      _ => comicReaderLocation(sourceId, itemId, u.unitId),
-                    }),
-              onDelete: () => _confirmDelete(context, ref, title, unit: u),
+      body: unitsState.isLoading && !unitsState.hasValue
+          ? const SkeletonList(tile: SkeletonTile(subtitleLines: 1))
+          : ListView(
+              children: [
+                if (pausing != null) _SourcePausedBanner(unit: pausing),
+                for (final u in units)
+                  _UnitTile(
+                    unit: u,
+                    showGroup: groups.length > 1,
+                    onOpen: item == null || u.status != DownloadStatus.done
+                        ? null
+                        : () => context.push(switch (item.item.mediaType) {
+                            MediaType.novel => NovelRoutes.reader(
+                              sourceId,
+                              itemId,
+                              u.unitId,
+                            ),
+                            MediaType.video => VideoRoutes.player(
+                              sourceId,
+                              itemId,
+                              u.unitId,
+                            ),
+                            _ => comicReaderLocation(
+                              sourceId,
+                              itemId,
+                              u.unitId,
+                            ),
+                          }),
+                    onDelete: () =>
+                        _confirmDelete(context, ref, title, unit: u),
+                  ),
+                const SizedBox(height: 24),
+              ],
             ),
-          const SizedBox(height: 24),
-        ],
-      ),
     );
   }
 }

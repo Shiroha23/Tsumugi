@@ -14,6 +14,8 @@ import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/model/app_structure.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -1437,6 +1439,30 @@ void main() {
   });
 
   for (final layout in ['grid', 'list']) {
+    testWidgets('$layout feed 首个封面原位替换骨架', (tester) async {
+      final items = Completer<AppDataResult>();
+      final app = await _open(
+        tester,
+        _app({
+          'home': {'type': 'feed', 'layout': layout, 'data': _rule('feed')},
+        }),
+        onData: (_) => items.future,
+      );
+      final placeholder = find.byType(SkeletonCover).first;
+      final position = tester.getTopLeft(placeholder);
+      final size = tester.getSize(placeholder);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      items.complete(_items('结果'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SkeletonCover), findsNothing);
+      expect(find.text('结果0'), findsOneWidget);
+      final cover = find.byType(CoverImage).first;
+      expect(tester.getTopLeft(cover), position);
+      expect(tester.getSize(cover), size);
+      await app.dispose(tester);
+    });
+
     testWidgets('$layout feed 应用筛选初始值、翻页失败保留条目并可重试，子页可刷新', (tester) async {
       final calls = <AppDataRequest>[];
       var secondPageAttempts = 0;

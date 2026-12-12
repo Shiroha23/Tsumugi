@@ -5,6 +5,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/skeleton.dart';
 import 'open_item.dart';
 
 /// 「我的 › 历史」（architecture §4.7）：最近阅读与观看，点击从记录的进度继续。
@@ -33,7 +34,7 @@ class HistoryPage extends ConsumerWidget {
           message: '还没有阅读记录',
         ),
         AsyncData(:final value) => ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: _historyPadding,
           itemCount: value.length,
           itemBuilder: (context, i) => _HistoryTile(progress: value[i]),
         ),
@@ -41,7 +42,14 @@ class HistoryPage extends ConsumerWidget {
           icon: Icons.error_outline,
           message: '历史加载失败：$error',
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const SkeletonList(
+          padding: _historyPadding,
+          tile: SkeletonTile(
+            leading: SkeletonCover(width: _historyCoverWidth),
+            subtitleLines: 1,
+            trailing: SkeletonBox(width: 36, height: 36, radius: 10),
+          ),
+        ),
       },
     );
   }
@@ -64,6 +72,9 @@ class HistoryPage extends ConsumerWidget {
   }
 }
 
+const _historyPadding = EdgeInsets.symmetric(vertical: 8);
+const _historyCoverWidth = 42.0;
+
 class _HistoryTile extends ConsumerWidget {
   const _HistoryTile({required this.progress});
 
@@ -74,7 +85,7 @@ class _HistoryTile extends ConsumerWidget {
     final p = progress;
     return ListTile(
       leading: SizedBox(
-        width: 42,
+        width: _historyCoverWidth,
         child: CoverImage(
           sourceId: p.item.sourceId,
           url: p.item.cover,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/image/source_image.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../comic/detail/comic_routes.dart';
 import '../novel/novel_routes.dart';
@@ -38,6 +39,11 @@ class SearchItemTile extends StatelessWidget {
     this.onTap,
   });
 
+  static const coverWidth = 44.0;
+  static const coverAspectRatio = coverWidth / 60;
+  static const rowHeight = 72.0;
+  static const coverAlignment = ListTileTitleAlignment.top;
+
   final String sourceId;
   final SearchItem item;
   final MediaType type;
@@ -50,12 +56,14 @@ class SearchItemTile extends StatelessWidget {
       if (item.tags.isNotEmpty) item.tags.join(' · '),
     ].join('\n');
     return ListTile(
+      minTileHeight: rowHeight,
+      titleAlignment: coverAlignment,
       leading: CoverImage(
         sourceId: sourceId,
         url: item.cover,
         headers: item.coverHeaders,
-        width: 44,
-        aspectRatio: 44 / 60,
+        width: coverWidth,
+        aspectRatio: coverAspectRatio,
       ),
       title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle.isEmpty
@@ -72,3 +80,13 @@ class SearchItemTile extends StatelessWidget {
     );
   }
 }
+
+const searchItemTileSkeleton = SkeletonTile(
+  minTileHeight: SearchItemTile.rowHeight,
+  titleAlignment: SearchItemTile.coverAlignment,
+  leading: SkeletonCover(
+    width: SearchItemTile.coverWidth,
+    aspectRatio: SearchItemTile.coverAspectRatio,
+  ),
+  subtitleLines: 1,
+);

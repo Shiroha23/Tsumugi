@@ -10,9 +10,11 @@ import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../me/me_routes.dart';
 import '../common/cover_action.dart';
+import '../common/search_item_card.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
 import 'history_page.dart';
@@ -138,7 +140,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     : '书架里还没有${type.label}',
               ),
             ),
-            AsyncData(:final value) => SliverPadding(
+            AsyncError(:final error) => SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.error_outline,
+                message: '书架加载失败：$error',
+              ),
+            ),
+            _ => SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -147,24 +156,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                 ),
-                itemCount: value.length,
-                itemBuilder: (context, i) => _ShelfTile(
-                  entry: value[i],
-                  onTap: () => openFromLibrary(context, ref, value[i].item),
-                  onLongPress: () => _confirmRemove(value[i]),
-                ),
+                itemCount: entries.value?.length ?? 18,
+                itemBuilder: (context, i) {
+                  final entry = entries.value?[i];
+                  if (entry == null) {
+                    return const _ShelfTileLayout(
+                      cover: SkeletonCover(aspectRatio: null),
+                      title: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: SkeletonBox(width: 84, height: 10),
+                      ),
+                    );
+                  }
+                  return _ShelfTile(
+                    entry: entry,
+                    onTap: () => openFromLibrary(context, ref, entry.item),
+                    onLongPress: () => _confirmRemove(entry),
+                  );
+                },
               ),
-            ),
-            AsyncError(:final error) => SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.error_outline,
-                message: '书架加载失败：$error',
-              ),
-            ),
-            _ => const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
             ),
           },
         ],
@@ -181,8 +191,12 @@ class _ContinueSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final recent = ref.watch(recentHistoryProvider(limit: limit)).value;
-    if (recent == null || recent.isEmpty) return const SizedBox.shrink();
+    final history = ref.watch(recentHistoryProvider(limit: limit));
+    final recent = history.value;
+    final loading = history.isLoading && recent == null;
+    if (!loading && (recent == null || recent.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -211,15 +225,23 @@ class _ContinueSection extends ConsumerWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: recent.length,
+            itemCount: recent?.length ?? 4,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => _ContinueCard(progress: recent[i]),
+            itemBuilder: (context, i) => recent == null
+                ? const SkeletonBox(
+                    width: _continueCardWidth,
+                    radius: 12,
+                    card: true,
+                  )
+                : _ContinueCard(progress: recent[i]),
           ),
         ),
       ],
     );
   }
 }
+
+const _continueCardWidth = 248.0;
 
 class _ContinueCard extends ConsumerWidget {
   const _ContinueCard({required this.progress});
@@ -236,7 +258,7 @@ class _ContinueCard extends ConsumerWidget {
         ? ((page + 1) / count).clamp(0.0, 1.0)
         : null;
     return SizedBox(
-      width: 248,
+      width: _continueCardWidth,
       child: Card.filled(
         color: AppColors.of(context).card,
         shape: const RoundedRectangleBorder(
@@ -327,30 +349,48 @@ class _ShelfTile extends ConsumerWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 封面占满标题之外的高度：标题换行或系统字号放大时封面缩小，而不是溢出。
-          Expanded(
-            child: CoverImage(
-              sourceId: item.sourceId,
-              url: item.cover,
-              headers: item.coverHeaders,
-              expand: true,
-            ),
+      child: _ShelfTileLayout(
+        cover: CoverImage(
+          sourceId: item.sourceId,
+          url: item.cover,
+          headers: item.coverHeaders,
+          expand: true,
+        ),
+        title: Semantics(
+          excludeSemantics: true,
+          child: Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.of(context).coverTitle,
           ),
-          const SizedBox(height: 6),
-          Semantics(
-            excludeSemantics: true,
-            child: Text(
-              item.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.of(context).coverTitle,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _ShelfTileLayout extends StatelessWidget {
+  const _ShelfTileLayout({required this.cover, required this.title});
+
+  final Widget cover;
+  final Widget title;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 6.0;
+      final titleHeight = SearchItemCard.titleHeight(
+        context,
+      ).clamp(0.0, (constraints.maxHeight - gap).clamp(0.0, double.infinity));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: cover),
+          const SizedBox(height: gap),
+          SizedBox(height: titleHeight, child: title),
+        ],
+      );
+    },
+  );
 }

@@ -6,6 +6,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/widgets/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
@@ -190,7 +191,17 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           icon: Icons.error_outline,
           message: '读取已安装的源失败：$error',
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const SkeletonList(
+          header: Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: SkeletonLine(width: 88),
+          ),
+          tile: SkeletonTile(
+            leading: SkeletonBox(width: 24, height: 24, radius: 6),
+            subtitleLines: 1,
+            trailing: SkeletonBox(width: 52, height: 32, radius: 16),
+          ),
+        ),
       },
     );
   }

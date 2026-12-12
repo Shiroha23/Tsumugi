@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/comic/reader/comic_reader_page.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -39,6 +44,42 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  for (final wide in [false, true]) {
+    testWidgets(wide ? '双栏详情在原位替换骨架' : '单栏详情在原位替换骨架', (tester) async {
+      final detail = Completer<Detail>();
+      final app = AppHarness(
+        FakeFactory((m) => FakeSource(m, onDetail: (_) => detail.future)),
+      );
+      await app.install(tester, [fakeManifestJson('com.example.a')]);
+      await app.pump(tester, size: Size(wide ? 1100 : 390, 800));
+      app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+      await tester.pumpAndSettle();
+
+      final placeholder = find.byType(SkeletonCover);
+      final position = tester.getTopLeft(placeholder);
+      final size = tester.getSize(placeholder);
+      expect(find.byType(SkeletonTile), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      detail.complete(
+        const Detail(
+          id: _itemId,
+          title: '作品详情',
+          units: [Unit(id: 'u1', title: '测试章节')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SkeletonCover), findsNothing);
+      expect(find.byType(SkeletonTile), findsNothing);
+      expect(find.text('作品详情'), findsWidgets);
+      expect(find.text('测试章节'), findsOneWidget);
+      final cover = find.byType(CoverImage);
+      expect(tester.getTopLeft(cover), position);
+      expect(tester.getSize(cover), size);
+      await app.dispose(tester);
+    });
+  }
+
   testWidgets('渲染详情；多线路切换；正序 / 倒序；点击章节跳转阅读器路径', (tester) async {
     final app = AppHarness(
       FakeFactory((m) => FakeSource(m, onDetail: (id) async => _detail)),
