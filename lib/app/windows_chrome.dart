@@ -28,56 +28,49 @@ class _WindowsChromeState extends State<WindowsChrome> {
       _brightness = brightness;
       unawaited(window.setBrightness(brightness));
     }
-    // 标题栏融合（architecture §4.8）：不单独占一行。页面与侧栏从窗口顶边开始绘制，
-    // 侧栏的 Mica 一直透到顶边；顶部 32px 用 MediaQuery 的上边距让出，顶栏与侧栏内容随之下移，
-    // 窗口按钮画在内容区右上角，其余部分可拖动窗口。
-    final media = MediaQuery.of(context);
-    return Stack(
+    // 标题栏融合（architecture §4.8）：标题栏不画自己的底色。Windows 11 上透出 Mica，
+    // 与侧栏的 Mica 连成一片；内容区从标题栏下方开始，窗口按钮在右上角，其余部分可拖动窗口。
+    // Windows 10 没有 Mica，用页面底色。
+    // 注：曾试过把标题栏叠在页面上方（Stack + MediaQuery 上边距），在实机上首帧之后
+    // 画面停止更新（只剩白底），原因未查明，因此保持单独一行。
+    return Column(
       children: [
-        MediaQuery(
-          data: media.copyWith(
-            padding: media.padding.copyWith(
-              top: media.padding.top + WindowsChrome.captionHeight,
-            ),
-            viewPadding: media.viewPadding.copyWith(
-              top: media.viewPadding.top + WindowsChrome.captionHeight,
-            ),
-          ),
-          child: widget.child,
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: WindowsChrome.captionHeight,
-          child: Row(
-            children: [
-              Expanded(child: window.dragArea(const SizedBox.expand())),
-              _CaptionButton(
-                label: '最小化',
-                glyph: _CaptionGlyph.minimize,
-                onPressed: window.minimize,
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: window.maximized,
-                builder: (context, maximized, _) => window.snapArea(
-                  _CaptionButton(
-                    label: maximized ? '还原' : '最大化',
-                    glyph: maximized
-                        ? _CaptionGlyph.restore
-                        : _CaptionGlyph.maximize,
-                    onPressed: window.toggleMaximized,
+        ColoredBox(
+          color: window.usesMica
+              ? Colors.transparent
+              : AppColors.of(context).background,
+          child: SizedBox(
+            height: WindowsChrome.captionHeight,
+            child: Row(
+              children: [
+                Expanded(child: window.dragArea(const SizedBox.expand())),
+                _CaptionButton(
+                  label: '最小化',
+                  glyph: _CaptionGlyph.minimize,
+                  onPressed: window.minimize,
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: window.maximized,
+                  builder: (context, maximized, _) => window.snapArea(
+                    _CaptionButton(
+                      label: maximized ? '还原' : '最大化',
+                      glyph: maximized
+                          ? _CaptionGlyph.restore
+                          : _CaptionGlyph.maximize,
+                      onPressed: window.toggleMaximized,
+                    ),
                   ),
                 ),
-              ),
-              _CaptionButton(
-                label: '关闭窗口',
-                glyph: _CaptionGlyph.close,
-                onPressed: window.close,
-              ),
-            ],
+                _CaptionButton(
+                  label: '关闭窗口',
+                  glyph: _CaptionGlyph.close,
+                  onPressed: window.close,
+                ),
+              ],
+            ),
           ),
         ),
+        Expanded(child: widget.child),
       ],
     );
   }

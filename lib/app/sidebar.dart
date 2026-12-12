@@ -152,11 +152,10 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 有自绘标题栏时，顶部 32px 已由 WindowsChrome 经 SafeArea 让出（可拖动）。
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   12,
-                  window == null ? 12 : 4,
+                  window == null ? 12 : 4, // 有自绘标题栏时上方已有 32px 的可拖动行
                   12,
                   8,
                 ),
