@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/engine/script/static_exports.dart';
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/manifest.dart';
@@ -16,7 +15,7 @@ bool supportsSourceSearch(SourceManifest manifest) => switch (manifest.engine) {
   ).contains('search'),
 };
 
-class SourceSearchField extends StatefulWidget {
+class SourceSearchField extends StatelessWidget {
   const SourceSearchField({
     super.key,
     required this.keyword,
@@ -29,28 +28,17 @@ class SourceSearchField extends StatefulWidget {
   final bool autofocus;
 
   @override
-  State<SourceSearchField> createState() => _SourceSearchFieldState();
-}
-
-class _SourceSearchFieldState extends State<SourceSearchField> {
-  late final _controller = TextEditingController(text: widget.keyword);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AppTextField(
+  Widget build(BuildContext context) => TextFormField(
     key: const ValueKey('source-home-search'),
-    controller: _controller,
-    autofocus: widget.autofocus,
+    initialValue: keyword,
+    autofocus: autofocus,
     textInputAction: TextInputAction.search,
-    hintText: '在此源中搜索',
-    compact: true,
-    prefix: widget.autofocus ? null : const AppIcon(Icons.search),
-    onSubmitted: widget.onSubmit,
+    decoration: InputDecoration(
+      hintText: '在此源中搜索',
+      isDense: true,
+      prefixIcon: autofocus ? null : const Icon(Icons.search),
+    ),
+    onFieldSubmitted: onSubmit,
   );
 }
 

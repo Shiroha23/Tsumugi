@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../ui/adaptive/adaptive.dart';
-
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.message});
 
@@ -17,7 +15,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(icon, size: 56, color: color),
+            Icon(icon, size: 56, color: color),
             const SizedBox(height: 12),
             Text(
               message,

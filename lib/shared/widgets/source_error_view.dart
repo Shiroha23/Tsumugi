@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../ui/adaptive/adaptive.dart';
 import '../../sources/runtime/source_error_text.dart';
 import '../webview/providers.dart';
 
@@ -71,18 +70,18 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final actions = [
       if (info.needsVerification && widget.sourceId != null)
         TextButton.icon(
-          icon: const AppIcon(Icons.verified_user_outlined),
+          icon: const Icon(Icons.verified_user_outlined),
           label: const Text('打开验证页'),
           onPressed: _verifying ? null : _openVerification,
         ),
       if (onRetry != null)
         TextButton.icon(
-          icon: const AppIcon(Icons.refresh),
+          icon: const Icon(Icons.refresh),
           label: const Text('重试'),
           onPressed: onRetry,
         ),
     ];
-    final icon = AppIcon(
+    final icon = Icon(
       info.needsVerification ? Icons.gpp_maybe_outlined : Icons.error_outline,
       color: scheme.error,
     );
@@ -123,7 +122,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(icon.icon, size: 48, color: scheme.error),
+            Icon(icon.icon, size: 48, color: scheme.error),
             const SizedBox(height: 12),
             Text(info.title, style: Theme.of(context).textTheme.titleMedium),
             if (detail != null) ...[

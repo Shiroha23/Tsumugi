@@ -10,7 +10,6 @@ import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/manifest_file_picker.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -85,7 +84,7 @@ void main() {
   testWidgets('没有源时显示空状态与导入按钮', (tester) async {
     await pumpPage(tester);
     expect(find.text('还没有安装任何源'), findsOneWidget);
-    expect(find.widgetWithText(AppButton, '导入源'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '导入源'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -118,7 +117,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(TextButton, '安装'));
+    await tester.tap(find.widgetWithText(FilledButton, '安装'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
@@ -179,7 +178,7 @@ void main() {
     expect(find.text('api.example.com'), findsOneWidget);
     expect(find.text('*.img.example.com'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '安装'));
+    await tester.tap(find.widgetWithText(FilledButton, '安装'));
     await tester.pumpAndSettle();
 
     expect(find.text('漫画（1）'), findsOneWidget);
@@ -213,7 +212,7 @@ void main() {
 
     expect(find.text('更新源'), findsOneWidget);
     expect(find.text('1.0.0 → 1.2.0'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '更新'));
+    await tester.tap(find.widgetWithText(FilledButton, '更新'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('v1.2.0'), findsOneWidget);
@@ -238,7 +237,7 @@ void main() {
     expect(find.text('登录后读取的网页存储'), findsOneWidget);
     expect(find.text('access_token（新增）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '更新'));
+    await tester.tap(find.widgetWithText(FilledButton, '更新'));
     await tester.pumpAndSettle();
     final confirmation = find.ancestor(
       of: find.text('确认新增的源权限'),
@@ -285,15 +284,15 @@ void main() {
     await registry.importText(fixture('declarative_comic.json'));
     await pumpPage(tester);
 
-    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
-    await tester.tap(find.byType(AppSwitch));
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     expect((await registry.get('com.example.comic'))!.enabled, isFalse);
     expect(find.textContaining('已停用'), findsOneWidget);
 
-    await tester.tap(find.byType(AppSwitch));
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect((await registry.get('com.example.comic'))!.enabled, isTrue);
     await unmount(tester);
@@ -328,7 +327,7 @@ void main() {
     expect(session.userAgent, 'UA');
 
     await openMenuItem(tester, '清除 Cookie 与登录状态');
-    await tester.tap(find.widgetWithText(TextButton, '清除'));
+    await tester.tap(find.widgetWithText(FilledButton, '清除'));
     await tester.pumpAndSettle();
     expect(find.text('已清除「示例漫画」的 Cookie 与登录状态'), findsOneWidget);
     expect(session.userAgent, isNull);
@@ -363,7 +362,7 @@ void main() {
 
     await pumpPage(tester, persistence: persistence);
     await openMenuItem(tester, '删除');
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
     await tester.pumpAndSettle();
     // 删除在 fake async 区域中排队：交替让真实 IO 完成并推进 fake 时间。
     for (var i = 0; i < 50 && file.existsSync(); i++) {
@@ -388,7 +387,7 @@ void main() {
     expect(find.text('示例漫画'), findsOneWidget);
 
     await openMenuItem(tester, '删除');
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
     await tester.pumpAndSettle();
 
     expect(find.text('还没有安装任何源'), findsOneWidget);
@@ -410,7 +409,7 @@ void main() {
     await tester.tap(find.byTooltip('排序'));
     await tester.pumpAndSettle();
     expect(find.text('拖动调整顺序'), findsOneWidget);
-    expect(find.byType(AppSwitch), findsNothing);
+    expect(find.byType(Switch), findsNothing);
     final handle = find.byIcon(Icons.drag_handle).first;
     final tileHeight = tester.getSize(find.byType(ListTile).first).height;
     final gesture = await tester.startGesture(tester.getCenter(handle));
@@ -435,7 +434,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, '完成'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.drag_handle), findsNothing);
-    expect(find.byType(AppSwitch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(3));
     await unmount(tester);
   });
 
@@ -476,7 +475,7 @@ void main() {
       await pumpPage(tester);
       await openMenuItem(tester, '源设置');
       await tester.enterText(find.byType(TextField), '😀' * 513);
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('最长 1024 个字符'), findsOneWidget);
@@ -492,7 +491,7 @@ void main() {
       await openMenuItem(tester, '源设置');
       await registry.remove(s.id);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pumpAndSettle();
       expect(find.text('源不可用，设置未保存'), findsOneWidget);
       expect(find.textContaining('已保存「'), findsNothing);
@@ -513,12 +512,12 @@ void main() {
       expect(find.text('镜像路径'), findsOneWidget);
       expect(find.text('将来的类型'), findsNothing); // 未知类型不显示
       expect(
-        tester.widget<AppSwitchTile>(find.byType(AppSwitchTile)).value,
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         isTrue,
       );
 
       // 取消：不写库。
-      await tester.tap(find.byType(AppSwitchTile));
+      await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
@@ -529,11 +528,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('low').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(AppSwitchTile));
+      await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '/m\nirror');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
@@ -553,7 +552,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('mid'), findsOneWidget);
       expect(find.text('/mirror'), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pumpAndSettle();
       expect((await registry.get(s.id))!.storedSettings, isEmpty);
       await unmount(tester);

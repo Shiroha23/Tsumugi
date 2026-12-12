@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
@@ -197,8 +196,7 @@ class SourceAppContent extends StatelessWidget {
                   else
                     const Spacer(),
                   if (section.more case final more?)
-                    AppButton(
-                      variant: AppButtonVariant.text,
+                    TextButton(
                       onPressed: () => onLink(more),
                       child: const Text('更多 ›'),
                     ),
