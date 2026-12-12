@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/adaptive/ios_swipe_actions.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/download/providers.dart';
@@ -133,39 +135,42 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .values
         .whereType<SourceUpdateAvailable>()
         .length;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_sorting ? '拖动调整顺序' : '源管理'),
-        actions: _sorting
-            ? [
+    return AppListPage(
+      title: Text(_sorting ? '拖动调整顺序' : '源管理'),
+      actions: _sorting
+          ? [
+              if (isIosInterface(context))
+                AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => setState(() => _sorting = false),
+                  child: const Text('完成'),
+                )
+              else
                 TextButton(
                   onPressed: () => setState(() => _sorting = false),
                   child: const Text('完成'),
                 ),
-                const SizedBox(width: 8),
-              ]
-            : [
-                IconButton(
-                  onPressed: () => setState(() => _sorting = true),
-                  tooltip: '排序',
-                  icon: const Icon(Icons.swap_vert),
-                ),
-                IconButton(
-                  onPressed: _openRepositories,
-                  tooltip: '规则仓库',
-                  icon: Badge(
-                    isLabelVisible: updates > 0,
-                    label: Text('$updates'),
-                    child: const Icon(Icons.inventory_2_outlined),
-                  ),
-                ),
-                IconButton(
-                  onPressed: _import,
-                  tooltip: '导入源',
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-      ),
+              const SizedBox(width: 8),
+            ]
+          : [
+              AppIconButton(
+                onPressed: () => setState(() => _sorting = true),
+                label: '排序',
+                icon: const AppIcon(Icons.swap_vert),
+              ),
+              AppIconButton(
+                onPressed: _openRepositories,
+                label: '规则仓库',
+                badgeCount: updates,
+                icon: const AppIcon(Icons.inventory_2_outlined),
+              ),
+              AppIconButton(
+                onPressed: _import,
+                label: '导入源',
+                icon: const AppIcon(Icons.add),
+              ),
+            ],
+
       body: switch (sources) {
         AsyncValue(:final value?) when value.isEmpty => Center(
           child: Column(
@@ -177,7 +182,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               ),
               AppButton(
                 onPressed: _import,
-                icon: const Icon(Icons.add),
+                icon: const AppIcon(Icons.add),
                 child: const Text('导入源'),
               ),
             ],
@@ -223,71 +228,69 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       proxyDecorator: (child, _, _) => Material(child: child),
       itemBuilder: (context, i) {
         final s = group[i];
-        return _SourceTile(
+        return IosGroupedRow(
           key: ValueKey(s.id),
-          index: i,
-          source: s,
-          sorting: _sorting,
-          repositoryStatus: statuses[s.id],
-          onEnabledChanged: (v) =>
-              ref.read(sourceRegistryProvider).setEnabled(s.id, v),
-          onActions: (position) => _showActions(s, statuses[s.id], position),
+          first: i == 0,
+          last: i == group.length - 1,
+          child: _SourceTile(
+            index: i,
+            source: s,
+            sorting: _sorting,
+            repositoryStatus: statuses[s.id],
+            onEnabledChanged: (v) =>
+                ref.read(sourceRegistryProvider).setEnabled(s.id, v),
+            actions: _rowActions(s, statuses[s.id]),
+          ),
         );
       },
     );
   }
 
-  /// 点行打开的操作面板（architecture §4.7「源管理」）。
-  Future<void> _showActions(
+  List<IosRowAction> _rowActions(
     InstalledSource source,
     SourceRepositoryStatus? status,
-    Offset? position,
-  ) async {
+  ) {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
-    final action = await showAppActions<_SourceAction>(
-      context: context,
-      title: Text(source.name),
-      position: position,
-      actions: [
-        if (m != null && source.enabled)
-          AppDialogAction(
-            label: '打开',
-            icon: Icons.open_in_new,
-            onPressed: () => _SourceAction.open,
-          ),
-        if (update != null)
-          AppDialogAction(
-            label: '更新',
-            icon: Icons.system_update_alt,
-            onPressed: () => _SourceAction.update,
-          ),
-        if (SourceActions.hasSettings(source))
-          AppDialogAction(
-            label: '源设置',
-            icon: Icons.tune,
-            onPressed: () => _SourceAction.settings,
-          ),
-        if (m != null)
-          AppDialogAction(
-            label: '登录 / 打开网页',
-            icon: Icons.login,
-            onPressed: () => _SourceAction.login,
-          ),
-        AppDialogAction(
-          label: '清除 Cookie 与登录状态',
-          icon: Icons.cookie_outlined,
-          onPressed: () => _SourceAction.clearSession,
-        ),
-        AppDialogAction(
-          label: '删除',
-          icon: Icons.delete_outline,
-          onPressed: () => _SourceAction.remove,
-          isDestructive: true,
-        ),
-      ],
+    IosRowAction action(
+      String label,
+      IconData icon,
+      _SourceAction id, {
+      bool destructive = false,
+    }) => IosRowAction(
+      label,
+      () => _activate(id, source, update),
+      icon: icon,
+      destructive: destructive,
     );
-    if (action == null || !mounted) return;
+    return [
+      if (m != null && source.enabled)
+        action('打开', Icons.open_in_new, _SourceAction.open),
+      if (update != null)
+        action('更新', Icons.system_update_alt, _SourceAction.update),
+      if (SourceActions.hasSettings(source))
+        action('源设置', Icons.tune, _SourceAction.settings),
+      if (m != null) action('登录 / 打开网页', Icons.login, _SourceAction.login),
+      action(
+        '清除 Cookie 与登录状态',
+        Icons.cookie_outlined,
+        _SourceAction.clearSession,
+      ),
+      action(
+        '删除',
+        Icons.delete_outline,
+        _SourceAction.remove,
+        destructive: true,
+      ),
+    ];
+  }
+
+  Future<void> _activate(
+    _SourceAction action,
+    InstalledSource source,
+    SourceUpdateAvailable? update,
+  ) async {
+    if (!mounted) return;
     final actions = SourceActions(context, ref);
     switch (action) {
       case _SourceAction.open:
@@ -330,13 +333,12 @@ class _GroupHeader extends StatelessWidget {
 /// 源管理的一行：只有启用开关；点行打开操作面板。排序模式下开关换成拖动柄，点行无效。
 class _SourceTile extends StatelessWidget {
   const _SourceTile({
-    super.key,
     required this.index,
     required this.source,
     required this.sorting,
     this.repositoryStatus,
     required this.onEnabledChanged,
-    required this.onActions,
+    required this.actions,
   });
 
   final int index;
@@ -346,7 +348,7 @@ class _SourceTile extends StatelessWidget {
   /// 来自仓库的源的状态（可更新 / 需要更新客户端 / 仓库已移除）。
   final SourceRepositoryStatus? repositoryStatus;
   final ValueChanged<bool> onEnabledChanged;
-  final ValueChanged<Offset?> onActions;
+  final List<IosRowAction> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -369,12 +371,25 @@ class _SourceTile extends StatelessWidget {
           },
         ].join(' · ');
     final muted = theme.colorScheme.onSurfaceVariant;
+    final ios = isIosInterface(context);
+    final desktop = !ios && isDesktopPlatform(theme.platform);
+    void showActions([Offset? position]) {
+      if (ios) {
+        IosRowAction.showMenu(context, actions, title: source.name);
+      } else {
+        runAppActions(
+          context: context,
+          title: Text(source.name),
+          position: position,
+          actions: [for (final action in actions) action.toDialogAction()],
+        );
+      }
+    }
 
-    final desktop = isDesktopPlatform(theme.platform);
     final row = Material(
       type: MaterialType.transparency,
       child: ListTile(
-        leading: Icon(
+        leading: AppIcon(
           m == null ? Icons.error_outline : source.type.icon,
           color: m == null
               ? theme.colorScheme.error
@@ -394,27 +409,35 @@ class _SourceTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
         ),
-        onTap: sorting ? null : () => onActions(null),
-        onLongPress: sorting || !desktop ? null : () => onActions(null),
+        onTap: sorting ? null : showActions,
+        onLongPress: sorting || !desktop ? null : showActions,
         trailing: sorting
             ? ReorderableDragStartListener(
                 index: index,
                 child: const Padding(
                   padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                  child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
                 ),
               )
             : AppSwitch(
                 value: source.enabled,
+                inScrollingList: true,
                 semanticLabel: '启用 ${source.name}',
                 onChanged: m == null ? null : onEnabledChanged,
               ),
       ),
     );
+    if (ios && !sorting) {
+      return IosSwipeActions(
+        actions: actions,
+        menuTitle: source.name,
+        child: row,
+      );
+    }
     if (sorting || !desktop) return row;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onSecondaryTapUp: (details) => onActions(details.globalPosition),
+      onSecondaryTapUp: (details) => showActions(details.globalPosition),
       child: DesktopFocusRing(child: row),
     );
   }

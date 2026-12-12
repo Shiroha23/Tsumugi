@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/adaptive/ios_page.dart';
 import '../../shared/download/providers.dart';
 import 'downloads_view.dart';
 
@@ -11,8 +12,16 @@ class DownloadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isIosInterface(context)) {
+      return const DownloadsList(
+        iosPageHeader: IosGroup(children: [DownloadUsageTile()]),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('下载')),
+      appBar: AppBar(
+        leading: appBarBackButton(context),
+        title: const Text('下载'),
+      ),
       body: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -62,7 +71,7 @@ class DownloadUsageTile extends ConsumerWidget {
       (_, _) => ref.invalidate(downloadTotalBytesProvider),
     );
     return ListTile(
-      leading: const Icon(Icons.sd_storage_outlined),
+      leading: const AppIcon(Icons.sd_storage_outlined),
       title: const Text('已下载内容'),
       subtitle: Text(switch (total) {
         AsyncData(:final value) => '占用 ${formatBytes(value)}',

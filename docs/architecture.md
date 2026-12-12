@@ -587,7 +587,7 @@ docs/
 
 ### 4.8 视觉设计：内容统一，iOS 控件原生（2026-12，设计）
 
-> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1、2、3、5、6 步已实现。只改视觉、控件与系统交互，不改 §4.7 的结构与路由。
+> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1–6 步已实现。只改视觉、控件与系统交互，不改 §4.7 的结构与路由。
 
 **取舍**（三轮草图，在设计讨论中给用户看过）
 
@@ -608,7 +608,7 @@ docs/
 | 页面结构与布局（§4.7）、分组与文案 | 开关、滑块、分段选择、下拉、按钮、输入框 | 系统字体 |
 | 内容：封面卡片、「继续」卡片、源图块、章节列表、类型筛选 | 对话框、操作菜单、右键 / 弹出菜单、底部面板、提示 | 窗口材质与标题栏（Windows）、状态栏与导航栏（Android） |
 | 配色（下表）与强调色，强调色也用于各控件的开启态 | 底栏 / 侧栏 / 顶栏与返回按钮 | 页面转场、返回手势、滚动效果 |
-| 字号层级、间距、导航与内容图标（书架 · 源 · 我的等） | 控件自带的图标 | |
+| 字号层级、间距 | 导航、内容与控件图标 | |
 
 **Tsumugi 控件**（Android 与 Windows 共用；颜色取下面配色表的灰阶，深浅色各一套）：
 开关开启为强调色、关闭为灰底，白色圆钮；分段选择为灰底（选中底色）中的白色滑块（深色为提亮的灰块），圆角 10；
@@ -649,7 +649,7 @@ docs/
 | 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | 侧栏透出 Mica（Windows 11；Windows 10 退回侧栏灰）、标题栏融合（自绘最小化 / 最大化 / 关闭，Win+Z 与拖到屏幕边缘可贴靠） |
 | 交互 | 系统转场、边缘右滑返回、回弹 | 同左 | 系统转场、预测性返回、拉伸效果 | 淡入、悬停高亮、键盘焦点框、细滚动条（悬停变粗）、右键菜单（见下文「原生体验」） |
 
-- 控件自带的图标：iOS 用 SF Symbols；Android 与 Windows 用与导航相同的那套线性图标。导航与内容图标三端用同一套。
+- 图标：iOS 的导航、内容与控件均使用 CupertinoIcons，原生玻璃底栏使用对应的 SF Symbols；Android 与 Windows 沿用 Material Symbols。
 - Windows 只有侧栏透出 Mica（会随壁纸带一点色调）；内容区与方向 D 一致：白底，与侧栏之间一条分隔线，不缩进、不加圆角，窗口按钮画在内容区右上角。
   侧栏用 Mica 还是 Mica Alt（`tabbed`）按截图定。
   菜单与对话框的亚克力模糊、任务栏下载进度、系统媒体控制、跳转列表不在本节范围。
@@ -671,25 +671,26 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 
 - 字号层级（22 / 15 / 13 / 14 / 12）是默认字号下的值，随系统字号缩放；页面在系统最大字号下不得溢出，测试覆盖。
 - 读屏（VoiceOver / TalkBack / 讲述人）：所有可点元素有中文标签，封面网格按「标题，源名称」朗读。
-- iOS 的两项在第 4 步前出示意图再定：列表 / 设置页是否用 iOS 的浅灰分组背景（`#F2F2F7`）而非方向 D 的白底；
-  图标是否改用 SF Symbols（许可只允许在苹果平台使用，Flutter 中只能经原生控件调用）或 `CupertinoIcons`，还是保持三端同一套。
+- iOS 列表 / 设置页用内嵌分组样式：背景浅色 `#F2F2F7` / 深色 `#000000`，分组卡片白色 / `#1C1C1E`、圆角 10；书架网格、源主页与阅读器沿用方向 D。
+  导航、内容与控件的图标均按上文适配。
 
 **实现方式**：新增自适应控件层 `lib/shared/ui/adaptive/`。启动时按平台与系统版本确定 `AppPlatformStyle`（`cupertinoGlass` / `cupertino` / `tsumugi`；Android、Windows 与其他平台为 `tsumugi`），
 页面只用 `AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、`showAppDialog`、`showAppMenu`、`AppTextField`、`AppNavigationBar` 等，不直接用 Material / Cupertino 控件。
 以后若 Android / Windows 改回原生，只需在这一层增加风格。
 内容组件与配色放在 `ThemeExtension`（`AppColors`、`AppTypography`）中，三种风格共用。widget 测试可强制指定风格，各风格分别测试与截图（iOS 26 原生控件只能在 iOS 模拟器上截图）。
 
-第 2 步通过 `ThemeData.platform` 选择样式（iOS / macOS 用 Cupertino），测试可通过
+第 2 步通过 `ThemeData.platform` 选择样式，第 4 步在 iOS 26 起使用 `cupertinoGlass`，iOS 15–25 / macOS 用 Cupertino。测试可通过
 `AppPlatformStyleScope` 覆盖。已迁移开关、滑块、分段选择、独立按钮、输入框、源与仓库菜单，以及下载、
 小说导出、同步源审核、源导入、仓库添加 / 安装与源设置弹窗。复杂弹窗内容可包含 Material 表单控件。
 保留 §4.7 的导航与断点，暂不抽取 `AppNavigationBar`；顶栏与行内链接可沿用文字按钮，
 漫画阅读设置及视频清晰度、字幕、倍速保留带选中态的 Material 菜单。
 
-**依赖**（均与 GPL-3.0 兼容；都是平台专属依赖，只在对应平台调用，其他平台的构建由 CI 验证）
+**依赖**（均与 GPL-3.0 兼容；原生依赖只在对应平台调用，其他平台的构建由 CI 验证）
 
 | 包 | 版本 / 许可 | 平台 | 用途与注意 |
 |---|---|---|---|
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
+| `cupertino_icons` | ^2.0.0 / MIT | iOS 风格 | 直接依赖，提供 CupertinoIcons 字形所用的字体 |
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
 | [`window_manager`](https://pub.dev/packages/window_manager) | 0.5.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮。0.6.x 起经 cnativeapi 为所有平台（含 Android、iOS）编译 C++ 库，Linux 上还需 GTK，未采用；代价是自绘最大化按钮上不弹出 Windows 11 贴靠布局 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
@@ -700,14 +701,20 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 1. （已实现）主题基础：配色、字号、`ThemeExtension`；内容组件按上文；「我的」中新增「外观」设置页（主题模式、强调色）。不引入新依赖。
 2. （已实现）自适应控件层，先做 `tsumugi` 与 `cupertino` 两种风格；各页改用自适应控件；Tsumugi 底栏 / 侧栏；
    原生体验中与平台无关的部分：点按反馈（去掉水波纹）、平台转场与返回手势（含 Android 预测性返回）、滚动效果、触感反馈、
-   字号随系统缩放、中文读屏标签。封面长按在 Android / iOS 时触发中等触感反馈。
+   字号随系统缩放、中文读屏标签。封面长按在 Android 时触发中等触感反馈；iOS 第 4 步改为轻触感。
    测试：主页面及示例源主页在 400×860、1280×800 下按 2 倍字号渲染；验证封面、继续卡片和顶栏按钮的读屏标签及长按反馈。
 3. （已实现）Windows：标题栏融合与 Mica（Windows 11 侧栏透出窗口材质，Windows 10 用侧栏底色）；桌面紧凑密度、悬停、右键菜单、键盘快捷键与焦点遍历；增强对比度与关闭动画。
    标题栏按钮自绘线条。书架移出与「继续」卡片长按仍直接执行原操作，右键菜单提供对应入口。高对比度采用应用的黑白灰变体。
    标题栏为窗口顶部单独的 32px 一行，不画底色：Windows 11 上与侧栏一起透出 Mica（采用 Mica，不用 Mica Alt），内容区从其下方开始；Windows 10 用页面底色。
    已在 Windows 11 实机（window_manager 0.6.0 时）确认 Mica、标题栏与三档宽度；换用 0.5.2 后的实机显示、窗口贴靠及与 libmpv / WebView2 同窗显示待验证。
-4. iOS：先出示意图定上文两项；`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；大标题导航栏、底栏收小与搜索按钮、
-   左滑操作、长按预览菜单、底部面板、辅助功能设置、iPad 侧栏；在 CI 的 iOS 模拟器上跑测试并截图。
+4. （已实现）iOS：原生开关、滑块、分段、按钮与菜单；长列表的开关、复杂或可点遮罩关闭的弹窗等保留 Cupertino 控件。
+   外壳与设置页用大标题导航栏；窄屏在 iOS 15–25 用毛玻璃底栏，26+ 用原生 `CNTabBar` 与独立搜索按钮。
+   包的系统收小需要原生列表；这里保留 Flutter 列表，由滚动方向收窄底栏。支持点状态栏回顶部、历史 / 下载 / 源左滑操作、
+   封面长按预览、半屏与全屏面板、iPad 侧栏折叠。降低透明度读包提供的系统状态；减弱动态效果时关闭回弹，封面改用操作表。
+   增强对比度使用三端共用的黑白灰主题。
+   （已实现）全局图标通过 `AppIcon` 与 `adaptiveIcon` 统一映射，覆盖导航、内容及控件；源入口用 Cupertino 图标库中的立方体，底栏选中态用实心字形。
+   Flutter 内置许可证页面仍由框架绘制。
+   CI 手动开启 `screenshots` 可在 iOS 模拟器输出五个页面的深浅色截图（`ios-screenshots`）。
 5. （已实现）「跟随系统颜色」选项。通过 `dynamic_color` 读取系统颜色；浅色对纯白至少 3:1，深色对 `#111111` 至少 4.5:1，必要时逐步调整 HSL 明度。
    选项写入外观偏好；使用系统颜色时停用预设色块，关闭后恢复所选预设。系统颜色在首次查询时读取，当前会话内复用。
 6. （已实现）系统分享（三端）：漫画、小说、视频的详情顶栏与书架封面长按操作加入「分享」。音乐详情尚无页面；

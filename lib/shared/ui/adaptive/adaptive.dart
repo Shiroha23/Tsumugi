@@ -1,10 +1,18 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_tokens.dart';
 import '../desktop_interaction.dart';
+import 'app_icons.dart';
+import 'app_platform_style.dart';
+import 'apple_native.dart';
 import 'tsumugi_styles.dart';
+
+export 'app_icons.dart';
+export 'app_platform_style.dart';
 
 part 'app_button.dart';
 part 'app_icon_button.dart';
@@ -13,34 +21,6 @@ part 'app_segmented.dart';
 part 'app_slider.dart';
 part 'app_switch.dart';
 part 'app_text_field.dart';
-
-enum AppPlatformStyle {
-  cupertino,
-  tsumugi;
-
-  static AppPlatformStyle of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<AppPlatformStyleScope>()
-          ?.style ??
-      switch (Theme.of(context).platform) {
-        TargetPlatform.iOS || TargetPlatform.macOS => cupertino,
-        _ => tsumugi,
-      };
-}
-
-class AppPlatformStyleScope extends InheritedWidget {
-  const AppPlatformStyleScope({
-    super.key,
-    required this.style,
-    required super.child,
-  });
-
-  final AppPlatformStyle style;
-
-  @override
-  bool updateShouldNotify(AppPlatformStyleScope oldWidget) =>
-      oldWidget.style != style;
-}
 
 double _controlTarget(BuildContext context) =>
     switch (Theme.of(context).platform) {

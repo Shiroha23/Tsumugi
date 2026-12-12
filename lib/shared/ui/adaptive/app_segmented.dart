@@ -24,10 +24,36 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     assert(segments.length >= 2);
     final colors = AppColors.of(context);
     final enabled = onChanged != null;
+    final style = AppPlatformStyle.of(context);
+    final selectedIndex = segments.indexWhere(
+      (segment) => segment.value == selected,
+    );
+    final labels = [
+      for (final segment in segments)
+        if (segment.label case Text(data: final String label)) label,
+    ];
+    if (style == AppPlatformStyle.cupertinoGlass &&
+        selectedIndex >= 0 &&
+        labels.length == segments.length &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18) {
+      return CNSegmentedControl(
+        labels: labels,
+        selectedIndex: selectedIndex,
+        enabled: enabled,
+        color: colors.accent,
+        labelFontWeight: MediaQuery.boldTextOf(context)
+            ? FontWeight.bold
+            : null,
+        onValueChanged: (index) {
+          if (index != selectedIndex) onChanged?.call(segments[index].value);
+        },
+      );
+    }
     final thumb = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF3A3A3A)
         : Colors.white;
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    if (style.isCupertino && !MediaQuery.disableAnimationsOf(context)) {
       return SizedBox(
         width: double.infinity,
         child: CupertinoSlidingSegmentedControl<T>(
@@ -47,9 +73,6 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       );
     }
 
-    final selectedIndex = segments.indexWhere(
-      (segment) => segment.value == selected,
-    );
     return _withOpacity(
       enabled,
       DecoratedBox(

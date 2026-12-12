@@ -174,6 +174,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             if (_groups.length > 1) ...[
               Text('线路', style: theme.textTheme.labelLarge),
               DropdownButton<int>(
+                icon: const AppIcon(Icons.arrow_drop_down),
                 elevation: 0,
                 isExpanded: true,
                 value: _group,
@@ -238,6 +239,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
           SizedBox(width: 32, child: Text(label)),
           Expanded(
             child: DropdownButton<int>(
+              icon: const AppIcon(Icons.arrow_drop_down),
               elevation: 0,
               key: ValueKey('export-range-$label'),
               isExpanded: true,

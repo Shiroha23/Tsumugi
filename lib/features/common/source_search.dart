@@ -49,7 +49,7 @@ class _SourceSearchFieldState extends State<SourceSearchField> {
     textInputAction: TextInputAction.search,
     hintText: '在此源中搜索',
     compact: true,
-    prefix: widget.autofocus ? null : const Icon(Icons.search),
+    prefix: widget.autofocus ? null : const AppIcon(Icons.search),
     onSubmitted: widget.onSubmit,
   );
 }

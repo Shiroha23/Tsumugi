@@ -10,6 +10,8 @@ dependencies:
   archive: ^4.7.0
   cookie_jar: ^4.0.9
   crypto: ^3.0.8
+  cupertino_icons: ^2.0.0
+  cupertino_native_better: 2.22.0
   dio: ^5.11.1
   dio_cookie_manager: ^3.5.0
   drift: ^2.35.4

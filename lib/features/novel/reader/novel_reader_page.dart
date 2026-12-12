@@ -1061,7 +1061,7 @@ class _TopBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '返回',
-            icon: const Icon(Icons.arrow_back),
+            icon: const AppIcon(Icons.arrow_back),
             onPressed: onBack,
           ),
           Expanded(
@@ -1082,12 +1082,12 @@ class _TopBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '目录',
-            icon: const Icon(Icons.list),
+            icon: const AppIcon(Icons.list),
             onPressed: onContents,
           ),
           IconButton(
             tooltip: '阅读设置',
-            icon: const Icon(Icons.text_format),
+            icon: const AppIcon(Icons.text_format),
             onPressed: onSettings,
           ),
         ],
@@ -1132,7 +1132,7 @@ class _BottomBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '上一章',
-            icon: const Icon(Icons.skip_previous),
+            icon: const AppIcon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
           Expanded(
@@ -1174,7 +1174,7 @@ class _BottomBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '下一章',
-            icon: const Icon(Icons.skip_next),
+            icon: const AppIcon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
         ],
@@ -1236,13 +1236,34 @@ class _Contents extends StatefulWidget {
 
 class _ContentsState extends State<_Contents> {
   static const _itemExtent = 48.0;
-  late final _controller = ScrollController(
-    initialScrollOffset: math.max(0, widget.current - 3) * _itemExtent,
-  );
+
+  double get _initialOffset => math.max(0, widget.current - 3) * _itemExtent;
+
+  /// 自己的控制器：没有外层 [PrimaryScrollController] 时使用。
+  ScrollController? _own;
+  bool _jumped = false;
+
+  /// iOS 的可拖动面板经 [PrimaryScrollController] 提供滚动控制器，面板的拖动条依赖它；
+  /// 有就用它（首帧后跳到当前章节附近），没有再用自己的。
+  ScrollController _controllerFor(BuildContext context) {
+    final primary = PrimaryScrollController.maybeOf(context);
+    if (primary == null) {
+      return _own ??= ScrollController(initialScrollOffset: _initialOffset);
+    }
+    if (!_jumped) {
+      _jumped = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !primary.hasClients) return;
+        final position = primary.position;
+        primary.jumpTo(_initialOffset.clamp(0, position.maxScrollExtent));
+      });
+    }
+    return primary;
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -1262,7 +1283,7 @@ class _ContentsState extends State<_Contents> {
           ),
           Expanded(
             child: ListView.builder(
-              controller: _controller,
+              controller: _controllerFor(context),
               itemExtent: _itemExtent,
               itemCount: widget.chapters.length,
               itemBuilder: (context, i) {
@@ -1278,7 +1299,7 @@ class _ContentsState extends State<_Contents> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: current
-                      ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
+                      ? const AppIcon(Icons.bookmark, semanticLabel: '当前章节')
                       : null,
                   onTap: () => Navigator.of(context).pop(unit),
                 );
@@ -1391,6 +1412,7 @@ class _SettingsSheet extends ConsumerWidget {
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
                 DropdownButton<NovelFont>(
+                  icon: const AppIcon(Icons.arrow_drop_down),
                   elevation: 0,
                   value: prefs.font,
                   items: [

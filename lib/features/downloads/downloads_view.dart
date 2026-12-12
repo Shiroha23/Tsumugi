@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/adaptive/ios_swipe_actions.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
@@ -19,7 +21,9 @@ import 'download_routes.dart';
 
 /// 「我的 › 下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
 class DownloadsList extends ConsumerWidget {
-  const DownloadsList({super.key});
+  const DownloadsList({super.key, this.iosPageHeader});
+
+  final Widget? iosPageHeader;
 
   static bool get _iosHint => defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -31,7 +35,7 @@ class DownloadsList extends ConsumerWidget {
       for (final s in ref.watch(installedSourcesProvider()).value ?? const [])
         s.id: s,
     };
-    return switch (items) {
+    final body = switch (items) {
       AsyncData(:final value) when value.isEmpty => const EmptyState(
         icon: Icons.download_outlined,
         message: '还没有下载的内容',
@@ -44,7 +48,7 @@ class DownloadsList extends ConsumerWidget {
             // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
             return ListTile(
               dense: true,
-              leading: const Icon(Icons.info_outline),
+              leading: const AppIcon(Icons.info_outline),
               title: Text(
                 'iOS 上切到后台约 30 秒后下载会暂停，回到应用时自动继续。',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -61,32 +65,58 @@ class DownloadsList extends ConsumerWidget {
           final source = sources[d.sourceId];
           void open() =>
               context.push(DownloadRoutes.item(d.sourceId, d.itemId));
-          return AppRowActions(
-            actions: [AppDialogAction(label: '查看下载', onPressed: () => open)],
-            builder: (onLongPress) => ListTile(
-              leading: SizedBox(
-                width: 42,
-                child: CoverImage(
-                  sourceId: d.sourceId,
-                  url: d.item.cover,
-                  headers: d.item.coverHeaders,
-                ),
+          Widget row(VoidCallback? onLongPress) => ListTile(
+            leading: SizedBox(
+              width: 42,
+              child: CoverImage(
+                sourceId: d.sourceId,
+                url: d.item.cover,
+                headers: d.item.coverHeaders,
               ),
-              title: Text(
-                d.item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
-                '${d.item.mediaType == MediaType.video ? '集' : '章'}'
-                '${_summary(mine)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: open,
-              onLongPress: onLongPress,
             ),
+            title: Text(
+              d.item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
+              '${d.item.mediaType == MediaType.video ? '集' : '章'}'
+              '${_summary(mine)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: open,
+            onLongPress: onLongPress,
+          );
+          return IosGroupedRow(
+            key: ValueKey((d.sourceId, d.itemId)),
+            first: i == 0,
+            last: i == value.length - 1,
+            child: isIosInterface(context)
+                ? IosSwipeActions(
+                    menuTitle: d.item.title,
+                    actions: [
+                      IosRowAction(
+                        '删除下载',
+                        () => _confirmDownloadDeletion(
+                          context,
+                          ref,
+                          d.sourceId,
+                          d.itemId,
+                          d.item.title,
+                        ),
+                        destructive: true,
+                      ),
+                    ],
+                    child: row(null),
+                  )
+                : AppRowActions(
+                    actions: [
+                      AppDialogAction(label: '查看下载', onPressed: () => open),
+                    ],
+                    builder: row,
+                  ),
           );
         },
       ),
@@ -96,6 +126,12 @@ class DownloadsList extends ConsumerWidget {
       ),
       _ => const Center(child: CircularProgressIndicator()),
     };
+    if (iosPageHeader == null) return body;
+    return AppListPage(
+      title: const Text('下载'),
+      body: body,
+      header: iosPageHeader,
+    );
   }
 
   static String _summary(List<DownloadUnit> units) {
@@ -105,6 +141,36 @@ class DownloadsList extends ConsumerWidget {
     if (units.any((u) => u.status == DownloadStatus.queued)) return ' · 排队中';
     if (units.any((u) => u.status == DownloadStatus.paused)) return ' · 已暂停';
     return '';
+  }
+}
+
+Future<void> _confirmDownloadDeletion(
+  BuildContext context,
+  WidgetRef ref,
+  String sourceId,
+  String itemId,
+  String title, {
+  DownloadUnit? unit,
+  bool popOnItemDelete = false,
+}) async {
+  final ok = await showAppDialog<bool>(
+    context: context,
+    title: const Text('删除下载'),
+    content: Text(
+      unit == null ? '确定删除「$title」的全部下载吗？阅读进度会保留。' : '确定删除「${unit.title}」的下载吗？',
+    ),
+    actions: [
+      AppDialogAction(label: '取消', onPressed: () => false),
+      AppDialogAction(label: '删除', onPressed: () => true, isDestructive: true),
+    ],
+  );
+  if (ok != true) return;
+  final manager = ref.read(downloadManagerProvider);
+  if (unit == null) {
+    await manager.deleteItem(sourceId, itemId);
+    if (popOnItemDelete && context.mounted) context.pop();
+  } else {
+    await manager.deleteUnit(unit);
   }
 }
 
@@ -119,39 +185,6 @@ class DownloadItemPage extends ConsumerWidget {
 
   final String sourceId;
   final String itemId;
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    String title, {
-    DownloadUnit? unit,
-  }) async {
-    final ok = await showAppDialog<bool>(
-      context: context,
-      title: const Text('删除下载'),
-      content: Text(
-        unit == null
-            ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
-            : '确定删除「${unit.title}」的下载吗？',
-      ),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '删除',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
-    );
-    if (ok != true) return;
-    final manager = ref.read(downloadManagerProvider);
-    if (unit == null) {
-      await manager.deleteItem(sourceId, itemId);
-      if (context.mounted) context.pop();
-    } else {
-      await manager.deleteUnit(unit);
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -176,29 +209,35 @@ class DownloadItemPage extends ConsumerWidget {
     );
     final groups = <String>{for (final u in units) u.groupName};
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          if (active)
-            IconButton(
-              tooltip: '全部暂停',
-              icon: const Icon(Icons.pause),
-              onPressed: () => manager.pauseItem(sourceId, itemId),
-            ),
-          if (resumable)
-            IconButton(
-              tooltip: '全部继续',
-              icon: const Icon(Icons.play_arrow),
-              onPressed: () => manager.resumeItem(sourceId, itemId),
-            ),
+    return AppListPage(
+      title: Text(title),
+      actions: [
+        if (active)
           IconButton(
-            tooltip: '删除全部下载',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _confirmDelete(context, ref, title),
+            tooltip: '全部暂停',
+            icon: const AppIcon(Icons.pause),
+            onPressed: () => manager.pauseItem(sourceId, itemId),
           ),
-        ],
-      ),
+        if (resumable)
+          IconButton(
+            tooltip: '全部继续',
+            icon: const AppIcon(Icons.play_arrow),
+            onPressed: () => manager.resumeItem(sourceId, itemId),
+          ),
+        IconButton(
+          tooltip: '删除全部下载',
+          icon: const AppIcon(Icons.delete_outline),
+          onPressed: () => _confirmDownloadDeletion(
+            context,
+            ref,
+            sourceId,
+            itemId,
+            title,
+            popOnItemDelete: true,
+          ),
+        ),
+      ],
+
       body: ListView(
         children: [
           if (pausing != null) _SourcePausedBanner(unit: pausing),
@@ -221,7 +260,14 @@ class DownloadItemPage extends ConsumerWidget {
                       ),
                       _ => comicReaderLocation(sourceId, itemId, u.unitId),
                     }),
-              onDelete: () => _confirmDelete(context, ref, title, unit: u),
+              onDelete: () => _confirmDownloadDeletion(
+                context,
+                ref,
+                sourceId,
+                itemId,
+                title,
+                unit: u,
+              ),
             ),
           const SizedBox(height: 24),
         ],
@@ -245,7 +291,7 @@ class _SourcePausedBanner extends ConsumerWidget {
       return Card(
         margin: const EdgeInsets.all(12),
         child: ListTile(
-          leading: const Icon(Icons.pause_circle_outline),
+          leading: const AppIcon(Icons.pause_circle_outline),
           title: const Text('源不可用，该源的下载已暂停'),
           subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
           trailing: AppButton(
@@ -299,71 +345,69 @@ class _UnitTile extends ConsumerWidget {
     final size = u.status == DownloadStatus.done
         ? ' · ${formatBytes(u.bytes)}'
         : '';
-    final commands = [
+    final actions = [
       if (u.status == DownloadStatus.queued ||
           u.status == DownloadStatus.running)
-        (label: '暂停', icon: Icons.pause, callback: () => manager.pause(u)),
+        IosRowAction('暂停', () => manager.pause(u), icon: Icons.pause),
       if (u.status == DownloadStatus.paused ||
           u.status == DownloadStatus.failed)
-        (
-          label: u.status == DownloadStatus.failed ? '重试' : '继续',
+        IosRowAction(
+          u.status == DownloadStatus.failed ? '重试' : '继续',
+          () => manager.resume(u),
           icon: u.status == DownloadStatus.failed
               ? Icons.refresh
               : Icons.play_arrow,
-          callback: () => manager.resume(u),
         ),
+      IosRowAction(
+        '删除',
+        onDelete,
+        icon: Icons.delete_outline,
+        destructive: true,
+      ),
     ];
+    Widget row(VoidCallback? onLongPress) => ListTile(
+      title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
+          if (u.status == DownloadStatus.running && u.totalFiles > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: LinearProgressIndicator(
+                value: u.completedFiles / u.totalFiles,
+              ),
+            ),
+        ],
+      ),
+      onTap: onOpen,
+      onLongPress: onLongPress,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final action in actions)
+            IconButton(
+              tooltip: action.label,
+              icon: AppIcon(action.icon),
+              onPressed: action.onPressed,
+            ),
+        ],
+      ),
+    );
+    if (isIosInterface(context)) {
+      return IosSwipeActions(
+        menuTitle: u.title,
+        actions: actions,
+        child: row(null),
+      );
+    }
     return AppRowActions(
       actions: [
         if (onOpen != null)
           AppDialogAction(label: '打开', onPressed: () => onOpen),
-        for (final command in commands)
-          AppDialogAction(
-            label: command.label,
-            icon: command.icon,
-            onPressed: () => command.callback,
-          ),
-        AppDialogAction(
-          label: '删除',
-          icon: Icons.delete_outline,
-          onPressed: () => onDelete,
-          isDestructive: true,
-        ),
+        for (final action in actions) action.toDialogAction(),
       ],
-      builder: (onLongPress) => ListTile(
-        title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
-            if (u.status == DownloadStatus.running && u.totalFiles > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: LinearProgressIndicator(
-                  value: u.completedFiles / u.totalFiles,
-                ),
-              ),
-          ],
-        ),
-        onTap: onOpen,
-        onLongPress: onLongPress,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final command in commands)
-              IconButton(
-                tooltip: command.label,
-                icon: Icon(command.icon),
-                onPressed: command.callback,
-              ),
-            IconButton(
-              tooltip: '删除',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: onDelete,
-            ),
-          ],
-        ),
-      ),
+      builder: row,
     );
   }
 

@@ -34,7 +34,9 @@ class _AppSliderState extends State<AppSlider> {
 
   String _semanticValue(double value) =>
       widget.semanticFormatterCallback?.call(value) ??
-      '${((value - widget.min) / (widget.max - widget.min) * 100).round()}%';
+      (widget.max == widget.min
+          ? '0%'
+          : '${((value - widget.min) / (widget.max - widget.min) * 100).round()}%');
 
   double _stepped(int direction) {
     final range = widget.max - widget.min;
@@ -57,7 +59,28 @@ class _AppSliderState extends State<AppSlider> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final enabled = widget.onChanged != null && widget.max > widget.min;
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    final platformStyle = AppPlatformStyle.of(context);
+    // Native sliders announce their own values. Keep the Flutter control when
+    // the caller supplies a custom announcement (e.g. a page number).
+    if (platformStyle == AppPlatformStyle.cupertinoGlass &&
+        widget.max > widget.min &&
+        widget.semanticFormatterCallback == null) {
+      return CNSlider(
+        value: widget.value,
+        min: widget.min,
+        max: widget.max,
+        step: widget.divisions == null || widget.divisions! <= 0
+            ? null
+            : (widget.max - widget.min) / widget.divisions!,
+        enabled: enabled,
+        onChanged: (value) => widget.onChanged?.call(value),
+        onChangeStart: widget.onChangeStart,
+        onChangeEnd: widget.onChangeEnd,
+        semanticLabel: widget.semanticLabel,
+        color: colors.accent,
+      );
+    }
+    if (platformStyle.isCupertino) {
       // CupertinoSlider 自己只播报百分比：排除它的语义，改用调用方的格式化回调
       // 播报当前值与增减后的值（如页码、字号），读屏的增减操作在这里处理。
       return Semantics(

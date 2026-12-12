@@ -393,8 +393,15 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       : super.buildOverscrollIndicator(context, child, details);
 
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      isDesktopPlatform(getPlatform(context))
-      ? const ClampingScrollPhysics()
-      : super.getScrollPhysics(context);
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    final platform = getPlatform(context);
+    if (isDesktopPlatform(platform)) return const ClampingScrollPhysics();
+    if (platform == TargetPlatform.iOS &&
+        MediaQuery.disableAnimationsOf(context)) {
+      return const ClampingScrollPhysics(
+        parent: RangeMaintainingScrollPhysics(),
+      );
+    }
+    return super.getScrollPhysics(context);
+  }
 }

@@ -169,7 +169,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             ),
             const Spacer(),
             TextButton.icon(
-              icon: const Icon(Icons.swap_vert),
+              icon: const AppIcon(Icons.swap_vert),
               label: Text(_descending ? '倒序' : '正序'),
               onPressed: () => setState(() => _descending = !_descending),
             ),
@@ -205,9 +205,9 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       final current = progress?.unitId == unit.id;
       final muted = Theme.of(context).colorScheme.onSurfaceVariant;
       final mark = current
-          ? const Icon(Icons.bookmark, semanticLabel: '上次读到')
+          ? const AppIcon(Icons.bookmark, semanticLabel: '上次读到')
           : read
-          ? Icon(Icons.check, color: muted, semanticLabel: '已读')
+          ? AppIcon(Icons.check, color: muted, semanticLabel: '已读')
           : null;
       final download = _downloadMark(downloaded[unit.id], muted);
       return DesktopFocusRing(
@@ -262,6 +262,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
           return CustomScrollView(
             slivers: [
               SliverAppBar(
+                leading: appBarBackButton(context),
                 pinned: true,
                 title: Text(detail.title),
                 actions: actions,
@@ -277,7 +278,11 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
         return Column(
           children: [
-            AppBar(title: Text(detail.title), actions: actions),
+            AppBar(
+              leading: appBarBackButton(context),
+              title: Text(detail.title),
+              actions: actions,
+            ),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -312,12 +317,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   /// 章节列表上的下载状态：已下载 / 排队或下载中；其他状态不标。
   static Widget? _downloadMark(DownloadStatus? status, Color muted) =>
       switch (status) {
-        DownloadStatus.done => Icon(
+        DownloadStatus.done => AppIcon(
           Icons.download_done,
           color: muted,
           semanticLabel: '已下载',
         ),
-        DownloadStatus.queued || DownloadStatus.running => Icon(
+        DownloadStatus.queued || DownloadStatus.running => AppIcon(
           Icons.downloading,
           color: muted,
           semanticLabel: '下载中',
@@ -336,7 +341,7 @@ class _Bare extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      AppBar(title: Text(title)),
+      AppBar(leading: appBarBackButton(context), title: Text(title)),
       Expanded(child: child),
     ],
   );
@@ -559,7 +564,7 @@ class _Actions extends ConsumerWidget {
           children: [
             AppButton(
               variant: AppButtonVariant.secondary,
-              icon: Icon(
+              icon: AppIcon(
                 inLibrary ? Icons.bookmark : Icons.bookmark_add_outlined,
               ),
               onPressed: inLibraryAsync.hasValue
@@ -568,7 +573,7 @@ class _Actions extends ConsumerWidget {
               child: Text(inLibrary ? '已在书架' : '加入书架'),
             ),
             AppButton(
-              icon: Icon(
+              icon: AppIcon(
                 mediaType == MediaType.video
                     ? Icons.play_arrow
                     : Icons.menu_book,
@@ -586,7 +591,7 @@ class _Actions extends ConsumerWidget {
                 mediaType == MediaType.video)
               AppButton(
                 variant: AppButtonVariant.secondary,
-                icon: const Icon(Icons.download_outlined),
+                icon: const AppIcon(Icons.download_outlined),
                 onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
                     ? null
                     : () => _download(context),

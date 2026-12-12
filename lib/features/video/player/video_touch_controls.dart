@@ -284,7 +284,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     children: [
       IconButton(
         tooltip: '退出全屏',
-        icon: const Icon(Icons.arrow_back),
+        icon: const AppIcon(Icons.arrow_back),
         onPressed: widget.onBack,
       ),
       Expanded(
@@ -309,7 +309,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
       children: [
         IconButton(
           tooltip: state.playing ? '暂停' : '播放',
-          icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
+          icon: AppIcon(state.playing ? Icons.pause : Icons.play_arrow),
           onPressed: () {
             _touch();
             _playOrPause();
@@ -345,7 +345,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         Text(formatVideoTime(state.duration)),
         IconButton(
           tooltip: widget.fullscreen ? '退出全屏' : '全屏',
-          icon: Icon(
+          icon: AppIcon(
             widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
           ),
           onPressed: () {

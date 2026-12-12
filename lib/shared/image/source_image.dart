@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/adaptive/adaptive.dart';
 import '../theme/app_tokens.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
@@ -159,7 +160,7 @@ class ImageErrorPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.broken_image_outlined, color: color),
+            AppIcon(Icons.broken_image_outlined, color: color),
             if (!compact && onRetry != null)
               Text('点击重试', style: TextStyle(color: color, fontSize: 12)),
           ],
@@ -217,7 +218,10 @@ class CoverImage extends StatelessWidget {
         ),
         child: url == null || url.isEmpty
             ? Center(
-                child: Icon(Icons.image_outlined, color: colors.textSecondary),
+                child: AppIcon(
+                  Icons.image_outlined,
+                  color: colors.textSecondary,
+                ),
               )
             : SourceImage(
                 sourceId: sourceId,

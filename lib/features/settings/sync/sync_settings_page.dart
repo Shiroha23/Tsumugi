@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/ios_page.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
@@ -13,18 +14,18 @@ class SyncSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).value ?? const SyncStatus();
-    return Scaffold(
-      appBar: AppBar(title: const Text('WebDAV 同步')),
+    return AppListPage(
+      title: const Text('WebDAV 同步'),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          _ServerForm(status: status),
+          IosGroup(children: [_ServerForm(status: status)]),
           const Divider(),
           if (status.configured) ...[
-            _SyncControls(status: status),
+            IosGroup(children: [_SyncControls(status: status)]),
             if (status.pending.isNotEmpty) ...[
               const Divider(),
-              _PendingSources(status: status),
+              IosGroup(children: [_PendingSources(status: status)]),
             ],
             const Divider(),
           ],
@@ -309,7 +310,10 @@ class _SyncControls extends ConsumerWidget {
         ),
         if (status.lastError case final error?)
           ListTile(
-            leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
+            leading: AppIcon(
+              Icons.error_outline,
+              color: theme.colorScheme.error,
+            ),
             title: Text(
               error,
               style: TextStyle(color: theme.colorScheme.error),
@@ -320,7 +324,7 @@ class _SyncControls extends ConsumerWidget {
           ),
         if (status.conditionalUnsupported)
           const ListTile(
-            leading: Icon(Icons.warning_amber),
+            leading: AppIcon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
             subtitle: Text(
               '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'

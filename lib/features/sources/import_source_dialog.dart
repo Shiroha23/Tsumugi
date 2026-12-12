@@ -172,13 +172,13 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
         AppButton(
           variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pasteClipboard,
-          icon: const Icon(Icons.content_paste),
+          icon: const AppIcon(Icons.content_paste),
           child: const Text('从剪贴板粘贴'),
         ),
         AppButton(
           variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pickFile,
-          icon: const Icon(Icons.file_open_outlined),
+          icon: const AppIcon(Icons.file_open_outlined),
           child: const Text('选择文件'),
         ),
       ],
@@ -199,7 +199,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     return [
       Row(
         children: [
-          Icon(m.type.icon, color: theme.colorScheme.primary),
+          AppIcon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
           if (m.nsfw) const _Badge('NSFW'),
@@ -224,7 +224,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              Icon(Icons.public, size: 16, color: theme.colorScheme.outline),
+              AppIcon(Icons.public, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 8),
               Expanded(
                 child: SelectableText(
@@ -313,7 +313,7 @@ class _MessageBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          AppIcon(
             error ? Icons.error_outline : Icons.info_outline,
             size: 20,
             color: fg,

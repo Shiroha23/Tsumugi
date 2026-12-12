@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/ui/adaptive/ios_page.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
 
@@ -79,6 +80,9 @@ class SidebarFrame extends StatefulWidget {
 
 class _SidebarFrameState extends State<SidebarFrame> {
   final _searchFocus = FocusNode(debugLabel: 'frame-sidebar-search');
+  bool _sidebarExpanded = true;
+
+  void _toggleSidebar() => setState(() => _sidebarExpanded = !_sidebarExpanded);
 
   @override
   void dispose() {
@@ -88,9 +92,20 @@ class _SidebarFrameState extends State<SidebarFrame> {
 
   @override
   Widget build(BuildContext context) {
-    // 子树结构在各宽度下保持一致（child 始终在同一位置），改变窗口宽度不重建页面状态。
+    // 桌面调整窗口宽度时保持内容子树的位置。
     final expanded = WindowClass.of(context) == WindowClass.expanded;
-    void focusSearch() => _searchFocus.requestFocus();
+    final ipad = expanded && usesIpadSidebar(context);
+    void focusSearch() {
+      if (ipad && !_sidebarExpanded) {
+        _toggleSidebar();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _searchFocus.requestFocus();
+        });
+      } else {
+        _searchFocus.requestFocus();
+      }
+    }
+
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{
@@ -106,7 +121,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
           type: MaterialType.transparency,
           child: Row(
             children: [
-              if (expanded) ...[
+              if (expanded && (!ipad || _sidebarExpanded)) ...[
                 AppSidebar(
                   location: widget.location,
                   searchFocus: _searchFocus,
@@ -117,7 +132,28 @@ class _SidebarFrameState extends State<SidebarFrame> {
                 key: const ValueKey('framed-content'),
                 child: Material(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                  child: widget.child,
+                  child: ipad
+                      ? IpadSidebarScope(
+                          expanded: _sidebarExpanded,
+                          toggle: _toggleSidebar,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SafeArea(
+                                bottom: false,
+                                child: IpadSidebarButton(),
+                              ),
+                              Expanded(
+                                child: MediaQuery.removePadding(
+                                  context: context,
+                                  removeTop: true,
+                                  child: widget.child,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : widget.child,
                 ),
               ),
             ],

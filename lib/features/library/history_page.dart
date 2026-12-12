@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/adaptive/ios_swipe_actions.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
@@ -15,18 +17,17 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('历史'),
-        actions: [
-          if (hasItems)
-            IconButton(
-              tooltip: '清空历史',
-              icon: const Icon(Icons.delete_sweep_outlined),
-              onPressed: () => _confirmClear(context, ref),
-            ),
-        ],
-      ),
+    return AppListPage(
+      title: const Text('历史'),
+      actions: [
+        if (hasItems)
+          AppIconButton(
+            label: '清空历史',
+            icon: const AppIcon(Icons.delete_sweep_outlined),
+            onPressed: () => _confirmClear(context, ref),
+          ),
+      ],
+
       body: switch (history) {
         AsyncData(:final value) when value.isEmpty => const EmptyState(
           icon: Icons.history,
@@ -35,7 +36,12 @@ class HistoryPage extends ConsumerWidget {
         AsyncData(:final value) => ListView.builder(
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: value.length,
-          itemBuilder: (context, i) => _HistoryTile(progress: value[i]),
+          itemBuilder: (context, i) => IosGroupedRow(
+            key: ValueKey((value[i].sourceId, value[i].itemId)),
+            first: i == 0,
+            last: i == value.length - 1,
+            child: _HistoryTile(progress: value[i]),
+          ),
         ),
         AsyncError(:final error) => EmptyState(
           icon: Icons.error_outline,
@@ -76,6 +82,36 @@ class _HistoryTile extends ConsumerWidget {
     void details() => openFromLibrary(context, ref, p.item);
     void remove() =>
         ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
+    Widget row(VoidCallback? onLongPress) => ListTile(
+      leading: SizedBox(
+        width: 42,
+        child: CoverImage(
+          sourceId: p.item.sourceId,
+          url: p.item.cover,
+          headers: p.item.coverHeaders,
+        ),
+      ),
+      title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: AppIconButton(
+        label: '删除记录',
+        icon: const AppIcon(Icons.close),
+        onPressed: remove,
+      ),
+      onTap: resume,
+      onLongPress: onLongPress,
+    );
+    if (isIosInterface(context)) {
+      return IosSwipeActions(
+        actions: [IosRowAction('删除记录', remove, destructive: true)],
+        menuTitle: p.item.title,
+        child: row(null),
+      );
+    }
     return AppRowActions(
       actions: [
         AppDialogAction(label: '继续', onPressed: () => resume),
@@ -86,29 +122,7 @@ class _HistoryTile extends ConsumerWidget {
           isDestructive: true,
         ),
       ],
-      builder: (onLongPress) => ListTile(
-        leading: SizedBox(
-          width: 42,
-          child: CoverImage(
-            sourceId: p.item.sourceId,
-            url: p.item.cover,
-            headers: p.item.coverHeaders,
-          ),
-        ),
-        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: IconButton(
-          tooltip: '删除记录',
-          icon: const Icon(Icons.close),
-          onPressed: remove,
-        ),
-        onTap: resume,
-        onLongPress: onLongPress,
-      ),
+      builder: row,
     );
   }
 }

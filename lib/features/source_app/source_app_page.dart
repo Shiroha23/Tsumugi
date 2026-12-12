@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -60,7 +61,7 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const BackButtonIcon(),
+            icon: const AppBackButtonIcon(),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -157,7 +158,7 @@ class SourceAppPage extends ConsumerWidget {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const BackButtonIcon(),
+            icon: const AppBackButtonIcon(),
             onPressed: back,
           ),
           toolbarHeight: SourceTitle.toolbarHeightOf(context),
@@ -172,13 +173,13 @@ class SourceAppPage extends ConsumerWidget {
             if (!searching && tab != null)
               IconButton(
                 tooltip: '刷新',
-                icon: const Icon(Icons.refresh),
+                icon: const AppIcon(Icons.refresh),
                 onPressed: () => controller.refresh(tab),
               ),
             if (!searching && supportsSourceSearch(source.manifest!))
               IconButton(
                 tooltip: '在此源中搜索',
-                icon: const Icon(Icons.search),
+                icon: const AppIcon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
             SourceMenu(source: source),
@@ -246,7 +247,7 @@ class SourceAppPage extends ConsumerWidget {
                           destinations: [
                             for (final entry in tabs)
                               NavigationDestination(
-                                icon: Icon(_tabIcon(entry.icon)),
+                                icon: AppIcon(_tabIcon(entry.icon)),
                                 label: entry.title,
                               ),
                           ],
@@ -361,7 +362,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const BackButtonIcon(),
+            icon: const AppBackButtonIcon(),
             onPressed: () => context.pop(),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -369,7 +370,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
             if (page != null && source != null)
               IconButton(
                 tooltip: '刷新',
-                icon: const Icon(Icons.refresh),
+                icon: const AppIcon(Icons.refresh),
                 onPressed: () => _controller.refresh(_instance),
               ),
           ],
@@ -535,7 +536,7 @@ class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
-            children: [Icon(widget.icons[i], size: 18), Text(title)],
+            children: [AppIcon(widget.icons[i], size: 18), Text(title)],
           ),
         ),
     ],

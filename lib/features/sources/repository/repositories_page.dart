@@ -95,17 +95,18 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
     ];
     return Scaffold(
       appBar: AppBar(
+        leading: appBarBackButton(context),
         title: const Text('规则仓库'),
         actions: [
           IconButton(
             onPressed: () => _refreshKey.currentState?.show(),
             tooltip: '检查更新',
-            icon: const Icon(Icons.refresh),
+            icon: const AppIcon(Icons.refresh),
           ),
           IconButton(
             onPressed: _add,
             tooltip: '添加仓库',
-            icon: const Icon(Icons.add),
+            icon: const AppIcon(Icons.add),
           ),
         ],
       ),
@@ -123,7 +124,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
               Center(
                 child: AppButton(
                   onPressed: _add,
-                  icon: const Icon(Icons.add),
+                  icon: const AppIcon(Icons.add),
                   child: const Text('添加仓库'),
                 ),
               ),
@@ -135,7 +136,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                 Card(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: ListTile(
-                    leading: const Icon(Icons.system_update_alt),
+                    leading: const AppIcon(Icons.system_update_alt),
                     title: Text('${updates.length} 个源可更新'),
                     trailing: AppButton(
                       onPressed: _updating ? null : () => _updateAll(updates),
@@ -189,7 +190,7 @@ class _RepositoryTile extends StatelessWidget {
         ? '尚未检查'
         : '上次检查 ${_formatTime(checked.toLocal())}';
     return ListTile(
-      leading: Icon(
+      leading: AppIcon(
         r.lastError == null ? Icons.inventory_2_outlined : Icons.error_outline,
         color: r.lastError == null ? null : theme.colorScheme.error,
       ),

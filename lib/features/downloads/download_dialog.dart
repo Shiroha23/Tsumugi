@@ -146,6 +146,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
             if (_groups.length > 1) ...[
               Text('线路', style: theme.textTheme.labelLarge),
               DropdownButton<int>(
+                icon: const AppIcon(Icons.arrow_drop_down),
                 elevation: 0,
                 isExpanded: true,
                 value: _group,
@@ -235,6 +236,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         )
       else
         DropdownButton<String>(
+          icon: const AppIcon(Icons.arrow_drop_down),
           elevation: 0,
           key: const ValueKey('download-quality'),
           isExpanded: true,
@@ -254,6 +256,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           SizedBox(width: 32, child: Text(label)),
           Expanded(
             child: DropdownButton<int>(
+              icon: const AppIcon(Icons.arrow_drop_down),
               elevation: 0,
               key: ValueKey('download-range-$label'),
               isExpanded: true,

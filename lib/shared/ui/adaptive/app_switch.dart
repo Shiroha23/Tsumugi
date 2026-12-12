@@ -6,15 +6,27 @@ class AppSwitch extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.semanticLabel,
+    this.inScrollingList = false,
   });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
+  final bool inScrollingList;
 
   @override
   Widget build(BuildContext context) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    final style = AppPlatformStyle.of(context);
+    if (style == AppPlatformStyle.cupertinoGlass && !inScrollingList) {
+      return CNSwitch(
+        value: value,
+        enabled: onChanged != null,
+        onChanged: (next) => onChanged?.call(next),
+        semanticLabel: semanticLabel,
+        color: AppColors.of(context).accent,
+      );
+    }
+    if (style.isCupertino) {
       return Semantics(
         label: semanticLabel,
         child: CupertinoSwitch(
@@ -57,8 +69,7 @@ class AppSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cupertino =
-        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final cupertino = AppPlatformStyle.of(context).isCupertino;
     final row = ListTile(
       enabled: onChanged != null,
       textColor: !cupertino && onChanged == null
@@ -69,7 +80,18 @@ class AppSwitchTile extends StatelessWidget {
       contentPadding: contentPadding,
       minTileHeight: _controlTarget(context),
       trailing: cupertino
-          ? AppSwitch(value: value, onChanged: onChanged)
+          ? AppSwitch(
+              value: value,
+              onChanged: onChanged,
+              semanticLabel:
+                  AppPlatformStyle.of(context) ==
+                      AppPlatformStyle.cupertinoGlass
+                  ? switch (title) {
+                      Text(:final data) => data,
+                      _ => null,
+                    }
+                  : null,
+            )
           : _SwitchTrack(value, onChanged),
     );
     if (cupertino) {

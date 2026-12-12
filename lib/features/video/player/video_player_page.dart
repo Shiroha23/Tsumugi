@@ -1092,7 +1092,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     return VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
-      appBar: AppBar(title: Text(_unitTitle ?? '播放'), actions: _menus()),
+      appBar: AppBar(
+        leading: appBarBackButton(context),
+        title: Text(_unitTitle ?? '播放'),
+        actions: _menus(),
+      ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
     );
@@ -1122,25 +1126,28 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       PopupMenuButton<SubtitleChoice>(
         tooltip: '字幕',
         onSelected: _chooseSubtitle,
-        icon: Icon(
+        icon: AppIcon(
           _subChoice is SubtitleChoiceOff
               ? Icons.subtitles_off_outlined
               : Icons.subtitles,
         ),
         itemBuilder: (_) => [
-          CheckedPopupMenuItem(
+          appCheckedPopupMenuItem(
+            context,
             value: const SubtitleChoiceOff(),
             checked: _subChoice is SubtitleChoiceOff,
             child: const Text('关闭'),
           ),
           for (var i = 0; i < _externalSubs.length; i++)
-            CheckedPopupMenuItem(
+            appCheckedPopupMenuItem(
+              context,
               value: SubtitleChoiceExternal(i),
               checked: _subChoice == SubtitleChoiceExternal(i),
               child: Text(externalSubtitleLabel(_externalSubs, i)),
             ),
           for (var i = 0; i < _embeddedSubs.length; i++)
-            CheckedPopupMenuItem(
+            appCheckedPopupMenuItem(
+              context,
               value: SubtitleChoiceEmbedded(
                 embeddedSubtitleLabel(_embeddedSubs, i),
               ),
@@ -1242,7 +1249,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
             child: ListTile(
-              leading: const Icon(Icons.error_outline),
+              leading: const AppIcon(Icons.error_outline),
               title: Text('播放出错：$message'),
               trailing: AppButton(
                 variant: AppButtonVariant.text,

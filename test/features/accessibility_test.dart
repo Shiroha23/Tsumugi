@@ -170,17 +170,21 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      await tester.longPress(
-        find.byKey(const ValueKey('shelf-$_sourceId-shelf-item')),
-      );
+      final cover = find.byKey(const ValueKey('shelf-$_sourceId-shelf-item'));
+      if (platform == TargetPlatform.iOS) {
+        final gesture = await tester.startGesture(tester.getCenter(cover));
+        await tester.pumpAndSettle();
+        await gesture.up();
+      } else {
+        await tester.longPress(cover);
+      }
       await tester.pumpAndSettle();
       expect(find.text('移出书架'), findsOneWidget);
-      expect(
-        feedback,
-        platform == TargetPlatform.windows
-            ? isEmpty
-            : ['HapticFeedbackType.mediumImpact'],
-      );
+      expect(feedback, switch (platform) {
+        TargetPlatform.windows => isEmpty,
+        TargetPlatform.iOS => ['HapticFeedbackType.lightImpact'],
+        _ => ['HapticFeedbackType.mediumImpact'],
+      });
       await app.dispose(tester);
     });
   }

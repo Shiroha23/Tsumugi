@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/adaptive/apple_native.dart';
 
 Widget _host(AppPlatformStyle style, Widget child) => MaterialApp(
   theme: buildTheme(Brightness.light)
@@ -59,7 +60,128 @@ void main() {
     );
   });
 
-  for (final style in AppPlatformStyle.values) {
+  test('iOS glass starts at version 26', () {
+    for (final version in [15, 25, 26, 27]) {
+      expect(
+        AppPlatformStyle.resolve(TargetPlatform.iOS, iosMajor: version),
+        version >= 26
+            ? AppPlatformStyle.cupertinoGlass
+            : AppPlatformStyle.cupertino,
+      );
+    }
+    expect(
+      AppPlatformStyle.resolve(TargetPlatform.macOS),
+      AppPlatformStyle.cupertino,
+    );
+    expect(
+      AppPlatformStyle.resolve(TargetPlatform.android, iosMajor: 26),
+      AppPlatformStyle.tsumugi,
+    );
+    expect(
+      AppPlatformStyle.resolve(TargetPlatform.windows, iosMajor: 26),
+      AppPlatformStyle.tsumugi,
+    );
+  });
+
+  testWidgets('glass controls build with the package widget-test fallback', (
+    tester,
+  ) async {
+    PlatformVersion.debugForceFallbacks = true;
+    addTearDown(PlatformVersion.reset);
+    await tester.pumpWidget(
+      _host(
+        AppPlatformStyle.cupertinoGlass,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppSwitch(value: true, onChanged: null),
+            const AppSwitchTile(
+              title: Text('播放'),
+              value: false,
+              onChanged: null,
+            ),
+            const AppSwitch(
+              value: false,
+              onChanged: null,
+              inScrollingList: true,
+            ),
+            const AppSlider(value: 0.5, onChanged: null),
+            const AppSegmented<int>(
+              selected: 0,
+              onChanged: null,
+              segments: [
+                AppSegment(value: 0, label: Text('系统')),
+                AppSegment(value: 1, label: Text('深色')),
+              ],
+            ),
+            const AppButton(onPressed: null, child: Text('应用')),
+            AppIconButton(
+              label: '关闭',
+              icon: const Icon(Icons.close),
+              onPressed: () {},
+            ),
+            AppMenuButton<int>(
+              tooltip: '操作',
+              items: const [AppMenuItem(value: 1, label: '删除')],
+              onSelected: (_) {},
+            ),
+            const AppTextField(labelText: '名称'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CNSwitch), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is AppSwitch && w.inScrollingList),
+        matching: find.byType(CupertinoSwitch),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(CNSlider), findsOneWidget);
+    expect(find.byType(CNSegmentedControl), findsOneWidget);
+    expect(find.byType(CNButton), findsNWidgets(2));
+    expect(find.byType(CNPopupMenuButton), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass action sheet and alert return the selected action', (
+    tester,
+  ) async {
+    for (final sheet in [true, false]) {
+      int? selection;
+      await tester.pumpWidget(
+        _host(
+          AppPlatformStyle.cupertinoGlass,
+          _open((context) async {
+            final actions = [AppDialogAction(label: '确定', onPressed: () => 7)];
+            selection = sheet
+                ? await showAppActionSheet(context: context, actions: actions)
+                : await showAppDialog(
+                    context: context,
+                    title: const Text('操作'),
+                    content: const Text('继续执行？'),
+                    actions: actions,
+                    barrierDismissible: false,
+                  );
+          }),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(sheet ? CupertinoActionSheet : CupertinoAlertDialog),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      expect(selection, 7);
+    }
+  });
+
+  for (final style in [AppPlatformStyle.cupertino, AppPlatformStyle.tsumugi]) {
     final cupertino = style == AppPlatformStyle.cupertino;
 
     testWidgets('$style 菜单保留操作结果，取消不触发操作', (tester) async {

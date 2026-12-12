@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:path_provider/path_provider.dart';
 
+import '../ui/adaptive/adaptive.dart';
 import '../../core/network/host_name.dart';
 import '../../sources/source.dart';
 import 'inappwebview_cookie_store.dart';
@@ -480,7 +481,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
         backgroundColor: theme.colorScheme.surface,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.close),
+            icon: const AppIcon(Icons.close),
             tooltip: '取消',
             onPressed: _saving || _closing ? null : _cancel,
           ),
@@ -502,7 +503,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.refresh),
+              icon: const AppIcon(Icons.refresh),
               tooltip: '刷新',
               onPressed: !_ready || _finishing || _closing
                   ? null
@@ -534,7 +535,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, size: 18),
+                    const AppIcon(Icons.info_outline, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -552,7 +553,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               Text(warning, style: theme.textTheme.bodySmall),
             if (_blockedHost case final blocked?)
               MaterialBanner(
-                leading: Icon(Icons.block, color: theme.colorScheme.error),
+                leading: AppIcon(Icons.block, color: theme.colorScheme.error),
                 content: Text('已阻止跳转到白名单外的地址：$blocked'),
                 actions: [
                   TextButton(
@@ -609,7 +610,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
+                              AppIcon(
                                 Icons.block,
                                 size: 48,
                                 color: theme.colorScheme.error,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/adaptive/adaptive.dart';
+
 import 'share_service.dart';
 
 String? itemShareText({
@@ -69,11 +71,7 @@ class ItemShareButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
     tooltip: '分享',
-    icon: Icon(
-      Theme.of(context).platform == TargetPlatform.iOS
-          ? Icons.ios_share
-          : Icons.share_outlined,
-    ),
+    icon: const AppIcon(Icons.share_outlined),
     onPressed: () =>
         shareItemFrom(context, ref.read(shareServiceProvider), text),
   );
