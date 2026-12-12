@@ -11,12 +11,17 @@ void main() {
   const custom = AppearancePreferences(
     themeMode: ThemeMode.dark,
     accent: AccentColor.teal,
+    followSystemAccent: true,
   );
 
   test('appearance preferences round-trip through JSON', () {
     final json =
         jsonDecode(jsonEncode(custom.toJson())) as Map<String, dynamic>;
-    expect(json, {'themeMode': 'dark', 'accent': 'teal'});
+    expect(json, {
+      'themeMode': 'dark',
+      'accent': 'teal',
+      'followSystemAccent': true,
+    });
     expect(AppearancePreferences.fromJson(json), custom);
   });
 
@@ -54,6 +59,12 @@ void main() {
       expect(await store.load(), defaults);
     });
 
+    test('loads older files with system accent disabled', () async {
+      await file.create(recursive: true);
+      await file.writeAsString('{"themeMode":"dark","accent":"teal"}');
+      expect(await store.load(), custom.copyWith(followSystemAccent: false));
+    });
+
     test('returns defaults for a corrupt file', () async {
       await file.create(recursive: true);
       await file.writeAsString('{broken JSON');
@@ -72,6 +83,7 @@ void main() {
           (current) => current.copyWith(
             themeMode: ThemeMode.dark,
             accent: AccentColor.teal,
+            followSystemAccent: true,
           ),
         );
     expect(container.read(appearanceSettingsProvider), custom);

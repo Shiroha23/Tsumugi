@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/appearance/appearance_preferences.dart';
+import '../../shared/appearance/system_accent.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 
@@ -13,6 +14,10 @@ class AppearancePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(appearanceSettingsProvider);
     final settings = ref.read(appearanceSettingsProvider.notifier);
+    final systemAccent = supportsSystemAccent(Theme.of(context).platform)
+        ? ref.watch(systemAccentProvider).asData?.value
+        : null;
+    final usingSystemAccent = prefs.followSystemAccent && systemAccent != null;
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     return Scaffold(
@@ -39,6 +44,14 @@ class AppearancePage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 20),
                   _GroupLabel('强调色', style: type.caption),
+                  if (systemAccent != null)
+                    AppSwitchTile(
+                      key: const ValueKey('appearance-follow-system-accent'),
+                      title: const Text('跟随系统颜色'),
+                      subtitle: const Text('使用系统的强调色（Android 为壁纸色）'),
+                      value: prefs.followSystemAccent,
+                      onChanged: settings.setFollowSystemAccent,
+                    ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: colors.card,
@@ -49,17 +62,22 @@ class AppearancePage extends ConsumerWidget {
                         horizontal: 14,
                         vertical: 12,
                       ),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          for (final accent in AccentColor.values)
-                            _AccentSwatch(
-                              accent: accent,
-                              selected: prefs.accent == accent,
-                              onTap: () => settings.setAccent(accent),
-                            ),
-                        ],
+                      child: Opacity(
+                        opacity: usingSystemAccent ? 0.4 : 1,
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            for (final accent in AccentColor.values)
+                              _AccentSwatch(
+                                accent: accent,
+                                selected: prefs.accent == accent,
+                                onTap: usingSystemAccent
+                                    ? null
+                                    : () => settings.setAccent(accent),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -67,7 +85,9 @@ class AppearancePage extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
-                      '强调色用于进度条、链接、主按钮和开关的开启状态。',
+                      usingSystemAccent
+                          ? '正在使用系统强调色。'
+                          : '强调色用于进度条、链接、主按钮和开关的开启状态。',
                       style: type.caption,
                     ),
                   ),
@@ -103,18 +123,16 @@ class _AccentSwatch extends StatelessWidget {
 
   final AccentColor accent;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final color = Theme.of(context).brightness == Brightness.dark
-        ? accent.dark
-        : accent.light;
+    final colors = AppColors.resolve(Theme.of(context).brightness, accent);
     return Semantics(
       label: accent.label,
       selected: selected,
       button: true,
+      enabled: onTap != null,
       child: InkWell(
         key: ValueKey('appearance-accent-${accent.name}'),
         onTap: onTap,
@@ -129,7 +147,7 @@ class _AccentSwatch extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: color,
+                  color: colors.accent,
                   shape: BoxShape.circle,
                   border: selected
                       ? Border.all(

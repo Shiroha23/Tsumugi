@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
@@ -30,10 +31,16 @@ class TsumugiApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final window = ref.watch(windowsWindowProvider);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final systemAccent =
+        appearance.followSystemAccent &&
+            supportsSystemAccent(defaultTargetPlatform)
+        ? ref.watch(systemAccentProvider).asData?.value
+        : null;
     ThemeData theme(Brightness brightness, {bool highContrast = false}) =>
         buildTheme(
           brightness,
           accent: appearance.accent,
+          customAccent: systemAccent,
           highContrast: highContrast,
           disableAnimations: disableAnimations,
         );
