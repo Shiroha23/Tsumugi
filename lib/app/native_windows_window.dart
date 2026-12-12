@@ -3,21 +3,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
-import 'package:window_manager/window_manager.dart' as native;
+import 'package:window_manager/window_manager.dart' as wm;
 
 import 'windows_window.dart';
 
 const _backdrop = acrylic.WindowEffect.mica;
 
-class NativeWindowsWindow implements WindowsWindow {
-  NativeWindowsWindow._(this._window, this.usesMica)
-    : maximized = ValueNotifier(_window.isMaximized) {
-    _window.addListener((event) {
-      if (event is native.WindowMaximizedEvent ||
-          event is native.WindowRestoredEvent) {
-        maximized.value = _window.isMaximized;
-      }
-    });
+/// window_manager 0.5.x：普通的 Windows 插件，Android / iOS 没有原生部分。
+/// 0.6.x 改为经 cnativeapi 为所有平台编译 C++ 库（Linux 上还需 GTK），未采用；
+/// 代价是自绘的最大化按钮上不弹出 Windows 11 的贴靠布局，Win+Z 与拖到屏幕边缘仍可贴靠。
+class NativeWindowsWindow with wm.WindowListener implements WindowsWindow {
+  NativeWindowsWindow._(this.usesMica, bool isMaximized)
+    : maximized = ValueNotifier(isMaximized) {
+    wm.windowManager.addListener(this);
   }
 
   static Future<NativeWindowsWindow?> initialize() async {
@@ -25,18 +23,20 @@ class NativeWindowsWindow implements WindowsWindow {
         defaultTargetPlatform != TargetPlatform.windows) {
       return null;
     }
-    final window = native.WindowManager.instance.getCurrent();
-    if (window == null) return null;
+    await wm.windowManager.ensureInitialized();
     final match = RegExp(r'\bBuild (\d+)\b')
         .firstMatch(Platform.operatingSystemVersion);
     final supportsMica = (int.tryParse(match?.group(1) ?? '') ?? 0) >= 22000;
     if (supportsMica) await acrylic.Window.initialize();
-    window.titleBarStyle = native.TitleBarStyle.hidden;
-    window.isWindowControlButtonsVisible = false;
-    return NativeWindowsWindow._(window, supportsMica);
+    await wm.windowManager.setTitleBarStyle(
+      wm.TitleBarStyle.hidden,
+      windowButtonVisibility: false,
+    );
+    return NativeWindowsWindow._(
+      supportsMica,
+      await wm.windowManager.isMaximized(),
+    );
   }
-
-  final native.Window _window;
 
   @override
   final bool usesMica;
@@ -45,19 +45,25 @@ class NativeWindowsWindow implements WindowsWindow {
   final ValueNotifier<bool> maximized;
 
   @override
-  void minimize() => _window.minimize();
+  void onWindowMaximize() => maximized.value = true;
 
   @override
-  void toggleMaximized() {
-    if (_window.isMaximized) {
-      _window.unmaximize();
+  void onWindowUnmaximize() => maximized.value = false;
+
+  @override
+  void minimize() => wm.windowManager.minimize();
+
+  @override
+  Future<void> toggleMaximized() async {
+    if (await wm.windowManager.isMaximized()) {
+      await wm.windowManager.unmaximize();
     } else {
-      _window.maximize();
+      await wm.windowManager.maximize();
     }
   }
 
   @override
-  void close() => _window.close();
+  void close() => wm.windowManager.close();
 
   @override
   Future<void> setBrightness(Brightness brightness) async {
@@ -70,8 +76,8 @@ class NativeWindowsWindow implements WindowsWindow {
   }
 
   @override
-  Widget dragArea(Widget child) => native.DragToMoveArea(child: child);
+  Widget dragArea(Widget child) => wm.DragToMoveArea(child: child);
 
   @override
-  Widget snapArea(Widget child) => native.MaximizeButtonArea(child: child);
+  Widget snapArea(Widget child) => child;
 }

@@ -646,7 +646,7 @@ docs/
 |---|---|---|---|---|
 | 控件 | 原生 UIKit 液态玻璃（`cupertino_native_better`）：底栏、按钮、对话框、操作菜单；数量多的地方（如长列表里的开关）用 Cupertino 控件 | Flutter Cupertino 控件 | Tsumugi 控件（与 Windows 同一套） | Tsumugi 控件（与 Android 同一套） |
 | 栏与导航 | 原生液态玻璃底栏（< 600）；宽屏侧栏用 Flutter 绘制 | 自绘毛玻璃底栏 / 顶栏（背景模糊 + 半透明） | Tsumugi 底栏 / 导航轨（白底、上边分隔线，选中灰底加粗） | Tsumugi 侧栏（透出 Mica，选中灰底加粗）；窄窗口同 Android |
-| 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | 侧栏透出 Mica（Windows 11；Windows 10 退回侧栏灰）、标题栏融合（自绘最小化 / 最大化 / 关闭，保留贴靠布局） |
+| 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | 侧栏透出 Mica（Windows 11；Windows 10 退回侧栏灰）、标题栏融合（自绘最小化 / 最大化 / 关闭，Win+Z 与拖到屏幕边缘可贴靠） |
 | 交互 | 系统转场、边缘右滑返回、回弹 | 同左 | 系统转场、预测性返回、拉伸效果 | 淡入、悬停高亮、键盘焦点框、细滚动条（悬停变粗）、右键菜单（见下文「原生体验」） |
 
 - 控件自带的图标：iOS 用 SF Symbols；Android 与 Windows 用与导航相同的那套线性图标。导航与内容图标三端用同一套。
@@ -691,7 +691,7 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 |---|---|---|---|
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
-| [`window_manager`](https://pub.dev/packages/window_manager) | 0.6.0 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；当前 Flutter 3.47 选用 0.6.0，0.7.x 要求 Flutter 3.50 / Dart 3.14 |
+| [`window_manager`](https://pub.dev/packages/window_manager) | 0.5.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮。0.6.x 起经 cnativeapi 为所有平台（含 Android、iOS）编译 C++ 库，Linux 上还需 GTK，未采用；代价是自绘最大化按钮上不弹出 Windows 11 贴靠布局 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
 
 **实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
@@ -704,7 +704,7 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 3. （已实现）Windows：标题栏融合与 Mica（Windows 11 侧栏透出窗口材质，Windows 10 用侧栏底色）；桌面紧凑密度、悬停、右键菜单、键盘快捷键与焦点遍历；增强对比度与关闭动画。
    标题栏按钮自绘线条。书架移出与「继续」卡片长按仍直接执行原操作，右键菜单提供对应入口。高对比度采用应用的黑白灰变体。
    标题栏为窗口顶部单独的 32px 一行，不画底色：Windows 11 上与侧栏一起透出 Mica（采用 Mica，不用 Mica Alt），内容区从其下方开始；Windows 10 用页面底色。
-   曾试过把标题栏叠在页面上方，实机上首帧后画面停止更新，原因未查明，未采用。已在 Windows 11 实机确认 Mica、标题栏与三档宽度；窗口贴靠及与 libmpv / WebView2 同窗显示待实机验证。
+   已在 Windows 11 实机（window_manager 0.6.0 时）确认 Mica、标题栏与三档宽度；换用 0.5.2 后的实机显示、窗口贴靠及与 libmpv / WebView2 同窗显示待验证。
 4. iOS：先出示意图定上文两项；`cupertinoGlass` 风格（原生液态玻璃）与 iOS 15–25 的毛玻璃栏；大标题导航栏、底栏收小与搜索按钮、
    左滑操作、长按预览菜单、底部面板、辅助功能设置、iPad 侧栏；在 CI 的 iOS 模拟器上跑测试并截图。
 5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。

@@ -31,8 +31,6 @@ class _WindowsChromeState extends State<WindowsChrome> {
     // 标题栏融合（architecture §4.8）：标题栏不画自己的底色。Windows 11 上透出 Mica，
     // 与侧栏的 Mica 连成一片；内容区从标题栏下方开始，窗口按钮在右上角，其余部分可拖动窗口。
     // Windows 10 没有 Mica，用页面底色。
-    // 注：曾试过把标题栏叠在页面上方（Stack + MediaQuery 上边距），在实机上首帧之后
-    // 画面停止更新（只剩白底），原因未查明，因此保持单独一行。
     return Column(
       children: [
         ColoredBox(
