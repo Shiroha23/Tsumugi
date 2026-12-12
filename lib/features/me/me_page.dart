@@ -30,6 +30,12 @@ class MePage extends StatelessWidget {
             onTap: () => context.push(MeRoutes.downloads),
           ),
           const _GroupHeader('设置'),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('外观'),
+            subtitle: const Text('浅色、深色与强调色'),
+            onTap: () => context.push(MeRoutes.appearance),
+          ),
           if (mobile)
             ListTile(
               leading: const Icon(Icons.smart_display_outlined),
@@ -67,8 +73,8 @@ class _GroupHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );

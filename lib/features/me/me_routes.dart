@@ -8,6 +8,10 @@ abstract final class MeRoutes {
   static const downloads = '/me/downloads';
   static const downloadsPattern = 'downloads';
 
+  /// 「外观」设置（主题模式与强调色，architecture §4.8）。
+  static const appearance = '/me/appearance';
+  static const appearancePattern = 'appearance';
+
   /// 「播放」设置（视频后台播放与锁屏控制，仅 Android / iOS）。
   static const video = '/me/video';
   static const videoPattern = 'video';

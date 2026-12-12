@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shared/appearance/appearance_preferences.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
+import 'app_scroll_behavior.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -21,10 +23,13 @@ class TsumugiApp extends ConsumerWidget {
     ref.watch(backgroundDownloadsProvider);
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
+    final appearance = ref.watch(appearanceSettingsProvider);
     return MaterialApp.router(
       title: 'Tsumugi',
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, accent: appearance.accent),
+      darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      themeMode: appearance.themeMode,
+      scrollBehavior: const AppScrollBehavior(),
       routerConfig: ref.watch(routerProvider),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
