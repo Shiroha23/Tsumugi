@@ -14,6 +14,7 @@ import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../widgets/app_page.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {
@@ -48,7 +49,7 @@ class InAppWebViewLauncher implements WebViewLauncher {
     }
     final disposed = Completer<void>();
     final outcome = await navigator.push<WebViewOutcome>(
-      MaterialPageRoute(
+      AppPageRoute<WebViewOutcome>.imperative(
         fullscreenDialog: true,
         builder: (_) => SourceWebViewPage(
           request: request,

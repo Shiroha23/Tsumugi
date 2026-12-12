@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/app/page_transition.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 
@@ -70,21 +71,14 @@ void main() {
     }
   });
 
-  test('page transitions follow the platform', () {
+  test('所有平台共用同一种页面转场', () {
     final builders = buildTheme(Brightness.light).pageTransitionsTheme.builders;
+    expect(builders.keys, unorderedEquals(TargetPlatform.values));
+    expect(builders.values, everyElement(isA<AppPageTransitionsBuilder>()));
     expect(
-      builders[TargetPlatform.android],
-      isA<PredictiveBackPageTransitionsBuilder>(),
+      builders.values.map((builder) => builder.runtimeType).toSet(),
+      hasLength(1),
     );
-    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
-      expect(
-        builders[platform],
-        (const PageTransitionsTheme()).builders[platform],
-      );
-    }
-    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
-      expect(builders[platform], isA<FadeForwardsPageTransitionsBuilder>());
-    }
   });
 
   for (final brightness in Brightness.values) {

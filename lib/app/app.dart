@@ -8,6 +8,7 @@ import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
 import 'app_scroll_behavior.dart';
+import 'back_navigation.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -25,6 +26,7 @@ class TsumugiApp extends ConsumerWidget {
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
     final appearance = ref.watch(appearanceSettingsProvider);
+    final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: const [_MaterialLabels.delegate],
@@ -32,7 +34,8 @@ class TsumugiApp extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
       themeMode: appearance.themeMode,
       scrollBehavior: const AppScrollBehavior(),
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
+      builder: (_, child) => BackNavigation(router: router, child: child!),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );

@@ -27,7 +27,10 @@ import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
+import '../shared/widgets/app_page.dart';
+import '../shared/widgets/content_switch_fade.dart';
 import '../sources/model/common.dart';
+import 'back_navigation.dart';
 import 'framed_page.dart';
 import 'shell.dart';
 
@@ -51,18 +54,37 @@ GoRouter router(Ref ref) {
   final router = GoRouter(
     navigatorKey: ref.watch(rootNavigatorKeyProvider),
     initialLocation: Routes.library,
+    observers: [BackRouteObserver()],
     redirect: (_, state) => legacyRedirect(state.uri),
     routes: [
       // architecture §4.7：书架 · 源 · 我的。
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            AppShell(shell: shell, location: state.uri.path),
+      StatefulShellRoute(
+        pageBuilder: (_, state, shell) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: AppShell(shell: shell, location: state.uri.path),
+        ),
+        navigatorContainerBuilder: (_, shell, children) {
+          final selected = shell.currentIndex;
+          return ContentSwitchFade(
+            selection: selected,
+            child: IndexedStack(
+              index: selected,
+              children: [
+                for (final (index, child) in children.indexed)
+                  Offstage(
+                    offstage: selected != index,
+                    child: TickerMode(enabled: selected == index, child: child),
+                  ),
+              ],
+            ),
+          );
+        },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: Routes.library,
-                builder: (_, _) => const LibraryPage(),
+                pageBuilder: (_, state) => _page(state, const LibraryPage()),
               ),
             ],
           ),
@@ -70,11 +92,13 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: Routes.sources,
-                builder: (_, _) => const SourcesLauncherPage(),
+                pageBuilder: (_, state) =>
+                    _page(state, const SourcesLauncherPage()),
                 routes: [
                   GoRoute(
                     path: SourcesRoutes.managePattern,
-                    builder: (_, _) => const SourcesPage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const SourcesPage()),
                   ),
                 ],
               ),
@@ -84,31 +108,36 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: Routes.me,
-                builder: (_, _) => const MePage(),
+                pageBuilder: (_, state) => _page(state, const MePage()),
                 routes: [
                   GoRoute(
                     path: MeRoutes.historyPattern,
-                    builder: (_, _) => const HistoryPage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const HistoryPage()),
                   ),
                   GoRoute(
                     path: MeRoutes.downloadsPattern,
-                    builder: (_, _) => const DownloadsPage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const DownloadsPage()),
                   ),
                   GoRoute(
                     path: MeRoutes.appearancePattern,
-                    builder: (_, _) => const AppearancePage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const AppearancePage()),
                   ),
                   GoRoute(
                     path: MeRoutes.videoPattern,
-                    builder: (_, _) => const VideoSettingsPage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const VideoSettingsPage()),
                   ),
                   GoRoute(
                     path: MeRoutes.syncPattern,
-                    builder: (_, _) => const SyncSettingsPage(),
+                    pageBuilder: (_, state) =>
+                        _page(state, const SyncSettingsPage()),
                   ),
                   GoRoute(
                     path: MeRoutes.aboutPattern,
-                    builder: (_, _) => const AboutPage(),
+                    pageBuilder: (_, state) => _page(state, const AboutPage()),
                   ),
                 ],
               ),
@@ -168,7 +197,8 @@ GoRouter router(Ref ref) {
       // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
       GoRoute(
         path: DownloadRoutes.itemPattern,
-        builder: (_, state) => downloadItemPage(state.pathParameters),
+        pageBuilder: (_, state) =>
+            _page(state, downloadItemPage(state.pathParameters)),
       ),
       // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
       GoRoute(
@@ -187,7 +217,8 @@ GoRouter router(Ref ref) {
           // 漫画阅读器：完整路径即 Routes.comicReader（`?page=N` 为初始页，从 0 开始）。
           GoRoute(
             path: ComicRoutes.readerPattern,
-            builder: (_, state) => comicReaderPageFromState(state),
+            pageBuilder: (_, state) =>
+                _page(state, comicReaderPageFromState(state)),
           ),
         ],
       ),
@@ -207,7 +238,8 @@ GoRouter router(Ref ref) {
         routes: [
           GoRoute(
             path: NovelRoutes.readerPattern,
-            builder: (_, state) => novelReaderPageFromState(state),
+            pageBuilder: (_, state) =>
+                _page(state, novelReaderPageFromState(state)),
           ),
         ],
       ),
@@ -227,7 +259,8 @@ GoRouter router(Ref ref) {
         routes: [
           GoRoute(
             path: VideoRoutes.playerPattern,
-            builder: (_, state) => videoPlayerPageFromState(state),
+            pageBuilder: (_, state) =>
+                _page(state, videoPlayerPageFromState(state)),
           ),
         ],
       ),
@@ -257,5 +290,14 @@ String? legacyRedirect(Uri uri) {
 FramedPage<void> _framed(GoRouterState state, Widget child) => FramedPage<void>(
   key: state.pageKey,
   location: state.uri.path,
+  child: child,
+);
+
+// 显式声明 Page，避免 go_router 识别应用类型失败时回退到无转场页面。
+AppPage<void> _page(GoRouterState state, Widget child) => AppPage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  arguments: {...state.pathParameters, ...state.uri.queryParameters},
+  restorationId: state.pageKey.value,
   child: child,
 );

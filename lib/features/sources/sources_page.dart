@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
+import '../../shared/widgets/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -83,8 +84,9 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     sessions.remove(source.id);
   }
 
-  void _openRepositories() => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const RepositoriesPage()));
+  void _openRepositories() => Navigator.of(context).push(
+    AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
+  );
 
   Future<void> _update(SourceUpdateAvailable update) async {
     final result = await showRepositoryInstallDialog(

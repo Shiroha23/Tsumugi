@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/widgets/app_page.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../sources/repository/providers.dart';
 import 'repository_browse_page.dart';
@@ -147,7 +148,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                 _RepositoryTile(
                   repository: repo,
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    AppPageRoute<void>.imperative(
                       builder: (_) => RepositoryBrowsePage(url: repo.url),
                     ),
                   ),
