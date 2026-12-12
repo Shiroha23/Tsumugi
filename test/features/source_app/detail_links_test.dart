@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/common/detail/media_detail_provider.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
@@ -93,8 +94,10 @@ void main() {
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(
         tester
-            .widget<TabBar>(find.byKey(const ValueKey('source-app-top-tabs')))
-            .controller!
+            .widget<AppTabBar>(
+              find.byKey(const ValueKey('source-app-top-tabs')),
+            )
+            .controller
             .index,
         1,
       );

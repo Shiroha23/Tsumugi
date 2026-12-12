@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/settings/sync/sync_settings_page.dart';
 import 'package:tsumugi/shared/sync/providers.dart';
@@ -53,7 +54,10 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           credentialStoreProvider.overrideWithValue(credentials),
         ],
-        child: const MaterialApp(home: SyncSettingsPage()),
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const SyncSettingsPage(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -68,6 +72,49 @@ void main() {
     username: 'alice',
     remoteDir: 'Tsumugi/',
   );
+
+  testWidgets('WebDAV 字段的标签、辅助文字和间距', (tester) async {
+    await pump(tester);
+    final groups = [
+      for (final name in ['url', 'user', 'password', 'dir'])
+        find.byKey(ValueKey('sync-$name')),
+    ];
+    final fields = [
+      for (final group in groups)
+        find.descendant(of: group, matching: find.byType(TextField)),
+    ];
+    final colors = AppColors.of(tester.element(fields.first));
+    final fieldHeight = tester.getSize(fields.first).height;
+    for (var index = 0; index < fields.length; index++) {
+      final field = fields[index];
+      final label = find.text(['WebDAV 地址', '用户名', '密码', '远端目录'][index]);
+      final decoration = tester.widget<TextField>(field).decoration!;
+      expect(decoration.labelText, isNull);
+      expect(decoration.fillColor, colors.field);
+      expect(tester.getSize(field).height, fieldHeight);
+      expect(
+        tester.getBottomLeft(label).dy,
+        lessThan(tester.getTopLeft(field).dy),
+      );
+      expect(tester.widget<Text>(label).style!.color, colors.textSecondary);
+      expect(tester.widget<Text>(label).style!.fontSize, 12);
+      if (index > 0) {
+        final gap =
+            tester.getTopLeft(groups[index]).dy -
+            tester.getBottomLeft(groups[index - 1]).dy;
+        expect(gap, 12);
+      }
+    }
+    for (final (index, text) in [(0, '只支持 https'), (2, '保存在系统的安全存储中')]) {
+      final helper = find.text(text);
+      expect(
+        tester.getTopLeft(helper).dy - tester.getBottomLeft(fields[index]).dy,
+        4,
+      );
+      expect(tester.widget<Text>(helper).style!.color, colors.textSecondary);
+      expect(tester.widget<Text>(helper).style!.fontSize, 12);
+    }
+  });
 
   testWidgets(
     'saving the form stores the password only in the credential store',
@@ -145,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('安装同步来的源'), findsOneWidget);
     expect(find.text('example.com'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '安装'));
+    await tester.tap(find.widgetWithText(TextButton, '安装'));
     await tester.pumpAndSettle();
 
     final installed = (await SourceRegistry(db).get('com.example.settings'))!;
@@ -173,12 +220,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('更新同步来的源'), findsOneWidget);
     expect(find.text('cdn.example.net（新增）'), findsOneWidget);
-    final install = find.widgetWithText(FilledButton, '更新');
-    expect(tester.widget<FilledButton>(install).onPressed, isNull);
+    final install = find.widgetWithText(TextButton, '更新');
+    expect(tester.widget<TextButton>(install).onPressed, isNull);
 
     await tester.tap(find.text('允许访问新增的 1 个主机'));
     await tester.pump();
-    expect(tester.widget<FilledButton>(install).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(install).onPressed, isNotNull);
     await tester.tap(install);
     await tester.pumpAndSettle();
     expect(

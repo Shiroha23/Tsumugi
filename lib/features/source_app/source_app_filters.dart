@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
@@ -67,7 +68,7 @@ class SourceAppFilters extends StatelessWidget {
       return true;
     }
 
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => Consumer(
@@ -101,8 +102,8 @@ class SourceAppFilters extends StatelessWidget {
                   children: [
                     const SizedBox(width: 12),
                     const Expanded(child: Text('更多筛选')),
-                    IconButton(
-                      tooltip: '关闭',
+                    AppIconButton(
+                      label: '关闭',
                       onPressed: close,
                       icon: const Icon(Icons.close),
                     ),
@@ -147,7 +148,8 @@ class SourceAppFilters extends StatelessWidget {
         if (hidden.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextButton(
+            child: AppButton(
+              variant: AppButtonVariant.text,
               onPressed: () => _openSheet(context),
               child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
             ),
@@ -191,7 +193,8 @@ class _FilterGroup extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Tooltip(
                   message: describeSourceError(error).title,
-                  child: TextButton(
+                  child: AppButton(
+                    variant: AppButtonVariant.text,
                     onPressed: onRetry,
                     child: const Text('重试'),
                   ),
@@ -244,7 +247,7 @@ class _FilterGroup extends StatelessWidget {
           spacing: 8,
           children: [
             for (final option in options)
-              ChoiceChip(
+              AppChoiceChip(
                 label: Text(option.name),
                 selected: filter.selected[level] == option,
                 onSelected: filter.loading

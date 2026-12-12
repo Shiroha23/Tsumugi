@@ -7,6 +7,7 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/video_settings_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
 
 class _Session extends NoopMediaSessionController {
@@ -87,8 +88,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final tile = find.widgetWithText(SwitchListTile, '后台继续播放');
-      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      final tile = find.widgetWithText(AppSwitchTile, '后台继续播放');
+      expect(tester.widget<AppSwitchTile>(tile).value, isTrue);
       expect(session.permissionRequests, 0);
       await tester.tap(tile);
       await tester.pumpAndSettle();

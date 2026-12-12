@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'video_playlist.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 
 /// 播放页的选集面板：线路切换（多于一条时）、上一集 / 下一集与当前线路的剧集列表。
 class VideoEpisodePanel extends StatelessWidget {
@@ -40,13 +41,13 @@ class VideoEpisodePanel extends StatelessWidget {
             children: [
               Text('选集（${units.length}）', style: theme.textTheme.titleMedium),
               const Spacer(),
-              IconButton(
-                tooltip: '上一集',
+              AppIconButton(
+                label: '上一集',
                 icon: const Icon(Icons.skip_previous),
                 onPressed: prev == null ? null : () => onOpen(prev),
               ),
-              IconButton(
-                tooltip: '下一集',
+              AppIconButton(
+                label: '下一集',
                 icon: const Icon(Icons.skip_next),
                 onPressed: next == null ? null : () => onOpen(next),
               ),
@@ -62,7 +63,7 @@ class VideoEpisodePanel extends StatelessWidget {
                 for (final (i, g) in lines.indexed)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
+                    child: AppChoiceChip(
                       label: Text(g.name),
                       selected: i == line,
                       onSelected: (_) {

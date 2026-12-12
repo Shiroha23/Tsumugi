@@ -113,68 +113,89 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                     itemBuilder: (context, index) {
                       final item = widget.items[index];
                       final link = item.link;
-                      return InkWell(
-                        onTap: link == null ? null : () => widget.onLink(link),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CoverImage(
-                              sourceId: widget.sourceId,
-                              url: item.image,
-                              headers: item.imageHeaders,
-                              expand: true,
-                            ),
-                            if (item.title != null || item.subtitle != null)
-                              Positioned(
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    // 叠在图片上，与主题无关：深色遮罩 + 白字。
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.72),
-                                      ],
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      24,
-                                      16,
-                                      12,
-                                    ),
-                                    child: DefaultTextStyle(
-                                      style: theme.textTheme.bodyMedium!
-                                          .copyWith(color: Colors.white),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          if (item.title case final title?)
-                                            Text(
-                                              title,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
+                      return Semantics(
+                        button: link != null,
+                        label:
+                            link != null &&
+                                (item.title?.isNotEmpty != true) &&
+                                (item.subtitle?.isNotEmpty != true)
+                            ? '打开横幅内容'
+                            : null,
+                        child: InkWell(
+                          onTap: link == null
+                              ? null
+                              : () => widget.onLink(link),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CoverImage(
+                                sourceId: widget.sourceId,
+                                url: item.image,
+                                headers: item.imageHeaders,
+                                expand: true,
+                              ),
+                              if (item.title != null || item.subtitle != null)
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        // 叠在图片上，与主题无关：深色遮罩 + 白字。
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.transparent,
+                                            Colors.black.withValues(
+                                              alpha: 0.72,
                                             ),
-                                          if (item.subtitle
-                                              case final subtitle?)
-                                            Text(
-                                              subtitle,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                        ],
+                                          ],
+                                        ),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          24,
+                                          16,
+                                          12,
+                                        ),
+                                        child: DefaultTextStyle(
+                                          style: theme.textTheme.bodyMedium!
+                                              .copyWith(color: Colors.white),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              if (item.title case final title?)
+                                                Flexible(
+                                                  child: Text(
+                                                    title,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              if (item.subtitle
+                                                  case final subtitle?)
+                                                Flexible(
+                                                  child: Text(
+                                                    subtitle,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       );
                     },

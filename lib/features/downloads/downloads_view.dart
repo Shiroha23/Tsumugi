@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -120,26 +121,22 @@ class DownloadItemPage extends ConsumerWidget {
     String title, {
     DownloadUnit? unit,
   }) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除下载'),
-        content: Text(
-          unit == null
-              ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
-              : '确定删除「${unit.title}」的下载吗？',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
+      title: const Text('删除下载'),
+      content: Text(
+        unit == null
+            ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
+            : '确定删除「${unit.title}」的下载吗？',
       ),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '删除',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     final manager = ref.read(downloadManagerProvider);
@@ -179,19 +176,19 @@ class DownloadItemPage extends ConsumerWidget {
         title: Text(title),
         actions: [
           if (active)
-            IconButton(
-              tooltip: '全部暂停',
+            AppIconButton(
+              label: '全部暂停',
               icon: const Icon(Icons.pause),
               onPressed: () => manager.pauseItem(sourceId, itemId),
             ),
           if (resumable)
-            IconButton(
-              tooltip: '全部继续',
+            AppIconButton(
+              label: '全部继续',
               icon: const Icon(Icons.play_arrow),
               onPressed: () => manager.resumeItem(sourceId, itemId),
             ),
-          IconButton(
-            tooltip: '删除全部下载',
+          AppIconButton(
+            label: '删除全部下载',
             icon: const Icon(Icons.delete_outline),
             onPressed: () => _confirmDelete(context, ref, title),
           ),
@@ -246,7 +243,11 @@ class _SourcePausedBanner extends ConsumerWidget {
           leading: const Icon(Icons.pause_circle_outline),
           title: const Text('源不可用，该源的下载已暂停'),
           subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
-          trailing: TextButton(onPressed: resume, child: const Text('继续')),
+          trailing: AppButton(
+            variant: AppButtonVariant.text,
+            onPressed: resume,
+            child: const Text('继续'),
+          ),
         ),
       );
     }
@@ -314,25 +315,25 @@ class _UnitTile extends ConsumerWidget {
         children: [
           if (u.status == DownloadStatus.queued ||
               u.status == DownloadStatus.running)
-            IconButton(
-              tooltip: '暂停',
+            AppIconButton(
+              label: '暂停',
               icon: const Icon(Icons.pause),
               onPressed: () => manager.pause(u),
             ),
           if (u.status == DownloadStatus.paused)
-            IconButton(
-              tooltip: '继续',
+            AppIconButton(
+              label: '继续',
               icon: const Icon(Icons.play_arrow),
               onPressed: () => manager.resume(u),
             ),
           if (u.status == DownloadStatus.failed)
-            IconButton(
-              tooltip: '重试',
+            AppIconButton(
+              label: '重试',
               icon: const Icon(Icons.refresh),
               onPressed: () => manager.resume(u),
             ),
-          IconButton(
-            tooltip: '删除',
+          AppIconButton(
+            label: '删除',
             icon: const Icon(Icons.delete_outline),
             onPressed: onDelete,
           ),

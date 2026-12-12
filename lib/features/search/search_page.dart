@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
@@ -62,8 +63,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
         leading: context.canPop()
             ? null
-            : IconButton(
-                tooltip: '关闭',
+            : AppIconButton(
+                label: '关闭',
                 icon: const Icon(Icons.close),
                 onPressed: () => context.go('/library'),
               ),
@@ -72,22 +73,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
+            child: AppTextField(
               key: const ValueKey('search-field'),
               controller: _text,
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                hintText: '输入关键词',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: IconButton(
-                  tooltip: '搜索',
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: _submit,
-                ),
+              hintText: '输入关键词',
+              prefix: const Icon(Icons.search),
+              compact: true,
+              suffix: AppIconButton(
+                label: '搜索',
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: _submit,
               ),
             ),
           ),
@@ -99,7 +97,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 for (final t in MediaType.values)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
+                    child: AppChoiceChip(
                       label: Text(t.label),
                       selected: state.type == t,
                       onSelected: (_) => ref
@@ -239,7 +237,8 @@ class _ShelfMatchTile extends ConsumerWidget {
       onTap: () => openFromLibrary(context, ref, item),
       trailing: progress == null
           ? null
-          : TextButton(
+          : AppButton(
+              variant: AppButtonVariant.text,
               onPressed: () =>
                   openFromLibrary(context, ref, item, progress: progress),
               child: const Text('继续'),
@@ -297,7 +296,8 @@ class _GroupSection extends ConsumerWidget {
                   color: theme.colorScheme.error,
                 ),
               if (group.items.isNotEmpty)
-                TextButton(
+                AppButton(
+                  variant: AppButtonVariant.text,
                   key: ValueKey('search-all-${group.sourceId}'),
                   onPressed: () => context.push(
                     SourceHomeRoutes.path(group.sourceId, search: keyword),

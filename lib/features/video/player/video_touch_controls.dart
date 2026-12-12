@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import 'video_playback.dart';
 
 /// `m:ss`，一小时以上为 `h:mm:ss`。
@@ -206,20 +207,23 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              key: const ValueKey('video-gesture-area'),
-              behavior: HitTestBehavior.opaque,
-              onTap: loading ? null : _onTap,
-              onDoubleTap: loading ? null : _playOrPause,
-              onHorizontalDragStart: loading ? null : _onDragStart,
-              onHorizontalDragUpdate: loading
-                  ? null
-                  : (d) => _onDragUpdate(d, width),
-              onHorizontalDragEnd: loading ? null : _onDragEnd,
-              onHorizontalDragCancel: loading ? null : _onDragEnd,
-              onLongPressStart: loading ? null : _onLongPressStart,
-              onLongPressEnd: loading ? null : _onLongPressEnd,
-              onLongPressCancel: loading ? null : _onLongPressEnd,
+            Semantics(
+              label: loading ? null : (showBars ? '隐藏播放控件' : '显示播放控件'),
+              child: GestureDetector(
+                key: const ValueKey('video-gesture-area'),
+                behavior: HitTestBehavior.opaque,
+                onTap: loading ? null : _onTap,
+                onDoubleTap: loading ? null : _playOrPause,
+                onHorizontalDragStart: loading ? null : _onDragStart,
+                onHorizontalDragUpdate: loading
+                    ? null
+                    : (d) => _onDragUpdate(d, width),
+                onHorizontalDragEnd: loading ? null : _onDragEnd,
+                onHorizontalDragCancel: loading ? null : _onDragEnd,
+                onLongPressStart: loading ? null : _onLongPressStart,
+                onLongPressEnd: loading ? null : _onLongPressEnd,
+                onLongPressCancel: loading ? null : _onLongPressEnd,
+              ),
             ),
             if (!loading && state.buffering)
               const Center(
@@ -278,8 +282,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 
   Widget _buildTopBar(BuildContext context) => Row(
     children: [
-      IconButton(
-        tooltip: '退出全屏',
+      AppIconButton(
+        label: '退出全屏',
         icon: const Icon(Icons.arrow_back),
         onPressed: widget.onBack,
       ),
@@ -303,8 +307,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     );
     return Row(
       children: [
-        IconButton(
-          tooltip: state.playing ? '暂停' : '播放',
+        AppIconButton(
+          label: state.playing ? '暂停' : '播放',
           icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
           onPressed: () {
             _touch();
@@ -319,7 +323,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           ),
         ),
         Expanded(
-          child: Slider(
+          child: AppSlider(
+            semanticLabel: '播放进度',
             value: position,
             max: max > 0 ? max : 1,
             onChanged: max > 0
@@ -338,8 +343,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           ),
         ),
         Text(formatVideoTime(state.duration)),
-        IconButton(
-          tooltip: widget.fullscreen ? '退出全屏' : '全屏',
+        AppIconButton(
+          label: widget.fullscreen ? '退出全屏' : '全屏',
           icon: Icon(
             widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
           ),
@@ -366,7 +371,6 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return IgnorePointer(
       ignoring: !visible,
       child: AnimatedOpacity(
@@ -387,18 +391,11 @@ class _Bar extends StatelessWidget {
               data: const IconThemeData(color: Colors.white),
               child: DefaultTextStyle.merge(
                 style: const TextStyle(color: Colors.white),
-                child: SliderTheme(
-                  data: theme.sliderTheme.copyWith(
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white38,
-                    thumbColor: Colors.white,
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: child,
-                    ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: child,
                   ),
                 ),
               ),

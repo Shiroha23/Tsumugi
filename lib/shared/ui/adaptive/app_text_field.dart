@@ -1,0 +1,177 @@
+part of 'adaptive.dart';
+
+class AppTextField extends StatelessWidget {
+  const AppTextField({
+    super.key,
+    this.labelText,
+    this.hintText,
+    this.controller,
+    this.focusNode,
+    this.enabled = true,
+    this.autofocus = false,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.errorText,
+    this.helperText,
+    this.onSubmitted,
+    this.onChanged,
+    this.prefix,
+    this.suffix,
+    this.minLines,
+    this.maxLines = 1,
+    this.style,
+    this.inputFormatters,
+    this.compact = false,
+  });
+
+  final String? labelText;
+  final String? hintText;
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final bool enabled;
+  final bool autofocus;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final String? errorText;
+  final String? helperText;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final Widget? prefix;
+  final Widget? suffix;
+  final int? minLines;
+  final int? maxLines;
+  final TextStyle? style;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final caption = AppTypography.of(context).caption;
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(10)),
+      borderSide: BorderSide.none,
+    );
+    final field = TextField(
+      controller: controller,
+      contextMenuBuilder: _textSelectionMenu,
+      selectionControls: materialTextSelectionHandleControls,
+      focusNode: focusNode,
+      enabled: enabled,
+      autofocus: autofocus,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textAlignVertical: TextAlignVertical.center,
+      onSubmitted: onSubmitted,
+      onChanged: onChanged,
+      minLines: minLines,
+      maxLines: maxLines,
+      style: style,
+      inputFormatters: inputFormatters,
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: TextStyle(color: colors.textSecondary),
+        errorText: errorText,
+        errorMaxLines: 3,
+        prefixIcon: prefix,
+        suffixIcon: suffix,
+        isDense: compact,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: compact ? 8 : 12,
+        ),
+        filled: true,
+        fillColor: colors.field,
+        border: border,
+        enabledBorder: border,
+        disabledBorder: border,
+        errorBorder: border,
+        focusedErrorBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(color: colors.accent, width: 1.5),
+        ),
+        constraints: BoxConstraints(minHeight: _controlTarget(context)),
+      ),
+    );
+    final supportingText = errorText == null ? helperText : null;
+    if (labelText == null && supportingText == null) return field;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        if (labelText != null)
+          ExcludeSemantics(child: Text(labelText!, style: caption)),
+        Semantics(label: labelText, child: field),
+        if (supportingText != null) Text(supportingText, style: caption),
+      ],
+    );
+  }
+}
+
+class AppSelectableText extends StatelessWidget {
+  const AppSelectableText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => SelectableText(
+    text,
+    style: style,
+    contextMenuBuilder: _textSelectionMenu,
+    selectionControls: materialTextSelectionHandleControls,
+  );
+}
+
+Widget _textSelectionMenu(BuildContext context, EditableTextState field) {
+  final items = field.contextMenuButtonItems;
+  if (items.isEmpty) return const SizedBox.shrink();
+  final colors = AppColors.of(context);
+  final localizations = MaterialLocalizations.of(context);
+  final anchors = field.contextMenuAnchors;
+  return TextSelectionToolbar(
+    anchorAbove: anchors.primaryAnchor,
+    anchorBelow: anchors.secondaryAnchor ?? anchors.primaryAnchor,
+    toolbarBuilder: (context, child) => Material(
+      color: tsumugiSurface(colors, Theme.of(context).brightness),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: colors.divider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    ),
+    children: [
+      for (final item in items)
+        AppButton(
+          onPressed: item.onPressed,
+          variant: AppButtonVariant.text,
+          child: Text(
+            item.label ??
+                switch (item.type) {
+                  ContextMenuButtonType.cut => localizations.cutButtonLabel,
+                  ContextMenuButtonType.copy => localizations.copyButtonLabel,
+                  ContextMenuButtonType.paste => localizations.pasteButtonLabel,
+                  ContextMenuButtonType.selectAll =>
+                    localizations.selectAllButtonLabel,
+                  ContextMenuButtonType.delete =>
+                    localizations.deleteButtonTooltip,
+                  ContextMenuButtonType.lookUp =>
+                    localizations.lookUpButtonLabel,
+                  ContextMenuButtonType.searchWeb =>
+                    localizations.searchWebButtonLabel,
+                  ContextMenuButtonType.share => localizations.shareButtonLabel,
+                  ContextMenuButtonType.liveTextInput =>
+                    localizations.scanTextButtonLabel,
+                  ContextMenuButtonType.custom => '',
+                },
+          ),
+        ),
+    ],
+  );
+}

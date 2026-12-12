@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
+import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
@@ -69,9 +72,14 @@ void main() {
 
   testWidgets('窄屏：底部导航三项，切换书架 / 源 / 我的', (tester) async {
     final app = await _pump(tester, _compact);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(AppNavigationBar), findsOneWidget);
+    expect(
+      tester
+          .widget<AppNavigationBar>(find.byType(AppNavigationBar))
+          .destinations,
+      hasLength(3),
+    );
+    expect(find.byType(AppNavigationRail), findsNothing);
     expect(_sidebar(SidebarItem.library), findsNothing);
     expect(find.text('书架是空的'), findsOneWidget);
     expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
@@ -101,7 +109,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('search-entry')));
     await tester.pumpAndSettle();
     expect(find.byType(SearchPage), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavigationBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('书架是空的'), findsOneWidget);
@@ -110,18 +118,36 @@ void main() {
 
   testWidgets('中等宽度：侧边导航栏三项', (tester) async {
     final app = await _pump(tester, _medium);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AppNavigationRail), findsOneWidget);
     expect(find.text('我的'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavigationBar), findsNothing);
     expect(_sidebar(SidebarItem.library), findsNothing);
     expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
     await app.dispose(tester);
   });
 
+  testWidgets('侧栏已选中项悬停时保留选中灰底与正常文字颜色', (tester) async {
+    final app = await _pump(tester, _expanded);
+    final tile = _sidebar(SidebarItem.library);
+    final colors = AppColors.of(tester.element(tile));
+    final material = find.descendant(of: tile, matching: find.byType(Material));
+    final label = find.descendant(of: tile, matching: find.text('书架'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+
+    expect(tester.widget<Material>(material).color, colors.selected);
+    await mouse.addPointer(location: tester.getCenter(tile));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Material>(material).color, colors.selected);
+    expect(DefaultTextStyle.of(tester.element(label)).style.color, colors.text);
+
+    await mouse.removePointer();
+    await app.dispose(tester);
+  });
+
   testWidgets('宽屏：侧栏含搜索框、历史与下载，按地址选中', (tester) async {
     final app = await _pump(tester, _expanded);
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavigationRail), findsNothing);
+    expect(find.byType(AppNavigationBar), findsNothing);
     expect(find.byKey(const ValueKey('sidebar-search')), findsOneWidget);
     // 宽屏时搜索框在侧栏，页面内不再显示搜索入口。
     expect(find.byKey(const ValueKey('search-entry')), findsNothing);
@@ -210,6 +236,28 @@ void main() {
     expect(sidebarSourceOf('/library'), isNull);
   });
 
+  testWidgets('宽屏：侧栏搜索占位文字、图标与快捷键垂直居中', (tester) async {
+    final app = AppHarness(FakeFactory(FakeSource.new));
+    for (final brightness in Brightness.values) {
+      await app.pump(
+        tester,
+        size: _expanded,
+        app: MaterialApp(
+          theme: buildTheme(brightness),
+          home: const Scaffold(body: AppSidebar(location: '/library')),
+        ),
+      );
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      double centerY(Finder matching) =>
+          tester.getCenter(find.descendant(of: field, matching: matching)).dy;
+
+      final iconCenter = centerY(find.byIcon(Icons.search));
+      expect(centerY(find.text('搜索')), closeTo(iconCenter, 1));
+      expect(centerY(find.text('Ctrl K')), closeTo(iconCenter, 1));
+    }
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('宽屏：侧栏搜索框回车进入搜索页并带入关键词', (tester) async {
     final app = await _pump(tester, _expanded);
     final field = find.byKey(const ValueKey('sidebar-search'));
@@ -244,7 +292,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(
+    final field = tester.widget<AppTextField>(
       find.byKey(const ValueKey('sidebar-search')),
     );
     expect(field.focusNode!.hasFocus, isTrue);
@@ -353,7 +401,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
-      final field = tester.widget<TextField>(
+      final field = tester.widget<AppTextField>(
         find.byKey(const ValueKey('sidebar-search')),
       );
       expect(field.focusNode!.hasFocus, isTrue);
@@ -371,8 +419,8 @@ void main() {
           unawaited(app.router.push(location));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('sidebar-search')), findsNothing);
-          expect(find.byType(NavigationRail), findsNothing);
-          expect(find.byType(NavigationBar), findsNothing);
+          expect(find.byType(AppNavigationRail), findsNothing);
+          expect(find.byType(AppNavigationBar), findsNothing);
         }
         await app.dispose(tester);
       });

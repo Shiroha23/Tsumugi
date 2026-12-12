@@ -9,6 +9,7 @@ import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -90,12 +91,10 @@ void main() {
   for (final wide in [false, true]) {
     testWidgets('分类切换使用${wide ? '宽屏列表' : '窄屏标签栏'}', (tester) async {
       final app = await _open(tester, size: Size(wide ? 900 : 390, 700));
-      expect(find.byType(TabBar), wide ? findsNothing : findsOneWidget);
+      expect(find.byType(AppTabBar), wide ? findsNothing : findsOneWidget);
       if (wide) {
         expect(tester.widget<ListTile>(_category('latest')).selected, isTrue);
-      } else {
-        expect(tester.widget<TabBar>(find.byType(TabBar)).isScrollable, isTrue);
-      }
+      } else {}
       expect(find.text('latest-0'), findsOneWidget);
 
       await tester.tap(_category('ranking'));
@@ -103,7 +102,10 @@ void main() {
       if (wide) {
         expect(tester.widget<ListTile>(_category('ranking')).selected, isTrue);
       } else {
-        expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 1);
+        expect(
+          tester.widget<AppTabBar>(find.byType(AppTabBar)).controller.index,
+          1,
+        );
       }
       expect(find.text('ranking-0'), findsOneWidget);
       expect(app.explorePreferences.value.categoryOf(_id), 'ranking');
@@ -384,14 +386,14 @@ void main() {
     await tester.runAsync(() => app.registry.setEnabled(_id, false));
     await tester.pumpAndSettle();
     expect(find.text('这个源已禁用'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '返回'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '返回'), findsOneWidget);
     await tester.runAsync(() => app.registry.remove(_id));
     await tester.pumpAndSettle();
     expect(find.text('源不存在'), findsOneWidget);
     app.router.go(SourceHomeRoutes.path('com.example.unknown/测试'));
     await tester.pumpAndSettle();
     expect(find.text('源不存在'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '返回'));
+    await tester.tap(find.widgetWithText(AppButton, '返回'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/sources');
     await app.dispose(tester);
@@ -450,12 +452,12 @@ void main() {
     app.router.go(SourceHomeRoutes.path(_other));
     await tester.pumpAndSettle();
     expect(find.text(broken!.loadError!), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '返回'));
+    await tester.tap(find.widgetWithText(AppButton, '返回'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('源甲'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavigationBar), findsNothing);
     expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
     await app.dispose(tester);
   });

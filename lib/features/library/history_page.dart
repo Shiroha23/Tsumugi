@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -19,8 +20,8 @@ class HistoryPage extends ConsumerWidget {
         title: const Text('历史'),
         actions: [
           if (hasItems)
-            IconButton(
-              tooltip: '清空历史',
+            AppIconButton(
+              label: '清空历史',
               icon: const Icon(Icons.delete_sweep_outlined),
               onPressed: () => _confirmClear(context, ref),
             ),
@@ -46,22 +47,18 @@ class HistoryPage extends ConsumerWidget {
   }
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清空历史'),
-        content: const Text('确定清空全部阅读历史与进度吗？此操作不可撤销。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清空'),
-          ),
-        ],
-      ),
+      title: const Text('清空历史'),
+      content: const Text('确定清空全部阅读历史与进度吗？此操作不可撤销。'),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '清空',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok == true) await ref.read(historyRepositoryProvider).clearHistory();
   }
@@ -90,8 +87,8 @@ class _HistoryTile extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: IconButton(
-        tooltip: '删除记录',
+      trailing: AppIconButton(
+        label: '删除记录',
         icon: const Icon(Icons.close),
         onPressed: () => ref
             .read(historyRepositoryProvider)

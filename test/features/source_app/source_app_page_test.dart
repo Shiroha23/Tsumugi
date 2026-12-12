@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
@@ -177,8 +178,9 @@ _Json _feed(List<_Json> filters, {List<String> params = const []}) => {
   'params': params,
 };
 
-bool _selected(WidgetTester tester, String label) =>
-    tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label)).selected;
+bool _selected(WidgetTester tester, String label) => tester
+    .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, label))
+    .selected;
 
 void main() {
   for (final wide in [false, true]) {
@@ -266,7 +268,7 @@ void main() {
     );
     await _tap(tester, '更多筛选');
     final staleSelect = tester
-        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '热门'))
+        .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, '热门'))
         .onSelected!;
     await app.install(tester, [_manifest(structure, version: '2.0.0')]);
     await tester.pumpAndSettle();
@@ -634,7 +636,9 @@ void main() {
       onData: (request) async => _items(_ruleName(request)),
     );
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<AppNavigationBar>(find.byType(AppNavigationBar))
+          .selectedIndex,
       1,
     );
     expect(find.text('/browse0'), findsOneWidget);
@@ -651,7 +655,7 @@ void main() {
       }),
       onData: (_) async => _items('列表', count: 30),
     );
-    final header = find.widgetWithText(ChoiceChip, '全部状态');
+    final header = find.widgetWithText(AppChoiceChip, '全部状态');
     final scrollView = find.byType(CustomScrollView);
     expect(find.descendant(of: scrollView, matching: header), findsOneWidget);
     await tester.drag(scrollView, const Offset(0, -550));
@@ -690,7 +694,10 @@ void main() {
         size: Size(wide ? 920 : 390, 760),
       );
       expect(find.byType(SourceAppPage), findsOneWidget);
-      expect(find.byType(NavigationBar), wide ? findsNothing : findsOneWidget);
+      expect(
+        find.byType(AppNavigationBar),
+        wide ? findsNothing : findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('source-app-top-tabs')),
         wide ? findsOneWidget : findsNothing,
@@ -845,8 +852,8 @@ void main() {
         return _items(_ruleName(request), count: 6);
       },
     );
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavigationRail), findsNothing);
+    expect(find.byType(AppNavigationBar), findsNothing);
     expect(calls.first, '/part0');
     expect(calls, isNot(contains('/part11')));
     final scroll = tester
@@ -890,7 +897,9 @@ void main() {
       },
     );
     expect(
-      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '日榜')).selected,
+      tester
+          .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, '日榜'))
+          .selected,
       isTrue,
     );
     expect(oldTicket?.cancelled, isFalse);
@@ -1516,7 +1525,7 @@ void main() {
       expect(find.text('首屏0'), findsOneWidget);
       expect(
         tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '最新'))
+            .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, '最新'))
             .selected,
         isTrue,
       );

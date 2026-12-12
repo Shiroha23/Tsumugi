@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
+
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
 const sourceRepositoryUrl = 'https://github.com/Shiroha23/Tsumugi';
 const releasesUrl = '$sourceRepositoryUrl/releases';
@@ -101,10 +103,13 @@ class _LinkTile extends StatelessWidget {
       title: Text(title),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [SelectableText(url), if (subtitle != null) Text(subtitle!)],
+        children: [
+          AppSelectableText(url),
+          if (subtitle != null) Text(subtitle!),
+        ],
       ),
-      trailing: IconButton(
-        tooltip: '复制地址',
+      trailing: AppIconButton(
+        label: '复制地址',
         icon: const Icon(Icons.copy),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: url));
