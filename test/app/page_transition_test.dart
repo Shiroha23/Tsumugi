@@ -194,6 +194,19 @@ void main() {
     await app.dispose(tester);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
+  // go_router 的 StatefulShellBranch 默认 notifyRootObserver，根导航器的观察者
+  // 也会收到分支导航器的顶层变化，边缘返回因此能找到分支内的页面。
+  testWidgets('iOS 分支导航器内的页面也能从左边缘右滑返回', (tester) async {
+    final app = await _pumpApp(tester, location: Routes.sources);
+    app.router.go('/sources/manage');
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/sources/manage');
+    await tester.dragFrom(const Offset(1, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, Routes.sources);
+    await app.dispose(tester);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
   testWidgets('Windows Esc 和鼠标侧键返回，搜索框内 Esc 留给输入框', (tester) async {
     final app = await _pumpApp(tester, location: MeRoutes.root);
     await tester.tap(find.text('外观'));
