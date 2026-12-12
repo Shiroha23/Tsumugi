@@ -587,7 +587,7 @@ docs/
 
 ### 4.8 视觉设计：内容统一，iOS 控件原生（2026-12，设计）
 
-> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1、2、4 步已实现，第 4 步已补齐 iOS 全局图标。只改视觉与控件，不改 §4.7 的结构与路由。
+> 状态：方向已定（2026-12-12），同日修订为 Android 与 Windows 暂用 Tsumugi 自己的控件；第 1、2、3、4、5 步已实现，第 4 步已补齐 iOS 全局图标。只改视觉与控件，不改 §4.7 的结构与路由。
 
 **取舍**（三轮草图，在设计讨论中给用户看过）
 
@@ -630,7 +630,7 @@ docs/
 | 强调色（默认蓝） | `#2F6BFF` | 同色相提亮，文字用时对背景 ≥ 4.5:1 |
 
 - 强调色可选预设：蓝 `#2F6BFF`（默认）、红 `#E5484D`、青绿 `#12A594`、橙 `#F76B15`；深色下各自提亮，对比度由测试校验。
-- 「跟随系统颜色」（默认关）：Android 12+ 取壁纸色，Windows 取系统强调色，开启后替换强调色，灰阶不变；iOS 不提供此项。
+- 「跟随系统颜色」（默认关）：Android 12+ 取壁纸主色（浅色调 40、深色调 80），Windows、macOS、Linux 取系统强调色。开启后替换强调色，灰阶不变；iOS 和取不到颜色的平台隐藏此项，沿用所选预设。
 - 类型筛选的选中项为反色（浅色黑底白字、深色白底黑字），不用强调色。
 
 **字体与字号**：各平台系统字体（Windows 微软雅黑 UI / Segoe UI，iOS 苹方 / SF，Android 系统黑体，国产系统为厂商字体），不打包字体；
@@ -646,7 +646,7 @@ docs/
 |---|---|---|---|---|
 | 控件 | 原生 UIKit 液态玻璃（`cupertino_native_better`）：底栏、按钮、对话框、操作菜单；数量多的地方（如长列表里的开关）用 Cupertino 控件 | Flutter Cupertino 控件 | Tsumugi 控件（与 Windows 同一套） | Tsumugi 控件（与 Android 同一套） |
 | 栏与导航 | 原生液态玻璃底栏（< 600）；宽屏侧栏用 Flutter 绘制 | 自绘毛玻璃底栏 / 顶栏（背景模糊 + 半透明） | Tsumugi 底栏 / 导航轨（白底、上边分隔线，选中灰底加粗） | Tsumugi 侧栏（透出 Mica，选中灰底加粗）；窄窗口同 Android |
-| 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | 侧栏透出 Mica（Windows 11；Windows 10 退回侧栏灰）、标题栏融合（自绘最小化 / 最大化 / 关闭，保留贴靠布局） |
+| 窗口 / 材质 | — | — | 状态栏、导航栏随页面背景与深浅色 | 侧栏透出 Mica（Windows 11；Windows 10 退回侧栏灰）、标题栏融合（自绘最小化 / 最大化 / 关闭，Win+Z 与拖到屏幕边缘可贴靠） |
 | 交互 | 系统转场、边缘右滑返回、回弹 | 同左 | 系统转场、预测性返回、拉伸效果 | 淡入、悬停高亮、键盘焦点框、细滚动条（悬停变粗）、右键菜单（见下文「原生体验」） |
 
 - 图标：iOS 的导航、内容与控件均使用 CupertinoIcons，原生玻璃底栏使用对应的 SF Symbols；Android 与 Windows 沿用 Material Symbols。
@@ -692,7 +692,7 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.22.0 / MIT | iOS（15+）、macOS | iOS 26 原生液态玻璃控件，低于 26 时退回 Cupertino；须注册其路由观察者；构建需 Xcode 26；更新频繁，锁定版本 |
 | `cupertino_icons` | ^2.0.0 / MIT | iOS 风格 | 直接依赖，提供 CupertinoIcons 字形所用的字体 |
 | [`flutter_acrylic`](https://pub.dev/packages/flutter_acrylic) | 1.1.4 / MIT | Windows、macOS、Linux | Mica / Mica Alt；约两年未发版，有维护风险；须实测与 libmpv 视频、WebView2 同窗时的显示 |
-| [`window_manager`](https://pub.dev/packages/window_manager) | 0.7.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮；0.7.2 要求 Flutter 3.50 / Dart 3.14，高于当前 3.47，须选用兼容的旧版或先升级 Flutter（另行决定） |
+| [`window_manager`](https://pub.dev/packages/window_manager) | 0.5.2 / MIT | Windows、macOS、Linux | 隐藏标题栏与自绘窗口按钮。0.6.x 起经 cnativeapi 为所有平台（含 Android、iOS）编译 C++ 库，Linux 上还需 GTK，未采用；代价是自绘最大化按钮上不弹出 Windows 11 贴靠布局 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」：Android 壁纸色、Windows 强调色 |
 
 **实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；每步附 Windows 窄 / 中 / 宽三档、深浅色截图与 widget 测试）
@@ -702,15 +702,20 @@ Android 与 Windows 虽暂用 Tsumugi 控件，导航、手势、密度、菜单
    原生体验中与平台无关的部分：点按反馈（去掉水波纹）、平台转场与返回手势（含 Android 预测性返回）、滚动效果、触感反馈、
    字号随系统缩放、中文读屏标签。封面长按在 Android 时触发中等触感反馈；iOS 第 4 步改为轻触感。
    测试：主页面及示例源主页在 400×860、1280×800 下按 2 倍字号渲染；验证封面、继续卡片和顶栏按钮的读屏标签及长按反馈。
-3. Windows：标题栏融合与 Mica（侧栏透出窗口材质）；鼠标密度、悬停、右键菜单、键盘快捷键与焦点遍历、系统设置（高对比度、关闭动画）。
+3. （已实现）Windows：标题栏融合与 Mica（Windows 11 侧栏透出窗口材质，Windows 10 用侧栏底色）；桌面紧凑密度、悬停、右键菜单、键盘快捷键与焦点遍历；增强对比度与关闭动画。
+   标题栏按钮自绘线条。书架移出与「继续」卡片长按仍直接执行原操作，右键菜单提供对应入口。高对比度采用应用的黑白灰变体。
+   标题栏为窗口顶部单独的 32px 一行，不画底色：Windows 11 上与侧栏一起透出 Mica（采用 Mica，不用 Mica Alt），内容区从其下方开始；Windows 10 用页面底色。
+   已在 Windows 11 实机（window_manager 0.6.0 时）确认 Mica、标题栏与三档宽度；换用 0.5.2 后的实机显示、窗口贴靠及与 libmpv / WebView2 同窗显示待验证。
 4. （已实现）iOS：原生开关、滑块、分段、按钮与菜单；长列表的开关、复杂或可点遮罩关闭的弹窗等保留 Cupertino 控件。
    外壳与设置页用大标题导航栏；窄屏在 iOS 15–25 用毛玻璃底栏，26+ 用原生 `CNTabBar` 与独立搜索按钮。
    包的系统收小需要原生列表；这里保留 Flutter 列表，由滚动方向收窄底栏。支持点状态栏回顶部、历史 / 下载 / 源左滑操作、
    封面长按预览、半屏与全屏面板、iPad 侧栏折叠。降低透明度读包提供的系统状态；减弱动态效果时关闭回弹，封面改用操作表。
+   增强对比度使用三端共用的黑白灰主题。
    （已实现）全局图标通过 `AppIcon` 与 `adaptiveIcon` 统一映射，覆盖导航、内容及控件；源入口用 Cupertino 图标库中的立方体，底栏选中态用实心字形。
    Flutter 内置许可证页面仍由框架绘制。
    CI 手动开启 `screenshots` 可在 iOS 模拟器输出五个页面的深浅色截图（`ios-screenshots`）。
-5. 「跟随系统颜色」选项（Android 壁纸色、Windows 强调色）。
+5. （已实现）「跟随系统颜色」选项。通过 `dynamic_color` 读取系统颜色；浅色对纯白至少 3:1，深色对 `#111111` 至少 4.5:1，必要时逐步调整 HSL 明度。
+   选项写入外观偏好；使用系统颜色时停用预设色块，关闭后恢复所选预设。系统颜色在首次查询时读取，当前会话内复用。
 6. 系统分享（三端）。
 
 ## 5. 关键流程

@@ -21,29 +21,28 @@ class IosRowAction {
   final bool destructive;
   final IconData? icon;
 
+  AppDialogAction<VoidCallback> toDialogAction() => AppDialogAction(
+    label: label,
+    icon: icon,
+    isDestructive: destructive,
+    onPressed: () => onPressed,
+  );
+
   static Future<void> showMenu(
     BuildContext context,
     List<IosRowAction> actions, {
     String? title,
   }) async {
     final box = context.findRenderObject();
-    final selected = await showAppActionSheet<IosRowAction>(
+    final selected = await showAppActionSheet<VoidCallback>(
       context: context,
       title: title == null ? null : Text(title),
       anchorRect: box is RenderBox && box.hasSize
           ? box.localToGlobal(Offset.zero) & box.size
           : null,
-      actions: [
-        for (final action in actions)
-          AppDialogAction(
-            label: action.label,
-            icon: action.icon,
-            isDestructive: action.destructive,
-            onPressed: () => action,
-          ),
-      ],
+      actions: [for (final action in actions) action.toDialogAction()],
     );
-    if (context.mounted) selected?.onPressed();
+    if (context.mounted) selected?.call();
   }
 }
 

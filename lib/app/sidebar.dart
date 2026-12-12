@@ -12,6 +12,8 @@ import '../features/search/search_routes.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
 import '../features/sources/sources_routes.dart';
+import '../shared/ui/desktop_interaction.dart';
+import 'windows_window.dart';
 
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
@@ -122,6 +124,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final scheme = theme.colorScheme;
     final selected = sidebarSelection(widget.location);
     final selectedSource = sidebarSourceOf(widget.location);
+    final window = ref.watch(windowsWindowProvider);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
     final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
     final ordered = orderExploreSources(sources, recent);
@@ -140,10 +143,12 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     );
 
     return Material(
-      color: usesIpadSidebar(context)
-          ? theme.brightness == Brightness.dark
+      color: window?.usesMica == true
+          ? Colors.transparent
+          : usesIpadSidebar(context)
+          ? (theme.brightness == Brightness.dark
                 ? iosGroupSurface(context)
-                : iosGroupedBackground(context)
+                : iosGroupedBackground(context))
           : scheme.surfaceContainerLow,
       child: SizedBox(
         width: AppSidebar.width,
@@ -153,10 +158,19 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  window == null ? 12 : 4, // 有自绘标题栏时上方已有 32px 的可拖动行
+                  12,
+                  8,
+                ),
                 child: CallbackShortcuts(
                   bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): _clear,
+                    const SingleActivator(
+                      LogicalKeyboardKey.escape,
+                    ): isDesktopPlatform(theme.platform)
+                        ? _focus.unfocus
+                        : _clear,
                   },
                   child: AppTextField(
                     key: const ValueKey('sidebar-search'),
@@ -291,13 +305,13 @@ class _SidebarTile extends StatelessWidget {
         color: selected ? scheme.secondaryContainer : Colors.transparent,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: DesktopInkWell(
           onTap: onTap,
           child: Semantics(
             selected: selected,
             button: true,
             child: SizedBox(
-              height: 48,
+              height: isDesktopPlatform(theme.platform) ? 36 : 48,
               child: Row(
                 children: [
                   const SizedBox(width: 16),

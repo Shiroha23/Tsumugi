@@ -78,33 +78,51 @@ class _HistoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
+    void resume() => openFromLibrary(context, ref, p.item, progress: p);
+    void details() => openFromLibrary(context, ref, p.item);
     void remove() =>
         ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
-    return IosSwipeActions(
-      actions: [IosRowAction('删除记录', remove, destructive: true)],
-      menuTitle: p.item.title,
-      child: ListTile(
-        leading: SizedBox(
-          width: 42,
-          child: CoverImage(
-            sourceId: p.item.sourceId,
-            url: p.item.cover,
-            headers: p.item.coverHeaders,
-          ),
+    Widget row(VoidCallback? onLongPress) => ListTile(
+      leading: SizedBox(
+        width: 42,
+        child: CoverImage(
+          sourceId: p.item.sourceId,
+          url: p.item.cover,
+          headers: p.item.coverHeaders,
         ),
-        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: AppIconButton(
-          label: '删除记录',
-          icon: const AppIcon(Icons.close),
-          onPressed: remove,
-        ),
-        onTap: () => openFromLibrary(context, ref, p.item, progress: p),
       ),
+      title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: AppIconButton(
+        label: '删除记录',
+        icon: const AppIcon(Icons.close),
+        onPressed: remove,
+      ),
+      onTap: resume,
+      onLongPress: onLongPress,
+    );
+    if (isIosInterface(context)) {
+      return IosSwipeActions(
+        actions: [IosRowAction('删除记录', remove, destructive: true)],
+        menuTitle: p.item.title,
+        child: row(null),
+      );
+    }
+    return AppRowActions(
+      actions: [
+        AppDialogAction(label: '继续', onPressed: () => resume),
+        AppDialogAction(label: '查看详情', onPressed: () => details),
+        AppDialogAction(
+          label: '删除记录',
+          onPressed: () => remove,
+          isDestructive: true,
+        ),
+      ],
+      builder: row,
     );
   }
 }

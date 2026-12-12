@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
+import 'app_shortcuts.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'windows_chrome.dart';
+import 'windows_window.dart';
 
 class TsumugiApp extends ConsumerWidget {
   const TsumugiApp({super.key});
@@ -24,43 +28,45 @@ class TsumugiApp extends ConsumerWidget {
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
     final appearance = ref.watch(appearanceSettingsProvider);
+    final router = ref.watch(routerProvider);
+    final window = ref.watch(windowsWindowProvider);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final systemAccent =
+        appearance.followSystemAccent &&
+            supportsSystemAccent(defaultTargetPlatform)
+        ? ref.watch(systemAccentProvider).asData?.value
+        : null;
+    ThemeData theme(Brightness brightness, {bool highContrast = false}) =>
+        buildTheme(
+          brightness,
+          accent: appearance.accent,
+          customAccent: systemAccent,
+          highContrast: highContrast,
+          disableAnimations: disableAnimations,
+        );
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: const [_MaterialLabels.delegate],
-      theme: buildTheme(Brightness.light, accent: appearance.accent),
-      darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
-      highContrastTheme: defaultTargetPlatform == TargetPlatform.iOS
-          ? buildTheme(
-              Brightness.light,
-              accent: appearance.accent,
-              highContrast: true,
-            )
-          : null,
-      highContrastDarkTheme: defaultTargetPlatform == TargetPlatform.iOS
-          ? buildTheme(
-              Brightness.dark,
-              accent: appearance.accent,
-              highContrast: true,
-            )
-          : null,
+      theme: theme(Brightness.light),
+      darkTheme: theme(Brightness.dark),
+      highContrastTheme: theme(Brightness.light, highContrast: true),
+      highContrastDarkTheme: theme(Brightness.dark, highContrast: true),
       themeMode: appearance.themeMode,
-      scrollBehavior: const _AppScrollBehavior(),
-      routerConfig: ref.watch(routerProvider),
+      themeAnimationDuration: disableAnimations
+          ? Duration.zero
+          : kThemeAnimationDuration,
+      routerConfig: router,
+      scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) => AppShortcuts(
+        router: router,
+        child: window == null
+            ? child!
+            : WindowsChrome(window: window, child: child!),
+      ),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
   }
-}
-
-class _AppScrollBehavior extends MaterialScrollBehavior {
-  const _AppScrollBehavior();
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      getPlatform(context) == TargetPlatform.iOS &&
-          MediaQuery.disableAnimationsOf(context)
-      ? const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics())
-      : super.getScrollPhysics(context);
 }
 
 class _MaterialLabels extends DefaultMaterialLocalizations {

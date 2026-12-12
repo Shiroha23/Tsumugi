@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../sources/registry/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/desktop_interaction.dart';
+import '../../sources/registry/providers.dart';
 
 String watchCoverSourceName(WidgetRef ref, String sourceId) =>
     ref.watch(
@@ -27,6 +28,7 @@ class CoverAction extends StatelessWidget {
     this.onLongPress,
     this.longPressLabel,
     this.destructive = false,
+    this.onSecondaryTapUp,
     this.borderRadius,
   });
 
@@ -35,6 +37,9 @@ class CoverAction extends StatelessWidget {
   final VoidCallback? onLongPress;
   final String? longPressLabel;
   final bool destructive;
+
+  /// 桌面右键：弹出与长按相同的操作（architecture §4.8「原生体验」）。
+  final GestureTapUpCallback? onSecondaryTapUp;
   final Widget child;
   final BorderRadius? borderRadius;
 
@@ -69,17 +74,31 @@ class CoverAction extends StatelessWidget {
       }
     }
 
-    final tile = Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        excludeFromSemantics: true,
-        enableFeedback: false,
-        borderRadius: borderRadius,
-        onTap: onTap,
-        onLongPress: longPress == null || preview ? null : handleLongPress,
-        child: child,
-      ),
-    );
+    final desktop = !ios && isDesktopPlatform(Theme.of(context).platform);
+    final tile = desktop
+        ? ExcludeSemantics(
+            child: DesktopInkWell(
+              radius: borderRadius?.topLeft.x ?? 8,
+              enableFeedback: false,
+              onTap: onTap,
+              onLongPress: longPress == null ? null : handleLongPress,
+              onSecondaryTapUp: onSecondaryTapUp,
+              child: child,
+            ),
+          )
+        : Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              excludeFromSemantics: true,
+              enableFeedback: false,
+              borderRadius: borderRadius,
+              onTap: onTap,
+              onLongPress: longPress == null || preview
+                  ? null
+                  : handleLongPress,
+              child: child,
+            ),
+          );
     return Semantics(
       container: true,
       label: label,

@@ -12,6 +12,7 @@ import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/novel/novel_document.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
@@ -330,7 +331,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     } else if (key == LogicalKeyboardKey.end) {
       _jumpToEdge(end: true);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.escape && _showToolbar) {
+    } else if (key == LogicalKeyboardKey.escape &&
+        _showToolbar &&
+        !isDesktopPlatform(Theme.of(context).platform)) {
       setState(() => _showToolbar = false);
       return KeyEventResult.handled;
     }

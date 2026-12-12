@@ -63,50 +63,60 @@ class DownloadsList extends ConsumerWidget {
           ];
           final done = mine.where((u) => u.status == DownloadStatus.done);
           final source = sources[d.sourceId];
+          void open() =>
+              context.push(DownloadRoutes.item(d.sourceId, d.itemId));
+          Widget row(VoidCallback? onLongPress) => ListTile(
+            leading: SizedBox(
+              width: 42,
+              child: CoverImage(
+                sourceId: d.sourceId,
+                url: d.item.cover,
+                headers: d.item.coverHeaders,
+              ),
+            ),
+            title: Text(
+              d.item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
+              '${d.item.mediaType == MediaType.video ? '集' : '章'}'
+              '${_summary(mine)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: open,
+            onLongPress: onLongPress,
+          );
           return IosGroupedRow(
             key: ValueKey((d.sourceId, d.itemId)),
             first: i == 0,
             last: i == value.length - 1,
-            child: IosSwipeActions(
-              menuTitle: d.item.title,
-              actions: [
-                IosRowAction(
-                  '删除下载',
-                  () => _confirmDownloadDeletion(
-                    context,
-                    ref,
-                    d.sourceId,
-                    d.itemId,
-                    d.item.title,
+            child: isIosInterface(context)
+                ? IosSwipeActions(
+                    menuTitle: d.item.title,
+                    actions: [
+                      IosRowAction(
+                        '删除下载',
+                        () => _confirmDownloadDeletion(
+                          context,
+                          ref,
+                          d.sourceId,
+                          d.itemId,
+                          d.item.title,
+                        ),
+                        destructive: true,
+                      ),
+                    ],
+                    child: row(null),
+                  )
+                : AppRowActions(
+                    actions: [
+                      AppDialogAction(label: '查看下载', onPressed: () => open),
+                    ],
+                    builder: row,
                   ),
-                  destructive: true,
-                ),
-              ],
-              child: ListTile(
-                leading: SizedBox(
-                  width: 42,
-                  child: CoverImage(
-                    sourceId: d.sourceId,
-                    url: d.item.cover,
-                    headers: d.item.coverHeaders,
-                  ),
-                ),
-                title: Text(
-                  d.item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
-                  '${d.item.mediaType == MediaType.video ? '集' : '章'}'
-                  '${_summary(mine)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () =>
-                    context.push(DownloadRoutes.item(d.sourceId, d.itemId)),
-              ),
-            ),
           );
         },
       ),
@@ -339,10 +349,15 @@ class _UnitTile extends ConsumerWidget {
       if (u.status == DownloadStatus.queued ||
           u.status == DownloadStatus.running)
         IosRowAction('暂停', () => manager.pause(u), icon: Icons.pause),
-      if (u.status == DownloadStatus.paused)
-        IosRowAction('继续', () => manager.resume(u), icon: Icons.play_arrow),
-      if (u.status == DownloadStatus.failed)
-        IosRowAction('重试', () => manager.resume(u), icon: Icons.refresh),
+      if (u.status == DownloadStatus.paused ||
+          u.status == DownloadStatus.failed)
+        IosRowAction(
+          u.status == DownloadStatus.failed ? '重试' : '继续',
+          () => manager.resume(u),
+          icon: u.status == DownloadStatus.failed
+              ? Icons.refresh
+              : Icons.play_arrow,
+        ),
       IosRowAction(
         '删除',
         onDelete,
@@ -350,37 +365,49 @@ class _UnitTile extends ConsumerWidget {
         destructive: true,
       ),
     ];
-    return IosSwipeActions(
-      menuTitle: u.title,
-      actions: actions,
-      child: ListTile(
-        title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
-            if (u.status == DownloadStatus.running && u.totalFiles > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: LinearProgressIndicator(
-                  value: u.completedFiles / u.totalFiles,
-                ),
+    Widget row(VoidCallback? onLongPress) => ListTile(
+      title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${showGroup ? '${u.groupName} · ' : ''}$status$size'),
+          if (u.status == DownloadStatus.running && u.totalFiles > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: LinearProgressIndicator(
+                value: u.completedFiles / u.totalFiles,
               ),
-          ],
-        ),
-        onTap: onOpen,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final action in actions)
-              IconButton(
-                tooltip: action.label,
-                icon: AppIcon(action.icon),
-                onPressed: action.onPressed,
-              ),
-          ],
-        ),
+            ),
+        ],
       ),
+      onTap: onOpen,
+      onLongPress: onLongPress,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final action in actions)
+            IconButton(
+              tooltip: action.label,
+              icon: AppIcon(action.icon),
+              onPressed: action.onPressed,
+            ),
+        ],
+      ),
+    );
+    if (isIosInterface(context)) {
+      return IosSwipeActions(
+        menuTitle: u.title,
+        actions: actions,
+        child: row(null),
+      );
+    }
+    return AppRowActions(
+      actions: [
+        if (onOpen != null)
+          AppDialogAction(label: '打开', onPressed: () => onOpen),
+        for (final action in actions) action.toDialogAction(),
+      ],
+      builder: row,
     );
   }
 

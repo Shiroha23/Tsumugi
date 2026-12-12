@@ -13,6 +13,7 @@ import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';
 import '../../../shared/image/source_image_provider.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
@@ -424,7 +425,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     } else if (key == LogicalKeyboardKey.end) {
       _jumpTo(1 << 30);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.escape && _showToolbar) {
+    } else if (key == LogicalKeyboardKey.escape &&
+        _showToolbar &&
+        !isDesktopPlatform(Theme.of(context).platform)) {
       setState(() => _showToolbar = false);
       return KeyEventResult.handled;
     }

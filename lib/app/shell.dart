@@ -154,6 +154,7 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
       WindowClass.expanded => Scaffold(
+        backgroundColor: Colors.transparent,
         body: Row(
           children: [
             if (!ipad || _sidebarExpanded) ...[

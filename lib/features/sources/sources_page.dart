@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../shared/ui/adaptive/ios_page.dart';
 import '../../shared/ui/adaptive/ios_swipe_actions.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -370,53 +371,74 @@ class _SourceTile extends StatelessWidget {
           },
         ].join(' · ');
     final muted = theme.colorScheme.onSurfaceVariant;
+    final ios = isIosInterface(context);
+    final desktop = !ios && isDesktopPlatform(theme.platform);
+    void showActions([Offset? position]) {
+      if (ios) {
+        IosRowAction.showMenu(context, actions, title: source.name);
+      } else {
+        runAppActions(
+          context: context,
+          title: Text(source.name),
+          position: position,
+          actions: [for (final action in actions) action.toDialogAction()],
+        );
+      }
+    }
 
-    return IosSwipeActions(
-      actions: sorting ? const [] : actions,
-      menuTitle: source.name,
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          leading: AppIcon(
-            m == null ? Icons.error_outline : source.type.icon,
-            color: m == null
-                ? theme.colorScheme.error
-                : source.enabled
-                ? null
-                : muted,
-          ),
-          title: Text(
-            source.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: source.enabled ? null : TextStyle(color: muted),
-          ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
-          ),
-          onTap: sorting
+    final row = Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        leading: AppIcon(
+          m == null ? Icons.error_outline : source.type.icon,
+          color: m == null
+              ? theme.colorScheme.error
+              : source.enabled
               ? null
-              : () =>
-                    IosRowAction.showMenu(context, actions, title: source.name),
-          trailing: sorting
-              ? ReorderableDragStartListener(
-                  index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
-                  ),
-                )
-              : AppSwitch(
-                  value: source.enabled,
-                  inScrollingList: true,
-                  semanticLabel: '启用 ${source.name}',
-                  onChanged: m == null ? null : onEnabledChanged,
-                ),
+              : muted,
         ),
+        title: Text(
+          source.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: source.enabled ? null : TextStyle(color: muted),
+        ),
+        subtitle: Text(
+          subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
+        ),
+        onTap: sorting ? null : showActions,
+        onLongPress: sorting || !desktop ? null : showActions,
+        trailing: sorting
+            ? ReorderableDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                ),
+              )
+            : AppSwitch(
+                value: source.enabled,
+                inScrollingList: true,
+                semanticLabel: '启用 ${source.name}',
+                onChanged: m == null ? null : onEnabledChanged,
+              ),
       ),
+    );
+    if (ios && !sorting) {
+      return IosSwipeActions(
+        actions: actions,
+        menuTitle: source.name,
+        child: row,
+      );
+    }
+    if (sorting || !desktop) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (details) => showActions(details.globalPosition),
+      child: DesktopFocusRing(child: row),
     );
   }
 }

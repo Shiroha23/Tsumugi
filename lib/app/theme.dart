@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
+import '../shared/ui/desktop_interaction.dart';
 
 export '../shared/theme/app_tokens.dart';
 
@@ -22,24 +24,29 @@ List<String>? get platformCjkFontFallback =>
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
+  AccentColorPair? customAccent,
   bool highContrast = false,
+  bool disableAnimations = false,
 }) {
+  final desktop = isDesktopPlatform(defaultTargetPlatform);
   final dark = brightness == Brightness.dark;
-  final palette = AppColors.resolve(brightness, accent);
-  final c = highContrast
-      ? palette.copyWith(
-          text: dark ? Colors.white : Colors.black,
-          textSecondary: dark
-              ? const Color(0xFFD0D0D0)
-              : const Color(0xFF404040),
-          divider: dark ? const Color(0xFF727272) : const Color(0xFF858585),
-          accent: Color.lerp(
-            palette.accent,
-            dark ? Colors.white : Colors.black,
-            0.24,
-          ),
-        )
-      : palette;
+  var c = AppColors.resolve(brightness, accent, highContrast: highContrast);
+  var inverseAccent = dark ? accent.light : accent.dark;
+  // 高对比度使用应用自己的黑白灰变体，不套用系统颜色。
+  if (customAccent != null && !highContrast) {
+    final lightAccent = adjustAccentContrast(
+      customAccent.light,
+      Brightness.light,
+    );
+    final darkAccent = adjustAccentContrast(customAccent.dark, Brightness.dark);
+    c = c.copyWith(
+      accent: dark ? darkAccent : lightAccent,
+      onAccent: !dark && contrastRatio(lightAccent, Colors.white) < 4.5
+          ? Colors.black
+          : c.onAccent,
+    );
+    inverseAccent = dark ? lightAccent : darkAccent;
+  }
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
@@ -67,19 +74,27 @@ ThemeData buildTheme(
     surfaceContainer: c.card,
     surfaceContainerHigh: c.field,
     surfaceContainerHighest: c.selected,
-    outline: dark ? const Color(0xFF5C5C5C) : const Color(0xFF9A9A9A),
+    outline: highContrast
+        ? c.divider
+        : dark
+        ? const Color(0xFF5C5C5C)
+        : const Color(0xFF9A9A9A),
     outlineVariant: c.divider,
     inverseSurface: c.text,
     onInverseSurface: c.background,
-    inversePrimary: accent.light == c.accent ? accent.dark : accent.light,
+    inversePrimary: inverseAccent,
     surfaceTint: Colors.transparent,
-    shadow: Colors.black,
+    shadow: Colors.transparent,
     scrim: Colors.black,
   );
   final base = ThemeData(
     colorScheme: scheme,
     fontFamilyFallback: platformCjkFontFallback,
     useMaterial3: true,
+    visualDensity: desktop ? VisualDensity.compact : VisualDensity.standard,
+    materialTapTargetSize: desktop
+        ? MaterialTapTargetSize.shrinkWrap
+        : MaterialTapTargetSize.padded,
   );
   final text = base.textTheme;
   final surface = tsumugiSurface(c, brightness);
@@ -117,25 +132,48 @@ ThemeData buildTheme(
     scaffoldBackgroundColor: c.background,
     canvasColor: c.background,
     dividerColor: c.divider,
+    shadowColor: Colors.transparent,
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
     highlightColor: c.selected,
     hoverColor: c.selected.withValues(alpha: 0.55),
+    focusColor: c.accent.withValues(alpha: 0.15),
+    listTileTheme: desktop
+        ? const ListTileThemeData(
+            visualDensity: VisualDensity.compact,
+            minTileHeight: 40,
+            minVerticalPadding: 2,
+          )
+        : null,
+    scrollbarTheme: desktop
+        ? ScrollbarThemeData(
+            thickness: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.hovered) ? 8 : 4,
+            ),
+            radius: const Radius.circular(4),
+            thumbVisibility: const WidgetStatePropertyAll(true),
+            trackVisibility: const WidgetStatePropertyAll(false),
+          )
+        : null,
     filledButtonTheme: FilledButtonThemeData(
       style: tsumugiButtonStyle(
         c,
         foreground: c.onAccent,
         background: c.accent,
-      ),
+      ).copyWith(animationDuration: disableAnimations ? Duration.zero : null),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: tsumugiButtonStyle(c, foreground: c.text, background: c.selected),
-    ),
-    textButtonTheme: TextButtonThemeData(
       style: tsumugiButtonStyle(
         c,
-        foreground: c.accent,
-      ).copyWith(overlayColor: overlay),
+        foreground: c.text,
+        background: c.selected,
+      ).copyWith(animationDuration: disableAnimations ? Duration.zero : null),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: tsumugiButtonStyle(c, foreground: c.accent).copyWith(
+        overlayColor: overlay,
+        animationDuration: disableAnimations ? Duration.zero : null,
+      ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -187,15 +225,22 @@ ThemeData buildTheme(
       fillColor: selectionColor,
       overlayColor: overlay,
     ),
-    pageTransitionsTheme: const PageTransitionsTheme(
-      builders: {
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-      },
-    ),
+    pageTransitionsTheme: disableAnimations
+        ? PageTransitionsTheme(
+            builders: {
+              for (final platform in TargetPlatform.values)
+                platform: const _InstantPageTransitionsBuilder(),
+            },
+          )
+        : const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+              TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+            },
+          ),
     extensions: [c, AppTypography.from(c)],
     textTheme: text.copyWith(
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -296,7 +341,7 @@ ThemeData buildTheme(
         fontWeight: FontWeight.bold,
       ),
       contentTextStyle: TextStyle(
-        color: dark ? c.textSecondary : const Color(0xFF4D4D4D),
+        color: dark || highContrast ? c.textSecondary : const Color(0xFF4D4D4D),
         fontSize: 14,
       ),
     ),
@@ -309,8 +354,54 @@ ThemeData buildTheme(
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.text,
+      elevation: 0,
       contentTextStyle: TextStyle(color: c.background),
-      actionTextColor: dark ? accent.light : accent.dark,
+      actionTextColor: inverseAccent,
     ),
   );
+}
+
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => isDesktopPlatform(getPlatform(context))
+      ? child
+      : super.buildOverscrollIndicator(context, child, details);
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    final platform = getPlatform(context);
+    if (isDesktopPlatform(platform)) return const ClampingScrollPhysics();
+    if (platform == TargetPlatform.iOS &&
+        MediaQuery.disableAnimationsOf(context)) {
+      return const ClampingScrollPhysics(
+        parent: RangeMaintainingScrollPhysics(),
+      );
+    }
+    return super.getScrollPhysics(context);
+  }
 }

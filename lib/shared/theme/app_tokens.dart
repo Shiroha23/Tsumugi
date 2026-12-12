@@ -20,35 +20,48 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.coverHairline,
   });
 
-  factory AppColors.resolve(Brightness brightness, AccentColor accent) =>
-      switch (brightness) {
-        Brightness.light => AppColors(
-          background: const Color(0xFFFFFFFF),
-          sidebar: const Color(0xFFFAFAFA),
-          card: const Color(0xFFF5F5F5),
-          field: const Color(0xFFF2F2F2),
-          selected: const Color(0xFFEDEDED),
-          divider: const Color(0xFFE3E3E3),
-          text: const Color(0xFF141414),
-          textSecondary: const Color(0xFF6B6B6B),
-          accent: accent.light,
-          onAccent: const Color(0xFFFFFFFF),
-          coverHairline: const Color(0x14000000),
-        ),
-        Brightness.dark => AppColors(
-          background: const Color(0xFF111111),
-          sidebar: const Color(0xFF151515),
-          card: const Color(0xFF1B1B1B),
-          field: const Color(0xFF1F1F1F),
-          selected: const Color(0xFF262626),
-          divider: const Color(0xFF2C2C2C),
-          text: const Color(0xFFF0F0F0),
-          textSecondary: const Color(0xFF9A9A9A),
-          accent: accent.dark,
-          onAccent: const Color(0xFF111111),
-          coverHairline: const Color(0x1AFFFFFF),
-        ),
-      };
+  factory AppColors.resolve(
+    Brightness brightness,
+    AccentColor accent, {
+    bool highContrast = false,
+  }) {
+    final colors = switch (brightness) {
+      Brightness.light => AppColors(
+        background: const Color(0xFFFFFFFF),
+        sidebar: const Color(0xFFFAFAFA),
+        card: const Color(0xFFF5F5F5),
+        field: const Color(0xFFF2F2F2),
+        selected: const Color(0xFFEDEDED),
+        divider: const Color(0xFFE3E3E3),
+        text: const Color(0xFF141414),
+        textSecondary: const Color(0xFF6B6B6B),
+        accent: accent.light,
+        onAccent: const Color(0xFFFFFFFF),
+        coverHairline: const Color(0x14000000),
+      ),
+      Brightness.dark => AppColors(
+        background: const Color(0xFF111111),
+        sidebar: const Color(0xFF151515),
+        card: const Color(0xFF1B1B1B),
+        field: const Color(0xFF1F1F1F),
+        selected: const Color(0xFF262626),
+        divider: const Color(0xFF2C2C2C),
+        text: const Color(0xFFF0F0F0),
+        textSecondary: const Color(0xFF9A9A9A),
+        accent: accent.dark,
+        onAccent: const Color(0xFF111111),
+        coverHairline: const Color(0x1AFFFFFF),
+      ),
+    };
+    if (!highContrast) return colors;
+    final text = brightness == Brightness.dark ? Colors.white : Colors.black;
+    return colors.copyWith(
+      divider: const Color(0xFF767676),
+      text: text,
+      textSecondary: text,
+      coverHairline: const Color(0xFF767676),
+    );
+  }
 
   /// 页面背景。
   final Color background;
@@ -82,6 +95,7 @@ class AppColors extends ThemeExtension<AppColors> {
         AppColors.resolve(
           theme.brightness,
           AccentColor.blue,
+          highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
         ).copyWith(accent: scheme.primary, onAccent: scheme.onPrimary);
   }
 
