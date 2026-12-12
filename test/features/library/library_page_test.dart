@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/library/library_page.dart';
@@ -74,7 +75,7 @@ void main() {
     expect(find.text('作品 a'), findsOneWidget);
     expect(find.text('作品 b'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '小说'));
+    await tester.tap(find.widgetWithText(AppChoiceChip, '小说'));
     await tester.pumpAndSettle();
     expect(find.text('作品 a'), findsNothing);
     expect(find.text('作品 b'), findsOneWidget);
@@ -82,7 +83,7 @@ void main() {
     // 只列书架中出现的类型，末尾是「已下载」。
     expect(
       tester
-          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .widgetList<AppChoiceChip>(find.byType(AppChoiceChip))
           .map((chip) => (chip.label as Text).data),
       ['全部', '漫画', '小说', '已下载'],
     );
@@ -119,7 +120,7 @@ void main() {
     expect(find.text('作品 b'), findsNothing, reason: '只排队、未完成');
     expect(find.text('作品 c'), findsNothing);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.tap(find.widgetWithText(AppChoiceChip, '全部'));
     await tester.pumpAndSettle();
     expect(find.text('作品 c'), findsOneWidget);
     await unmount(tester);
@@ -173,7 +174,7 @@ void main() {
 
     await tester.longPress(find.text('作品 a'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '移出'));
+    await tester.tap(find.widgetWithText(TextButton, '移出'));
     await tester.pumpAndSettle();
     expect(find.text('书架是空的'), findsOneWidget);
     expect(find.text('已移出「作品 a」'), findsOneWidget);
@@ -301,7 +302,7 @@ void main() {
 
     await tester.tap(find.byTooltip('清空历史'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '清空'));
+    await tester.tap(find.widgetWithText(TextButton, '清空'));
     await tester.pumpAndSettle();
     expect(find.text('还没有阅读记录'), findsOneWidget);
     await unmount(tester);

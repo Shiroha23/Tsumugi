@@ -10,11 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
+import '../../../shared/novel/novel_document.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../common/reading_order.dart';
-import '../../../shared/novel/novel_document.dart';
 import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
 import 'novel_reader_providers.dart';
@@ -605,9 +606,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     final showToolbar = _showToolbar || !readable;
     return Theme(
       data: ThemeData(
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
         brightness: theme.brightness,
+        platform: Theme.of(context).platform,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
         fontFamilyFallback: platformCjkFontFallback,
+        extensions: [AppColors.of(context)],
       ),
       child: Scaffold(
         backgroundColor: theme.background,
@@ -680,10 +685,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     final reader = styles.prefs.mode == NovelReaderMode.paged
         ? _buildPaged(styles, chapter, unit)
         : _buildScroll(styles, chapter, unit);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _onTapUp,
-      child: reader,
+    return Semantics(
+      label: '小说阅读区',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _onTapUp,
+        child: reader,
+      ),
     );
   }
 
@@ -903,10 +911,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       return;
     }
     final current = chapters.indexWhere((u) => u.id == _unitId);
-    final picked = await showModalBottomSheet<Unit>(
+    final picked = await showAppSheet<Unit>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) => _Contents(chapters: chapters, current: current),
     );
     if (picked != null && mounted) {
@@ -915,9 +922,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     }
   }
 
-  Future<void> _showSettings() => showModalBottomSheet<void>(
+  Future<void> _showSettings() => showAppSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => const _SettingsSheet(),
   );
@@ -1009,14 +1015,16 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: muted),
           const SizedBox(height: 12),
           if (chapters is AsyncError)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onRetryChapters,
               child: const Text('重试获取章节'),
             )
           else if (chapters is! AsyncData)
             Text('正在获取章节列表…', style: muted)
           else if (next != null)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onNext,
               child: Text('下一章：${next.title}'),
             )
@@ -1046,13 +1054,12 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
-    elevation: 2,
     child: SafeArea(
       bottom: false,
       child: Row(
         children: [
-          IconButton(
-            tooltip: '返回',
+          AppIconButton(
+            label: '返回',
             icon: const Icon(Icons.arrow_back),
             onPressed: onBack,
           ),
@@ -1072,13 +1079,13 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: '目录',
+          AppIconButton(
+            label: '目录',
             icon: const Icon(Icons.list),
             onPressed: onContents,
           ),
-          IconButton(
-            tooltip: '阅读设置',
+          AppIconButton(
+            label: '阅读设置',
             icon: const Icon(Icons.text_format),
             onPressed: onSettings,
           ),
@@ -1118,13 +1125,12 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
-    elevation: 2,
     child: SafeArea(
       top: false,
       child: Row(
         children: [
-          IconButton(
-            tooltip: '上一章',
+          AppIconButton(
+            label: '上一章',
             icon: const Icon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
@@ -1165,8 +1171,8 @@ class _BottomBar extends StatelessWidget {
               },
             ),
           ),
-          IconButton(
-            tooltip: '下一章',
+          AppIconButton(
+            label: '下一章',
             icon: const Icon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
@@ -1202,11 +1208,12 @@ class _SeekSliderState extends State<_SeekSlider> {
   @override
   Widget build(BuildContext context) {
     final value = (_dragging ?? widget.value).clamp(0.0, widget.max);
-    return Slider(
+    return AppSlider(
+      semanticLabel: '章节进度',
       value: value,
       max: widget.max,
       divisions: widget.divisions,
-      label: widget.label(value),
+      semanticFormatterCallback: widget.label,
       onChanged: (v) => setState(() => _dragging = v),
       onChangeEnd: (v) {
         setState(() => _dragging = null);
@@ -1304,12 +1311,13 @@ class _SettingsSheet extends ConsumerWidget {
       children: [
         SizedBox(width: 64, child: Text(label)),
         Expanded(
-          child: Slider(
+          child: AppSlider(
+            semanticLabel: label,
             value: value.clamp(min, max),
             min: min,
             max: max,
             divisions: divisions,
-            label: format(value),
+            semanticFormatterCallback: format,
             onChanged: (v) => notifier.change((_) => apply(v)),
           ),
         ),
@@ -1324,24 +1332,22 @@ class _SettingsSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SegmentedButton<NovelReaderMode>(
+            AppSegmented<NovelReaderMode>(
               segments: [
                 for (final m in NovelReaderMode.values)
-                  ButtonSegment(value: m, label: Text(m.label)),
+                  AppSegment(value: m, label: Text(m.label)),
               ],
-              selected: {prefs.mode},
-              onSelectionChanged: (s) =>
-                  notifier.change((p) => p.copyWith(mode: s.first)),
+              selected: prefs.mode,
+              onChanged: (s) => notifier.change((p) => p.copyWith(mode: s)),
             ),
             const SizedBox(height: 12),
-            SegmentedButton<NovelReaderTheme>(
+            AppSegmented<NovelReaderTheme>(
               segments: [
                 for (final t in NovelReaderTheme.values)
-                  ButtonSegment(value: t, label: Text(t.label)),
+                  AppSegment(value: t, label: Text(t.label)),
               ],
-              selected: {prefs.theme},
-              onSelectionChanged: (s) =>
-                  notifier.change((p) => p.copyWith(theme: s.first)),
+              selected: prefs.theme,
+              onChanged: (s) => notifier.change((p) => p.copyWith(theme: s)),
             ),
             const SizedBox(height: 12),
             slider(
@@ -1384,6 +1390,7 @@ class _SettingsSheet extends ConsumerWidget {
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
                 DropdownButton<NovelFont>(
+                  elevation: 0,
                   value: prefs.font,
                   items: [
                     for (final f in NovelFont.values)

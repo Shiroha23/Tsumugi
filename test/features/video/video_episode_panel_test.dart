@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -86,7 +87,7 @@ void main() {
       ),
     );
     await pump(tester, single, null);
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(AppChoiceChip), findsNothing);
     expect(find.text('only'), findsOneWidget);
   });
 }

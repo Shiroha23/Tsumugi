@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
 import 'pending_source_dialog.dart';
@@ -152,22 +153,18 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   });
 
   Future<void> _clear() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除同步配置？'),
-        content: const Text('将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      title: const Text('删除同步配置？'),
+      content: const Text('将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。'),
+      actions: [
+        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(
+          label: '删除',
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
     );
     if (ok != true) return;
     await _run(() async {
@@ -191,56 +188,55 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         children: [
           Text('服务器', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          TextField(
+          AppTextField(
             key: const ValueKey('sync-url'),
             controller: _url,
             enabled: !_busy,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'WebDAV 地址',
-              hintText: 'https://dav.example.com/remote.php/dav/files/me/',
-              helperText: '只支持 https',
-            ),
+            labelText: 'WebDAV 地址',
+            hintText: 'https://dav.example.com/remote.php/dav/files/me/',
+            helperText: '只支持 https',
           ),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             key: const ValueKey('sync-user'),
             controller: _user,
             enabled: !_busy,
-            decoration: const InputDecoration(labelText: '用户名'),
+            labelText: '用户名',
           ),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             key: const ValueKey('sync-password'),
             controller: _password,
             enabled: !_busy,
             obscureText: true,
-            decoration: InputDecoration(
-              labelText: '密码',
-              helperText: configured
-                  ? '留空则保留已保存的密码（仅限同一服务器与用户名）'
-                  : '保存在系统的安全存储中',
-            ),
+            labelText: '密码',
+            helperText: configured ? '留空则保留已保存的密码（仅限同一服务器与用户名）' : '保存在系统的安全存储中',
           ),
-          TextField(
+          const SizedBox(height: 12),
+          AppTextField(
             key: const ValueKey('sync-dir'),
             controller: _dir,
             enabled: !_busy,
-            decoration: const InputDecoration(labelText: '远端目录'),
+            labelText: '远端目录',
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton(
+              AppButton(
                 onPressed: _busy ? null : _save,
                 child: const Text('保存'),
               ),
-              OutlinedButton(
+              AppButton(
+                variant: AppButtonVariant.secondary,
                 onPressed: _busy ? null : _test,
                 child: const Text('测试连接'),
               ),
               if (configured)
-                TextButton(
+                AppButton(
+                  variant: AppButtonVariant.text,
                   onPressed: _busy ? null : _clear,
                   child: const Text('删除配置'),
                 ),
@@ -282,7 +278,7 @@ class _SyncControls extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
+        AppSwitchTile(
           title: const Text('自动同步'),
           subtitle: const Text('启动、回到前台、以及本地有改动后 2 分钟内'),
           value: status.enabled,
@@ -295,7 +291,8 @@ class _SyncControls extends ConsumerWidget {
                 ? '尚未同步'
                 : _formatTime(status.lastSyncAt!),
           ),
-          trailing: FilledButton.tonal(
+          trailing: AppButton(
+            variant: AppButtonVariant.secondary,
             onPressed: running
                 ? null
                 : () async {
@@ -370,11 +367,13 @@ class _PendingSources extends ConsumerWidget {
             trailing: Wrap(
               spacing: 4,
               children: [
-                TextButton(
+                AppButton(
+                  variant: AppButtonVariant.text,
                   onPressed: () => service.dismissPending(p),
                   child: const Text('忽略'),
                 ),
-                FilledButton.tonal(
+                AppButton(
+                  variant: AppButtonVariant.secondary,
                   onPressed: () => showPendingSourceDialog(context, p),
                   child: const Text('预览'),
                 ),
@@ -386,7 +385,8 @@ class _PendingSources extends ConsumerWidget {
             enabled: false,
             title: Text(p.name),
             subtitle: Text('已忽略 · ${p.version}'),
-            trailing: TextButton(
+            trailing: AppButton(
+              variant: AppButtonVariant.text,
               onPressed: () => service.dismissPending(p, dismissed: false),
               child: const Text('恢复'),
             ),

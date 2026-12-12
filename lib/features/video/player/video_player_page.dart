@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -1100,25 +1101,23 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   /// 清晰度与倍速菜单（标题栏；移动端全屏时在顶栏）。
   List<Widget> _menus() => [
     if (_streams.length > 1)
-      PopupMenuButton<int>(
+      AppMenuButton<int>(
         tooltip: '清晰度',
-        initialValue: _streamIndex,
         onSelected: _switchStream,
-        itemBuilder: (_) => [
+        items: [
           for (var i = 0; i < _streams.length; i++)
-            PopupMenuItem(value: i, child: Text(streamLabel(_streams, i))),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Center(
-            child: Text(
-              _streamIndex >= 0 ? streamLabel(_streams, _streamIndex) : '',
+            AppMenuItem(
+              value: i,
+              selected: i == _streamIndex,
+              label: streamLabel(_streams, i),
             ),
-          ),
+        ],
+        child: Text(
+          _streamIndex >= 0 ? streamLabel(_streams, _streamIndex) : '',
         ),
       ),
     if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
-      PopupMenuButton<SubtitleChoice>(
+      AppMenuButton<SubtitleChoice>(
         tooltip: '字幕',
         onSelected: _chooseSubtitle,
         icon: Icon(
@@ -1126,43 +1125,40 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
               ? Icons.subtitles_off_outlined
               : Icons.subtitles,
         ),
-        itemBuilder: (_) => [
-          CheckedPopupMenuItem(
+        items: [
+          AppMenuItem(
             value: const SubtitleChoiceOff(),
-            checked: _subChoice is SubtitleChoiceOff,
-            child: const Text('关闭'),
+            selected: _subChoice is SubtitleChoiceOff,
+            label: '关闭',
           ),
           for (var i = 0; i < _externalSubs.length; i++)
-            CheckedPopupMenuItem(
+            AppMenuItem(
               value: SubtitleChoiceExternal(i),
-              checked: _subChoice == SubtitleChoiceExternal(i),
-              child: Text(externalSubtitleLabel(_externalSubs, i)),
+              selected: _subChoice == SubtitleChoiceExternal(i),
+              label: externalSubtitleLabel(_externalSubs, i),
             ),
           for (var i = 0; i < _embeddedSubs.length; i++)
-            CheckedPopupMenuItem(
+            AppMenuItem(
               value: SubtitleChoiceEmbedded(
                 embeddedSubtitleLabel(_embeddedSubs, i),
               ),
-              checked:
+              selected:
                   _subChoice ==
                   SubtitleChoiceEmbedded(
                     embeddedSubtitleLabel(_embeddedSubs, i),
                   ),
-              child: Text('${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）'),
+              label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
             ),
         ],
       ),
-    PopupMenuButton<double>(
+    AppMenuButton<double>(
       tooltip: '倍速',
-      initialValue: _rate,
       onSelected: _player.setRate,
-      itemBuilder: (_) => [
-        for (final s in _speeds) PopupMenuItem(value: s, child: Text('${s}x')),
+      items: [
+        for (final s in _speeds)
+          AppMenuItem(value: s, selected: s == _rate, label: '${s}x'),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Center(child: Text('${_rate}x')),
-      ),
+      child: Text('${_rate}x'),
     ),
   ];
 
@@ -1243,7 +1239,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             child: ListTile(
               leading: const Icon(Icons.error_outline),
               title: Text('播放出错：$message'),
-              trailing: TextButton(onPressed: _load, child: const Text('重试')),
+              trailing: AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: _load,
+                child: const Text('重试'),
+              ),
             ),
           ),
       ],

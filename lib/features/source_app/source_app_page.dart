@@ -17,6 +17,7 @@ import '../source_home/source_home_page.dart';
 import '../source_home/source_home_routes.dart';
 import 'source_app_content.dart';
 import 'source_app_controller.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
@@ -58,9 +59,9 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
     if (installed is AsyncLoading && !installed.hasValue) {
       return Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            tooltip: '返回',
-            icon: const BackButtonIcon(),
+          leading: AppIconButton(
+            label: '返回',
+            icon: const Icon(Icons.arrow_back),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -155,11 +156,12 @@ class SourceAppPage extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            tooltip: '返回',
-            icon: const BackButtonIcon(),
+          leading: AppIconButton(
+            label: '返回',
+            icon: const Icon(Icons.arrow_back),
             onPressed: back,
           ),
+          toolbarHeight: SourceTitle.toolbarHeightOf(context),
           title: searching
               ? SourceSearchField(
                   autofocus: true,
@@ -169,14 +171,14 @@ class SourceAppPage extends ConsumerWidget {
               : SourceTitle(source: source),
           actions: [
             if (!searching && tab != null)
-              IconButton(
-                tooltip: '刷新',
+              AppIconButton(
+                label: '刷新',
                 icon: const Icon(Icons.refresh),
                 onPressed: () => controller.refresh(tab),
               ),
             if (!searching && supportsSourceSearch(source.manifest!))
-              IconButton(
-                tooltip: '在此源中搜索',
+              AppIconButton(
+                label: '在此源中搜索',
                 icon: const Icon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
@@ -185,7 +187,7 @@ class SourceAppPage extends ConsumerWidget {
           bottom: showTabs && topTabs && !searching
               ? _TopTabs(
                   titles: [for (final entry in tabs) entry.title],
-                  icons: [for (final entry in tabs) _tabIcon(entry.icon)],
+                  icons: [for (final entry in tabs) entry.icon],
                   selected: selected,
                   onSelect: (index) => controller.selectTab(keys[index]),
                 )
@@ -236,19 +238,24 @@ class SourceAppPage extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (showTabs && !topTabs)
-                        NavigationBar(
+                      if (showTabs && !topTabs) ...[
+                        const Divider(height: 1),
+                        AppNavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>
                               controller.selectTab(keys[index]),
                           destinations: [
                             for (final entry in tabs)
-                              NavigationDestination(
+                              AppNavigationDestination(
                                 icon: Icon(_tabIcon(entry.icon)),
+                                selectedIcon: Icon(
+                                  _tabIcon(entry.icon, selected: true),
+                                ),
                                 label: entry.title,
                               ),
                           ],
                         ),
+                      ],
                     ],
                   ),
                   if (searching)
@@ -356,16 +363,16 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            tooltip: '返回',
-            icon: const BackButtonIcon(),
+          leading: AppIconButton(
+            label: '返回',
+            icon: const Icon(Icons.arrow_back),
             onPressed: () => context.pop(),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [
             if (page != null && source != null)
-              IconButton(
-                tooltip: '刷新',
+              AppIconButton(
+                label: '刷新',
                 icon: const Icon(Icons.refresh),
                 onPressed: () => _controller.refresh(_instance),
               ),
@@ -455,19 +462,19 @@ void _followLink(
   );
 }
 
-IconData _tabIcon(String name) => switch (name) {
-  'home' => Icons.home_outlined,
-  'category' => Icons.category_outlined,
-  'ranking' => Icons.leaderboard_outlined,
+IconData _tabIcon(String name, {bool selected = false}) => switch (name) {
+  'home' => selected ? Icons.home : Icons.home_outlined,
+  'category' => selected ? Icons.category : Icons.category_outlined,
+  'ranking' => selected ? Icons.leaderboard : Icons.leaderboard_outlined,
   'update' => Icons.update,
-  'star' => Icons.star_outline,
+  'star' => selected ? Icons.star : Icons.star_outline,
   'list' => Icons.list,
   'search' => Icons.search,
-  'tag' => Icons.sell_outlined,
-  'person' => Icons.person_outline,
-  'book' => Icons.menu_book_outlined,
+  'tag' => selected ? Icons.sell : Icons.sell_outlined,
+  'person' => selected ? Icons.person : Icons.person_outline,
+  'book' => selected ? Icons.menu_book : Icons.menu_book_outlined,
   'video' => Icons.ondemand_video,
-  'music' => Icons.music_note_outlined,
+  'music' => selected ? Icons.music_note : Icons.music_note_outlined,
   _ => Icons.apps,
 };
 
@@ -481,7 +488,7 @@ class _TopTabs extends StatefulWidget implements PreferredSizeWidget {
   });
 
   final List<String> titles;
-  final List<IconData> icons;
+  final List<String> icons;
   final int selected;
   final ValueChanged<int> onSelect;
 
@@ -519,22 +526,23 @@ class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => TabBar(
+  Widget build(BuildContext context) => AppTabBar(
     key: const ValueKey('source-app-top-tabs'),
     controller: _controller,
-    isScrollable: true,
-    tabAlignment: TabAlignment.start,
     onTap: widget.onSelect,
-    tabs: [
-      for (final (i, title) in widget.titles.indexed)
-        Tab(
-          height: kTextTabBarHeight,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [Icon(widget.icons[i], size: 18), Text(title)],
-          ),
-        ),
-    ],
+    tabs: _tabs(),
+    selectedTabs: _tabs(selected: true),
   );
+
+  List<Widget> _tabs({bool selected = false}) => [
+    for (final (index, title) in widget.titles.indexed)
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Icon(_tabIcon(widget.icons[index], selected: selected), size: 18),
+          Text(title),
+        ],
+      ),
+  ];
 }

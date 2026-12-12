@@ -13,6 +13,7 @@ import 'origin_cleanup.dart';
 import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
+import '../ui/adaptive/adaptive.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {
@@ -478,9 +479,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
+          leading: AppIconButton(
             icon: const Icon(Icons.close),
-            tooltip: '取消',
+            label: '取消',
             onPressed: _saving || _closing ? null : _cancel,
           ),
           title: Column(
@@ -500,14 +501,15 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
             ],
           ),
           actions: [
-            IconButton(
+            AppIconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: '刷新',
+              label: '刷新',
               onPressed: !_ready || _finishing || _closing
                   ? null
                   : () => _controller?.reload(),
             ),
-            TextButton(
+            AppButton(
+              variant: AppButtonVariant.text,
               onPressed: !_ready || _finishing || _closing ? null : _finish,
               child: Text(_finishing ? '同步中…' : '完成'),
             ),
@@ -554,7 +556,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                 leading: Icon(Icons.block, color: theme.colorScheme.error),
                 content: Text('已阻止跳转到白名单外的地址：$blocked'),
                 actions: [
-                  TextButton(
+                  AppButton(
+                    variant: AppButtonVariant.text,
                     onPressed: () => setState(() => _blockedHost = null),
                     child: const Text('知道了'),
                   ),
@@ -616,7 +619,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                               const SizedBox(height: 12),
                               const Text('该页面不在源的白名单内，已停止加载'),
                               const SizedBox(height: 12),
-                              FilledButton.tonal(
+                              AppButton(
+                                variant: AppButtonVariant.secondary,
                                 onPressed: _backToStart,
                                 child: const Text('返回起始页'),
                               ),

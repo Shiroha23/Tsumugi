@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../shared/ui/adaptive/adaptive.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
@@ -152,33 +153,25 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   bindings: {
                     const SingleActivator(LogicalKeyboardKey.escape): _clear,
                   },
-                  child: TextField(
+                  child: AppTextField(
                     key: const ValueKey('sidebar-search'),
                     controller: _search,
                     focusNode: _focus,
                     textInputAction: TextInputAction.search,
                     onSubmitted: _submit,
-                    decoration: InputDecoration(
-                      hintText: '搜索',
-                      isDense: true,
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest,
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(
-                            'Ctrl K',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                    hintText: '搜索',
+                    compact: true,
+                    prefix: const Icon(Icons.search, size: 20),
+                    suffix: Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          'Ctrl K',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
                       ),
                     ),
                   ),
@@ -218,12 +211,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                               ),
                             ),
                           ),
-                          TextButton(
+                          AppButton(
+                            variant: AppButtonVariant.text,
                             key: const ValueKey('sidebar-manage'),
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              textStyle: theme.textTheme.labelMedium,
-                            ),
                             onPressed: () => context.go(SourcesRoutes.manage),
                             child: const Text('管理'),
                           ),
@@ -283,46 +273,20 @@ class _SidebarTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = selected ? scheme.onSecondaryContainer : scheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Material(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Semantics(
-            selected: selected,
-            button: true,
-            child: SizedBox(
-              height: 48,
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  IconTheme.merge(
-                    data: IconThemeData(color: color),
-                    child: SizedBox(width: 24, child: Center(child: leading)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: color,
-                        fontWeight: selected ? FontWeight.w700 : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-              ),
+      child: AppSelectionButton(
+        selected: selected,
+        onPressed: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          spacing: 12,
+          children: [
+            SizedBox(width: 24, child: Center(child: leading)),
+            Expanded(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-          ),
+          ],
         ),
       ),
     );

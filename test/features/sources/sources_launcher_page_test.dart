@@ -7,6 +7,7 @@ import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -20,8 +21,8 @@ Finder _row(String id) => find.byKey(ValueKey('launcher-source-$id'));
 Finder _searchOnly(String id) =>
     find.byKey(ValueKey('launcher-search-only-$id'));
 
-ChoiceChip _chip(WidgetTester tester, String label) =>
-    tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+AppChoiceChip _chip(WidgetTester tester, String label) =>
+    tester.widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, label));
 
 Future<AppHarness> _open(
   WidgetTester tester, {
@@ -127,7 +128,7 @@ void main() {
     );
     expect(
       tester
-          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .widgetList<AppChoiceChip>(find.byType(AppChoiceChip))
           .map((chip) => (chip.label as Text).data),
       ['全部', '漫画', '小说'],
     );
@@ -135,14 +136,14 @@ void main() {
     expect(_row(_comic), findsNothing);
     expect(_row(_novel), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '漫画'));
+    await tester.tap(find.widgetWithText(AppChoiceChip, '漫画'));
     await tester.pumpAndSettle();
     expect(_chip(tester, '漫画').selected, isTrue);
     expect(_row(_comic), findsOneWidget);
     expect(_row(_novel), findsNothing);
     expect(app.explorePreferences.value.type, MediaType.comic);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.tap(find.widgetWithText(AppChoiceChip, '全部'));
     await tester.pumpAndSettle();
     expect(_chip(tester, '全部').selected, isTrue);
     expect(_row(_comic), findsOneWidget);
@@ -174,7 +175,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_row(_comic), findsOneWidget);
     expect(_row(_novel), findsNothing);
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(AppChoiceChip), findsNothing);
     expect(app.explorePreferences.value.type, MediaType.novel);
 
     await tester.runAsync(() => app.registry.remove(_comic));
@@ -191,7 +192,7 @@ void main() {
   testWidgets('只支持搜索的源折叠在末尾，展开后可进入', (tester) async {
     final app = await _open(tester, comics: false, novels: false);
     expect(find.text(_empty), findsOneWidget);
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(AppChoiceChip), findsNothing);
     expect(_row(_plain), findsNothing);
     expect(find.text('仅支持搜索（1）'), findsOneWidget);
     expect(_searchOnly(_plain), findsNothing);
@@ -210,12 +211,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('还没有启用的源\n导入一个源，或从规则仓库安装'), findsOneWidget);
     expect(find.text('仅支持搜索', findRichText: true), findsNothing);
-    await tester.tap(find.widgetWithText(OutlinedButton, '浏览规则仓库'));
+    await tester.tap(find.widgetWithText(AppButton, '浏览规则仓库'));
     await tester.pumpAndSettle();
     expect(find.text('规则仓库'), findsWidgets);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '导入源'));
+    await tester.tap(find.widgetWithText(AppButton, '导入源'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.tap(find.text('取消'));

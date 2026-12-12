@@ -12,6 +12,7 @@ import '../../../shared/download/providers.dart';
 import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';
 import '../../../shared/image/source_image_provider.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
@@ -618,9 +619,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     final images = chapter.value?.images;
     return Theme(
       data: ThemeData(
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
         brightness: Brightness.dark,
+        platform: Theme.of(context).platform,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
         fontFamilyFallback: platformCjkFontFallback,
+        extensions: [AppColors.of(context)],
       ),
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -702,12 +707,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     final reader = prefs.mode.isPaged
         ? _buildPaged(prefs.mode, chapter)
         : _buildVertical(chapter);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _onTapUp,
-      onDoubleTapDown: (d) => _doubleTapPosition = d.localPosition,
-      onDoubleTap: _onDoubleTap,
-      child: reader,
+    return Semantics(
+      label: '漫画阅读区',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _onTapUp,
+        onDoubleTapDown: (d) => _doubleTapPosition = d.localPosition,
+        onDoubleTap: _onDoubleTap,
+        child: reader,
+      ),
     );
   }
 
@@ -876,7 +884,8 @@ class _ErrorView extends ConsumerWidget {
               spacing: 8,
               children: [
                 if (needsVerification)
-                  FilledButton.tonal(
+                  AppButton(
+                    variant: AppButtonVariant.secondary,
                     onPressed: () async {
                       try {
                         final done = await ref
@@ -893,7 +902,11 @@ class _ErrorView extends ConsumerWidget {
                     },
                     child: const Text('打开验证页'),
                   ),
-                FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+                AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: onRetry,
+                  child: const Text('重试'),
+                ),
               ],
             ),
           ],
@@ -930,14 +943,16 @@ class _EndOfChapter extends StatelessWidget {
           if (chapters is AsyncError) ...[
             const Text('章节列表加载失败', style: TextStyle(color: Colors.white38)),
             const SizedBox(height: 8),
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onRetryChapters,
               child: const Text('重试获取章节'),
             ),
           ] else if (chapters is! AsyncData)
             const Text('正在获取章节列表…', style: TextStyle(color: Colors.white38))
           else if (next != null)
-            FilledButton.tonal(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               onPressed: onNext,
               child: Text('下一章：${next.title}'),
             )
@@ -994,8 +1009,8 @@ class _TopBar extends StatelessWidget {
       bottom: false,
       child: Row(
         children: [
-          IconButton(
-            tooltip: '返回',
+          AppIconButton(
+            label: '返回',
             icon: const Icon(Icons.arrow_back),
             onPressed: onBack,
           ),
@@ -1015,25 +1030,26 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuButton<Object>(
+          AppMenuButton<Object>(
             tooltip: '阅读设置',
             icon: const Icon(Icons.tune),
             onSelected: (v) => switch (v) {
               final ReaderMode m => onMode(m),
               _ => onAutoNext(!prefs.autoNextChapter),
             },
-            itemBuilder: (_) => [
+            items: [
               for (final m in ReaderMode.values)
-                CheckedPopupMenuItem(
+                AppMenuItem(
                   value: m,
-                  checked: prefs.mode == m,
-                  child: Text(m.label),
+                  selected: prefs.mode == m,
+                  label: m.label,
                 ),
-              const PopupMenuDivider(),
-              CheckedPopupMenuItem(
+
+              AppMenuItem(
                 value: #autoNext,
-                checked: prefs.autoNextChapter,
-                child: const Text('自动进入下一章'),
+                selected: prefs.autoNextChapter,
+                dividerBefore: true,
+                label: '自动进入下一章',
               ),
             ],
           ),
@@ -1071,8 +1087,8 @@ class _BottomBar extends StatelessWidget {
       top: false,
       child: Row(
         children: [
-          IconButton(
-            tooltip: '上一章',
+          AppIconButton(
+            label: '上一章',
             icon: const Icon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
@@ -1095,8 +1111,8 @@ class _BottomBar extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          IconButton(
-            tooltip: '下一章',
+          AppIconButton(
+            label: '下一章',
             icon: const Icon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
@@ -1129,11 +1145,12 @@ class _PageSliderState extends State<_PageSlider> {
   Widget build(BuildContext context) {
     final max = (widget.count - 1).toDouble();
     final value = (_dragging ?? widget.page.toDouble()).clamp(0.0, max);
-    return Slider(
+    return AppSlider(
+      semanticLabel: '漫画页码',
       value: value,
       max: max,
       divisions: widget.count - 1,
-      label: '${value.round() + 1}',
+      semanticFormatterCallback: (value) => '${value.round() + 1}',
       onChanged: (v) => setState(() => _dragging = v),
       onChangeEnd: (v) {
         setState(() => _dragging = null);

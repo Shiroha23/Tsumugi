@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/search/search_routes.dart';
+import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
 
@@ -10,8 +11,8 @@ export 'sidebar.dart' show SidebarItem, sidebarSelection;
 
 /// 顶层导航外壳（architecture §4.7）：书架 · 源 · 我的。
 ///
-/// - 窄屏（< 600）：底部 [NavigationBar]。
-/// - 中等（600–839）：[NavigationRail]，图标 + 文字。
+/// - 窄屏（< 600）：底部 [AppNavigationBar]。
+/// - 中等（600–839）：[AppNavigationRail]，图标 + 文字。
 /// - 宽屏（≥ 840）：展开的侧栏 [AppSidebar]。
 ///
 /// 任意宽度下 `Ctrl+K` 都进入搜索：宽屏聚焦侧栏搜索框，其他宽度打开搜索页。
@@ -64,32 +65,37 @@ class _AppShellState extends State<AppShell> {
     final Widget body = switch (WindowClass.of(context)) {
       WindowClass.compact => Scaffold(
         body: widget.shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.shell.currentIndex,
-          onDestinationSelected: _goBranch,
-          destinations: [
-            for (final d in AppShell._destinations)
-              NavigationDestination(
-                icon: Icon(d.icon),
-                selectedIcon: Icon(d.selected),
-                label: d.label,
-              ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Divider(height: 1),
+            AppNavigationBar(
+              selectedIndex: widget.shell.currentIndex,
+              onDestinationSelected: _goBranch,
+              destinations: [
+                for (final d in AppShell._destinations)
+                  AppNavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selected),
+                    label: d.label,
+                  ),
+              ],
+            ),
           ],
         ),
       ),
       WindowClass.medium => Scaffold(
         body: Row(
           children: [
-            NavigationRail(
+            AppNavigationRail(
               selectedIndex: widget.shell.currentIndex,
               onDestinationSelected: _goBranch,
-              labelType: NavigationRailLabelType.all,
               destinations: [
                 for (final d in AppShell._destinations)
-                  NavigationRailDestination(
+                  AppNavigationDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selected),
-                    label: Text(d.label),
+                    label: d.label,
                   ),
               ],
             ),

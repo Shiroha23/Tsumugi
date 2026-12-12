@@ -124,6 +124,8 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
             const SizedBox(height: 8),
             Theme(
               data: ThemeData(
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: Colors.transparent,
                 brightness: Brightness.dark,
                 fontFamilyFallback: platformCjkFontFallback,
               ),

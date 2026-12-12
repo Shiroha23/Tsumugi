@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sources/runtime/source_error_text.dart';
 import '../webview/providers.dart';
+import '../ui/adaptive/adaptive.dart';
 
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
 ///
@@ -69,16 +70,18 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final scheme = Theme.of(context).colorScheme;
     final actions = [
       if (info.needsVerification && widget.sourceId != null)
-        TextButton.icon(
+        AppButton(
+          variant: AppButtonVariant.text,
           icon: const Icon(Icons.verified_user_outlined),
-          label: const Text('打开验证页'),
           onPressed: _verifying ? null : _openVerification,
+          child: const Text('打开验证页'),
         ),
       if (onRetry != null)
-        TextButton.icon(
+        AppButton(
+          variant: AppButtonVariant.text,
           icon: const Icon(Icons.refresh),
-          label: const Text('重试'),
           onPressed: onRetry,
+          child: const Text('重试'),
         ),
     ];
     final icon = Icon(

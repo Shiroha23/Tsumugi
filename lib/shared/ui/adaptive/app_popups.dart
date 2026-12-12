@@ -1,0 +1,374 @@
+part of 'adaptive.dart';
+
+class AppDialogAction<T> {
+  const AppDialogAction({
+    required this.label,
+    required this.onPressed,
+    this.isDefault = false,
+    this.isDestructive = false,
+    this.icon,
+  }) : _run = null;
+
+  const AppDialogAction.stayOpen({
+    required this.label,
+    required VoidCallback? onPressed,
+    this.isDefault = false,
+    this.isDestructive = false,
+    this.icon,
+  }) : _run = onPressed,
+       onPressed = null;
+
+  final VoidCallback? _run;
+
+  final String label;
+
+  /// Called on activation. Its return value becomes the popup result.
+  final T? Function()? onPressed;
+  final bool isDefault;
+  final bool isDestructive;
+  final IconData? icon;
+
+  VoidCallback? _activate(BuildContext context) {
+    final callback = onPressed;
+    return callback == null
+        ? _run
+        : () {
+            final navigator = Navigator.of(context);
+            navigator.pop<T>(callback());
+          };
+  }
+}
+
+Future<T?> showAppDialog<T>({
+  required BuildContext context,
+  Widget? title,
+  Widget? content,
+  List<AppDialogAction<T>>? actions,
+  WidgetBuilder? builder,
+  bool barrierDismissible = true,
+}) {
+  assert(
+    builder == null
+        ? title != null && content != null && actions != null
+        : title == null && content == null && actions == null,
+  );
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder:
+        builder ??
+        (_) =>
+            AppDialog<T>(title: title!, content: content!, actions: actions!),
+  );
+}
+
+/// Dialog surface for a stateful flow supplied to [showAppDialog].
+class AppDialog<T> extends StatelessWidget {
+  const AppDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  final Widget title;
+  final Widget content;
+  final List<AppDialogAction<T>> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final brightness = Theme.of(context).brightness;
+    final dark = brightness == Brightness.dark;
+    return AlertDialog(
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: tsumugiSurface(colors, brightness),
+      shape: tsumugiDialogShape(colors),
+      title: title,
+      titleTextStyle: TextStyle(
+        color: colors.text,
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+      ),
+      content: content,
+      contentTextStyle: TextStyle(
+        color: dark ? colors.textSecondary : const Color(0xFF4D4D4D),
+        fontSize: 14,
+      ),
+      scrollable: true,
+      actionsAlignment: MainAxisAlignment.end,
+      buttonPadding: EdgeInsets.zero,
+      actionsOverflowButtonSpacing: 8,
+      actions: [
+        for (final (index, action) in actions.indexed)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 8),
+            child: _PopupActionButton(action: action),
+          ),
+      ],
+    );
+  }
+}
+
+Future<T?> showAppActionSheet<T>({
+  required BuildContext context,
+  Widget? title,
+  required List<AppDialogAction<T>> actions,
+  AppDialogAction<T>? cancel,
+}) {
+  final cancelAction =
+      cancel ?? AppDialogAction<T>(label: '取消', onPressed: () => null);
+  return showAppSheet<T>(
+    context: context,
+    builder: (context) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: DefaultTextStyle(
+                  style: Theme.of(context).textTheme.titleMedium!,
+                  child: title,
+                ),
+              ),
+            for (final action in actions)
+              _PopupActionButton(action: action, row: true),
+            const Divider(height: 1),
+            _PopupActionButton(action: cancelAction, row: true),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class AppMenuItem<T> {
+  const AppMenuItem({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.isDestructive = false,
+    this.selected = false,
+    this.dividerBefore = false,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final bool isDestructive;
+  final bool selected;
+  final bool dividerBefore;
+}
+
+Future<T?> showAppMenu<T>({
+  required BuildContext context,
+  required RelativeRect position,
+  required List<AppMenuItem<T>> items,
+}) {
+  final theme = Theme.of(context);
+  final colors = AppColors.of(context);
+  return showMenu<T>(
+    context: context,
+    position: position,
+    semanticLabel: '操作菜单',
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    color: tsumugiSurface(colors, theme.brightness),
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      side: BorderSide(color: colors.divider),
+    ),
+    items: [
+      for (final item in items) ...[
+        if (item.dividerBefore) const PopupMenuDivider(),
+        PopupMenuItem<T>(
+          value: item.value,
+          height: _controlTarget(context),
+          child: IconTheme.merge(
+            data: IconThemeData(
+              color: item.isDestructive ? theme.colorScheme.error : colors.text,
+            ),
+            child: Builder(
+              builder: (context) => DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: IconTheme.of(context).color,
+                  fontWeight: item.selected ? FontWeight.w700 : null,
+                ),
+                child: Semantics(
+                  selected: item.selected,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      if (item.selected || item.icon != null)
+                        Icon(item.selected ? Icons.check : item.icon, size: 20),
+                      Flexible(child: Text(item.label)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Keeps an icon trigger anchored to its own bounds in the navigator overlay.
+class AppMenuButton<T> extends StatelessWidget {
+  const AppMenuButton({
+    super.key,
+    required this.tooltip,
+    required this.items,
+    required this.onSelected,
+    this.icon,
+    this.child,
+  });
+
+  final String tooltip;
+  final List<AppMenuItem<T>> items;
+  final ValueChanged<T> onSelected;
+  final Widget? icon;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = items.isEmpty
+        ? null
+        : () async {
+            final trigger = context.findRenderObject()! as RenderBox;
+            final overlay =
+                Navigator.of(context).overlay!.context.findRenderObject()!
+                    as RenderBox;
+            final value = await showAppMenu<T>(
+              context: context,
+              position: RelativeRect.fromSize(
+                Rect.fromPoints(
+                  trigger.localToGlobal(Offset.zero, ancestor: overlay),
+                  trigger.localToGlobal(
+                    trigger.size.bottomRight(Offset.zero),
+                    ancestor: overlay,
+                  ),
+                ),
+                overlay.size,
+              ),
+              items: items,
+            );
+            if (context.mounted && value != null) onSelected(value);
+          };
+    return child == null
+        ? AppIconButton(
+            label: tooltip,
+            icon: icon ?? const Icon(Icons.more_vert),
+            onPressed: onPressed,
+          )
+        : Tooltip(
+            message: tooltip,
+            child: AppButton(
+              variant: AppButtonVariant.secondary,
+              onPressed: onPressed,
+              child: child!,
+            ),
+          );
+  }
+}
+
+class _PopupActionButton<T> extends StatelessWidget {
+  const _PopupActionButton({required this.action, this.row = false});
+
+  final AppDialogAction<T> action;
+  final bool row;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final foreground = switch ((row, action.isDestructive, action.isDefault)) {
+      (true, true, _) => tsumugiDestructive,
+      (_, true, _) => Colors.white,
+      (false, false, true) => colors.onAccent,
+      _ => colors.text,
+    };
+    final background = switch ((row, action.isDestructive, action.isDefault)) {
+      (true, _, _) => Colors.transparent,
+      (_, true, _) => tsumugiDestructive,
+      (_, _, true) => colors.accent,
+      _ => colors.selected,
+    };
+    return TextButton(
+      onPressed: action._activate(context),
+      style:
+          tsumugiButtonStyle(
+            colors,
+            foreground: foreground,
+            background: background,
+          ).copyWith(
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: row ? 24 : 16, vertical: 8),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(36, 36)),
+            alignment: row
+                ? AlignmentDirectional.centerStart
+                : Alignment.center,
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: _tapTargetSize(context),
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+      child: row && action.icon != null
+          ? Row(
+              spacing: 16,
+              children: [
+                Icon(action.icon, size: 20),
+                Flexible(child: Text(action.label)),
+              ],
+            )
+          : _actionLabel(action),
+    );
+  }
+}
+
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  BoxConstraints? constraints,
+}) {
+  final background = tsumugiSurface(
+    AppColors.of(context),
+    Theme.of(context).brightness,
+  );
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    backgroundColor: background,
+    elevation: 0,
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
+    shape: tsumugiSheetShape,
+    constraints: constraints,
+    clipBehavior: Clip.antiAlias,
+    showDragHandle: true,
+    builder: builder,
+  );
+}
+
+Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
+    ? Text(action.label)
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Icon(action.icon, size: 18),
+          Flexible(child: Text(action.label)),
+        ],
+      );

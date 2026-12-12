@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/theme.dart';
 import '../../shared/image/source_image.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../sources/model/common.dart';
+import 'cover_action.dart';
 import 'search_item_tile.dart';
 
 /// 一个条目的封面和标题；点击进入详情。
-class SearchItemCard extends StatelessWidget {
+class SearchItemCard extends ConsumerWidget {
   const SearchItemCard({
     super.key,
     required this.sourceId,
@@ -41,7 +43,8 @@ class SearchItemCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context, WidgetRef ref) => CoverAction(
+    label: '${item.title}，${watchCoverSourceName(ref, sourceId)}',
     onTap:
         onTap ??
         () =>
@@ -58,11 +61,14 @@ class SearchItemCard extends StatelessWidget {
         ),
         const SizedBox(height: titleGap),
         Flexible(
-          child: Text(
-            item.title,
-            style: AppTypography.of(context).coverTitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          child: Semantics(
+            excludeSemantics: true,
+            child: Text(
+              item.title,
+              style: AppTypography.of(context).coverTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/theme/app_tokens.dart';
+import '../shared/ui/adaptive/tsumugi_styles.dart';
 
 export '../shared/theme/app_tokens.dart';
 
@@ -16,8 +17,7 @@ List<String>? get platformCjkFontFallback =>
     ? windowsCjkFontFallback
     : null;
 
-/// 应用主题：黑白灰加一个强调色（architecture §4.8）。Material 控件的配色都映射到这套灰阶，
-/// 第 2 步的 Tsumugi 控件替换前，现有页面也不再出现种子色生成的紫色调。
+/// 应用主题：黑白灰加一个强调色（architecture §4.8）。
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
@@ -66,10 +66,121 @@ ThemeData buildTheme(
     useMaterial3: true,
   );
   final text = base.textTheme;
+  final surface = tsumugiSurface(c, brightness);
+  // 填充式输入框用 UnderlineInputBorder：浮动标签留在框内，不会压到上一个输入框的辅助文字。
+  const fieldBorder = UnderlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(10)),
+    borderSide: BorderSide.none,
+  );
+  const indicator = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(10)),
+  );
+  final selectedLabel = TextStyle(color: c.text, fontWeight: FontWeight.bold);
+  final unselectedLabel = TextStyle(color: c.textSecondary);
+  final selectedIcon = IconThemeData(color: c.text);
+  final unselectedIcon = IconThemeData(color: c.textSecondary);
+  final overlay = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.pressed)) return c.selected;
+    if (states.contains(WidgetState.hovered)) {
+      return c.selected.withValues(alpha: 0.55);
+    }
+    if (states.contains(WidgetState.focused)) {
+      return c.accent.withValues(alpha: 0.15);
+    }
+    return Colors.transparent;
+  });
+  final selectionColor = WidgetStateProperty.resolveWith<Color?>((states) {
+    final color = states.contains(WidgetState.selected)
+        ? c.accent
+        : c.textSecondary;
+    return states.contains(WidgetState.disabled)
+        ? color.withValues(alpha: 0.4)
+        : color;
+  });
   return base.copyWith(
     scaffoldBackgroundColor: c.background,
     canvasColor: c.background,
     dividerColor: c.divider,
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back),
+    ),
+    hoverColor: c.selected.withValues(alpha: 0.55),
+    filledButtonTheme: FilledButtonThemeData(
+      style: tsumugiButtonStyle(
+        c,
+        foreground: c.onAccent,
+        background: c.accent,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: tsumugiButtonStyle(c, foreground: c.text, background: c.selected),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: tsumugiButtonStyle(
+        c,
+        foreground: c.accent,
+      ).copyWith(overlayColor: overlay),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: c.field,
+      border: fieldBorder,
+      enabledBorder: fieldBorder,
+      disabledBorder: fieldBorder,
+      focusedBorder: fieldBorder.copyWith(
+        borderSide: BorderSide(color: c.accent, width: 1.5),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        final color = states.contains(WidgetState.selected)
+            ? c.accent
+            : tsumugiSwitchOff(brightness);
+        return states.contains(WidgetState.disabled)
+            ? color.withValues(alpha: 0.4)
+            : color;
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackOutlineWidth: const WidgetStatePropertyAll(0),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? Colors.white.withValues(alpha: 0.4)
+            : Colors.white,
+      ),
+      overlayColor: overlay,
+    ),
+    sliderTheme: tsumugiSliderTheme(c, brightness),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? selectionColor.resolve(states)
+            : Colors.transparent,
+      ),
+      checkColor: WidgetStatePropertyAll(c.onAccent),
+      side: WidgetStateBorderSide.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: c.accent, width: 2);
+        }
+        if (states.contains(WidgetState.selected)) return BorderSide.none;
+        return BorderSide(color: selectionColor.resolve(states)!);
+      }),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      overlayColor: overlay,
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: selectionColor,
+      overlayColor: overlay,
+    ),
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        ...(const PageTransitionsTheme()).builders,
+        TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+      },
+    ),
     extensions: [c, AppTypography.from(c)],
     textTheme: text.copyWith(
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -95,22 +206,14 @@ ThemeData buildTheme(
       ),
     ),
     dividerTheme: DividerThemeData(color: c.divider, thickness: 1, space: 1),
-    // 类型筛选：选中项反色（浅色黑底白字、深色白底黑字），不用强调色。
     chipTheme: ChipThemeData(
       color: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) ? c.text : c.card,
+        (states) => states.contains(WidgetState.selected) ? c.selected : c.card,
       ),
       side: BorderSide.none,
       showCheckmark: false,
-      shape: const StadiumBorder(),
-      labelStyle: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: WidgetStateColor.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? c.background : c.text,
-        ),
-      ),
+      shape: indicator,
+      labelStyle: TextStyle(fontSize: 13, color: c.text),
       iconTheme: IconThemeData(color: c.textSecondary, size: 16),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -122,27 +225,64 @@ ThemeData buildTheme(
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.sidebar,
       indicatorColor: c.selected,
+      indicatorShape: indicator,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? selectedLabel
+            : unselectedLabel,
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? selectedIcon
+            : unselectedIcon,
+      ),
+      overlayColor: overlay,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: c.sidebar,
       indicatorColor: c.selected,
+      indicatorShape: indicator,
+      useIndicator: true,
+      selectedIconTheme: selectedIcon,
+      unselectedIconTheme: unselectedIcon,
+      selectedLabelTextStyle: selectedLabel,
+      unselectedLabelTextStyle: unselectedLabel,
+      elevation: 0,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.background,
+      backgroundColor: surface,
+      elevation: 0,
+      modalElevation: 0,
+      shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      shape: tsumugiSheetShape,
+      dragHandleSize: const Size(36, 4),
+      dragHandleColor: c.textSecondary.withValues(alpha: 0.5),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: dark ? c.card : c.background,
+      backgroundColor: surface,
+      elevation: 0,
+      shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
+      shape: tsumugiDialogShape(c),
+      titleTextStyle: TextStyle(
+        color: c.text,
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+      ),
+      contentTextStyle: TextStyle(
+        color: dark ? c.textSecondary : const Color(0xFF4D4D4D),
+        fontSize: 14,
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? c.card : c.background,
+      color: surface,
+      elevation: 0,
+      shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      shape: indicator.copyWith(side: BorderSide(color: c.divider)),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.text,
