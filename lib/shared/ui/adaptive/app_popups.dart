@@ -55,6 +55,9 @@ Future<T?> showAppDialog<T>({
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder:
         builder ??
         (_) =>
@@ -94,7 +97,9 @@ class AppDialog<T> extends StatelessWidget {
       ),
       content: content,
       contentTextStyle: TextStyle(
-        color: dark ? colors.textSecondary : const Color(0xFF4D4D4D),
+        color: dark || colors.highContrast
+            ? colors.textSecondary
+            : const Color(0xFF4D4D4D),
         fontSize: 14,
       ),
       scrollable: true,
@@ -148,6 +153,50 @@ Future<T?> showAppActionSheet<T>({
   );
 }
 
+/// 同一组操作可作为长按面板，或从全局鼠标坐标弹出浮动菜单。
+Future<T?> showAppContextActions<T>({
+  required BuildContext context,
+  required Widget title,
+  required List<AppDialogAction<T>> actions,
+  Offset? position,
+}) async {
+  if (position == null) {
+    return showAppActionSheet(context: context, title: title, actions: actions);
+  }
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  final anchor = overlay.globalToLocal(position);
+  final action = await showAppMenu(
+    context: context,
+    position: RelativeRect.fromSize(anchor & Size.zero, overlay.size),
+    items: [
+      for (final action in actions)
+        AppMenuItem(
+          value: action,
+          label: action.label,
+          icon: action.icon,
+          isDestructive: action.isDestructive,
+        ),
+    ],
+  );
+  return context.mounted ? action?.onPressed?.call() : null;
+}
+
+Future<void> runAppContextAction({
+  required BuildContext context,
+  required String title,
+  required List<AppDialogAction<VoidCallback>> actions,
+  Offset? position,
+}) async {
+  final action = await showAppContextActions(
+    context: context,
+    title: Text(title),
+    actions: actions,
+    position: position,
+  );
+  if (context.mounted) action?.call();
+}
+
 class AppMenuItem<T> {
   const AppMenuItem({
     required this.value,
@@ -176,6 +225,9 @@ Future<T?> showAppMenu<T>({
   return showMenu<T>(
     context: context,
     position: position,
+    popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     semanticLabel: '操作菜单',
     elevation: 0,
     shadowColor: Colors.transparent,

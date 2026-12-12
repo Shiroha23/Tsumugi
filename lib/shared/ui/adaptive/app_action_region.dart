@@ -1,0 +1,79 @@
+part of 'adaptive.dart';
+
+/// Adds a keyboard focus outline and optional mouse context menu to a row or
+/// card. Its child still owns the primary activation and traversal position.
+class AppActionRegion extends StatefulWidget {
+  const AppActionRegion({
+    super.key,
+    required this.child,
+    this.onContextMenu,
+    this.hoverOverlay,
+    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+  });
+
+  final Widget child;
+  final ValueChanged<Offset>? onContextMenu;
+  final Color? hoverOverlay;
+  final BorderRadius borderRadius;
+
+  @override
+  State<AppActionRegion> createState() => _AppActionRegionState();
+}
+
+class _AppActionRegionState extends State<AppActionRegion> {
+  bool _focused = false;
+  bool _keyboard = false;
+  bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final manager = FocusManager.instance;
+    _keyboard = manager.highlightMode == FocusHighlightMode.traditional;
+    manager.addHighlightModeListener(_updateHighlight);
+  }
+
+  void _updateHighlight(FocusHighlightMode mode) {
+    setState(() => _keyboard = mode == FocusHighlightMode.traditional);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_updateHighlight);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final menu = widget.onContextMenu;
+    final region = Focus(
+      canRequestFocus: false,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          color: _hovered ? widget.hoverOverlay : null,
+          borderRadius: widget.borderRadius,
+          border: _focused && _keyboard
+              ? Border.all(color: colors.focusColor, width: colors.focusWidth)
+              : null,
+        ),
+        child: menu == null
+            ? widget.child
+            : GestureDetector(
+                supportedDevices: const {PointerDeviceKind.mouse},
+                behavior: HitTestBehavior.opaque,
+                onSecondaryTapUp: (details) => menu(details.globalPosition),
+                child: widget.child,
+              ),
+      ),
+    );
+    if (widget.hoverOverlay == null) return region;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: region,
+    );
+  }
+}
