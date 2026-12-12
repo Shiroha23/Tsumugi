@@ -8,12 +8,17 @@ import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
 import 'app_scroll_behavior.dart';
+import 'app_shortcuts.dart';
 import 'back_navigation.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'windows_chrome.dart';
+import 'windows_window.dart';
 
 class TsumugiApp extends ConsumerWidget {
-  const TsumugiApp({super.key});
+  const TsumugiApp({super.key, this.window});
+
+  final WindowsWindow? window;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,10 +37,31 @@ class TsumugiApp extends ConsumerWidget {
       localizationsDelegates: const [_MaterialLabels.delegate],
       theme: buildTheme(Brightness.light, accent: appearance.accent),
       darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      highContrastTheme: buildTheme(
+        Brightness.light,
+        accent: appearance.accent,
+        highContrast: true,
+      ),
+      highContrastDarkTheme: buildTheme(
+        Brightness.dark,
+        accent: appearance.accent,
+        highContrast: true,
+      ),
       themeMode: appearance.themeMode,
+      themeAnimationDuration:
+          MediaQuery.maybeDisableAnimationsOf(context) ?? false
+          ? Duration.zero
+          : kThemeAnimationDuration,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
-      builder: (_, child) => BackNavigation(router: router, child: child!),
+      builder: (context, child) {
+        Widget body = BackNavigation(router: router, child: child!);
+        if (Theme.of(context).platform == TargetPlatform.windows &&
+            window != null) {
+          body = WindowsChrome(window: window!, child: body);
+        }
+        return AppShortcuts(router: router, child: body);
+      },
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );

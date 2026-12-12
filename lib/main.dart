@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app/app.dart';
+import 'app/windows_window.dart';
 import 'features/settings/about/native_licenses.dart';
 import 'shared/appearance/appearance_preferences.dart';
 import 'shared/webview/providers.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   registerNativeLicenses();
   // 外观设置在首帧前读取，避免先按默认主题绘制再切换（architecture §4.8）。
   final appearance = await FileAppearancePreferencesStore().load();
+  final window = await NativeWindowsWindow.initialize();
   runApp(
     ProviderScope(
       retry: noRetry,
@@ -27,7 +29,7 @@ Future<void> main() async {
           (ref) => ref.watch(webViewScriptUiProvider),
         ),
       ],
-      child: const TsumugiApp(),
+      child: TsumugiApp(window: window),
     ),
   );
 }

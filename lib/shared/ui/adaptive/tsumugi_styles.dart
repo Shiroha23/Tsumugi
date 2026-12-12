@@ -20,12 +20,6 @@ RoundedRectangleBorder tsumugiDialogShape(AppColors colors) =>
       side: BorderSide(color: colors.divider),
     );
 
-Color? tsumugiOverlay(Set<WidgetState> states) {
-  if (states.contains(WidgetState.pressed)) return const Color(0x26000000);
-  if (states.contains(WidgetState.hovered)) return const Color(0x14000000);
-  return Colors.transparent;
-}
-
 ButtonStyle tsumugiButtonStyle(
   AppColors colors, {
   required Color foreground,
@@ -47,13 +41,24 @@ ButtonStyle tsumugiButtonStyle(
   ),
   side: WidgetStateProperty.resolveWith(
     (states) => states.contains(WidgetState.focused)
-        ? BorderSide(color: colors.accent, width: 2)
+        ? BorderSide(color: colors.focusColor, width: colors.focusWidth)
         : BorderSide.none,
   ),
   elevation: const WidgetStatePropertyAll(0),
   shadowColor: const WidgetStatePropertyAll(Colors.transparent),
   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-  overlayColor: WidgetStateProperty.resolveWith(tsumugiOverlay),
+  overlayColor: WidgetStateProperty.resolveWith((states) {
+    if (states.contains(WidgetState.pressed)) {
+      return foreground.withValues(alpha: 0.15);
+    }
+    if (states.contains(WidgetState.hovered)) {
+      return background == Colors.transparent
+          ? colors.card
+          : foreground.withValues(alpha: 0.08);
+    }
+    return Colors.transparent;
+  }),
+  animationDuration: Duration.zero,
   splashFactory: NoSplash.splashFactory,
 );
 
