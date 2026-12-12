@@ -150,6 +150,79 @@ class AppDialog<T> extends StatelessWidget {
   }
 }
 
+/// Uses the same action definitions for a sheet and a pointer context menu.
+Future<T?> showAppActions<T>({
+  required BuildContext context,
+  required List<AppDialogAction<T>> actions,
+  Widget? title,
+  Offset? position,
+}) async {
+  if (position == null) {
+    return showAppActionSheet(context: context, title: title, actions: actions);
+  }
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  final anchor = overlay.globalToLocal(position);
+  final colors = AppColors.of(context);
+  final brightness = Theme.of(context).brightness;
+  final selected = await showMenu<AppDialogAction<T>>(
+    context: context,
+    position: RelativeRect.fromSize(anchor & Size.zero, overlay.size),
+    color: tsumugiSurface(colors, brightness),
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: BorderSide(color: colors.divider),
+    ),
+    popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
+    items: [
+      for (final action in actions)
+        PopupMenuItem(
+          value: action,
+          enabled: action.onPressed != null,
+          height: 36,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              if (action.icon != null) Icon(action.icon, size: 18),
+              Flexible(
+                child: Text(
+                  action.label,
+                  style: action.isDestructive
+                      ? TextStyle(color: Theme.of(context).colorScheme.error)
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+  if (!context.mounted) return null;
+  return selected?.onPressed?.call();
+}
+
+Future<void> runAppActions({
+  required BuildContext context,
+  required List<AppDialogAction<VoidCallback>> actions,
+  Offset? position,
+  bool activateSingleOnLongPress = false,
+}) async {
+  final action = position == null && activateSingleOnLongPress
+      ? actions.single.onPressed?.call()
+      : await showAppActions(
+          context: context,
+          actions: actions,
+          position: position,
+        );
+  if (context.mounted) action?.call();
+}
+
 Future<T?> showAppActionSheet<T>({
   required BuildContext context,
   Widget? title,
@@ -446,6 +519,9 @@ Future<T?> showAppSheet<T>({
     constraints: constraints,
     clipBehavior: Clip.antiAlias,
     showDragHandle: true,
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) => AppPlatformStyleScope(
       style: style,
       child: Builder(builder: builder),
