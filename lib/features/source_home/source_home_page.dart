@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -246,7 +247,12 @@ class _Categories extends StatelessWidget {
                 onSelected: (index) =>
                     controller.selectCategory(value[index].id),
               ),
-            Expanded(child: grid),
+            Expanded(
+              child: ContentSwitchFade(
+                selection: state.categoryId,
+                child: grid,
+              ),
+            ),
           ],
         );
       case _:

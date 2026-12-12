@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
+import 'page_transition.dart';
 
 export '../shared/theme/app_tokens.dart';
 
@@ -176,9 +177,8 @@ ThemeData buildTheme(
     ),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
-        ...(const PageTransitionsTheme()).builders,
-        TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+        for (final platform in TargetPlatform.values)
+          platform: const AppPageTransitionsBuilder(),
       },
     ),
     extensions: [c, AppTypography.from(c)],

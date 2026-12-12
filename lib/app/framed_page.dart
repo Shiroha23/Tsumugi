@@ -1,47 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/theme/app_tokens.dart';
+import '../shared/widgets/app_page.dart';
 import '../shared/widgets/window_class.dart';
+import 'page_transition.dart';
 import 'sidebar.dart';
 
 /// 导航外壳之外、宽屏时仍带侧栏的页面（源应用、详情、搜索，architecture §4.7）。
 ///
 /// 这些页面仍是根导航器上的路由；宽屏（≥ 840）时页面自身用 [SidebarFrame] 包一层，
-/// 转场只淡入（侧栏不动），其他宽度为全屏页面与平台默认转场。
-class FramedPage<T> extends Page<T> {
+/// 只对内容区做转场，其他宽度使用全屏转场。
+class FramedPage<T> extends AppPage<T> {
   const FramedPage({
     super.key,
     super.name,
     required this.location,
-    required this.child,
+    required super.child,
   });
 
   /// 页面地址的路径，用于侧栏选中态。
   final String location;
-  final Widget child;
 
   @override
   Route<T> createRoute(BuildContext context) => _FramedRoute<T>(this);
 }
 
-class _FramedRoute<T> extends PageRoute<T>
-    with MaterialRouteTransitionMixin<T> {
-  _FramedRoute(FramedPage<T> page) : super(settings: page);
+class _FramedRoute<T> extends AppPageRoute<T> {
+  _FramedRoute(FramedPage<T> super.page);
 
   FramedPage<T> get _page => settings as FramedPage<T>;
 
   @override
   Widget buildContent(BuildContext context) =>
-      SidebarFrame(location: _page.location, child: _page.child);
-
-  @override
-  bool get maintainState => true;
-
-  @override
-  bool get fullscreenDialog => false;
-
-  @override
-  String get debugLabel => '${super.debugLabel}(${_page.name})';
+      SidebarFrame(location: _page.location, route: this, child: _page.child);
 
   @override
   Widget buildTransitions(
@@ -58,18 +50,21 @@ class _FramedRoute<T> extends PageRoute<T>
         child,
       );
     }
-    return FadeTransition(
-      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-      child: child,
-    );
+    return child;
   }
 }
 
 /// 宽屏时在 [child] 左侧加上侧栏，并让 `Ctrl+K` 聚焦侧栏搜索框；其他宽度原样显示 [child]。
 class SidebarFrame extends StatefulWidget {
-  const SidebarFrame({super.key, required this.location, required this.child});
+  const SidebarFrame({
+    super.key,
+    required this.location,
+    required this.route,
+    required this.child,
+  });
 
   final String location;
+  final PageRoute<dynamic> route;
   final Widget child;
 
   @override
@@ -102,6 +97,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
       child: Focus(
         autofocus: true,
         child: Material(
+          color: AppColors.of(context).background,
           child: Row(
             children: [
               if (expanded) ...[
@@ -113,7 +109,14 @@ class _SidebarFrameState extends State<SidebarFrame> {
               ],
               Expanded(
                 key: const ValueKey('framed-content'),
-                child: widget.child,
+                child: Material(
+                  color: AppColors.of(context).background,
+                  child: _FramedContent(
+                    expanded: expanded,
+                    route: widget.route,
+                    child: widget.child,
+                  ),
+                ),
               ),
             ],
           ),
@@ -121,4 +124,25 @@ class _SidebarFrameState extends State<SidebarFrame> {
       ),
     );
   }
+}
+
+class _FramedContent extends StatelessWidget {
+  const _FramedContent({
+    required this.expanded,
+    required this.route,
+    required this.child,
+  });
+
+  final bool expanded;
+  final PageRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppPageTransitionsBuilder.buildContentTransition(
+        context,
+        route,
+        expanded ? route.animation! : kAlwaysCompleteAnimation,
+        child,
+      );
 }

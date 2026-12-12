@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/window_class.dart';
+import '../../shared/widgets/content_switch_fade.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/app_structure.dart';
@@ -205,34 +206,37 @@ class SourceAppPage extends ConsumerWidget {
                         child: Row(
                           children: [
                             Expanded(
-                              child: IndexedStack(
-                                sizing: StackFit.expand,
-                                index: selected,
-                                children: [
-                                  for (final key in keys)
-                                    KeyedSubtree(
-                                      key: ValueKey(key),
-                                      // IndexedStack 不停止隐藏子树的动画。
-                                      child: TickerMode(
-                                        enabled: !searching && tab == key,
-                                        child: switch (view.pages[key]) {
-                                          final page? => SourceAppContent(
-                                            key: ObjectKey(page.contentKey),
-                                            page: page,
-                                            instance: key,
-                                            source: source,
-                                            controller: controller,
-                                            active:
-                                                current &&
-                                                !searching &&
-                                                tab == key,
-                                            onLink: follow,
-                                          ),
-                                          null => const SizedBox.shrink(),
-                                        },
+                              child: ContentSwitchFade(
+                                selection: tab,
+                                child: IndexedStack(
+                                  sizing: StackFit.expand,
+                                  index: selected,
+                                  children: [
+                                    for (final key in keys)
+                                      KeyedSubtree(
+                                        key: ValueKey(key),
+                                        // IndexedStack 不停止隐藏子树的动画。
+                                        child: TickerMode(
+                                          enabled: !searching && tab == key,
+                                          child: switch (view.pages[key]) {
+                                            final page? => SourceAppContent(
+                                              key: ObjectKey(page.contentKey),
+                                              page: page,
+                                              instance: key,
+                                              source: source,
+                                              controller: controller,
+                                              active:
+                                                  current &&
+                                                  !searching &&
+                                                  tab == key,
+                                              onLink: follow,
+                                            ),
+                                            null => const SizedBox.shrink(),
+                                          },
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ],

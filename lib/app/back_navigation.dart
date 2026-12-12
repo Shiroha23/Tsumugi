@@ -1,0 +1,157 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../shared/widgets/app_page.dart';
+
+/// 记录根与各分支导航器的顶层路由，涵盖同一导航器内的弹层。
+class BackRouteObserver extends NavigatorObserver {
+  final _topRoutes = Expando<Route<dynamic>>();
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    if (topRoute.navigator case final navigator?) {
+      _topRoutes[navigator] = topRoute;
+    }
+  }
+
+  AppPageRoute<dynamic>? activePage(GoRouter router) {
+    final root = router.routerDelegate.navigatorKey.currentState;
+    if (root == null) return null;
+    final rootTop = _topRoutes[root];
+    if (rootTop is AppPageRoute) return rootTop;
+
+    final matches = router.routerDelegate.currentConfiguration.matches;
+    if (matches.lastOrNull case final ShellRouteMatch shell) {
+      final branch = shell.navigatorKey.currentState;
+      // 根导航器上的弹层打开时，分支手势不可返回其下方的页面。
+      if (branch != null && ModalRoute.of(branch.context) == rootTop) {
+        if (_topRoutes[branch] case final AppPageRoute<dynamic> page) {
+          return page;
+        }
+      }
+    }
+    return null;
+  }
+}
+
+class BackNavigation extends StatefulWidget {
+  const BackNavigation({super.key, required this.router, required this.child});
+
+  final GoRouter router;
+  final Widget child;
+
+  @override
+  State<BackNavigation> createState() => _BackNavigationState();
+}
+
+class _BackNavigationState extends State<BackNavigation> {
+  AppPageRoute<dynamic>? _candidate;
+  AppPageRoute<dynamic>? _dragging;
+
+  late final _recognizer =
+      HorizontalDragGestureRecognizer(
+          supportedDevices: const {PointerDeviceKind.touch},
+        )
+        ..dragStartBehavior = DragStartBehavior.down
+        ..onStart = (_) {
+          final route = _candidate;
+          if (route != null && route == _activePage && route.startEdgeBack()) {
+            _dragging = route;
+          }
+        }
+        ..onUpdate = (details) {
+          _dragging?.updateEdgeBack(details.delta.dx / context.size!.width);
+        }
+        ..onEnd = (details) {
+          _dragging?.endEdgeBack(
+            velocity: details.velocity.pixelsPerSecond.dx / context.size!.width,
+          );
+          _dragging = _candidate = null;
+        }
+        ..onCancel = () {
+          _dragging?.endEdgeBack(canceled: true);
+          _dragging = _candidate = null;
+        };
+
+  AppPageRoute<dynamic>? get _activePage => widget.router.observers
+      ?.whereType<BackRouteObserver>()
+      .firstOrNull
+      ?.activePage(widget.router);
+
+  void _handleEdgeDown(PointerDownEvent event) {
+    final route = _activePage;
+    if (_candidate == null &&
+        route != null &&
+        route.popGestureEnabled &&
+        event.kind == PointerDeviceKind.touch) {
+      _candidate = route;
+      _recognizer.addPointer(event);
+    }
+  }
+
+  void _back() => unawaited(widget.router.routerDelegate.popRoute());
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorWidgetOfExactType<EditableText>() != null ||
+        !widget.router.canPop()) {
+      return KeyEventResult.ignored;
+    }
+    _back();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  void dispose() {
+    _recognizer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (Theme.of(context).platform) {
+    TargetPlatform.iOS => Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: math.max(20, MediaQuery.paddingOf(context).left),
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handleEdgeDown,
+          ),
+        ),
+      ],
+    ),
+    TargetPlatform.windows => Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleKey,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (event) {
+          if (event.kind == PointerDeviceKind.mouse &&
+              event.buttons == kBackMouseButton) {
+            _back();
+          }
+        },
+        child: widget.child,
+      ),
+    ),
+    _ => widget.child,
+  };
+}

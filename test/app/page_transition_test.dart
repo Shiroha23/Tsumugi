@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/app/app.dart';
+import 'package:tsumugi/app/router.dart';
+import 'package:tsumugi/app/sidebar.dart';
+import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/settings/appearance_page.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/widgets/app_page.dart';
+import 'package:tsumugi/sources/repository/providers.dart';
+
+import '../features/app_harness.dart';
+import '../sources/runtime/runtime_support.dart';
+
+Future<AppHarness> _pumpApp(
+  WidgetTester tester, {
+  Size size = const Size(400, 800),
+  String location = Routes.library,
+}) async {
+  final app = AppHarness(
+    FakeFactory(),
+    overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
+  );
+  app.router.go(location);
+  await app.pump(tester, size: size, app: const TsumugiApp());
+  return app;
+}
+
+bool _isFading(Widget widget) => switch (widget) {
+  FadeTransition(:final opacity) => opacity.value < 1,
+  Opacity(:final opacity) => opacity < 1,
+  _ => false,
+};
+
+Finder _inFlightFade(Finder content) => find.ancestor(
+  of: content,
+  matching: find.byWidgetPredicate(
+    (widget) =>
+        widget is FadeTransition &&
+        widget.opacity.value > 0 &&
+        widget.opacity.value < 1,
+  ),
+);
+
+void main() {
+  testWidgets('关闭动画时，分支切换和页面压栈立即完成', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final app = await _pumpApp(tester);
+    await tester.tap(find.text('我的'));
+    await tester.pump();
+    expect(find.text('外观'), findsOneWidget);
+    expect(find.byWidgetPredicate(_isFading), findsNothing);
+
+    await tester.tap(find.text('外观'));
+    await tester.pump();
+    final page = find.byType(AppearancePage);
+    expect(page, findsOneWidget);
+    final route = ModalRoute.of(tester.element(page))!;
+    expect(route.animation!.isCompleted, isTrue);
+    expect(route.transitionDuration, Duration.zero);
+    expect(find.byWidgetPredicate(_isFading), findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('1280×800 下压栈与返回只移动内容，背景不透明', (tester) async {
+    final app = await _pumpApp(tester, size: const Size(1280, 800));
+    unawaited(app.router.push<void>(Routes.search));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final search = find.byType(SearchPage);
+    final fade = _inFlightFade(search);
+    expect(fade, findsOneWidget);
+    final background = find.ancestor(
+      of: fade,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox &&
+            widget.color == AppColors.of(tester.element(search)).background,
+      ),
+    );
+    expect(background, findsWidgets);
+    final initialOpacity = tester.widget<FadeTransition>(fade).opacity.value;
+    expect(initialOpacity, closeTo(Curves.easeOutCubic.transform(0.5), 0.001));
+
+    void expectStationarySidebars() {
+      final sidebars = find.byType(AppSidebar);
+      expect(sidebars, findsWidgets);
+      expect(
+        find.ancestor(
+          of: sidebars,
+          matching: find.byWidgetPredicate(_isFading),
+        ),
+        findsNothing,
+      );
+      for (final sidebar in tester.elementList(sidebars)) {
+        expect(
+          sidebar.findAncestorWidgetOfExactType<SlideTransition>(),
+          isNull,
+        );
+        expect(sidebar.findAncestorWidgetOfExactType<Transform>(), isNull);
+      }
+    }
+
+    expectStationarySidebars();
+    await tester.pump(const Duration(milliseconds: 100));
+    app.router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.widget<FadeTransition>(fade).opacity.value,
+      closeTo(initialOpacity, 0.001),
+    );
+    expectStationarySidebars();
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('同级分支只淡入内容，外观压栈使用页面转场', (tester) async {
+    final app = await _pumpApp(tester);
+    final bar = find.byType(AppNavigationBar);
+    final barPosition = tester.getTopLeft(bar);
+    await tester.tap(find.text('我的'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    final branchFade = _inFlightFade(find.text('外观'));
+    expect(tester.widget<FadeTransition>(branchFade).opacity.value, 0.5);
+    expect(tester.getTopLeft(bar), barPosition);
+    expect(_inFlightFade(bar), findsNothing);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('外观'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_inFlightFade(find.byType(AppearancePage)), findsOneWidget);
+    expect(_inFlightFade(bar), findsNothing);
+    expect(tester.getTopLeft(bar), barPosition);
+    await tester.pumpAndSettle();
+    await app.dispose(tester);
+  });
+
+  testWidgets('iOS 从导航轨外的屏幕左边缘拖动，短拖取消、过半返回', (tester) async {
+    final app = await _pumpApp(
+      tester,
+      size: const Size(700, 800),
+      location: MeRoutes.root,
+    );
+    await tester.tap(find.text('外观'));
+    await tester.pumpAndSettle();
+    final page = find.byType(AppearancePage);
+
+    final shortDrag = await tester.startGesture(const Offset(1, 400));
+    await shortDrag.moveBy(const Offset(100, 0));
+    await tester.pump();
+    expect(_inFlightFade(page), findsOneWidget);
+    await shortDrag.cancel();
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.appearance);
+
+    final drag = await tester.startGesture(const Offset(1, 400));
+    await drag.moveBy(const Offset(400, 0));
+    await tester.pump();
+    expect(app.router.state.uri.path, MeRoutes.appearance);
+    expect(
+      tester.widget<FadeTransition>(_inFlightFade(page)).opacity.value,
+      lessThan(0.5),
+    );
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
+
+    final navigator = Navigator.of(tester.element(find.text('外观')));
+    unawaited(
+      navigator.push<void>(
+        AppPageRoute<void>.imperative(
+          builder: (_) => const Scaffold(body: Text('单独压栈的页面')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('单独压栈的页面'), findsOneWidget);
+    await tester.dragFrom(const Offset(1, 400), const Offset(420, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('单独压栈的页面'), findsNothing);
+    await app.dispose(tester);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('Windows Esc 和鼠标侧键返回，搜索框内 Esc 留给输入框', (tester) async {
+    final app = await _pumpApp(tester, location: MeRoutes.root);
+    await tester.tap(find.text('外观'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
+
+    unawaited(app.router.push<void>(Routes.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '测试');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, Routes.search);
+
+    final mouse = await tester.startGesture(
+      const Offset(300, 400),
+      kind: PointerDeviceKind.mouse,
+      buttons: kBackMouseButton,
+    );
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
+    await app.dispose(tester);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+}

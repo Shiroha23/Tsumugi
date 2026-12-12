@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../app/theme.dart';
+import '../../shared/widgets/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -318,7 +319,7 @@ class _EmptyLauncher extends StatelessWidget {
               AppButton(
                 variant: AppButtonVariant.secondary,
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  AppPageRoute<void>.imperative(
                     builder: (_) => const RepositoriesPage(),
                   ),
                 ),

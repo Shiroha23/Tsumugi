@@ -47,9 +47,9 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _goBranch(int index) => widget.shell.goBranch(
+  void _goBranch(int index, {bool reset = false}) => widget.shell.goBranch(
     index,
-    initialLocation: index == widget.shell.currentIndex,
+    initialLocation: reset || index == widget.shell.currentIndex,
   );
 
   void _openSearch() {
@@ -115,7 +115,7 @@ class _AppShellState extends State<AppShell> {
                 SidebarItem.sources => _goBranch(1),
                 SidebarItem.history => context.go('/me/history'),
                 SidebarItem.downloads => context.go('/me/downloads'),
-                SidebarItem.settings => context.go('/me'),
+                SidebarItem.settings => _goBranch(2, reset: true),
               },
             ),
             const VerticalDivider(width: 1),
