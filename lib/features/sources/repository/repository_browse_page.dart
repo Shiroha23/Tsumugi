@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
@@ -56,13 +55,13 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     final repo = repos?.where((r) => r.url == widget.url).firstOrNull;
     if (repos == null) {
       return Scaffold(
-        appBar: AppBar(leading: appBarBackButton(context)),
+        appBar: AppBar(),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
     if (repo == null) {
       return Scaffold(
-        appBar: AppBar(leading: appBarBackButton(context)),
+        appBar: AppBar(),
         body: const EmptyState(
           icon: Icons.inventory_2_outlined,
           message: '仓库已退订',
@@ -82,10 +81,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        leading: appBarBackButton(context),
-        title: Text(repo.name),
-      ),
+      appBar: AppBar(title: Text(repo.name)),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -121,8 +117,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     ),
                 if (langs.isNotEmpty)
                   DropdownButton<String?>(
-                    icon: const AppIcon(Icons.arrow_drop_down),
-                    elevation: 0,
                     value: lang,
                     hint: const Text('全部语言'),
                     onChanged: (v) => setState(() => _lang = v),
@@ -193,30 +187,27 @@ class _EntryTile extends StatelessWidget {
       if (state == RepositoryEntryState.needsClientUpdate) '需要更新客户端',
     ].join(' · ');
     final Widget trailing = switch (state) {
-      RepositoryEntryState.notInstalled => AppButton(
-        variant: AppButtonVariant.secondary,
+      RepositoryEntryState.notInstalled => FilledButton.tonal(
         onPressed: onInstall,
         child: const Text('安装'),
       ),
-      RepositoryEntryState.updateAvailable => AppButton(
+      RepositoryEntryState.updateAvailable => FilledButton(
         onPressed: onInstall,
         child: const Text('更新'),
       ),
-      RepositoryEntryState.installed => const AppButton(
-        variant: AppButtonVariant.text,
+      RepositoryEntryState.installed => const TextButton(
         onPressed: null,
         child: Text('已安装'),
       ),
       RepositoryEntryState.otherOrigin ||
-      RepositoryEntryState.needsClientUpdate => const AppButton(
-        variant: AppButtonVariant.text,
+      RepositoryEntryState.needsClientUpdate => const TextButton(
         onPressed: null,
         child: Text('不可用'),
       ),
     };
     return ListTile(
       key: ValueKey('repo-entry-${e.id}'),
-      leading: AppIcon(e.type.icon),
+      leading: Icon(e.type.icon),
       title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: trailing,

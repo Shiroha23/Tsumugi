@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -43,10 +42,9 @@ class SourceHomePage extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: SourceTitle.toolbarHeightOf(context),
-          leading: AppIconButton(
-            label: '返回',
-            icon: const AppBackButtonIcon(),
+          leading: IconButton(
+            tooltip: '返回',
+            icon: const BackButtonIcon(),
             onPressed: back,
           ),
           title: searching
@@ -58,15 +56,15 @@ class SourceHomePage extends ConsumerWidget {
               : SourceTitle(source: source),
           actions: [
             if (state.hasExplore && !searching)
-              AppIconButton(
-                label: '刷新',
-                icon: const AppIcon(Icons.refresh),
+              IconButton(
+                tooltip: '刷新',
+                icon: const Icon(Icons.refresh),
                 onPressed: controller.reload,
               ),
             if (state.hasExplore && !searching)
-              AppIconButton(
-                label: '在此源中搜索',
-                icon: const AppIcon(Icons.search),
+              IconButton(
+                tooltip: '在此源中搜索',
+                icon: const Icon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
             if (source != null && source.isUsable) SourceMenu(source: source),
@@ -96,7 +94,7 @@ class SourceHomePage extends ConsumerWidget {
                     _ => '这个源已禁用',
                   },
                 ),
-                AppButton(onPressed: back, child: const Text('返回')),
+                FilledButton(onPressed: back, child: const Text('返回')),
               ],
             ),
           ),

@@ -9,7 +9,6 @@ import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -385,14 +384,14 @@ void main() {
     await tester.runAsync(() => app.registry.setEnabled(_id, false));
     await tester.pumpAndSettle();
     expect(find.text('这个源已禁用'), findsOneWidget);
-    expect(find.widgetWithText(AppButton, '返回'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '返回'), findsOneWidget);
     await tester.runAsync(() => app.registry.remove(_id));
     await tester.pumpAndSettle();
     expect(find.text('源不存在'), findsOneWidget);
     app.router.go(SourceHomeRoutes.path('com.example.unknown/测试'));
     await tester.pumpAndSettle();
     expect(find.text('源不存在'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppButton, '返回'));
+    await tester.tap(find.widgetWithText(FilledButton, '返回'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/sources');
     await app.dispose(tester);
@@ -451,7 +450,7 @@ void main() {
     app.router.go(SourceHomeRoutes.path(_other));
     await tester.pumpAndSettle();
     expect(find.text(broken!.loadError!), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppButton, '返回'));
+    await tester.tap(find.widgetWithText(FilledButton, '返回'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('源甲'));

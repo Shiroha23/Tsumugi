@@ -10,13 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
-import '../../../shared/novel/novel_document.dart';
-import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../common/reading_order.dart';
+import '../../../shared/novel/novel_document.dart';
 import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
 import 'novel_reader_providers.dart';
@@ -331,9 +329,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     } else if (key == LogicalKeyboardKey.end) {
       _jumpToEdge(end: true);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.escape &&
-        _showToolbar &&
-        !isDesktopPlatform(Theme.of(context).platform)) {
+    } else if (key == LogicalKeyboardKey.escape && _showToolbar) {
       setState(() => _showToolbar = false);
       return KeyEventResult.handled;
     }
@@ -610,10 +606,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     return Theme(
       data: ThemeData(
         brightness: theme.brightness,
-        platform: Theme.of(context).platform,
         colorSchemeSeed: Theme.of(context).colorScheme.primary,
         fontFamilyFallback: platformCjkFontFallback,
-        extensions: [AppColors.of(context)],
       ),
       child: Scaffold(
         backgroundColor: theme.background,
@@ -686,13 +680,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     final reader = styles.prefs.mode == NovelReaderMode.paged
         ? _buildPaged(styles, chapter, unit)
         : _buildScroll(styles, chapter, unit);
-    return Semantics(
-      label: '小说阅读区',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: _onTapUp,
-        child: reader,
-      ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: _onTapUp,
+      child: reader,
     );
   }
 
@@ -912,9 +903,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       return;
     }
     final current = chapters.indexWhere((u) => u.id == _unitId);
-    final picked = await showAppSheet<Unit>(
+    final picked = await showModalBottomSheet<Unit>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (context) => _Contents(chapters: chapters, current: current),
     );
     if (picked != null && mounted) {
@@ -923,8 +915,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     }
   }
 
-  Future<void> _showSettings() => showAppSheet<void>(
+  Future<void> _showSettings() => showModalBottomSheet<void>(
     context: context,
+    showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => const _SettingsSheet(),
   );
@@ -1016,16 +1009,14 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: muted),
           const SizedBox(height: 12),
           if (chapters is AsyncError)
-            AppButton(
-              variant: AppButtonVariant.secondary,
+            FilledButton.tonal(
               onPressed: onRetryChapters,
               child: const Text('重试获取章节'),
             )
           else if (chapters is! AsyncData)
             Text('正在获取章节列表…', style: muted)
           else if (next != null)
-            AppButton(
-              variant: AppButtonVariant.secondary,
+            FilledButton.tonal(
               onPressed: onNext,
               child: Text('下一章：${next.title}'),
             )
@@ -1055,13 +1046,14 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
+    elevation: 2,
     child: SafeArea(
       bottom: false,
       child: Row(
         children: [
           IconButton(
             tooltip: '返回',
-            icon: const AppIcon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back),
             onPressed: onBack,
           ),
           Expanded(
@@ -1082,12 +1074,12 @@ class _TopBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '目录',
-            icon: const AppIcon(Icons.list),
+            icon: const Icon(Icons.list),
             onPressed: onContents,
           ),
           IconButton(
             tooltip: '阅读设置',
-            icon: const AppIcon(Icons.text_format),
+            icon: const Icon(Icons.text_format),
             onPressed: onSettings,
           ),
         ],
@@ -1126,13 +1118,14 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
+    elevation: 2,
     child: SafeArea(
       top: false,
       child: Row(
         children: [
           IconButton(
             tooltip: '上一章',
-            icon: const AppIcon(Icons.skip_previous),
+            icon: const Icon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
           Expanded(
@@ -1174,7 +1167,7 @@ class _BottomBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '下一章',
-            icon: const AppIcon(Icons.skip_next),
+            icon: const Icon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
         ],
@@ -1209,12 +1202,11 @@ class _SeekSliderState extends State<_SeekSlider> {
   @override
   Widget build(BuildContext context) {
     final value = (_dragging ?? widget.value).clamp(0.0, widget.max);
-    return AppSlider(
-      semanticLabel: '章节进度',
+    return Slider(
       value: value,
       max: widget.max,
       divisions: widget.divisions,
-      semanticFormatterCallback: widget.label,
+      label: widget.label(value),
       onChanged: (v) => setState(() => _dragging = v),
       onChangeEnd: (v) {
         setState(() => _dragging = null);
@@ -1236,34 +1228,13 @@ class _Contents extends StatefulWidget {
 
 class _ContentsState extends State<_Contents> {
   static const _itemExtent = 48.0;
-
-  double get _initialOffset => math.max(0, widget.current - 3) * _itemExtent;
-
-  /// 自己的控制器：没有外层 [PrimaryScrollController] 时使用。
-  ScrollController? _own;
-  bool _jumped = false;
-
-  /// iOS 的可拖动面板经 [PrimaryScrollController] 提供滚动控制器，面板的拖动条依赖它；
-  /// 有就用它（首帧后跳到当前章节附近），没有再用自己的。
-  ScrollController _controllerFor(BuildContext context) {
-    final primary = PrimaryScrollController.maybeOf(context);
-    if (primary == null) {
-      return _own ??= ScrollController(initialScrollOffset: _initialOffset);
-    }
-    if (!_jumped) {
-      _jumped = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !primary.hasClients) return;
-        final position = primary.position;
-        primary.jumpTo(_initialOffset.clamp(0, position.maxScrollExtent));
-      });
-    }
-    return primary;
-  }
+  late final _controller = ScrollController(
+    initialScrollOffset: math.max(0, widget.current - 3) * _itemExtent,
+  );
 
   @override
   void dispose() {
-    _own?.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -1283,7 +1254,7 @@ class _ContentsState extends State<_Contents> {
           ),
           Expanded(
             child: ListView.builder(
-              controller: _controllerFor(context),
+              controller: _controller,
               itemExtent: _itemExtent,
               itemCount: widget.chapters.length,
               itemBuilder: (context, i) {
@@ -1299,7 +1270,7 @@ class _ContentsState extends State<_Contents> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: current
-                      ? const AppIcon(Icons.bookmark, semanticLabel: '当前章节')
+                      ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
                       : null,
                   onTap: () => Navigator.of(context).pop(unit),
                 );
@@ -1333,13 +1304,12 @@ class _SettingsSheet extends ConsumerWidget {
       children: [
         SizedBox(width: 64, child: Text(label)),
         Expanded(
-          child: AppSlider(
-            semanticLabel: label,
+          child: Slider(
             value: value.clamp(min, max),
             min: min,
             max: max,
             divisions: divisions,
-            semanticFormatterCallback: format,
+            label: format(value),
             onChanged: (v) => notifier.change((_) => apply(v)),
           ),
         ),
@@ -1354,22 +1324,24 @@ class _SettingsSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppSegmented<NovelReaderMode>(
+            SegmentedButton<NovelReaderMode>(
               segments: [
                 for (final m in NovelReaderMode.values)
-                  AppSegment(value: m, label: Text(m.label)),
+                  ButtonSegment(value: m, label: Text(m.label)),
               ],
-              selected: prefs.mode,
-              onChanged: (s) => notifier.change((p) => p.copyWith(mode: s)),
+              selected: {prefs.mode},
+              onSelectionChanged: (s) =>
+                  notifier.change((p) => p.copyWith(mode: s.first)),
             ),
             const SizedBox(height: 12),
-            AppSegmented<NovelReaderTheme>(
+            SegmentedButton<NovelReaderTheme>(
               segments: [
                 for (final t in NovelReaderTheme.values)
-                  AppSegment(value: t, label: Text(t.label)),
+                  ButtonSegment(value: t, label: Text(t.label)),
               ],
-              selected: prefs.theme,
-              onChanged: (s) => notifier.change((p) => p.copyWith(theme: s)),
+              selected: {prefs.theme},
+              onSelectionChanged: (s) =>
+                  notifier.change((p) => p.copyWith(theme: s.first)),
             ),
             const SizedBox(height: 12),
             slider(
@@ -1412,8 +1384,6 @@ class _SettingsSheet extends ConsumerWidget {
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
                 DropdownButton<NovelFont>(
-                  icon: const AppIcon(Icons.arrow_drop_down),
-                  elevation: 0,
                   value: prefs.font,
                   items: [
                     for (final f in NovelFont.values)

@@ -1,8 +1,4 @@
 import 'package:flutter/material.dart';
-
-import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/adaptive/ios_page.dart';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -32,8 +28,8 @@ class AboutPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionProvider).value;
     final theme = Theme.of(context);
-    return AppListPage(
-      title: const Text('关于'),
+    return Scaffold(
+      appBar: AppBar(title: const Text('关于')),
       body: ListView(
         children: [
           Padding(
@@ -55,32 +51,28 @@ class AboutPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (!isIosInterface(context)) const Divider(),
-          IosGroup(
-            children: [
-              const _LinkTile(
-                icon: Icons.code,
-                title: '源码仓库',
-                url: sourceRepositoryUrl,
-              ),
-              const _LinkTile(
-                icon: Icons.inventory_2_outlined,
-                title: '发布与原生组件源码包',
-                subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
-                url: releasesUrl,
-              ),
-              ListTile(
-                leading: const AppIcon(Icons.description_outlined),
-                title: const Text('第三方许可证'),
-                subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Tsumugi',
-                  applicationVersion: version,
-                  applicationLegalese: _legalese,
-                ),
-              ),
-            ],
+          const Divider(),
+          const _LinkTile(
+            icon: Icons.code,
+            title: '源码仓库',
+            url: sourceRepositoryUrl,
+          ),
+          const _LinkTile(
+            icon: Icons.inventory_2_outlined,
+            title: '发布与原生组件源码包',
+            subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
+            url: releasesUrl,
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('第三方许可证'),
+            subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: 'Tsumugi',
+              applicationVersion: version,
+              applicationLegalese: _legalese,
+            ),
           ),
         ],
       ),
@@ -105,7 +97,7 @@ class _LinkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: AppIcon(icon),
+      leading: Icon(icon),
       title: Text(title),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,7 +105,7 @@ class _LinkTile extends StatelessWidget {
       ),
       trailing: IconButton(
         tooltip: '复制地址',
-        icon: const AppIcon(Icons.copy),
+        icon: const Icon(Icons.copy),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: url));
           if (!context.mounted) return;

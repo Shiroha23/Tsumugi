@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/image/source_image.dart';
-import '../../shared/ui/desktop_interaction.dart';
 import '../../sources/model/common.dart';
 import '../comic/detail/comic_routes.dart';
 import '../novel/novel_routes.dart';
@@ -50,28 +49,26 @@ class SearchItemTile extends StatelessWidget {
       ?item.subtitle,
       if (item.tags.isNotEmpty) item.tags.join(' · '),
     ].join('\n');
-    return DesktopFocusRing(
-      child: ListTile(
-        leading: CoverImage(
-          sourceId: sourceId,
-          url: item.cover,
-          headers: item.coverHeaders,
-          width: 44,
-          aspectRatio: 44 / 60,
-        ),
-        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: subtitle.isEmpty
-            ? null
-            : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-        onTap:
-            onTap ??
-            () => openSearchItem(
-              context,
-              sourceId: sourceId,
-              type: type,
-              item: item,
-            ),
+    return ListTile(
+      leading: CoverImage(
+        sourceId: sourceId,
+        url: item.cover,
+        headers: item.coverHeaders,
+        width: 44,
+        aspectRatio: 44 / 60,
       ),
+      title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: subtitle.isEmpty
+          ? null
+          : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      onTap:
+          onTap ??
+          () => openSearchItem(
+            context,
+            sourceId: sourceId,
+            type: type,
+            item: item,
+          ),
     );
   }
 }

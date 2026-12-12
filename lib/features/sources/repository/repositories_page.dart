@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../sources/repository/providers.dart';
 import 'repository_browse_page.dart';
@@ -28,7 +27,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
   }
 
   Future<void> _add() async {
-    final added = await showAppDialog<SubscribedRepository>(
+    final added = await showDialog<SubscribedRepository>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const AddRepositoryDialog(),
@@ -45,18 +44,22 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
   }
 
   Future<void> _confirmUnsubscribe(SubscribedRepository repo) async {
-    final ok = await showAppDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      title: const Text('退订仓库'),
-      content: Text('确定退订「${repo.name}」吗？已安装的源会保留，但不再检查更新。'),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '退订',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
+      builder: (context) => AlertDialog(
+        title: const Text('退订仓库'),
+        content: Text('确定退订「${repo.name}」吗？已安装的源会保留，但不再检查更新。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('退订'),
+          ),
+        ],
+      ),
     );
     if (ok != true) return;
     await _service.unsubscribe(repo.url);
@@ -95,18 +98,17 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
     ];
     return Scaffold(
       appBar: AppBar(
-        leading: appBarBackButton(context),
         title: const Text('规则仓库'),
         actions: [
           IconButton(
             onPressed: () => _refreshKey.currentState?.show(),
             tooltip: '检查更新',
-            icon: const AppIcon(Icons.refresh),
+            icon: const Icon(Icons.refresh),
           ),
           IconButton(
             onPressed: _add,
             tooltip: '添加仓库',
-            icon: const AppIcon(Icons.add),
+            icon: const Icon(Icons.add),
           ),
         ],
       ),
@@ -122,10 +124,10 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                 message: '还没有订阅任何仓库\n仓库只是分发渠道，只订阅你信任的仓库',
               ),
               Center(
-                child: AppButton(
+                child: FilledButton.icon(
                   onPressed: _add,
-                  icon: const AppIcon(Icons.add),
-                  child: const Text('添加仓库'),
+                  icon: const Icon(Icons.add),
+                  label: const Text('添加仓库'),
                 ),
               ),
             ],
@@ -136,9 +138,9 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
                 Card(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: ListTile(
-                    leading: const AppIcon(Icons.system_update_alt),
+                    leading: const Icon(Icons.system_update_alt),
                     title: Text('${updates.length} 个源可更新'),
-                    trailing: AppButton(
+                    trailing: FilledButton(
                       onPressed: _updating ? null : () => _updateAll(updates),
                       child: const Text('全部更新'),
                     ),
@@ -190,7 +192,7 @@ class _RepositoryTile extends StatelessWidget {
         ? '尚未检查'
         : '上次检查 ${_formatTime(checked.toLocal())}';
     return ListTile(
-      leading: AppIcon(
+      leading: Icon(
         r.lastError == null ? Icons.inventory_2_outlined : Icons.error_outline,
         color: r.lastError == null ? null : theme.colorScheme.error,
       ),
@@ -202,15 +204,15 @@ class _RepositoryTile extends StatelessWidget {
       ),
       isThreeLine: true,
       onTap: onTap,
-      trailing: AppMenuButton<VoidCallback>(
+      trailing: PopupMenuButton<void>(
         tooltip: '仓库菜单',
-        onSelected: (action) => action(),
-        items: [
-          AppMenuItem(
-            value: onUnsubscribe,
-            label: '退订',
-            icon: Icons.delete_outline,
-            isDestructive: true,
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            onTap: onUnsubscribe,
+            child: const ListTile(
+              leading: Icon(Icons.delete_outline),
+              title: Text('退订'),
+            ),
           ),
         ],
       ),
@@ -279,7 +281,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
   Widget build(BuildContext context) {
     final index = _index;
     final theme = Theme.of(context);
-    return AppDialog<SubscribedRepository>(
+    return AlertDialog(
       title: Text(index == null ? '添加仓库' : '订阅仓库'),
       content: SizedBox(
         width: 480,
@@ -288,13 +290,16 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (index == null) ...[
-              AppTextField(
+              TextField(
                 controller: _url,
                 enabled: !_busy,
                 autofocus: true,
                 keyboardType: TextInputType.url,
-                labelText: '仓库地址',
-                hintText: 'https://example.com/index.json',
+                decoration: const InputDecoration(
+                  labelText: '仓库地址',
+                  hintText: 'https://example.com/index.json',
+                  border: OutlineInputBorder(),
+                ),
                 onSubmitted: (_) => _busy ? null : _fetch(),
               ),
               const SizedBox(height: 8),
@@ -321,14 +326,13 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
         ),
       ),
       actions: [
-        AppDialogAction<SubscribedRepository>(
-          onPressed: _busy ? null : () => null,
-          label: '取消',
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('取消'),
         ),
-        AppDialogAction<SubscribedRepository>.stayOpen(
-          isDefault: true,
+        FilledButton(
           onPressed: _busy ? null : (index == null ? _fetch : _subscribe),
-          label: index == null ? '下一步' : '订阅',
+          child: Text(index == null ? '下一步' : '订阅'),
         ),
       ],
     );

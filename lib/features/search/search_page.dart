@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
@@ -65,7 +64,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ? null
             : IconButton(
                 tooltip: '关闭',
-                icon: const AppIcon(Icons.close),
+                icon: const Icon(Icons.close),
                 onPressed: () => context.go('/library'),
               ),
       ),
@@ -73,19 +72,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: AppTextField(
+            child: TextField(
               key: const ValueKey('search-field'),
               controller: _text,
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
-              hintText: '输入关键词',
-              prefix: const AppIcon(Icons.search),
-              compact: true,
-              suffix: IconButton(
-                tooltip: '搜索',
-                icon: const AppIcon(Icons.arrow_forward),
-                onPressed: _submit,
+              decoration: InputDecoration(
+                hintText: '输入关键词',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: IconButton(
+                  tooltip: '搜索',
+                  icon: const Icon(Icons.arrow_forward),
+                  onPressed: _submit,
+                ),
               ),
             ),
           ),
@@ -156,7 +158,6 @@ class _Results extends StatelessWidget {
           _GroupSection(group: group, type: state.type, keyword: state.keyword),
         if (none.isNotEmpty)
           ExpansionTile(
-            trailing: appExpansionIcon(context),
             key: const ValueKey('search-no-results'),
             title: Text('${none.length} 个源没有结果'),
             shape: const Border(),
@@ -290,7 +291,7 @@ class _GroupSection extends ConsumerWidget {
                   ),
                 )
               else if (error != null && group.items.isEmpty)
-                AppIcon(
+                Icon(
                   Icons.error_outline,
                   size: 18,
                   color: theme.colorScheme.error,

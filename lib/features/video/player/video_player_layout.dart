@@ -31,7 +31,6 @@ class VideoPlayerLayout extends StatelessWidget {
       child: fullscreen
           ? Scaffold(backgroundColor: Colors.black, body: player)
           : Scaffold(
-              backgroundColor: Theme.of(context).colorScheme.surface,
               appBar: appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {

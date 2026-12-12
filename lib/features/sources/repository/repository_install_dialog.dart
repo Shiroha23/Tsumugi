@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
@@ -29,7 +28,7 @@ Future<RepositoryInstallResult> showRepositoryInstallDialog(
   required RepositoryEntry entry,
   String? position,
 }) async =>
-    await showAppDialog<RepositoryInstallResult>(
+    await showDialog<RepositoryInstallResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => RepositoryInstallDialog(
@@ -112,45 +111,53 @@ class _RepositoryInstallDialogState
     final preview = _preview;
     final upgrade = preview?.existing != null;
     final title = upgrade ? '更新源' : '安装源';
-    return AppDialog<RepositoryInstallResult>(
+    return AlertDialog(
       title: Text(
         widget.position == null ? title : '$title（${widget.position}）',
       ),
       content: SizedBox(
         width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (preview != null)
-              ..._previewBody(preview)
-            else if (_busy)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (_errors case final errors?) ...[
-              const SizedBox(height: 12),
-              RepositoryMessageBox(messages: errors, error: true),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (preview != null)
+                ..._previewBody(preview)
+              else if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_errors case final errors?) ...[
+                const SizedBox(height: 12),
+                RepositoryMessageBox(messages: errors, error: true),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       actions: [
         if (widget.position != null)
-          AppDialogAction<RepositoryInstallResult>(
-            onPressed: _busy ? null : () => RepositoryInstallResult.stopped,
-            label: '停止',
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () =>
+                      Navigator.of(context)
+                          .pop(RepositoryInstallResult.stopped),
+            child: const Text('停止'),
           ),
-        AppDialogAction<RepositoryInstallResult>(
-          onPressed: _busy ? null : () => RepositoryInstallResult.skipped,
-          label: widget.position == null ? '取消' : '跳过',
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () =>
+                    Navigator.of(context).pop(RepositoryInstallResult.skipped),
+          child: Text(widget.position == null ? '取消' : '跳过'),
         ),
         if (preview != null)
-          AppDialogAction<RepositoryInstallResult>.stayOpen(
-            isDefault: true,
+          FilledButton(
             onPressed: _busy ? null : _install,
-            label: upgrade ? '更新' : '安装',
+            child: Text(upgrade ? '更新' : '安装'),
           ),
       ],
     );
@@ -166,7 +173,7 @@ class _RepositoryInstallDialogState
     return [
       Row(
         children: [
-          AppIcon(m.type.icon, color: theme.colorScheme.primary),
+          Icon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
           if (m.nsfw) const RepositoryBadge('NSFW'),
@@ -193,7 +200,7 @@ class _RepositoryInstallDialogState
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              AppIcon(
+              Icon(
                 newHosts.contains(host) ? Icons.add_circle : Icons.public,
                 size: 16,
                 color: newHosts.contains(host)
@@ -304,7 +311,7 @@ class RepositoryMessageBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppIcon(
+          Icon(
             error ? Icons.error_outline : Icons.info_outline,
             size: 20,
             color: fg,

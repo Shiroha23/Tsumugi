@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/ui/adaptive/ios_page.dart';
 import '../../shared/download/providers.dart';
 import 'downloads_view.dart';
 
@@ -12,16 +10,8 @@ class DownloadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isIosInterface(context)) {
-      return const DownloadsList(
-        iosPageHeader: IosGroup(children: [DownloadUsageTile()]),
-      );
-    }
     return Scaffold(
-      appBar: AppBar(
-        leading: appBarBackButton(context),
-        title: const Text('下载'),
-      ),
+      appBar: AppBar(title: const Text('下载')),
       body: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -39,18 +29,22 @@ class DownloadUsageTile extends ConsumerWidget {
   const DownloadUsageTile({super.key});
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final ok = await showAppDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      title: const Text('清空下载'),
-      content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '清空',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
+      builder: (context) => AlertDialog(
+        title: const Text('清空下载'),
+        content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
     );
     if (ok != true) return;
     await ref.read(downloadManagerProvider).deleteAll();
@@ -71,15 +65,14 @@ class DownloadUsageTile extends ConsumerWidget {
       (_, _) => ref.invalidate(downloadTotalBytesProvider),
     );
     return ListTile(
-      leading: const AppIcon(Icons.sd_storage_outlined),
+      leading: const Icon(Icons.sd_storage_outlined),
       title: const Text('已下载内容'),
       subtitle: Text(switch (total) {
         AsyncData(:final value) => '占用 ${formatBytes(value)}',
         AsyncError() => '无法统计占用',
         _ => '正在统计…',
       }),
-      trailing: AppButton(
-        variant: AppButtonVariant.text,
+      trailing: TextButton(
         onPressed: total.value == null || total.value == 0
             ? null
             : () => _confirmClear(context, ref),

@@ -9,7 +9,6 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/comic/reader/reader_preferences.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
-import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
@@ -45,9 +44,6 @@ class AppHarness {
 
   /// 发现页筛选、打开记录与源主页分类（内存）。
   final MemoryExplorePreferencesStore explorePreferences;
-
-  /// 外观设置（内存）。
-  final appearancePreferences = MemoryAppearancePreferencesStore();
   final AppDatabase db = openTestDatabase();
   late final SourceRegistry registry = SourceRegistry(db);
   late final ProviderContainer container = ProviderContainer(
@@ -65,10 +61,6 @@ class AppHarness {
       sourceVerificationProvider.overrideWithValue(verification),
       novelReaderPreferencesStoreProvider.overrideWithValue(novelPreferences),
       explorePreferencesStoreProvider.overrideWithValue(explorePreferences),
-      // 外观设置默认存文件（path_provider），测试中用内存。
-      appearancePreferencesStoreProvider.overrideWithValue(
-        appearancePreferences,
-      ),
       ...overrides,
     ],
   );
@@ -86,7 +78,6 @@ class AppHarness {
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(900, 1400),
-    Widget? app,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -94,12 +85,10 @@ class AppHarness {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child:
-            app ??
-            Consumer(
-              builder: (context, ref, _) =>
-                  MaterialApp.router(routerConfig: ref.watch(routerProvider)),
-            ),
+        child: Consumer(
+          builder: (context, ref, _) =>
+              MaterialApp.router(routerConfig: ref.watch(routerProvider)),
+        ),
       ),
     );
     await tester.pumpAndSettle();

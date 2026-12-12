@@ -8,7 +8,6 @@ import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -65,9 +64,9 @@ void main() {
     app.router.push(ComicRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(AppButton, '加入书架'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '加入书架'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '已在书架'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '已在书架'), findsOneWidget);
     final entry = await tester.runAsync(
       () => LibraryRepository(app.db).get(_sourceId, _itemId),
     );
@@ -75,9 +74,9 @@ void main() {
     expect(entry?.item.mediaType, MediaType.comic);
     expect(entry?.item.cover, _detail.cover);
 
-    await tester.tap(find.widgetWithText(AppButton, '已在书架'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '已在书架'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '加入书架'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '加入书架'), findsOneWidget);
     expect(
       await tester.runAsync(
         () => LibraryRepository(app.db).contains(_sourceId, _itemId),
@@ -111,14 +110,14 @@ void main() {
     app.router.pop();
     app.router.push(ComicRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '继续阅读'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '继续阅读'), findsOneWidget);
     expect(find.text('上次读到：第 2 话 第 2 页'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == '上次读到'),
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(AppButton, '继续阅读'));
+    await tester.tap(find.widgetWithText(FilledButton, '继续阅读'));
     await _pumpFrames(tester);
     expect(
       app.router.state.uri.toString(),

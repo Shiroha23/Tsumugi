@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/ui/adaptive/ios_page.dart';
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
 import 'pending_source_dialog.dart';
@@ -14,18 +12,18 @@ class SyncSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).value ?? const SyncStatus();
-    return AppListPage(
-      title: const Text('WebDAV 同步'),
+    return Scaffold(
+      appBar: AppBar(title: const Text('WebDAV 同步')),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          IosGroup(children: [_ServerForm(status: status)]),
+          _ServerForm(status: status),
           const Divider(),
           if (status.configured) ...[
-            IosGroup(children: [_SyncControls(status: status)]),
+            _SyncControls(status: status),
             if (status.pending.isNotEmpty) ...[
               const Divider(),
-              IosGroup(children: [_PendingSources(status: status)]),
+              _PendingSources(status: status),
             ],
             const Divider(),
           ],
@@ -154,18 +152,22 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   });
 
   Future<void> _clear() async {
-    final ok = await showAppDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      title: const Text('删除同步配置？'),
-      content: const Text('将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。'),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '删除',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
+      builder: (context) => AlertDialog(
+        title: const Text('删除同步配置？'),
+        content: const Text('将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
     );
     if (ok != true) return;
     await _run(() async {
@@ -189,52 +191,56 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         children: [
           Text('服务器', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          AppTextField(
+          TextField(
             key: const ValueKey('sync-url'),
             controller: _url,
             enabled: !_busy,
             keyboardType: TextInputType.url,
-            labelText: 'WebDAV 地址',
-            hintText: 'https://dav.example.com/remote.php/dav/files/me/',
-            helperText: '只支持 https',
+            decoration: const InputDecoration(
+              labelText: 'WebDAV 地址',
+              hintText: 'https://dav.example.com/remote.php/dav/files/me/',
+              helperText: '只支持 https',
+            ),
           ),
-          AppTextField(
+          TextField(
             key: const ValueKey('sync-user'),
             controller: _user,
             enabled: !_busy,
-            labelText: '用户名',
+            decoration: const InputDecoration(labelText: '用户名'),
           ),
-          AppTextField(
+          TextField(
             key: const ValueKey('sync-password'),
             controller: _password,
             enabled: !_busy,
             obscureText: true,
-            labelText: '密码',
-            helperText: configured ? '留空则保留已保存的密码（仅限同一服务器与用户名）' : '保存在系统的安全存储中',
+            decoration: InputDecoration(
+              labelText: '密码',
+              helperText: configured
+                  ? '留空则保留已保存的密码（仅限同一服务器与用户名）'
+                  : '保存在系统的安全存储中',
+            ),
           ),
-          AppTextField(
+          TextField(
             key: const ValueKey('sync-dir'),
             controller: _dir,
             enabled: !_busy,
-            labelText: '远端目录',
+            decoration: const InputDecoration(labelText: '远端目录'),
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              AppButton(
+              FilledButton(
                 onPressed: _busy ? null : _save,
                 child: const Text('保存'),
               ),
-              AppButton(
-                variant: AppButtonVariant.secondary,
+              OutlinedButton(
                 onPressed: _busy ? null : _test,
                 child: const Text('测试连接'),
               ),
               if (configured)
-                AppButton(
-                  variant: AppButtonVariant.text,
+                TextButton(
                   onPressed: _busy ? null : _clear,
                   child: const Text('删除配置'),
                 ),
@@ -276,7 +282,7 @@ class _SyncControls extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSwitchTile(
+        SwitchListTile(
           title: const Text('自动同步'),
           subtitle: const Text('启动、回到前台、以及本地有改动后 2 分钟内'),
           value: status.enabled,
@@ -289,8 +295,7 @@ class _SyncControls extends ConsumerWidget {
                 ? '尚未同步'
                 : _formatTime(status.lastSyncAt!),
           ),
-          trailing: AppButton(
-            variant: AppButtonVariant.secondary,
+          trailing: FilledButton.tonal(
             onPressed: running
                 ? null
                 : () async {
@@ -310,10 +315,7 @@ class _SyncControls extends ConsumerWidget {
         ),
         if (status.lastError case final error?)
           ListTile(
-            leading: AppIcon(
-              Icons.error_outline,
-              color: theme.colorScheme.error,
-            ),
+            leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
             title: Text(
               error,
               style: TextStyle(color: theme.colorScheme.error),
@@ -324,7 +326,7 @@ class _SyncControls extends ConsumerWidget {
           ),
         if (status.conditionalUnsupported)
           const ListTile(
-            leading: AppIcon(Icons.warning_amber),
+            leading: Icon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
             subtitle: Text(
               '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
@@ -368,13 +370,11 @@ class _PendingSources extends ConsumerWidget {
             trailing: Wrap(
               spacing: 4,
               children: [
-                AppButton(
-                  variant: AppButtonVariant.text,
+                TextButton(
                   onPressed: () => service.dismissPending(p),
                   child: const Text('忽略'),
                 ),
-                AppButton(
-                  variant: AppButtonVariant.secondary,
+                FilledButton.tonal(
                   onPressed: () => showPendingSourceDialog(context, p),
                   child: const Text('预览'),
                 ),
@@ -386,8 +386,7 @@ class _PendingSources extends ConsumerWidget {
             enabled: false,
             title: Text(p.name),
             subtitle: Text('已忽略 · ${p.version}'),
-            trailing: AppButton(
-              variant: AppButtonVariant.text,
+            trailing: TextButton(
               onPressed: () => service.dismissPending(p, dismissed: false),
               child: const Text('恢复'),
             ),

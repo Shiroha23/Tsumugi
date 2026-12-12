@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -61,7 +60,7 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const AppBackButtonIcon(),
+            icon: const BackButtonIcon(),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -158,10 +157,9 @@ class SourceAppPage extends ConsumerWidget {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const AppBackButtonIcon(),
+            icon: const BackButtonIcon(),
             onPressed: back,
           ),
-          toolbarHeight: SourceTitle.toolbarHeightOf(context),
           title: searching
               ? SourceSearchField(
                   autofocus: true,
@@ -173,13 +171,13 @@ class SourceAppPage extends ConsumerWidget {
             if (!searching && tab != null)
               IconButton(
                 tooltip: '刷新',
-                icon: const AppIcon(Icons.refresh),
+                icon: const Icon(Icons.refresh),
                 onPressed: () => controller.refresh(tab),
               ),
             if (!searching && supportsSourceSearch(source.manifest!))
               IconButton(
                 tooltip: '在此源中搜索',
-                icon: const AppIcon(Icons.search),
+                icon: const Icon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
             SourceMenu(source: source),
@@ -238,8 +236,7 @@ class SourceAppPage extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (showTabs && !topTabs) ...[
-                        const Divider(height: 1),
+                      if (showTabs && !topTabs)
                         NavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>
@@ -247,12 +244,11 @@ class SourceAppPage extends ConsumerWidget {
                           destinations: [
                             for (final entry in tabs)
                               NavigationDestination(
-                                icon: AppIcon(_tabIcon(entry.icon)),
+                                icon: Icon(_tabIcon(entry.icon)),
                                 label: entry.title,
                               ),
                           ],
                         ),
-                      ],
                     ],
                   ),
                   if (searching)
@@ -362,7 +358,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: '返回',
-            icon: const AppBackButtonIcon(),
+            icon: const BackButtonIcon(),
             onPressed: () => context.pop(),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -370,7 +366,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
             if (page != null && source != null)
               IconButton(
                 tooltip: '刷新',
-                icon: const AppIcon(Icons.refresh),
+                icon: const Icon(Icons.refresh),
                 onPressed: () => _controller.refresh(_instance),
               ),
           ],
@@ -536,7 +532,7 @@ class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
-            children: [AppIcon(widget.icons[i], size: 18), Text(title)],
+            children: [Icon(widget.icons[i], size: 18), Text(title)],
           ),
         ),
     ],

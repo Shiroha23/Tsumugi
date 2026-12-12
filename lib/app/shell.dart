@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/search/search_routes.dart';
-import '../shared/ui/adaptive/adaptive.dart';
-import '../shared/ui/adaptive/ios_page.dart';
-import '../shared/ui/adaptive/ios_tab_bar.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
 
@@ -43,14 +39,6 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _searchFocus = FocusNode(debugLabel: 'sidebar-search');
-  bool _sidebarExpanded = true;
-  bool _tabsCompact = false;
-
-  @override
-  void didUpdateWidget(AppShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.location != widget.location) _tabsCompact = false;
-  }
 
   @override
   void dispose() {
@@ -65,14 +53,7 @@ class _AppShellState extends State<AppShell> {
 
   void _openSearch() {
     if (WindowClass.of(context) == WindowClass.expanded) {
-      if (!_sidebarExpanded && usesIpadSidebar(context)) {
-        setState(() => _sidebarExpanded = true);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _searchFocus.requestFocus();
-        });
-      } else {
-        _searchFocus.requestFocus();
-      }
+      _searchFocus.requestFocus();
     } else {
       context.push(SearchRoutes.path);
     }
@@ -80,55 +61,19 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final ipad = usesIpadSidebar(context);
-    final glass =
-        AppPlatformStyle.of(context) == AppPlatformStyle.cupertinoGlass;
     final Widget body = switch (WindowClass.of(context)) {
-      WindowClass.compact when isIosInterface(context) => Scaffold(
-        extendBody: true,
-        body: NotificationListener<UserScrollNotification>(
-          onNotification: (notification) {
-            if (glass &&
-                !MediaQuery.disableAnimationsOf(context) &&
-                notification.depth == 0 &&
-                notification.metrics.axis == Axis.vertical &&
-                notification.direction != ScrollDirection.idle) {
-              final compact = notification.direction == ScrollDirection.reverse;
-              if (_tabsCompact != compact) {
-                setState(() => _tabsCompact = compact);
-              }
-            }
-            return false;
-          },
-          child: glass ? IosTabSearchScope(child: widget.shell) : widget.shell,
-        ),
-        bottomNavigationBar: IosTabBar(
-          tabs: AppShell._destinations,
-          index: widget.shell.currentIndex,
-          onTap: _goBranch,
-          glass: glass,
-          compact: _tabsCompact && !MediaQuery.disableAnimationsOf(context),
-          onSearch: _openSearch,
-        ),
-      ),
       WindowClass.compact => Scaffold(
         body: widget.shell,
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Divider(height: 1),
-            NavigationBar(
-              selectedIndex: widget.shell.currentIndex,
-              onDestinationSelected: _goBranch,
-              destinations: [
-                for (final d in AppShell._destinations)
-                  NavigationDestination(
-                    icon: AppIcon(d.icon),
-                    selectedIcon: AppIcon(d.selected),
-                    label: d.label,
-                  ),
-              ],
-            ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: widget.shell.currentIndex,
+          onDestinationSelected: _goBranch,
+          destinations: [
+            for (final d in AppShell._destinations)
+              NavigationDestination(
+                icon: Icon(d.icon),
+                selectedIcon: Icon(d.selected),
+                label: d.label,
+              ),
           ],
         ),
       ),
@@ -142,8 +87,8 @@ class _AppShellState extends State<AppShell> {
               destinations: [
                 for (final d in AppShell._destinations)
                   NavigationRailDestination(
-                    icon: AppIcon(d.icon),
-                    selectedIcon: AppIcon(d.selected),
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selected),
                     label: Text(d.label),
                   ),
               ],
@@ -154,34 +99,21 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
       WindowClass.expanded => Scaffold(
-        backgroundColor: Colors.transparent,
         body: Row(
           children: [
-            if (!ipad || _sidebarExpanded) ...[
-              AppSidebar(
-                location: widget.location,
-                searchFocus: _searchFocus,
-                onSelect: (item) => switch (item) {
-                  SidebarItem.library => _goBranch(0),
-                  SidebarItem.sources => _goBranch(1),
-                  SidebarItem.history => context.go('/me/history'),
-                  SidebarItem.downloads => context.go('/me/downloads'),
-                  SidebarItem.settings => context.go('/me'),
-                },
-              ),
-              const VerticalDivider(width: 1),
-            ],
-            Expanded(
-              key: const ValueKey('shell-content'),
-              child: ipad
-                  ? IpadSidebarScope(
-                      expanded: _sidebarExpanded,
-                      toggle: () =>
-                          setState(() => _sidebarExpanded = !_sidebarExpanded),
-                      child: widget.shell,
-                    )
-                  : widget.shell,
+            AppSidebar(
+              location: widget.location,
+              searchFocus: _searchFocus,
+              onSelect: (item) => switch (item) {
+                SidebarItem.library => _goBranch(0),
+                SidebarItem.sources => _goBranch(1),
+                SidebarItem.history => context.go('/me/history'),
+                SidebarItem.downloads => context.go('/me/downloads'),
+                SidebarItem.settings => context.go('/me'),
+              },
             ),
+            const VerticalDivider(width: 1),
+            Expanded(child: widget.shell),
           ],
         ),
       ),

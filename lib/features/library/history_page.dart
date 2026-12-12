@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../shared/ui/adaptive/ios_page.dart';
-import '../../shared/ui/adaptive/ios_swipe_actions.dart';
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -17,17 +14,18 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
-    return AppListPage(
-      title: const Text('历史'),
-      actions: [
-        if (hasItems)
-          AppIconButton(
-            label: '清空历史',
-            icon: const AppIcon(Icons.delete_sweep_outlined),
-            onPressed: () => _confirmClear(context, ref),
-          ),
-      ],
-
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('历史'),
+        actions: [
+          if (hasItems)
+            IconButton(
+              tooltip: '清空历史',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: () => _confirmClear(context, ref),
+            ),
+        ],
+      ),
       body: switch (history) {
         AsyncData(:final value) when value.isEmpty => const EmptyState(
           icon: Icons.history,
@@ -36,12 +34,7 @@ class HistoryPage extends ConsumerWidget {
         AsyncData(:final value) => ListView.builder(
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: value.length,
-          itemBuilder: (context, i) => IosGroupedRow(
-            key: ValueKey((value[i].sourceId, value[i].itemId)),
-            first: i == 0,
-            last: i == value.length - 1,
-            child: _HistoryTile(progress: value[i]),
-          ),
+          itemBuilder: (context, i) => _HistoryTile(progress: value[i]),
         ),
         AsyncError(:final error) => EmptyState(
           icon: Icons.error_outline,
@@ -53,18 +46,22 @@ class HistoryPage extends ConsumerWidget {
   }
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final ok = await showAppDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      title: const Text('清空历史'),
-      content: const Text('确定清空全部阅读历史与进度吗？此操作不可撤销。'),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '清空',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
+      builder: (context) => AlertDialog(
+        title: const Text('清空历史'),
+        content: const Text('确定清空全部阅读历史与进度吗？此操作不可撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
     );
     if (ok == true) await ref.read(historyRepositoryProvider).clearHistory();
   }
@@ -78,11 +75,7 @@ class _HistoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
-    void resume() => openFromLibrary(context, ref, p.item, progress: p);
-    void details() => openFromLibrary(context, ref, p.item);
-    void remove() =>
-        ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
-    Widget row(VoidCallback? onLongPress) => ListTile(
+    return ListTile(
       leading: SizedBox(
         width: 42,
         child: CoverImage(
@@ -97,32 +90,14 @@ class _HistoryTile extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: AppIconButton(
-        label: '删除记录',
-        icon: const AppIcon(Icons.close),
-        onPressed: remove,
+      trailing: IconButton(
+        tooltip: '删除记录',
+        icon: const Icon(Icons.close),
+        onPressed: () => ref
+            .read(historyRepositoryProvider)
+            .removeHistory(p.sourceId, p.itemId),
       ),
-      onTap: resume,
-      onLongPress: onLongPress,
-    );
-    if (isIosInterface(context)) {
-      return IosSwipeActions(
-        actions: [IosRowAction('删除记录', remove, destructive: true)],
-        menuTitle: p.item.title,
-        child: row(null),
-      );
-    }
-    return AppRowActions(
-      actions: [
-        AppDialogAction(label: '继续', onPressed: () => resume),
-        AppDialogAction(label: '查看详情', onPressed: () => details),
-        AppDialogAction(
-          label: '删除记录',
-          onPressed: () => remove,
-          isDestructive: true,
-        ),
-      ],
-      builder: row,
+      onTap: () => openFromLibrary(context, ref, p.item, progress: p),
     );
   }
 }

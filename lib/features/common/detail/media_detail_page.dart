@@ -3,14 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
-import '../../../shared/share/item_share.dart';
-import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
@@ -105,17 +102,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
     final detail = data.detail;
-    final sources = ref.watch(installedSourcesProvider()).value;
-    final source = sources == null
-        ? null
-        : findInstalledSource(sources, widget.sourceId);
-    final shareText = itemShareText(
-      title: detail.title,
-      itemId: widget.itemId,
-      baseUrl: source?.manifest?.baseUrl,
-      sourceName: source?.name,
-    );
-    final actions = [if (shareText != null) ItemShareButton(text: shareText)];
     final groups = _groupsOf(detail);
     final index = _group.clamp(0, groups.length - 1);
     final units = groups.isEmpty ? const <Unit>[] : groups[index].units;
@@ -169,7 +155,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             ),
             const Spacer(),
             TextButton.icon(
-              icon: const AppIcon(Icons.swap_vert),
+              icon: const Icon(Icons.swap_vert),
               label: Text(_descending ? '倒序' : '正序'),
               onPressed: () => setState(() => _descending = !_descending),
             ),
@@ -205,33 +191,31 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       final current = progress?.unitId == unit.id;
       final muted = Theme.of(context).colorScheme.onSurfaceVariant;
       final mark = current
-          ? const AppIcon(Icons.bookmark, semanticLabel: '上次读到')
+          ? const Icon(Icons.bookmark, semanticLabel: '上次读到')
           : read
-          ? AppIcon(Icons.check, color: muted, semanticLabel: '已读')
+          ? Icon(Icons.check, color: muted, semanticLabel: '已读')
           : null;
       final download = _downloadMark(downloaded[unit.id], muted);
-      return DesktopFocusRing(
-        child: ListTile(
-          title: Text(
-            unit.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: read && !current ? TextStyle(color: muted) : null,
-          ),
-          subtitle: unit.updatedAt == null
-              ? null
-              : Text(unit.updatedAt!, maxLines: 1),
-          trailing: download == null
-              ? mark
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [download, ?mark],
-                ),
-          // 打开上次读到的章节时从记录的页码继续。
-          onTap: () => context.push(
-            widget.readerLocation(unit.id, current ? progress : null),
-          ),
+      return ListTile(
+        title: Text(
+          unit.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: read && !current ? TextStyle(color: muted) : null,
+        ),
+        subtitle: unit.updatedAt == null
+            ? null
+            : Text(unit.updatedAt!, maxLines: 1),
+        trailing: download == null
+            ? mark
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [download, ?mark],
+              ),
+        // 打开上次读到的章节时从记录的页码继续。
+        onTap: () => context.push(
+          widget.readerLocation(unit.id, current ? progress : null),
         ),
       );
     }
@@ -261,12 +245,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         if (!twoColumns) {
           return CustomScrollView(
             slivers: [
-              SliverAppBar(
-                leading: appBarBackButton(context),
-                pinned: true,
-                title: Text(detail.title),
-                actions: actions,
-              ),
+              SliverAppBar(pinned: true, title: Text(detail.title)),
               SliverToBoxAdapter(child: header),
               unitsHeader,
               ?groupChips,
@@ -278,11 +257,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
         return Column(
           children: [
-            AppBar(
-              leading: appBarBackButton(context),
-              title: Text(detail.title),
-              actions: actions,
-            ),
+            AppBar(title: Text(detail.title)),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,12 +292,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   /// 章节列表上的下载状态：已下载 / 排队或下载中；其他状态不标。
   static Widget? _downloadMark(DownloadStatus? status, Color muted) =>
       switch (status) {
-        DownloadStatus.done => AppIcon(
+        DownloadStatus.done => Icon(
           Icons.download_done,
           color: muted,
           semanticLabel: '已下载',
         ),
-        DownloadStatus.queued || DownloadStatus.running => AppIcon(
+        DownloadStatus.queued || DownloadStatus.running => Icon(
           Icons.downloading,
           color: muted,
           semanticLabel: '下载中',
@@ -341,7 +316,7 @@ class _Bare extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      AppBar(leading: appBarBackButton(context), title: Text(title)),
+      AppBar(title: Text(title)),
       Expanded(child: child),
     ],
   );
@@ -562,40 +537,38 @@ class _Actions extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            AppButton(
-              variant: AppButtonVariant.secondary,
-              icon: AppIcon(
+            OutlinedButton.icon(
+              icon: Icon(
                 inLibrary ? Icons.bookmark : Icons.bookmark_add_outlined,
               ),
+              label: Text(inLibrary ? '已在书架' : '加入书架'),
               onPressed: inLibraryAsync.hasValue
                   ? () => _toggleLibrary(ref, inLibrary)
                   : null,
-              child: Text(inLibrary ? '已在书架' : '加入书架'),
             ),
-            AppButton(
-              icon: AppIcon(
+            FilledButton.icon(
+              icon: Icon(
                 mediaType == MediaType.video
                     ? Icons.play_arrow
                     : Icons.menu_book,
               ),
-              onPressed: read,
-              child: Text(switch ((mediaType, progress != null)) {
+              label: Text(switch ((mediaType, progress != null)) {
                 (MediaType.video, true) => '继续播放',
                 (MediaType.video, false) => '开始播放',
                 (_, true) => '继续阅读',
                 (_, false) => '开始阅读',
               }),
+              onPressed: read,
             ),
             if (mediaType == MediaType.comic ||
                 mediaType == MediaType.novel ||
                 mediaType == MediaType.video)
-              AppButton(
-                variant: AppButtonVariant.secondary,
-                icon: const AppIcon(Icons.download_outlined),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('下载'),
                 onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
                     ? null
                     : () => _download(context),
-                child: const Text('下载'),
               ),
             ...?extraActions?.call(context, detail, coverHeaders),
           ],
