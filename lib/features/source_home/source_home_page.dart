@@ -46,7 +46,7 @@ class SourceHomePage extends ConsumerWidget {
           toolbarHeight: SourceTitle.toolbarHeightOf(context),
           leading: AppIconButton(
             label: '返回',
-            icon: const BackButtonIcon(),
+            icon: const AppBackButtonIcon(),
             onPressed: back,
           ),
           title: searching
@@ -60,13 +60,13 @@ class SourceHomePage extends ConsumerWidget {
             if (state.hasExplore && !searching)
               AppIconButton(
                 label: '刷新',
-                icon: const Icon(Icons.refresh),
+                icon: const AppIcon(Icons.refresh),
                 onPressed: controller.reload,
               ),
             if (state.hasExplore && !searching)
               AppIconButton(
                 label: '在此源中搜索',
-                icon: const Icon(Icons.search),
+                icon: const AppIcon(Icons.search),
                 onPressed: controller.enterSearch,
               ),
             if (source != null && source.isUsable) SourceMenu(source: source),

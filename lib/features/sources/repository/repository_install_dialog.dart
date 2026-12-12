@@ -166,7 +166,7 @@ class _RepositoryInstallDialogState
     return [
       Row(
         children: [
-          Icon(m.type.icon, color: theme.colorScheme.primary),
+          AppIcon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
           if (m.nsfw) const RepositoryBadge('NSFW'),
@@ -193,7 +193,7 @@ class _RepositoryInstallDialogState
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              Icon(
+              AppIcon(
                 newHosts.contains(host) ? Icons.add_circle : Icons.public,
                 size: 16,
                 color: newHosts.contains(host)
@@ -304,7 +304,7 @@ class RepositoryMessageBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          AppIcon(
             error ? Icons.error_outline : Icons.info_outline,
             size: 20,
             color: fg,

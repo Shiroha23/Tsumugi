@@ -39,7 +39,49 @@ class AppButton extends StatelessWidget {
             ],
           );
     final target = Size.square(_controlTarget(context));
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    final style = AppPlatformStyle.of(context);
+    final label = switch (child) {
+      Text(:final data) => data,
+      _ => null,
+    };
+    final iconData = _buttonIconData(icon);
+    if (style == AppPlatformStyle.cupertinoGlass &&
+        label != null &&
+        (icon == null || iconData != null)) {
+      return CNButton(
+        label: label,
+        customIcon: iconData == null ? null : adaptiveIcon(context, iconData),
+        onPressed: onPressed,
+        enabled: onPressed != null,
+        tint: variant == AppButtonVariant.destructive
+            ? tsumugiDestructive
+            : colors.accent,
+        config: CNButtonConfig(
+          minHeight: target.height,
+          labelFontWeight: MediaQuery.boldTextOf(context)
+              ? FontWeight.bold
+              : null,
+          animateSizeChanges: !MediaQuery.disableAnimationsOf(context),
+          style: switch (variant) {
+            AppButtonVariant.primary ||
+            AppButtonVariant.destructive => CNButtonStyle.prominentGlass,
+            AppButtonVariant.secondary => CNButtonStyle.glass,
+            AppButtonVariant.text => CNButtonStyle.plain,
+          },
+        ),
+      );
+    }
+    if (style.isCupertino) {
+      final cupertinoContent = iconData == null
+          ? content
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                AppIcon(iconData, size: 18),
+                Flexible(child: child),
+              ],
+            );
       const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
       if (variant == AppButtonVariant.text) {
         return CupertinoButton(
@@ -47,7 +89,7 @@ class AppButton extends StatelessWidget {
           foregroundColor: onPressed == null ? null : foreground,
           minimumSize: target,
           padding: padding,
-          child: content,
+          child: cupertinoContent,
         );
       }
       return CupertinoButton.filled(
@@ -59,7 +101,7 @@ class AppButton extends StatelessWidget {
             : foreground,
         minimumSize: target,
         padding: padding,
-        child: content,
+        child: cupertinoContent,
       );
     }
     return TextButton(

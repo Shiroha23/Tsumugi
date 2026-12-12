@@ -56,13 +56,13 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     final repo = repos?.where((r) => r.url == widget.url).firstOrNull;
     if (repos == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(leading: appBarBackButton(context)),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
     if (repo == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(leading: appBarBackButton(context)),
         body: const EmptyState(
           icon: Icons.inventory_2_outlined,
           message: '仓库已退订',
@@ -82,7 +82,10 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(repo.name)),
+      appBar: AppBar(
+        leading: appBarBackButton(context),
+        title: Text(repo.name),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -118,6 +121,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     ),
                 if (langs.isNotEmpty)
                   DropdownButton<String?>(
+                    icon: const AppIcon(Icons.arrow_drop_down),
                     elevation: 0,
                     value: lang,
                     hint: const Text('全部语言'),
@@ -212,7 +216,7 @@ class _EntryTile extends StatelessWidget {
     };
     return ListTile(
       key: ValueKey('repo-entry-${e.id}'),
-      leading: Icon(e.type.icon),
+      leading: AppIcon(e.type.icon),
       title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: trailing,

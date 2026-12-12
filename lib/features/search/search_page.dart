@@ -65,7 +65,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ? null
             : IconButton(
                 tooltip: '关闭',
-                icon: const Icon(Icons.close),
+                icon: const AppIcon(Icons.close),
                 onPressed: () => context.go('/library'),
               ),
       ),
@@ -80,11 +80,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
               hintText: '输入关键词',
-              prefix: const Icon(Icons.search),
+              prefix: const AppIcon(Icons.search),
               compact: true,
               suffix: IconButton(
                 tooltip: '搜索',
-                icon: const Icon(Icons.arrow_forward),
+                icon: const AppIcon(Icons.arrow_forward),
                 onPressed: _submit,
               ),
             ),
@@ -156,6 +156,7 @@ class _Results extends StatelessWidget {
           _GroupSection(group: group, type: state.type, keyword: state.keyword),
         if (none.isNotEmpty)
           ExpansionTile(
+            trailing: appExpansionIcon(context),
             key: const ValueKey('search-no-results'),
             title: Text('${none.length} 个源没有结果'),
             shape: const Border(),
@@ -289,7 +290,7 @@ class _GroupSection extends ConsumerWidget {
                   ),
                 )
               else if (error != null && group.items.isEmpty)
-                Icon(
+                AppIcon(
                   Icons.error_outline,
                   size: 18,
                   color: theme.colorScheme.error,

@@ -29,12 +29,38 @@ class TsumugiApp extends ConsumerWidget {
       localizationsDelegates: const [_MaterialLabels.delegate],
       theme: buildTheme(Brightness.light, accent: appearance.accent),
       darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      highContrastTheme: defaultTargetPlatform == TargetPlatform.iOS
+          ? buildTheme(
+              Brightness.light,
+              accent: appearance.accent,
+              highContrast: true,
+            )
+          : null,
+      highContrastDarkTheme: defaultTargetPlatform == TargetPlatform.iOS
+          ? buildTheme(
+              Brightness.dark,
+              accent: appearance.accent,
+              highContrast: true,
+            )
+          : null,
       themeMode: appearance.themeMode,
+      scrollBehavior: const _AppScrollBehavior(),
       routerConfig: ref.watch(routerProvider),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
   }
+}
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      getPlatform(context) == TargetPlatform.iOS &&
+          MediaQuery.disableAnimationsOf(context)
+      ? const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics())
+      : super.getScrollPhysics(context);
 }
 
 class _MaterialLabels extends DefaultMaterialLocalizations {

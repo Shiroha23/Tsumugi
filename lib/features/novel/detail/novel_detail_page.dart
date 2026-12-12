@@ -36,7 +36,7 @@ class NovelDetailPage extends StatelessWidget {
     extraActions: (context, detail, coverHeaders) => [
       AppButton(
         variant: AppButtonVariant.secondary,
-        icon: const Icon(Icons.file_download_outlined),
+        icon: const AppIcon(Icons.file_download_outlined),
         onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
             ? null
             : () => showNovelExportDialog(

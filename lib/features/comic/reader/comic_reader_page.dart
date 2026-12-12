@@ -870,7 +870,7 @@ class _ErrorView extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Colors.white54, size: 40),
+            const AppIcon(Icons.error_outline, color: Colors.white54, size: 40),
             const SizedBox(height: 12),
             Text(
               '章节加载失败\n$message',
@@ -1009,7 +1009,7 @@ class _TopBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '返回',
-            icon: const Icon(Icons.arrow_back),
+            icon: const AppIcon(Icons.arrow_back),
             onPressed: onBack,
           ),
           Expanded(
@@ -1030,20 +1030,22 @@ class _TopBar extends StatelessWidget {
           ),
           PopupMenuButton<Object>(
             tooltip: '阅读设置',
-            icon: const Icon(Icons.tune),
+            icon: const AppIcon(Icons.tune),
             onSelected: (v) => switch (v) {
               final ReaderMode m => onMode(m),
               _ => onAutoNext(!prefs.autoNextChapter),
             },
             itemBuilder: (_) => [
               for (final m in ReaderMode.values)
-                CheckedPopupMenuItem(
+                appCheckedPopupMenuItem(
+                  context,
                   value: m,
                   checked: prefs.mode == m,
                   child: Text(m.label),
                 ),
               const PopupMenuDivider(),
-              CheckedPopupMenuItem(
+              appCheckedPopupMenuItem(
+                context,
                 value: #autoNext,
                 checked: prefs.autoNextChapter,
                 child: const Text('自动进入下一章'),
@@ -1086,7 +1088,7 @@ class _BottomBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '上一章',
-            icon: const Icon(Icons.skip_previous),
+            icon: const AppIcon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
           Expanded(
@@ -1110,7 +1112,7 @@ class _BottomBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '下一章',
-            icon: const Icon(Icons.skip_next),
+            icon: const AppIcon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
         ],

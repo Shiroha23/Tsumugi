@@ -30,7 +30,7 @@ class SourceTitle extends StatelessWidget {
     if (source == null) return const Text('源主页');
     return Row(
       children: [
-        Icon(source.type.icon),
+        AppIcon(source.type.icon),
         const SizedBox(width: 8),
         Expanded(
           child: Column(

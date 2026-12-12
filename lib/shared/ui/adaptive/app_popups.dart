@@ -46,13 +46,46 @@ Future<T?> showAppDialog<T>({
   List<AppDialogAction<T>>? actions,
   WidgetBuilder? builder,
   bool barrierDismissible = true,
-}) {
+}) async {
   assert(
     builder == null
         ? title != null && content != null && actions != null
         : title == null && content == null && actions == null,
   );
   final style = AppPlatformStyle.of(context);
+  // UIKit alerts accept plain text and require an explicit dismissal action.
+  if (style == AppPlatformStyle.cupertinoGlass &&
+      !barrierDismissible &&
+      builder == null &&
+      title is Text &&
+      title.data != null &&
+      content is Text &&
+      content.data != null &&
+      actions!.any((action) => action.onPressed != null) &&
+      actions.every((action) => action._run == null && action.icon == null) &&
+      actions.where((action) => action.isDefault).length <= 1 &&
+      actions.where((action) => action.label == '取消').length <= 1) {
+    final result = await CNAlert.show<int>(
+      context: context,
+      title: title.data,
+      message: content.data,
+      actions: [
+        for (final (index, action) in actions.indexed)
+          CNAlertAction(
+            label: action.label,
+            value: index,
+            enabled: action.onPressed != null,
+            isDefault: action.isDefault,
+            isCancel: action.label == '取消',
+            isDestructive: action.isDestructive,
+          ),
+      ],
+    );
+    final index = result?.value;
+    return index == null || !context.mounted
+        ? null
+        : actions[index].onPressed?.call();
+  }
   final captured = InheritedTheme.capture(
     from: context,
     to: Navigator.of(context, rootNavigator: true).context,
@@ -65,7 +98,7 @@ Future<T?> showAppDialog<T>({
           : Builder(builder: builder),
     ),
   );
-  if (style == AppPlatformStyle.cupertino) {
+  if (style.isCupertino) {
     return showCupertinoDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
@@ -96,7 +129,7 @@ class AppDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    if (AppPlatformStyle.of(context).isCupertino) {
       return CupertinoTheme(
         data: CupertinoTheme.of(context).copyWith(primaryColor: colors.accent),
         child: CupertinoAlertDialog(
@@ -155,10 +188,35 @@ Future<T?> showAppActionSheet<T>({
   Widget? title,
   required List<AppDialogAction<T>> actions,
   AppDialogAction<T>? cancel,
-}) {
+  Rect? anchorRect,
+}) async {
+  final style = AppPlatformStyle.of(context);
+  if (style == AppPlatformStyle.cupertinoGlass &&
+      cancel == null &&
+      (title == null || title is Text && title.data != null) &&
+      actions.every((action) => action._run == null)) {
+    final index = await CNActionSheet.show<int>(
+      context: context,
+      title: (title as Text?)?.data,
+      anchorRect: anchorRect,
+      cancelLabel: '取消',
+      actions: [
+        for (final (index, action) in actions.indexed)
+          CNActionSheetAction(
+            label: action.label,
+            value: index,
+            enabled: action.onPressed != null,
+            isDestructive: action.isDestructive,
+          ),
+      ],
+    );
+    return index == null || !context.mounted
+        ? null
+        : actions[index].onPressed?.call();
+  }
   final cancelAction =
       cancel ?? AppDialogAction<T>(label: '取消', onPressed: () => null);
-  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+  if (AppPlatformStyle.of(context).isCupertino) {
     final colors = AppColors.of(context);
     return showCupertinoModalPopup<T>(
       context: context,
@@ -228,6 +286,49 @@ Future<T?> showAppActionSheet<T>({
   );
 }
 
+/// Keeps the Material menu and its checked state, with a Cupertino checkmark.
+PopupMenuItem<T> appCheckedPopupMenuItem<T>(
+  BuildContext context, {
+  required T value,
+  required bool checked,
+  required Widget child,
+}) => AppPlatformStyle.of(context).isCupertino
+    ? _CupertinoCheckedMenuItem(value: value, checked: checked, child: child)
+    : CheckedPopupMenuItem(value: value, checked: checked, child: child);
+
+class _CupertinoCheckedMenuItem<T> extends CheckedPopupMenuItem<T> {
+  const _CupertinoCheckedMenuItem({
+    required super.value,
+    required super.checked,
+    required super.child,
+  });
+
+  @override
+  PopupMenuItemState<T, CheckedPopupMenuItem<T>> createState() =>
+      _CupertinoCheckedMenuItemState<T>();
+}
+
+class _CupertinoCheckedMenuItemState<T>
+    extends PopupMenuItemState<T, CheckedPopupMenuItem<T>> {
+  @override
+  Widget buildSemantics({required Widget child}) => Semantics(
+    role: SemanticsRole.menuItemCheckbox,
+    enabled: widget.enabled,
+    checked: widget.checked,
+    button: true,
+    child: child,
+  );
+
+  @override
+  Widget buildChild() => IgnorePointer(
+    child: ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: AppIcon(widget.checked ? Icons.check : null),
+      title: widget.child,
+    ),
+  );
+}
+
 class AppMenuItem<T> {
   const AppMenuItem({
     required this.value,
@@ -247,9 +348,10 @@ Future<T?> showAppMenu<T>({
   required RelativeRect position,
   required List<AppMenuItem<T>> items,
 }) {
-  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+  if (AppPlatformStyle.of(context).isCupertino) {
     return showAppActionSheet<T>(
       context: context,
+      anchorRect: _menuAnchor(context, position),
       actions: [
         for (final item in items)
           AppDialogAction<T>(
@@ -291,7 +393,7 @@ Future<T?> showAppMenu<T>({
                         mainAxisSize: MainAxisSize.min,
                         spacing: 12,
                         children: [
-                          Icon(item.icon, size: 20),
+                          AppIcon(item.icon, size: 20),
                           Flexible(child: Text(item.label)),
                         ],
                       ),
@@ -301,6 +403,14 @@ Future<T?> showAppMenu<T>({
         ),
     ],
   );
+}
+
+Rect _menuAnchor(BuildContext context, RelativeRect position) {
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return position
+      .toRect(Offset.zero & overlay.size)
+      .shift(overlay.localToGlobal(Offset.zero));
 }
 
 /// Keeps an icon trigger anchored to its own bounds in the navigator overlay.
@@ -317,33 +427,54 @@ class AppMenuButton<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  Widget build(BuildContext context) => AppIconButton(
-    label: tooltip,
-    icon: const Icon(Icons.more_vert),
-    onPressed: items.isEmpty
-        ? null
-        : () async {
-            final trigger = context.findRenderObject()! as RenderBox;
-            final overlay =
-                Navigator.of(context).overlay!.context.findRenderObject()!
-                    as RenderBox;
-            final value = await showAppMenu<T>(
-              context: context,
-              position: RelativeRect.fromSize(
-                Rect.fromPoints(
-                  trigger.localToGlobal(Offset.zero, ancestor: overlay),
-                  trigger.localToGlobal(
-                    trigger.size.bottomRight(Offset.zero),
-                    ancestor: overlay,
+  Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertinoGlass &&
+        items.isNotEmpty) {
+      return CNPopupMenuButton.icon(
+        buttonCustomIcon: CupertinoIcons.ellipsis,
+        semanticLabel: tooltip,
+        tint: AppColors.of(context).accent,
+        items: [
+          for (final item in items)
+            CNPopupMenuItem(
+              label: item.label,
+              customIcon: item.icon == null
+                  ? null
+                  : adaptiveIcon(context, item.icon!),
+              isDestructive: item.isDestructive,
+            ),
+        ],
+        onSelected: (index) => onSelected(items[index].value),
+      );
+    }
+    return AppIconButton(
+      label: tooltip,
+      icon: const AppIcon(Icons.more_vert),
+      onPressed: items.isEmpty
+          ? null
+          : () async {
+              final trigger = context.findRenderObject()! as RenderBox;
+              final overlay =
+                  Navigator.of(context).overlay!.context.findRenderObject()!
+                      as RenderBox;
+              final value = await showAppMenu<T>(
+                context: context,
+                position: RelativeRect.fromSize(
+                  Rect.fromPoints(
+                    trigger.localToGlobal(Offset.zero, ancestor: overlay),
+                    trigger.localToGlobal(
+                      trigger.size.bottomRight(Offset.zero),
+                      ancestor: overlay,
+                    ),
                   ),
+                  overlay.size,
                 ),
-                overlay.size,
-              ),
-              items: items,
-            );
-            if (context.mounted && value != null) onSelected(value);
-          },
-  );
+                items: items,
+              );
+              if (context.mounted && value != null) onSelected(value);
+            },
+    );
+  }
 }
 
 class _PopupActionButton<T> extends StatelessWidget {
@@ -395,7 +526,7 @@ class _PopupActionButton<T> extends StatelessWidget {
           ? Row(
               spacing: 16,
               children: [
-                Icon(action.icon, size: 20),
+                AppIcon(action.icon, size: 20),
                 Flexible(child: Text(action.label)),
               ],
             )
@@ -415,7 +546,7 @@ Future<T?> showAppSheet<T>({
     AppColors.of(context),
     Theme.of(context).brightness,
   );
-  if (style == AppPlatformStyle.cupertino) {
+  if (style.isCupertino) {
     final captured = InheritedTheme.capture(
       from: context,
       to: Navigator.of(context).context,
@@ -429,7 +560,7 @@ Future<T?> showAppSheet<T>({
           style: style,
           child: _CupertinoSheet(
             background: background,
-            heightFactor: isScrollControlled ? 0.94 : 0.5625,
+            startExpanded: isScrollControlled,
             constraints: constraints,
             builder: builder,
           ),
@@ -456,13 +587,13 @@ Future<T?> showAppSheet<T>({
 class _CupertinoSheet extends StatefulWidget {
   const _CupertinoSheet({
     required this.background,
-    required this.heightFactor,
+    required this.startExpanded,
     this.constraints,
     required this.builder,
   });
 
   final Color background;
-  final double heightFactor;
+  final bool startExpanded;
   final BoxConstraints? constraints;
   final WidgetBuilder builder;
 
@@ -471,51 +602,114 @@ class _CupertinoSheet extends StatefulWidget {
 }
 
 class _CupertinoSheetState extends State<_CupertinoSheet> {
-  double _drag = 0;
+  final _detents = DraggableScrollableController();
+  double _distance = 0;
+  bool _startedAtHalf = false;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Material(
-      color: widget.background,
-      shape: tsumugiSheetShape,
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: (widget.constraints ?? const BoxConstraints()).enforce(
-          BoxConstraints(
-            maxHeight: constraints.maxHeight * widget.heightFactor,
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: (_) => _drag = 0,
-              onVerticalDragUpdate: (details) => _drag += details.delta.dy,
-              onVerticalDragEnd: (details) {
-                if (_drag >= 48 || (details.primaryVelocity ?? 0) > 450) {
-                  Navigator.of(context).pop();
-                }
-              },
-              child: Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.of(context).textSecondary
-                        .withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+  void dispose() {
+    _detents.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: LayoutBuilder(
+      builder: (context, constraints) => DraggableScrollableSheet(
+        controller: _detents,
+        minChildSize: 0.5,
+        initialChildSize: widget.startExpanded ? 1 : 0.5,
+        maxChildSize: 1,
+        expand: false,
+        snap: true,
+        shouldCloseOnMinExtent: false,
+        builder: (context, scrollController) => Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: widget.constraints?.maxWidth ?? double.infinity,
+            ),
+            child: Material(
+              color: widget.background,
+              shape: tsumugiSheetShape,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragStart: (_) {
+                      _distance = 0;
+                      _startedAtHalf = _detents.size == 0.5;
+                    },
+                    onVerticalDragUpdate: (details) {
+                      _distance += details.delta.dy;
+                      _detents.jumpTo(
+                        (_detents.size -
+                                details.delta.dy / constraints.maxHeight)
+                            .clamp(0.5, 1),
+                      );
+                    },
+                    onVerticalDragEnd: (details) {
+                      final velocity = details.primaryVelocity ?? 0;
+                      if (_startedAtHalf &&
+                          _detents.size == 0.5 &&
+                          _distance >= 48) {
+                        Navigator.of(context).pop();
+                        return;
+                      }
+                      _settle(
+                        velocity < -450 ||
+                                (velocity <= 450 && _detents.size >= 0.75)
+                            ? 1
+                            : 0.5,
+                      );
+                    },
+                    onVerticalDragCancel: () =>
+                        _settle(_detents.size >= 0.75 ? 1 : 0.5),
+                    child: Semantics(
+                      button: true,
+                      label: '调整面板高度',
+                      child: Center(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 12),
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.of(context).textSecondary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                    onTap: () => _settle(_detents.size == 0.5 ? 1 : 0.5),
                   ),
-                ),
+                  Expanded(
+                    child: PrimaryScrollController(
+                      controller: scrollController,
+                      child: Builder(builder: widget.builder),
+                    ),
+                  ),
+                ],
               ),
             ),
-            Flexible(child: Builder(builder: widget.builder)),
-          ],
+          ),
         ),
       ),
     ),
   );
+
+  void _settle(double size) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _detents.jumpTo(size);
+    } else {
+      _detents.animateTo(
+        size,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 }
 
 Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
@@ -524,7 +718,7 @@ Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          Icon(action.icon, size: 18),
+          AppIcon(action.icon, size: 18),
           Flexible(child: Text(action.label)),
         ],
       );

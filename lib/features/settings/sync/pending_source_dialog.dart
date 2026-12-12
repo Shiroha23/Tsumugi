@@ -124,7 +124,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       const SizedBox(height: 12),
       Row(
         children: [
-          Icon(m.type.icon, color: theme.colorScheme.primary),
+          AppIcon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
         ],
@@ -144,7 +144,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              Icon(
+              AppIcon(
                 added.contains(host) ? Icons.new_releases : Icons.public,
                 size: 16,
                 color: added.contains(host)

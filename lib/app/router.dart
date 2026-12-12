@@ -27,6 +27,7 @@ import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
+import '../shared/ui/adaptive/apple_native.dart';
 import '../sources/model/common.dart';
 import 'framed_page.dart';
 import 'shell.dart';
@@ -50,6 +51,7 @@ abstract final class Routes {
 GoRouter router(Ref ref) {
   final router = GoRouter(
     navigatorKey: ref.watch(rootNavigatorKeyProvider),
+    observers: appleNavigationObservers(),
     initialLocation: Routes.library,
     redirect: (_, state) => legacyRedirect(state.uri),
     routes: [

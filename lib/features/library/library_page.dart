@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/adaptive/ios_tab_bar.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../app/theme.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
@@ -90,11 +92,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       _ => const AsyncLoading(),
     };
     final expanded = WindowClass.of(context) == WindowClass.expanded;
-    return Scaffold(
-      appBar: AppBar(title: const Text('书架')),
+    return AppListPage(
+      title: const Text('书架'),
+      grouped: false,
       body: CustomScrollView(
         slivers: [
-          if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+          if (!expanded && !IosTabSearchScope.isAvailable(context))
+            const SliverToBoxAdapter(child: SearchEntry()),
           const SliverToBoxAdapter(child: _ContinueSection()),
           SliverToBoxAdapter(
             child: SingleChildScrollView(
@@ -117,7 +121,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     ),
                   ChoiceChip(
                     key: const ValueKey('shelf-filter-downloaded'),
-                    avatar: const Icon(Icons.download_done, size: 18),
+                    avatar: const AppIcon(Icons.download_done, size: 18),
                     label: const Text('已下载'),
                     selected: _downloaded,
                     onSelected: (_) => setState(() => _downloaded = true),
@@ -249,6 +253,7 @@ class _ContinueCard extends ConsumerWidget {
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
           onLongPress: () => openFromLibrary(context, ref, p.item),
+          longPressLabel: '查看详情',
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
@@ -326,6 +331,8 @@ class _ShelfTile extends ConsumerWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       onLongPress: onLongPress,
+      longPressLabel: '移出书架',
+      destructive: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

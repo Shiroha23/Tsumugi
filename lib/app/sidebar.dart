@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../shared/ui/adaptive/adaptive.dart';
+import '../shared/ui/adaptive/ios_page.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
@@ -132,14 +133,18 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       String label,
     ) => _SidebarTile(
       key: ValueKey('sidebar-${value.name}'),
-      leading: Icon(selected == value ? selectedIcon : icon),
+      leading: AppIcon(selected == value ? selectedIcon : icon),
       label: label,
       selected: selected == value,
       onTap: () => _select(value),
     );
 
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: usesIpadSidebar(context)
+          ? theme.brightness == Brightness.dark
+                ? iosGroupSurface(context)
+                : iosGroupedBackground(context)
+          : scheme.surfaceContainerLow,
       child: SizedBox(
         width: AppSidebar.width,
         child: SafeArea(
@@ -162,7 +167,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                     hintText: '搜索',
                     compact: true,
                     fillColor: scheme.surfaceContainerHighest,
-                    prefix: const Icon(Icons.search, size: 20),
+                    prefix: const AppIcon(Icons.search, size: 20),
                     suffix: Padding(
                       padding: const EdgeInsets.only(right: 10),
                       child: Center(
@@ -234,7 +239,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                       ),
                     _SidebarTile(
                       key: const ValueKey('sidebar-sources'),
-                      leading: Icon(
+                      leading: AppIcon(
                         selected == SidebarItem.sources
                             ? Icons.apps
                             : Icons.apps_outlined,

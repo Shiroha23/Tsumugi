@@ -22,9 +22,24 @@ List<String>? get platformCjkFontFallback =>
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
+  bool highContrast = false,
 }) {
-  final c = AppColors.resolve(brightness, accent);
   final dark = brightness == Brightness.dark;
+  final palette = AppColors.resolve(brightness, accent);
+  final c = highContrast
+      ? palette.copyWith(
+          text: dark ? Colors.white : Colors.black,
+          textSecondary: dark
+              ? const Color(0xFFD0D0D0)
+              : const Color(0xFF404040),
+          divider: dark ? const Color(0xFF727272) : const Color(0xFF858585),
+          accent: Color.lerp(
+            palette.accent,
+            dark ? Colors.white : Colors.black,
+            0.24,
+          ),
+        )
+      : palette;
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,

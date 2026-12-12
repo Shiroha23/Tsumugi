@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,11 @@ void main() {
         expect(
           find.descendant(
             of: entry,
-            matching: find.byIcon(Icons.smart_display_outlined),
+            matching: find.byIcon(
+              platform == TargetPlatform.iOS
+                  ? CupertinoIcons.play_rectangle
+                  : Icons.smart_display_outlined,
+            ),
           ),
           findsOneWidget,
         );

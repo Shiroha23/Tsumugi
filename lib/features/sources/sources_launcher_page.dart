@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
+import '../../shared/ui/adaptive/ios_tab_bar.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../app/theme.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -40,25 +42,31 @@ class SourcesLauncherPage extends ConsumerWidget {
     final loading =
         launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('源'),
-        actions: [
-          Badge(
-            isLabelVisible: updates > 0,
-            label: Text('$updates'),
-            offset: const Offset(-4, 4),
-            child: TextButton(
-              onPressed: () => context.push(SourcesRoutes.manage),
-              child: const Text('管理'),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
+    return AppListPage(
+      title: const Text('源'),
+      actions: [
+        Badge(
+          isLabelVisible: updates > 0,
+          label: Text('$updates'),
+          offset: const Offset(-4, 4),
+          child: isIosInterface(context)
+              ? AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => context.push(SourcesRoutes.manage),
+                  child: const Text('管理'),
+                )
+              : TextButton(
+                  onPressed: () => context.push(SourcesRoutes.manage),
+                  child: const Text('管理'),
+                ),
+        ),
+        const SizedBox(width: 8),
+      ],
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : _Body(
+          : _buildBody(
+              context,
+              ref,
               launchable: launchable.value ?? const [],
               searchOnly: searchOnly.value ?? const [],
               preferences:
@@ -66,27 +74,21 @@ class SourcesLauncherPage extends ConsumerWidget {
             ),
     );
   }
-}
 
-class _Body extends ConsumerWidget {
-  const _Body({
-    required this.launchable,
-    required this.searchOnly,
-    required this.preferences,
-  });
-
-  final List<InstalledSource> launchable;
-  final List<InstalledSource> searchOnly;
-  final ExplorePreferences preferences;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget _buildBody(
+    BuildContext context,
+    WidgetRef ref, {
+    required List<InstalledSource> launchable,
+    required List<InstalledSource> searchOnly,
+    required ExplorePreferences preferences,
+  }) {
     final expanded = WindowClass.of(context) == WindowClass.expanded;
+    final showSearch = !expanded && !IosTabSearchScope.isAvailable(context);
     if (launchable.isEmpty && searchOnly.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!expanded) const SearchEntry(),
+          if (showSearch) const SearchEntry(),
           const Expanded(child: _EmptyLauncher()),
         ],
       );
@@ -109,7 +111,7 @@ class _Body extends ConsumerWidget {
 
     return CustomScrollView(
       slivers: [
-        if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+        if (showSearch) const SliverToBoxAdapter(child: SearchEntry()),
         if (types.length > 1)
           SliverToBoxAdapter(
             child: SingleChildScrollView(
@@ -163,7 +165,9 @@ class _Body extends ConsumerWidget {
             ),
           ),
         if (plain.isNotEmpty)
-          SliverToBoxAdapter(child: _SearchOnlyGroup(sources: plain)),
+          SliverToBoxAdapter(
+            child: IosGroup(children: [_SearchOnlyGroup(sources: plain)]),
+          ),
         const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
       ],
     );
@@ -273,6 +277,7 @@ class _SearchOnlyGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExpansionTile(
+      trailing: appExpansionIcon(context),
       key: const ValueKey('launcher-search-only'),
       title: Text('仅支持搜索（${sources.length}）'),
       subtitle: const Text('没有首页可逛，参与全局搜索'),
@@ -311,7 +316,7 @@ class _EmptyLauncher extends StatelessWidget {
             children: [
               AppButton(
                 onPressed: () => showImportSourceDialog(context),
-                icon: const Icon(Icons.add),
+                icon: const AppIcon(Icons.add),
                 child: const Text('导入源'),
               ),
               AppButton(
@@ -321,7 +326,7 @@ class _EmptyLauncher extends StatelessWidget {
                     builder: (_) => const RepositoriesPage(),
                   ),
                 ),
-                icon: const Icon(Icons.inventory_2_outlined),
+                icon: const AppIcon(Icons.inventory_2_outlined),
                 child: const Text('浏览规则仓库'),
               ),
             ],

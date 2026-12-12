@@ -105,7 +105,7 @@ class SourceAppFilters extends StatelessWidget {
                     IconButton(
                       tooltip: '关闭',
                       onPressed: close,
-                      icon: const Icon(Icons.close),
+                      icon: const AppIcon(Icons.close),
                     ),
                   ],
                 ),

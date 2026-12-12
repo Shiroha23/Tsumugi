@@ -209,6 +209,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.2"
+  cupertino_icons:
+    dependency: "direct main"
+    description:
+      name: cupertino_icons
+      sha256: b7cc2390aac296c083bea762859413eb1cf5b630c70e0c7e4d831018f762a8b2
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
+  cupertino_native_better:
+    dependency: "direct main"
+    description:
+      name: cupertino_native_better
+      sha256: d12206eebd61d3b10dfd8d833ead2bda47c5cd73b4d93e1b18c6404a29bfc358
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.22.0"
   cupertino_ui:
     dependency: transitive
     description:

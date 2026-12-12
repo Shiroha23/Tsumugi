@@ -112,6 +112,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     SourceSettingType.select => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: DropdownButtonFormField<String>(
+        icon: const AppIcon(Icons.arrow_drop_down),
         elevation: 0,
         key: ValueKey(_generation),
         initialValue: _values[s.key] as String?,

@@ -1058,7 +1058,7 @@ class _TopBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '返回',
-            icon: const Icon(Icons.arrow_back),
+            icon: const AppIcon(Icons.arrow_back),
             onPressed: onBack,
           ),
           Expanded(
@@ -1079,12 +1079,12 @@ class _TopBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '目录',
-            icon: const Icon(Icons.list),
+            icon: const AppIcon(Icons.list),
             onPressed: onContents,
           ),
           IconButton(
             tooltip: '阅读设置',
-            icon: const Icon(Icons.text_format),
+            icon: const AppIcon(Icons.text_format),
             onPressed: onSettings,
           ),
         ],
@@ -1129,7 +1129,7 @@ class _BottomBar extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '上一章',
-            icon: const Icon(Icons.skip_previous),
+            icon: const AppIcon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
           Expanded(
@@ -1171,7 +1171,7 @@ class _BottomBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: '下一章',
-            icon: const Icon(Icons.skip_next),
+            icon: const AppIcon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
         ],
@@ -1275,7 +1275,7 @@ class _ContentsState extends State<_Contents> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: current
-                      ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
+                      ? const AppIcon(Icons.bookmark, semanticLabel: '当前章节')
                       : null,
                   onTap: () => Navigator.of(context).pop(unit),
                 );
@@ -1388,6 +1388,7 @@ class _SettingsSheet extends ConsumerWidget {
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
                 DropdownButton<NovelFont>(
+                  icon: const AppIcon(Icons.arrow_drop_down),
                   elevation: 0,
                   value: prefs.font,
                   items: [

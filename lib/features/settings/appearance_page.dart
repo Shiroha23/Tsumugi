@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/ios_page.dart';
 import '../../shared/appearance/appearance_preferences.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
@@ -15,8 +16,8 @@ class AppearancePage extends ConsumerWidget {
     final settings = ref.read(appearanceSettingsProvider.notifier);
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('外观')),
+    return AppListPage(
+      title: const Text('外观'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -41,8 +42,12 @@ class AppearancePage extends ConsumerWidget {
                   _GroupLabel('强调色', style: type.caption),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.card,
-                      borderRadius: BorderRadius.circular(12),
+                      color: isIosInterface(context)
+                          ? iosGroupSurface(context)
+                          : colors.card,
+                      borderRadius: BorderRadius.circular(
+                        isIosInterface(context) ? 10 : 12,
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -140,7 +145,7 @@ class _AccentSwatch extends StatelessWidget {
                       : null,
                 ),
                 child: selected
-                    ? Icon(Icons.check, size: 16, color: colors.onAccent)
+                    ? AppIcon(Icons.check, size: 16, color: colors.onAccent)
                     : null,
               ),
               ExcludeSemantics(
