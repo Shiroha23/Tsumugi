@@ -10,6 +10,8 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -89,6 +91,39 @@ Future<void> _submit(WidgetTester tester, String keyword) async {
 
 void main() {
   for (final wide in [false, true]) {
+    testWidgets(wide ? '宽屏源页在原位显示分类与封面' : '窄屏源页在原位显示分类与封面', (tester) async {
+      final categories = Completer<List<ExploreCategory>>();
+      final items = Completer<PageResult<SearchItem>>();
+      final app = await _open(
+        tester,
+        size: Size(wide ? 900 : 390, 700),
+        build: (manifest) => FakeSource(
+          manifest,
+          onExplore: () => categories.future,
+          onExploreList: (_, _) => items.future,
+        ),
+      );
+
+      final placeholder = find.byType(SkeletonCover).first;
+      final position = tester.getTopLeft(placeholder);
+      final size = tester.getSize(placeholder);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      categories.complete([_categoryOne, _categoryTwo]);
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.getTopLeft(placeholder), position);
+
+      items.complete(_page('分类封面'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SkeletonCover), findsNothing);
+      expect(find.text('分类封面0'), findsOneWidget);
+      final cover = find.byType(CoverImage).first;
+      expect(tester.getTopLeft(cover), position);
+      expect(tester.getSize(cover), size);
+      await app.dispose(tester);
+    });
+
     testWidgets('分类切换使用${wide ? '宽屏列表' : '窄屏标签栏'}', (tester) async {
       final app = await _open(tester, size: Size(wide ? 900 : 390, 700));
       expect(find.byType(AppTabBar), wide ? findsNothing : findsOneWidget);

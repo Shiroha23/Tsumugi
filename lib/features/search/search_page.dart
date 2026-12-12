@@ -10,6 +10,7 @@ import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/widgets/window_class.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../common/search_item_card.dart';
 import '../library/history_page.dart' show progressLabel;
 import '../library/open_item.dart';
@@ -302,21 +303,19 @@ class _GroupSection extends ConsumerWidget {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-              if (group.loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              else if (error != null && group.items.isEmpty)
+              if (error != null && group.items.isEmpty && !group.loading)
                 Icon(
                   Icons.error_outline,
                   size: 18,
                   color: theme.colorScheme.error,
                 ),
-              if (group.items.isNotEmpty)
+              if (group.loading && group.items.isEmpty)
+                const AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: null,
+                  child: SkeletonLine(width: 40),
+                )
+              else if (group.items.isNotEmpty)
                 AppButton(
                   variant: AppButtonVariant.text,
                   key: ValueKey('search-all-${group.sourceId}'),
@@ -328,7 +327,7 @@ class _GroupSection extends ConsumerWidget {
             ],
           ),
         ),
-        if (group.items.isNotEmpty)
+        if (group.loading || group.items.isNotEmpty)
           _CardRow(sourceId: group.sourceId, items: group.items, type: type),
         if (error != null)
           SourceErrorView(
@@ -365,9 +364,12 @@ class _CardRow extends StatelessWidget {
         cardWidth / SearchItemCard.coverAspectRatio +
         SearchItemCard.titleGap +
         SearchItemCard.titleHeight(context);
-    Widget card(SearchItem item) => SizedBox(
+    final itemCount = items.isEmpty ? 8 : items.length;
+    Widget card(int index) => SizedBox(
       width: cardWidth,
-      child: SearchItemCard(sourceId: sourceId, item: item, type: type),
+      child: items.isEmpty
+          ? const SearchItemCardSkeleton()
+          : SearchItemCard(sourceId: sourceId, item: items[index], type: type),
     );
 
     if (compact) {
@@ -376,9 +378,9 @@ class _CardRow extends StatelessWidget {
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: _padding),
-          itemCount: items.length,
+          itemCount: itemCount,
           separatorBuilder: (_, _) => const SizedBox(width: _gap),
-          itemBuilder: (_, i) => card(items[i]),
+          itemBuilder: (_, i) => card(i),
         ),
       );
     }
@@ -388,7 +390,7 @@ class _CardRow extends StatelessWidget {
         final width = constraints.maxWidth - 2 * _padding;
         final columns = ((width + _gap) / (cardWidth + _gap)).floor().clamp(
           1,
-          items.length,
+          itemCount,
         );
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: _padding),
@@ -397,7 +399,7 @@ class _CardRow extends StatelessWidget {
             child: Row(
               spacing: _gap,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final item in items.take(columns)) card(item)],
+              children: [for (var i = 0; i < columns; i++) card(i)],
             ),
           ),
         );

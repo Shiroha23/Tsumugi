@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,8 @@ import 'package:tsumugi/shared/download/download_repository.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import '../../core/storage/test_database.dart';
 
@@ -58,6 +62,61 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   }
+
+  testWidgets('书架与继续卡片在原位替换骨架', (tester) async {
+    final shelf = Completer<List<LibraryEntry>>();
+    final recent = Completer<List<ItemProgress>>();
+    final date = DateTime(2026);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          libraryEntriesProvider().overrideWith(
+            (ref) => Stream.fromFuture(shelf.future),
+          ),
+          recentHistoryProvider(limit: 10)
+              .overrideWith((ref) => Stream.fromFuture(recent.future)),
+        ],
+        child: const MaterialApp(home: LibraryPage()),
+      ),
+    );
+
+    final placeholder = find.byType(SkeletonCover).first;
+    final position = tester.getTopLeft(placeholder);
+    final size = tester.getSize(placeholder);
+    final card = find
+        .byWidgetPredicate((widget) => widget is SkeletonBox && widget.card)
+        .first;
+    final cardPosition = tester.getTopLeft(card);
+    final cardSize = tester.getSize(card);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    shelf.complete([
+      LibraryEntry(item: item('a'), addedAt: date, updatedAt: date),
+    ]);
+    recent.complete([
+      ItemProgress(
+        item: item('b'),
+        unitId: 'u1',
+        unitTitle: '第 1 话',
+        updatedAt: date,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SkeletonBox), findsNothing);
+    expect(find.text('作品 a'), findsOneWidget);
+    expect(find.text('作品 b'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(Card)), cardPosition);
+    expect(tester.getSize(find.byType(Card)), cardSize);
+    final cover = find.descendant(
+      of: find.byKey(const ValueKey('shelf-com.example.comic-a')),
+      matching: find.byType(CoverImage),
+    );
+    expect(tester.getTopLeft(cover), position);
+    expect(tester.getSize(cover), size);
+    await unmount(tester);
+  });
 
   testWidgets('空书架：不显示「继续」，显示搜索入口', (tester) async {
     await pumpPage(tester);

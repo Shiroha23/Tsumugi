@@ -22,6 +22,7 @@ class SearchItemGrid extends SearchItemFeed {
     super.emptyMessage,
     super.onItemTap,
     super.header,
+    super.waiting,
   });
 }
 
@@ -36,6 +37,7 @@ class SearchItemList extends SearchItemFeed {
     super.emptyMessage,
     super.onItemTap,
     super.header,
+    super.waiting,
   }) : super(list: true);
 }
 
@@ -51,6 +53,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     this.onItemTap,
     this.header,
     this.list = false,
+    this.waiting = false,
   });
 
   final String sourceId;
@@ -62,6 +65,7 @@ abstract class SearchItemFeed extends StatefulWidget {
   final ValueChanged<SearchItem>? onItemTap;
   final bool list;
   final Widget? header;
+  final bool waiting;
 
   @override
   State<SearchItemFeed> createState() => _SearchItemFeedState();
@@ -88,6 +92,7 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
       final position = _scroll.position;
       if (feed.hasMore &&
           !feed.loading &&
+          !widget.waiting &&
           feed.error == null &&
           position.hasContentDimensions &&
           position.extentAfter < position.viewportDimension) {
@@ -100,11 +105,11 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
   Widget build(BuildContext context) {
     final feed = widget.feed;
     final error = feed.error;
+    final loading = feed.loading || widget.waiting;
+    final initialLoading = feed.items.isEmpty && loading;
     Widget? placeholder;
-    if (feed.items.isEmpty) {
-      if (feed.loading) {
-        placeholder = const Center(child: CircularProgressIndicator());
-      } else if (error != null) {
+    if (feed.items.isEmpty && !initialLoading) {
+      if (error != null) {
         placeholder = SourceErrorView(
           error: error,
           sourceId: widget.sourceId,
@@ -141,39 +146,29 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
               SliverFillRemaining(hasScrollBody: false, child: placeholder)
             else if (widget.list)
               SliverList.builder(
-                itemCount: feed.items.length,
-                itemBuilder: (context, i) => SearchItemTile(
-                  sourceId: widget.sourceId,
-                  type: widget.type,
-                  item: feed.items[i],
-                  onTap: tap(feed.items[i]),
-                ),
+                itemCount:
+                    feed.items.length +
+                    (loading ? (initialLoading ? 8 : 1) : 0),
+                itemBuilder: (context, i) => i >= feed.items.length
+                    ? searchItemTileSkeleton
+                    : SearchItemTile(
+                        sourceId: widget.sourceId,
+                        type: widget.type,
+                        item: feed.items[i],
+                        onTap: tap(feed.items[i]),
+                      ),
               )
             else
               SliverPadding(
                 padding: const EdgeInsets.all(searchItemGridPadding),
-                sliver: SliverGrid.builder(
-                  gridDelegate: searchItemGridDelegate(
-                    context,
-                    constraints.maxWidth,
-                  ),
-                  itemCount: feed.items.length,
-                  itemBuilder: (context, i) => SearchItemCard(
-                    sourceId: widget.sourceId,
-                    type: widget.type,
-                    item: feed.items[i],
-                    onTap: tap(feed.items[i]),
-                  ),
+                sliver: _gridSliver(
+                  context,
+                  constraints.maxWidth,
+                  loading,
+                  tap,
                 ),
               ),
-            if (placeholder == null && feed.loading)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              )
-            else if (placeholder == null && error != null)
+            if (placeholder == null && !loading && error != null)
               SliverToBoxAdapter(
                 child: SourceErrorView(
                   error: error,
@@ -187,6 +182,48 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
       },
     );
   }
+
+  Widget _gridSliver(
+    BuildContext context,
+    double width,
+    bool loading,
+    VoidCallback? Function(SearchItem) tap,
+  ) {
+    final delegate = searchItemGridDelegate(context, width);
+    final items = widget.feed.items;
+    return SliverGrid.builder(
+      gridDelegate: delegate,
+      itemCount:
+          items.length +
+          (loading ? delegate.crossAxisCount * (items.isEmpty ? 3 : 1) : 0),
+      itemBuilder: (context, i) => i >= items.length
+          ? const SearchItemCardSkeleton()
+          : SearchItemCard(
+              sourceId: widget.sourceId,
+              type: widget.type,
+              item: items[i],
+              onTap: tap(items[i]),
+            ),
+    );
+  }
+}
+
+/// First-page placeholder when there is not yet a source or feed to display.
+class SearchItemGridSkeleton extends StatelessWidget {
+  const SearchItemGridSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final delegate = searchItemGridDelegate(context, constraints.maxWidth);
+      return GridView.builder(
+        padding: const EdgeInsets.all(searchItemGridPadding),
+        gridDelegate: delegate,
+        itemCount: delegate.crossAxisCount * 3,
+        itemBuilder: (_, _) => const SearchItemCardSkeleton(),
+      );
+    },
+  );
 }
 
 const searchItemGridPadding = 12.0;

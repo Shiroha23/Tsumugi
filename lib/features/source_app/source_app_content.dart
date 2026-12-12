@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -93,6 +95,9 @@ class SourceAppContent extends StatelessWidget {
     void loadMore() => unawaited(controller.loadFeed(instance));
     void tap(SearchItem item) => _openItem(context, item);
     const emptyMessage = '暂无内容';
+    final waiting =
+        page.waitingForOptions ||
+        (page.feed.page == 0 && page.feed.error == null);
     final header = SourceAppFilters(
       page: page,
       controller: controller,
@@ -108,6 +113,7 @@ class SourceAppContent extends StatelessWidget {
         active: active,
         onItemTap: tap,
         header: header,
+        waiting: waiting,
       ),
       _ => SearchItemGrid(
         sourceId: source.id,
@@ -118,6 +124,7 @@ class SourceAppContent extends StatelessWidget {
         active: active,
         onItemTap: tap,
         header: header,
+        waiting: waiting,
       ),
     };
     return RefreshIndicator(
@@ -127,7 +134,6 @@ class SourceAppContent extends StatelessWidget {
   }
 
   Widget _sectionSliver(BuildContext context, int index) {
-    const placeholderHeight = 160.0;
     final section = page.definition.sections[index];
     final view = page.sections[index];
     final route = ModalRoute.of(context);
@@ -135,28 +141,18 @@ class SourceAppContent extends StatelessWidget {
       builder: (context, constraints) {
         if (view.result == null &&
             active &&
-            constraints.remainingCacheExtent > 0 &&
-            constraints.scrollOffset + constraints.cacheOrigin <
-                placeholderHeight) {
+            constraints.remainingCacheExtent > 0) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted || route?.isCurrent != true) return;
+            // The loading extent depends on the section layout and viewport.
+            final sliver = context.findRenderObject() as RenderSliver;
+            if ((sliver.geometry?.cacheExtent ?? 0) <= 0) return;
             controller.ensureSection(instance, index, page.contentKey);
           });
         }
 
         final result = view.result;
-        if (result == null ||
-            (result.isLoading && section.switchConfig == null)) {
-          return SliverToBoxAdapter(
-            child: SizedBox(
-              height: placeholderHeight,
-              child: result == null
-                  ? null
-                  : const Center(child: CircularProgressIndicator()),
-            ),
-          );
-        }
-        final items = result.value;
+        final items = result?.value;
         final empty = items != null && _isEmpty(items);
         if (empty && section.switchConfig == null) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
@@ -179,7 +175,7 @@ class SourceAppContent extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final config = section.switchConfig;
-    final result = view.result!;
+    final result = view.result;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -231,11 +227,8 @@ class SourceAppContent extends StatelessWidget {
                 ],
               ),
             ),
-          if (result.isLoading)
-            const SizedBox(
-              height: 80,
-              child: Center(child: CircularProgressIndicator()),
-            )
+          if (result == null || result.isLoading)
+            _sectionSkeleton(context, section)
           else if (result.hasError)
             SourceErrorView(
               key: ValueKey(index),
@@ -252,6 +245,26 @@ class SourceAppContent extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _sectionSkeleton(BuildContext context, AppSection section) {
+    return switch (section.type) {
+      AppSectionType.banner => SourceAppBannerSkeleton(
+        aspectRatio: section.aspectRatio ?? 16 / 9,
+      ),
+      AppSectionType.links => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12),
+        child: Wrap(
+          spacing: 8,
+          children: [
+            SkeletonBox(width: 64, height: 32, radius: 10),
+            SkeletonBox(width: 80, height: 32, radius: 10),
+            SkeletonBox(width: 56, height: 32, radius: 10),
+          ],
+        ),
+      ),
+      _ => _items(context, section, const []),
+    };
   }
 
   Widget _data(BuildContext context, AppSection section, AppDataResult result) {
@@ -295,7 +308,10 @@ class SourceAppContent extends StatelessWidget {
     AppSection section,
     List<SearchItem> items,
   ) {
+    final loading = items.isEmpty;
+    final count = loading ? section.displayLimit.clamp(1, 4) : items.length;
     Widget card(int index) {
+      if (loading) return const SearchItemCardSkeleton();
       final item = items[index];
       return SearchItemCard(
         sourceId: source.id,
@@ -316,7 +332,7 @@ class SourceAppContent extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: items.length,
+            itemCount: count,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, index) =>
                 SizedBox(width: width, child: card(index)),
@@ -330,7 +346,7 @@ class SourceAppContent extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.all(searchItemGridPadding),
             gridDelegate: searchItemGridDelegate(context, constraints.maxWidth),
-            itemCount: items.length,
+            itemCount: count,
             itemBuilder: (_, index) => card(index),
           ),
         );
@@ -338,27 +354,35 @@ class SourceAppContent extends StatelessWidget {
         final theme = Theme.of(context);
         return Column(
           children: [
-            for (final (index, item) in items.indexed)
+            for (var index = 0; index < count; index++)
               Row(
                 children: [
                   if (section.type == AppSectionType.ranking)
                     SizedBox(
                       width: 48,
-                      child: Text(
-                        '${index + 1}',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: index < 3 ? theme.colorScheme.primary : null,
-                        ),
-                      ),
+                      child: loading
+                          ? const Center(
+                              child: SkeletonBox(width: 14, height: 14),
+                            )
+                          : Text(
+                              '${index + 1}',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: index < 3
+                                    ? theme.colorScheme.primary
+                                    : null,
+                              ),
+                            ),
                     ),
                   Expanded(
-                    child: SearchItemTile(
-                      sourceId: source.id,
-                      type: source.type,
-                      item: item,
-                      onTap: () => _openItem(context, item),
-                    ),
+                    child: loading
+                        ? searchItemTileSkeleton
+                        : SearchItemTile(
+                            sourceId: source.id,
+                            type: source.type,
+                            item: items[index],
+                            onTap: () => _openItem(context, items[index]),
+                          ),
                   ),
                 ],
               ),

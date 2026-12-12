@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
 import 'source_app_controller.dart';
@@ -209,10 +210,7 @@ class _FilterGroup extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: SkeletonBox(width: 112, height: 16, radius: 8),
                 ),
               ),
             )

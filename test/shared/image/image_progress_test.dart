@@ -11,6 +11,7 @@ import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/image/source_image_loader.dart';
 import 'package:tsumugi/shared/image/source_image_provider.dart';
 import 'package:tsumugi/sources/model/content.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import 'image_fakes.dart';
 
@@ -63,14 +64,15 @@ Future<void> _pumpChunk(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// 图片解码要在真实异步中进行：交替让出真实时间与 pump，直到没有进度指示器。
-Future<void> _settleDecode(WidgetTester tester) async {
+/// 图片解码要在真实异步中进行：交替让出真实时间与 pump，直到占位消失。
+Future<void> _settleDecode(WidgetTester tester, {Finder? placeholder}) async {
+  final loading = placeholder ?? find.byType(CircularProgressIndicator);
   for (var i = 0; i < 20; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump();
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return;
+    if (loading.evaluate().isEmpty) return;
   }
 }
 
@@ -194,23 +196,30 @@ void main() {
     );
   });
 
-  testWidgets('CoverImage：小尺寸确定进度', (tester) async {
+  testWidgets('CoverImage：首帧前保持同尺寸骨架，解码后原位显示', (tester) async {
     await pumpApp(
       tester,
       const CoverImage(sourceId: _source, url: _url, width: 90),
     );
+    final cover = find.byType(CoverImage);
+    final placeholder = find.byType(SkeletonBox);
+    final position = tester.getTopLeft(cover);
+    final size = tester.getSize(cover);
+    expect(tester.getTopLeft(placeholder), position);
+    expect(tester.getSize(placeholder), size);
+
     await tester.pump();
     client.progress(250, 1000);
     await _pumpChunk(tester);
-    expect(_indicatorValue(tester), 0.25);
-    expect(
-      tester.getSize(find.byType(ImageLoadingIndicator)),
-      const Size.square(18),
-    );
+    expect(tester.getSize(placeholder), size);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
     client.finish(png1x1);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await _settleDecode(tester, placeholder: placeholder);
+    expect(placeholder, findsNothing);
+    final image = find.byType(RawImage);
+    expect(tester.getTopLeft(image), position);
+    expect(tester.getSize(image), size);
   });
 
   testWidgets('ReaderPageImage：页码 + 确定进度，无总长度时不确定', (tester) async {

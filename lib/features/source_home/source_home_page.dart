@@ -7,6 +7,7 @@ import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
@@ -101,7 +102,7 @@ class SourceHomePage extends ConsumerWidget {
               ],
             ),
           ),
-          _ => const Center(child: CircularProgressIndicator()),
+          _ => const _CategorySkeleton(),
         },
       ),
     );
@@ -203,62 +204,96 @@ class _Categories extends StatelessWidget {
             active: !state.searching,
           ),
         );
-        final wide = WindowClass.of(context) != WindowClass.compact;
-        return Flex(
-          direction: wide ? Axis.horizontal : Axis.vertical,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (wide)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 200,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      itemCount: value.length,
-                      itemBuilder: (context, i) {
-                        final category = value[i];
-                        final colors = Theme.of(context).colorScheme;
-                        // 与导航侧栏的选中指示一致：填充色而不只是文字变色。
-                        return ListTile(
-                          key: ValueKey('source-home-category-${category.id}'),
-                          selected: i == selected,
-                          selectedTileColor: colors.secondaryContainer,
-                          selectedColor: colors.onSecondaryContainer,
-                          shape: const StadiumBorder(),
-                          dense: true,
-                          title: Text(category.name),
-                          onTap: () => controller.selectCategory(category.id),
-                        );
-                      },
-                    ),
-                  ),
-                  const VerticalDivider(width: 1),
-                ],
-              )
-            else
-              _CategoryTabs(
-                categories: value,
-                selected: selected,
-                onSelected: (index) =>
-                    controller.selectCategory(value[index].id),
-              ),
-            Expanded(
-              child: ContentSwitchFade(
-                selection: state.categoryId,
-                child: grid,
-              ),
-            ),
-          ],
+        return _CategoryLayout(
+          sidebar: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            itemCount: value.length,
+            itemBuilder: (context, i) {
+              final category = value[i];
+              final colors = Theme.of(context).colorScheme;
+              // 与导航侧栏的选中指示一致：填充色而不只是文字变色。
+              return ListTile(
+                key: ValueKey('source-home-category-${category.id}'),
+                selected: i == selected,
+                selectedTileColor: colors.secondaryContainer,
+                selectedColor: colors.onSecondaryContainer,
+                shape: const StadiumBorder(),
+                dense: true,
+                title: Text(category.name),
+                onTap: () => controller.selectCategory(category.id),
+              );
+            },
+          ),
+          tabs: _CategoryTabs(
+            categories: value,
+            selected: selected,
+            onSelected: (index) => controller.selectCategory(value[index].id),
+          ),
+          grid: ContentSwitchFade(selection: state.categoryId, child: grid),
         );
       case _:
-        return const Center(child: CircularProgressIndicator());
+        return const _CategorySkeleton();
     }
   }
+}
+
+class _CategoryLayout extends StatelessWidget {
+  const _CategoryLayout({
+    required this.sidebar,
+    required this.tabs,
+    required this.grid,
+  });
+
+  final Widget sidebar;
+  final Widget tabs;
+  final Widget grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = WindowClass.of(context) != WindowClass.compact;
+    return Flex(
+      direction: wide ? Axis.horizontal : Axis.vertical,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide) ...[
+          SizedBox(width: 200, child: sidebar),
+          const VerticalDivider(width: 1),
+        ] else
+          tabs,
+        Expanded(child: grid),
+      ],
+    );
+  }
+}
+
+class _CategorySkeleton extends StatelessWidget {
+  const _CategorySkeleton();
+
+  @override
+  Widget build(BuildContext context) => _CategoryLayout(
+    sidebar: const SkeletonList(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      tile: SkeletonTile(dense: true),
+    ),
+    tabs: ExcludeSemantics(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          spacing: 4,
+          children: [
+            for (final width in [48.0, 60.0, 40.0])
+              AppSelectionButton(
+                selected: false,
+                onPressed: null,
+                child: SkeletonLine(width: width),
+              ),
+          ],
+        ),
+      ),
+    ),
+    grid: const SearchItemGridSkeleton(),
+  );
 }
 
 class _CategoryTabs extends StatefulWidget {

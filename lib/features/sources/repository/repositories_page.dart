@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_page.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/repository/providers.dart';
 import 'repository_browse_page.dart';
 import 'repository_install_dialog.dart';
@@ -161,7 +162,13 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
               EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error'),
             ],
           ),
-          _ => const Center(child: CircularProgressIndicator()),
+          _ => const SkeletonList(
+            tile: SkeletonTile(
+              leading: SkeletonBox(width: 24, height: 24, radius: 6),
+              subtitleLines: 2,
+              trailing: SkeletonBox(width: 36, height: 36, radius: 10),
+            ),
+          ),
         },
       ),
     );
