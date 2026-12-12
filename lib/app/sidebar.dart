@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../shared/ui/adaptive/adaptive.dart';
-import '../shared/ui/adaptive/ios_page.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
@@ -12,8 +10,6 @@ import '../features/search/search_routes.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
 import '../features/sources/sources_routes.dart';
-import '../shared/ui/desktop_interaction.dart';
-import 'windows_window.dart';
 
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
@@ -124,7 +120,6 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final scheme = theme.colorScheme;
     final selected = sidebarSelection(widget.location);
     final selectedSource = sidebarSourceOf(widget.location);
-    final window = ref.watch(windowsWindowProvider);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
     final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
     final ordered = orderExploreSources(sources, recent);
@@ -136,20 +131,14 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       String label,
     ) => _SidebarTile(
       key: ValueKey('sidebar-${value.name}'),
-      leading: AppIcon(selected == value ? selectedIcon : icon),
+      leading: Icon(selected == value ? selectedIcon : icon),
       label: label,
       selected: selected == value,
       onTap: () => _select(value),
     );
 
     return Material(
-      color: window?.usesMica == true
-          ? Colors.transparent
-          : usesIpadSidebar(context)
-          ? (theme.brightness == Brightness.dark
-                ? iosGroupSurface(context)
-                : iosGroupedBackground(context))
-          : scheme.surfaceContainerLow,
+      color: scheme.surfaceContainerLow,
       child: SizedBox(
         width: AppSidebar.width,
         child: SafeArea(
@@ -158,40 +147,38 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  window == null ? 12 : 4, // 有自绘标题栏时上方已有 32px 的可拖动行
-                  12,
-                  8,
-                ),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                 child: CallbackShortcuts(
                   bindings: {
-                    const SingleActivator(
-                      LogicalKeyboardKey.escape,
-                    ): isDesktopPlatform(theme.platform)
-                        ? _focus.unfocus
-                        : _clear,
+                    const SingleActivator(LogicalKeyboardKey.escape): _clear,
                   },
-                  child: AppTextField(
+                  child: TextField(
                     key: const ValueKey('sidebar-search'),
                     controller: _search,
                     focusNode: _focus,
                     textInputAction: TextInputAction.search,
                     onSubmitted: _submit,
-                    hintText: '搜索',
-                    compact: true,
-                    fillColor: scheme.surfaceContainerHighest,
-                    prefix: const AppIcon(Icons.search, size: 20),
-                    suffix: Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          'Ctrl K',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                    decoration: InputDecoration(
+                      hintText: '搜索',
+                      isDense: true,
+                      filled: true,
+                      fillColor: scheme.surfaceContainerHighest,
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            'Ctrl K',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
                     ),
                   ),
@@ -253,7 +240,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                       ),
                     _SidebarTile(
                       key: const ValueKey('sidebar-sources'),
-                      leading: AppIcon(
+                      leading: Icon(
                         selected == SidebarItem.sources
                             ? Icons.apps
                             : Icons.apps_outlined,
@@ -305,13 +292,13 @@ class _SidebarTile extends StatelessWidget {
         color: selected ? scheme.secondaryContainer : Colors.transparent,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
-        child: DesktopInkWell(
+        child: InkWell(
           onTap: onTap,
           child: Semantics(
             selected: selected,
             button: true,
             child: SizedBox(
-              height: isDesktopPlatform(theme.platform) ? 36 : 48,
+              height: 48,
               child: Row(
                 children: [
                   const SizedBox(width: 16),

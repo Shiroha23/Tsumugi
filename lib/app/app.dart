@@ -1,18 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../shared/appearance/appearance_preferences.dart';
-import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
-import 'app_shortcuts.dart';
 import 'router.dart';
 import 'theme.dart';
-import 'windows_chrome.dart';
-import 'windows_window.dart';
 
 class TsumugiApp extends ConsumerWidget {
   const TsumugiApp({super.key});
@@ -27,77 +21,13 @@ class TsumugiApp extends ConsumerWidget {
     ref.watch(backgroundDownloadsProvider);
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
-    final appearance = ref.watch(appearanceSettingsProvider);
-    final router = ref.watch(routerProvider);
-    final window = ref.watch(windowsWindowProvider);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final systemAccent =
-        appearance.followSystemAccent &&
-            supportsSystemAccent(defaultTargetPlatform)
-        ? ref.watch(systemAccentProvider).asData?.value
-        : null;
-    ThemeData theme(Brightness brightness, {bool highContrast = false}) =>
-        buildTheme(
-          brightness,
-          accent: appearance.accent,
-          customAccent: systemAccent,
-          highContrast: highContrast,
-          disableAnimations: disableAnimations,
-        );
     return MaterialApp.router(
       title: 'Tsumugi',
-      localizationsDelegates: const [_MaterialLabels.delegate],
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
-      highContrastTheme: theme(Brightness.light, highContrast: true),
-      highContrastDarkTheme: theme(Brightness.dark, highContrast: true),
-      themeMode: appearance.themeMode,
-      themeAnimationDuration: disableAnimations
-          ? Duration.zero
-          : kThemeAnimationDuration,
-      routerConfig: router,
-      scrollBehavior: const AppScrollBehavior(),
-      builder: (context, child) => AppShortcuts(
-        router: router,
-        child: window == null
-            ? child!
-            : WindowsChrome(window: window, child: child!),
-      ),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      routerConfig: ref.watch(routerProvider),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
   }
-}
-
-class _MaterialLabels extends DefaultMaterialLocalizations {
-  const _MaterialLabels();
-
-  static const delegate = _MaterialLabelsDelegate();
-
-  @override
-  String get backButtonTooltip => '返回';
-
-  @override
-  String get closeButtonTooltip => '关闭';
-
-  @override
-  String get modalBarrierDismissLabel => '关闭弹层';
-
-  @override
-  String get popupMenuLabel => '操作菜单';
-}
-
-class _MaterialLabelsDelegate
-    extends LocalizationsDelegate<MaterialLocalizations> {
-  const _MaterialLabelsDelegate();
-
-  @override
-  bool isSupported(Locale locale) => true;
-
-  @override
-  Future<MaterialLocalizations> load(Locale locale) =>
-      SynchronousFuture(const _MaterialLabels());
-
-  @override
-  bool shouldReload(_MaterialLabelsDelegate old) => false;
 }

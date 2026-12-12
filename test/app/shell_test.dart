@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +8,6 @@ import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
-import 'package:tsumugi/shared/ui/adaptive/apple_native.dart';
-import 'package:tsumugi/shared/ui/adaptive/ios_tab_bar.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
@@ -69,127 +65,6 @@ void main() {
     expect(sidebarSelection('/me'), SidebarItem.settings);
     expect(sidebarSelection('/me/about'), SidebarItem.settings);
     expect(sidebarSelection('/source/a'), isNull);
-  });
-
-  for (final style in [AppPlatformStyle.cupertino, AppPlatformStyle.tsumugi]) {
-    testWidgets('外壳标签、导航轨与侧栏图标：$style', (tester) async {
-      final app = AppHarness(FakeFactory(FakeSource.new));
-      final ios = style.isCupertino;
-      await app.pump(
-        tester,
-        size: _compact,
-        app: AppPlatformStyleScope(
-          style: style,
-          child: MaterialApp.router(
-            routerConfig: app.router,
-            theme: ThemeData(
-              platform: ios ? TargetPlatform.iOS : TargetPlatform.windows,
-            ),
-          ),
-        ),
-      );
-
-      final tabIcons = ios
-          ? [
-              (CupertinoIcons.book, CupertinoIcons.book_fill),
-              (CupertinoIcons.cube, CupertinoIcons.cube_fill),
-              (CupertinoIcons.person, CupertinoIcons.person_fill),
-            ]
-          : [
-              (Icons.collections_bookmark_outlined, Icons.collections_bookmark),
-              (Icons.extension_outlined, Icons.extension),
-              (Icons.person_outline, Icons.person),
-            ];
-      final tabBar = find.byType(ios ? IosTabBar : NavigationBar);
-      const labels = ['书架', '源', '我的'];
-      for (final (selected, label) in labels.indexed) {
-        if (selected != 0) {
-          await tester.tap(
-            find.descendant(of: tabBar, matching: find.text(label)),
-          );
-          await tester.pumpAndSettle();
-        }
-        for (final (i, (outline, filled)) in tabIcons.indexed) {
-          expect(
-            find.descendant(
-              of: tabBar,
-              matching: find.byIcon(i == selected ? filled : outline),
-            ),
-            findsOneWidget,
-          );
-        }
-      }
-
-      app.router.go('/library');
-      tester.view.physicalSize = _medium;
-      await tester.pumpAndSettle();
-      final rail = find.byType(NavigationRail);
-      for (final (i, (outline, filled)) in tabIcons.indexed) {
-        expect(
-          find.descendant(
-            of: rail,
-            matching: find.byIcon(i == 0 ? filled : outline),
-          ),
-          findsOneWidget,
-        );
-      }
-
-      tester.view.physicalSize = _expanded;
-      await tester.pumpAndSettle();
-      final sidebarIcons = {
-        SidebarItem.library: tabIcons.first.$2,
-        SidebarItem.history: ios ? CupertinoIcons.clock : Icons.history,
-        SidebarItem.downloads: ios
-            ? CupertinoIcons.arrow_down_square
-            : Icons.download_outlined,
-        SidebarItem.settings: ios
-            ? CupertinoIcons.gear_alt
-            : Icons.settings_outlined,
-        SidebarItem.sources: ios
-            ? CupertinoIcons.square_grid_2x2
-            : Icons.apps_outlined,
-      };
-      for (final MapEntry(:key, :value) in sidebarIcons.entries) {
-        expect(
-          find.descendant(of: _sidebar(key), matching: find.byIcon(value)),
-          findsOneWidget,
-        );
-      }
-
-      await tester.tap(_sidebar(SidebarItem.downloads));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: _sidebar(SidebarItem.downloads),
-          matching: find.byIcon(
-            ios ? CupertinoIcons.arrow_down_square_fill : Icons.download,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await app.dispose(tester);
-    });
-  }
-
-  testWidgets('原生玻璃底栏使用对应的 SF Symbols', (tester) async {
-    final app = AppHarness(FakeFactory(FakeSource.new));
-    await app.pump(
-      tester,
-      size: _compact,
-      app: AppPlatformStyleScope(
-        style: AppPlatformStyle.cupertinoGlass,
-        child: MaterialApp.router(routerConfig: app.router),
-      ),
-    );
-    final tabs = tester.widget<CNTabBar>(find.byType(CNTabBar)).items;
-    expect(tabs.map((tab) => tab.icon?.name), ['book', 'cube', 'person']);
-    expect(tabs.map((tab) => tab.activeIcon?.name), [
-      'book.fill',
-      'cube.fill',
-      'person.fill',
-    ]);
-    await tester.pump(const Duration(milliseconds: 500));
-    await app.dispose(tester);
   });
 
   testWidgets('窄屏：底部导航三项，切换书架 / 源 / 我的', (tester) async {
@@ -369,7 +244,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    final field = tester.widget<AppTextField>(
+    final field = tester.widget<TextField>(
       find.byKey(const ValueKey('sidebar-search')),
     );
     expect(field.focusNode!.hasFocus, isTrue);
@@ -478,7 +353,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
-      final field = tester.widget<AppTextField>(
+      final field = tester.widget<TextField>(
         find.byKey(const ValueKey('sidebar-search')),
       );
       expect(field.focusNode!.hasFocus, isTrue);

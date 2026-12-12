@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/providers.dart';
@@ -13,7 +12,7 @@ import '../../sources/registry/providers.dart';
 Future<bool?> showSourceSettingsDialog(
   BuildContext context,
   InstalledSource source,
-) => showAppDialog<bool>(
+) => showDialog<bool>(
   context: context,
   builder: (_) => SourceSettingsDialog(source: source),
 );
@@ -112,8 +111,6 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     SourceSettingType.select => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: DropdownButtonFormField<String>(
-        icon: const AppIcon(Icons.arrow_drop_down),
-        elevation: 0,
         key: ValueKey(_generation),
         initialValue: _values[s.key] as String?,
         isExpanded: true,
@@ -128,7 +125,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
         onChanged: _saving ? null : (v) => setState(() => _values[s.key] = v),
       ),
     ),
-    SourceSettingType.switchType => AppSwitchTile(
+    SourceSettingType.switchType => SwitchListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(s.label),
       value: _values[s.key] == true,
@@ -136,15 +133,17 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     ),
     SourceSettingType.text => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: AppTextField(
+      child: TextField(
         controller: _controllers[s.key],
         enabled: !_saving,
         // 不用 maxLength：它按字形簇计数，而上限按 UTF-16 码元（保存前由 accepts 检查）。
         inputFormatters: [
           FilteringTextInputFormatter.deny(settingTextForbidden),
         ],
-        labelText: s.label,
-        errorText: _errors[s.key],
+        decoration: InputDecoration(
+          labelText: s.label,
+          errorText: _errors[s.key],
+        ),
         onChanged: (v) {
           _values[s.key] = v;
           if (_errors.remove(s.key) != null) setState(() {});
@@ -156,37 +155,41 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AppDialog<bool>(
+    return AlertDialog(
       title: Text('源设置 · ${widget.source.name}'),
       content: SizedBox(
         width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final s in _items)
-              KeyedSubtree(
-                key: ValueKey('setting-${s.key}'),
-                child: _buildItem(s),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final s in _items)
+                KeyedSubtree(
+                  key: ValueKey('setting-${s.key}'),
+                  child: _buildItem(s),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                '保存后从下一次请求起生效。',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-            const SizedBox(height: 8),
-            Text('保存后从下一次请求起生效。', style: Theme.of(context).textTheme.bodySmall),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [
-        AppDialogAction<bool>.stayOpen(
+        TextButton(
           onPressed: _saving ? null : _resetDefaults,
-          label: '恢复默认',
+          child: const Text('恢复默认'),
         ),
-        AppDialogAction<bool>(
-          onPressed: _saving ? null : () => false,
-          label: '取消',
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('取消'),
         ),
-        AppDialogAction<bool>.stayOpen(
-          isDefault: true,
+        FilledButton(
           onPressed: _saving ? null : _save,
-          label: '保存',
+          child: const Text('保存'),
         ),
       ],
     );

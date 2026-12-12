@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -1092,11 +1091,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     return VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
-      appBar: AppBar(
-        leading: appBarBackButton(context),
-        title: Text(_unitTitle ?? '播放'),
-        actions: _menus(),
-      ),
+      appBar: AppBar(title: Text(_unitTitle ?? '播放'), actions: _menus()),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
     );
@@ -1126,28 +1121,25 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       PopupMenuButton<SubtitleChoice>(
         tooltip: '字幕',
         onSelected: _chooseSubtitle,
-        icon: AppIcon(
+        icon: Icon(
           _subChoice is SubtitleChoiceOff
               ? Icons.subtitles_off_outlined
               : Icons.subtitles,
         ),
         itemBuilder: (_) => [
-          appCheckedPopupMenuItem(
-            context,
+          CheckedPopupMenuItem(
             value: const SubtitleChoiceOff(),
             checked: _subChoice is SubtitleChoiceOff,
             child: const Text('关闭'),
           ),
           for (var i = 0; i < _externalSubs.length; i++)
-            appCheckedPopupMenuItem(
-              context,
+            CheckedPopupMenuItem(
               value: SubtitleChoiceExternal(i),
               checked: _subChoice == SubtitleChoiceExternal(i),
               child: Text(externalSubtitleLabel(_externalSubs, i)),
             ),
           for (var i = 0; i < _embeddedSubs.length; i++)
-            appCheckedPopupMenuItem(
-              context,
+            CheckedPopupMenuItem(
               value: SubtitleChoiceEmbedded(
                 embeddedSubtitleLabel(_embeddedSubs, i),
               ),
@@ -1249,13 +1241,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
             child: ListTile(
-              leading: const AppIcon(Icons.error_outline),
+              leading: const Icon(Icons.error_outline),
               title: Text('播放出错：$message'),
-              trailing: AppButton(
-                variant: AppButtonVariant.text,
-                onPressed: _load,
-                child: const Text('重试'),
-              ),
+              trailing: TextButton(onPressed: _load, child: const Text('重试')),
             ),
           ),
       ],

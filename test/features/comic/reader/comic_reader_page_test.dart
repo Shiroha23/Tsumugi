@@ -11,7 +11,6 @@ import 'package:tsumugi/features/comic/reader/reader_providers.dart';
 import 'package:tsumugi/features/comic/reader/reader_route.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
 import 'package:tsumugi/shared/image/source_image_loader.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -436,7 +435,7 @@ void main() {
     await open(tester, unitId: 'c3');
     final size = screen(tester);
     await tapAt(tester, Offset(size.width / 2, size.height / 2));
-    final slider = find.byType(AppSlider);
+    final slider = find.byType(Slider);
     expect(slider, findsOneWidget);
     // 拖到最右端 → 最后一页。
     await tester.drag(slider, const Offset(2000, 0));

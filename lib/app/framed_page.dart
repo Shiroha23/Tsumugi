@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../shared/ui/adaptive/ios_page.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
 
@@ -51,7 +50,6 @@ class _FramedRoute<T> extends PageRoute<T>
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
     if (WindowClass.of(context) != WindowClass.expanded) {
       return super.buildTransitions(
         context,
@@ -80,9 +78,6 @@ class SidebarFrame extends StatefulWidget {
 
 class _SidebarFrameState extends State<SidebarFrame> {
   final _searchFocus = FocusNode(debugLabel: 'frame-sidebar-search');
-  bool _sidebarExpanded = true;
-
-  void _toggleSidebar() => setState(() => _sidebarExpanded = !_sidebarExpanded);
 
   @override
   void dispose() {
@@ -92,20 +87,9 @@ class _SidebarFrameState extends State<SidebarFrame> {
 
   @override
   Widget build(BuildContext context) {
-    // 桌面调整窗口宽度时保持内容子树的位置。
+    // 子树结构在各宽度下保持一致（child 始终在同一位置），改变窗口宽度不重建页面状态。
     final expanded = WindowClass.of(context) == WindowClass.expanded;
-    final ipad = expanded && usesIpadSidebar(context);
-    void focusSearch() {
-      if (ipad && !_sidebarExpanded) {
-        _toggleSidebar();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _searchFocus.requestFocus();
-        });
-      } else {
-        _searchFocus.requestFocus();
-      }
-    }
-
+    void focusSearch() => _searchFocus.requestFocus();
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{
@@ -118,10 +102,9 @@ class _SidebarFrameState extends State<SidebarFrame> {
       child: Focus(
         autofocus: true,
         child: Material(
-          type: MaterialType.transparency,
           child: Row(
             children: [
-              if (expanded && (!ipad || _sidebarExpanded)) ...[
+              if (expanded) ...[
                 AppSidebar(
                   location: widget.location,
                   searchFocus: _searchFocus,
@@ -130,31 +113,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
               ],
               Expanded(
                 key: const ValueKey('framed-content'),
-                child: Material(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: ipad
-                      ? IpadSidebarScope(
-                          expanded: _sidebarExpanded,
-                          toggle: _toggleSidebar,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SafeArea(
-                                bottom: false,
-                                child: IpadSidebarButton(),
-                              ),
-                              Expanded(
-                                child: MediaQuery.removePadding(
-                                  context: context,
-                                  removeTop: true,
-                                  child: widget.child,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : widget.child,
-                ),
+                child: widget.child,
               ),
             ],
           ),

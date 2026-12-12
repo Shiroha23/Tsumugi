@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/ios_page.dart';
-import '../../shared/ui/adaptive/ios_swipe_actions.dart';
-import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/ui/desktop_interaction.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -47,35 +43,40 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     final hasDownloads = await downloads.repository.hasSource(source.id);
     if (!mounted) return;
     var deleteDownloads = false;
-    final ok = await showAppDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      title: const Text('删除源'),
-      content: StatefulBuilder(
-        builder: (context, setState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('确定删除「${source.name}」吗？此操作不可撤销。'),
-            // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
-            if (hasDownloads)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: deleteDownloads,
-                onChanged: (v) => setState(() => deleteDownloads = v ?? false),
-                title: const Text('同时删除该源的下载'),
-                subtitle: const Text('不勾选则保留，仍可离线阅读'),
-              ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('删除源'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('确定删除「${source.name}」吗？此操作不可撤销。'),
+              // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
+              if (hasDownloads)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: deleteDownloads,
+                  onChanged: (v) =>
+                      setState(() => deleteDownloads = v ?? false),
+                  title: const Text('同时删除该源的下载'),
+                  subtitle: const Text('不勾选则保留，仍可离线阅读'),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('删除'),
+            ),
           ],
         ),
       ),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '删除',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
     );
     if (ok != true) return;
     if (deleteDownloads) await downloads.deleteSource(source.id);
@@ -135,42 +136,39 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .values
         .whereType<SourceUpdateAvailable>()
         .length;
-    return AppListPage(
-      title: Text(_sorting ? '拖动调整顺序' : '源管理'),
-      actions: _sorting
-          ? [
-              if (isIosInterface(context))
-                AppButton(
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => setState(() => _sorting = false),
-                  child: const Text('完成'),
-                )
-              else
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_sorting ? '拖动调整顺序' : '源管理'),
+        actions: _sorting
+            ? [
                 TextButton(
                   onPressed: () => setState(() => _sorting = false),
                   child: const Text('完成'),
                 ),
-              const SizedBox(width: 8),
-            ]
-          : [
-              AppIconButton(
-                onPressed: () => setState(() => _sorting = true),
-                label: '排序',
-                icon: const AppIcon(Icons.swap_vert),
-              ),
-              AppIconButton(
-                onPressed: _openRepositories,
-                label: '规则仓库',
-                badgeCount: updates,
-                icon: const AppIcon(Icons.inventory_2_outlined),
-              ),
-              AppIconButton(
-                onPressed: _import,
-                label: '导入源',
-                icon: const AppIcon(Icons.add),
-              ),
-            ],
-
+                const SizedBox(width: 8),
+              ]
+            : [
+                IconButton(
+                  onPressed: () => setState(() => _sorting = true),
+                  tooltip: '排序',
+                  icon: const Icon(Icons.swap_vert),
+                ),
+                IconButton(
+                  onPressed: _openRepositories,
+                  tooltip: '规则仓库',
+                  icon: Badge(
+                    isLabelVisible: updates > 0,
+                    label: Text('$updates'),
+                    child: const Icon(Icons.inventory_2_outlined),
+                  ),
+                ),
+                IconButton(
+                  onPressed: _import,
+                  tooltip: '导入源',
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+      ),
       body: switch (sources) {
         AsyncValue(:final value?) when value.isEmpty => Center(
           child: Column(
@@ -180,10 +178,10 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                 icon: Icons.extension_outlined,
                 message: '还没有安装任何源',
               ),
-              AppButton(
+              FilledButton.icon(
                 onPressed: _import,
-                icon: const AppIcon(Icons.add),
-                child: const Text('导入源'),
+                icon: const Icon(Icons.add),
+                label: const Text('导入源'),
               ),
             ],
           ),
@@ -225,72 +223,74 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     return SliverReorderableList(
       itemCount: group.length,
       onReorderItem: (from, to) => _reorder(type, group, from, to),
-      proxyDecorator: (child, _, _) => Material(child: child),
+      proxyDecorator: (child, _, _) => Material(elevation: 4, child: child),
       itemBuilder: (context, i) {
         final s = group[i];
-        return IosGroupedRow(
+        return _SourceTile(
           key: ValueKey(s.id),
-          first: i == 0,
-          last: i == group.length - 1,
-          child: _SourceTile(
-            index: i,
-            source: s,
-            sorting: _sorting,
-            repositoryStatus: statuses[s.id],
-            onEnabledChanged: (v) =>
-                ref.read(sourceRegistryProvider).setEnabled(s.id, v),
-            actions: _rowActions(s, statuses[s.id]),
-          ),
+          index: i,
+          source: s,
+          sorting: _sorting,
+          repositoryStatus: statuses[s.id],
+          onEnabledChanged: (v) =>
+              ref.read(sourceRegistryProvider).setEnabled(s.id, v),
+          onTap: () => _showActions(s, statuses[s.id]),
         );
       },
     );
   }
 
-  List<IosRowAction> _rowActions(
+  /// 点行打开的操作面板（architecture §4.7「源管理」）。
+  Future<void> _showActions(
     InstalledSource source,
     SourceRepositoryStatus? status,
-  ) {
+  ) async {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
-    IosRowAction action(
-      String label,
-      IconData icon,
-      _SourceAction id, {
-      bool destructive = false,
-    }) => IosRowAction(
-      label,
-      () => _activate(id, source, update),
-      icon: icon,
-      destructive: destructive,
+    final action = await showModalBottomSheet<_SourceAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        Widget item(_SourceAction value, IconData icon, String title) =>
+            ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              onTap: () => Navigator.of(context).pop(value),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    source.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (m != null && source.enabled)
+                  item(_SourceAction.open, Icons.open_in_new, '打开'),
+                if (update != null)
+                  item(_SourceAction.update, Icons.system_update_alt, '更新'),
+                if (SourceActions.hasSettings(source))
+                  item(_SourceAction.settings, Icons.tune, '源设置'),
+                if (m != null)
+                  item(_SourceAction.login, Icons.login, '登录 / 打开网页'),
+                item(
+                  _SourceAction.clearSession,
+                  Icons.cookie_outlined,
+                  '清除 Cookie 与登录状态',
+                ),
+                item(_SourceAction.remove, Icons.delete_outline, '删除'),
+              ],
+            ),
+          ),
+        );
+      },
     );
-    return [
-      if (m != null && source.enabled)
-        action('打开', Icons.open_in_new, _SourceAction.open),
-      if (update != null)
-        action('更新', Icons.system_update_alt, _SourceAction.update),
-      if (SourceActions.hasSettings(source))
-        action('源设置', Icons.tune, _SourceAction.settings),
-      if (m != null) action('登录 / 打开网页', Icons.login, _SourceAction.login),
-      action(
-        '清除 Cookie 与登录状态',
-        Icons.cookie_outlined,
-        _SourceAction.clearSession,
-      ),
-      action(
-        '删除',
-        Icons.delete_outline,
-        _SourceAction.remove,
-        destructive: true,
-      ),
-    ];
-  }
-
-  Future<void> _activate(
-    _SourceAction action,
-    InstalledSource source,
-    SourceUpdateAvailable? update,
-  ) async {
-    if (!mounted) return;
+    if (action == null || !mounted) return;
     final actions = SourceActions(context, ref);
     switch (action) {
       case _SourceAction.open:
@@ -323,7 +323,7 @@ class _GroupHeader extends StatelessWidget {
       child: Text(
         '${type.label}（$count）',
         style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+          color: theme.colorScheme.primary,
         ),
       ),
     );
@@ -333,12 +333,13 @@ class _GroupHeader extends StatelessWidget {
 /// 源管理的一行：只有启用开关；点行打开操作面板。排序模式下开关换成拖动柄，点行无效。
 class _SourceTile extends StatelessWidget {
   const _SourceTile({
+    super.key,
     required this.index,
     required this.source,
     required this.sorting,
     this.repositoryStatus,
     required this.onEnabledChanged,
-    required this.actions,
+    required this.onTap,
   });
 
   final int index;
@@ -348,7 +349,7 @@ class _SourceTile extends StatelessWidget {
   /// 来自仓库的源的状态（可更新 / 需要更新客户端 / 仓库已移除）。
   final SourceRepositoryStatus? repositoryStatus;
   final ValueChanged<bool> onEnabledChanged;
-  final List<IosRowAction> actions;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -371,25 +372,11 @@ class _SourceTile extends StatelessWidget {
           },
         ].join(' · ');
     final muted = theme.colorScheme.onSurfaceVariant;
-    final ios = isIosInterface(context);
-    final desktop = !ios && isDesktopPlatform(theme.platform);
-    void showActions([Offset? position]) {
-      if (ios) {
-        IosRowAction.showMenu(context, actions, title: source.name);
-      } else {
-        runAppActions(
-          context: context,
-          title: Text(source.name),
-          position: position,
-          actions: [for (final action in actions) action.toDialogAction()],
-        );
-      }
-    }
 
-    final row = Material(
+    return Material(
       type: MaterialType.transparency,
       child: ListTile(
-        leading: AppIcon(
+        leading: Icon(
           m == null ? Icons.error_outline : source.type.icon,
           color: m == null
               ? theme.colorScheme.error
@@ -409,36 +396,20 @@ class _SourceTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
         ),
-        onTap: sorting ? null : showActions,
-        onLongPress: sorting || !desktop ? null : showActions,
+        onTap: sorting ? null : onTap,
         trailing: sorting
             ? ReorderableDragStartListener(
                 index: index,
                 child: const Padding(
                   padding: EdgeInsets.all(8),
-                  child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                  child: Icon(Icons.drag_handle),
                 ),
               )
-            : AppSwitch(
+            : Switch(
                 value: source.enabled,
-                inScrollingList: true,
-                semanticLabel: '启用 ${source.name}',
                 onChanged: m == null ? null : onEnabledChanged,
               ),
       ),
-    );
-    if (ios && !sorting) {
-      return IosSwipeActions(
-        actions: actions,
-        menuTitle: source.name,
-        child: row,
-      );
-    }
-    if (sorting || !desktop) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onSecondaryTapUp: (details) => showActions(details.globalPosition),
-      child: DesktopFocusRing(child: row),
     );
   }
 }

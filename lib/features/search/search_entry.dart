@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import 'search_routes.dart';
 
 /// 页面顶部的搜索入口（窄屏与中等宽度）：外观像输入框，点击进入全局搜索页（architecture §4.7）。
@@ -28,7 +27,7 @@ class SearchEntry extends StatelessWidget {
             child: Row(
               children: [
                 const SizedBox(width: 16),
-                AppIcon(Icons.search, color: scheme.onSurfaceVariant),
+                Icon(Icons.search, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

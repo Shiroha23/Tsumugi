@@ -7,7 +7,6 @@ import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -84,14 +83,14 @@ void main() {
     expect(find.text('已完结'), findsOneWidget);
     expect(find.text('章节（2）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(AppButton, '加入书架'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '加入书架'));
     await tester.pumpAndSettle();
     final entry = await tester.runAsync(
       () => LibraryRepository(app.db).get(_sourceId, _itemId),
     );
     expect(entry?.item.mediaType, MediaType.novel);
 
-    await tester.tap(find.widgetWithText(AppButton, '开始阅读'));
+    await tester.tap(find.widgetWithText(FilledButton, '开始阅读'));
     await tester.pumpAndSettle();
     expect(
       app.router.state.uri.toString(),
@@ -132,13 +131,13 @@ void main() {
     app.router.pop();
     app.router.push(NovelRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '继续阅读'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '继续阅读'), findsOneWidget);
     expect(find.text('上次读到：第二章 雨季'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == '上次读到'),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(AppButton, '继续阅读'));
+    await tester.tap(find.widgetWithText(FilledButton, '继续阅读'));
     await tester.pumpAndSettle();
     expect(
       app.router.state.uri.toString(),

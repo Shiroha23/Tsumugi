@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/io.dart';
-import 'package:tsumugi/shared/ui/adaptive/apple_native.dart';
 
 import '../test/core/network/mock_support.dart';
 
@@ -16,14 +15,7 @@ import '../test/core/network/mock_support.dart';
 const remoteMockServer = String.fromEnvironment('TSUMUGI_MOCK_SERVER');
 
 abstract class TestMock {
-  static Future<TestMock> start({bool nativeAppleControls = false}) async {
-    // WidgetTester taps Flutter widgets. The visual run exercises UIKit views.
-    if (Platform.isIOS) {
-      PlatformVersion.reset();
-      if (!nativeAppleControls) {
-        PlatformVersion.debugOverrideVersions(iosVersion: 25);
-      }
-    }
+  static Future<TestMock> start() async {
     if (remoteMockServer.isEmpty) return _LocalMock(await MockServer.start());
     final (host, port) = switch (remoteMockServer.split(':')) {
       [final h, final p] when int.tryParse(p) != null => (h, int.parse(p)),

@@ -17,7 +17,6 @@ import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
-import '../features/settings/appearance_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
@@ -27,7 +26,6 @@ import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
-import '../shared/ui/adaptive/apple_native.dart';
 import '../sources/model/common.dart';
 import 'framed_page.dart';
 import 'shell.dart';
@@ -51,7 +49,6 @@ abstract final class Routes {
 GoRouter router(Ref ref) {
   final router = GoRouter(
     navigatorKey: ref.watch(rootNavigatorKeyProvider),
-    observers: appleNavigationObservers(),
     initialLocation: Routes.library,
     redirect: (_, state) => legacyRedirect(state.uri),
     routes: [
@@ -95,10 +92,6 @@ GoRouter router(Ref ref) {
                   GoRoute(
                     path: MeRoutes.downloadsPattern,
                     builder: (_, _) => const DownloadsPage(),
-                  ),
-                  GoRoute(
-                    path: MeRoutes.appearancePattern,
-                    builder: (_, _) => const AppearancePage(),
                   ),
                   GoRoute(
                     path: MeRoutes.videoPattern,

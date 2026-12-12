@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
@@ -68,7 +67,7 @@ class SourceAppFilters extends StatelessWidget {
       return true;
     }
 
-    await showAppSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => Consumer(
@@ -105,7 +104,7 @@ class SourceAppFilters extends StatelessWidget {
                     IconButton(
                       tooltip: '关闭',
                       onPressed: close,
-                      icon: const AppIcon(Icons.close),
+                      icon: const Icon(Icons.close),
                     ),
                   ],
                 ),
@@ -148,8 +147,7 @@ class SourceAppFilters extends StatelessWidget {
         if (hidden.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: AppButton(
-              variant: AppButtonVariant.text,
+            child: TextButton(
               onPressed: () => _openSheet(context),
               child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
             ),
@@ -193,8 +191,7 @@ class _FilterGroup extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Tooltip(
                   message: describeSourceError(error).title,
-                  child: AppButton(
-                    variant: AppButtonVariant.text,
+                  child: TextButton(
                     onPressed: onRetry,
                     child: const Text('重试'),
                   ),

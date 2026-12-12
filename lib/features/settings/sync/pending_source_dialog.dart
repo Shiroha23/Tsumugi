@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../sources/registry/providers.dart';
 import '../../sources/labels.dart';
@@ -12,7 +11,7 @@ import '../../sources/source_permissions.dart';
 Future<bool?> showPendingSourceDialog(
   BuildContext context,
   PendingSource pending,
-) => showAppDialog<bool>(
+) => showDialog<bool>(
   context: context,
   barrierDismissible: false,
   builder: (_) => PendingSourceDialog(pending: pending),
@@ -79,33 +78,34 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         preview != null &&
         !_busy &&
         (!preview.needsPermissionConfirmation || _permissionsConfirmed);
-    return AppDialog<bool>(
+    return AlertDialog(
       title: Text(widget.pending.isUpdate ? '更新同步来的源' : '安装同步来的源'),
       content: SizedBox(
         width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (preview == null && _busy)
-              const Center(child: CircularProgressIndicator()),
-            if (preview != null) ..._previewBody(preview),
-            if (_errors case final errors?) ...[
-              const SizedBox(height: 12),
-              _ErrorBox(errors),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (preview == null && _busy)
+                const Center(child: CircularProgressIndicator()),
+              if (preview != null) ..._previewBody(preview),
+              if (_errors case final errors?) ...[
+                const SizedBox(height: 12),
+                _ErrorBox(errors),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       actions: [
-        AppDialogAction<bool>(
-          onPressed: _busy ? null : () => false,
-          label: '取消',
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('取消'),
         ),
-        AppDialogAction<bool>.stayOpen(
-          isDefault: true,
+        FilledButton(
           onPressed: canInstall ? _install : null,
-          label: widget.pending.isUpdate ? '更新' : '安装',
+          child: Text(widget.pending.isUpdate ? '更新' : '安装'),
         ),
       ],
     );
@@ -124,7 +124,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       const SizedBox(height: 12),
       Row(
         children: [
-          AppIcon(m.type.icon, color: theme.colorScheme.primary),
+          Icon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
         ],
@@ -144,7 +144,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              AppIcon(
+              Icon(
                 added.contains(host) ? Icons.new_releases : Icons.public,
                 size: 16,
                 color: added.contains(host)
