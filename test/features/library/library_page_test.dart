@@ -8,9 +8,11 @@ import 'package:tsumugi/features/library/open_item.dart';
 import 'package:tsumugi/shared/download/download_repository.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/share/share_service.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../../core/storage/test_database.dart';
+import '../../shared/share/fake_share_service.dart';
 
 LibraryItem item(String id, {MediaType type = MediaType.comic}) => LibraryItem(
   sourceId: 'com.example.comic',
@@ -34,6 +36,7 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     OpenLibraryItem? open,
+    FakeShareService? share,
     Widget page = const LibraryPage(),
   }) async {
     tester.view.physicalSize = const Size(800, 1000);
@@ -44,6 +47,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           openItemProvider.overrideWithValue(open),
+          if (share != null) shareServiceProvider.overrideWithValue(share),
         ],
         child: MaterialApp(home: page),
       ),
@@ -161,17 +165,31 @@ void main() {
 
   testWidgets('长按移出书架', (tester) async {
     await tester.runAsync(() => library.add(item('a')));
-    await pumpPage(tester);
+    final share = FakeShareService();
+    await pumpPage(tester, share: share);
 
+    final card = find.byKey(const ValueKey('shelf-com.example.comic-a'));
+    final origin = tester.getRect(card);
+    await tester.longPress(card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('分享'));
+    await tester.pumpAndSettle();
+    expect(share.calls, [(text: '作品 a', origin: origin)]);
+    expect(find.text('作品 a'), findsOneWidget);
+
+    // 长按操作中的「移出书架」先确认；取消不移出。
     await tester.longPress(find.text('作品 a'));
     await tester.pumpAndSettle();
-    expect(find.text('移出书架'), findsOneWidget);
-    // 取消不移出。
+    await tester.tap(find.text('移出书架'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('移出书架吗'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.text('作品 a'), findsOneWidget);
 
     await tester.longPress(find.text('作品 a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移出书架'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '移出'));
     await tester.pumpAndSettle();

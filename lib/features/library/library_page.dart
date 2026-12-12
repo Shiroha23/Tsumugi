@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../app/theme.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
+import '../../shared/share/item_share.dart';
+import '../../shared/share/share_service.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/registry/providers.dart';
+import '../common/source_session.dart';
 import '../me/me_routes.dart';
 import '../common/cover_action.dart';
 import '../search/search_entry.dart';
@@ -58,9 +62,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ..showSnackBar(SnackBar(content: Text('已移出「${entry.item.title}」')));
   }
 
+  /// 分享文本；没有可用链接或源名时为 null（architecture §4.8 第 6 步）。
+  String? _shareText(LibraryEntry entry) {
+    final sources = ref.read(installedSourcesProvider()).value;
+    final source = sources == null
+        ? null
+        : findInstalledSource(sources, entry.sourceId);
+    return itemShareText(
+      title: entry.item.title,
+      itemId: entry.itemId,
+      baseUrl: source?.manifest?.baseUrl,
+      sourceName: source?.name,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(libraryEntriesProvider());
+    // 提前加载源清单，长按时可直接使用源名及相对详情地址。
+    ref.watch(installedSourcesProvider());
     final downloadedKeys = _downloaded
         ? ref.watch(downloadedItemKeysProvider)
         : const AsyncData(<(String, String)>{});
@@ -152,6 +172,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   entry: value[i],
                   onTap: () => openFromLibrary(context, ref, value[i].item),
                   onRemove: () => _confirmRemove(value[i]),
+                  shareText: () => _shareText(value[i]),
                 ),
               ),
             ),
@@ -319,33 +340,50 @@ class _ShelfTile extends ConsumerWidget {
     required this.entry,
     required this.onTap,
     required this.onRemove,
+    required this.shareText,
   });
 
   final LibraryEntry entry;
   final VoidCallback onTap;
   final VoidCallback onRemove;
+  final String? Function() shareText;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = entry.item;
-    Future<void> showRemoval([Offset? position]) => runAppActions(
-      context: context,
-      actions: [
-        AppDialogAction(
-          label: '移出书架',
-          onPressed: () => onRemove,
-          isDestructive: true,
-        ),
-      ],
-      position: position,
-      activateSingleOnLongPress: true,
-    );
+    // 长按 / 右键：有可用链接时提供「分享」与「移出书架」；只有移出一项时长按直接确认移出。
+    Future<void> showActions([Offset? position]) {
+      final text = shareText();
+      return runAppActions(
+        context: context,
+        actions: [
+          if (text != null)
+            AppDialogAction(
+              label: '分享',
+              onPressed: () =>
+                  () => shareItemFrom(
+                    context,
+                    ref.read(shareServiceProvider),
+                    text,
+                  ),
+            ),
+          AppDialogAction(
+            label: '移出书架',
+            onPressed: () => onRemove,
+            isDestructive: true,
+          ),
+        ],
+        position: position,
+        activateSingleOnLongPress: text == null,
+      );
+    }
+
     return CoverAction(
       label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       onTap: onTap,
-      onLongPress: showRemoval,
-      onSecondaryTapUp: (details) => showRemoval(details.globalPosition),
+      onLongPress: showActions,
+      onSecondaryTapUp: (details) => showActions(details.globalPosition),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

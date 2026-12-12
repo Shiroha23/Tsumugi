@@ -9,6 +9,7 @@ import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
+import '../../../shared/share/item_share.dart';
 import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
@@ -104,6 +105,17 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
     final detail = data.detail;
+    final sources = ref.watch(installedSourcesProvider()).value;
+    final source = sources == null
+        ? null
+        : findInstalledSource(sources, widget.sourceId);
+    final shareText = itemShareText(
+      title: detail.title,
+      itemId: widget.itemId,
+      baseUrl: source?.manifest?.baseUrl,
+      sourceName: source?.name,
+    );
+    final actions = [if (shareText != null) ItemShareButton(text: shareText)];
     final groups = _groupsOf(detail);
     final index = _group.clamp(0, groups.length - 1);
     final units = groups.isEmpty ? const <Unit>[] : groups[index].units;
@@ -249,7 +261,11 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         if (!twoColumns) {
           return CustomScrollView(
             slivers: [
-              SliverAppBar(pinned: true, title: Text(detail.title)),
+              SliverAppBar(
+                pinned: true,
+                title: Text(detail.title),
+                actions: actions,
+              ),
               SliverToBoxAdapter(child: header),
               unitsHeader,
               ?groupChips,
@@ -261,7 +277,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
         return Column(
           children: [
-            AppBar(title: Text(detail.title)),
+            AppBar(title: Text(detail.title), actions: actions),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
