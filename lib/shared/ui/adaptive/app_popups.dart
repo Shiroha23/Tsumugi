@@ -716,11 +716,14 @@ class _CupertinoSheetState extends State<_CupertinoSheet> {
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // 面板内容没有挂上面板的滚动控制器时，拖动条不可用（不抛异常）。
                     onVerticalDragStart: (_) {
+                      if (!scrollController.hasClients) return;
                       _distance = 0;
                       _startedAtHalf = _detents.size == 0.5;
                     },
                     onVerticalDragUpdate: (details) {
+                      if (!scrollController.hasClients) return;
                       _distance += details.delta.dy;
                       _detents.jumpTo(
                         (_detents.size -
@@ -729,6 +732,7 @@ class _CupertinoSheetState extends State<_CupertinoSheet> {
                       );
                     },
                     onVerticalDragEnd: (details) {
+                      if (!scrollController.hasClients) return;
                       final velocity = details.primaryVelocity ?? 0;
                       if (_startedAtHalf &&
                           _detents.size == 0.5 &&
@@ -743,8 +747,10 @@ class _CupertinoSheetState extends State<_CupertinoSheet> {
                             : 0.5,
                       );
                     },
-                    onVerticalDragCancel: () =>
-                        _settle(_detents.size >= 0.75 ? 1 : 0.5),
+                    onVerticalDragCancel: () {
+                      if (!scrollController.hasClients) return;
+                      _settle(_detents.size >= 0.75 ? 1 : 0.5);
+                    },
                     child: Semantics(
                       button: true,
                       label: '调整面板高度',
@@ -760,7 +766,10 @@ class _CupertinoSheetState extends State<_CupertinoSheet> {
                         ),
                       ),
                     ),
-                    onTap: () => _settle(_detents.size == 0.5 ? 1 : 0.5),
+                    onTap: () {
+                      if (!scrollController.hasClients) return;
+                      _settle(_detents.size == 0.5 ? 1 : 0.5);
+                    },
                   ),
                   Expanded(
                     child: PrimaryScrollController(

@@ -1236,13 +1236,34 @@ class _Contents extends StatefulWidget {
 
 class _ContentsState extends State<_Contents> {
   static const _itemExtent = 48.0;
-  late final _controller = ScrollController(
-    initialScrollOffset: math.max(0, widget.current - 3) * _itemExtent,
-  );
+
+  double get _initialOffset => math.max(0, widget.current - 3) * _itemExtent;
+
+  /// 自己的控制器：没有外层 [PrimaryScrollController] 时使用。
+  ScrollController? _own;
+  bool _jumped = false;
+
+  /// iOS 的可拖动面板经 [PrimaryScrollController] 提供滚动控制器，面板的拖动条依赖它；
+  /// 有就用它（首帧后跳到当前章节附近），没有再用自己的。
+  ScrollController _controllerFor(BuildContext context) {
+    final primary = PrimaryScrollController.maybeOf(context);
+    if (primary == null) {
+      return _own ??= ScrollController(initialScrollOffset: _initialOffset);
+    }
+    if (!_jumped) {
+      _jumped = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !primary.hasClients) return;
+        final position = primary.position;
+        primary.jumpTo(_initialOffset.clamp(0, position.maxScrollExtent));
+      });
+    }
+    return primary;
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -1262,7 +1283,7 @@ class _ContentsState extends State<_Contents> {
           ),
           Expanded(
             child: ListView.builder(
-              controller: _controller,
+              controller: _controllerFor(context),
               itemExtent: _itemExtent,
               itemCount: widget.chapters.length,
               itemBuilder: (context, i) {

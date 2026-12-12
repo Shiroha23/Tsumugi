@@ -286,4 +286,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheet.controller!.size, 1);
   });
+
+  testWidgets('sheet handle is inert when the body uses its own controller', (
+    tester,
+  ) async {
+    final own = ScrollController();
+    addTearDown(own.dispose);
+    await tester.pumpWidget(
+      _host(
+        Scaffold(
+          body: AppPlatformStyleScope(
+            style: AppPlatformStyle.cupertinoGlass,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSheet<void>(
+                  context: context,
+                  builder: (_) =>
+                      ListView(controller: own, children: const [Text('目录')]),
+                ),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    final handle = find.bySemanticsLabel('调整面板高度');
+    await tester.tap(handle);
+    await tester.drag(handle, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('目录'), findsOneWidget);
+  });
 }
