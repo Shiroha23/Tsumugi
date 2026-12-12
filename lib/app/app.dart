@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
@@ -28,19 +29,34 @@ class TsumugiApp extends ConsumerWidget {
     ref.watch(syncSchedulerProvider);
     final appearance = ref.watch(appearanceSettingsProvider);
     final router = ref.watch(routerProvider);
+    final systemAccent =
+        appearance.followSystemAccent &&
+            supportsSystemAccent(defaultTargetPlatform)
+        ? ref.watch(systemAccentProvider).asData?.value
+        : null;
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: const [_MaterialLabels.delegate],
-      theme: buildTheme(Brightness.light, accent: appearance.accent),
-      darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      theme: buildTheme(
+        Brightness.light,
+        accent: appearance.accent,
+        customAccent: systemAccent,
+      ),
+      darkTheme: buildTheme(
+        Brightness.dark,
+        accent: appearance.accent,
+        customAccent: systemAccent,
+      ),
       highContrastTheme: buildTheme(
         Brightness.light,
         accent: appearance.accent,
+        customAccent: systemAccent,
         highContrast: true,
       ),
       highContrastDarkTheme: buildTheme(
         Brightness.dark,
         accent: appearance.accent,
+        customAccent: systemAccent,
         highContrast: true,
       ),
       themeMode: appearance.themeMode,

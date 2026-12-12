@@ -24,6 +24,7 @@ final class AppearancePreferences {
   const AppearancePreferences({
     this.themeMode = ThemeMode.system,
     this.accent = AccentColor.blue,
+    this.followSystemAccent = false,
   });
 
   factory AppearancePreferences.fromJson(Map<String, dynamic> json) =>
@@ -32,30 +33,38 @@ final class AppearancePreferences {
             ThemeMode.values.asNameMap()[json['themeMode']] ?? ThemeMode.system,
         accent:
             AccentColor.values.asNameMap()[json['accent']] ?? AccentColor.blue,
+        followSystemAccent: json['followSystemAccent'] == true,
       );
 
   final ThemeMode themeMode;
   final AccentColor accent;
+  final bool followSystemAccent;
 
-  AppearancePreferences copyWith({ThemeMode? themeMode, AccentColor? accent}) =>
-      AppearancePreferences(
-        themeMode: themeMode ?? this.themeMode,
-        accent: accent ?? this.accent,
-      );
+  AppearancePreferences copyWith({
+    ThemeMode? themeMode,
+    AccentColor? accent,
+    bool? followSystemAccent,
+  }) => AppearancePreferences(
+    themeMode: themeMode ?? this.themeMode,
+    accent: accent ?? this.accent,
+    followSystemAccent: followSystemAccent ?? this.followSystemAccent,
+  );
 
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode.name,
     'accent': accent.name,
+    'followSystemAccent': followSystemAccent,
   };
 
   @override
   bool operator ==(Object other) =>
       other is AppearancePreferences &&
       other.themeMode == themeMode &&
-      other.accent == accent;
+      other.accent == accent &&
+      other.followSystemAccent == followSystemAccent;
 
   @override
-  int get hashCode => Object.hash(themeMode, accent);
+  int get hashCode => Object.hash(themeMode, accent, followSystemAccent);
 }
 
 abstract interface class AppearancePreferencesStore {
@@ -153,6 +162,9 @@ class AppearanceSettings extends Notifier<AppearancePreferences> {
 
   Future<void> setAccent(AccentColor accent) =>
       change((p) => p.copyWith(accent: accent));
+
+  Future<void> setFollowSystemAccent(bool follow) =>
+      change((p) => p.copyWith(followSystemAccent: follow));
 }
 
 final appearanceSettingsProvider =
