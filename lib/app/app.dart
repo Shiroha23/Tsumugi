@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
 import '../shared/webview/providers.dart';
@@ -24,11 +25,24 @@ class TsumugiApp extends ConsumerWidget {
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
     final appearance = ref.watch(appearanceSettingsProvider);
+    final systemAccent =
+        appearance.followSystemAccent &&
+            supportsSystemAccent(defaultTargetPlatform)
+        ? ref.watch(systemAccentProvider).asData?.value
+        : null;
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: const [_MaterialLabels.delegate],
-      theme: buildTheme(Brightness.light, accent: appearance.accent),
-      darkTheme: buildTheme(Brightness.dark, accent: appearance.accent),
+      theme: buildTheme(
+        Brightness.light,
+        accent: appearance.accent,
+        customAccent: systemAccent,
+      ),
+      darkTheme: buildTheme(
+        Brightness.dark,
+        accent: appearance.accent,
+        customAccent: systemAccent,
+      ),
       themeMode: appearance.themeMode,
       routerConfig: ref.watch(routerProvider),
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
