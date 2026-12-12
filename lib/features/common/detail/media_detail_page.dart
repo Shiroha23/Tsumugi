@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../shared/history/providers.dart';
@@ -553,38 +554,40 @@ class _Actions extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
+            AppButton(
+              variant: AppButtonVariant.secondary,
               icon: Icon(
                 inLibrary ? Icons.bookmark : Icons.bookmark_add_outlined,
               ),
-              label: Text(inLibrary ? '已在书架' : '加入书架'),
               onPressed: inLibraryAsync.hasValue
                   ? () => _toggleLibrary(ref, inLibrary)
                   : null,
+              child: Text(inLibrary ? '已在书架' : '加入书架'),
             ),
-            FilledButton.icon(
+            AppButton(
               icon: Icon(
                 mediaType == MediaType.video
                     ? Icons.play_arrow
                     : Icons.menu_book,
               ),
-              label: Text(switch ((mediaType, progress != null)) {
+              onPressed: read,
+              child: Text(switch ((mediaType, progress != null)) {
                 (MediaType.video, true) => '继续播放',
                 (MediaType.video, false) => '开始播放',
                 (_, true) => '继续阅读',
                 (_, false) => '开始阅读',
               }),
-              onPressed: read,
             ),
             if (mediaType == MediaType.comic ||
                 mediaType == MediaType.novel ||
                 mediaType == MediaType.video)
-              OutlinedButton.icon(
+              AppButton(
+                variant: AppButtonVariant.secondary,
                 icon: const Icon(Icons.download_outlined),
-                label: const Text('下载'),
                 onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
                     ? null
                     : () => _download(context),
+                child: const Text('下载'),
               ),
             ...?extraActions?.call(context, detail, coverHeaders),
           ],

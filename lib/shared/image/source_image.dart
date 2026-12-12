@@ -153,7 +153,7 @@ class ImageErrorPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? Theme.of(context).colorScheme.outline;
-    return InkWell(
+    final placeholder = InkWell(
       onTap: onRetry,
       child: Center(
         child: Column(
@@ -165,6 +165,13 @@ class ImageErrorPlaceholder extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!compact || onRetry == null) return placeholder;
+    return Semantics(
+      container: true,
+      button: true,
+      label: '重试加载图片',
+      child: placeholder,
     );
   }
 }

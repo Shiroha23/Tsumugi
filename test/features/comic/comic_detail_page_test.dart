@@ -6,6 +6,7 @@ import 'package:tsumugi/shared/share/item_share.dart';
 import 'package:tsumugi/shared/share/share_service.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import '../../shared/share/fake_share_service.dart';
 import '../../sources/runtime/runtime_support.dart';
@@ -89,7 +90,7 @@ void main() {
     expect(find.text('日常'), findsOneWidget);
     expect(find.text('一个关于在星星上搭建小屋的虚构故事。'), findsOneWidget);
     // 没有阅读进度：显示“开始阅读”。
-    expect(find.widgetWithText(FilledButton, '开始阅读'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '开始阅读'), findsOneWidget);
     expect(find.textContaining('上次读到'), findsNothing);
 
     expect(find.text('章节（3）'), findsOneWidget);

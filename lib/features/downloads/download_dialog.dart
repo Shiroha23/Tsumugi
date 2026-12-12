@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/export/export_models.dart' show ExportRange, unitGroupsOf;
 import '../../shared/library/library_item.dart';
@@ -18,7 +19,7 @@ Future<int?> showDownloadDialog(
   BuildContext context, {
   required LibraryItem item,
   required Detail detail,
-}) => showDialog<int>(
+}) => showAppDialog<int>(
   context: context,
   builder: (_) => DownloadDialog(item: item, detail: detail),
 );
@@ -134,84 +135,81 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
     final count = _mode == _RangeMode.all
         ? units.length
         : (_end - _start).abs() + 1;
-    return AlertDialog(
+    return AppDialog<int>(
       title: const Text('下载'),
       content: SizedBox(
         width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_groups.length > 1) ...[
-                Text('线路', style: theme.textTheme.labelLarge),
-                DropdownButton<int>(
-                  isExpanded: true,
-                  value: _group,
-                  items: [
-                    for (final (i, g) in _groups.indexed)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text('${g.name}（${g.units.length} $_unitWord）'),
-                      ),
-                  ],
-                  onChanged: (v) => v == null ? null : _selectGroup(v),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Text('范围', style: theme.textTheme.labelLarge),
-              RadioGroup<_RangeMode>(
-                groupValue: _mode,
-                onChanged: (v) => setState(() => _mode = v ?? _mode),
-                child: Column(
-                  children: [
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RangeMode.all,
-                      title: Text(
-                        _video
-                            ? '全部剧集（${units.length} 集）'
-                            : '全部章节（${units.length} 章）',
-                      ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_groups.length > 1) ...[
+              Text('线路', style: theme.textTheme.labelLarge),
+              DropdownButton<int>(
+                elevation: 0,
+                isExpanded: true,
+                value: _group,
+                items: [
+                  for (final (i, g) in _groups.indexed)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text('${g.name}（${g.units.length} $_unitWord）'),
                     ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _RangeMode.span,
-                      title: Text(_video ? '起止剧集' : '起止章节'),
-                    ),
-                  ],
-                ),
+                ],
+                onChanged: (v) => v == null ? null : _selectGroup(v),
               ),
-              if (_mode == _RangeMode.span && units.isNotEmpty) ...[
-                _unitPicker('从', _start, (v) => setState(() => _start = v)),
-                _unitPicker('到', _end, (v) => setState(() => _end = v)),
-              ],
-              if (_video) ..._qualityPicker(theme),
               const SizedBox(height: 8),
-              Text(
-                _video
-                    ? '将下载 $count 集（已下载的剧集跳过），用于应用内离线播放。'
-                          '直播与不支持的加密方式不能下载。下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。'
-                    : '将下载 $count 章（已下载的章节跳过），用于应用内离线阅读。'
-                          '下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
             ],
-          ),
+            Text('范围', style: theme.textTheme.labelLarge),
+            RadioGroup<_RangeMode>(
+              groupValue: _mode,
+              onChanged: (v) => setState(() => _mode = v ?? _mode),
+              child: Column(
+                children: [
+                  RadioListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _RangeMode.all,
+                    title: Text(
+                      _video
+                          ? '全部剧集（${units.length} 集）'
+                          : '全部章节（${units.length} 章）',
+                    ),
+                  ),
+                  RadioListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _RangeMode.span,
+                    title: Text(_video ? '起止剧集' : '起止章节'),
+                  ),
+                ],
+              ),
+            ),
+            if (_mode == _RangeMode.span && units.isNotEmpty) ...[
+              _unitPicker('从', _start, (v) => setState(() => _start = v)),
+              _unitPicker('到', _end, (v) => setState(() => _end = v)),
+            ],
+            if (_video) ..._qualityPicker(theme),
+            const SizedBox(height: 8),
+            Text(
+              _video
+                  ? '将下载 $count 集（已下载的剧集跳过），用于应用内离线播放。'
+                        '直播与不支持的加密方式不能下载。下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。'
+                  : '将下载 $count 章（已下载的章节跳过），用于应用内离线阅读。'
+                        '下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
+        AppDialogAction<int>(onPressed: () => null, label: '取消'),
+        AppDialogAction<int>.stayOpen(
+          isDefault: true,
           onPressed: units.isEmpty || _busy || (_video && _qualities == null)
               ? null
               : _download,
-          child: const Text('开始下载'),
+          label: '开始下载',
         ),
       ],
     );
@@ -237,6 +235,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         )
       else
         DropdownButton<String>(
+          elevation: 0,
           key: const ValueKey('download-quality'),
           isExpanded: true,
           value: _quality,
@@ -255,6 +254,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           SizedBox(width: 32, child: Text(label)),
           Expanded(
             child: DropdownButton<int>(
+              elevation: 0,
               key: ValueKey('download-range-$label'),
               isExpanded: true,
               value: value.clamp(0, _units.length - 1),

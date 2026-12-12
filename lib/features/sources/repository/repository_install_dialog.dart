@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
@@ -28,7 +29,7 @@ Future<RepositoryInstallResult> showRepositoryInstallDialog(
   required RepositoryEntry entry,
   String? position,
 }) async =>
-    await showDialog<RepositoryInstallResult>(
+    await showAppDialog<RepositoryInstallResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => RepositoryInstallDialog(
@@ -111,53 +112,45 @@ class _RepositoryInstallDialogState
     final preview = _preview;
     final upgrade = preview?.existing != null;
     final title = upgrade ? '更新源' : '安装源';
-    return AlertDialog(
+    return AppDialog<RepositoryInstallResult>(
       title: Text(
         widget.position == null ? title : '$title（${widget.position}）',
       ),
       content: SizedBox(
         width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (preview != null)
-                ..._previewBody(preview)
-              else if (_busy)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              if (_errors case final errors?) ...[
-                const SizedBox(height: 12),
-                RepositoryMessageBox(messages: errors, error: true),
-              ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (preview != null)
+              ..._previewBody(preview)
+            else if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_errors case final errors?) ...[
+              const SizedBox(height: 12),
+              RepositoryMessageBox(messages: errors, error: true),
             ],
-          ),
+          ],
         ),
       ),
       actions: [
         if (widget.position != null)
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () =>
-                      Navigator.of(context)
-                          .pop(RepositoryInstallResult.stopped),
-            child: const Text('停止'),
+          AppDialogAction<RepositoryInstallResult>(
+            onPressed: _busy ? null : () => RepositoryInstallResult.stopped,
+            label: '停止',
           ),
-        TextButton(
-          onPressed: _busy
-              ? null
-              : () =>
-                    Navigator.of(context).pop(RepositoryInstallResult.skipped),
-          child: Text(widget.position == null ? '取消' : '跳过'),
+        AppDialogAction<RepositoryInstallResult>(
+          onPressed: _busy ? null : () => RepositoryInstallResult.skipped,
+          label: widget.position == null ? '取消' : '跳过',
         ),
         if (preview != null)
-          FilledButton(
+          AppDialogAction<RepositoryInstallResult>.stayOpen(
+            isDefault: true,
             onPressed: _busy ? null : _install,
-            child: Text(upgrade ? '更新' : '安装'),
+            label: upgrade ? '更新' : '安装',
           ),
       ],
     );
