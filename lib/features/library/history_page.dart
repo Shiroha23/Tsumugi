@@ -72,29 +72,43 @@ class _HistoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
-    return ListTile(
-      leading: SizedBox(
-        width: 42,
-        child: CoverImage(
-          sourceId: p.item.sourceId,
-          url: p.item.cover,
-          headers: p.item.coverHeaders,
+    void resume() => openFromLibrary(context, ref, p.item, progress: p);
+    void details() => openFromLibrary(context, ref, p.item);
+    void remove() =>
+        ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
+    return AppRowActions(
+      actions: [
+        AppDialogAction(label: '继续', onPressed: () => resume),
+        AppDialogAction(label: '查看详情', onPressed: () => details),
+        AppDialogAction(
+          label: '删除记录',
+          onPressed: () => remove,
+          isDestructive: true,
         ),
+      ],
+      builder: (onLongPress) => ListTile(
+        leading: SizedBox(
+          width: 42,
+          child: CoverImage(
+            sourceId: p.item.sourceId,
+            url: p.item.cover,
+            headers: p.item.coverHeaders,
+          ),
+        ),
+        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: IconButton(
+          tooltip: '删除记录',
+          icon: const Icon(Icons.close),
+          onPressed: remove,
+        ),
+        onTap: resume,
+        onLongPress: onLongPress,
       ),
-      title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: IconButton(
-        tooltip: '删除记录',
-        icon: const Icon(Icons.close),
-        onPressed: () => ref
-            .read(historyRepositoryProvider)
-            .removeHistory(p.sourceId, p.itemId),
-      ),
-      onTap: () => openFromLibrary(context, ref, p.item, progress: p),
     );
   }
 }

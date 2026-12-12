@@ -177,15 +177,19 @@ void main() {
     expect(share.calls, [(text: '作品 a', origin: origin)]);
     expect(find.text('作品 a'), findsOneWidget);
 
+    // 长按操作中的「移出书架」先确认；取消不移出。
     await tester.longPress(find.text('作品 a'));
     await tester.pumpAndSettle();
-    expect(find.text('移出书架'), findsOneWidget);
-    // 取消不移出。
+    await tester.tap(find.text('移出书架'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('移出书架吗'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(find.text('作品 a'), findsOneWidget);
 
     await tester.longPress(find.text('作品 a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移出书架'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '移出'));
     await tester.pumpAndSettle();

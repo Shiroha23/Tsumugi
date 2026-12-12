@@ -50,6 +50,7 @@ class _FramedRoute<T> extends PageRoute<T>
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
     if (WindowClass.of(context) != WindowClass.expanded) {
       return super.buildTransitions(
         context,
@@ -102,6 +103,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
       child: Focus(
         autofocus: true,
         child: Material(
+          type: MaterialType.transparency,
           child: Row(
             children: [
               if (expanded) ...[
@@ -113,7 +115,10 @@ class _SidebarFrameState extends State<SidebarFrame> {
               ],
               Expanded(
                 key: const ValueKey('framed-content'),
-                child: widget.child,
+                child: Material(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: widget.child,
+                ),
               ),
             ],
           ),

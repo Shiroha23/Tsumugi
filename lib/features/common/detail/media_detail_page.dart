@@ -10,6 +10,7 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/share/item_share.dart';
+import '../../../shared/ui/desktop_interaction.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
@@ -209,26 +210,28 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
           ? Icon(Icons.check, color: muted, semanticLabel: '已读')
           : null;
       final download = _downloadMark(downloaded[unit.id], muted);
-      return ListTile(
-        title: Text(
-          unit.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: read && !current ? TextStyle(color: muted) : null,
-        ),
-        subtitle: unit.updatedAt == null
-            ? null
-            : Text(unit.updatedAt!, maxLines: 1),
-        trailing: download == null
-            ? mark
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [download, ?mark],
-              ),
-        // 打开上次读到的章节时从记录的页码继续。
-        onTap: () => context.push(
-          widget.readerLocation(unit.id, current ? progress : null),
+      return DesktopFocusRing(
+        child: ListTile(
+          title: Text(
+            unit.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: read && !current ? TextStyle(color: muted) : null,
+          ),
+          subtitle: unit.updatedAt == null
+              ? null
+              : Text(unit.updatedAt!, maxLines: 1),
+          trailing: download == null
+              ? mark
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [download, ?mark],
+                ),
+          // 打开上次读到的章节时从记录的页码继续。
+          onTap: () => context.push(
+            widget.readerLocation(unit.id, current ? progress : null),
+          ),
         ),
       );
     }

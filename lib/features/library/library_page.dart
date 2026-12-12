@@ -22,8 +22,6 @@ import '../sources/labels.dart';
 import 'history_page.dart';
 import 'open_item.dart';
 
-enum _ShelfAction { share, remove }
-
 /// 书架（首页，architecture §4.7）：搜索入口、「继续」、类型筛选与书架网格在同一页。
 /// 历史与下载在「我的」里（宽屏在侧栏）。
 class LibraryPage extends ConsumerStatefulWidget {
@@ -40,41 +38,21 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   /// 「已下载」筛选：只列有已下载章节的条目（与类型筛选互斥）。
   bool _downloaded = false;
 
-  Future<void> _showShelfActions(
-    BuildContext anchor,
-    LibraryEntry entry,
-  ) async {
-    final sources = ref.read(installedSourcesProvider()).value;
-    final source = sources == null
-        ? null
-        : findInstalledSource(sources, entry.sourceId);
-    final shareText = itemShareText(
-      title: entry.item.title,
-      itemId: entry.itemId,
-      baseUrl: source?.manifest?.baseUrl,
-      sourceName: source?.name,
-    );
-    final action = await showAppDialog<_ShelfAction>(
-      context: anchor,
+  Future<void> _confirmRemove(LibraryEntry entry) async {
+    final ok = await showAppDialog<bool>(
+      context: context,
       title: const Text('移出书架'),
       content: Text('确定把「${entry.item.title}」移出书架吗？阅读进度会保留。'),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => null),
-        if (shareText != null)
-          AppDialogAction(label: '分享', onPressed: () => _ShelfAction.share),
+        AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
           label: '移出',
-          onPressed: () => _ShelfAction.remove,
+          onPressed: () => true,
           isDestructive: true,
         ),
       ],
     );
-    if (!mounted) return;
-    if (action == _ShelfAction.share && shareText != null && anchor.mounted) {
-      await shareItemFrom(anchor, ref.read(shareServiceProvider), shareText);
-      return;
-    }
-    if (action != _ShelfAction.remove) return;
+    if (ok != true) return;
     await ref
         .read(libraryRepositoryProvider)
         .remove(entry.sourceId, entry.itemId);
@@ -82,6 +60,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('已移出「${entry.item.title}」')));
+  }
+
+  /// 分享文本；没有可用链接或源名时为 null（architecture §4.8 第 6 步）。
+  String? _shareText(LibraryEntry entry) {
+    final sources = ref.read(installedSourcesProvider()).value;
+    final source = sources == null
+        ? null
+        : findInstalledSource(sources, entry.sourceId);
+    return itemShareText(
+      title: entry.item.title,
+      itemId: entry.itemId,
+      baseUrl: source?.manifest?.baseUrl,
+      sourceName: source?.name,
+    );
   }
 
   @override
@@ -179,7 +171,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 itemBuilder: (context, i) => _ShelfTile(
                   entry: value[i],
                   onTap: () => openFromLibrary(context, ref, value[i].item),
-                  onLongPress: (anchor) => _showShelfActions(anchor, value[i]),
+                  onRemove: () => _confirmRemove(value[i]),
+                  shareText: () => _shareText(value[i]),
                 ),
               ),
             ),
@@ -262,6 +255,13 @@ class _ContinueCard extends ConsumerWidget {
     final fraction = page != null && count != null && count > 0
         ? ((page + 1) / count).clamp(0.0, 1.0)
         : null;
+    void openDetails() => openFromLibrary(context, ref, p.item);
+    Future<void> showDetails([Offset? position]) => runAppActions(
+      context: context,
+      actions: [AppDialogAction(label: '查看详情', onPressed: () => openDetails)],
+      position: position,
+      activateSingleOnLongPress: true,
+    );
     return SizedBox(
       width: 248,
       child: Card.filled(
@@ -276,7 +276,8 @@ class _ContinueCard extends ConsumerWidget {
               '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
-          onLongPress: () => openFromLibrary(context, ref, p.item),
+          onLongPress: showDetails,
+          onSecondaryTapUp: (details) => showDetails(details.globalPosition),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
@@ -338,22 +339,51 @@ class _ShelfTile extends ConsumerWidget {
   const _ShelfTile({
     required this.entry,
     required this.onTap,
-    required this.onLongPress,
+    required this.onRemove,
+    required this.shareText,
   });
 
   final LibraryEntry entry;
   final VoidCallback onTap;
-  final void Function(BuildContext) onLongPress;
+  final VoidCallback onRemove;
+  final String? Function() shareText;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = entry.item;
+    // 长按 / 右键：有可用链接时提供「分享」与「移出书架」；只有移出一项时长按直接确认移出。
+    Future<void> showActions([Offset? position]) {
+      final text = shareText();
+      return runAppActions(
+        context: context,
+        actions: [
+          if (text != null)
+            AppDialogAction(
+              label: '分享',
+              onPressed: () =>
+                  () => shareItemFrom(
+                    context,
+                    ref.read(shareServiceProvider),
+                    text,
+                  ),
+            ),
+          AppDialogAction(
+            label: '移出书架',
+            onPressed: () => onRemove,
+            isDestructive: true,
+          ),
+        ],
+        position: position,
+        activateSingleOnLongPress: text == null,
+      );
+    }
+
     return CoverAction(
       label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
-      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      onLongPress: () => onLongPress(context),
+      onLongPress: showActions,
+      onSecondaryTapUp: (details) => showActions(details.globalPosition),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
