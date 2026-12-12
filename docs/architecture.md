@@ -38,7 +38,7 @@
 | 文件选择 / 保存 | [`file_picker`](https://pub.dev/packages/file_picker)（MIT） | M1 导入清单；M3 起 `saveFile` 用于保存导出文件 |
 | 凭据存储 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) 11.2.0（BSD-3，含各平台实现包） | M6：WebDAV 密码，见 §4.6；Android 7.0+（插件 minSdk 24；RSA OAEP + AES-GCM）、iOS 13+（Keychain）、Windows（DPAPI 加密的 JSON 文件，旧版凭据管理器数据经 C++ 插件兼容读取，构建需 VS 的 C++ ATL） |
 | WebDAV | 自实现（基于 dio） | M6：只需 `PROPFIND` / `MKCOL` / `GET` / `PUT`，见 §4.6 |
-| 界面风格 | 自有一套控件（基于 Flutter Material 组件重绘），三端统一，不用平台原生控件 | 2026-12 设计已定：方向 D，见 §4.8 |
+| 界面风格 | 各平台遵循自己的规范：Android Material 3 Expressive（`material_ui`）、Windows Fluent 2（`fluent_ui`）、iOS HIG（`cupertino_ui` + 原生液态玻璃控件） | 2026-12 设计草稿，见 §4.8；取代方向 D |
 
 依赖版本在引入时以 pub.dev 最新稳定版为准，并锁定在 `pubspec.lock`。
 
@@ -95,7 +95,7 @@ lib/
     video/                # 播放器选项、按源建立代理会话（M4）
     download/             # 下载管理
     sync/                 # WebDAV 同步
-    ui/adaptive/          # 控件层：三端统一的 Tsumugi 控件（§4.8）
+    ui/adaptive/          # 控件层：按平台分派到 Material 3 Expressive / Fluent 2 / Cupertino（§4.8）
   features/
     comic/  novel/  video/  music/
     common/               # 各媒体共用的页面组件（作品详情、阅读顺序、列表条目行）
@@ -478,7 +478,7 @@ docs/
 
 ### 4.7 界面结构：导航与信息架构（2026-12，设计）
 
-> 状态：方向已定（2026-12-11，用户选定“方案 A：书架 + 源”），第 1–4 步已实现（外壳、「我的」与搜索入口；源启动台与源管理；宽屏内容区；书架与搜索的内容）。只定结构与交互；颜色、字体、封面样式等视觉见 §4.8。
+> 状态：方向已定（2026-12-11，用户选定“方案 A：书架 + 源”），第 1–4 步已实现（外壳、「我的」与搜索入口；源启动台与源管理；宽屏内容区；书架与搜索的内容）。只定结构；导航控件的具体形态、颜色、字体与交互按平台见 §4.8（§4.7 中的「底部 NavigationBar」「侧栏」等指导航位置，具体控件以 §4.8 为准）。
 > 本节取代 2026-12-07 方案（PR #116，已关闭）中“源管理移入设置页”的设想，以及 §5.1 中「发现」作为独立标签页的安排。
 
 **起因**：此前几轮界面改造只换视觉，导航与跳转没变，用户的评价是“都差不多”。按代码梳理，结构上的问题是：
@@ -583,94 +583,168 @@ docs/
 
 完成后再进入视觉设计（颜色、字体、封面与组件样式），不与以上结构 PR 混在一起；视觉设计见 §4.8。
 
-### 4.8 视觉设计：方向 D，三端统一（2026-12，设计）
+### 4.8 视觉与交互设计：各平台遵循自己的规范（2026-12，设计）
 
-> 状态：方向已定（2026-12-12）。此前按「内容统一、控件原生」实现的 #149–#159 已全部撤销（#160），按本节从头实现。只改视觉、控件与系统交互，不改 §4.7 的结构与路由。
+> 状态：设计已定（2026-12-14 用户确认画布示意图），尚未实现。目标由用户确定：Windows 按 Fluent 2、iOS 按 Apple Human Interface Guidelines（HIG）、Android 按 Material 3 Expressive，
+> 不只是外观，还包括控件、导航与布局、交互与手势、系统集成（#168、#169、#170）。不改 §4.7 的信息架构与路由。
+> 此前的「方向 D：三端统一」（#161–#167 已合并的第 1–6 步）是一次尝试，本节取代它；其中与平台无关的部分保留（见「沿用方向 D 的部分」）。
 
-**取舍**（三轮草图，在设计讨论中给用户看过）
+**取舍**（四轮，均在设计讨论中给用户看过）
 
 | 方向 | 结论 |
 |---|---|
 | 第一轮：藍染与纸 / 夜幕影院 / 青瓷柔和（同一线框换三套配色与圆角） | 不采用：差别只在颜色 |
-| 第二轮：简约统一（方向 D：黑白灰 + 一个强调色，平面、无阴影，三端同一套组件） | **采用** |
-| 第三轮：内容统一、控件原生（iOS 液态玻璃、Android Material 3、Windows Fluent、Mica） | 不采用。曾实现（#149–#159），用户在实机走查后决定撤销：不用任何原生控件或窗口材质 |
+| 第二轮：内容统一、控件原生（#149–#159） | 撤销（#160）。问题见下「上一轮的教训」，不是方向错，是做法错 |
+| 第三轮：方向 D，三端统一、不用原生控件（#161–#167） | 用户的尝试，最终不采用；已实现的与平台无关的部分保留 |
+| 第四轮：各平台遵循自己的规范 | **采用**（本节） |
 
-**原则**：三端是同一个应用。页面结构、控件、图标、选中态、对话框、底部面板、菜单、页面转场与滚动效果都一样，
-不跟随 Material / iOS / Windows 各自的风格，不用任何平台原生控件（包括 iOS 液态玻璃、Cupertino 控件、Windows Mica / Fluent）。只保留看不出风格差异、但关系到能不能用的平台行为（见下文「平台行为」）。
+**上一轮的教训**（#149–#159 实机走查后撤销的原因，本节的做法据此制定）
 
-**配色**（浅色 / 深色）。界面本身只有黑白灰，强调色只用于进度条、链接、更新标记、主按钮和开关的开启态。
+1. 方向在中途反复（先原生，又部分改回统一），两种做法混在同一批页面里，哪个平台都不像。→ 本节一次定清三个平台各自的做法，不再混用；平台之间只共享 §4.7 的结构与内容。
+2. 设计图画了实现不了或没去实现的效果（iOS 液态玻璃在预览图里有，代码里没有）。→ 设计图只画已经确认技术路径的东西；原生效果先做小样（spike）验证，再进设计图。
+3. 只看测试截图就合并，真实窗口与真机没看；为赶合并把视觉细节放在最后。→ 每步在真实窗口 / 真机（或 CI 模拟器）上逐页看浅色、深色与各宽度，并与该平台的系统自带应用对照截图后才开 PR（见「验收」）。
+4. 细节不统一（侧栏写「设置」进去是「我的」、缩进不齐、选中项像被禁用）。→ 每步附逐页检查清单。
 
-| 角色 | 浅色 | 深色 |
-|---|---|---|
-| 背景 | `#FFFFFF` | `#111111` |
-| 侧栏 / 栏 | `#FAFAFA` | `#151515` |
-| 卡片、输入框底 | `#F5F5F5` / `#F2F2F2` | `#1B1B1B` / `#1F1F1F` |
-| 选中底（侧栏、导航） | `#EDEDED` | `#262626` |
-| 分隔线 | `#E3E3E3` | `#2C2C2C` |
-| 文字 / 次要文字 | `#141414` / `#6B6B6B` | `#F0F0F0` / `#9A9A9A` |
-| 强调色（默认蓝） | `#2F6BFF` | 同色相提亮，文字用时对背景 ≥ 4.5:1 |
+**共同原则**
 
-- 强调色可选预设：蓝 `#2F6BFF`（默认）、红 `#E5484D`、青绿 `#12A594`、橙 `#F76B15`；深色下各自提亮，对比度由测试校验。
-- 「跟随系统颜色」（默认关）：Android 12+ 取壁纸主色，Windows、macOS、Linux 取系统强调色；只替换强调色，灰阶不变。iOS 和取不到颜色的平台隐藏此项。
-- 类型筛选的选中项为反色（浅色黑底白字、深色白底黑字），不用强调色。
+- **规范为准**：每个平台的控件、导航、页面结构、转场、滚动、图标、字体、配色体系都按该平台的规范与系统自带应用的做法；规范没有规定的，参照该平台的系统应用（见「对照应用」）。
+- **命名**：顶层的「书架」在界面上改称「收藏」（2026-12-13 用户决定：内容包括视频与音乐，「书架」不贴切）。路由 `/library` 与代码标识符不变；
+  「加入书架 / 移出书架」改为「收藏 / 取消收藏」，搜索的「书架中」分组改为「收藏中」，搜索提示改为「搜索收藏和所有源」。图标用各平台的书签图标（Material Symbols `bookmarks`、SF Symbols `bookmark`、Fluent `Bookmark`，选中时填充），不用星形（易与评分混淆）或爱心（表示喜欢）。§4.7 及更早的文字保留原称呼，以本条为准。
+- **三端共享的**：§4.7 的信息架构（收藏 · 源 · 我的）与路由、页面上有哪些内容与操作、内容组件的信息（封面、标题、进度、源名称）、骨架占位的位置与尺寸。
+- **按平台实现的**：外壳导航、页面框架（标题栏 / 应用栏 / 导航栏）、全部控件与弹出层、转场、滚动物理、图标、配色与字体、手势与快捷键、系统集成。
+- **只认真原生或官方实现**：Android 用 Flutter 官方的 Material 库；iOS 用 Flutter 官方的 Cupertino 库，液态玻璃等 Flutter 画不出的系统材质用真正的 UIKit / SwiftUI 视图；
+  Windows 用 `fluent_ui`（Fluent 2 的 Flutter 实现，没有官方库）。不用“模仿某平台的第三方皮肤”。系统集成（通知、分享、小组件、媒体控制）调用平台原生接口。
+- **Flutter 的边界**：Tsumugi 的界面由 Flutter 绘制，除少数用原生视图嵌入的控件外，像素不是系统画的。目标是外观、尺寸、动效与交互都符合规范，用户看不出差别；做不到的写进「已知差距」，不假装做到。
 
-**字体与字号**：各平台系统黑体，不打包字体（三端字形略有差别，其余一致）；小说阅读器的正文字体是阅读设置，不受此约束。
-字号：页面标题 22 粗、分组标题 15 粗、封面标题 13 中、正文 14 常规（行高 1.6）、辅助信息 12 次要色；随系统字号缩放，最大字号下不得溢出。
-页面标题三端都在内容区左上，不用 iOS 大标题、不居中。
+**对照应用**（验收时并排截图对比）
 
-**内容组件**：封面 3:4、圆角 8、无阴影，加 1px 半透明内描边；标题两行在封面下，源名称为次要色。
-「继续」卡片与其他卡片为浅灰底、圆角 12、无描边；进度条 3px、强调色。源图块为圆角 14 的灰底方块加源名称首字。
-间距为 4 的倍数，页边 24（窄屏 16）。
+| 平台 | 对照 |
+|---|---|
+| Android | Google 文件、Google Play 图书、系统设置（Android 16 起的 Material 3 Expressive 版本） |
+| Windows | Windows 11 设置、Microsoft Store、媒体播放器 |
+| iOS | 图书（Apple Books）、设置、音乐（iOS 26） |
 
-**控件**（三端同一套；颜色取上表灰阶，深浅色各一套；全部无阴影，层次靠灰阶与遮罩）：
-- 开关：开启为强调色、关闭为灰底，白色圆钮。分段选择：灰底中的白色滑块（深色为提亮的灰块），圆角 10。滑块：4px 细轨道（已选部分强调色）加白色圆钮。
-- 按钮圆角 10：主按钮强调色、次要按钮灰底、危险操作红底白字。输入框为输入框底色、圆角 10、无描边。
-- 对话框圆角 16、白底（深色为卡片色）、1px 分隔线色描边，按钮右对齐。底部面板顶部圆角 16、带拖动条。
-- 操作菜单：触屏上长按弹出底部操作面板；鼠标右键在指针处弹出同样内容、同样样式的浮动菜单。
-- 侧栏、底栏、导航轨、标签与筛选的选中态都是灰底圆角加粗，不用强调色指示条，不用水波纹；按下变灰，悬停变浅灰，键盘焦点有可见焦点框。
-- 设置页的分组：分组标题 + 浅灰底圆角 12 的卡片，行间分隔线。
-- 图标：三端都用 Material Symbols 线性图标（`Icons.*_outlined` / `_rounded` 一套），选中项用实心字形。
+#### 4.8.1 Android：Material 3 Expressive
 
-**导航**：窄屏（< 600）底栏、中屏导航轨、宽屏（≥ 840）侧栏，三端相同（§4.7）。底栏为栏底色、上边一条分隔线，不透明、不模糊。
-Windows 保留系统自带的标题栏（2026-12-13 用户决定，不再自绘），不用 Mica 等窗口材质。
+- **库**：Flutter 官方 [`material_ui`](https://pub.dev/packages/material_ui)（flutter.dev，BSD-3-Clause；Flutter 3.47 起 Material 从框架拆出为此包，旧的 `package:flutter/material.dart` 已标记弃用），
+  开启其 Material 3 Expressive 变体（`StyleVariant`）。截至 1.13.0 已有：Expressive 按钮（Filled / Tonal / Outlined / Elevated / Icon）、形状库与形状变形、Expressive 弹簧动效。
+  官方尚未提供的 Expressive 组件（加载指示器、按钮组、悬浮工具栏等）按规范自行实现在控件层，官方提供后替换；不引入社区的 Expressive 包（`material_3_expressive` 等无认证发布者，维护风险高）。
+- **配色**：Material 3 色彩体系（`ColorScheme`，色调调色板 + surface container 层级）。Android 12+ 默认「使用壁纸颜色」（动态取色），可关闭并从预设种子色中选；深浅色跟随系统。
+- **字体**：系统字体（Roboto / 系统中文黑体），字号用 Material 3 Expressive 字阶（display / headline / title / body / label，含 emphasized 变体）。
+- **图标**：Material Symbols（圆角 rounded 风格，选中项填充）。
+- **导航与布局**（按窗口宽度，Material 的窗口尺寸类）：
+  - < 600：底部导航栏（Expressive 短导航栏），3 项；页面顶部为应用栏：收藏、源、我的三个顶层页用顶部搜索栏或大标题；二级页（外观、历史、详情等）用小号顶部应用栏，返回按钮右边是页面标题。
+  - 600–839：导航轨（收起态，图标 + 文字）。
+  - ≥ 840：展开的导航轨（含 §4.7 侧栏的内容：搜索、历史、下载、常用源），详情等页面用「列表-详情」自适应布局。
+  - 源应用的标签：窄屏底部导航栏，宽屏顶部主标签栏。
+- **控件**：开关、滑块、分段按钮、选择框、单选、输入框（填充式）、对话框、底部动作条（bottom sheet）、菜单、提示条（snackbar）、筛选芯片（filter chip）、搜索栏 / 搜索视图、悬浮操作按钮（需要时）全部用 Material 3（Expressive）组件，带水波纹与状态层。
+- **转场与动效**：页面之间用 Material 的共享轴（shared axis）/ 淡出淡入（fade through）转场，Expressive 弹簧动效；
+  系统返回手势用**预测性返回**动画（返回时可看到上一页）。
+- **滚动**：Android 拉伸式越界效果（stretch overscroll）。
+- **交互**：长按条目弹出菜单（底部动作条或锚定菜单）；列表可下拉刷新（源列表、源主页）；触感反馈按系统设置。（收藏的多选、排序仍不在本节范围，见 §4.7。）
+- **加载**：内容区沿用骨架占位（与成品同尺寸）；刷新、按钮与短操作用 Expressive 加载指示器（形状变形）。
+- **系统集成**：系统分享面板与 Direct Share；下载进度通知；视频 / 音乐媒体通知与锁屏控制（§6.4.8）；视频画中画；应用快捷方式（长按图标：继续阅读、搜索）；
+  桌面小部件「继续」（Jetpack Glance，原生 Kotlin，后期）；主题图标（单色图标）。
 
-**页面转场**（三端相同）：
-- 宽屏时侧栏不参与转场，始终不动；窄屏与中屏时底栏 / 导航轨所在的外壳页面之间切换同理。
-- 进入新页面：新内容从右侧 24px 处滑入并淡入，200ms、`easeOutCubic`；旧内容不淡出（被新页面盖住），因此不会出现两页叠在一起的重影。返回为反向。
-- 同一层级之间切换（侧栏或底栏的项、源页面内的标签）：内容区 150ms 淡入，不滑动。
-- 阅读器与播放器全屏打开时整窗同样的进入转场。
-- 「减弱动态效果 / 移除动画 / 关闭动画效果」开启时一律无转场。
-- 加载中用与成品同尺寸的灰块骨架占位，内容就绪后原位替换，不先转圈再整块跳出。
+#### 4.8.2 Windows：Fluent 2（WinUI 风格）
 
-**滚动**：三端同一种滚动效果——到边缘直接停住，无回弹、无拉伸、无光晕；鼠标滚轮平滑滚动；滚动条细，悬停变粗。
+- **库**：[`fluent_ui`](https://pub.dev/packages/fluent_ui) 4.18.1（BSD-3-Clause），按 WinUI 3 的控件与度量实现；Windows 上整个应用用 `FluentApp` / `FluentTheme`，不混用 Material 控件。
+  图标用 Segoe Fluent Icons（`fluent_ui` 自带的 `FluentIcons`），缺的用微软官方 [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons)（MIT）。
+- **配色**：Fluent 2 的中性色层级（窗口底、Layer、Card、描边、Subtle 填充）与系统强调色（一律跟随 Windows 强调色，不提供应用内选色，与 Windows 自带应用一致）；深浅色跟随系统；高对比度用系统高对比度主题。
+- **字体**：Segoe UI Variable + 微软雅黑 UI，字阶用 Fluent 2 的 Caption / Body / Body Strong / Subtitle / Title / Display。
+- **窗口材质与标题栏**（2026-12-13 用户决定改用 Mica，取代「第一阶段保留系统标题栏、不用 Mica」）：窗口底、标题栏与导航窗格用 Mica（随桌面壁纸淡淡着色），
+  内容区为半透明的 Layer，卡片在其上；弹出菜单、`Flyout` 用 Acrylic。标题栏延伸到窗口内容（`ExtendsContentIntoTitleBar` 的做法），保留系统的最小化 / 最大化 / 关闭按钮与贴靠布局，播放页的返回按钮放进标题栏。
+  Windows 10 与关闭了透明效果的系统自动回退为纯色底。上一轮出现过的整窗白屏、标题栏与侧栏颜色不一致须在小样中先解决（第 3 步之前），小样过关才实现；所需原生包在小样中选型，按依赖规则核对许可证与最新版本。
+- **导航与布局**：`NavigationView`：
+  - ≥ 1008：左侧展开窗格（顶部搜索框 `AutoSuggestBox`、收藏、历史、下载、「源」分组与常用源、底部「设置」）；
+  - 641–1007：收起为图标窄条（Compact）；≤ 640：最少模式（汉堡按钮）。
+  - 每页顶部为页面标题（Title 字阶）+ 右侧 `CommandBar`（页面操作）；设置类页面用 Windows 11 设置的「卡片行」样式（`Expander` / 设置卡）。
+  - 源应用的标签用 `TabView` 风格的顶部选择栏（Pivot / SelectorBar）；宽屏时相邻的短分区（如封面横排与排行）可左右并排。
+  - 播放页占满窗口（不带导航窗格），剧集列表放在右侧窗格（线路用 `ComboBox`），播放控件参照媒体播放器：上一集 / 播放 / 下一集居中，清晰度、倍速、音量、全屏在右。
+  - 搜索结果页：关键词留在窗格的搜索框中；某个源需要验证时用 `InfoBar` 提示并给出「去验证」。
+- **控件**：`ToggleSwitch`、`Slider`、`ComboBox`、`RadioButton`、`Checkbox`、`TextBox`、`Button` / `FilledButton`（强调色）、`ContentDialog`、`Flyout` / `MenuFlyout`、`InfoBar`、`ProgressRing` / `ProgressBar`、`TeachingTip`、`ToolTip`。
+- **转场与动效**：页面进入为 WinUI 的“进入”动画（从下方少量上移并淡入）、钻取（drill in）用于进入详情；导航窗格切换为淡入；动效时长与缓动按 Fluent。
+- **滚动**：WinUI 滚动条（细，悬停展开带箭头），无越界效果；鼠标滚轮平滑滚动。
+- **交互**：右键菜单（`MenuFlyout`，与长按同内容）；悬停态与工具提示；键盘快捷键（`Ctrl+K` 搜索、`Esc` 返回 / 关闭、`Ctrl+W` 关闭阅读器、`F5` 刷新）与访问键（按 `Alt` 显示）；
+  `Tab` 焦点遍历与焦点框；拖放导入源清单文件；鼠标侧键返回。
+- **加载**：内容区沿用骨架占位；按钮与短操作用 `ProgressRing`。
+- **系统集成**：系统分享（`share_plus`，Windows 共享协定）；下载完成的 Windows 通知；任务栏进度（下载）；跳转列表（最近阅读）；系统媒体传输控件 SMTC（视频 / 音乐，M5 起）。
 
-**平台行为**（不改变外观，只关系到能不能用，保留）：
-- 返回：iOS 从屏幕左边缘右滑返回（手势驱动上面同一个转场）；Android 系统返回键 / 手势；Windows `Esc` 与鼠标侧键。
-- 键盘与鼠标（Windows，也适用于接键盘的平板）：`Ctrl+K` 搜索、`Esc` 返回 / 关闭、`Ctrl+W` 关闭阅读器、方向键与 `Tab` 焦点遍历；右键菜单。
-- 触控区：触屏平台可点区域 ≥ 48（视觉尺寸不变，只扩大命中区域）。
-- 系统设置：系统字号、读屏标签（VoiceOver / TalkBack / 讲述人，中文）、高对比度（应用的黑白灰高对比变体）、减弱动态效果。
-- 系统分享面板（三端）；触感反馈（长按、开关，看不见，保留）；状态栏 / 导航栏颜色随页面背景与深浅色；点 iOS 状态栏回顶部。
+#### 4.8.3 iOS：Apple Human Interface Guidelines（iOS 26 液态玻璃）
 
-**实现方式**：`lib/shared/ui/adaptive/` 保留为控件层，但只有一种风格（Tsumugi）；页面只用 `AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、
-`showAppDialog`、`showAppSheet`、`showAppActionSheet`、`AppTextField` 等，不直接用 Material / Cupertino 控件。
-内容组件与配色放在 `ThemeExtension`（`AppColors`、`AppTypography`）中。页面转场由一个 `PageTransitionsBuilder` 与外壳内的内容区转场实现，三端共用。
+- **库**：Flutter 官方 [`cupertino_ui`](https://pub.dev/packages/cupertino_ui)（flutter.dev，BSD-3-Clause）实现大部分控件；
+  官方包没有液态玻璃（截至 1.1.8），所以**系统材质所在的控件用原生 UIKit / SwiftUI 视图**嵌入（platform view）：标签栏、导航栏按钮、上下文菜单、菜单、工具栏、底部表单、开关 / 分段控件等，
+  iOS 26 以下自动回退为传统样式（原生视图本身就会回退）。具体用哪个原生控件包（候选：`adaptive_platform_ui`（MIT）、`native_liquid_glass`（MIT）、`cupertino_native_ui`（BSD-3））由第一步小样决定，
+  标准是：真机 / 模拟器上确为系统液态玻璃、可访问性（VoiceOver、粗体文本、降低透明度）正常、滚动性能可接受、维护活跃。小样不过关的控件用 Cupertino 绘制，并记入「已知差距」。
+- **配色**：iOS 系统颜色（systemBackground / secondarySystemGroupedBackground / label / separator 等语义色），强调色固定为系统蓝（应用色调 tint），不提供强调色选项（iOS 系统没有全局强调色，原生应用一般也不让用户换色）；深浅色跟随系统；支持「增强对比度」。
+- **字体**：系统字体（SF Pro / 苹方），字阶用 iOS 的 Large Title / Title / Headline / Body / Callout / Footnote / Caption，支持动态字体（Dynamic Type）。
+- **图标**：原生视图中用 SF Symbols；Flutter 绘制处用 `CupertinoIcons`（与 SF Symbols 字形尽量一致）。
+- **导航与布局**：
+  - iPhone：底部标签栏（液态玻璃，收藏 · 源 · 我的，iOS 26 的搜索标签放全局搜索），每页导航栏 + 大标题（滚动时收为行内标题）；设置类页面用分组列表（inset grouped）。
+  - iPad（常规宽度）：侧边栏 + 内容（分栏），侧边栏内容同 §4.7 的桌面侧栏。
+  - 收藏与源启动台的类型筛选：分段控件（全部 / 漫画 / 小说 / 视频 / 已下载）。
+  - 源应用的标签：iPhone 用液态玻璃标签栏（源支持搜索时带搜索标签，即「在此源中搜索」；2026-12-13 用户决定），iPad 用侧边栏分组。
+  - 模态：底部表单（sheet，可拖动档位）、操作表（action sheet）、警告框（alert）按 HIG 使用场景。
+- **控件**：开关、滑块、分段控件、选择器（picker / 菜单式）、步进器、文本框 / 搜索栏、按钮（填充 / 着色 / 玻璃）、上下文菜单（长按带预览）。
+- **转场与动效**：标准推入转场（新页从右推入、旧页视差左移），从屏幕左边缘右滑交互式返回；模态从下方升起；弹簧动效按系统。
+- **滚动**：回弹滚动（bouncing）；点状态栏回到顶部；滚动时导航栏 / 标签栏的边缘效果（iOS 26 scroll edge effect）。
+- **交互**：长按上下文菜单（带预览）；列表左滑操作（历史、下载、源管理：删除等）；下拉刷新（`CupertinoSliverRefreshControl`）；触感反馈（选择、成功、警告）。
+- **加载**：内容区沿用骨架占位；短操作用 `CupertinoActivityIndicator`。
+- **系统集成**：系统分享面板；正在播放与锁屏控制、AirPlay、画中画（§6.4.8）；主屏幕 / 锁屏小组件「继续」（WidgetKit，原生 Swift 扩展，后期）；
+  Spotlight 索引收藏条目与快捷指令（App Intents，后期）；下载的实时活动（后期评估）。
 
-**依赖**（均与 GPL-3.0 兼容）
+#### 4.8.4 实现方式
 
-| 包 | 版本 / 许可 | 平台 | 用途与注意 |
+- **平台风格**：`AppPlatformStyle { material, fluent, cupertino }`，由 `defaultTargetPlatform` 决定（Android → material、Windows → fluent、iOS → cupertino；
+  macOS / Linux 不是目标平台，CI 中的 Linux 测试走 material）。测试可注入风格，三种风格各有 widget 测试与截图。
+- **控件层** `lib/shared/ui/adaptive/`：保留现有接口（`AppSwitch`、`AppSlider`、`AppSegmented`、`AppButton`、`AppTextField`、`showAppDialog`、`showAppSheet`、`showAppActionSheet`、`AppActionRegion` 等），
+  内部按平台风格分派到 Material 3 Expressive / `fluent_ui` / Cupertino（及原生视图）实现；方向 D 的单一 Tsumugi 风格实现删除。页面代码不直接用任何平台的控件。
+  补齐方向 D 留下的缺口：下拉选择（8 处）与单选（4 处）也进入控件层。
+- **外壳与页面框架**：`lib/app/` 下三套外壳（`MaterialShell`：导航栏 / 导航轨；`FluentShell`：`NavigationView`；`CupertinoShell`：标签栏 / iPad 侧边栏），共用 §4.7 的分支与路由；
+  页面用 `AppPage`（标题、操作、可选大标题 / 搜索）声明内容，由平台框架渲染为应用栏、`CommandBar` 或导航栏。
+- **主题**：`AppColors` / `AppTypography` 改为按平台生成（Material `ColorScheme` + Expressive 字阶；Fluent 2 色板与字阶；iOS 语义色与字阶），内容组件（封面、卡片）从中取圆角与颜色：
+  封面圆角 Android 12 / Windows 4 / iOS 10，卡片圆角 Android 16 / Windows 8 / iOS 12（以各平台系统应用实测为准，在第一步中定稿）。
+- **转场、滚动**：三套 `PageTransitionsBuilder` 与 `ScrollBehavior`，替换方向 D 的统一转场与统一滚动。
+- **原生视图**（iOS 液态玻璃控件、后期的小组件）放在 `ios/` 与对应插件中，Dart 侧只经控件层调用。
+
+**沿用方向 D 的部分**：骨架占位（§4.8 第 5 步）；「跟随系统颜色」的取色（Android 壁纸、Windows 强调色）改为各平台配色的默认来源；
+右键菜单与长按共用操作列表（`AppActionRegion`）；快捷键（`AppShortcuts`）；高对比度、减弱动态效果、系统字号、中文读屏标签等无障碍处理；返回方式（iOS 边缘右滑、Android 系统返回、Windows `Esc` 与鼠标侧键）。
+
+**依赖**（均与 GPL-3.0 兼容；版本为 2026-12-13 pub.dev 最新稳定版）
+
+| 包 | 版本 / 许可 | 平台 | 用途 |
 |---|---|---|---|
-| [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」 |
-| [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | Android、iOS、Windows | 系统文本分享；iPad 用入口的渲染矩形定位弹窗 |
+| [`material_ui`](https://pub.dev/packages/material_ui) | 1.13.0 / BSD-3-Clause | 全部（Android 主用） | Material 3 / Expressive；取代框架内置的 Material |
+| [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 / BSD-3-Clause | iOS | Cupertino 控件；取代框架内置的 Cupertino |
+| [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView` |
+| [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons) | 1.1.273 / MIT | Windows | 补充图标（按需） |
+| iOS 原生控件包（待小样选定） | MIT / BSD-3-Clause | iOS | 液态玻璃控件 |
+| [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0（已引入） | Android、Windows | 壁纸取色 / 系统强调色 |
+| [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | 三端 | 系统分享 |
 
-**实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；每步先给用户看 Windows 真实窗口与 Android / iOS 截图，用户确认后再开 PR）
+**验收**（每步都做，结果写进 PR）
 
-1. 主题基础：配色、字号、`ThemeExtension`（`AppColors`、`AppTypography`）；全局滚动效果；「我的」中新增「外观」设置页（主题模式、强调色）。
-2. 控件层 `lib/shared/ui/adaptive/`（只有 Tsumugi 一种风格）与各页迁移；底栏 / 导航轨 / 侧栏与选中态；去掉水波纹；字号随系统缩放；中文读屏标签。
-3. 页面转场（侧栏 / 底栏不动、无重影）与各平台返回方式（iOS 边缘右滑驱动同一转场）。
-4. 悬停、右键菜单、键盘快捷键与焦点遍历；高对比度与关闭动画（Windows 保留系统标题栏）。
-5. 加载状态统一为骨架占位。
-6. 「跟随系统颜色」。
-7. 系统分享（三端）。
+- Android：手机上跑 `integration_test` 逐页截图；Windows：真实窗口逐页截图（宽 / 中 / 窄）；iOS：CI 模拟器逐页截图，阶段结束时请用户在 iPhone 上看一次。全部含浅色与深色。
+- 每页与「对照应用」并排比较：导航、标题栏、控件、间距、字体、图标、转场；逐页检查清单（文字与标题一致、对齐、选中态、空状态、错误页、加载态）。
+- 合并以视觉验收为前提，不为赶进度先合并后修。
+
+**实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；先 Android，再 Windows，最后 iOS）
+
+0. 基础：迁移到 `material_ui` / `cupertino_ui`（`dart fix --code=migrate_design_widgets`）；平台风格枚举与测试注入；控件层接口整理（补下拉与单选）；`AppPage`；验收截图工具（三平台逐页截图）；界面文字「书架」改称「收藏」（见「命名」）。
+1. Android 主题与控件：Material 3 Expressive 配色（动态取色默认开）、字阶、图标；控件层 material 实现。
+2. Android 外壳与页面框架：导航栏 / 导航轨 / 展开导航轨、可折叠大标题应用栏、列表-详情；共享轴转场与预测性返回；拉伸越界；下拉刷新、长按菜单。
+3. Windows 主题与控件：Mica 小样（窗口材质、延伸标题栏、白屏与颜色一致性）通过后，`fluent_ui`、Fluent 2 配色（系统强调色）、字阶、Segoe Fluent Icons；控件层 fluent 实现。
+4. Windows 外壳：`NavigationView` 三档、页面标题 + `CommandBar`、设置卡片页；WinUI 转场与滚动条；访问键、拖放。
+5. iOS 小样：原生液态玻璃控件包选型（标签栏、导航栏按钮、上下文菜单、开关），在 CI 模拟器与用户 iPhone 上验证；结论写回本节。
+6. iOS 主题与控件：系统语义色、字阶、动态字体、SF Symbols / CupertinoIcons；控件层 cupertino 实现（含原生视图）。
+7. iOS 外壳：液态玻璃标签栏、大标题导航栏、分组列表、iPad 侧边栏；推入转场、回弹、左滑操作、上下文菜单预览、下拉刷新。
+8. 系统集成（可分多个 PR）：分享（三端）、通知（Android / Windows）、Windows 任务栏进度与跳转列表、Android 应用快捷方式；小组件、Spotlight、实时活动等后期另行设计。
+
+**已知差距**（随实现更新）
+
+- Flutter 绘制的控件不是系统像素级渲染；iOS 原生视图之外的部分（列表、内容区）由 Cupertino 绘制。
+- Android：官方 `material_ui` 尚未包含的 Expressive 组件为自行实现，官方提供后替换。
+- Windows：Mica 只是随壁纸着色，不透出背后的窗口；Windows 10 上没有 Mica，回退为纯色底。
 
 ## 5. 关键流程
 
