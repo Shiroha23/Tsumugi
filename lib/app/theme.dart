@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
 
@@ -22,9 +23,25 @@ List<String>? get platformCjkFontFallback =>
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
+  AccentColorPair? customAccent,
 }) {
-  final c = AppColors.resolve(brightness, accent);
   final dark = brightness == Brightness.dark;
+  var c = AppColors.resolve(brightness, accent);
+  var inverseAccent = dark ? accent.light : accent.dark;
+  if (customAccent != null) {
+    final lightAccent = adjustAccentContrast(
+      customAccent.light,
+      Brightness.light,
+    );
+    final darkAccent = adjustAccentContrast(customAccent.dark, Brightness.dark);
+    c = c.copyWith(
+      accent: dark ? darkAccent : lightAccent,
+      onAccent: !dark && contrastRatio(lightAccent, Colors.white) < 4.5
+          ? Colors.black
+          : c.onAccent,
+    );
+    inverseAccent = dark ? lightAccent : darkAccent;
+  }
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
@@ -56,7 +73,7 @@ ThemeData buildTheme(
     outlineVariant: c.divider,
     inverseSurface: c.text,
     onInverseSurface: c.background,
-    inversePrimary: accent.light == c.accent ? accent.dark : accent.light,
+    inversePrimary: inverseAccent,
     surfaceTint: Colors.transparent,
     shadow: Colors.black,
     scrim: Colors.black,
@@ -295,7 +312,7 @@ ThemeData buildTheme(
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.text,
       contentTextStyle: TextStyle(color: c.background),
-      actionTextColor: dark ? accent.light : accent.dark,
+      actionTextColor: inverseAccent,
     ),
   );
 }
