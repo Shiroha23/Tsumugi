@@ -72,29 +72,52 @@ class _HistoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
-    return ListTile(
-      leading: SizedBox(
-        width: 42,
-        child: CoverImage(
-          sourceId: p.item.sourceId,
-          url: p.item.cover,
-          headers: p.item.coverHeaders,
+    void open() => openFromLibrary(context, ref, p.item, progress: p);
+    void remove() =>
+        ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
+    void showActions([Offset? position]) => runAppContextAction(
+      context: context,
+      title: p.item.title,
+      position: position,
+      actions: [
+        AppDialogAction(
+          label: '继续',
+          icon: Icons.play_arrow,
+          onPressed: () => open,
         ),
+        AppDialogAction(
+          label: '删除记录',
+          icon: Icons.close,
+          isDestructive: true,
+          onPressed: () => remove,
+        ),
+      ],
+    );
+    return AppActionRegion(
+      onContextMenu: showActions,
+      child: ListTile(
+        leading: SizedBox(
+          width: 42,
+          child: CoverImage(
+            sourceId: p.item.sourceId,
+            url: p.item.cover,
+            headers: p.item.coverHeaders,
+          ),
+        ),
+        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: AppIconButton(
+          label: '删除记录',
+          icon: const Icon(Icons.close),
+          onPressed: remove,
+        ),
+        onTap: open,
+        onLongPress: showActions,
       ),
-      title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: AppIconButton(
-        label: '删除记录',
-        icon: const Icon(Icons.close),
-        onPressed: () => ref
-            .read(historyRepositoryProvider)
-            .removeHistory(p.sourceId, p.itemId),
-      ),
-      onTap: () => openFromLibrary(context, ref, p.item, progress: p),
     );
   }
 }

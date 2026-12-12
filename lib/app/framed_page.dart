@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../features/search/search_routes.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/widgets/app_page.dart';
 import '../shared/widgets/window_class.dart';
@@ -54,7 +55,7 @@ class _FramedRoute<T> extends AppPageRoute<T> {
   }
 }
 
-/// 宽屏时在 [child] 左侧加上侧栏，并让 `Ctrl+K` 聚焦侧栏搜索框；其他宽度原样显示 [child]。
+/// 宽屏时在 [child] 左侧加上侧栏，并让 `Command+K` 聚焦侧栏搜索框；其他宽度原样显示 [child]。
 class SidebarFrame extends StatefulWidget {
   const SidebarFrame({
     super.key,
@@ -88,14 +89,12 @@ class _SidebarFrameState extends State<SidebarFrame> {
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-              focusSearch,
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
               focusSearch,
         },
       },
       child: Focus(
-        autofocus: true,
+        autofocus: widget.location != SearchRoutes.path,
         child: Material(
           color: AppColors.of(context).background,
           child: Row(

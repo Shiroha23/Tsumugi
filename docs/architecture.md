@@ -632,7 +632,7 @@ docs/
 - 图标：三端都用 Material Symbols 线性图标（`Icons.*_outlined` / `_rounded` 一套），选中项用实心字形。
 
 **导航**：窄屏（< 600）底栏、中屏导航轨、宽屏（≥ 840）侧栏，三端相同（§4.7）。底栏为栏底色、上边一条分隔线，不透明、不模糊。
-Windows 的窗口顶部为 32px 的标题栏一行（侧栏底色，与侧栏连成一片），右侧为自绘的最小化 / 最大化 / 关闭；不用 Mica 等窗口材质。
+Windows 保留系统自带的标题栏（2026-12-13 用户决定，不再自绘），不用 Mica 等窗口材质。
 
 **页面转场**（三端相同）：
 - 宽屏时侧栏不参与转场，始终不动；窄屏与中屏时底栏 / 导航轨所在的外壳页面之间切换同理。
@@ -659,7 +659,6 @@ Windows 的窗口顶部为 32px 的标题栏一行（侧栏底色，与侧栏连
 
 | 包 | 版本 / 许可 | 平台 | 用途与注意 |
 |---|---|---|---|
-| [`window_manager`](https://pub.dev/packages/window_manager) | 0.5.2 / MIT | Windows、macOS、Linux | 隐藏系统标题栏与自绘窗口按钮。0.6.x 起经 cnativeapi 为所有平台编译 C++ 库，Linux 上还需 GTK，未采用；代价是自绘最大化按钮上不弹出 Windows 11 贴靠布局，Win+Z 与拖到屏幕边缘仍可贴靠 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0 | Android 12+、Windows、macOS、Linux | 「跟随系统颜色」 |
 | [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | Android、iOS、Windows | 系统文本分享；iPad 用入口的渲染矩形定位弹窗 |
 
@@ -668,7 +667,7 @@ Windows 的窗口顶部为 32px 的标题栏一行（侧栏底色，与侧栏连
 1. 主题基础：配色、字号、`ThemeExtension`（`AppColors`、`AppTypography`）；全局滚动效果；「我的」中新增「外观」设置页（主题模式、强调色）。
 2. 控件层 `lib/shared/ui/adaptive/`（只有 Tsumugi 一种风格）与各页迁移；底栏 / 导航轨 / 侧栏与选中态；去掉水波纹；字号随系统缩放；中文读屏标签。
 3. 页面转场（侧栏 / 底栏不动、无重影）与各平台返回方式（iOS 边缘右滑驱动同一转场）。
-4. Windows 自绘标题栏一行（隐藏系统标题栏）；悬停、右键菜单、键盘快捷键与焦点遍历；高对比度与关闭动画。
+4. 悬停、右键菜单、键盘快捷键与焦点遍历；高对比度与关闭动画（Windows 保留系统标题栏）。
 5. 加载状态统一为骨架占位。
 6. 「跟随系统颜色」。
 7. 系统分享（三端）。

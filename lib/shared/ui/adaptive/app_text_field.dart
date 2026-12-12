@@ -91,7 +91,10 @@ class AppTextField extends StatelessWidget {
         errorBorder: border,
         focusedErrorBorder: border,
         focusedBorder: border.copyWith(
-          borderSide: BorderSide(color: colors.accent, width: 1.5),
+          borderSide: BorderSide(
+            color: colors.focusColor,
+            width: colors.highContrast ? colors.focusWidth : 1.5,
+          ),
         ),
         constraints: BoxConstraints(minHeight: _controlTarget(context)),
       ),

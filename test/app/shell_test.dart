@@ -286,11 +286,11 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('Ctrl+K：宽屏聚焦侧栏搜索框，窄屏打开搜索页', (tester) async {
+  testWidgets('Command+K：宽屏聚焦侧栏搜索框，窄屏打开搜索页', (tester) async {
     var app = await _pump(tester, _expanded);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     final field = tester.widget<AppTextField>(
       find.byKey(const ValueKey('sidebar-search')),
@@ -305,9 +305,9 @@ void main() {
     await app.dispose(tester);
 
     app = await _pump(tester, _compact);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.byType(SearchPage), findsOneWidget);
     await app.dispose(tester);
@@ -393,13 +393,13 @@ void main() {
       await app.dispose(tester);
     });
 
-    testWidgets('宽屏 Ctrl+K 在外壳之外的页面聚焦侧栏搜索框', (tester) async {
+    testWidgets('宽屏 Command+K 在外壳之外的页面聚焦侧栏搜索框', (tester) async {
       final app = await open(tester, _expanded);
       unawaited(app.router.push('/source/$comic'));
       await tester.pumpAndSettle();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pump();
       final field = tester.widget<AppTextField>(
         find.byKey(const ValueKey('sidebar-search')),

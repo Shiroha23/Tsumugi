@@ -15,7 +15,6 @@ export 'sidebar.dart' show SidebarItem, sidebarSelection;
 /// - 中等（600–839）：[AppNavigationRail]，图标 + 文字。
 /// - 宽屏（≥ 840）：展开的侧栏 [AppSidebar]。
 ///
-/// 任意宽度下 `Ctrl+K` 都进入搜索：宽屏聚焦侧栏搜索框，其他宽度打开搜索页。
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.shell, required this.location});
 
@@ -126,8 +125,6 @@ class _AppShellState extends State<AppShell> {
     };
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            _openSearch,
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openSearch,
       },
       child: Focus(autofocus: true, child: body),

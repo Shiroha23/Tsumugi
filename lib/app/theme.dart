@@ -24,9 +24,24 @@ ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
   AccentColorPair? customAccent,
+  bool highContrast = false,
 }) {
   final dark = brightness == Brightness.dark;
-  var c = AppColors.resolve(brightness, accent);
+  final normal = AppColors.resolve(brightness, accent);
+  final contrastText = dark ? Colors.white : Colors.black;
+  final contrastDivider = dark
+      ? const Color(0xFFA6A6A6)
+      : const Color(0xFF767676);
+  var c = highContrast
+      ? normal.copyWith(
+          highContrast: true,
+          background: dark ? Colors.black : Colors.white,
+          text: contrastText,
+          textSecondary: contrastText,
+          divider: contrastDivider,
+          coverHairline: contrastDivider,
+        )
+      : normal;
   var inverseAccent = dark ? accent.light : accent.dark;
   if (customAccent != null) {
     final lightAccent = adjustAccentContrast(
@@ -69,7 +84,11 @@ ThemeData buildTheme(
     surfaceContainer: c.card,
     surfaceContainerHigh: c.field,
     surfaceContainerHighest: c.selected,
-    outline: dark ? const Color(0xFF5C5C5C) : const Color(0xFF9A9A9A),
+    outline: highContrast
+        ? c.divider
+        : dark
+        ? const Color(0xFF5C5C5C)
+        : const Color(0xFF9A9A9A),
     outlineVariant: c.divider,
     inverseSurface: c.text,
     onInverseSurface: c.background,
@@ -100,7 +119,7 @@ ThemeData buildTheme(
   final overlay = WidgetStateProperty.resolveWith<Color?>((states) {
     if (states.contains(WidgetState.pressed)) return c.selected;
     if (states.contains(WidgetState.hovered)) {
-      return c.selected.withValues(alpha: 0.55);
+      return c.card;
     }
     if (states.contains(WidgetState.focused)) {
       return c.accent.withValues(alpha: 0.15);
@@ -125,7 +144,11 @@ ThemeData buildTheme(
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Icons.arrow_back),
     ),
-    hoverColor: c.selected.withValues(alpha: 0.55),
+    hoverColor: c.card,
+    focusColor: c.focusColor.withValues(alpha: 0.16),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: tsumugiButtonStyle(
         c,
@@ -149,7 +172,10 @@ ThemeData buildTheme(
       enabledBorder: fieldBorder,
       disabledBorder: fieldBorder,
       focusedBorder: fieldBorder.copyWith(
-        borderSide: BorderSide(color: c.accent, width: 1.5),
+        borderSide: BorderSide(
+          color: c.focusColor,
+          width: highContrast ? c.focusWidth : 1.5,
+        ),
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -180,7 +206,7 @@ ThemeData buildTheme(
       checkColor: WidgetStatePropertyAll(c.onAccent),
       side: WidgetStateBorderSide.resolveWith((states) {
         if (states.contains(WidgetState.focused)) {
-          return BorderSide(color: c.accent, width: 2);
+          return BorderSide(color: c.focusColor, width: c.focusWidth);
         }
         if (states.contains(WidgetState.selected)) return BorderSide.none;
         return BorderSide(color: selectionColor.resolve(states)!);
@@ -290,7 +316,7 @@ ThemeData buildTheme(
         fontWeight: FontWeight.bold,
       ),
       contentTextStyle: TextStyle(
-        color: dark ? c.textSecondary : const Color(0xFF4D4D4D),
+        color: dark || highContrast ? c.textSecondary : const Color(0xFF4D4D4D),
         fontSize: 14,
       ),
     ),
