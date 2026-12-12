@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 
 void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -28,6 +29,45 @@ void main() {
       expect(textTheme.bodyMedium!.fontFamilyFallback, isNull);
       expect(textTheme.labelMedium!.fontFamilyFallback, isNull);
       expect(textTheme.titleMedium!.fontFamilyFallback, isNull);
+    }
+  });
+
+  for (final brightness in Brightness.values) {
+    test('$brightness provides the app color and typography extensions', () {
+      final theme = buildTheme(brightness);
+      expect(theme.extension<AppColors>(), isNotNull);
+      expect(theme.extension<AppTypography>(), isNotNull);
+    });
+
+    test('$brightness uses the chosen accent as scheme primary', () {
+      for (final accent in AccentColor.values) {
+        final theme = buildTheme(brightness, accent: accent);
+        expect(
+          theme.colorScheme.primary,
+          brightness == Brightness.light ? accent.light : accent.dark,
+        );
+      }
+    });
+
+    test('$brightness inverts the chip label when selected', () {
+      final theme = buildTheme(brightness);
+      final colors = theme.extension<AppColors>()!;
+      final labelColor = theme.chipTheme.labelStyle!.color!;
+      expect(WidgetStateProperty.resolveAs(labelColor, {}), colors.text);
+      expect(
+        WidgetStateProperty.resolveAs(labelColor, {WidgetState.selected}),
+        colors.background,
+      );
+    });
+  }
+
+  test('dark accents have at least 4.5:1 contrast on #111111', () {
+    // Color.computeLuminance returns WCAG relative luminance for sRGB colors.
+    final background = const Color(0xFF111111).computeLuminance();
+    for (final accent in AccentColor.values) {
+      final contrast =
+          (accent.dark.computeLuminance() + 0.05) / (background + 0.05);
+      expect(contrast, greaterThanOrEqualTo(4.5), reason: accent.name);
     }
   });
 }

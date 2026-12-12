@@ -17,6 +17,7 @@ import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
+import '../features/settings/appearance_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
@@ -92,6 +93,10 @@ GoRouter router(Ref ref) {
                   GoRoute(
                     path: MeRoutes.downloadsPattern,
                     builder: (_, _) => const DownloadsPage(),
+                  ),
+                  GoRoute(
+                    path: MeRoutes.appearancePattern,
+                    builder: (_, _) => const AppearancePage(),
                   ),
                   GoRoute(
                     path: MeRoutes.videoPattern,
