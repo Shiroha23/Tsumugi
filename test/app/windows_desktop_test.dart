@@ -9,10 +9,7 @@ import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/app_shortcuts.dart';
 import 'package:tsumugi/app/back_navigation.dart';
 import 'package:tsumugi/app/router.dart';
-import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
-import 'package:tsumugi/app/windows_chrome.dart';
-import 'package:tsumugi/app/windows_window.dart';
 import 'package:tsumugi/features/comic/reader/reader_route.dart';
 import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/library/library_page.dart';
@@ -24,31 +21,6 @@ import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
-
-class _FakeWindow implements WindowsWindow {
-  @override
-  final ValueNotifier<bool> maximized = ValueNotifier(false);
-  final calls = <String>[];
-
-  @override
-  void minimize() => calls.add('minimize');
-
-  @override
-  void toggleMaximized() {
-    calls.add(maximized.value ? 'restore' : 'maximize');
-    maximized.value = !maximized.value;
-  }
-
-  @override
-  void close() => calls.add('close');
-
-  @override
-  void startDragging() => calls.add('drag');
-}
-
-Finder _captionButton(String label) => find.byWidgetPredicate(
-  (widget) => widget is Semantics && widget.properties.label == label,
-);
 
 Future<void> _control(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -64,105 +36,6 @@ void main() {
     FakeFactory(),
     overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
   );
-
-  testWidgets('宽屏标题栏与侧栏相连，窄屏和中屏跟随深色页面背景', variant: windows, (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    final app = makeApp();
-    final window = _FakeWindow();
-    addTearDown(window.maximized.dispose);
-    await app.pump(
-      tester,
-      size: const Size(1200, 800),
-      app: TsumugiApp(window: window),
-    );
-    final caption = find.byKey(WindowsChrome.captionKey);
-    final sidebar = find.byType(AppSidebar);
-    final sidebarMaterial = find
-        .descendant(of: sidebar, matching: find.byType(Material))
-        .first;
-    final colors = AppColors.of(tester.element(caption));
-    Color captionColor() => tester.widget<ColoredBox>(caption).color;
-    expect(captionColor(), colors.sidebar);
-    expect(captionColor(), tester.widget<Material>(sidebarMaterial).color);
-    expect(tester.getSize(caption).height, 32);
-    expect(tester.getBottomLeft(caption).dy, tester.getTopLeft(sidebar).dy);
-    for (final width in [700.0, 440.0]) {
-      tester.view.physicalSize = Size(width, 800);
-      await tester.pumpAndSettle();
-      expect(captionColor(), colors.background);
-    }
-    await app.dispose(tester);
-  });
-
-  testWidgets('自绘窗口按钮和拖动区调用窗口服务，关闭按钮悬停变红', variant: windows, (tester) async {
-    final app = makeApp();
-    final window = _FakeWindow();
-    addTearDown(window.maximized.dispose);
-    await app.pump(tester, app: TsumugiApp(window: window));
-    final close = _captionButton('关闭窗口');
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(close));
-    await tester.pumpAndSettle();
-    final closeSurface = find.descendant(
-      of: close,
-      matching: find.byType(Material),
-    );
-    final closeIcon = find.descendant(
-      of: close,
-      matching: find.byIcon(Icons.close),
-    );
-    expect(
-      tester.widget<Material>(closeSurface).color,
-      const Color(0xFFC42B1C),
-    );
-    expect(IconTheme.of(tester.element(closeIcon)).color, Colors.white);
-    await mouse.removePointer();
-
-    for (final label in ['最小化', '最大化', '还原', '关闭窗口']) {
-      final button = _captionButton(label);
-      expect(tester.getSize(button), const Size(46, 32));
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-    }
-    final dragArea = find.byKey(WindowsChrome.dragKey);
-    await tester.drag(dragArea, const Offset(100, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(dragArea);
-    await tester.pump(const Duration(milliseconds: 80));
-    await tester.tap(dragArea);
-    await tester.pumpAndSettle();
-    expect(window.calls, [
-      'minimize',
-      'maximize',
-      'restore',
-      'close',
-      'drag',
-      'maximize',
-    ]);
-    await app.dispose(tester);
-  });
-
-  testWidgets(
-    'Android 和 iOS 不显示 Windows 窗口按钮',
-    variant: const TargetPlatformVariant({
-      TargetPlatform.android,
-      TargetPlatform.iOS,
-    }),
-    (tester) async {
-      final app = makeApp();
-      final window = _FakeWindow();
-      addTearDown(window.maximized.dispose);
-      await app.pump(tester, app: TsumugiApp(window: window));
-      expect(find.byType(WindowsChrome), findsNothing);
-      for (final label in ['最小化', '最大化', '关闭窗口']) {
-        expect(_captionButton(label), findsNothing);
-      }
-      expect(window.calls, isEmpty);
-      await app.dispose(tester);
-    },
-  );
-
   testWidgets('源行的右键浮动菜单与长按面板共用操作，位置跟随指针', variant: windows, (tester) async {
     final app = makeApp();
     const id = 'com.example.desktop';

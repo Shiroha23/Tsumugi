@@ -12,13 +12,9 @@ import 'app_shortcuts.dart';
 import 'back_navigation.dart';
 import 'router.dart';
 import 'theme.dart';
-import 'windows_chrome.dart';
-import 'windows_window.dart';
 
 class TsumugiApp extends ConsumerWidget {
-  const TsumugiApp({super.key, this.window});
-
-  final WindowsWindow? window;
+  const TsumugiApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,12 +51,10 @@ class TsumugiApp extends ConsumerWidget {
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
       builder: (context, child) {
-        Widget body = BackNavigation(router: router, child: child!);
-        if (Theme.of(context).platform == TargetPlatform.windows &&
-            window != null) {
-          body = WindowsChrome(window: window!, child: body);
-        }
-        return AppShortcuts(router: router, child: body);
+        return AppShortcuts(
+          router: router,
+          child: BackNavigation(router: router, child: child!),
+        );
       },
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
