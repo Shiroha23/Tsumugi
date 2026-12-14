@@ -728,7 +728,7 @@ docs/
 - 每页与「对照应用」并排比较：导航、标题栏、控件、间距、字体、图标、转场；逐页检查清单（文字与标题一致、对齐、选中态、空状态、错误页、加载态）。
 - 合并以视觉验收为前提，不为赶进度先合并后修。
 
-**实现拆分**（每步一个 PR；Claude 设计与验收、Codex 实现；先 Android，再 Windows，最后 iOS）
+**实现拆分**（合为 5 个 PR，连续进行、前一个合并后即开始下一个（2026-12-14 用户决定）：第 0 步、第 1–2 步、第 3–4 步、第 5–7 步、第 8 步各一个 PR。Claude 设计与验收、Codex 实现；先 Android，再 Windows，最后 iOS。第 3 步的 Mica 小样与第 5 步的 iOS 小样未通过时暂停，交用户决定；iOS 小样需用户在 iPhone 上安装一次测试包）
 
 0. 基础：迁移到 `material_ui` / `cupertino_ui`（`dart fix --code=migrate_design_widgets`）；平台风格枚举与测试注入；控件层接口整理（补下拉与单选）；`AppPage`；验收截图工具（三平台逐页截图）；界面文字「书架」改称「收藏」（见「命名」）。
 1. Android 主题与控件：Material 3 Expressive 配色（动态取色默认开）、字阶、图标；控件层 material 实现。
@@ -738,7 +738,7 @@ docs/
 5. iOS 小样：原生液态玻璃控件包选型（标签栏、导航栏按钮、上下文菜单、开关），在 CI 模拟器与用户 iPhone 上验证；结论写回本节。
 6. iOS 主题与控件：系统语义色、字阶、动态字体、SF Symbols / CupertinoIcons；控件层 cupertino 实现（含原生视图）。
 7. iOS 外壳：液态玻璃标签栏、大标题导航栏、分组列表、iPad 侧边栏；推入转场、回弹、左滑操作、上下文菜单预览、下拉刷新。
-8. 系统集成（可分多个 PR）：分享（三端）、通知（Android / Windows）、Windows 任务栏进度与跳转列表、Android 应用快捷方式；小组件、Spotlight、实时活动等后期另行设计。
+8. 系统集成：分享（三端）、通知（Android / Windows）、Windows 任务栏进度与跳转列表、Android 应用快捷方式；小组件、Spotlight、实时活动等后期另行设计。
 
 **已知差距**（随实现更新）
 
