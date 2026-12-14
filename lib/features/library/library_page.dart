@@ -94,6 +94,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     };
     final expanded = WindowClass.of(context) == WindowClass.expanded;
     return AppPage(
+      largeTitle: true,
       title: '收藏',
       body: CustomScrollView(
         slivers: [
@@ -262,8 +263,10 @@ class _ContinueCard extends ConsumerWidget {
       width: _continueCardWidth,
       child: Card.filled(
         color: AppColors.of(context).card,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppTokens.cardRadius(context)),
+          ),
         ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -360,7 +363,7 @@ class _ShelfTile extends ConsumerWidget {
     return CoverAction(
       label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppTokens.coverRadius(context)),
       onTap: onTap,
       actions: [
         AppDialogAction(

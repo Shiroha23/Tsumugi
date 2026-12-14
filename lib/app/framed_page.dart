@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/search/search_routes.dart';
 import '../shared/theme/app_tokens.dart';
+import '../shared/ui/platform_style.dart';
 import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/window_class.dart';
 import 'page_transition.dart';
@@ -43,7 +44,8 @@ class _FramedRoute<T> extends AppPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (WindowClass.of(context) != WindowClass.expanded) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material ||
+        WindowClass.of(context) != WindowClass.expanded) {
       return super.buildTransitions(
         context,
         animation,
@@ -138,10 +140,12 @@ class _FramedContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      AppPageTransitionsBuilder.buildContentTransition(
-        context,
-        route,
-        expanded ? route.animation! : kAlwaysCompleteAnimation,
-        child,
-      );
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? child
+      : AppPageTransitionsBuilder.buildContentTransition(
+          context,
+          route,
+          expanded ? route.animation! : kAlwaysCompleteAnimation,
+          child,
+        );
 }

@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../features/comic/detail/comic_detail_page.dart';
@@ -16,8 +16,8 @@ import '../features/novel/novel_routes.dart';
 import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
-import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/appearance_page.dart';
+import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
@@ -26,6 +26,7 @@ import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
+import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/content_switch_fade.dart';
@@ -63,7 +64,13 @@ GoRouter router(Ref ref) {
           key: state.pageKey,
           child: AppShell(shell: shell, location: state.uri.path),
         ),
-        navigatorContainerBuilder: (_, shell, children) {
+        navigatorContainerBuilder: (context, shell, children) {
+          if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+            return _MaterialBranches(
+              index: shell.currentIndex,
+              branches: children,
+            );
+          }
           final selected = shell.currentIndex;
           return ContentSwitchFade(
             selection: selected,
@@ -302,3 +309,75 @@ AppRoutePage<void> _page(GoRouterState state, Widget child) =>
       restorationId: state.pageKey.value,
       child: child,
     );
+
+// Keep each nested navigator mounted while the outgoing branch fades out.
+class _MaterialBranches extends StatefulWidget {
+  const _MaterialBranches({required this.index, required this.branches});
+  final int index;
+  final List<Widget> branches;
+  @override
+  State<_MaterialBranches> createState() => _MaterialBranchesState();
+}
+
+class _MaterialBranchesState extends State<_MaterialBranches>
+    with SingleTickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+    value: 1,
+  );
+  int? _previous;
+  @override
+  void didUpdateWidget(_MaterialBranches old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _previous = old.index;
+      _motion.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _motion,
+      builder: (context, _) {
+        final t = reduce ? 1.0 : _motion.value;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final (i, branch) in widget.branches.indexed)
+              Offstage(
+                offstage: i != widget.index && (i != _previous || t >= .35),
+                child: TickerMode(
+                  enabled: i == widget.index,
+                  child: ExcludeFocus(
+                    excluding: i != widget.index,
+                    child: IgnorePointer(
+                      ignoring: i != widget.index,
+                      child: Opacity(
+                        opacity: i == widget.index
+                            ? const Interval(
+                                .35,
+                                1,
+                                curve: Curves.easeOut,
+                              ).transform(t)
+                            : 1 - const Interval(0, .35).transform(t),
+                        child: branch,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -9,13 +9,15 @@ enum AppPlatformStyle {
   static AppPlatformStyle of(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<AppPlatformStyleScope>();
-    return scope?.style ??
-        switch (Theme.of(context).platform) {
-          TargetPlatform.windows => fluent,
-          TargetPlatform.iOS => cupertino,
-          _ => material,
-        };
+    return scope?.style ?? forPlatform(Theme.of(context).platform);
   }
+
+  static AppPlatformStyle forPlatform(TargetPlatform platform) =>
+      switch (platform) {
+        TargetPlatform.windows => fluent,
+        TargetPlatform.iOS => cupertino,
+        _ => material,
+      };
 }
 
 class AppPlatformStyleScope extends InheritedWidget {

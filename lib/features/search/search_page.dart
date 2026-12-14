@@ -7,6 +7,7 @@ import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -79,14 +80,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(sourceSearchControllerProvider);
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppPage(
       title: '搜索',
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       leading: context.canPop()
           ? null
           : AppIconButton(
-              label: '关闭',
-              icon: const Icon(Icons.close),
+              label: material ? '返回' : '关闭',
+              icon: Icon(material ? Icons.arrow_back_rounded : Icons.close),
               onPressed: () => context.go('/library'),
             ),
       body: Column(

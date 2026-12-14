@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app_scroll_behavior.dart';
 
 void main() {
@@ -8,9 +8,7 @@ void main() {
     TargetPlatform.android,
     TargetPlatform.windows,
   ]) {
-    testWidgets('${platform.name} clamps scrolling without an indicator', (
-      tester,
-    ) async {
+    testWidgets('${platform.name} uses platform overscroll', (tester) async {
       const child = SizedBox();
       await tester.pumpWidget(
         MaterialApp(
@@ -30,7 +28,9 @@ void main() {
           child,
           const ScrollableDetails(direction: AxisDirection.down),
         ),
-        same(child),
+        platform == TargetPlatform.android
+            ? isA<StretchingOverscrollIndicator>()
+            : same(child),
       );
     });
   }

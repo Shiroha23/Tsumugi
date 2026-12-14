@@ -233,7 +233,7 @@ void main() {
   testWidgets('全屏：顶栏返回、退出全屏按钮', (tester) async {
     final (_, events) = await pump(tester, fullscreen: true);
     expect(find.text('第 1 集'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.tap(find.byIcon(Icons.fullscreen_exit));
     await tester.pump();
     expect(events, ['back', 'fullscreen']);
@@ -254,7 +254,7 @@ void main() {
     await tester.pump();
     expect(playback.calls, isEmpty);
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     expect(events, ['back']);
   });
 }

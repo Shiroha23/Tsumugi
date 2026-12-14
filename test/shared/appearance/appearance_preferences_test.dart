@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 
 void main() {
-  const defaults = AppearancePreferences();
+  final defaults = AppearancePreferences(
+    followSystemAccent: defaultTargetPlatform == TargetPlatform.android,
+  );
   const custom = AppearancePreferences(
     themeMode: ThemeMode.dark,
     accent: AccentColor.teal,
@@ -29,11 +32,11 @@ void main() {
     expect(AppearancePreferences.fromJson({}), defaults);
     expect(
       AppearancePreferences.fromJson({'themeMode': 'future', 'accent': 'teal'}),
-      const AppearancePreferences(accent: AccentColor.teal),
+      defaults.copyWith(accent: AccentColor.teal),
     );
     expect(
       AppearancePreferences.fromJson({'themeMode': 'dark', 'accent': 'future'}),
-      const AppearancePreferences(themeMode: ThemeMode.dark),
+      defaults.copyWith(themeMode: ThemeMode.dark),
     );
   });
 
@@ -59,10 +62,13 @@ void main() {
       expect(await store.load(), defaults);
     });
 
-    test('loads older files with system accent disabled', () async {
+    test('loads older files with platform default', () async {
       await file.create(recursive: true);
       await file.writeAsString('{"themeMode":"dark","accent":"teal"}');
-      expect(await store.load(), custom.copyWith(followSystemAccent: false));
+      expect(
+        await store.load(),
+        defaults.copyWith(themeMode: ThemeMode.dark, accent: AccentColor.teal),
+      );
     });
 
     test('returns defaults for a corrupt file', () async {

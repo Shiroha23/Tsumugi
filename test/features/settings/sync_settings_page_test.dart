@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/settings/sync/sync_settings_page.dart';
 import 'package:tsumugi/shared/sync/providers.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 
 import '../../core/storage/test_database.dart';
@@ -55,7 +56,10 @@ void main() {
           credentialStoreProvider.overrideWithValue(credentials),
         ],
         child: MaterialApp(
-          theme: buildTheme(Brightness.light),
+          theme: buildTheme(
+            Brightness.light,
+            style: AppPlatformStyle.fluent,
+          ).copyWith(platform: TargetPlatform.windows),
           home: const SyncSettingsPage(),
         ),
       ),

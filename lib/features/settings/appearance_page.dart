@@ -6,6 +6,7 @@ import '../../shared/appearance/system_accent.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
 
 /// 「外观」设置：主题模式与强调色（architecture §4.8）。
 class AppearancePage extends ConsumerWidget {
@@ -13,6 +14,7 @@ class AppearancePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final prefs = ref.watch(appearanceSettingsProvider);
     final settings = ref.read(appearanceSettingsProvider.notifier);
     final systemAccent = supportsSystemAccent(Theme.of(context).platform)
@@ -51,50 +53,58 @@ class AppearancePage extends ConsumerWidget {
                     key: const ValueKey('appearance-accent-card'),
                     decoration: BoxDecoration(
                       color: colors.card,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                        AppTokens.cardRadius(context),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // 「跟随系统颜色」与色块同在一张卡片里，行间分隔线（§4.8 设置页分组）。
-                        if (systemAccent != null) ...[
+                        if (material || systemAccent != null) ...[
                           AppSwitchTile(
                             key: const ValueKey(
                               'appearance-follow-system-accent',
                             ),
-                            title: const Text('跟随系统颜色'),
-                            subtitle: const Text('使用系统的强调色（Android 为壁纸色）'),
+                            title: Text(material ? '使用壁纸颜色' : '跟随系统颜色'),
+                            subtitle: material
+                                ? (systemAccent == null
+                                      ? const Text('系统未提供壁纸颜色，使用预设颜色')
+                                      : null)
+                                : const Text('使用系统的强调色（Android 为壁纸色）'),
                             value: prefs.followSystemAccent,
                             onChanged: settings.setFollowSystemAccent,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
                             ),
                           ),
-                          Divider(height: 1, color: colors.divider),
+                          if (!material || !prefs.followSystemAccent)
+                            Divider(height: 1, color: colors.divider),
                         ],
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          child: Opacity(
-                            opacity: usingSystemAccent ? 0.4 : 1,
-                            child: Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                for (final accent in AccentColor.values)
-                                  _AccentSwatch(
-                                    accent: accent,
-                                    selected: prefs.accent == accent,
-                                    onTap: usingSystemAccent
-                                        ? null
-                                        : () => settings.setAccent(accent),
-                                  ),
-                              ],
+                        if (!material || !prefs.followSystemAccent)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Opacity(
+                              opacity: usingSystemAccent ? 0.4 : 1,
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 12,
+                                children: [
+                                  for (final accent in AccentColor.values)
+                                    _AccentSwatch(
+                                      accent: accent,
+                                      selected: prefs.accent == accent,
+                                      onTap: usingSystemAccent
+                                          ? null
+                                          : () => settings.setAccent(accent),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -141,7 +151,16 @@ class _AccentSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.resolve(Theme.of(context).brightness, accent);
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final colors = material
+        ? AppColors.of(context)
+        : AppColors.resolve(Theme.of(context).brightness, accent);
+    final swatch = material
+        ? ColorScheme.fromSeed(
+            seedColor: accent.light,
+            brightness: Theme.of(context).brightness,
+          )
+        : null;
     return Semantics(
       label: accent.label,
       selected: selected,
@@ -161,7 +180,7 @@ class _AccentSwatch extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: colors.accent,
+                  color: swatch?.primary ?? colors.accent,
                   shape: BoxShape.circle,
                   border: selected
                       ? Border.all(
@@ -172,7 +191,11 @@ class _AccentSwatch extends StatelessWidget {
                       : null,
                 ),
                 child: selected
-                    ? Icon(Icons.check, size: 16, color: colors.onAccent)
+                    ? Icon(
+                        material ? Icons.check_rounded : Icons.check,
+                        size: 16,
+                        color: swatch?.onPrimary ?? colors.onAccent,
+                      )
                     : null,
               ),
               ExcludeSemantics(

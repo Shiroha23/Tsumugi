@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/me/me_page.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/video_settings_page.dart';
@@ -52,7 +52,11 @@ void main() {
         expect(
           find.descendant(
             of: entry,
-            matching: find.byIcon(Icons.smart_display_outlined),
+            matching: find.byIcon(
+              platform == TargetPlatform.android
+                  ? Icons.smart_display_rounded
+                  : Icons.smart_display_outlined,
+            ),
           ),
           findsOneWidget,
         );

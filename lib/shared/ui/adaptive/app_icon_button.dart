@@ -15,6 +15,16 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return IconButton(
+        onPressed: onPressed,
+        icon: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: Semantics(label: label, child: AppIcons.widget(context, icon)),
+        ),
+      );
+    }
     final colors = AppColors.of(context);
     return IconButton(
       icon: Tooltip(

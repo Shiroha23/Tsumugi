@@ -30,6 +30,28 @@ class AppDropdown<T> extends StatelessWidget {
   final TextOverflow? overflow;
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      final menu = DropdownMenu<T>(
+        initialSelection: value,
+        enabled: onChanged != null,
+        expandedInsets: isExpanded || decoration != null
+            ? EdgeInsets.zero
+            : null,
+        label: decoration?.labelText == null
+            ? null
+            : Text(decoration!.labelText!),
+        hintText: hint is Text ? (hint as Text).data : null,
+        requestFocusOnTap: false,
+        onSelected: onChanged,
+        dropdownMenuEntries: [
+          for (final item in items)
+            DropdownMenuEntry(value: item.value, label: item.label),
+        ],
+      );
+      return semanticLabel == null
+          ? menu
+          : Semantics(label: semanticLabel, child: menu);
+    }
     final entries = [
       for (final item in items)
         DropdownMenuItem<T>(
@@ -94,7 +116,7 @@ class AppRadioGroup<T> extends StatelessWidget {
       children: [
         for (final option in options)
           RadioListTile<T>(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: _material(context) ? null : EdgeInsets.zero,
             enabled: onChanged != null,
             value: option.value,
             title: Text(option.label),

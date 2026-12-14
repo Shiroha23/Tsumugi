@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -540,7 +541,13 @@ class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          Icon(_tabIcon(widget.icons[index], selected: selected), size: 18),
+          Icon(
+            AppIcons.of(
+              context,
+              _tabIcon(widget.icons[index], selected: selected),
+            ),
+            size: 18,
+          ),
           Text(title),
         ],
       ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -137,6 +138,12 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .whereType<SourceUpdateAvailable>()
         .length;
     return AppPage(
+      onRefresh: _sorting
+          ? null
+          : () async {
+              ref.invalidate(installedSourcesProvider());
+              await ref.read(installedSourcesProvider().future);
+            },
       title: _sorting ? '拖动调整顺序' : '源管理',
       actions: _sorting
           ? [
@@ -168,40 +175,53 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               ),
               AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
             ],
-      body: switch (sources) {
-        AsyncValue(:final value?) when value.isEmpty => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const EmptyState(
-                icon: Icons.extension_outlined,
-                message: '还没有安装任何源',
-              ),
-              AppButton(
-                onPressed: _import,
-                icon: const Icon(Icons.add),
-                child: const Text('导入源'),
-              ),
-            ],
+      body: _refreshableState(
+        sources.hasValue && sources.value!.isNotEmpty,
+        switch (sources) {
+          AsyncValue(:final value?) when value.isEmpty => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const EmptyState(
+                  icon: Icons.extension_outlined,
+                  message: '还没有安装任何源',
+                ),
+                AppButton(
+                  onPressed: _import,
+                  icon: const Icon(Icons.add),
+                  child: const Text('导入源'),
+                ),
+              ],
+            ),
           ),
-        ),
-        AsyncValue(:final value?) => _buildList(value),
-        AsyncValue(:final error?) => EmptyState(
-          icon: Icons.error_outline,
-          message: '读取已安装的源失败：$error',
-        ),
-        _ => const SkeletonList(
-          header: Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: SkeletonLine(width: 88),
+          AsyncValue(:final value?) => _buildList(value),
+          AsyncValue(:final error?) => EmptyState(
+            icon: Icons.error_outline,
+            message: '读取已安装的源失败：$error',
           ),
-          tile: SkeletonTile(
-            leading: SkeletonBox(width: 24, height: 24, radius: 6),
-            subtitleLines: 1,
-            trailing: SkeletonBox(width: 52, height: 32, radius: 16),
+          _ => const SkeletonList(
+            header: Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: SkeletonLine(width: 88),
+            ),
+            tile: SkeletonTile(
+              leading: SkeletonBox(width: 24, height: 24, radius: 6),
+              subtitleLines: 1,
+              trailing: SkeletonBox(width: 52, height: 32, radius: 16),
+            ),
           ),
-        ),
-      },
+        },
+      ),
+    );
+  }
+
+  Widget _refreshableState(bool hasList, Widget child) {
+    if (hasList || AppPlatformStyle.of(context) != AppPlatformStyle.material) {
+      return child;
+    }
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [SliverFillRemaining(child: child)],
     );
   }
 
@@ -215,6 +235,9 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     }..removeWhere((_, list) => list.isEmpty);
 
     return CustomScrollView(
+      physics: AppPlatformStyle.of(context) == AppPlatformStyle.material
+          ? const AlwaysScrollableScrollPhysics()
+          : null,
       slivers: [
         for (final MapEntry(key: type, value: raw) in groups.entries) ...[
           SliverToBoxAdapter(

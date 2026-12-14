@@ -27,6 +27,13 @@ class AppSelectionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return FilterChip(
+        label: child,
+        selected: selected,
+        onSelected: onPressed == null ? null : (_) => onPressed!(),
+      );
+    }
     final colors = AppColors.of(context);
     final selectedFill = selectedBackground;
     return MergeSemantics(
@@ -136,6 +143,14 @@ class _FilterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    if (_material(context)) {
+      return FilterChip(
+        label: label,
+        avatar: avatar,
+        selected: selected,
+        onSelected: onSelected,
+      );
+    }
     return AppSelectionButton(
       selected: selected,
       mutuallyExclusive: mutuallyExclusive,

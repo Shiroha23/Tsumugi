@@ -80,6 +80,16 @@ class AppDialog<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return AlertDialog(
+        title: title,
+        content: content,
+        scrollable: true,
+        actions: [
+          for (final action in actions) _PopupActionButton(action: action),
+        ],
+      );
+    }
     final colors = AppColors.of(context);
     final brightness = Theme.of(context).brightness;
     final dark = brightness == Brightness.dark;
@@ -161,6 +171,7 @@ Future<T?> showAppContextActions<T>({
   Offset? position,
 }) async {
   if (position == null) {
+    if (_material(context)) HapticFeedback.mediumImpact();
     return showAppActionSheet(context: context, title: title, actions: actions);
   }
   final overlay =
@@ -220,6 +231,37 @@ Future<T?> showAppMenu<T>({
   required RelativeRect position,
   required List<AppMenuItem<T>> items,
 }) {
+  if (_material(context)) {
+    final overlay = Overlay.of(context);
+    final controller = MenuController();
+    final result = Completer<T?>();
+    T? selected;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => Positioned(
+        left: position.left,
+        top: position.top,
+        child: MenuAnchor(
+          controller: controller,
+          onClose: () {
+            // MenuItemButton defers the selection callback until focus is restored.
+            WidgetsBinding.instance.endOfFrame.then((_) {
+              entry.remove();
+              entry.dispose();
+              result.complete(selected);
+            });
+          },
+          menuChildren: _menuItems(context, items, (value) => selected = value),
+          child: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (entry.mounted) controller.open();
+    });
+    return result.future;
+  }
   final theme = Theme.of(context);
   final colors = AppColors.of(context);
   return showMenu<T>(
@@ -274,6 +316,30 @@ Future<T?> showAppMenu<T>({
   );
 }
 
+List<Widget> _menuItems<T>(
+  BuildContext context,
+  List<AppMenuItem<T>> items,
+  ValueChanged<T> select,
+) => [
+  for (final item in items) ...[
+    if (item.dividerBefore) const Divider(),
+    MenuItemButton(
+      onPressed: () => select(item.value),
+      style: item.isDestructive
+          ? MenuItemButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            )
+          : null,
+      leadingIcon: item.selected
+          ? const Icon(Icons.check_rounded)
+          : item.icon == null
+          ? null
+          : Icon(AppIcons.of(context, item.icon)),
+      child: Text(item.label),
+    ),
+  ],
+];
+
 /// Keeps an icon trigger anchored to its own bounds in the navigator overlay.
 class AppMenuButton<T> extends StatelessWidget {
   const AppMenuButton({
@@ -293,6 +359,28 @@ class AppMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return MenuAnchor(
+        menuChildren: _menuItems(context, items, onSelected),
+        builder: (context, controller, _) {
+          final toggle = items.isEmpty
+              ? null
+              : controller.isOpen
+              ? controller.close
+              : controller.open;
+          return child == null
+              ? AppIconButton(
+                  label: tooltip,
+                  icon: icon ?? const Icon(Icons.more_vert_rounded),
+                  onPressed: toggle,
+                )
+              : Tooltip(
+                  message: tooltip,
+                  child: FilledButton.tonal(onPressed: toggle, child: child!),
+                );
+        },
+      );
+    }
     final onPressed = items.isEmpty
         ? null
         : () async {
@@ -342,6 +430,28 @@ class _PopupActionButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    if (_material(context)) {
+      final color = action.isDestructive
+          ? Theme.of(context).colorScheme.error
+          : null;
+      final activate = action._activate(context);
+      return row
+          ? ListTile(
+              enabled: activate != null,
+              onTap: activate,
+              textColor: color,
+              iconColor: color,
+              leading: action.icon == null
+                  ? null
+                  : Icon(AppIcons.of(context, action.icon)),
+              title: Text(action.label),
+            )
+          : TextButton(
+              onPressed: activate,
+              style: TextButton.styleFrom(foregroundColor: color),
+              child: _actionLabel(action),
+            );
+    }
     final foreground = switch ((row, action.isDestructive, action.isDefault)) {
       (true, true, _) => tsumugiDestructive,
       (_, true, _) => Colors.white,
@@ -394,6 +504,18 @@ Future<T?> showAppSheet<T>({
   bool isScrollControlled = false,
   BoxConstraints? constraints,
 }) {
+  if (_material(context)) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: isScrollControlled,
+      constraints: constraints,
+      showDragHandle: true,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: builder,
+    );
+  }
   final background = tsumugiSurface(
     AppColors.of(context),
     Theme.of(context).brightness,

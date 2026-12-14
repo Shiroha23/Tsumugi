@@ -88,12 +88,14 @@ class AppHarness {
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(900, 1400),
+    Size? size = const Size(900, 1400),
     Widget? app,
   }) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    if (size != null) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
     final root =
         app ??
         Consumer(

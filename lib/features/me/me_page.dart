@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import 'me_routes.dart';
 
@@ -14,44 +15,45 @@ class MePage extends StatelessWidget {
     final mobile =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
     return AppPage(
+      largeTitle: true,
       title: '我的',
       body: ListView(
         children: [
           const _GroupHeader('记录'),
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: Icon(AppIcons.of(context, Icons.history)),
             title: const Text('历史'),
             subtitle: const Text('最近阅读与观看的进度'),
             onTap: () => context.push(MeRoutes.history),
           ),
           ListTile(
-            leading: const Icon(Icons.download_outlined),
+            leading: Icon(AppIcons.of(context, Icons.download_outlined)),
             title: const Text('下载'),
             subtitle: const Text('已下载的章节与占用空间'),
             onTap: () => context.push(MeRoutes.downloads),
           ),
           const _GroupHeader('设置'),
           ListTile(
-            leading: const Icon(Icons.palette_outlined),
+            leading: Icon(AppIcons.of(context, Icons.palette_outlined)),
             title: const Text('外观'),
             subtitle: const Text('浅色、深色与强调色'),
             onTap: () => context.push(MeRoutes.appearance),
           ),
           if (mobile)
             ListTile(
-              leading: const Icon(Icons.smart_display_outlined),
+              leading: Icon(AppIcons.of(context, Icons.smart_display_outlined)),
               title: const Text('视频'),
               subtitle: const Text('后台播放与锁屏控制'),
               onTap: () => context.push(MeRoutes.video),
             ),
           ListTile(
-            leading: const Icon(Icons.sync),
+            leading: Icon(AppIcons.of(context, Icons.sync)),
             title: const Text('WebDAV 同步'),
             subtitle: const Text('在多台设备间同步收藏、进度与源'),
             onTap: () => context.push(MeRoutes.sync),
           ),
           ListTile(
-            leading: const Icon(Icons.info_outline),
+            leading: Icon(AppIcons.of(context, Icons.info_outline)),
             title: const Text('关于 Tsumugi'),
             subtitle: const Text('版本、许可证与源码'),
             onTap: () => context.push(MeRoutes.about),

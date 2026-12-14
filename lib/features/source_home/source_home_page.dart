@@ -45,6 +45,8 @@ class SourceHomePage extends ConsumerWidget {
         if (!didPop && searching) controller.exitSearch();
       },
       child: AppPage(
+        onRefresh: state.hasExplore ? controller.reload : null,
+        refreshEnabled: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
         leading: AppIconButton(
           label: '返回',

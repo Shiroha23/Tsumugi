@@ -1,6 +1,6 @@
 part of 'adaptive.dart';
 
-enum AppButtonVariant { primary, secondary, destructive, text }
+enum AppButtonVariant { primary, secondary, destructive, text, outlined }
 
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -21,7 +21,8 @@ class AppButton extends StatelessWidget {
     final colors = AppColors.of(context);
     final (foreground, background) = switch (variant) {
       AppButtonVariant.primary => (colors.onAccent, colors.accent),
-      AppButtonVariant.secondary => (colors.text, colors.selected),
+      AppButtonVariant.secondary ||
+      AppButtonVariant.outlined => (colors.text, colors.selected),
       AppButtonVariant.destructive => (Colors.white, tsumugiDestructive),
       AppButtonVariant.text => (colors.accent, Colors.transparent),
     };
@@ -33,11 +34,42 @@ class AppButton extends StatelessWidget {
             children: [
               IconTheme.merge(
                 data: const IconThemeData(size: 18),
-                child: icon!,
+                child: _material(context)
+                    ? AppIcons.widget(context, icon!)
+                    : icon!,
               ),
               Flexible(child: child),
             ],
           );
+    if (_material(context)) {
+      final scheme = Theme.of(context).colorScheme;
+      return switch (variant) {
+        AppButtonVariant.primary => FilledButton(
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.secondary => FilledButton.tonal(
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.outlined => OutlinedButton(
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.destructive => FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.text => TextButton(
+          onPressed: onPressed,
+          child: content,
+        ),
+      };
+    }
     return TextButton(
       onPressed: onPressed,
       style:

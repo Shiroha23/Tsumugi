@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 
 String watchCoverSourceName(WidgetRef ref, String sourceId) =>
@@ -35,7 +36,8 @@ class CoverAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final corners = borderRadius ?? BorderRadius.circular(8);
+    final corners =
+        borderRadius ?? BorderRadius.circular(AppTokens.coverRadius(context));
     void showActions([Offset? position]) => runAppContextAction(
       context: context,
       title: label,
@@ -53,8 +55,9 @@ class CoverAction extends StatelessWidget {
 
     void handleLongPress() {
       final platform = Theme.of(context).platform;
-      if (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS) {
+      if (AppPlatformStyle.of(context) != AppPlatformStyle.material &&
+          (platform == TargetPlatform.android ||
+              platform == TargetPlatform.iOS)) {
         HapticFeedback.mediumImpact();
       }
       showActions();

@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/appearance/system_accent.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../../sources/runtime/runtime_support.dart';
@@ -19,6 +20,7 @@ void main() {
   ) async {
     final app = AppHarness(
       FakeFactory(),
+      style: AppPlatformStyle.fluent,
       overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
     );
     try {
@@ -50,6 +52,7 @@ void main() {
   testWidgets('外观 changes and saves the theme mode and accent', (tester) async {
     final app = AppHarness(
       FakeFactory(),
+      style: AppPlatformStyle.fluent,
       overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
     );
     try {
@@ -92,6 +95,7 @@ void main() {
   testWidgets('外观 toggles and saves the system accent', (tester) async {
     final app = AppHarness(
       FakeFactory(),
+      style: AppPlatformStyle.fluent,
       overrides: [
         repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
         systemAccentProvider.overrideWith((ref) async => fakeAccent),
@@ -152,6 +156,7 @@ void main() {
     ) async {
       final app = AppHarness(
         FakeFactory(),
+        style: AppPlatformStyle.fluent,
         overrides: [
           repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
           initialAppearanceProvider.overrideWithValue(

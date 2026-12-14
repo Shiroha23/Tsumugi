@@ -12,7 +12,7 @@ class AppActionRegion extends StatefulWidget {
   });
 
   final Widget child;
-  final ValueChanged<Offset>? onContextMenu;
+  final void Function([Offset?])? onContextMenu;
   final Color? hoverOverlay;
   final BorderRadius borderRadius;
 
@@ -62,7 +62,10 @@ class _AppActionRegionState extends State<AppActionRegion> {
         child: menu == null
             ? widget.child
             : GestureDetector(
-                supportedDevices: const {PointerDeviceKind.mouse},
+                supportedDevices: _material(context)
+                    ? null
+                    : const {PointerDeviceKind.mouse},
+                onLongPress: _material(context) ? menu : null,
                 behavior: HitTestBehavior.opaque,
                 onSecondaryTapUp: (details) => menu(details.globalPosition),
                 child: widget.child,

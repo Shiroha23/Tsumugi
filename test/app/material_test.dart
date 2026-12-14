@@ -1,0 +1,257 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/app.dart';
+import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
+import 'package:tsumugi/shared/appearance/system_accent.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/app_page.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/sources/repository/providers.dart';
+
+import '../features/app_harness.dart';
+import '../sources/runtime/runtime_support.dart';
+
+void main() {
+  const material = AppPlatformStyle.material;
+  testWidgets(
+    '壁纸颜色缺省值仅在 Android 开启，保留显式选择',
+    (tester) async {
+      expect(
+        AppearancePreferences.fromJson({}).followSystemAccent,
+        defaultTargetPlatform == TargetPlatform.android,
+      );
+      for (final saved in [true, false]) {
+        expect(
+          AppearancePreferences.fromJson({'followSystemAccent': saved})
+              .followSystemAccent,
+          saved,
+        );
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.windows,
+    }),
+  );
+  testWidgets('动态颜色关闭后恢复种子色和色块', (tester) async {
+    final wallpaper = (
+      light: ColorScheme.fromSeed(seedColor: const Color(0xff116633))
+          .copyWith(secondary: const Color(0xff773355)),
+      dark: ColorScheme.fromSeed(
+        seedColor: const Color(0xff99dd88),
+        brightness: Brightness.dark,
+      ),
+    );
+    final app = AppHarness(
+      FakeFactory(),
+      style: material,
+      overrides: [
+        repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
+        wallpaperSchemesProvider.overrideWith((ref) async => wallpaper),
+        initialAppearanceProvider.overrideWithValue(
+          const AppearancePreferences(
+            accent: AccentColor.red,
+            followSystemAccent: true,
+          ),
+        ),
+      ],
+    );
+    try {
+      app.router.go('/me/appearance');
+      await app.pump(tester, app: const TsumugiApp());
+      final swatch = find.byKey(const ValueKey('appearance-accent-red'));
+      expect(swatch, findsNothing);
+      expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(
+        Theme.of(tester.element(find.byType(AppSwitchTile))).colorScheme,
+        wallpaper.light,
+      );
+      await tester.tap(find.text('使用壁纸颜色'));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(swatch)).colorScheme.primary,
+        ColorScheme.fromSeed(seedColor: AccentColor.red.light).primary,
+      );
+    } finally {
+      await app.dispose(tester);
+    }
+  });
+  for (final (width, type) in [
+    (599, NavigationBar),
+    (600, NavigationRail),
+    (839, NavigationRail),
+    (840, NavigationDrawer),
+  ]) {
+    testWidgets('Material navigation at $width', (tester) async {
+      final app = AppHarness(FakeFactory(), style: material);
+      try {
+        await app.pump(tester, size: Size(width.toDouble(), 850));
+        expect(find.byType(type), findsOneWidget);
+        expect(find.byType(SearchBar), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        if (width == 840) {
+          expect(find.text('常用源'), findsOneWidget);
+          expect(find.text('管理'), findsOneWidget);
+        }
+        app.router.go('/sources');
+        await tester.pumpAndSettle();
+        expect(find.byType(RefreshIndicator), findsOneWidget);
+      } finally {
+        await app.dispose(tester);
+      }
+    });
+  }
+  testWidgets('折叠大标题允许短列表下拉刷新', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      AppPlatformStyleScope(
+        style: material,
+        child: MaterialApp(
+          home: AppPage(
+            title: '源',
+            largeTitle: true,
+            onRefresh: () async {
+              calls++;
+            },
+            body: ListView(children: const [Text('条目')]),
+          ),
+        ),
+      ),
+    );
+    final title = find.byType(SliverAppBar);
+    expect(tester.widget<SliverAppBar>(title).pinned, isTrue);
+    await tester.drag(find.byType(ListView), const Offset(0, 350));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+  });
+  testWidgets('Material 控件、次级标题和菜单', (tester) async {
+    final theme = buildTheme(Brightness.dark, style: material);
+    expect(theme.filledButtonTheme.variant, StyleVariant.material3Expressive);
+    expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+    expect(
+      theme.extension<AppColors>()!.card,
+      theme.colorScheme.surfaceContainer,
+    );
+    expect(
+      theme.pageTransitionsTheme.builders[TargetPlatform.android],
+      isA<PredictiveBackPageTransitionsBuilder>(),
+    );
+    var invoked = false;
+    await tester.pumpWidget(
+      AppPlatformStyleScope(
+        style: material,
+        child: MaterialApp(
+          theme: theme,
+          home: AppPage(
+            title: '设置',
+            actions: [
+              AppPageAction(
+                icon: Icons.add,
+                label: '添加',
+                overflow: true,
+                onPressed: () => invoked = true,
+              ),
+            ],
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  AppSwitch(value: true, onChanged: (_) {}),
+                  AppSlider(value: .5, onChanged: (_) {}),
+                  AppSegmented<int>(
+                    selected: 1,
+                    onChanged: (_) {},
+                    segments: const [
+                      AppSegment(value: 1, label: Text('甲')),
+                      AppSegment(value: 2, label: Text('乙')),
+                    ],
+                  ),
+                  for (final variant in AppButtonVariant.values)
+                    AppButton(
+                      variant: variant,
+                      onPressed: () {},
+                      child: Text(variant.name),
+                    ),
+                  const AppTextField(),
+                  AppDropdown<int>(
+                    value: 1,
+                    items: const [AppDropdownItem(value: 1, label: '选项')],
+                    onChanged: (_) {},
+                  ),
+                  AppRadioGroup<int>(
+                    value: 1,
+                    options: const [AppRadioOption(value: 1, label: '单选')],
+                    onChanged: (_) {},
+                  ),
+                  AppChoiceChip(
+                    label: const Text('筛选'),
+                    selected: true,
+                    onSelected: (_) {},
+                  ),
+                  AppFilterChip(
+                    label: const Text('分类'),
+                    selected: false,
+                    onSelected: (_) {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final type in [
+      AppBar,
+      IconButton,
+      MenuAnchor,
+      Switch,
+      Slider,
+      SegmentedButton<int>,
+      FilledButton,
+      OutlinedButton,
+      TextButton,
+      DropdownMenu<int>,
+      RadioListTile<int>,
+      FilterChip,
+    ]) {
+      expect(find.byType(type), findsWidgets, reason: type.toString());
+    }
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byType(AppTextField),
+              matching: find.byType(TextField),
+            ),
+          )
+          .decoration!
+          .filled,
+      isTrue,
+    );
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(invoked, isTrue);
+    final context = tester.element(find.byType(AppPage));
+    showAppDialog<void>(
+      context: context,
+      title: const Text('标题'),
+      content: const Text('正文'),
+      actions: [],
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    showAppActionSheet<void>(context: context, actions: []);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
+      isTrue,
+    );
+  });
+}

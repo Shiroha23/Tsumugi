@@ -25,28 +25,43 @@ class AppNavigationBar extends StatelessWidget {
   final List<AppNavigationDestination> destinations;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.of(context).sidebar,
-    child: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(
-          spacing: 4,
-          children: [
-            for (final (index, destination) in destinations.indexed)
-              Expanded(
-                child: _DestinationButton(
-                  destination: destination,
-                  selected: index == selectedIndex,
-                  onPressed: () => onDestinationSelected(index),
-                ),
+  Widget build(BuildContext context) => _material(context)
+      ? NavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: [
+            for (final d in destinations)
+              NavigationDestination(
+                icon: AppIcons.widget(context, d.icon),
+                selectedIcon: d.selectedIcon == null
+                    ? null
+                    : AppIcons.widget(context, d.selectedIcon!),
+                label: d.label,
               ),
           ],
-        ),
-      ),
-    ),
-  );
+        )
+      : Material(
+          color: AppColors.of(context).sidebar,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                spacing: 4,
+                children: [
+                  for (final (index, destination) in destinations.indexed)
+                    Expanded(
+                      child: _DestinationButton(
+                        destination: destination,
+                        selected: index == selectedIndex,
+                        onPressed: () => onDestinationSelected(index),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
 }
 
 class AppNavigationRail extends StatelessWidget {
@@ -62,29 +77,46 @@ class AppNavigationRail extends StatelessWidget {
   final List<AppNavigationDestination> destinations;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.of(context).sidebar,
-    child: SafeArea(
-      right: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(8),
-        child: IntrinsicWidth(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 4,
-            children: [
-              for (final (index, destination) in destinations.indexed)
-                _DestinationButton(
-                  destination: destination,
-                  selected: index == selectedIndex,
-                  onPressed: () => onDestinationSelected(index),
+  Widget build(BuildContext context) => _material(context)
+      ? NavigationRail(
+          scrollable: true,
+          labelType: NavigationRailLabelType.all,
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: [
+            for (final d in destinations)
+              NavigationRailDestination(
+                icon: AppIcons.widget(context, d.icon),
+                selectedIcon: d.selectedIcon == null
+                    ? null
+                    : AppIcons.widget(context, d.selectedIcon!),
+                label: Text(d.label),
+              ),
+          ],
+        )
+      : Material(
+          color: AppColors.of(context).sidebar,
+          child: SafeArea(
+            right: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(8),
+              child: IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: [
+                    for (final (index, destination) in destinations.indexed)
+                      _DestinationButton(
+                        destination: destination,
+                        selected: index == selectedIndex,
+                        onPressed: () => onDestinationSelected(index),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
-        ),
-      ),
-    ),
-  );
+        );
 }
 
 class _DestinationButton extends StatelessWidget {
@@ -168,6 +200,22 @@ class _AppTabBarState extends State<AppTabBar> {
     listenable: widget.controller,
     builder: (context, _) {
       final selected = widget.controller.index;
+      if (_material(context)) {
+        return TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          controller: widget.controller,
+          onTap: widget.onTap,
+          tabs: [
+            for (final (index, tab) in widget.tabs.indexed)
+              Tab(
+                child: index == selected
+                    ? (widget.selectedTabs?[index] ?? tab)
+                    : tab,
+              ),
+          ],
+        );
+      }
       while (_tabKeys.length < widget.tabs.length) {
         _tabKeys.add(GlobalKey());
       }

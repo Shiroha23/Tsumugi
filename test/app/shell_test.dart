@@ -11,6 +11,7 @@ import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
@@ -23,7 +24,10 @@ const _medium = Size(700, 800);
 const _expanded = Size(1200, 800);
 
 Future<AppHarness> _pump(WidgetTester tester, Size size) async {
-  final app = AppHarness(FakeFactory(FakeSource.new));
+  final app = AppHarness(
+    FakeFactory(FakeSource.new),
+    style: AppPlatformStyle.fluent,
+  );
   await app.pump(tester, size: size);
   return app;
 }
@@ -186,6 +190,7 @@ void main() {
     final ids = [for (var i = 0; i < 10; i++) 'com.example.s$i'];
     final app = AppHarness(
       FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.fluent,
       explorePreferences: MemoryExplorePreferencesStore(
         ExplorePreferences().opened(ids[9], 100).opened(ids[8], 200),
       ),
@@ -238,7 +243,10 @@ void main() {
   });
 
   testWidgets('宽屏：侧栏搜索占位文字、图标与快捷键垂直居中', (tester) async {
-    final app = AppHarness(FakeFactory(FakeSource.new));
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.fluent,
+    );
     for (final brightness in Brightness.values) {
       await app.pump(
         tester,
@@ -351,6 +359,7 @@ void main() {
             ),
           ),
         ),
+        style: AppPlatformStyle.fluent,
       );
       await app.install(tester, [
         fakeManifestJson(comic, name: '漫画源', explore: true),
