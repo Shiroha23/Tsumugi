@@ -25,9 +25,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
   RepositoryService get _service => ref.read(repositoryServiceProvider);
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppMessage(context, replace: true, content: Text(message));
   }
 
   Future<void> _add() async {
@@ -106,8 +104,8 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
         ),
         AppPageAction(onPressed: _add, label: '添加仓库', icon: Icons.add),
       ],
-      body: RefreshIndicator(
-        key: _refreshKey,
+      body: AppRefreshIndicator(
+        indicatorKey: _refreshKey,
         onRefresh: _refresh,
         child: switch (repos) {
           AsyncValue(:final value?) when value.isEmpty => ListView(
@@ -129,9 +127,9 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
           AsyncValue(:final value?) => ListView(
             children: [
               if (updates.isNotEmpty)
-                Card(
+                AppCard(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: ListTile(
+                  child: AppListTile(
                     leading: const Icon(Icons.system_update_alt),
                     title: Text('${updates.length} 个源可更新'),
                     trailing: AppButton(
@@ -191,7 +189,7 @@ class _RepositoryTile extends StatelessWidget {
         : checked == null
         ? '尚未检查'
         : '上次检查 ${_formatTime(checked.toLocal())}';
-    return ListTile(
+    return AppListTile(
       leading: Icon(
         r.lastError == null ? Icons.inventory_2_outlined : Icons.error_outline,
         color: r.lastError == null ? null : theme.colorScheme.error,
@@ -311,10 +309,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
               const SizedBox(height: 8),
               Text('共 ${index.entries.length} 个源'),
             ],
-            if (_busy) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
-            ],
+            if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
             if (_error case final e?) ...[
               const SizedBox(height: 12),
               RepositoryMessageBox(messages: [e], error: true),

@@ -27,6 +27,17 @@ class AppSelectionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      return Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: mutuallyExclusive,
+        child: f.ToggleButton(
+          checked: selected,
+          onChanged: onPressed == null ? null : (_) => onPressed!(),
+          child: child,
+        ),
+      );
+    }
     if (_material(context)) {
       return FilterChip(
         label: child,
@@ -165,7 +176,7 @@ class _FilterButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
-                avatar!,
+                AppIcons.widget(context, avatar!),
                 Flexible(child: label),
               ],
             ),

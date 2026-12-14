@@ -52,6 +52,16 @@ Future<T?> showAppDialog<T>({
         ? title != null && content != null && actions != null
         : title == null && content == null && actions == null,
   );
+  if (_fluent(context)) {
+    return f.showDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      builder:
+          builder ??
+          (_) =>
+              AppDialog<T>(title: title!, content: content!, actions: actions!),
+    );
+  }
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -80,6 +90,15 @@ class AppDialog<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      return f.ContentDialog(
+        title: title,
+        content: SingleChildScrollView(child: content),
+        actions: [
+          for (final action in actions) _PopupActionButton(action: action),
+        ],
+      );
+    }
     if (_material(context)) {
       return AlertDialog(
         title: title,
@@ -154,7 +173,7 @@ Future<T?> showAppActionSheet<T>({
               ),
             for (final action in actions)
               _PopupActionButton(action: action, row: true),
-            const Divider(height: 1),
+            const AppDivider(height: 1),
             _PopupActionButton(action: cancelAction, row: true),
           ],
         ),
@@ -231,6 +250,33 @@ Future<T?> showAppMenu<T>({
   required RelativeRect position,
   required List<AppMenuItem<T>> items,
 }) {
+  if (_fluent(context)) {
+    return _showFlyout<T>(
+      context,
+      position,
+      (context) => f.MenuFlyout(
+        items: [
+          for (final item in items) ...[
+            if (item.dividerBefore) const f.MenuFlyoutSeparator(),
+            f.MenuFlyoutItem(
+              selected: item.selected,
+              leading: item.icon == null
+                  ? null
+                  : Icon(AppIcons.of(context, item.icon)),
+              text: Text(
+                item.label,
+                style: item.isDestructive
+                    ? TextStyle(color: Theme.of(context).colorScheme.error)
+                    : null,
+              ),
+              closeAfterClick: false,
+              onPressed: () => Navigator.of(context).pop(item.value),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
   if (_material(context)) {
     final overlay = Overlay.of(context);
     final controller = MenuController();
@@ -410,7 +456,7 @@ class AppMenuButton<T> extends StatelessWidget {
             icon: icon ?? const Icon(Icons.more_vert),
             onPressed: onPressed,
           )
-        : Tooltip(
+        : AppTooltip(
             message: tooltip,
             child: AppButton(
               variant: AppButtonVariant.secondary,
@@ -430,6 +476,18 @@ class _PopupActionButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    if (_fluent(context)) {
+      return AppButton(
+        onPressed: action._activate(context),
+        variant: action.isDestructive
+            ? AppButtonVariant.destructive
+            : action.isDefault
+            ? AppButtonVariant.primary
+            : AppButtonVariant.secondary,
+        icon: action.icon == null ? null : Icon(action.icon),
+        child: Text(action.label),
+      );
+    }
     if (_material(context)) {
       final color = action.isDestructive
           ? Theme.of(context).colorScheme.error
@@ -504,6 +562,22 @@ Future<T?> showAppSheet<T>({
   bool isScrollControlled = false,
   BoxConstraints? constraints,
 }) {
+  if (_fluent(context)) {
+    final size = Overlay.of(context).context.size!;
+    return _showFlyout<T>(
+      context,
+      RelativeRect.fromSize(
+        Rect.fromCenter(center: Offset(size.width / 2, 0), width: 0, height: 0),
+        size,
+      ),
+      (context) => f.FlyoutContent(
+        child: ConstrainedBox(
+          constraints: constraints ?? const BoxConstraints(maxWidth: 480),
+          child: builder(context),
+        ),
+      ),
+    );
+  }
   if (_material(context)) {
     return showModalBottomSheet<T>(
       context: context,
@@ -546,3 +620,39 @@ Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
           Flexible(child: Text(action.label)),
         ],
       );
+
+// A transient target also supports pointer menus without a permanent button.
+Future<T?> _showFlyout<T>(
+  BuildContext context,
+  RelativeRect position,
+  WidgetBuilder builder,
+) async {
+  final overlay = Overlay.of(context);
+  final controller = f.FlyoutController();
+  final entry = OverlayEntry(
+    builder: (_) => Positioned.fromRelativeRect(
+      rect: position,
+      child: IgnorePointer(
+        child: f.FlyoutTarget(
+          controller: controller,
+          child: const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  try {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!context.mounted || !entry.mounted) return null;
+    return await controller.showFlyout<T>(
+      builder: builder,
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : null,
+    );
+  } finally {
+    entry.remove();
+    entry.dispose();
+    controller.dispose();
+  }
+}

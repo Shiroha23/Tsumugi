@@ -73,7 +73,7 @@ class DownloadsList extends ConsumerWidget {
           );
           return AppActionRegion(
             onContextMenu: showActions,
-            child: ListTile(
+            child: AppListTile(
               leading: SizedBox(
                 width: _coverWidth,
                 child: CoverImage(
@@ -116,7 +116,7 @@ class DownloadsList extends ConsumerWidget {
   }
 
   // iOS 在后台继续下载的时间有限（architecture §4.5.1）。
-  Widget _backgroundHint(BuildContext context) => ListTile(
+  Widget _backgroundHint(BuildContext context) => AppListTile(
     dense: true,
     leading: const Icon(Icons.info_outline),
     title: Text(
@@ -274,9 +274,9 @@ class _SourcePausedBanner extends ConsumerWidget {
     void resume() => manager.resumeSource(unit.sourceId);
     final code = SourceErrorCode.fromWire(unit.errorCode ?? '');
     if (code == null) {
-      return Card(
+      return AppCard(
         margin: const EdgeInsets.all(12),
-        child: ListTile(
+        child: AppListTile(
           leading: const Icon(Icons.pause_circle_outline),
           title: const Text('源不可用，该源的下载已暂停'),
           subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
@@ -288,7 +288,7 @@ class _SourcePausedBanner extends ConsumerWidget {
         ),
       );
     }
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.all(12),
       child: SourceErrorView(
         error: SourceException(code, '该源的下载已暂停，完成验证 / 登录后自动继续'),
@@ -370,7 +370,7 @@ class _UnitTile extends ConsumerWidget {
     );
     return AppActionRegion(
       onContextMenu: showActions,
-      child: ListTile(
+      child: AppListTile(
         title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,9 +379,7 @@ class _UnitTile extends ConsumerWidget {
             if (u.status == DownloadStatus.running && u.totalFiles > 1)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: LinearProgressIndicator(
-                  value: u.completedFiles / u.totalFiles,
-                ),
+                child: AppProgressBar(value: u.completedFiles / u.totalFiles),
               ),
           ],
         ),

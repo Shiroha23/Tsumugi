@@ -34,6 +34,7 @@ import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'framed_page.dart';
 import 'shell.dart';
+import 'window_chrome.dart';
 
 part 'router.g.dart';
 
@@ -307,7 +308,7 @@ AppRoutePage<void> _page(GoRouterState state, Widget child) =>
       name: state.name ?? state.path,
       arguments: {...state.pathParameters, ...state.uri.queryParameters},
       restorationId: state.pageKey.value,
-      child: child,
+      child: WindowLayer(child: child),
     );
 
 // Keep each nested navigator mounted while the outgoing branch fades out.

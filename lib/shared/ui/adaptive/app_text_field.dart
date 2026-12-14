@@ -54,66 +54,92 @@ class AppTextField extends StatelessWidget {
       borderRadius: BorderRadius.all(Radius.circular(10)),
       borderSide: BorderSide.none,
     );
-    final field = TextField(
-      controller: controller,
-      contextMenuBuilder: _textSelectionMenu,
-      selectionControls: materialTextSelectionHandleControls,
-      focusNode: focusNode,
-      enabled: enabled,
-      autofocus: autofocus,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      textAlignVertical: TextAlignVertical.center,
-      onSubmitted: onSubmitted,
-      onChanged: onChanged,
-      minLines: minLines,
-      maxLines: maxLines,
-      style: style,
-      inputFormatters: inputFormatters,
-      decoration: _material(context)
-          ? InputDecoration(
-              filled: true,
-              labelText: labelText,
-              hintText: hintText,
-              errorText: errorText,
-              errorMaxLines: 3,
-              helperText: helperText,
-              helperMaxLines: 4,
-              prefixIcon: prefix,
-              suffixIcon: suffix,
-              isDense: compact,
-            )
-          : InputDecoration(
-              hintText: hintText,
-              hintStyle: TextStyle(color: colors.textSecondary),
-              errorText: errorText,
-              errorMaxLines: 3,
-              prefixIcon: prefix,
-              suffixIcon: suffix,
-              isDense: compact,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: compact ? 8 : 12,
-              ),
-              filled: true,
-              fillColor: colors.field,
-              border: border,
-              enabledBorder: border,
-              disabledBorder: border,
-              errorBorder: border,
-              focusedErrorBorder: border,
-              focusedBorder: border.copyWith(
-                borderSide: BorderSide(
-                  color: colors.focusColor,
-                  width: colors.highContrast ? colors.focusWidth : 1.5,
-                ),
-              ),
-              constraints: BoxConstraints(minHeight: _controlTarget(context)),
-            ),
-    );
+    final field = _fluent(context)
+        ? f.TextBox(
+            controller: controller,
+            textAlignVertical: TextAlignVertical.center,
+            focusNode: focusNode,
+            enabled: enabled,
+            autofocus: autofocus,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            onSubmitted: onSubmitted,
+            onChanged: onChanged,
+            minLines: minLines,
+            maxLines: maxLines,
+            style: style,
+            inputFormatters: inputFormatters,
+            placeholder: hintText,
+            prefix: prefix == null ? null : AppIcons.widget(context, prefix!),
+            suffix: suffix,
+          )
+        : TextField(
+            controller: controller,
+            contextMenuBuilder: _textSelectionMenu,
+            selectionControls: materialTextSelectionHandleControls,
+            focusNode: focusNode,
+            enabled: enabled,
+            autofocus: autofocus,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            textAlignVertical: TextAlignVertical.center,
+            onSubmitted: onSubmitted,
+            onChanged: onChanged,
+            minLines: minLines,
+            maxLines: maxLines,
+            style: style,
+            inputFormatters: inputFormatters,
+            decoration: _material(context)
+                ? InputDecoration(
+                    filled: true,
+                    labelText: labelText,
+                    hintText: hintText,
+                    errorText: errorText,
+                    errorMaxLines: 3,
+                    helperText: helperText,
+                    helperMaxLines: 4,
+                    prefixIcon: prefix,
+                    suffixIcon: suffix,
+                    isDense: compact,
+                  )
+                : InputDecoration(
+                    hintText: hintText,
+                    hintStyle: TextStyle(color: colors.textSecondary),
+                    errorText: errorText,
+                    errorMaxLines: 3,
+                    prefixIcon: prefix,
+                    suffixIcon: suffix,
+                    isDense: compact,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: compact ? 8 : 12,
+                    ),
+                    filled: true,
+                    fillColor: colors.field,
+                    border: border,
+                    enabledBorder: border,
+                    disabledBorder: border,
+                    errorBorder: border,
+                    focusedErrorBorder: border,
+                    focusedBorder: border.copyWith(
+                      borderSide: BorderSide(
+                        color: colors.focusColor,
+                        width: colors.highContrast ? colors.focusWidth : 1.5,
+                      ),
+                    ),
+                    constraints: BoxConstraints(
+                      minHeight: _controlTarget(context),
+                    ),
+                  ),
+          );
     if (_material(context)) return field;
-    final supportingText = errorText == null ? helperText : null;
+    final supportingText = errorText == null
+        ? helperText
+        : _fluent(context)
+        ? errorText
+        : null;
     if (labelText == null && supportingText == null) return field;
 
     return Column(
@@ -124,7 +150,13 @@ class AppTextField extends StatelessWidget {
         if (labelText != null)
           ExcludeSemantics(child: Text(labelText!, style: caption)),
         Semantics(label: labelText, child: field),
-        if (supportingText != null) Text(supportingText, style: caption),
+        if (supportingText != null)
+          Text(
+            supportingText,
+            style: errorText == null
+                ? caption
+                : caption.copyWith(color: Theme.of(context).colorScheme.error),
+          ),
       ],
     );
   }
@@ -140,8 +172,12 @@ class AppSelectableText extends StatelessWidget {
   Widget build(BuildContext context) => SelectableText(
     text,
     style: style,
-    contextMenuBuilder: _textSelectionMenu,
-    selectionControls: materialTextSelectionHandleControls,
+    contextMenuBuilder: _fluent(context)
+        ? f.TextBox.defaultContextMenuBuilder
+        : _textSelectionMenu,
+    selectionControls: _fluent(context)
+        ? f.WindowsTextSelectionHandleControls()
+        : materialTextSelectionHandleControls,
   );
 }
 
@@ -194,4 +230,64 @@ Widget _textSelectionMenu(BuildContext context, EditableTextState field) {
         ),
     ],
   );
+}
+
+class AppSearchEntry extends StatelessWidget {
+  const AppSearchEntry({super.key, required this.hint, required this.onTap});
+  final String hint;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: _fluent(context)
+          ? f.TextBox(
+              key: const ValueKey('search-entry'),
+              readOnly: true,
+              placeholder: hint,
+              prefix: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(f.FluentIcons.search, size: 16),
+              ),
+              onTap: onTap,
+            )
+          : _material(context)
+          ? SearchBar(
+              elevation: const WidgetStatePropertyAll(0),
+              key: const ValueKey('search-entry'),
+              leading: const Icon(Icons.search_rounded),
+              hintText: hint,
+              readOnly: true,
+              onTap: onTap,
+            )
+          : Material(
+              color: scheme.surfaceContainerHigh,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const ValueKey('search-entry'),
+                onTap: onTap,
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 16),
+                      Icon(Icons.search, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          hint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
 }

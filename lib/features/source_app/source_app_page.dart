@@ -162,6 +162,7 @@ class SourceAppPage extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: back,
         ),
+        autoSizeFluentHeader: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
         titleWidget: searching
             ? SourceSearchField(
@@ -242,7 +243,7 @@ class SourceAppPage extends ConsumerWidget {
                         ),
                       ),
                       if (showTabs && !topTabs) ...[
-                        const Divider(height: 1),
+                        const AppDivider(height: 1),
                         AppNavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>

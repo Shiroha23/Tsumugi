@@ -38,9 +38,11 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   Future<void> _import() async {
     final installed = await showImportSourceDialog(context);
     if (installed == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已安装「${installed.name}」')));
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text('已安装「${installed.name}」'),
+    );
   }
 
   Future<void> _confirmRemove(InstalledSource source) async {
@@ -103,9 +105,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppMessage(context, replace: true, content: Text(message));
   }
 
   void _reorder(MediaType type, List<InstalledSource> group, int from, int to) {
@@ -169,7 +169,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                   icon: Badge(
                     isLabelVisible: updates > 0,
                     label: Text('$updates'),
-                    child: const Icon(Icons.inventory_2_outlined),
+                    child: const AppIcon(Icons.inventory_2_outlined),
                   ),
                 ),
               ),
@@ -409,7 +409,7 @@ class _SourceTile extends StatelessWidget {
       type: MaterialType.transparency,
       child: AppActionRegion(
         onContextMenu: sorting ? null : onActions,
-        child: ListTile(
+        child: AppListTile(
           leading: Icon(
             m == null ? Icons.error_outline : source.type.icon,
             color: m == null
@@ -437,7 +437,7 @@ class _SourceTile extends StatelessWidget {
                   index: index,
                   child: const Padding(
                     padding: EdgeInsets.all(8),
-                    child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                    child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
                   ),
                 )
               : AppSwitch(

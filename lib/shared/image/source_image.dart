@@ -1,3 +1,5 @@
+import '../ui/adaptive/adaptive.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,7 +127,7 @@ class ImageLoadingIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: compact ? 18 : 28,
-    child: CircularProgressIndicator(
+    child: AppProgressRing(
       strokeWidth: compact ? 2 : 2.5,
       color: color,
       value: fractionOf(progress),
@@ -155,7 +157,7 @@ class ImageErrorPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.broken_image_outlined, color: color),
+            AppIcon(Icons.broken_image_outlined, color: color),
             if (!compact && onRetry != null)
               Text('点击重试', style: TextStyle(color: color, fontSize: 12)),
           ],
@@ -216,7 +218,10 @@ class CoverImage extends StatelessWidget {
         ),
         child: url == null || url.isEmpty
             ? Center(
-                child: Icon(Icons.image_outlined, color: colors.textSecondary),
+                child: AppIcon(
+                  Icons.image_outlined,
+                  color: colors.textSecondary,
+                ),
               )
             : SourceImage(
                 sourceId: sourceId,

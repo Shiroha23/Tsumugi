@@ -103,7 +103,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
               hintText: '输入关键词',
-              prefix: const Icon(Icons.search),
+              prefix: const AppIcon(Icons.search),
               compact: true,
               suffix: AppIconButton(
                 label: '搜索',
@@ -178,13 +178,13 @@ class _Results extends StatelessWidget {
         for (final group in shown)
           _GroupSection(group: group, type: state.type, keyword: state.keyword),
         if (none.isNotEmpty)
-          ExpansionTile(
+          AppExpansionTile(
             key: const ValueKey('search-no-results'),
             title: Text('${none.length} 个源没有结果'),
             shape: const Border(),
             children: [
               for (final g in none)
-                ListTile(
+                AppListTile(
                   key: ValueKey('search-group-${g.sourceId}'),
                   dense: true,
                   title: Text(g.sourceName),
@@ -227,7 +227,7 @@ class _ShelfMatches extends ConsumerWidget {
           ),
         ),
         for (final entry in matches) _ShelfMatchTile(entry: entry),
-        const Divider(height: 1),
+        const AppDivider(height: 1),
       ],
     );
   }
@@ -244,7 +244,7 @@ class _ShelfMatchTile extends ConsumerWidget {
     final progress = ref
         .watch(itemProgressProvider(item.sourceId, item.itemId))
         .value;
-    return ListTile(
+    return AppListTile(
       key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
       leading: SizedBox(
         width: 36,
@@ -305,7 +305,7 @@ class _GroupSection extends ConsumerWidget {
                 ),
               ),
               if (error != null && group.items.isEmpty && !group.loading)
-                Icon(
+                AppIcon(
                   Icons.error_outline,
                   size: 18,
                   color: theme.colorScheme.error,

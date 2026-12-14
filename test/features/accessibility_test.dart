@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +62,7 @@ Future<AppHarness> _open(
     app: Consumer(
       builder: (context, ref, _) => MaterialApp.router(
         routerConfig: app.router,
+        localizationsDelegates: const [f.FluentLocalizations.delegate],
         theme: buildTheme(
           Brightness.light,
           style: AppPlatformStyle.forPlatform(platform),
@@ -68,7 +70,12 @@ Future<AppHarness> _open(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),
-          child: child!,
+          child: platform == TargetPlatform.windows
+              ? f.FluentTheme(
+                  data: buildFluentTheme(Brightness.light, null, false),
+                  child: child!,
+                )
+              : child!,
         ),
       ),
     ),

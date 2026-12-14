@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -8,11 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
-import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -58,8 +59,8 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final app = await _pumpApp(tester);
-    await tester.tap(find.text('我的'));
+    final app = await _pumpApp(tester, size: const Size(1280, 800));
+    await tester.tap(find.byKey(const ValueKey('sidebar-settings')));
     await tester.pump();
     expect(find.text('外观'), findsOneWidget);
     expect(find.byWidgetPredicate(_isFading), findsNothing);
@@ -75,7 +76,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('1280×800 下压栈与返回只移动内容，背景不透明', (tester) async {
+  testWidgets('1280×800 下压栈与返回只移动内容，保留 Layer', (tester) async {
     final app = await _pumpApp(tester, size: const Size(1280, 800));
     unawaited(app.router.push<void>(Routes.search));
     await tester.pump();
@@ -84,15 +85,14 @@ void main() {
     final search = find.byType(SearchPage);
     final fade = _inFlightFade(search);
     expect(fade, findsOneWidget);
-    final background = find.ancestor(
-      of: fade,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is ColoredBox &&
-            widget.color == AppColors.of(tester.element(search)).background,
-      ),
+    expect(
+      find.ancestor(of: fade, matching: find.byType(WindowLayer)),
+      findsOneWidget,
     );
-    expect(background, findsWidgets);
+    expect(
+      find.ancestor(of: fade, matching: find.byType(f.EntrancePageTransition)),
+      findsOneWidget,
+    );
     final initialOpacity = tester.widget<FadeTransition>(fade).opacity.value;
     expect(initialOpacity, closeTo(Curves.easeOutCubic.transform(0.5), 0.001));
 
@@ -131,10 +131,10 @@ void main() {
   });
 
   testWidgets('同级分支只淡入内容，外观压栈使用页面转场', (tester) async {
-    final app = await _pumpApp(tester);
-    final bar = find.byType(AppNavigationBar);
+    final app = await _pumpApp(tester, size: const Size(1280, 800));
+    final bar = find.byKey(const ValueKey('sidebar-settings'));
     final barPosition = tester.getTopLeft(bar);
-    await tester.tap(find.text('我的'));
+    await tester.tap(bar);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 75));
     final branchFade = _inFlightFade(find.text('外观'));
@@ -222,7 +222,13 @@ void main() {
 
     unawaited(app.router.push<void>(Routes.search));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText), '测试');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(SearchPage),
+        matching: find.byType(EditableText),
+      ),
+      '测试',
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, Routes.search);

@@ -228,7 +228,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
             if (!loading && state.buffering)
               const Center(
                 child: IgnorePointer(
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: AppProgressRing(color: Colors.white),
                 ),
               ),
             if (_dragTarget case final target?)

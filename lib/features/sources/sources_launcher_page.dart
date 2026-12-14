@@ -341,7 +341,7 @@ class _SearchOnlyGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
+    return AppExpansionTile(
       key: const ValueKey('launcher-search-only'),
       title: Text('仅支持搜索（${sources.length}）'),
       subtitle: const Text('没有首页可逛，参与全局搜索'),
@@ -367,7 +367,7 @@ class _SearchOnlyGroup extends StatelessWidget {
     return AppActionRegion(
       key: ValueKey('launcher-search-only-${source.id}'),
       onContextMenu: showActions,
-      child: ListTile(
+      child: AppListTile(
         leading: SourceMonogram(name: source.name, size: 36),
         title: Text(source.name),
         subtitle: Text(source.type.label),

@@ -312,11 +312,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 1)),
-      );
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text(message),
+      duration: const Duration(seconds: 1),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -835,7 +836,7 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Center(child: CircularProgressIndicator(color: Colors.white54));
+      const Center(child: AppProgressRing(color: Colors.white54));
 }
 
 class _ErrorView extends ConsumerWidget {
@@ -872,7 +873,7 @@ class _ErrorView extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Colors.white54, size: 40),
+            const AppIcon(Icons.error_outline, color: Colors.white54, size: 40),
             const SizedBox(height: 12),
             Text(
               '章节加载失败\n$message',
@@ -894,9 +895,7 @@ class _ErrorView extends ConsumerWidget {
                         if (done && context.mounted) onRetry();
                       } on Object catch (e) {
                         if (context.mounted) {
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(content: Text('无法打开验证页：$e')),
-                          );
+                          showAppMessage(context, content: Text('无法打开验证页：$e'));
                         }
                       }
                     },

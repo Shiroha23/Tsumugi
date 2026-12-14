@@ -192,8 +192,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       if (storageClearFailed) '无法清空 WebView 的网页数据或记录待清理地址',
     ];
     if (notices.isNotEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(notices.join('。'))));
+      showAppMessage(context, content: Text(notices.join('。')));
     }
     _finished = true;
     Navigator.of(context).pop(
@@ -398,8 +397,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       return;
     }
     if (_offList) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('当前页面不在源的白名单内，请先返回')));
+      showAppMessage(context, content: Text('当前页面不在源的白名单内，请先返回'));
       return;
     }
     // 完成期间停止提交加载读取，保证最后一次读取替换待执行项后不会再被替换。
@@ -435,11 +433,10 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           _finishing = false;
           _saving = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
-            ),
+        showAppMessage(
+          context,
+          content: Text(
+            '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
           ),
         );
       }
@@ -518,10 +515,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           bottom: _progress > 0 && _progress < 100
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(2),
-                  child: LinearProgressIndicator(
-                    value: _progress / 100,
-                    minHeight: 2,
-                  ),
+                  child: AppProgressBar(value: _progress / 100, minHeight: 2),
                 )
               : null,
         ),

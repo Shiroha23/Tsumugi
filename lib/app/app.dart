@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +12,13 @@ import '../shared/sync/providers.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
+import 'access_keys.dart';
 import 'app_scroll_behavior.dart';
 import 'app_shortcuts.dart';
 import 'back_navigation.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'window_chrome.dart';
 
 class TsumugiApp extends ConsumerWidget {
   const TsumugiApp({super.key});
@@ -31,6 +36,44 @@ class TsumugiApp extends ConsumerWidget {
     final style = AppPlatformStyle.of(context);
     final appearance = ref.watch(appearanceSettingsProvider);
     final router = ref.watch(routerProvider);
+    Widget frame(BuildContext context, Widget? child) {
+      final shortcuts = AppShortcuts(
+        router: router,
+        child: BackNavigation(router: router, child: child!),
+      );
+      return WindowChrome.supported && style == AppPlatformStyle.fluent
+          ? WindowFrame(router: router, child: shortcuts)
+          : shortcuts;
+    }
+
+    if (style == AppPlatformStyle.fluent) {
+      final accent = ref.watch(systemAccentProvider).asData?.value;
+      final contrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+      final mode = kReleaseMode || kIsWeb
+          ? appearance.themeMode
+          : switch (Platform.environment['TSUMUGI_THEME']) {
+              'light' => ThemeMode.light,
+              'dark' => ThemeMode.dark,
+              _ => appearance.themeMode,
+            };
+      final messenger = ref.watch(rootMessengerKeyProvider);
+      return f.FluentApp.router(
+        title: 'Tsumugi',
+        routerConfig: router,
+        localizationsDelegates: const [_MaterialLabels.delegate],
+        debugShowCheckedModeBanner: false,
+        themeMode: mode,
+        theme: buildFluentTheme(Brightness.light, accent, contrast),
+        darkTheme: buildFluentTheme(Brightness.dark, accent, contrast),
+        builder: (context, child) => Theme(
+          data: fluentBridge(f.FluentTheme.of(context), contrast),
+          child: ScaffoldMessenger(
+            key: messenger,
+            child: AccessKeys(child: frame(context, child)),
+          ),
+        ),
+      );
+    }
     final useWallpaper =
         style == AppPlatformStyle.material &&
         defaultTargetPlatform == TargetPlatform.android;
@@ -83,12 +126,7 @@ class TsumugiApp extends ConsumerWidget {
           : kThemeAnimationDuration,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
-      builder: (context, child) {
-        return AppShortcuts(
-          router: router,
-          child: BackNavigation(router: router, child: child!),
-        );
-      },
+      builder: frame,
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );

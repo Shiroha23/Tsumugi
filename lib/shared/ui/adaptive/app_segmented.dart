@@ -21,6 +21,25 @@ class AppSegmented<T extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      return Row(
+        spacing: 4,
+        children: [
+          for (final segment in segments)
+            Expanded(
+              child: f.ToggleButton(
+                checked: segment.value == selected,
+                onChanged: onChanged == null
+                    ? null
+                    : (checked) {
+                        if (checked) onChanged!(segment.value);
+                      },
+                child: segment.label,
+              ),
+            ),
+        ],
+      );
+    }
     if (_material(context)) {
       return SegmentedButton<T>(
         segments: [

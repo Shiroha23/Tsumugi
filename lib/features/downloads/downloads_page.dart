@@ -18,7 +18,7 @@ class DownloadsPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DownloadUsageTile(),
-          Divider(height: 1),
+          AppDivider(height: 1),
           Expanded(child: DownloadsList()),
         ],
       ),
@@ -62,7 +62,7 @@ class DownloadUsageTile extends ConsumerWidget {
       ),
       (_, _) => ref.invalidate(downloadTotalBytesProvider),
     );
-    return ListTile(
+    return AppListTile(
       leading: const Icon(Icons.sd_storage_outlined),
       title: const Text('已下载内容'),
       subtitle: Text(switch (total) {

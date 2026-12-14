@@ -105,7 +105,7 @@ class _HistoryTile extends ConsumerWidget {
     );
     return AppActionRegion(
       onContextMenu: showActions,
-      child: ListTile(
+      child: AppListTile(
         leading: SizedBox(
           width: _historyCoverWidth,
           child: CoverImage(

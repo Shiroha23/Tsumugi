@@ -9,6 +9,7 @@ import '../../shared/library/providers.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
@@ -56,9 +57,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         .read(libraryRepositoryProvider)
         .remove(entry.sourceId, entry.itemId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已取消收藏「${entry.item.title}」')));
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text('已取消收藏「${entry.item.title}」'),
+    );
   }
 
   @override
@@ -219,7 +222,9 @@ class _ContinueSection extends ConsumerWidget {
         SizedBox(
           height:
               96 +
-              3 *
+              (AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                      ? 4
+                      : 3) *
                   (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
                     0,
                     double.infinity,
@@ -261,7 +266,7 @@ class _ContinueCard extends ConsumerWidget {
         : null;
     return SizedBox(
       width: _continueCardWidth,
-      child: Card.filled(
+      child: AppCard.filled(
         color: AppColors.of(context).card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
@@ -331,7 +336,7 @@ class _ContinueCard extends ConsumerWidget {
                         ),
                         if (fraction != null) ...[
                           const SizedBox(height: 4),
-                          LinearProgressIndicator(value: fraction),
+                          AppProgressBar(value: fraction),
                         ],
                       ],
                     ),

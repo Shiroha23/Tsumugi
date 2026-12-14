@@ -1,5 +1,44 @@
 import 'package:material_ui/material_ui.dart';
 
+/// 由 Windows 外壳注入访问键装饰，其他宿主直接显示原控件。
+class KeyTipScope extends InheritedWidget {
+  const KeyTipScope({super.key, required this.decorate, required super.child});
+  final Widget Function(String, VoidCallback, Widget) decorate;
+  static Widget wrap(
+    BuildContext context,
+    String letter,
+    VoidCallback? action,
+    Widget child,
+  ) {
+    if (action == null) return child;
+    return context.dependOnInheritedWidgetOfExactType<KeyTipScope>()?.decorate(
+          letter,
+          action,
+          child,
+        ) ??
+        child;
+  }
+
+  @override
+  bool updateShouldNotify(KeyTipScope oldWidget) =>
+      decorate != oldWidget.decorate;
+}
+
+/// 自定义命令（如带角标的按钮）在构建实际按钮时才能取得回调。
+class CommandKey extends InheritedWidget {
+  const CommandKey({super.key, required this.letter, required super.child});
+  final String letter;
+  static Widget wrap(BuildContext context, VoidCallback? action, Widget child) {
+    final key = context.dependOnInheritedWidgetOfExactType<CommandKey>();
+    return key == null
+        ? child
+        : KeyTipScope.wrap(context, key.letter, action, child);
+  }
+
+  @override
+  bool updateShouldNotify(CommandKey oldWidget) => letter != oldWidget.letter;
+}
+
 /// 由主题平台决定，测试可在子树中覆盖。
 enum AppPlatformStyle {
   material,
@@ -18,6 +57,22 @@ enum AppPlatformStyle {
         TargetPlatform.iOS => cupertino,
         _ => material,
       };
+}
+
+class WindowCaptionScope extends InheritedWidget {
+  const WindowCaptionScope({
+    super.key,
+    required this.hasBack,
+    this.mica = false,
+    required super.child,
+  });
+  final bool hasBack;
+  final bool mica;
+  static WindowCaptionScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WindowCaptionScope>();
+  @override
+  bool updateShouldNotify(WindowCaptionScope oldWidget) =>
+      mica != oldWidget.mica || hasBack != oldWidget.hasBack;
 }
 
 class AppPlatformStyleScope extends InheritedWidget {

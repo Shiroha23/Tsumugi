@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
@@ -30,8 +31,15 @@ ThemeData buildTheme(
   bool highContrast = false,
   AppPlatformStyle? style,
 }) {
-  if ((style ?? AppPlatformStyle.forPlatform(defaultTargetPlatform)) ==
-      AppPlatformStyle.material) {
+  final resolvedStyle =
+      style ?? AppPlatformStyle.forPlatform(defaultTargetPlatform);
+  if (resolvedStyle == AppPlatformStyle.fluent) {
+    return fluentBridge(
+      buildFluentTheme(brightness, customAccent, highContrast),
+      highContrast,
+    );
+  }
+  if (resolvedStyle == AppPlatformStyle.material) {
     final dark = brightness == Brightness.dark;
     final dynamicScheme = dark ? wallpaper?.dark : wallpaper?.light;
     final foreground = dark ? Colors.white : Colors.black;
@@ -421,5 +429,131 @@ ThemeData buildTheme(
       contentTextStyle: TextStyle(color: c.background),
       actionTextColor: inverseAccent,
     ),
+  );
+}
+
+f.FluentThemeData buildFluentTheme(
+  Brightness brightness,
+  AccentColorPair? accent,
+  bool highContrast,
+) {
+  final dark = brightness == Brightness.dark;
+  final foreground = dark ? Colors.white : Colors.black;
+  final background = dark ? Colors.black : Colors.white;
+  final resources = highContrast
+      ? (dark
+            ? f.ResourceDictionary.dark(
+                textFillColorPrimary: foreground,
+                textFillColorSecondary: foreground,
+                solidBackgroundFillColorBase: background,
+                cardBackgroundFillColorDefault: background,
+                dividerStrokeColorDefault: foreground,
+                cardStrokeColorDefault: foreground,
+                controlStrokeColorDefault: foreground,
+              )
+            : f.ResourceDictionary.light(
+                textFillColorPrimary: foreground,
+                textFillColorSecondary: foreground,
+                solidBackgroundFillColorBase: background,
+                cardBackgroundFillColorDefault: background,
+                dividerStrokeColorDefault: foreground,
+                cardStrokeColorDefault: foreground,
+                controlStrokeColorDefault: foreground,
+              ))
+      : (dark
+            ? const f.ResourceDictionary.dark()
+            : const f.ResourceDictionary.light());
+  TextStyle style(double size, double line, {bool strong = false}) => TextStyle(
+    fontFamily: 'Segoe UI Variable',
+    fontFamilyFallback: windowsCjkFontFallback,
+    fontSize: size,
+    height: line / size,
+    fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+    color: resources.textFillColorPrimary,
+  );
+  return f.FluentThemeData(
+    brightness: brightness,
+    resources: resources,
+    accentColor: f.ColorExtension(
+      (dark ? accent?.dark : accent?.light) ?? const Color(0xff0078d4),
+    ).toAccentColor(),
+    typography: f.Typography.raw(
+      caption: style(12, 16),
+      body: style(14, 20),
+      bodyStrong: style(14, 20, strong: true),
+      bodyLarge: style(18, 24),
+      subtitle: style(20, 28, strong: true),
+      title: style(28, 36, strong: true),
+      titleLarge: style(40, 52, strong: true),
+      display: style(68, 92, strong: true),
+    ),
+  );
+}
+
+// Shared page frames and readers still consume Material theme extensions.
+ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
+  final r = theme.resources;
+  final t = theme.typography;
+  final accent = theme.accentColor.normal;
+  final c = AppColors(
+    background: r.solidBackgroundFillColorBase,
+    sidebar: r.solidBackgroundFillColorBase,
+    card: r.cardBackgroundFillColorDefault,
+    field: r.controlFillColorDefault,
+    selected: r.subtleFillColorSecondary,
+    divider: r.dividerStrokeColorDefault,
+    text: r.textFillColorPrimary,
+    textSecondary: r.textFillColorSecondary,
+    accent: accent,
+    onAccent: contrastRatio(accent, Colors.white) >= 4.5
+        ? Colors.white
+        : Colors.black,
+    coverHairline: r.cardStrokeColorDefault,
+    highContrast: highContrast,
+  );
+  final type = AppTypography(
+    display: t.display,
+    pageTitle: t.title!,
+    groupTitle: t.subtitle!,
+    coverTitle: t.bodyStrong!,
+    body: t.body!,
+    caption: t.caption!.copyWith(color: c.textSecondary),
+  );
+  return ThemeData(
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const AppPageTransitionsBuilder(),
+      },
+    ),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    brightness: theme.brightness,
+    fontFamily: 'Segoe UI Variable',
+    fontFamilyFallback: windowsCjkFontFallback,
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: theme.brightness,
+          contrastLevel: highContrast ? 1 : 0,
+        ).copyWith(
+          primary: c.accent,
+          onPrimary: c.onAccent,
+          surface: c.background,
+          onSurface: c.text,
+          onSurfaceVariant: c.textSecondary,
+          outlineVariant: c.divider,
+        ),
+    textTheme: TextTheme(
+      displayLarge: t.display,
+      headlineLarge: t.title,
+      titleLarge: t.subtitle,
+      titleMedium: t.bodyStrong,
+      bodyLarge: t.body,
+      bodyMedium: t.body,
+      bodySmall: t.caption,
+      labelLarge: t.bodyStrong,
+    ),
+    extensions: [c, type],
   );
 }

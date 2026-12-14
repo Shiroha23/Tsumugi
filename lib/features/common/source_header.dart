@@ -1,7 +1,9 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 import '../sources/labels.dart';
 import '../sources/source_actions.dart';
@@ -28,12 +30,14 @@ class SourceTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = this.source;
     if (source == null) return const Text('源主页');
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return Row(
       children: [
-        Icon(source.type.icon),
+        AppIcon(source.type.icon),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
+            mainAxisSize: fluent ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -41,7 +45,9 @@ class SourceTitle extends StatelessWidget {
                 source.type.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium,
+                style: fluent
+                    ? f.FluentTheme.of(context).typography.caption
+                    : Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),

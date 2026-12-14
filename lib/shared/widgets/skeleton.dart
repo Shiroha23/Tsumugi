@@ -1,3 +1,5 @@
+import '../ui/adaptive/adaptive.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
@@ -100,7 +102,7 @@ class SkeletonTile extends StatelessWidget {
   final ListTileTitleAlignment? titleAlignment;
 
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) => AppListTile(
     dense: dense,
     minTileHeight: minTileHeight,
     titleAlignment: titleAlignment,

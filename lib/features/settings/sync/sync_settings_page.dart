@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/platform_style.dart';
 import 'pending_source_dialog.dart';
 
 /// 设置 → WebDAV 同步（architecture §4.6）：服务器配置、立即同步、自动同步开关、最近的错误、待安装的源。
@@ -19,15 +21,26 @@ class SyncSettingsPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          _ServerForm(status: status),
-          const Divider(),
+          if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: f.Expander(
+                initiallyExpanded: true,
+                leading: const Icon(f.FluentIcons.cloud),
+                header: const Text('服务器配置'),
+                content: _ServerForm(status: status),
+              ),
+            )
+          else
+            _ServerForm(status: status),
+          const AppDivider(),
           if (status.configured) ...[
             _SyncControls(status: status),
             if (status.pending.isNotEmpty) ...[
-              const Divider(),
+              const AppDivider(),
               _PendingSources(status: status),
             ],
-            const Divider(),
+            const AppDivider(),
           ],
           const _Notice(),
         ],
@@ -187,8 +200,10 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('服务器', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
+          if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) ...[
+            Text('服务器', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+          ],
           AppTextField(
             key: const ValueKey('sync-url'),
             controller: _url,
@@ -280,12 +295,15 @@ class _SyncControls extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSwitchTile(
+          settingIcon: Icons.sync,
           title: const Text('自动同步'),
           subtitle: const Text('启动、回到前台、以及本地有改动后 2 分钟内'),
           value: status.enabled,
           onChanged: (v) => service.store.setEnabled(v),
         ),
-        ListTile(
+        AppListTile(
+          setting: true,
+          leading: const Icon(Icons.history),
           title: const Text('上次同步'),
           subtitle: Text(
             status.lastSyncAt == null
@@ -306,13 +324,14 @@ class _SyncControls extends ConsumerWidget {
             child: running
                 ? const SizedBox.square(
                     dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AppProgressRing(strokeWidth: 2),
                   )
                 : const Text('立即同步'),
           ),
         ),
         if (status.lastError case final error?)
-          ListTile(
+          AppListTile(
+            setting: true,
             leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
             title: Text(
               error,
@@ -323,7 +342,8 @@ class _SyncControls extends ConsumerWidget {
                 : Text('最近一次尝试：${_formatTime(status.lastAttemptAt!)}'),
           ),
         if (status.conditionalUnsupported)
-          const ListTile(
+          const AppListTile(
+            setting: true,
             leading: Icon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
             subtitle: Text(
@@ -362,7 +382,9 @@ class _PendingSources extends ConsumerWidget {
           ),
         ),
         for (final p in active)
-          ListTile(
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.extension_outlined),
             title: Text(p.name),
             subtitle: Text('${p.isUpdate ? '更新' : '新源'} · ${p.version}'),
             trailing: Wrap(
@@ -382,7 +404,9 @@ class _PendingSources extends ConsumerWidget {
             ),
           ),
         for (final p in dismissed)
-          ListTile(
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.extension_outlined),
             enabled: false,
             title: Text(p.name),
             subtitle: Text('已忽略 · ${p.version}'),

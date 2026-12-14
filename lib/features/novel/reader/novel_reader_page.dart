@@ -231,11 +231,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 1)),
-      );
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text(message),
+      duration: const Duration(seconds: 1),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -589,10 +590,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
             novelReaderChapterProvider(_sourceId, widget.itemId, _unitId),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(child: AppProgressRing()),
       };
     } else {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: AppProgressRing());
     }
 
     final chapter = chapterAsync.value;
@@ -734,7 +735,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       NovelDivider() => SizedBox(
         key: key,
         height: styles.dividerExtent,
-        child: Center(child: Divider(color: styles.prefs.theme.muted)),
+        child: Center(child: AppDivider(color: styles.prefs.theme.muted)),
       ),
     };
   }
@@ -1267,7 +1268,7 @@ class _ContentsState extends State<_Contents> {
               itemBuilder: (context, i) {
                 final unit = widget.chapters[i];
                 final current = i == widget.current;
-                return ListTile(
+                return AppListTile(
                   dense: true,
                   selected: current,
                   selectedColor: scheme.primary,

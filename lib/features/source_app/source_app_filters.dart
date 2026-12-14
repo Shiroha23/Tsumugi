@@ -192,7 +192,7 @@ class _FilterGroup extends StatelessWidget {
               name,
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Tooltip(
+                child: AppTooltip(
                   message: describeSourceError(error).title,
                   child: AppButton(
                     variant: AppButtonVariant.text,

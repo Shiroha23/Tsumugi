@@ -216,7 +216,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
       if (qualities == null)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: LinearProgressIndicator(),
+          child: AppProgressBar(),
         )
       else if (qualities.isEmpty)
         Padding(

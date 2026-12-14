@@ -1,6 +1,8 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
+import 'app_icons.dart';
 import 'platform_style.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
@@ -39,6 +41,7 @@ class AppPage extends StatelessWidget {
     this.onRefresh,
     this.refreshEnabled = true,
     this.inlineBar = false,
+    this.autoSizeFluentHeader = false,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -54,7 +57,8 @@ class AppPage extends StatelessWidget {
   }) : refreshEnabled = true,
        onRefresh = null,
        body = null,
-       inlineBar = false;
+       inlineBar = false,
+       autoSizeFluentHeader = false;
 
   final String? title;
 
@@ -71,6 +75,7 @@ class AppPage extends StatelessWidget {
 
   /// 详情页宽屏和错误态原本将标题栏放在正文列中。
   final bool inlineBar;
+  final bool autoSizeFluentHeader;
   final RefreshCallback? onRefresh;
   final bool refreshEnabled;
 
@@ -78,7 +83,10 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) =>
       AppPlatformStyle.of(context) == AppPlatformStyle.material
       ? _materialFrame(context)
-      : _currentFrame();
+      : _currentFrame(
+          context,
+          WindowCaptionScope.maybeOf(context)?.hasBack ?? false,
+        );
 
   Widget _materialFrame(BuildContext context) {
     final heading = titleWidget ?? (title == null ? null : Text(title!));
@@ -162,10 +170,95 @@ class AppPage extends StatelessWidget {
           ];
   }
 
-  Widget _currentFrame() {
-    final heading = titleWidget ?? (title == null ? null : Text(title!));
-    final buttons = _buttons();
+  Widget _commands(BuildContext context) {
+    const letters = 'ABCFJKNOPVX';
+    f.CommandBarItem command(int index, AppPageAction action) {
+      final letter = index < letters.length ? letters[index] : null;
+      if (action.child case final child?) {
+        return f.CommandBarBuilderItem(
+          wrappedItem: const f.CommandBarButton(onPressed: null),
+          builder: (_, _, _) =>
+              letter == null ? child : CommandKey(letter: letter, child: child),
+        );
+      }
+      final icon = Icon(
+        AppIcons.of(context, action.icon),
+        semanticLabel: action.overflow ? null : action.label,
+      );
+      return f.CommandBarButton(
+        icon: letter == null
+            ? icon
+            : KeyTipScope.wrap(context, letter, action.onPressed, icon),
+        tooltip: action.overflow ? null : action.label,
+        label: Text(action.label),
+        onPressed: action.onPressed,
+      );
+    }
 
+    return f.CommandBar(
+      isCompact: true,
+      overflowBehavior: f.CommandBarOverflowBehavior.noWrap,
+      primaryItems: [
+        for (final (i, a) in actions.indexed)
+          if (!a.overflow) command(i, a),
+      ],
+      secondaryItems: [
+        for (final (i, a) in actions.indexed)
+          if (a.overflow) command(i, a),
+      ],
+      overflowItemBuilder: (show) => f.CommandBarButton(
+        tooltip: '更多',
+        icon: KeyTipScope.wrap(
+          context,
+          'M',
+          show,
+          const Icon(f.FluentIcons.more, semanticLabel: '更多'),
+        ),
+        onPressed: show,
+      ),
+    );
+  }
+
+  Widget _currentFrame(BuildContext context, bool captionBack) {
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final pageLeading = switch (leading) {
+      AppIconButton(icon: Icon(icon: Icons.arrow_back)) when captionBack =>
+        null,
+      _ => leading,
+    };
+    final heading = titleWidget ?? (title == null ? null : Text(title!));
+    final buttons = fluent && actions.isNotEmpty
+        ? [_commands(context)]
+        : _buttons();
+    final style = fluent
+        ? f.FluentTheme.of(context).typography.title
+              ?.copyWith(fontSize: 28, fontWeight: FontWeight.w600)
+        : null;
+
+    if (fluent && autoSizeFluentHeader && heading != null) {
+      return Scaffold(
+        floatingActionButton: floatingActionButton,
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 16, 12),
+              child: Row(
+                spacing: 8,
+                children: [
+                  ?pageLeading,
+                  Expanded(
+                    child: DefaultTextStyle.merge(style: style, child: heading),
+                  ),
+                  ...?buttons,
+                ],
+              ),
+            ),
+            ?bottom,
+            Expanded(child: body!),
+          ],
+        ),
+      );
+    }
     if (slivers != null) {
       return Scaffold(
         floatingActionButton: floatingActionButton,
@@ -174,7 +267,9 @@ class AppPage extends StatelessWidget {
             SliverAppBar(
               pinned: true,
               title: heading,
-              leading: leading,
+              titleTextStyle: style,
+              automaticallyImplyLeading: !captionBack,
+              leading: pageLeading,
               actions: buttons,
               bottom: bottom,
               toolbarHeight: toolbarHeight ?? kToolbarHeight,
@@ -186,7 +281,9 @@ class AppPage extends StatelessWidget {
     }
     final bar = AppBar(
       title: heading,
-      leading: leading,
+      titleTextStyle: style,
+      automaticallyImplyLeading: !captionBack,
+      leading: pageLeading,
       actions: buttons,
       bottom: bottom,
       toolbarHeight: toolbarHeight,

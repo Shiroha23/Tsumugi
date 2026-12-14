@@ -98,7 +98,11 @@ void main() {
 
     test('$brightness uses the chosen accent as scheme primary', () {
       for (final accent in AccentColor.values) {
-        final theme = buildTheme(brightness, accent: accent);
+        final theme = buildTheme(
+          brightness,
+          style: AppPlatformStyle.cupertino,
+          accent: accent,
+        );
         expect(
           theme.colorScheme.primary,
           brightness == Brightness.light ? accent.light : accent.dark,
@@ -110,8 +114,15 @@ void main() {
       const custom = (light: Color(0xFF008574), dark: Color(0xFF8BE3D9));
       final dark = brightness == Brightness.dark;
       final expected = dark ? custom.dark : custom.light;
-      final theme = buildTheme(brightness, customAccent: custom);
-      final defaults = buildTheme(brightness).extension<AppColors>()!;
+      final theme = buildTheme(
+        brightness,
+        style: AppPlatformStyle.cupertino,
+        customAccent: custom,
+      );
+      final defaults = buildTheme(
+        brightness,
+        style: AppPlatformStyle.cupertino,
+      ).extension<AppColors>()!;
       expect(theme.colorScheme.primary, expected);
       expect(
         theme.colorScheme.inversePrimary,
@@ -127,7 +138,7 @@ void main() {
     });
 
     test('$brightness uses gray selection and keeps the chip label color', () {
-      final theme = buildTheme(brightness);
+      final theme = buildTheme(brightness, style: AppPlatformStyle.cupertino);
       final colors = theme.extension<AppColors>()!;
       expect(theme.chipTheme.labelStyle!.color, colors.text);
       expect(
@@ -147,6 +158,27 @@ void main() {
     }
   });
 
+  test('Fluent tokens follow Windows instead of the saved accent', () {
+    for (final brightness in Brightness.values) {
+      final theme = buildTheme(brightness, accent: AccentColor.red);
+      expect(theme.colorScheme.primary, const Color(0xff0078d4));
+      final type = theme.extension<AppTypography>()!;
+      expect(
+        [
+          type.caption,
+          type.body,
+          type.coverTitle,
+          type.groupTitle,
+          type.pageTitle,
+          type.display!,
+        ].map((t) => t.fontSize),
+        [12, 14, 14, 20, 28, 68],
+      );
+      expect(type.coverTitle.fontWeight, FontWeight.w600);
+      expect(type.body.fontFamily, 'Segoe UI Variable');
+    }
+  });
+
   test('Fluent 风格在所有平台使用同一种页面转场', () {
     final builders = buildTheme(
       Brightness.light,
@@ -161,84 +193,87 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    test('$brightness Fluent theme uses flat surfaces and Tsumugi states', () {
-      final theme = buildTheme(brightness);
-      final colors = theme.extension<AppColors>()!;
-      expect(theme.splashFactory, NoSplash.splashFactory);
-      expect(theme.highlightColor, Colors.transparent);
+    test(
+      '$brightness Cupertino fallback uses flat surfaces and Tsumugi states',
+      () {
+        final theme = buildTheme(brightness, style: AppPlatformStyle.cupertino);
+        final colors = theme.extension<AppColors>()!;
+        expect(theme.splashFactory, NoSplash.splashFactory);
+        expect(theme.highlightColor, Colors.transparent);
 
-      expect(
-        theme.filledButtonTheme.style!.backgroundColor!.resolve({}),
-        colors.accent,
-      );
-      expect(
-        theme.outlinedButtonTheme.style!.backgroundColor!.resolve({}),
-        colors.selected,
-      );
-      expect(
-        theme.outlinedButtonTheme.style!.side!.resolve({}),
-        BorderSide.none,
-      );
-      expect(
-        theme.textButtonTheme.style!.foregroundColor!.resolve({}),
-        colors.accent,
-      );
-      expect(theme.inputDecorationTheme.fillColor, colors.field);
-      expect(
-        theme.inputDecorationTheme.focusedBorder!.borderSide,
-        BorderSide(color: colors.accent, width: 1.5),
-      );
-      // 填充式输入框的浮动标签留在框内。
-      expect(theme.inputDecorationTheme.border, isA<UnderlineInputBorder>());
-      expect(theme.sliderTheme.trackHeight, 4);
-      expect(theme.sliderTheme.showValueIndicator, ShowValueIndicator.never);
-      expect(
-        theme.switchTheme.trackColor!.resolve({WidgetState.selected}),
-        colors.accent,
-      );
-      expect(
-        theme.checkboxTheme.fillColor!.resolve({WidgetState.selected}),
-        colors.accent,
-      );
-      expect(
-        theme.radioTheme.fillColor!.resolve({WidgetState.selected}),
-        colors.accent,
-      );
-      expect(theme.dialogTheme.elevation, 0);
-      expect(theme.dialogTheme.shadowColor, Colors.transparent);
-      expect(
-        (theme.dialogTheme.shape! as RoundedRectangleBorder).side.color,
-        colors.divider,
-      );
-      expect(theme.bottomSheetTheme.modalElevation, 0);
-      expect(theme.bottomSheetTheme.shadowColor, Colors.transparent);
-      expect(theme.bottomSheetTheme.dragHandleSize, const Size(36, 4));
-      expect(theme.popupMenuTheme.elevation, 0);
-      expect(theme.popupMenuTheme.shadowColor, Colors.transparent);
-      expect(
-        (theme.popupMenuTheme.shape! as RoundedRectangleBorder).side.color,
-        colors.divider,
-      );
-      expect(theme.navigationBarTheme.backgroundColor, colors.sidebar);
-      expect(
-        theme.navigationBarTheme.iconTheme!.resolve({
-          WidgetState.selected,
-        })!.color,
-        colors.text,
-      );
-      expect(
-        theme.navigationBarTheme.iconTheme!.resolve({})!.color,
-        colors.textSecondary,
-      );
-      expect(
-        theme.navigationBarTheme.labelTextStyle!.resolve({
-          WidgetState.selected,
-        })!.fontWeight,
-        FontWeight.bold,
-      );
-      expect(theme.navigationRailTheme.backgroundColor, colors.sidebar);
-      expect(theme.navigationRailTheme.selectedIconTheme!.color, colors.text);
-      expect(theme.navigationRailTheme.indicatorColor, colors.selected);
-    });
+        expect(
+          theme.filledButtonTheme.style!.backgroundColor!.resolve({}),
+          colors.accent,
+        );
+        expect(
+          theme.outlinedButtonTheme.style!.backgroundColor!.resolve({}),
+          colors.selected,
+        );
+        expect(
+          theme.outlinedButtonTheme.style!.side!.resolve({}),
+          BorderSide.none,
+        );
+        expect(
+          theme.textButtonTheme.style!.foregroundColor!.resolve({}),
+          colors.accent,
+        );
+        expect(theme.inputDecorationTheme.fillColor, colors.field);
+        expect(
+          theme.inputDecorationTheme.focusedBorder!.borderSide,
+          BorderSide(color: colors.accent, width: 1.5),
+        );
+        // 填充式输入框的浮动标签留在框内。
+        expect(theme.inputDecorationTheme.border, isA<UnderlineInputBorder>());
+        expect(theme.sliderTheme.trackHeight, 4);
+        expect(theme.sliderTheme.showValueIndicator, ShowValueIndicator.never);
+        expect(
+          theme.switchTheme.trackColor!.resolve({WidgetState.selected}),
+          colors.accent,
+        );
+        expect(
+          theme.checkboxTheme.fillColor!.resolve({WidgetState.selected}),
+          colors.accent,
+        );
+        expect(
+          theme.radioTheme.fillColor!.resolve({WidgetState.selected}),
+          colors.accent,
+        );
+        expect(theme.dialogTheme.elevation, 0);
+        expect(theme.dialogTheme.shadowColor, Colors.transparent);
+        expect(
+          (theme.dialogTheme.shape! as RoundedRectangleBorder).side.color,
+          colors.divider,
+        );
+        expect(theme.bottomSheetTheme.modalElevation, 0);
+        expect(theme.bottomSheetTheme.shadowColor, Colors.transparent);
+        expect(theme.bottomSheetTheme.dragHandleSize, const Size(36, 4));
+        expect(theme.popupMenuTheme.elevation, 0);
+        expect(theme.popupMenuTheme.shadowColor, Colors.transparent);
+        expect(
+          (theme.popupMenuTheme.shape! as RoundedRectangleBorder).side.color,
+          colors.divider,
+        );
+        expect(theme.navigationBarTheme.backgroundColor, colors.sidebar);
+        expect(
+          theme.navigationBarTheme.iconTheme!.resolve({
+            WidgetState.selected,
+          })!.color,
+          colors.text,
+        );
+        expect(
+          theme.navigationBarTheme.iconTheme!.resolve({})!.color,
+          colors.textSecondary,
+        );
+        expect(
+          theme.navigationBarTheme.labelTextStyle!.resolve({
+            WidgetState.selected,
+          })!.fontWeight,
+          FontWeight.bold,
+        );
+        expect(theme.navigationRailTheme.backgroundColor, colors.sidebar);
+        expect(theme.navigationRailTheme.selectedIconTheme!.color, colors.text);
+        expect(theme.navigationRailTheme.indicatorColor, colors.selected);
+      },
+    );
   }
 }

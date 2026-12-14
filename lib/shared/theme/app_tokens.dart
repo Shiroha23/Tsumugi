@@ -5,9 +5,17 @@ import '../ui/platform_style.dart';
 
 abstract final class AppTokens {
   static double cardRadius(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.material ? 16 : 12;
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? 16
+      : AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+      ? 8
+      : 12;
   static double coverRadius(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.material ? 12 : 8;
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? 12
+      : AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+      ? 4
+      : 8;
 }
 
 /// 界面的灰阶与强调色（architecture §4.8「配色」）。界面本身只有黑白灰，
@@ -152,6 +160,7 @@ class AppColors extends ThemeExtension<AppColors> {
 @immutable
 class AppTypography extends ThemeExtension<AppTypography> {
   const AppTypography({
+    this.display,
     required this.pageTitle,
     required this.groupTitle,
     required this.coverTitle,
@@ -182,7 +191,9 @@ class AppTypography extends ThemeExtension<AppTypography> {
     caption: TextStyle(fontSize: 12, height: 1.4, color: colors.textSecondary),
   );
 
-  /// 页面标题：22 粗。
+  final TextStyle? display;
+
+  /// 页面标题。
   final TextStyle pageTitle;
 
   /// 分组标题：15 粗。
@@ -203,12 +214,14 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
   @override
   AppTypography copyWith({
+    TextStyle? display,
     TextStyle? pageTitle,
     TextStyle? groupTitle,
     TextStyle? coverTitle,
     TextStyle? body,
     TextStyle? caption,
   }) => AppTypography(
+    display: display ?? this.display,
     pageTitle: pageTitle ?? this.pageTitle,
     groupTitle: groupTitle ?? this.groupTitle,
     coverTitle: coverTitle ?? this.coverTitle,
@@ -220,6 +233,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
   AppTypography lerp(AppTypography? other, double t) {
     if (other == null) return this;
     return AppTypography(
+      display: TextStyle.lerp(display, other.display, t),
       pageTitle: TextStyle.lerp(pageTitle, other.pageTitle, t)!,
       groupTitle: TextStyle.lerp(groupTitle, other.groupTitle, t)!,
       coverTitle: TextStyle.lerp(coverTitle, other.coverTitle, t)!,

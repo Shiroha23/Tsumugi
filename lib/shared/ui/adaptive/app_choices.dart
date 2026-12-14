@@ -30,6 +30,27 @@ class AppDropdown<T> extends StatelessWidget {
   final TextOverflow? overflow;
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      final combo = Semantics(
+        label: semanticLabel,
+        child: f.ComboBox<T>(
+          value: value,
+          onChanged: onChanged,
+          placeholder: hint,
+          isExpanded: isExpanded || decoration != null,
+          items: [
+            for (final item in items)
+              f.ComboBoxItem<T>(
+                value: item.value,
+                child: Text(item.label, overflow: overflow),
+              ),
+          ],
+        ),
+      );
+      return decoration?.labelText == null
+          ? combo
+          : f.InfoLabel(label: decoration!.labelText!, child: combo);
+    }
     if (_material(context)) {
       final menu = DropdownMenu<T>(
         initialSelection: value,
@@ -109,21 +130,58 @@ class AppRadioGroup<T> extends StatelessWidget {
   final List<AppRadioOption<T>> options;
   final ValueChanged<T?>? onChanged;
   @override
-  Widget build(BuildContext context) => RadioGroup<T>(
-    groupValue: value,
-    onChanged: onChanged ?? (_) {},
-    child: Column(
-      children: [
-        for (final option in options)
-          RadioListTile<T>(
-            contentPadding: _material(context) ? null : EdgeInsets.zero,
-            enabled: onChanged != null,
-            value: option.value,
-            title: Text(option.label),
-            subtitle: option.subtitle == null ? null : Text(option.subtitle!),
-            secondary: option.trailing,
+  Widget build(BuildContext context) => _fluent(context)
+      ? RadioGroup<T>(
+          groupValue: value,
+          onChanged: onChanged ?? (_) {},
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              for (final option in options)
+                Row(
+                  children: [
+                    Expanded(
+                      child: f.RadioButton<T>(
+                        value: option.value,
+                        enabled: onChanged != null,
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(option.label),
+                            if (option.subtitle != null)
+                              Text(
+                                option.subtitle!,
+                                style: AppTypography.of(context).caption,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ?option.trailing,
+                  ],
+                ),
+            ],
           ),
-      ],
-    ),
-  );
+        )
+      : RadioGroup<T>(
+          groupValue: value,
+          onChanged: onChanged ?? (_) {},
+          child: Column(
+            children: [
+              for (final option in options)
+                RadioListTile<T>(
+                  contentPadding: _material(context) ? null : EdgeInsets.zero,
+                  enabled: onChanged != null,
+                  value: option.value,
+                  title: Text(option.label),
+                  subtitle: option.subtitle == null
+                      ? null
+                      : Text(option.subtitle!),
+                  secondary: option.trailing,
+                ),
+            ],
+          ),
+        );
 }

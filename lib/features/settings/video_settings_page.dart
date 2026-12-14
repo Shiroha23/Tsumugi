@@ -46,8 +46,7 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
       }
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('无法保存视频设置')));
+        showAppMessage(context, content: Text('无法保存视频设置'));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -61,6 +60,7 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
       body: ListView(
         children: [
           AppSwitchTile(
+            settingIcon: Icons.smart_display_outlined,
             title: const Text('后台继续播放'),
             subtitle: const Text(
               '切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和通知栏显示播放控件。下次打开播放页时生效。',

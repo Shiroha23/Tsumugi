@@ -1,0 +1,232 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/window_chrome.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('tsumugi/window');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls = <MethodCall>[];
+  setUp(() {
+    calls.clear();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'backdrop' ? 'mica' : null;
+    });
+  });
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('拖放按顺序只导入 JSON 清单', () async {
+    final opened = <String>[];
+    WindowChrome.listenForDrops((path) async => opened.add(path));
+    addTearDown(() => WindowChrome.listenForDrops(null));
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('dropFiles', [
+          '源.JSON',
+          'skip.json.txt',
+          null,
+          'second.json',
+        ]),
+      ),
+      null,
+    );
+    expect(opened, ['源.JSON', 'second.json']);
+  });
+
+  test('Windows forwards brightness and logical LTRB rectangles', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(await WindowChrome.backdrop(), 'mica');
+    await WindowChrome.setDark(true);
+    await WindowChrome.setCaption(32, const [Rect.fromLTWH(8.5, 0, 40, 32)]);
+    expect(calls.map((c) => c.method), ['backdrop', 'setDark', 'setCaption']);
+    expect(calls[1].arguments, true);
+    expect(calls.last.arguments, {
+      'height': 32.0,
+      'interactiveRects': [
+        [8.5, 0.0, 48.5, 32.0],
+      ],
+    });
+  });
+
+  test('legacy backdrop and absent runner', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    messenger.setMockMethodCallHandler(channel, (_) async => 'legacy');
+    expect(await WindowChrome.backdrop(), 'legacy');
+    messenger.setMockMethodCallHandler(channel, null);
+    expect(await WindowChrome.backdrop(), 'legacy');
+    await WindowChrome.setCaption(0, const []);
+  });
+
+  testWidgets(
+    'caption registers the visible back button and clears it on pop',
+    (tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const SizedBox(),
+            routes: [
+              GoRoute(path: 'next', builder: (_, _) => const SizedBox()),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        f.FluentApp.router(
+          routerConfig: router,
+          builder: (_, child) => WindowFrame(router: router, child: child!),
+        ),
+      );
+      await tester.pumpAndSettle();
+      List<Object?> rects() =>
+          (calls.lastWhere((c) => c.method == 'setCaption').arguments
+                  as Map)['interactiveRects']
+              as List<Object?>;
+      expect(rects(), isEmpty);
+      router.go('/next');
+      await tester.pumpAndSettle();
+      final button = find.widgetWithIcon(f.IconButton, f.FluentIcons.back);
+      final r = tester.getRect(button);
+      expect(r.size, const Size(40, 32));
+      expect(r.top, 0);
+      expect(rects(), [
+        [r.left, r.top, r.right, r.bottom],
+      ]);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(rects(), isEmpty);
+      expect(router.canPop(), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  for (final mode in ['mica', 'legacy']) {
+    testWidgets(
+      'WindowFrame forwards light, dark and light once each ($mode)',
+      (tester) async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return call.method == 'backdrop' ? mode : null;
+        });
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const WindowLayer(child: SizedBox.expand()),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        for (final brightness in [
+          Brightness.light,
+          Brightness.dark,
+          Brightness.light,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp.router(
+              theme: ThemeData(brightness: brightness),
+              routerConfig: router,
+              builder: (_, child) => WindowFrame(router: router, child: child!),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byType(WindowCaptionScope),
+            mode == 'legacy' ? findsNothing : findsOneWidget,
+          );
+          expect(
+            tester.getTopLeft(find.byType(WindowLayer)).dy,
+            mode == 'legacy' ? 0 : 32,
+          );
+          final dark = brightness == Brightness.dark;
+          final fill = dark ? const Color(0x4d3a3a3a) : const Color(0x80ffffff);
+          expect(
+            tester
+                .widget<Material>(
+                  find
+                      .descendant(
+                        of: find.byType(WindowLayer),
+                        matching: find.byType(Material),
+                      )
+                      .first,
+                )
+                .color,
+            mode == 'mica'
+                ? fill
+                : Color.alphaBlend(
+                    fill,
+                    dark ? const Color(0xff202020) : const Color(0xfff3f3f3),
+                  ),
+          );
+        }
+        expect(
+          calls.where((c) => c.method == 'setDark').map((c) => c.arguments),
+          [false, true, false],
+        );
+        await tester.pumpWidget(const SizedBox());
+        expect(
+          calls
+              .where((c) => c.method == 'setCaption')
+              .map((c) => (c.arguments as Map)['height']),
+          mode == 'legacy' ? isEmpty : equals([32.0, 0.0]),
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
+
+  testWidgets('solid fallback composites the layer over the window base', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final dark = brightness == Brightness.dark;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: const WindowCaptionScope(
+            hasBack: false,
+            child: WindowLayer(child: SizedBox.expand()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final layer = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(WindowLayer),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(layer.color!.a, 1);
+      expect(
+        layer.color,
+        Color.alphaBlend(
+          dark ? const Color(0x4d3a3a3a) : const Color(0x80ffffff),
+          dark ? const Color(0xff202020) : const Color(0xfff3f3f3),
+        ),
+      );
+    }
+  });
+
+  test('non-Windows skips channel', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(await WindowChrome.backdrop(), 'legacy');
+    await WindowChrome.setDark(false);
+    await WindowChrome.setCaption(32, const []);
+    expect(calls, isEmpty);
+  });
+}

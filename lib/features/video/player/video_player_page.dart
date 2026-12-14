@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -565,8 +566,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           .markBroken(widget.sourceId, widget.itemId, _unitId, '播放时文件不可用')
           .ignore();
     }
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('已下载的文件不可用，改为在线播放')));
+    showAppMessage(context, content: Text('已下载的文件不可用，改为在线播放'));
     _load(start: position, skipLocal: true);
   }
 
@@ -976,12 +976,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       // 退回关闭（不记住），本集不再自动选择其他字幕；播放不受影响。
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
-            '${subtitleErrorMessage(e)}',
-          ),
+      showAppMessage(
+        context,
+        content: Text(
+          '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
+          '${subtitleErrorMessage(e)}',
         ),
       );
     } finally {
@@ -1041,8 +1040,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       if (!chosen() || !mounted) return;
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('字幕“$label”加载失败：${subtitleErrorMessage(e)}')),
+      showAppMessage(
+        context,
+        content: Text('字幕“$label”加载失败：${subtitleErrorMessage(e)}'),
       );
     }
   }
@@ -1080,7 +1080,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         ref.watch(readUnitIdsProvider(widget.sourceId, widget.itemId)).value ??
         const <String>{};
     final panel = playlist == null
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: AppProgressRing())
         : VideoEpisodePanel(
             playlist: playlist,
             current: _location,
@@ -1092,7 +1092,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     return VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
-      appBar: AppBar(title: Text(_unitTitle ?? '播放'), actions: _menus()),
+      appBar: AppBar(
+        automaticallyImplyLeading:
+            !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
+        title: Text(_unitTitle ?? '播放'),
+        actions: _menus(),
+      ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
     );
@@ -1214,7 +1219,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                 const Positioned.fill(
                   child: ColoredBox(
                     color: Colors.black,
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: AppProgressRing()),
                   ),
                 ),
               if (touch)
@@ -1236,7 +1241,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         if (_playerError case final message?)
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
-            child: ListTile(
+            child: AppListTile(
               leading: const Icon(Icons.error_outline),
               title: Text('播放出错：$message'),
               trailing: AppButton(

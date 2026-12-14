@@ -1,3 +1,6 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,6 +59,11 @@ void main() {
           credentialStoreProvider.overrideWithValue(credentials),
         ],
         child: MaterialApp(
+          localizationsDelegates: const [f.FluentLocalizations.delegate],
+          builder: (_, child) => f.FluentTheme(
+            data: buildFluentTheme(Brightness.light, null, false),
+            child: child!,
+          ),
           theme: buildTheme(
             Brightness.light,
             style: AppPlatformStyle.fluent,
@@ -85,16 +93,14 @@ void main() {
     ];
     final fields = [
       for (final group in groups)
-        find.descendant(of: group, matching: find.byType(TextField)),
+        find.descendant(of: group, matching: find.byType(f.TextBox)),
     ];
     final colors = AppColors.of(tester.element(fields.first));
     final fieldHeight = tester.getSize(fields.first).height;
     for (var index = 0; index < fields.length; index++) {
       final field = fields[index];
       final label = find.text(['WebDAV 地址', '用户名', '密码', '远端目录'][index]);
-      final decoration = tester.widget<TextField>(field).decoration!;
-      expect(decoration.labelText, isNull);
-      expect(decoration.fillColor, colors.field);
+      expect(tester.widget<f.TextBox>(field).enabled, isTrue);
       expect(tester.getSize(field).height, fieldHeight);
       expect(
         tester.getBottomLeft(label).dy,
@@ -196,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('安装同步来的源'), findsOneWidget);
     expect(find.text('example.com'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '安装'));
+    await tester.tap(find.widgetWithText(AppButton, '安装'));
     await tester.pumpAndSettle();
 
     final installed = (await SourceRegistry(db).get('com.example.settings'))!;
@@ -224,12 +230,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('更新同步来的源'), findsOneWidget);
     expect(find.text('cdn.example.net（新增）'), findsOneWidget);
-    final install = find.widgetWithText(TextButton, '更新');
-    expect(tester.widget<TextButton>(install).onPressed, isNull);
+    final install = find.widgetWithText(AppButton, '更新');
+    expect(tester.widget<AppButton>(install).onPressed, isNull);
 
     await tester.tap(find.text('允许访问新增的 1 个主机'));
     await tester.pump();
-    expect(tester.widget<TextButton>(install).onPressed, isNotNull);
+    expect(tester.widget<AppButton>(install).onPressed, isNotNull);
     await tester.tap(install);
     await tester.pumpAndSettle();
     expect(

@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/script/script_ui.dart';
 import '../../sources/session/source_sessions.dart';
+import '../ui/adaptive/adaptive.dart';
 import 'inappwebview_cookie_store.dart';
 import 'inappwebview_page.dart';
 import 'source_verification.dart';
@@ -67,17 +68,19 @@ SourceVerification sourceVerification(Ref ref) => RegistrySourceVerification(
 /// 覆盖 `scriptUiProvider` 用的界面实现（见 `lib/main.dart`）。
 @Riverpod(keepAlive: true)
 ScriptUi webViewScriptUi(Ref ref) {
-  final messenger = ref.watch(rootMessengerKeyProvider);
+  final navigator = ref.watch(rootNavigatorKeyProvider);
   return WebViewScriptUi(
     verifier: ref.watch(sourceVerifierProvider),
     isForeground: ref.watch(appInForegroundProvider),
     showToast: (sourceId, message) {
-      final state = messenger.currentState;
-      if (state == null) return;
-      state
-        ..hideCurrentSnackBar()
-        // 标明来源，避免源脚本的提示被误认为应用自身的提示。
-        ..showSnackBar(SnackBar(content: Text('[$sourceId] $message')));
+      final context = navigator.currentState?.overlay?.context;
+      if (context == null) return;
+      // 标明来源，避免源脚本的提示被误认为应用自身的提示。
+      showAppMessage(
+        context,
+        replace: true,
+        content: Text('[$sourceId] $message'),
+      );
     },
   );
 }

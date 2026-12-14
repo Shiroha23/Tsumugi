@@ -214,12 +214,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       final current = progress?.unitId == unit.id;
       final muted = Theme.of(context).colorScheme.onSurfaceVariant;
       final mark = current
-          ? const Icon(Icons.bookmark, semanticLabel: '上次读到')
+          ? const AppIcon(Icons.bookmark, semanticLabel: '上次读到')
           : read
-          ? Icon(Icons.check, color: muted, semanticLabel: '已读')
+          ? AppIcon(Icons.check, color: muted, semanticLabel: '已读')
           : null;
       final download = _downloadMark(downloaded[unit.id], muted);
-      return ListTile(
+      return AppListTile(
         title: Text(
           unit.title,
           maxLines: 2,
@@ -317,7 +317,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             ? WindowClass.of(context) == WindowClass.expanded
             : constraints.maxWidth >= detailTwoColumnMinWidth;
         final unitList = unitCount == 0
-            ? const SliverToBoxAdapter(child: ListTile(title: Text('没有章节')))
+            ? const SliverToBoxAdapter(child: AppListTile(title: Text('没有章节')))
             : twoColumns
             ? SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -363,7 +363,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   child: header,
                 ),
               ),
-              const VerticalDivider(width: 1),
+              const AppVerticalDivider(width: 1),
               Expanded(
                 child: CustomScrollView(
                   key: const ValueKey('detail-units-column'),
@@ -383,12 +383,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   /// 章节列表上的下载状态：已下载 / 排队或下载中；其他状态不标。
   static Widget? _downloadMark(DownloadStatus? status, Color muted) =>
       switch (status) {
-        DownloadStatus.done => Icon(
+        DownloadStatus.done => AppIcon(
           Icons.download_done,
           color: muted,
           semanticLabel: '已下载',
         ),
-        DownloadStatus.queued || DownloadStatus.running => Icon(
+        DownloadStatus.queued || DownloadStatus.running => AppIcon(
           Icons.downloading,
           color: muted,
           semanticLabel: '下载中',
@@ -465,7 +465,7 @@ class _HeaderState extends State<_Header> {
                     ],
                     if (status != null) ...[
                       const SizedBox(height: 8),
-                      Chip(
+                      AppChip(
                         label: Text(status),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -486,7 +486,7 @@ class _HeaderState extends State<_Header> {
               runSpacing: 6,
               children: [
                 for (final t in detail.tags)
-                  Chip(label: Text(t), visualDensity: VisualDensity.compact),
+                  AppChip(label: Text(t), visualDensity: VisualDensity.compact),
               ],
             ),
           ],
@@ -519,7 +519,7 @@ class _HeaderState extends State<_Header> {
                     runSpacing: 4,
                     children: [
                       for (final item in links)
-                        ActionChip(
+                        AppActionChip(
                           label: Text(item.title),
                           onPressed: () =>
                               followSourceAppLink(context, source, item.link),
@@ -571,17 +571,15 @@ class _Actions extends ConsumerWidget {
   Future<void> _download(BuildContext context) async {
     final n = await showDownloadDialog(context, item: _item, detail: detail);
     if (n == null || !context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            mediaType == MediaType.video
-                ? (n == 0 ? '所选剧集都已下载或已在队列中' : '已加入下载队列（$n 集）')
-                : (n == 0 ? '所选章节都已下载或已在队列中' : '已加入下载队列（$n 章）'),
-          ),
-        ),
-      );
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text(
+        mediaType == MediaType.video
+            ? (n == 0 ? '所选剧集都已下载或已在队列中' : '已加入下载队列（$n 集）')
+            : (n == 0 ? '所选章节都已下载或已在队列中' : '已加入下载队列（$n 章）'),
+      ),
+    );
   }
 
   Future<void> _toggleLibrary(WidgetRef ref, bool inLibrary) async {

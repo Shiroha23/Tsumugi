@@ -14,6 +14,14 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      return MergeSemantics(
+        child: Semantics(
+          label: semanticLabel,
+          child: f.ToggleSwitch(checked: value, onChanged: onChanged),
+        ),
+      );
+    }
     if (_material(context)) {
       return MergeSemantics(
         child: Semantics(
@@ -45,6 +53,7 @@ class AppSwitchTile extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.contentPadding,
+    this.settingIcon,
   });
 
   final Widget title;
@@ -52,6 +61,7 @@ class AppSwitchTile extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   final EdgeInsetsGeometry? contentPadding;
+  final IconData? settingIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +74,29 @@ class AppSwitchTile extends StatelessWidget {
           value: value,
           onChanged: onChanged,
           contentPadding: contentPadding,
+        ),
+      );
+    }
+    if (_fluent(context)) {
+      if (settingIcon != null) {
+        return MergeSemantics(
+          child: AppListTile(
+            setting: true,
+            leading: Icon(settingIcon),
+            title: title,
+            subtitle: subtitle,
+            onTap: onChanged == null ? null : () => onChanged!(!value),
+            trailing: f.ToggleSwitch(checked: value, onChanged: onChanged),
+          ),
+        );
+      }
+      return MergeSemantics(
+        child: f.ListTile(
+          title: title,
+          subtitle: subtitle,
+          contentPadding: contentPadding ?? const EdgeInsets.all(12),
+          onPressed: onChanged == null ? null : () => onChanged!(!value),
+          trailing: f.ToggleSwitch(checked: value, onChanged: onChanged),
         ),
       );
     }

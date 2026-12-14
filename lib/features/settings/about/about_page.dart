@@ -54,7 +54,7 @@ class AboutPage extends ConsumerWidget {
               ],
             ),
           ),
-          const Divider(),
+          const AppDivider(),
           const _LinkTile(
             icon: Icons.code,
             title: '源码仓库',
@@ -66,7 +66,8 @@ class AboutPage extends ConsumerWidget {
             subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
             url: releasesUrl,
           ),
-          ListTile(
+          AppListTile(
+            setting: true,
             leading: const Icon(Icons.description_outlined),
             title: const Text('第三方许可证'),
             subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
@@ -99,7 +100,8 @@ class _LinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return AppListTile(
+      setting: true,
       leading: Icon(icon),
       title: Text(title),
       subtitle: Column(
@@ -115,8 +117,7 @@ class _LinkTile extends StatelessWidget {
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: url));
           if (!context.mounted) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('已复制')));
+          showAppMessage(context, content: Text('已复制'));
         },
       ),
     );

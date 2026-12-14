@@ -15,6 +15,23 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_fluent(context)) {
+      return CommandKey.wrap(
+        context,
+        onPressed,
+        f.Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: f.IconButton(
+            onPressed: onPressed,
+            icon: Semantics(
+              label: label,
+              child: AppIcons.widget(context, icon),
+            ),
+          ),
+        ),
+      );
+    }
     if (_material(context)) {
       return IconButton(
         onPressed: onPressed,

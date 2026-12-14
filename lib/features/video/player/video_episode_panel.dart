@@ -84,7 +84,7 @@ class VideoEpisodePanel extends StatelessWidget {
                     final playing =
                         current?.line == line && current?.index == i;
                     final read = readUnitIds.contains(unit.id);
-                    return ListTile(
+                    return AppListTile(
                       selected: playing,
                       title: Text(
                         unit.title,

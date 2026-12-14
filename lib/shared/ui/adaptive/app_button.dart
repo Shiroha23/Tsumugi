@@ -34,13 +34,34 @@ class AppButton extends StatelessWidget {
             children: [
               IconTheme.merge(
                 data: const IconThemeData(size: 18),
-                child: _material(context)
+                child: _material(context) || _fluent(context)
                     ? AppIcons.widget(context, icon!)
                     : icon!,
               ),
               Flexible(child: child),
             ],
           );
+    if (_fluent(context)) {
+      return CommandKey.wrap(context, onPressed, switch (variant) {
+        AppButtonVariant.primary => f.FilledButton(
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.destructive => f.FilledButton(
+          style: const f.ButtonStyle(
+            backgroundColor: WidgetStatePropertyAll(tsumugiDestructive),
+            foregroundColor: WidgetStatePropertyAll(Colors.white),
+          ),
+          onPressed: onPressed,
+          child: content,
+        ),
+        AppButtonVariant.text => f.HyperlinkButton(
+          onPressed: onPressed,
+          child: content,
+        ),
+        _ => f.Button(onPressed: onPressed, child: content),
+      });
+    }
     if (_material(context)) {
       final scheme = Theme.of(context).colorScheme;
       return switch (variant) {

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
@@ -53,6 +54,16 @@ class SourceAppContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = _content(context);
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return content;
+    // Sections and feeds already provide 12 px of the 24 px page inset.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: content,
+    );
+  }
+
+  Widget _content(BuildContext context) {
     if (page.definition.kind == AppPageKind.feed) return _feed(context);
 
     final error = _commonVerificationError(page.sections);
@@ -64,7 +75,7 @@ class SourceAppContent extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
       child: CustomScrollView(
         primary: false,
@@ -127,7 +138,7 @@ class SourceAppContent extends StatelessWidget {
         waiting: waiting,
       ),
     };
-    return RefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
       child: list,
     );
@@ -285,7 +296,7 @@ class SourceAppContent extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final item in items)
-                ActionChip(
+                AppActionChip(
                   label: Text(item.title),
                   onPressed: () => onLink(item.link),
                 ),

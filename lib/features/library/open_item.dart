@@ -1,3 +1,5 @@
+import '../../shared/ui/adaptive/adaptive.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -58,9 +60,11 @@ void openLibraryItem(
       // 技术验证阶段尚无播放进度：总是进入详情页。
       context.push(VideoRoutes.detail(item.sourceId, item.itemId));
     case MediaType.music:
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${item.mediaType.label}尚未支持')));
+      showAppMessage(
+        context,
+        replace: true,
+        content: Text('${item.mediaType.label}尚未支持'),
+      );
   }
 }
 
@@ -73,9 +77,7 @@ void openFromLibrary(
 }) {
   final open = ref.read(openItemProvider);
   if (open == null) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('详情页暂不可用')));
+    showAppMessage(context, replace: true, content: Text('详情页暂不可用'));
     return;
   }
   open(context, item, progress: progress);
