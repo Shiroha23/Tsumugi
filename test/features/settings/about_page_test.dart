@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/settings/about/about_page.dart';
 import 'package:tsumugi/features/settings/about/native_licenses.dart';
+
+import '../../tooltip_finder.dart';
 
 /// 直接从仓库的 `assets/` 读取，验证引用的许可证文件确实存在。
 class _DiskBundle extends CachingAssetBundle {
@@ -172,7 +174,7 @@ void main() {
         ),
       );
       await pump(tester);
-      await tester.tap(find.byTooltip('复制地址').first);
+      await tester.tap(findTooltip('复制地址').first);
       await tester.pump();
       expect(copied, sourceRepositoryUrl);
       expect(find.text('已复制'), findsOneWidget);

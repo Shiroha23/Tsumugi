@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +16,7 @@ import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
-import 'package:tsumugi/shared/widgets/app_page.dart';
+import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
@@ -152,7 +152,7 @@ void main() {
           routes: [
             GoRoute(
               path: VideoRoutes.playerPattern,
-              pageBuilder: (_, state) => AppPage<void>(
+              pageBuilder: (_, state) => AppRoutePage<void>(
                 key: state.pageKey,
                 child: const PopScope(canPop: false, child: Text('播放器')),
               ),

@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/widgets/content_switch_fade.dart';
-import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
@@ -43,37 +44,36 @@ class SourceHomePage extends ConsumerWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && searching) controller.exitSearch();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: SourceTitle.toolbarHeightOf(context),
-          leading: AppIconButton(
-            label: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: back,
-          ),
-          title: searching
-              ? SourceSearchField(
-                  autofocus: true,
-                  keyword: state.keyword,
-                  onSubmit: controller.search,
-                )
-              : SourceTitle(source: source),
-          actions: [
-            if (state.hasExplore && !searching)
-              AppIconButton(
-                label: '刷新',
-                icon: const Icon(Icons.refresh),
-                onPressed: controller.reload,
-              ),
-            if (state.hasExplore && !searching)
-              AppIconButton(
-                label: '在此源中搜索',
-                icon: const Icon(Icons.search),
-                onPressed: controller.enterSearch,
-              ),
-            if (source != null && source.isUsable) SourceMenu(source: source),
-          ],
+      child: AppPage(
+        toolbarHeight: SourceTitle.toolbarHeightOf(context),
+        leading: AppIconButton(
+          label: '返回',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: back,
         ),
+        titleWidget: searching
+            ? SourceSearchField(
+                autofocus: true,
+                keyword: state.keyword,
+                onSubmit: controller.search,
+              )
+            : SourceTitle(source: source),
+        actions: [
+          if (state.hasExplore && !searching)
+            AppPageAction(
+              label: '刷新',
+              icon: Icons.refresh,
+              onPressed: controller.reload,
+            ),
+          if (state.hasExplore && !searching)
+            AppPageAction(
+              label: '在此源中搜索',
+              icon: Icons.search,
+              onPressed: controller.enterSearch,
+            ),
+          if (source != null && source.isUsable)
+            AppPageAction.custom(SourceMenu(source: source)),
+        ],
         body: switch (state.installed) {
           AsyncError(:final error) => SourceErrorView(
             error: error,

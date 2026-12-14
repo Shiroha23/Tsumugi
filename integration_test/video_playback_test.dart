@@ -16,17 +16,17 @@
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
 import 'package:tsumugi/core/network/media/media_proxy.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
-import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
+import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
@@ -38,6 +38,7 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 void main() {
@@ -413,7 +414,7 @@ void main() {
 
       // 播放到 2 s 左右换到 360p（MP4）。
       await tester.pump(const Duration(seconds: 2));
-      await tester.tap(find.byTooltip('清晰度'));
+      await tester.tap(findTooltip('清晰度'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('360p').last);
       await tester.pump();
@@ -476,7 +477,7 @@ void main() {
     }
 
     Future<void> chooseSubtitle(WidgetTester tester, String label) async {
-      await tester.tap(find.byTooltip('字幕'));
+      await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pump();
@@ -580,7 +581,7 @@ void main() {
 
       // 换清晰度：外挂字幕保持。
       await chooseSubtitle(tester, 'English');
-      await tester.tap(find.byTooltip('清晰度'));
+      await tester.tap(findTooltip('清晰度'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('360p').last);
       await tester.pump();

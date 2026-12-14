@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
+
+import '../../tooltip_finder.dart';
 
 class FakePlayback extends ValueNotifier<VideoPlaybackState>
     implements VideoPlayback {
@@ -80,7 +82,7 @@ void main() {
   double barOpacity(WidgetTester tester, String tooltip) => tester
       .widget<AnimatedOpacity>(
         find.ancestor(
-          of: find.byTooltip(tooltip),
+          of: findTooltip(tooltip),
           matching: find.byType(AnimatedOpacity),
         ),
       )
@@ -216,12 +218,12 @@ void main() {
     expect(find.text('1:00'), findsOneWidget);
     expect(find.text('10:00'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('暂停'));
+    await tester.tap(findTooltip('暂停'));
     await tester.pump();
     expect(playback.calls, ['pause']);
-    expect(find.byTooltip('播放'), findsOneWidget);
+    expect(findTooltip('播放'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('全屏'));
+    await tester.tap(findTooltip('全屏'));
     await tester.pump();
     expect(events, ['fullscreen']);
     // 非全屏时没有顶栏。
@@ -243,8 +245,8 @@ void main() {
       loading: true,
       fullscreen: true,
     );
-    expect(find.byTooltip('全屏'), findsNothing);
-    expect(find.byTooltip('退出全屏'), findsOneWidget); // 顶栏返回
+    expect(findTooltip('全屏'), findsNothing);
+    expect(findTooltip('退出全屏'), findsOneWidget); // 顶栏返回
 
     await doubleTap(tester);
     await tester.drag(find.byKey(area), const Offset(300, 0));

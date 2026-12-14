@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/player/video_audio_session.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/media_session/audio_session.dart';
+
+import '../../tooltip_finder.dart';
 
 class _Session implements AudioSessionController {
   final sent = StreamController<AudioSessionEvent>.broadcast();
@@ -141,10 +143,10 @@ void main() {
     );
     await send(tester, const AudioInterruptionBegan());
     expect(playback.value.playing, isFalse);
-    await tester.tap(find.byTooltip('播放'));
+    await tester.tap(findTooltip('播放'));
     await tester.pump();
     expect(playback.value.playing, isTrue);
-    await tester.tap(find.byTooltip('暂停'));
+    await tester.tap(findTooltip('暂停'));
     await send(tester, const AudioInterruptionEnded(shouldResume: true));
     expect(playback.value.playing, isFalse);
     await tester.pumpWidget(const SizedBox());

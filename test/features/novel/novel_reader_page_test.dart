@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_page.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_providers.dart';
@@ -10,6 +10,7 @@ import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 const _sourceId = 'com.example.novel';
@@ -223,7 +224,7 @@ void main() {
     // 中间点击呼出工具栏，打开阅读设置。
     await tester.tapAt(const Offset(300, 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('阅读设置'));
+    await tester.tap(findTooltip('阅读设置'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('上下滚动'));
     await tester.pumpAndSettle();
@@ -286,7 +287,7 @@ void main() {
     final r = await _open(tester);
     await tester.tapAt(const Offset(300, 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('目录'));
+    await tester.tap(findTooltip('目录'));
     await tester.pumpAndSettle();
     expect(find.text('目录（2）'), findsOneWidget);
     await tester.tap(find.text('第二章 雨季').last);
@@ -330,9 +331,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('服务器返回错误（HTTP 500）'), findsOneWidget);
     // 正文失败时工具栏常驻：可以返回、换章、打开目录。
-    expect(find.byTooltip('返回'), findsOneWidget);
-    expect(find.byTooltip('目录'), findsOneWidget);
-    expect(find.byTooltip('下一章'), findsOneWidget);
+    expect(findTooltip('返回'), findsOneWidget);
+    expect(findTooltip('目录'), findsOneWidget);
+    expect(findTooltip('下一章'), findsOneWidget);
     fail = false;
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
 import 'pending_source_dialog.dart';
 
 /// 设置 → WebDAV 同步（architecture §4.6）：服务器配置、立即同步、自动同步开关、最近的错误、待安装的源。
@@ -13,8 +14,8 @@ class SyncSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).value ?? const SyncStatus();
-    return Scaffold(
-      appBar: AppBar(title: const Text('WebDAV 同步')),
+    return AppPage(
+      title: 'WebDAV 同步',
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
@@ -407,13 +408,13 @@ class _Notice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('同步：书架、阅读进度与历史、已安装的源（清单、设置、启用与排序）、规则仓库订阅。', style: style),
+          Text('同步：收藏、阅读进度与历史、已安装的源（清单、设置、启用与排序）、规则仓库订阅。', style: style),
           const SizedBox(height: 4),
           Text('不同步：Cookie 与登录状态、脚本源的存储、已下载的文件、阅读器与播放器偏好。', style: style),
           const SizedBox(height: 4),
           Text(
             '同步文件 sync-v1.json 是压缩的明文 JSON，存放在你自己的服务器上，不加密；'
-            '能读取该目录的人都能看到你的书架与阅读记录。密码只保存在本机系统的安全存储中。',
+            '能读取该目录的人都能看到你的收藏与阅读记录。密码只保存在本机系统的安全存储中。',
             style: style,
           ),
         ],

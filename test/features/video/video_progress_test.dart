@@ -157,7 +157,7 @@ void main() {
       sourceHeaders: sourceHeaders,
     );
 
-    test('优先沿用书架条目的 headers', () async {
+    test('优先沿用收藏条目的 headers', () async {
       await library.add(known(cover, {'X-Lib': '1'}));
       await historyRepo.recordProgress(
         known(cover, {'X-History': '1'}),

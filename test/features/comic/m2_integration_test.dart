@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/comic/reader/comic_reader_page.dart';
@@ -58,16 +58,16 @@ Future<void> _pumpFrames(WidgetTester tester, [int n = 10]) async {
 }
 
 void main() {
-  testWidgets('详情页加入 / 移出书架', (tester) async {
+  testWidgets('详情页加入 / 取消收藏', (tester) async {
     final app = _harness();
     await app.install(tester, [fakeManifestJson(_sourceId)]);
     await app.pump(tester);
     app.router.push(ComicRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(AppButton, '加入书架'));
+    await tester.tap(find.widgetWithText(AppButton, '收藏'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '已在书架'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '取消收藏'), findsOneWidget);
     final entry = await tester.runAsync(
       () => LibraryRepository(app.db).get(_sourceId, _itemId),
     );
@@ -75,9 +75,9 @@ void main() {
     expect(entry?.item.mediaType, MediaType.comic);
     expect(entry?.item.cover, _detail.cover);
 
-    await tester.tap(find.widgetWithText(AppButton, '已在书架'));
+    await tester.tap(find.widgetWithText(AppButton, '取消收藏'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, '加入书架'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '收藏'), findsOneWidget);
     expect(
       await tester.runAsync(
         () => LibraryRepository(app.db).contains(_sourceId, _itemId),
@@ -127,7 +127,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('书架条目进入详情；历史条目直接继续阅读', (tester) async {
+  testWidgets('收藏条目进入详情；历史条目直接继续阅读', (tester) async {
     final app = _harness();
     await app.install(tester, [fakeManifestJson(_sourceId)]);
     await tester.runAsync(() async {

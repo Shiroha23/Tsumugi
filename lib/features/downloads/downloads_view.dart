@@ -1,14 +1,15 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_error_text.dart';
@@ -202,29 +203,27 @@ class DownloadItemPage extends ConsumerWidget {
     );
     final groups = <String>{for (final u in units) u.groupName};
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          if (active)
-            AppIconButton(
-              label: '全部暂停',
-              icon: const Icon(Icons.pause),
-              onPressed: () => manager.pauseItem(sourceId, itemId),
-            ),
-          if (resumable)
-            AppIconButton(
-              label: '全部继续',
-              icon: const Icon(Icons.play_arrow),
-              onPressed: () => manager.resumeItem(sourceId, itemId),
-            ),
-          AppIconButton(
-            label: '删除全部下载',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _confirmDelete(context, ref, title),
+    return AppPage(
+      title: title,
+      actions: [
+        if (active)
+          AppPageAction(
+            label: '全部暂停',
+            icon: Icons.pause,
+            onPressed: () => manager.pauseItem(sourceId, itemId),
           ),
-        ],
-      ),
+        if (resumable)
+          AppPageAction(
+            label: '全部继续',
+            icon: Icons.play_arrow,
+            onPressed: () => manager.resumeItem(sourceId, itemId),
+          ),
+        AppPageAction(
+          label: '删除全部下载',
+          icon: Icons.delete_outline,
+          onPressed: () => _confirmDelete(context, ref, title),
+        ),
+      ],
       body: unitsState.isLoading && !unitsState.hasValue
           ? const SkeletonList(tile: SkeletonTile(subtitleLines: 1))
           : ListView(

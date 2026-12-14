@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/script/static_exports.dart';
 import '../../shared/ui/adaptive/adaptive.dart';

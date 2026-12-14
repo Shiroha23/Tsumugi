@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -183,9 +183,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   children: [
                     item(
                       SidebarItem.library,
-                      Icons.collections_bookmark_outlined,
-                      Icons.collections_bookmark,
-                      '书架',
+                      Icons.bookmark_border,
+                      Icons.bookmark,
+                      '收藏',
                     ),
                     item(
                       SidebarItem.history,

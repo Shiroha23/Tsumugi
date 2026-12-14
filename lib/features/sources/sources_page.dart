@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
-import '../../shared/widgets/app_page.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
+import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
@@ -135,24 +136,26 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .values
         .whereType<SourceUpdateAvailable>()
         .length;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_sorting ? '拖动调整顺序' : '源管理'),
-        actions: _sorting
-            ? [
+    return AppPage(
+      title: _sorting ? '拖动调整顺序' : '源管理',
+      actions: _sorting
+          ? [
+              AppPageAction.custom(
                 AppButton(
                   variant: AppButtonVariant.text,
                   onPressed: () => setState(() => _sorting = false),
                   child: const Text('完成'),
                 ),
-                const SizedBox(width: 8),
-              ]
-            : [
-                AppIconButton(
-                  onPressed: () => setState(() => _sorting = true),
-                  label: '排序',
-                  icon: const Icon(Icons.swap_vert),
-                ),
+              ),
+              AppPageAction.custom(const SizedBox(width: 8)),
+            ]
+          : [
+              AppPageAction(
+                onPressed: () => setState(() => _sorting = true),
+                label: '排序',
+                icon: Icons.swap_vert,
+              ),
+              AppPageAction.custom(
                 AppIconButton(
                   onPressed: _openRepositories,
                   label: '规则仓库',
@@ -162,13 +165,9 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                     child: const Icon(Icons.inventory_2_outlined),
                   ),
                 ),
-                AppIconButton(
-                  onPressed: _import,
-                  label: '导入源',
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-      ),
+              ),
+              AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
+            ],
       body: switch (sources) {
         AsyncValue(:final value?) when value.isEmpty => Center(
           child: Column(

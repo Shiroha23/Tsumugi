@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AppPage<T> extends Page<T> {
-  const AppPage({
+class AppRoutePage<T> extends Page<T> {
+  const AppRoutePage({
     super.key,
     super.name,
     super.arguments,
@@ -17,7 +17,7 @@ class AppPage<T> extends Page<T> {
 
 class AppPageRoute<T> extends PageRoute<T>
     with MaterialRouteTransitionMixin<T> {
-  AppPageRoute(AppPage<T> page) : _builder = null, super(settings: page);
+  AppPageRoute(AppRoutePage<T> page) : _builder = null, super(settings: page);
 
   AppPageRoute.imperative({
     required WidgetBuilder this._builder,
@@ -33,7 +33,7 @@ class AppPageRoute<T> extends PageRoute<T>
 
   @override
   Widget buildContent(BuildContext context) =>
-      _builder?.call(context) ?? (settings as AppPage<T>).child;
+      _builder?.call(context) ?? (settings as AppRoutePage<T>).child;
 
   // MaterialRouteTransitionMixin 会在 push 和 pop 时重新读取时长。
   bool get _disableAnimations =>

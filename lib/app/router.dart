@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -27,7 +27,7 @@ import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/webview/providers.dart';
-import '../shared/widgets/app_page.dart';
+import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/content_switch_fade.dart';
 import '../sources/model/common.dart';
 import 'back_navigation.dart';
@@ -294,10 +294,11 @@ FramedPage<void> _framed(GoRouterState state, Widget child) => FramedPage<void>(
 );
 
 // 显式声明 Page，避免 go_router 识别应用类型失败时回退到无转场页面。
-AppPage<void> _page(GoRouterState state, Widget child) => AppPage<void>(
-  key: state.pageKey,
-  name: state.name ?? state.path,
-  arguments: {...state.pathParameters, ...state.uri.queryParameters},
-  restorationId: state.pageKey.value,
-  child: child,
-);
+AppRoutePage<void> _page(GoRouterState state, Widget child) =>
+    AppRoutePage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      arguments: {...state.pathParameters, ...state.uri.queryParameters},
+      restorationId: state.pageKey.value,
+      child: child,
+    );

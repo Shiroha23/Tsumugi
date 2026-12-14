@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
@@ -145,15 +145,14 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           children: [
             if (_groups.length > 1) ...[
               Text('线路', style: theme.textTheme.labelLarge),
-              DropdownButton<int>(
-                elevation: 0,
+              AppDropdown<int>(
                 isExpanded: true,
                 value: _group,
                 items: [
                   for (final (i, g) in _groups.indexed)
-                    DropdownMenuItem(
+                    AppDropdownItem(
                       value: i,
-                      child: Text('${g.name}（${g.units.length} $_unitWord）'),
+                      label: '${g.name}（${g.units.length} $_unitWord）',
                     ),
                 ],
                 onChanged: (v) => v == null ? null : _selectGroup(v),
@@ -161,27 +160,21 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
               const SizedBox(height: 8),
             ],
             Text('范围', style: theme.textTheme.labelLarge),
-            RadioGroup<_RangeMode>(
-              groupValue: _mode,
+            AppRadioGroup<_RangeMode>(
+              value: _mode,
               onChanged: (v) => setState(() => _mode = v ?? _mode),
-              child: Column(
-                children: [
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _RangeMode.all,
-                    title: Text(
-                      _video
-                          ? '全部剧集（${units.length} 集）'
-                          : '全部章节（${units.length} 章）',
-                    ),
-                  ),
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _RangeMode.span,
-                    title: Text(_video ? '起止剧集' : '起止章节'),
-                  ),
-                ],
-              ),
+              options: [
+                AppRadioOption(
+                  value: _RangeMode.all,
+                  label: _video
+                      ? '全部剧集（${units.length} 集）'
+                      : '全部章节（${units.length} 章）',
+                ),
+                AppRadioOption(
+                  value: _RangeMode.span,
+                  label: _video ? '起止剧集' : '起止章节',
+                ),
+              ],
             ),
             if (_mode == _RangeMode.span && units.isNotEmpty) ...[
               _unitPicker('从', _start, (v) => setState(() => _start = v)),
@@ -234,14 +227,12 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           ),
         )
       else
-        DropdownButton<String>(
-          elevation: 0,
+        AppDropdown<String>(
           key: const ValueKey('download-quality'),
           isExpanded: true,
           value: _quality,
           items: [
-            for (final q in {...qualities})
-              DropdownMenuItem(value: q, child: Text(q)),
+            for (final q in {...qualities}) AppDropdownItem(value: q, label: q),
           ],
           onChanged: (v) => setState(() => _quality = v ?? _quality),
         ),
@@ -253,20 +244,14 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         children: [
           SizedBox(width: 32, child: Text(label)),
           Expanded(
-            child: DropdownButton<int>(
-              elevation: 0,
+            child: AppDropdown<int>(
               key: ValueKey('download-range-$label'),
+              overflow: TextOverflow.ellipsis,
               isExpanded: true,
               value: value.clamp(0, _units.length - 1),
               items: [
                 for (final (i, u) in _units.indexed)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      '${i + 1}. ${u.title}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  AppDropdownItem(value: i, label: '${i + 1}. ${u.title}'),
               ],
               onChanged: (v) => v == null ? null : onChanged(v),
             ),

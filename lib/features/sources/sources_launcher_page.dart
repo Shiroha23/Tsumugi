@@ -1,15 +1,16 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/widgets/app_page.dart';
+import '../../shared/ui/app_page.dart';
+import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
@@ -43,10 +44,10 @@ class SourcesLauncherPage extends ConsumerWidget {
     final loading =
         launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('源'),
-        actions: [
+    return AppPage(
+      title: '源',
+      actions: [
+        AppPageAction.custom(
           Badge(
             isLabelVisible: updates > 0,
             label: Text('$updates'),
@@ -57,9 +58,9 @@ class SourcesLauncherPage extends ConsumerWidget {
               child: const Text('管理'),
             ),
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
+        ),
+        AppPageAction.custom(const SizedBox(width: 8)),
+      ],
       body: loading
           ? const _LauncherSkeleton()
           : _Body(

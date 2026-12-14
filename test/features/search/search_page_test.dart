@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
@@ -62,7 +62,7 @@ void main() {
     await app.pump(tester);
     app.router.go('/search');
     await tester.pumpAndSettle();
-    expect(find.text('输入关键词，搜索书架和所有已启用的源'), findsOneWidget);
+    expect(find.text('输入关键词，搜索收藏和所有已启用的源'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -142,7 +142,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('「书架中」分组在最前：本地匹配标题，有进度时可继续', (tester) async {
+  testWidgets('「收藏中」分组在最前：本地匹配标题，有进度时可继续', (tester) async {
     final opened = <(LibraryItem, ItemProgress?)>[];
     final app = AppHarness(
       FakeFactory(_build),
@@ -187,7 +187,7 @@ void main() {
       find.descendant(of: group, matching: find.byType(CoverImage)),
     );
     expect(cover.headers, coverHeaders);
-    expect(find.text('书架中（1）'), findsOneWidget, reason: '只匹配当前类型');
+    expect(find.text('收藏中（1）'), findsOneWidget, reason: '只匹配当前类型');
     expect(
       find.descendant(of: group, matching: find.text('星海旅人')),
       findsOneWidget,

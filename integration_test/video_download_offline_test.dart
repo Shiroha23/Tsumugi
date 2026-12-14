@@ -19,10 +19,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsumugi/app/router.dart';
@@ -42,6 +42,7 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 const _sourceId = 'com.example.mock.video.script';
@@ -331,12 +332,12 @@ void main() {
       router.push(VideoRoutes.player(_sourceId, _itemId, _ep1));
       bool playing() =>
           find.byType(CircularProgressIndicator).evaluate().isEmpty &&
-          _found(find.byTooltip('字幕'));
+          _found(findTooltip('字幕'));
       await _pumpUntil(tester, playing, reason: '离线开始播放');
       expect(find.textContaining('出错'), findsNothing);
-      expect(find.byTooltip('清晰度'), findsNothing, reason: '只有一个清晰度');
+      expect(findTooltip('清晰度'), findsNothing, reason: '只有一个清晰度');
       Future<void> choose(String label) async {
-        await tester.tap(find.byTooltip('字幕'));
+        await tester.tap(findTooltip('字幕'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(label).last);
         await tester.pump();
@@ -359,7 +360,7 @@ void main() {
         }.contains(subtitleText()),
         reason: '离线显示 HLS 字幕轨',
       );
-      await tester.tap(find.byTooltip('字幕'));
+      await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       expect(
         tester

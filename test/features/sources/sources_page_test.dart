@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/core/network/session_persistence.dart';
 import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
@@ -19,6 +19,7 @@ import 'package:tsumugi/sources/source.dart';
 
 import '../../core/storage/test_database.dart';
 import '../../shared/webview/webview_fakes.dart';
+import '../../tooltip_finder.dart';
 
 String fixture(String name) =>
     File('test/fixtures/sources/$name').readAsStringSync();
@@ -71,7 +72,7 @@ void main() {
   }
 
   Future<void> openImportDialog(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('导入源'));
+    await tester.tap(findTooltip('导入源'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
   }
@@ -407,7 +408,7 @@ void main() {
     await pumpPage(tester);
 
     expect(find.byIcon(Icons.drag_handle), findsNothing, reason: '排序模式外不显示拖动柄');
-    await tester.tap(find.byTooltip('排序'));
+    await tester.tap(findTooltip('排序'));
     await tester.pumpAndSettle();
     expect(find.text('拖动调整顺序'), findsOneWidget);
     expect(find.byType(AppSwitch), findsNothing);
@@ -641,7 +642,7 @@ void main() {
       await pumpPage(tester);
       expect(find.textContaining('可更新到 1.1.0'), findsOneWidget);
       expect(
-        find.descendant(of: find.byTooltip('规则仓库'), matching: find.text('1')),
+        find.descendant(of: findTooltip('规则仓库'), matching: find.text('1')),
         findsOneWidget,
       );
       await tester.tap(find.byType(ListTile).first);

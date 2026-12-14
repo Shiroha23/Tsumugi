@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/widgets/window_class.dart';
-import '../../shared/widgets/content_switch_fade.dart';
 import '../../core/engine/declarative/template.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
+import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../sources/model/app_structure.dart';
+import '../../shared/widgets/window_class.dart';
+import '../../sources/model/app_structure.dart' hide AppPage;
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
 import '../common/source_app_link.dart';
@@ -19,7 +21,6 @@ import '../source_home/source_home_page.dart';
 import '../source_home/source_home_routes.dart';
 import 'source_app_content.dart';
 import 'source_app_controller.dart';
-import '../../shared/ui/adaptive/adaptive.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
@@ -59,21 +60,19 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
       });
     }
     if (installed is AsyncLoading && !installed.hasValue) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: AppIconButton(
-            label: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/sources');
-              }
-            },
-          ),
-          title: const SourceTitle(source: null),
+      return AppPage(
+        leading: AppIconButton(
+          label: '返回',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/sources');
+            }
+          },
         ),
+        titleWidget: const SourceTitle(source: null),
         body: const SearchItemGridSkeleton(),
       );
     }
@@ -156,45 +155,43 @@ class SourceAppPage extends ConsumerWidget {
       onPopInvokedWithResult: (popped, _) {
         if (!popped && searching) controller.exitSearch();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: AppIconButton(
-            label: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: back,
-          ),
-          toolbarHeight: SourceTitle.toolbarHeightOf(context),
-          title: searching
-              ? SourceSearchField(
-                  autofocus: true,
-                  keyword: view.keyword,
-                  onSubmit: controller.search,
-                )
-              : SourceTitle(source: source),
-          actions: [
-            if (!searching && tab != null)
-              AppIconButton(
-                label: '刷新',
-                icon: const Icon(Icons.refresh),
-                onPressed: () => controller.refresh(tab),
-              ),
-            if (!searching && supportsSourceSearch(source.manifest!))
-              AppIconButton(
-                label: '在此源中搜索',
-                icon: const Icon(Icons.search),
-                onPressed: controller.enterSearch,
-              ),
-            SourceMenu(source: source),
-          ],
-          bottom: showTabs && topTabs && !searching
-              ? _TopTabs(
-                  titles: [for (final entry in tabs) entry.title],
-                  icons: [for (final entry in tabs) entry.icon],
-                  selected: selected,
-                  onSelect: (index) => controller.selectTab(keys[index]),
-                )
-              : null,
+      child: AppPage(
+        leading: AppIconButton(
+          label: '返回',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: back,
         ),
+        toolbarHeight: SourceTitle.toolbarHeightOf(context),
+        titleWidget: searching
+            ? SourceSearchField(
+                autofocus: true,
+                keyword: view.keyword,
+                onSubmit: controller.search,
+              )
+            : SourceTitle(source: source),
+        actions: [
+          if (!searching && tab != null)
+            AppPageAction(
+              label: '刷新',
+              icon: Icons.refresh,
+              onPressed: () => controller.refresh(tab),
+            ),
+          if (!searching && supportsSourceSearch(source.manifest!))
+            AppPageAction(
+              label: '在此源中搜索',
+              icon: Icons.search,
+              onPressed: controller.enterSearch,
+            ),
+          AppPageAction.custom(SourceMenu(source: source)),
+        ],
+        bottom: showTabs && topTabs && !searching
+            ? _TopTabs(
+                titles: [for (final entry in tabs) entry.title],
+                icons: [for (final entry in tabs) entry.icon],
+                selected: selected,
+                onSelect: (index) => controller.selectTab(keys[index]),
+              )
+            : null,
         body: selected < 0
             ? const SearchItemGridSkeleton()
             : IndexedStack(
@@ -366,23 +363,21 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && _registered) _controller.cancelPage(_instance);
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: AppIconButton(
-            label: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
-          ),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            if (page != null && source != null)
-              AppIconButton(
-                label: '刷新',
-                icon: const Icon(Icons.refresh),
-                onPressed: () => _controller.refresh(_instance),
-              ),
-          ],
+      child: AppPage(
+        leading: AppIconButton(
+          label: '返回',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
         ),
+        titleWidget: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (page != null && source != null)
+            AppPageAction(
+              label: '刷新',
+              icon: Icons.refresh,
+              onPressed: () => _controller.refresh(_instance),
+            ),
+        ],
         body: page == null || source == null
             ? !_registered || installed is AsyncLoading
                   ? const SearchItemGridSkeleton()

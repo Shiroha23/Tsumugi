@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/model/common.dart';
@@ -56,8 +57,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     };
     final repo = repos?.where((r) => r.url == widget.url).firstOrNull;
     if (repos == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return AppPage(
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -94,8 +94,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       );
     }
     if (repo == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return AppPage(
         body: const EmptyState(
           icon: Icons.inventory_2_outlined,
           message: '仓库已退订',
@@ -114,8 +113,8 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           e,
     ];
 
-    return Scaffold(
-      appBar: AppBar(title: Text(repo.name)),
+    return AppPage(
+      title: repo.name,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -150,15 +149,14 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                       onSelected: (_) => setState(() => _type = t),
                     ),
                 if (langs.isNotEmpty)
-                  DropdownButton<String?>(
-                    elevation: 0,
+                  AppDropdown<String?>(
                     value: lang,
                     hint: const Text('全部语言'),
                     onChanged: (v) => setState(() => _lang = v),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('全部语言')),
+                      const AppDropdownItem(value: null, label: '全部语言'),
                       for (final l in langs)
-                        DropdownMenuItem(value: l, child: Text(l)),
+                        AppDropdownItem(value: l, label: l),
                     ],
                   ),
                 AppFilterChip(

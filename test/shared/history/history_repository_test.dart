@@ -202,7 +202,7 @@ void main() {
       expect(await stored(), known);
     });
 
-    test('没有历史时沿用书架条目的请求头', () async {
+    test('没有历史时沿用收藏条目的请求头', () async {
       await LibraryRepository(db).add(snap(headers: known));
       await repo.recordProgress(
         snap(),
