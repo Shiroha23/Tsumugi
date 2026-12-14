@@ -2,9 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/widgets/window_class.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import 'paged_feed.dart';
 import 'search_item_card.dart';
@@ -123,7 +124,10 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
       }
     }
 
-    if (widget.header == null && placeholder != null) return placeholder;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    if (!material && widget.header == null && placeholder != null) {
+      return placeholder;
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -136,7 +140,7 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
 
         return CustomScrollView(
           controller: _scroll,
-          physics: widget.header == null
+          physics: !material && widget.header == null
               ? null
               : const AlwaysScrollableScrollPhysics(),
           slivers: [

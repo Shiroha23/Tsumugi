@@ -14,6 +14,14 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return MergeSemantics(
+        child: Semantics(
+          label: semanticLabel,
+          child: Switch(value: value, onChanged: onChanged),
+        ),
+      );
+    }
     return MergeSemantics(
       child: Semantics(
         enabled: onChanged != null,
@@ -47,6 +55,18 @@ class AppSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          title: title,
+          subtitle: subtitle,
+          value: value,
+          onChanged: onChanged,
+          contentPadding: contentPadding,
+        ),
+      );
+    }
     final row = ListTile(
       enabled: onChanged != null,
       textColor: onChanged == null ? AppColors.of(context).text : null,

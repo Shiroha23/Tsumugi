@@ -8,9 +8,12 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_icons.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/source_error_view.dart';
+import '../../../shared/widgets/window_class.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
@@ -71,6 +74,19 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   int _group = 0;
   bool _descending = false;
 
+  Widget? _fallbackBack(BuildContext context) {
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.material ||
+        Navigator.canPop(context) ||
+        GoRouter.maybeOf(context) == null) {
+      return null;
+    }
+    return AppIconButton(
+      label: '返回',
+      icon: const Icon(Icons.arrow_back_rounded),
+      onPressed: () => context.go('/library'),
+    );
+  }
+
   void _retry() {
     // 源实例创建失败的结果也被 provider 缓存着，重试时一并清掉。
     ref.invalidate(sourceInstanceProvider(widget.sourceId));
@@ -87,6 +103,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       AsyncData(:final value) => _buildDetail(context, value),
       AsyncError(:final error) => AppPage(
         inlineBar: true,
+        leading: _fallbackBack(context),
         title: title,
         body: SourceErrorView(
           error: error,
@@ -294,7 +311,11 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final twoColumns = constraints.maxWidth >= detailTwoColumnMinWidth;
+        final material =
+            AppPlatformStyle.of(context) == AppPlatformStyle.material;
+        final twoColumns = material
+            ? WindowClass.of(context) == WindowClass.expanded
+            : constraints.maxWidth >= detailTwoColumnMinWidth;
         final unitList = unitCount == 0
             ? const SliverToBoxAdapter(child: ListTile(title: Text('没有章节')))
             : twoColumns
@@ -313,6 +334,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         const bottom = SliverPadding(padding: EdgeInsets.only(bottom: 24));
         if (!twoColumns) {
           return AppPage.sliver(
+            leading: _fallbackBack(context),
             titleWidget: appBarTitle,
             slivers: [
               SliverToBoxAdapter(child: header),
@@ -326,13 +348,16 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
         return AppPage(
           inlineBar: true,
+          leading: _fallbackBack(context),
           titleWidget: appBarTitle,
           body: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
                 key: const ValueKey('detail-info-column'),
-                width: 360,
+                width: material
+                    ? (constraints.maxWidth * .45).clamp(0.0, 360.0)
+                    : 360,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(bottom: 24),
                   child: header,
@@ -593,7 +618,12 @@ class _Actions extends ConsumerWidget {
           children: [
             AppButton(
               variant: AppButtonVariant.secondary,
-              icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
+              icon: Icon(
+                AppIcons.of(
+                  context,
+                  inLibrary ? Icons.bookmark : Icons.bookmark_border,
+                ),
+              ),
               onPressed: inLibraryAsync.hasValue
                   ? () => _toggleLibrary(ref, inLibrary)
                   : null,

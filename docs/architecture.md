@@ -631,7 +631,7 @@ docs/
   官方尚未提供的 Expressive 组件（加载指示器、按钮组、悬浮工具栏等）按规范自行实现在控件层，官方提供后替换；不引入社区的 Expressive 包（`material_3_expressive` 等无认证发布者，维护风险高）。
 - **配色**：Material 3 色彩体系（`ColorScheme`，色调调色板 + surface container 层级）。Android 12+ 默认「使用壁纸颜色」（动态取色），可关闭并从预设种子色中选；深浅色跟随系统。
 - **字体**：系统字体（Roboto / 系统中文黑体），字号用 Material 3 Expressive 字阶（display / headline / title / body / label，含 emphasized 变体）。
-- **图标**：Material Symbols（圆角 rounded 风格，选中项填充）。
+- **图标**：`material_ui` 自带的 Material Icons 圆角（rounded）变体，选中项填充；不引入第三方 Material Symbols 包（2026-12-14 决定）。
 - **导航与布局**（按窗口宽度，Material 的窗口尺寸类）：
   - < 600：底部导航栏（Expressive 短导航栏），3 项；页面顶部为应用栏：收藏、源、我的三个顶层页用顶部搜索栏或大标题；二级页（外观、历史、详情等）用小号顶部应用栏，返回按钮右边是页面标题。
   - 600–839：导航轨（收起态，图标 + 文字）。

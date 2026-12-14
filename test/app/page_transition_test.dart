@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
@@ -12,6 +13,7 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
@@ -25,6 +27,9 @@ Future<AppHarness> _pumpApp(
 }) async {
   final app = AppHarness(
     FakeFactory(),
+    style: defaultTargetPlatform == TargetPlatform.iOS
+        ? AppPlatformStyle.cupertino
+        : AppPlatformStyle.fluent,
     overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
   );
   app.router.go(location);

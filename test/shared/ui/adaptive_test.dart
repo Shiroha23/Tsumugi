@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../../tooltip_finder.dart';
 
@@ -12,7 +13,10 @@ Widget _host(
   TargetPlatform platform = TargetPlatform.windows,
   Brightness brightness = Brightness.light,
 }) => MaterialApp(
-  theme: buildTheme(brightness).copyWith(platform: platform),
+  theme: buildTheme(
+    brightness,
+    style: AppPlatformStyle.forPlatform(platform),
+  ).copyWith(platform: platform),
   home: Scaffold(
     body: Center(child: SizedBox(width: 300, child: child)),
   ),

@@ -476,7 +476,7 @@ void main() {
       final s = await registry.importText(settingsFixture());
       await pumpPage(tester);
       await openMenuItem(tester, '源设置');
-      await tester.enterText(find.byType(TextField), '😀' * 513);
+      await tester.enterText(find.byType(AppTextField), '😀' * 513);
       await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -532,7 +532,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(AppSwitchTile));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '/m\nirror');
+      await tester.enterText(find.byType(AppTextField), '/m\nirror');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();

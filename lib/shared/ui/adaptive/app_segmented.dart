@@ -21,6 +21,21 @@ class AppSegmented<T extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return SegmentedButton<T>(
+        segments: [
+          for (final s in segments)
+            ButtonSegment(value: s.value, label: s.label),
+        ],
+        selected: {selected},
+        onSelectionChanged: onChanged == null
+            ? null
+            : (values) {
+                _selectionFeedback(context);
+                onChanged!(values.single);
+              },
+      );
+    }
     assert(segments.length >= 2);
     final colors = AppColors.of(context);
     final enabled = onChanged != null;

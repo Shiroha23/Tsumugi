@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Uses the same scroll boundary behavior on every platform.
+import '../shared/ui/platform_style.dart';
+
+/// Android Material 使用拉伸越界。
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
 
@@ -13,5 +15,12 @@ class AppScrollBehavior extends MaterialScrollBehavior {
     BuildContext context,
     Widget child,
     ScrollableDetails details,
-  ) => child;
+  ) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.material &&
+          getPlatform(context) == TargetPlatform.android
+      ? StretchingOverscrollIndicator(
+          axisDirection: details.direction,
+          child: child,
+        )
+      : child;
 }

@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart' show Color, ThemeMode;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Color, ThemeMode;
 import 'package:path_provider/path_provider.dart';
 
 /// 强调色预设（architecture §4.8）。深色下用提亮的同色相，文字对背景对比度 ≥ 4.5:1。
@@ -33,7 +34,9 @@ final class AppearancePreferences {
             ThemeMode.values.asNameMap()[json['themeMode']] ?? ThemeMode.system,
         accent:
             AccentColor.values.asNameMap()[json['accent']] ?? AccentColor.blue,
-        followSystemAccent: json['followSystemAccent'] == true,
+        followSystemAccent: json.containsKey('followSystemAccent')
+            ? json['followSystemAccent'] == true
+            : defaultTargetPlatform == TargetPlatform.android,
       );
 
   final ThemeMode themeMode;
@@ -106,12 +109,12 @@ class FileAppearancePreferencesStore implements AppearancePreferencesStore {
     await _last;
     try {
       final f = await _file();
-      if (!await f.exists()) return const AppearancePreferences();
+      if (!await f.exists()) return AppearancePreferences.fromJson(const {});
       return AppearancePreferences.fromJson(
         jsonDecode(await f.readAsString()) as Map<String, dynamic>,
       );
     } on Object {
-      return const AppearancePreferences();
+      return AppearancePreferences.fromJson(const {});
     }
   }
 

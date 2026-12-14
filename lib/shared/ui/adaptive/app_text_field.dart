@@ -71,34 +71,48 @@ class AppTextField extends StatelessWidget {
       maxLines: maxLines,
       style: style,
       inputFormatters: inputFormatters,
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(color: colors.textSecondary),
-        errorText: errorText,
-        errorMaxLines: 3,
-        prefixIcon: prefix,
-        suffixIcon: suffix,
-        isDense: compact,
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: compact ? 8 : 12,
-        ),
-        filled: true,
-        fillColor: colors.field,
-        border: border,
-        enabledBorder: border,
-        disabledBorder: border,
-        errorBorder: border,
-        focusedErrorBorder: border,
-        focusedBorder: border.copyWith(
-          borderSide: BorderSide(
-            color: colors.focusColor,
-            width: colors.highContrast ? colors.focusWidth : 1.5,
-          ),
-        ),
-        constraints: BoxConstraints(minHeight: _controlTarget(context)),
-      ),
+      decoration: _material(context)
+          ? InputDecoration(
+              filled: true,
+              labelText: labelText,
+              hintText: hintText,
+              errorText: errorText,
+              errorMaxLines: 3,
+              helperText: helperText,
+              helperMaxLines: 4,
+              prefixIcon: prefix,
+              suffixIcon: suffix,
+              isDense: compact,
+            )
+          : InputDecoration(
+              hintText: hintText,
+              hintStyle: TextStyle(color: colors.textSecondary),
+              errorText: errorText,
+              errorMaxLines: 3,
+              prefixIcon: prefix,
+              suffixIcon: suffix,
+              isDense: compact,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: compact ? 8 : 12,
+              ),
+              filled: true,
+              fillColor: colors.field,
+              border: border,
+              enabledBorder: border,
+              disabledBorder: border,
+              errorBorder: border,
+              focusedErrorBorder: border,
+              focusedBorder: border.copyWith(
+                borderSide: BorderSide(
+                  color: colors.focusColor,
+                  width: colors.highContrast ? colors.focusWidth : 1.5,
+                ),
+              ),
+              constraints: BoxConstraints(minHeight: _controlTarget(context)),
+            ),
     );
+    if (_material(context)) return field;
     final supportingText = errorText == null ? helperText : null;
     if (labelText == null && supportingText == null) return field;
 
@@ -132,6 +146,9 @@ class AppSelectableText extends StatelessWidget {
 }
 
 Widget _textSelectionMenu(BuildContext context, EditableTextState field) {
+  if (_material(context)) {
+    return AdaptiveTextSelectionToolbar.editableText(editableTextState: field);
+  }
   final items = field.contextMenuButtonItems;
   if (items.isEmpty) return const SizedBox.shrink();
   final colors = AppColors.of(context);

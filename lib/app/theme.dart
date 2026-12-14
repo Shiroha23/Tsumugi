@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
+import '../shared/appearance/system_accent.dart';
 import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
+import '../shared/ui/platform_style.dart';
 import 'page_transition.dart';
 
 export '../shared/theme/app_tokens.dart';
@@ -19,13 +21,100 @@ List<String>? get platformCjkFontFallback =>
     ? windowsCjkFontFallback
     : null;
 
-/// 应用主题：黑白灰加一个强调色（architecture §4.8）。
+/// 按平台风格生成应用主题（architecture §4.8）。
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
   AccentColorPair? customAccent,
+  WallpaperSchemes? wallpaper,
   bool highContrast = false,
+  AppPlatformStyle? style,
 }) {
+  if ((style ?? AppPlatformStyle.forPlatform(defaultTargetPlatform)) ==
+      AppPlatformStyle.material) {
+    final dark = brightness == Brightness.dark;
+    final dynamicScheme = dark ? wallpaper?.dark : wallpaper?.light;
+    final foreground = dark ? Colors.white : Colors.black;
+    final scheme = dynamicScheme == null
+        ? ColorScheme.fromSeed(
+            seedColor:
+                (brightness == Brightness.dark
+                    ? customAccent?.dark
+                    : customAccent?.light) ??
+                accent.light,
+            brightness: brightness,
+            contrastLevel: highContrast ? 1 : 0,
+          )
+        : highContrast
+        ? dynamicScheme.copyWith(
+            onSurface: foreground,
+            onSurfaceVariant: foreground,
+            onPrimaryContainer: foreground,
+            onSecondaryContainer: foreground,
+            onTertiaryContainer: foreground,
+            outline: foreground,
+            outlineVariant: dynamicScheme.onSurfaceVariant,
+          )
+        : dynamicScheme;
+    final colors = AppColors(
+      background: scheme.surface,
+      sidebar: scheme.surfaceContainerLow,
+      card: scheme.surfaceContainer,
+      field: scheme.surfaceContainerHighest,
+      selected: scheme.secondaryContainer,
+      divider: highContrast ? scheme.outline : scheme.outlineVariant,
+      text: scheme.onSurface,
+      textSecondary: scheme.onSurfaceVariant,
+      accent: scheme.primary,
+      onAccent: scheme.onPrimary,
+      coverHairline: scheme.outlineVariant,
+      highContrast: highContrast,
+    );
+    const expressive = StyleVariant.material3Expressive;
+    final theme = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
+      ),
+      fontFamilyFallback: platformCjkFontFallback,
+      filledButtonTheme: const FilledButtonThemeData(variant: expressive),
+      outlinedButtonTheme: const OutlinedButtonThemeData(variant: expressive),
+      iconButtonTheme: const IconButtonThemeData(variant: expressive),
+      elevatedButtonTheme: const ElevatedButtonThemeData(variant: expressive),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        // ignore: deprecated_member_use
+        year2023: false,
+      ),
+      cardTheme: const CardThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const PredictiveBackPageTransitionsBuilder(),
+        },
+      ),
+    );
+    final text = theme.textTheme;
+    return theme.copyWith(
+      extensions: [
+        colors,
+        AppTypography(
+          pageTitle: text.headlineLarge!,
+          groupTitle: text.titleMedium!,
+          coverTitle: text.labelLarge!,
+          body: text.bodyMedium!,
+          caption: text.bodySmall!.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
   final dark = brightness == Brightness.dark;
   final normal = AppColors.resolve(brightness, accent);
   final contrastText = dark ? Colors.white : Colors.black;

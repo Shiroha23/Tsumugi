@@ -36,6 +36,21 @@ class _AppSliderState extends State<AppSlider> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final enabled = widget.onChanged != null && widget.max > widget.min;
+    if (_material(context)) {
+      return Slider(
+        // ignore: deprecated_member_use
+        year2023: false,
+        value: widget.value,
+        min: widget.min,
+        max: widget.max,
+        divisions: widget.divisions,
+        label: widget.semanticLabel,
+        semanticFormatterCallback: widget.semanticFormatterCallback,
+        onChanged: enabled ? widget.onChanged : null,
+        onChangeStart: widget.onChangeStart,
+        onChangeEnd: widget.onChangeEnd,
+      );
+    }
     final style = tsumugiSliderTheme(colors, Theme.of(context).brightness);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),

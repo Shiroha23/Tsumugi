@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../shared/ui/adaptive/adaptive.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
@@ -11,6 +10,9 @@ import '../features/search/search_routes.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
 import '../features/sources/sources_routes.dart';
+import '../shared/ui/adaptive/adaptive.dart';
+import '../shared/ui/app_icons.dart';
+import '../shared/ui/platform_style.dart';
 
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
@@ -125,6 +127,88 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
     final ordered = orderExploreSources(sources, recent);
 
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      const entries = [
+        SidebarItem.library,
+        SidebarItem.sources,
+        SidebarItem.settings,
+        SidebarItem.history,
+        SidebarItem.downloads,
+      ];
+      const destinations = [
+        ...AppIcons.destinations,
+        (
+          icon: Icons.history_rounded,
+          selected: Icons.history_rounded,
+          label: '历史',
+        ),
+        (
+          icon: Icons.download_outlined,
+          selected: Icons.download_rounded,
+          label: '下载',
+        ),
+      ];
+      final recentSources = ordered.take(sidebarSourceLimit).toList();
+      return SizedBox(
+        width: AppSidebar.width,
+        child: NavigationDrawer(
+          selectedIndex: selected == null ? null : entries.indexOf(selected),
+          onDestinationSelected: (index) => _select(entries[index]),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): _clear,
+                },
+                child: SearchBar(
+                  elevation: const WidgetStatePropertyAll(0),
+                  key: const ValueKey('sidebar-search'),
+                  controller: _search,
+                  focusNode: _focus,
+                  hintText: '搜索',
+                  leading: const Icon(Icons.search_rounded),
+                  onSubmitted: _submit,
+                ),
+              ),
+            ),
+            for (final (i, d) in destinations.indexed)
+              NavigationDrawerDestination(
+                key: ValueKey('sidebar-${entries[i].name}'),
+                icon: Icon(d.icon),
+                selectedIcon: Icon(d.selected),
+                label: Text(d.label),
+              ),
+            const Divider(indent: 16, endIndent: 16),
+            ListTile(
+              title: const Text('常用源'),
+              trailing: TextButton(
+                key: const ValueKey('sidebar-manage'),
+                onPressed: () => context.go(SourcesRoutes.manage),
+                child: const Text('管理'),
+              ),
+            ),
+            for (final source in recentSources)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ListTile(
+                  key: ValueKey('sidebar-source-${source.id}'),
+                  shape: const StadiumBorder(),
+                  selectedTileColor: scheme.secondaryContainer,
+                  selected: selectedSource == source.id,
+                  leading: SourceMonogram(name: source.name, size: 24),
+                  title: Text(
+                    source.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _openSource(source.id),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     Widget item(
       SidebarItem value,
       IconData icon,

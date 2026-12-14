@@ -423,7 +423,7 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('右→左翻页'),
-        matching: find.byType(PopupMenuItem<Object>),
+        matching: find.byType(MenuItemButton),
       ),
     );
     await settle(tester);

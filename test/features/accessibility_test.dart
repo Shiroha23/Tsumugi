@@ -6,6 +6,7 @@ import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/source_header.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../sources/runtime/runtime_support.dart';
@@ -60,7 +61,10 @@ Future<AppHarness> _open(
     app: Consumer(
       builder: (context, ref, _) => MaterialApp.router(
         routerConfig: app.router,
-        theme: buildTheme(Brightness.light).copyWith(platform: platform),
+        theme: buildTheme(
+          Brightness.light,
+          style: AppPlatformStyle.forPlatform(platform),
+        ).copyWith(platform: platform),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),

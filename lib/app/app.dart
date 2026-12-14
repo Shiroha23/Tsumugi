@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
 import '../shared/sync/providers.dart';
+import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../sources/repository/providers.dart';
 import 'app_scroll_behavior.dart';
@@ -27,10 +28,18 @@ class TsumugiApp extends ConsumerWidget {
     ref.watch(backgroundDownloadsProvider);
     // WebDAV 自动同步（启动、回到前台、本地改动后），architecture §4.6。
     ref.watch(syncSchedulerProvider);
+    final style = AppPlatformStyle.of(context);
     final appearance = ref.watch(appearanceSettingsProvider);
     final router = ref.watch(routerProvider);
+    final useWallpaper =
+        style == AppPlatformStyle.material &&
+        defaultTargetPlatform == TargetPlatform.android;
+    final wallpaper = useWallpaper && appearance.followSystemAccent
+        ? ref.watch(wallpaperSchemesProvider).asData?.value
+        : null;
     final systemAccent =
-        appearance.followSystemAccent &&
+        !useWallpaper &&
+            appearance.followSystemAccent &&
             supportsSystemAccent(defaultTargetPlatform)
         ? ref.watch(systemAccentProvider).asData?.value
         : null;
@@ -39,24 +48,32 @@ class TsumugiApp extends ConsumerWidget {
       localizationsDelegates: const [_MaterialLabels.delegate],
       theme: buildTheme(
         Brightness.light,
+        style: style,
         accent: appearance.accent,
         customAccent: systemAccent,
+        wallpaper: wallpaper,
       ),
       darkTheme: buildTheme(
         Brightness.dark,
+        style: style,
         accent: appearance.accent,
         customAccent: systemAccent,
+        wallpaper: wallpaper,
       ),
       highContrastTheme: buildTheme(
         Brightness.light,
+        style: style,
         accent: appearance.accent,
         customAccent: systemAccent,
+        wallpaper: wallpaper,
         highContrast: true,
       ),
       highContrastDarkTheme: buildTheme(
         Brightness.dark,
+        style: style,
         accent: appearance.accent,
         customAccent: systemAccent,
+        wallpaper: wallpaper,
         highContrast: true,
       ),
       themeMode: appearance.themeMode,

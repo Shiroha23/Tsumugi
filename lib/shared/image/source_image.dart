@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_tokens.dart';
-import '../widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/skeleton.dart';
 import 'image_providers.dart';
 import 'source_image_provider.dart';
 
@@ -183,7 +183,7 @@ class CoverImage extends StatelessWidget {
     this.headers,
     this.width,
     this.aspectRatio = 3 / 4,
-    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+    this.borderRadius,
     this.expand = false,
   });
 
@@ -196,13 +196,16 @@ class CoverImage extends StatelessWidget {
   final Headers? headers;
   final double? width;
   final double aspectRatio;
-  final BorderRadius borderRadius;
+  final BorderRadius? borderRadius;
   final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final url = this.url;
+    final borderRadius =
+        this.borderRadius ??
+        BorderRadius.circular(AppTokens.coverRadius(context));
     final image = ClipRRect(
       borderRadius: borderRadius,
       child: Container(

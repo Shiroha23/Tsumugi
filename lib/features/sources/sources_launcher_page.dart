@@ -1,3 +1,5 @@
+import '../../shared/ui/platform_style.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +47,13 @@ class SourcesLauncherPage extends ConsumerWidget {
         launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
 
     return AppPage(
+      largeTitle: true,
+      onRefresh: () async {
+        await Future.wait([
+          ref.refresh(exploreSourcesProvider.future),
+          ref.refresh(searchOnlySourcesProvider.future),
+        ]);
+      },
       title: '源',
       actions: [
         AppPageAction.custom(
@@ -88,6 +97,15 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final expanded = WindowClass.of(context) == WindowClass.expanded;
     if (launchable.isEmpty && searchOnly.isEmpty) {
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+            const SliverFillRemaining(child: _EmptyLauncher()),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

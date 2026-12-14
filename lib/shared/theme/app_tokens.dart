@@ -1,6 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../appearance/appearance_preferences.dart';
+import '../ui/platform_style.dart';
+
+abstract final class AppTokens {
+  static double cardRadius(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.material ? 16 : 12;
+  static double coverRadius(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.material ? 12 : 8;
+}
 
 /// 界面的灰阶与强调色（architecture §4.8「配色」）。界面本身只有黑白灰，
 /// 强调色只用于进度条、链接、更新标记、主按钮和控件的开启态。

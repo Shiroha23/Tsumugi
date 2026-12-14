@@ -1,5 +1,8 @@
 // Windows 逐页验收（省略 SHOT_STYLES 可跑全部，多个风格用逗号分隔）：
 // flutter test integration_test/screenshots_test.dart -d windows --dart-define=SHOT_DIR=C:/Temp/tsumugi --dart-define=SHOT_STYLES=fluent
+// Android（PowerShell，先设置电脑上的输出目录）：
+// $env:SHOT_DIR='C:/Temp/tsumugi'
+// flutter drive --driver=test_driver/screenshots_driver.dart --target=integration_test/screenshots_test.dart -d <设备>
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -26,6 +29,10 @@ LibraryItem _item(String src, String id, String title, MediaType type) =>
 
 Future<void> _shot(WidgetTester tester, String name, Size size) async {
   await tester.pumpAndSettle();
+  if (Platform.isAndroid) {
+    await IntegrationTestWidgetsFlutterBinding.instance.takeScreenshot(name);
+    return;
+  }
   await tester.runAsync(() async {
     final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
     final image = await layer.toImage(Offset.zero & size);
@@ -44,11 +51,27 @@ void main() {
 }
 
 void registerScreenshots() {
+  // flutter test 会显式关闭原生结果上报，flutter drive 保留默认值。
+  const nativeReporting = bool.fromEnvironment(
+    'INTEGRATION_TEST_SHOULD_REPORT_RESULTS_TO_NATIVE',
+    defaultValue: true,
+  );
+  final device = Platform.isAndroid;
   const styles = String.fromEnvironment('SHOT_STYLES');
   for (final style in AppPlatformStyle.values) {
-    if (styles.isNotEmpty && !styles.split(',').contains(style.name)) continue;
+    if (device) {
+      if (style != AppPlatformStyle.material) continue;
+    } else if (styles.isNotEmpty && !styles.split(',').contains(style.name)) {
+      continue;
+    }
     testWidgets('逐页截图 ${style.name}', (tester) async {
-      await tester.runAsync(() => Directory(_out).create(recursive: true));
+      if (device) {
+        await IntegrationTestWidgetsFlutterBinding.instance
+            .convertFlutterSurfaceToImage();
+        await tester.pump();
+      } else {
+        await tester.runAsync(() => Directory(_out).create(recursive: true));
+      }
       final platform = switch (style) {
         AppPlatformStyle.material => TargetPlatform.android,
         AppPlatformStyle.fluent => TargetPlatform.windows,
@@ -142,19 +165,21 @@ void registerScreenshots() {
           'appearance': '/me/appearance',
           'about': '/me/about',
         };
-        for (final size in const [
-          Size(390, 844),
-          Size(800, 900),
-          Size(1280, 800),
-        ]) {
+        final sizes = device
+            ? [tester.view.physicalSize / tester.view.devicePixelRatio]
+            : const [Size(390, 844), Size(800, 900), Size(1280, 800)];
+        for (final size in sizes) {
           for (final brightness in Brightness.values) {
             await app.pump(
               tester,
-              size: size,
+              size: device ? null : size,
               app: MaterialApp.router(
                 debugShowCheckedModeBanner: false,
                 routerConfig: app.router,
-                theme: buildTheme(brightness).copyWith(platform: platform),
+                theme: buildTheme(
+                  brightness,
+                  style: style,
+                ).copyWith(platform: platform),
               ),
             );
             for (final page in pages.entries) {
@@ -170,6 +195,6 @@ void registerScreenshots() {
       } finally {
         await app.dispose(tester);
       }
-    }, skip: _out.isEmpty);
+    }, skip: device ? !nativeReporting : _out.isEmpty);
   }
 }

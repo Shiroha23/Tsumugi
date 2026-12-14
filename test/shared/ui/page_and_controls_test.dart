@@ -9,9 +9,12 @@ import '../../tooltip_finder.dart';
 
 Widget _host(
   Widget child, {
-  TargetPlatform platform = TargetPlatform.android,
+  TargetPlatform platform = TargetPlatform.windows,
 }) => MaterialApp(
-  theme: buildTheme(Brightness.light).copyWith(platform: platform),
+  theme: buildTheme(
+    Brightness.light,
+    style: AppPlatformStyle.forPlatform(platform),
+  ).copyWith(platform: platform),
   home: child,
 );
 
