@@ -1,11 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_tokens.dart';
+import '../platform_style.dart';
 import 'tsumugi_styles.dart';
 
 part 'app_button.dart';
+part 'app_choices.dart';
 part 'app_action_region.dart';
 part 'app_icon_button.dart';
 part 'app_navigation.dart';
@@ -17,8 +19,8 @@ part 'app_switch.dart';
 part 'app_text_field.dart';
 
 double _controlTarget(BuildContext context) =>
-    switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS => 48,
+    switch (AppPlatformStyle.of(context)) {
+      AppPlatformStyle.material || AppPlatformStyle.cupertino => 48,
       _ => 36,
     };
 
@@ -31,10 +33,10 @@ Widget _withOpacity(bool enabled, Widget child) =>
     enabled ? child : Opacity(opacity: 0.4, child: child);
 
 void _selectionFeedback(BuildContext context) {
-  switch (Theme.of(context).platform) {
-    case TargetPlatform.android:
+  switch (AppPlatformStyle.of(context)) {
+    case AppPlatformStyle.material:
       HapticFeedback.lightImpact();
-    case TargetPlatform.iOS:
+    case AppPlatformStyle.cupertino:
       HapticFeedback.selectionClick();
     default:
       break;

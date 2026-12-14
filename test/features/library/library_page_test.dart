@@ -1,22 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/library/open_item.dart';
 import 'package:tsumugi/shared/download/download_repository.dart';
 import 'package:tsumugi/shared/history/providers.dart';
-import 'package:tsumugi/shared/library/providers.dart';
-import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
+import 'package:tsumugi/sources/model/common.dart';
 
 import '../../core/storage/test_database.dart';
+import '../../tooltip_finder.dart';
 
 LibraryItem item(String id, {MediaType type = MediaType.comic}) => LibraryItem(
   sourceId: 'com.example.comic',
@@ -63,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('书架与继续卡片在原位替换骨架', (tester) async {
+  testWidgets('收藏与继续卡片在原位替换骨架', (tester) async {
     final shelf = Completer<List<LibraryEntry>>();
     final recent = Completer<List<ItemProgress>>();
     final date = DateTime(2026);
@@ -118,9 +119,9 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('空书架：不显示「继续」，显示搜索入口', (tester) async {
+  testWidgets('空收藏：不显示「继续」，显示搜索入口', (tester) async {
     await pumpPage(tester);
-    expect(find.text('书架是空的'), findsOneWidget);
+    expect(find.text('还没有收藏'), findsOneWidget);
     expect(find.text('继续'), findsNothing);
     expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
     await unmount(tester);
@@ -220,15 +221,15 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('长按和右键都可打开移出书架的确认框', (tester) async {
+  testWidgets('长按和右键都可打开取消收藏的确认框', (tester) async {
     await tester.runAsync(() => library.add(item('a')));
     await pumpPage(tester);
 
     await tester.longPress(find.text('作品 a'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('移出书架'));
+    await tester.tap(find.text('取消收藏'));
     await tester.pumpAndSettle();
-    expect(find.text('移出书架'), findsOneWidget);
+    expect(find.text('取消收藏'), findsOneWidget);
     // 取消不移出。
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -241,13 +242,13 @@ void main() {
     await mouse.down(tester.getCenter(find.text('作品 a')));
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(find.text('移出书架'), findsOneWidget);
-    await tester.tap(find.text('移出书架'));
+    expect(find.text('取消收藏'), findsOneWidget);
+    await tester.tap(find.text('取消收藏'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '移出'));
+    await tester.tap(find.widgetWithText(TextButton, '确认取消收藏'));
     await tester.pumpAndSettle();
-    expect(find.text('书架是空的'), findsOneWidget);
-    expect(find.text('已移出「作品 a」'), findsOneWidget);
+    expect(find.text('还没有收藏'), findsOneWidget);
+    expect(find.text('已取消收藏「作品 a」'), findsOneWidget);
     expect(
       await tester.runAsync(() => library.contains('com.example.comic', 'a')),
       isFalse,
@@ -333,7 +334,7 @@ void main() {
   testWidgets('历史页：空状态不显示清空按钮', (tester) async {
     await pumpPage(tester, page: const HistoryPage());
     expect(find.text('还没有阅读记录'), findsOneWidget);
-    expect(find.byTooltip('清空历史'), findsNothing);
+    expect(findTooltip('清空历史'), findsNothing);
     await unmount(tester);
   });
 
@@ -366,13 +367,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.widgetWithText(ListTile, '作品 b'),
-        matching: find.byTooltip('删除记录'),
+        matching: findTooltip('删除记录'),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('作品 b'), findsNothing);
 
-    await tester.tap(find.byTooltip('清空历史'));
+    await tester.tap(findTooltip('清空历史'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '清空'));
     await tester.pumpAndSettle();

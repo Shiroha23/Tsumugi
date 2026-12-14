@@ -1,19 +1,20 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
-import 'package:tsumugi/shared/image/source_image.dart';
-import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 const _id = 'com.example.home';
@@ -305,7 +306,7 @@ void main() {
     await tester.pumpAndSettle();
     final offset = position.pixels;
 
-    await tester.tap(find.byTooltip('在此源中搜索'));
+    await tester.tap(findTooltip('在此源中搜索'));
     await tester.pumpAndSettle();
     await _submit(tester, '旧词');
     await _submit(tester, '新词');
@@ -347,7 +348,7 @@ void main() {
     await tester.pump();
     expect(source.exploreLists, [('latest', 1), ('latest', 2)]);
 
-    await tester.tap(find.byTooltip('在此源中搜索'));
+    await tester.tap(findTooltip('在此源中搜索'));
     await tester.pumpAndSettle();
     await _submit(tester, '关键词');
     await tester.pumpAndSettle();
@@ -355,7 +356,7 @@ void main() {
     pending.complete(_page('分类下一页'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('返回'));
+    await tester.tap(findTooltip('返回'));
     await tester.pumpAndSettle();
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
@@ -408,7 +409,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.factory.created.single.searches, [('关键词', 1), ('关键词', 2)]);
 
-    await tester.tap(find.byTooltip('源菜单'));
+    await tester.tap(findTooltip('源菜单'));
     await tester.pumpAndSettle();
     expect(find.text('源设置'), findsNothing);
     expect(find.text('登录 / 打开网页'), findsOneWidget);
@@ -446,7 +447,7 @@ void main() {
     );
     await tester.tap(_category('ranking'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('在此源中搜索'));
+    await tester.tap(findTooltip('在此源中搜索'));
     await tester.pumpAndSettle();
     await _submit(tester, '关键词');
     await tester.pumpAndSettle();
@@ -461,7 +462,7 @@ void main() {
     expect(source.exploreLists, [('ranking', 1)]);
     expect(source.searches, [('关键词', 1)]);
     expect(find.text('版本2.0.00'), findsOneWidget);
-    await tester.tap(find.byTooltip('返回'));
+    await tester.tap(findTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.text('新分类'), findsOneWidget);
     expect(find.text('ranking-0'), findsOneWidget);

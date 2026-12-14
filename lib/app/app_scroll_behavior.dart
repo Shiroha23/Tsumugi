@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Uses the same scroll boundary behavior on every platform.
 class AppScrollBehavior extends MaterialScrollBehavior {

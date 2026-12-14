@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -173,15 +173,14 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             const SizedBox(height: 16),
             if (_groups.length > 1) ...[
               Text('线路', style: theme.textTheme.labelLarge),
-              DropdownButton<int>(
-                elevation: 0,
+              AppDropdown<int>(
                 isExpanded: true,
                 value: _group,
                 items: [
                   for (final (i, g) in _groups.indexed)
-                    DropdownMenuItem(
+                    AppDropdownItem(
                       value: i,
-                      child: Text('${g.name}（${g.units.length} 章）'),
+                      label: '${g.name}（${g.units.length} 章）',
                     ),
                 ],
                 onChanged: (v) => v == null ? null : _selectGroup(v),
@@ -189,23 +188,16 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
               const SizedBox(height: 8),
             ],
             Text('范围', style: theme.textTheme.labelLarge),
-            RadioGroup<_RangeMode>(
-              groupValue: _mode,
+            AppRadioGroup<_RangeMode>(
+              value: _mode,
               onChanged: (v) => setState(() => _mode = v ?? _mode),
-              child: Column(
-                children: [
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _RangeMode.all,
-                    title: Text('全部章节（${units.length} 章）'),
-                  ),
-                  RadioListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _RangeMode.span,
-                    title: const Text('起止章节'),
-                  ),
-                ],
-              ),
+              options: [
+                AppRadioOption(
+                  value: _RangeMode.all,
+                  label: '全部章节（${units.length} 章）',
+                ),
+                AppRadioOption(value: _RangeMode.span, label: '起止章节'),
+              ],
             ),
             if (_mode == _RangeMode.span && units.isNotEmpty) ...[
               _unitPicker('从', _start, (v) => setState(() => _start = v)),
@@ -237,20 +229,14 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         children: [
           SizedBox(width: 32, child: Text(label)),
           Expanded(
-            child: DropdownButton<int>(
-              elevation: 0,
+            child: AppDropdown<int>(
               key: ValueKey('export-range-$label'),
+              overflow: TextOverflow.ellipsis,
               isExpanded: true,
               value: value.clamp(0, _units.length - 1),
               items: [
                 for (final (i, u) in _units.indexed)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      '${i + 1}. ${u.title}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  AppDropdownItem(value: i, label: '${i + 1}. ${u.title}'),
               ],
               onChanged: (v) => v == null ? null : onChanged(v),
             ),

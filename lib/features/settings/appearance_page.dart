@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/appearance/appearance_preferences.dart';
 import '../../shared/appearance/system_accent.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 
 /// 「外观」设置：主题模式与强调色（architecture §4.8）。
 class AppearancePage extends ConsumerWidget {
@@ -21,8 +22,8 @@ class AppearancePage extends ConsumerWidget {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     final pageInset = MediaQuery.sizeOf(context).width < 600 ? 16.0 : 24.0;
-    return Scaffold(
-      appBar: AppBar(title: const Text('外观')),
+    return AppPage(
+      title: '外观',
       body: ListView(
         padding: EdgeInsets.fromLTRB(pageInset, 8, pageInset, 24),
         children: [

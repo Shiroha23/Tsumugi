@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../shared/widgets/app_page.dart';
+import '../shared/ui/platform_style.dart';
+import '../shared/widgets/app_route_page.dart';
 
 /// 记录根与各分支导航器的顶层路由，涵盖同一导航器内的弹层。
 class BackRouteObserver extends NavigatorObserver {
@@ -121,8 +122,8 @@ class _BackNavigationState extends State<BackNavigation> {
   }
 
   @override
-  Widget build(BuildContext context) => switch (Theme.of(context).platform) {
-    TargetPlatform.iOS => Stack(
+  Widget build(BuildContext context) => switch (AppPlatformStyle.of(context)) {
+    AppPlatformStyle.cupertino => Stack(
       fit: StackFit.passthrough,
       children: [
         widget.child,
@@ -138,7 +139,7 @@ class _BackNavigationState extends State<BackNavigation> {
         ),
       ],
     ),
-    TargetPlatform.windows => Focus(
+    AppPlatformStyle.fluent => Focus(
       canRequestFocus: false,
       onKeyEvent: _handleKey,
       child: Listener(

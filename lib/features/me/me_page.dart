@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/app_page.dart';
 import 'me_routes.dart';
 
 /// 「我的」：记录（历史、下载）与设置（architecture §4.7）。原设置页并入这里。
@@ -12,8 +13,8 @@ class MePage extends StatelessWidget {
     final platform = Theme.of(context).platform;
     final mobile =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-    return Scaffold(
-      appBar: AppBar(title: const Text('我的')),
+    return AppPage(
+      title: '我的',
       body: ListView(
         children: [
           const _GroupHeader('记录'),
@@ -46,7 +47,7 @@ class MePage extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.sync),
             title: const Text('WebDAV 同步'),
-            subtitle: const Text('在多台设备间同步书架、进度与源'),
+            subtitle: const Text('在多台设备间同步收藏、进度与源'),
             onTap: () => context.push(MeRoutes.sync),
           ),
           ListTile(

@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/model/common.dart';
+
+import '../../tooltip_finder.dart';
 
 void main() {
   final playlist = VideoPlaylist(
@@ -62,9 +64,9 @@ void main() {
   testWidgets('点击剧集、上一集 / 下一集、切换线路', (tester) async {
     final (opened, lines) = await pump(tester, playlist, (line: 0, index: 0));
     await tester.tap(find.text('第 2 集'));
-    await tester.tap(find.byTooltip('下一集'));
+    await tester.tap(findTooltip('下一集'));
     // 第一集没有上一集（按钮不可用）；正在播放的剧集与当前线路不可点。
-    await tester.tap(find.byTooltip('上一集'));
+    await tester.tap(findTooltip('上一集'));
     await tester.tap(find.text('第 1 集'));
     await tester.tap(find.text('线路 A'));
     await tester.tap(find.text('线路 B'));

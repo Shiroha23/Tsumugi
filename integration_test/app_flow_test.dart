@@ -22,10 +22,10 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
@@ -45,6 +45,7 @@ import 'package:xml/xml.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 const _novelId = 'com.example.mock.novel.declarative';
@@ -409,16 +410,16 @@ void main() {
 
     // 订阅：回环地址允许 http（测试用）；连接经适配器接到 mock 服务器。
     app.container.read(routerProvider).go('/sources/manage');
-    await _pumpUntil(tester, find.byTooltip('规则仓库'));
+    await _pumpUntil(tester, findTooltip('规则仓库'));
     await _tapAndWait(
       tester,
-      find.byTooltip('规则仓库'),
+      findTooltip('规则仓库'),
       find.textContaining('还没有订阅任何仓库'),
     );
     await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      find.byTooltip('添加仓库'),
+      findTooltip('添加仓库'),
       inDialog(find.byType(TextField)),
     );
     await tester.enterText(
@@ -467,14 +468,14 @@ void main() {
       tester,
       find.byKey(const ValueKey('repo-entry-$flowId')),
     );
-    await _tapAndWait(tester, find.byTooltip('检查更新'), find.text('1 个源可更新'));
+    await _tapAndWait(tester, findTooltip('检查更新'), find.text('1 个源可更新'));
     await _pageBackAndSettle(tester, find.text('1 个源可更新'));
     await _pumpUntil(tester, find.textContaining('可更新到 1.1.0'));
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.0.0', reason: '只提示，不自动安装');
 
     // 「全部更新」：逐个预览，新增主机高亮并需再次确认。
-    await _tapAndWait(tester, find.byTooltip('规则仓库'), find.text('全部更新'));
+    await _tapAndWait(tester, findTooltip('规则仓库'), find.text('全部更新'));
     await _settleTransition(tester);
     await _tapAndWait(tester, find.text('全部更新'), find.text('cdn.example.org'));
     expect(find.text('更新源（1 / 1）'), findsOneWidget);

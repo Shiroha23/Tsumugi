@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../features/search/search_routes.dart';
 import '../shared/theme/app_tokens.dart';
-import '../shared/widgets/app_page.dart';
+import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/window_class.dart';
 import 'page_transition.dart';
 import 'sidebar.dart';
@@ -12,7 +12,7 @@ import 'sidebar.dart';
 ///
 /// 这些页面仍是根导航器上的路由；宽屏（≥ 840）时页面自身用 [SidebarFrame] 包一层，
 /// 只对内容区做转场，其他宽度使用全屏转场。
-class FramedPage<T> extends AppPage<T> {
+class FramedPage<T> extends AppRoutePage<T> {
   const FramedPage({
     super.key,
     super.name,

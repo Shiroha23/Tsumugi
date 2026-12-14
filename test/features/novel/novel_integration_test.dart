@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_page.dart';
@@ -61,7 +61,7 @@ Future<void> _pumpFrames(WidgetTester tester, [int n = 10]) async {
 }
 
 void main() {
-  testWidgets('搜索小说进入详情；加入书架；开始阅读', (tester) async {
+  testWidgets('搜索小说进入详情；收藏；开始阅读', (tester) async {
     final app = _harness();
     await app.install(tester, [
       fakeManifestJson(_sourceId, name: '小说源', type: MediaType.novel),
@@ -84,7 +84,7 @@ void main() {
     expect(find.text('已完结'), findsOneWidget);
     expect(find.text('章节（2）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(AppButton, '加入书架'));
+    await tester.tap(find.widgetWithText(AppButton, '收藏'));
     await tester.pumpAndSettle();
     final entry = await tester.runAsync(
       () => LibraryRepository(app.db).get(_sourceId, _itemId),
@@ -172,7 +172,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('书架中的小说进入详情；历史中的小说直接继续阅读', (tester) async {
+  testWidgets('收藏中的小说进入详情；历史中的小说直接继续阅读', (tester) async {
     final app = _harness();
     await app.install(tester, [
       fakeManifestJson(_sourceId, type: MediaType.novel),

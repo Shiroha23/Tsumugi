@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -111,19 +111,13 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
   Widget _buildItem(SourceSetting s) => switch (s.kind) {
     SourceSettingType.select => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: DropdownButtonFormField<String>(
-        elevation: 0,
+      child: AppDropdown<String>(
         key: ValueKey(_generation),
-        initialValue: _values[s.key] as String?,
+        overflow: TextOverflow.ellipsis,
+        value: _values[s.key] as String?,
         isExpanded: true,
         decoration: InputDecoration(labelText: s.label),
-        items: [
-          for (final o in s.options)
-            DropdownMenuItem(
-              value: o,
-              child: Text(o, overflow: TextOverflow.ellipsis),
-            ),
-        ],
+        items: [for (final o in s.options) AppDropdownItem(value: o, label: o)],
         onChanged: _saving ? null : (v) => setState(() => _values[s.key] = v),
       ),
     ),

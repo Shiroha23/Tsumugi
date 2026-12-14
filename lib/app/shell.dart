@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,11 +24,7 @@ class AppShell extends StatefulWidget {
   final String location;
 
   static const _destinations = [
-    (
-      icon: Icons.collections_bookmark_outlined,
-      selected: Icons.collections_bookmark,
-      label: '书架',
-    ),
+    (icon: Icons.bookmark_border, selected: Icons.bookmark, label: '收藏'),
     (icon: Icons.extension_outlined, selected: Icons.extension, label: '源'),
     (icon: Icons.person_outline, selected: Icons.person, label: '我的'),
   ];

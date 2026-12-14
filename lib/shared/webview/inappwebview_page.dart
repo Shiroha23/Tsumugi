@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:path_provider/path_provider.dart';
 
@@ -14,7 +14,7 @@ import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
 import '../ui/adaptive/adaptive.dart';
-import '../widgets/app_page.dart';
+import '../widgets/app_route_page.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {

@@ -1,15 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
-import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/sources/model/common.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 const _comic = 'com.example.comic';
@@ -89,8 +90,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byTooltip('刷新'), findsNothing);
-    expect(find.byTooltip('打开源主页'), findsNothing);
+    expect(findTooltip('刷新'), findsNothing);
+    expect(findTooltip('打开源主页'), findsNothing);
     for (final (id, name, type, initial) in [
       (_comic, '漫画源', '漫画', '漫'),
       (_novel, '小说源', '小说', '小'),

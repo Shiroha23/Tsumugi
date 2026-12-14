@@ -1,21 +1,22 @@
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
 
 const _compact = Size(400, 800);
 const _medium = Size(700, 800);
@@ -70,7 +71,7 @@ void main() {
     expect(sidebarSelection('/source/a'), isNull);
   });
 
-  testWidgets('窄屏：底部导航三项，切换书架 / 源 / 我的', (tester) async {
+  testWidgets('窄屏：底部导航三项，切换收藏 / 源 / 我的', (tester) async {
     final app = await _pump(tester, _compact);
     expect(find.byType(AppNavigationBar), findsOneWidget);
     expect(
@@ -81,7 +82,7 @@ void main() {
     );
     expect(find.byType(AppNavigationRail), findsNothing);
     expect(_sidebar(SidebarItem.library), findsNothing);
-    expect(find.text('书架是空的'), findsOneWidget);
+    expect(find.text('还没有收藏'), findsOneWidget);
     expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
 
     await tester.tap(find.text('源'));
@@ -104,7 +105,7 @@ void main() {
     expect(find.text('还没有下载的内容'), findsOneWidget);
 
     // 搜索入口打开搜索页，返回回到原处。
-    await tester.tap(find.text('书架'));
+    await tester.tap(find.text('收藏'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('search-entry')));
     await tester.pumpAndSettle();
@@ -112,7 +113,7 @@ void main() {
     expect(find.byType(AppNavigationBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('书架是空的'), findsOneWidget);
+    expect(find.text('还没有收藏'), findsOneWidget);
     await app.dispose(tester);
   });
 
@@ -131,7 +132,7 @@ void main() {
     final tile = _sidebar(SidebarItem.library);
     final colors = AppColors.of(tester.element(tile));
     final material = find.descendant(of: tile, matching: find.byType(Material));
-    final label = find.descendant(of: tile, matching: find.text('书架'));
+    final label = find.descendant(of: tile, matching: find.text('收藏'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
 
     expect(tester.widget<Material>(material).color, colors.selected);
@@ -177,7 +178,7 @@ void main() {
 
     await tester.tap(_sidebar(SidebarItem.library));
     await tester.pumpAndSettle();
-    expect(find.text('书架是空的'), findsOneWidget);
+    expect(find.text('还没有收藏'), findsOneWidget);
     await app.dispose(tester);
   });
 
@@ -327,7 +328,7 @@ void main() {
     // 直接打开（没有可返回的页面）的搜索页显示「关闭」，回到书架。
     app.router.go('/search');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('关闭'));
+    await tester.tap(findTooltip('关闭'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/library');
     await app.dispose(tester);
@@ -389,7 +390,7 @@ void main() {
       await tester.tap(_sidebar(SidebarItem.library));
       await tester.pumpAndSettle();
       expect(app.router.state.uri.path, '/library');
-      expect(find.text('书架是空的'), findsOneWidget);
+      expect(find.text('还没有收藏'), findsOneWidget);
       await app.dispose(tester);
     });
 

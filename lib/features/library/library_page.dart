@@ -1,20 +1,21 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/theme/app_tokens.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
-import '../me/me_routes.dart';
 import '../common/cover_action.dart';
 import '../common/search_item_card.dart';
+import '../me/me_routes.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
 import 'history_page.dart';
@@ -39,12 +40,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Future<void> _confirmRemove(LibraryEntry entry) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('移出书架'),
-      content: Text('确定把「${entry.item.title}」移出书架吗？阅读进度会保留。'),
+      title: const Text('取消收藏'),
+      content: Text('确定对「${entry.item.title}」取消收藏吗？阅读进度会保留。'),
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: '移出',
+          label: '确认取消收藏',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -57,7 +58,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已移出「${entry.item.title}」')));
+      ..showSnackBar(SnackBar(content: Text('已取消收藏「${entry.item.title}」')));
   }
 
   @override
@@ -92,8 +93,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       _ => const AsyncLoading(),
     };
     final expanded = WindowClass.of(context) == WindowClass.expanded;
-    return Scaffold(
-      appBar: AppBar(title: const Text('书架')),
+    return AppPage(
+      title: '收藏',
       body: CustomScrollView(
         slivers: [
           if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
@@ -132,19 +133,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             AsyncData(:final value) when value.isEmpty => SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
-                icon: Icons.collections_bookmark_outlined,
+                icon: Icons.bookmark_border,
                 message: _downloaded
-                    ? '书架里还没有已下载的条目'
+                    ? '收藏里还没有已下载的条目'
                     : type == null
-                    ? '书架是空的'
-                    : '书架里还没有${type.label}',
+                    ? '还没有收藏'
+                    : '收藏里还没有${type.label}',
               ),
             ),
             AsyncError(:final error) => SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
                 icon: Icons.error_outline,
-                message: '书架加载失败：$error',
+                message: '收藏加载失败：$error',
               ),
             ),
             _ => SliverPadding(
@@ -368,7 +369,7 @@ class _ShelfTile extends ConsumerWidget {
           onPressed: () => onTap,
         ),
         AppDialogAction(
-          label: '移出书架',
+          label: '取消收藏',
           icon: Icons.delete_outline,
           isDestructive: true,
           onPressed: () => onRemove,

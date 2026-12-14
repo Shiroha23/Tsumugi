@@ -17,10 +17,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
@@ -39,6 +39,7 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 const _comicId = 'com.example.mock.comic.script';
@@ -283,7 +284,7 @@ void main() {
     expect(find.textContaining('失败'), findsNothing);
     // 阅读器的工具栏默认隐藏，经路由返回到下载页。
     router.pop();
-    await _pumpUntil(tester, find.byTooltip('删除全部下载'));
+    await _pumpUntil(tester, findTooltip('删除全部下载'));
     router.pop();
     await _pumpUntil(tester, find.text('青石巷的钟表匠'));
     await tester.pump(const Duration(milliseconds: 500));

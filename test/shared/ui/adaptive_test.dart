@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+
+import '../../tooltip_finder.dart';
 
 Widget _host(
   Widget child, {
@@ -125,7 +127,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('操作菜单'));
+    await tester.tap(findTooltip('操作菜单'));
     await tester.pumpAndSettle();
     final item = tester.widget<PopupMenuItem<int>>(
       find.byType(PopupMenuItem<int>),
@@ -134,7 +136,7 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(selected, isEmpty);
-    await tester.tap(find.byTooltip('操作菜单'));
+    await tester.tap(findTooltip('操作菜单'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();

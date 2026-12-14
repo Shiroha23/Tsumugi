@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/app/app.dart';
@@ -12,7 +12,7 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
-import 'package:tsumugi/shared/widgets/app_page.dart';
+import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';

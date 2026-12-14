@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
@@ -15,6 +14,7 @@ import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/model/app_structure.dart';
@@ -24,6 +24,7 @@ import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/sources/source_call.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 const _id = 'com.example.source-app';
@@ -239,7 +240,7 @@ void main() {
       });
       expect(requests.map((call) => call.page), [1, 1, 1, 1, 1]);
       if (!wide) {
-        await tester.tap(find.byTooltip('关闭'));
+        await tester.tap(findTooltip('关闭'));
         await tester.pumpAndSettle();
         expect(find.text('更多筛选（1）'), findsOneWidget);
         await _tap(tester, '分类');
@@ -275,7 +276,7 @@ void main() {
     await app.install(tester, [_manifest(structure, version: '2.0.0')]);
     await tester.pumpAndSettle();
     expect(find.text('热门'), findsNothing);
-    expect(find.byTooltip('关闭'), findsNothing);
+    expect(findTooltip('关闭'), findsNothing);
     expect(find.text('更多筛选').hitTestable(), findsOneWidget);
     staleSelect(true);
     await tester.pumpAndSettle();
@@ -537,7 +538,7 @@ void main() {
     );
     await _tap(tester, '最新');
     await _tap(tester, '连载');
-    await tester.tap(find.byTooltip('刷新'));
+    await tester.tap(findTooltip('刷新'));
     await tester.pumpAndSettle();
     expect(_selected(tester, '最新'), isTrue);
     expect(requests[requests.length - 2].filters, {'status': 'ongoing'});
@@ -866,7 +867,7 @@ void main() {
     expect(calls, contains('/part11'));
 
     calls.clear();
-    await tester.tap(find.byTooltip('刷新'));
+    await tester.tap(findTooltip('刷新'));
     await tester.pumpAndSettle();
     expect(calls, [for (var i = 0; i < 12; i++) '/part$i']);
 
@@ -1342,7 +1343,7 @@ void main() {
         LinkItem(title: '条目详情', link: ItemLink('/book/42')),
       ]),
     );
-    expect(find.byTooltip('在此源中搜索'), findsNothing);
+    expect(findTooltip('在此源中搜索'), findsNothing);
     await _tap(tester, '搜索入口');
     expect(app.factory.created.single.searches, isEmpty);
     expect(find.byKey(_search), findsNothing);
@@ -1570,7 +1571,7 @@ void main() {
       expect(find.text('后续0'), findsOneWidget);
 
       // 子页面的 feed 也能刷新：从第 1 页重新加载。
-      await tester.tap(find.byTooltip('刷新').last);
+      await tester.tap(findTooltip('刷新').last);
       await tester.pumpAndSettle();
       expect(calls[3].page, 1);
       expect(find.text('首屏0'), findsOneWidget);

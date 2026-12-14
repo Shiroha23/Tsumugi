@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/download/providers.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import 'downloads_view.dart';
 
 /// 「我的 › 下载」（architecture §4.7）：顶部为已下载内容的总占用与「清空」，下面是下载的条目。
@@ -11,8 +12,8 @@ class DownloadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('下载')),
+    return AppPage(
+      title: '下载',
       body: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

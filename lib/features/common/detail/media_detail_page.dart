@@ -1,16 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/export/export_models.dart' show unitGroupsOf;
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
-import '../../../shared/widgets/source_error_view.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
 import '../../../shared/widgets/skeleton.dart';
+import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
@@ -83,35 +83,34 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       mediaDetailProvider(widget.sourceId, widget.itemId),
     );
     final title = async.value?.detail.title ?? widget.preview?.title ?? '';
-    return Scaffold(
-      body: switch (async) {
-        AsyncData(:final value) => _buildDetail(context, value),
-        AsyncError(:final error) => _Bare(
-          title: title,
-          child: SourceErrorView(
-            error: error,
-            sourceId: widget.sourceId,
-            onRetry: _retry,
+    return switch (async) {
+      AsyncData(:final value) => _buildDetail(context, value),
+      AsyncError(:final error) => AppPage(
+        inlineBar: true,
+        title: title,
+        body: SourceErrorView(
+          error: error,
+          sourceId: widget.sourceId,
+          onRetry: _retry,
+        ),
+      ),
+      _ => _layout(
+        appBarTitle: title.isEmpty
+            ? const SkeletonLine(width: 144)
+            : Text(title),
+        header: _loadingHeader(context),
+        unitsHeader: _unitsHeading(
+          const SkeletonLine(width: 92),
+          const AppButton(
+            variant: AppButtonVariant.text,
+            onPressed: null,
+            child: SkeletonLine(width: 48),
           ),
         ),
-        _ => _layout(
-          appBarTitle: title.isEmpty
-              ? const SkeletonLine(width: 144)
-              : Text(title),
-          header: _loadingHeader(context),
-          unitsHeader: _unitsHeading(
-            const SkeletonLine(width: 92),
-            const AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: null,
-              child: SkeletonLine(width: 48),
-            ),
-          ),
-          unitCount: 12,
-          unitTile: (_, _) => const SkeletonTile(),
-        ),
-      },
-    );
+        unitCount: 12,
+        unitTile: (_, _) => const SkeletonTile(),
+      ),
+    };
   }
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
@@ -313,9 +312,9 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             : SliverList.builder(itemCount: unitCount, itemBuilder: unitTile);
         const bottom = SliverPadding(padding: EdgeInsets.only(bottom: 24));
         if (!twoColumns) {
-          return CustomScrollView(
+          return AppPage.sliver(
+            titleWidget: appBarTitle,
             slivers: [
-              SliverAppBar(pinned: true, title: appBarTitle),
               SliverToBoxAdapter(child: header),
               unitsHeader,
               ?groupChips,
@@ -325,32 +324,29 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
           );
         }
         // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
-        return Column(
-          children: [
-            AppBar(title: appBarTitle),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    key: const ValueKey('detail-info-column'),
-                    width: 360,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: header,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: CustomScrollView(
-                      key: const ValueKey('detail-units-column'),
-                      slivers: [unitsHeader, ?groupChips, unitList, bottom],
-                    ),
-                  ),
-                ],
+        return AppPage(
+          inlineBar: true,
+          titleWidget: appBarTitle,
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                key: const ValueKey('detail-info-column'),
+                width: 360,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: header,
+                ),
               ),
-            ),
-          ],
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: CustomScrollView(
+                  key: const ValueKey('detail-units-column'),
+                  slivers: [unitsHeader, ?groupChips, unitList, bottom],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -374,22 +370,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         ),
         _ => null,
       };
-}
-
-/// 保留出错页的标题与返回入口。
-class _Bare extends StatelessWidget {
-  const _Bare({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      AppBar(title: Text(title)),
-      Expanded(child: child),
-    ],
-  );
 }
 
 class _Header extends StatefulWidget {
@@ -613,13 +593,11 @@ class _Actions extends ConsumerWidget {
           children: [
             AppButton(
               variant: AppButtonVariant.secondary,
-              icon: Icon(
-                inLibrary ? Icons.bookmark : Icons.bookmark_add_outlined,
-              ),
+              icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
               onPressed: inLibraryAsync.hasValue
                   ? () => _toggleLibrary(ref, inLibrary)
                   : null,
-              child: Text(inLibrary ? '已在书架' : '加入书架'),
+              child: Text(inLibrary ? '取消收藏' : '收藏'),
             ),
             AppButton(
               icon: Icon(

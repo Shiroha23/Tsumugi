@@ -1,16 +1,17 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/source_error_view.dart';
-import '../../sources/model/common.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
-import '../../shared/widgets/window_class.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
+import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/source_error_view.dart';
+import '../../shared/widgets/window_class.dart';
+import '../../sources/model/common.dart';
 import '../common/search_item_card.dart';
 import '../library/history_page.dart' show progressLabel;
 import '../library/open_item.dart';
@@ -78,18 +79,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(sourceSearchControllerProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('搜索'),
-        // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
-        leading: context.canPop()
-            ? null
-            : AppIconButton(
-                label: '关闭',
-                icon: const Icon(Icons.close),
-                onPressed: () => context.go('/library'),
-              ),
-      ),
+    return AppPage(
+      title: '搜索',
+      // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
+      leading: context.canPop()
+          ? null
+          : AppIconButton(
+              label: '关闭',
+              icon: const Icon(Icons.close),
+              onPressed: () => context.go('/library'),
+            ),
       body: Column(
         children: [
           Padding(
@@ -148,7 +147,7 @@ class _Results extends StatelessWidget {
     if (!state.started) {
       return const EmptyState(
         icon: Icons.search_outlined,
-        message: '输入关键词，搜索书架和所有已启用的源',
+        message: '输入关键词，搜索收藏和所有已启用的源',
       );
     }
     // 有结果、出错或仍在加载的源在前；已加载完且没有结果的源折叠到末尾一行。
@@ -221,7 +220,7 @@ class _ShelfMatches extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text(
-            '书架中（${matches.length}）',
+            '收藏中（${matches.length}）',
             style: theme.textTheme.titleSmall,
           ),
         ),

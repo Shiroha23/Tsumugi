@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1389,12 +1389,11 @@ class _SettingsSheet extends ConsumerWidget {
             Row(
               children: [
                 const SizedBox(width: 64, child: Text('字体')),
-                DropdownButton<NovelFont>(
-                  elevation: 0,
+                AppDropdown<NovelFont>(
                   value: prefs.font,
                   items: [
                     for (final f in NovelFont.values)
-                      DropdownMenuItem(value: f, child: Text(f.label)),
+                      AppDropdownItem(value: f, label: f.label),
                   ],
                   onChanged: (f) {
                     if (f != null) notifier.change((p) => p.copyWith(font: f));

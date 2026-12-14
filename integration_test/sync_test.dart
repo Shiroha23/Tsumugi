@@ -6,7 +6,7 @@
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -155,7 +155,7 @@ void main() {
   setUp(() async => server = await TestMock.start());
   tearDown(() => server.close());
 
-  testWidgets('两台设备经 WebDAV 同步书架与进度；新源需要确认', (tester) async {
+  testWidgets('两台设备经 WebDAV 同步收藏与进度；新源需要确认', (tester) async {
     // CI 的模拟器屏幕较小：固定为 360×640 的手机视口，在桌面上也能复现按钮不在屏幕内的情况。
     tester.view.physicalSize = const Size(720, 1280);
     tester.view.devicePixelRatio = 2;

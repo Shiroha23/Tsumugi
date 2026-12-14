@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
@@ -12,6 +12,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
@@ -26,6 +27,7 @@ class AppHarness {
     this.factory, {
     MemoryNovelReaderPreferencesStore? novelPreferences,
     MemoryExplorePreferencesStore? explorePreferences,
+    this.style,
     this.overrides = const [],
   }) : novelPreferences =
            novelPreferences ?? MemoryNovelReaderPreferencesStore(),
@@ -33,6 +35,7 @@ class AppHarness {
            explorePreferences ?? MemoryExplorePreferencesStore();
 
   final FakeFactory factory;
+  final AppPlatformStyle? style;
 
   /// 额外的 provider 覆盖（追加在默认覆盖之后）。
   final List<Override> overrides;
@@ -91,15 +94,18 @@ class AppHarness {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final root =
+        app ??
+        Consumer(
+          builder: (context, ref, _) =>
+              MaterialApp.router(routerConfig: ref.watch(routerProvider)),
+        );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child:
-            app ??
-            Consumer(
-              builder: (context, ref, _) =>
-                  MaterialApp.router(routerConfig: ref.watch(routerProvider)),
-            ),
+        child: style == null
+            ? root
+            : AppPlatformStyleScope(style: style!, child: root),
       ),
     );
     await tester.pumpAndSettle();

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import 'open_item.dart';
@@ -16,18 +17,16 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('历史'),
-        actions: [
-          if (hasItems)
-            AppIconButton(
-              label: '清空历史',
-              icon: const Icon(Icons.delete_sweep_outlined),
-              onPressed: () => _confirmClear(context, ref),
-            ),
-        ],
-      ),
+    return AppPage(
+      title: '历史',
+      actions: [
+        if (hasItems)
+          AppPageAction(
+            label: '清空历史',
+            icon: Icons.delete_sweep_outlined,
+            onPressed: () => _confirmClear(context, ref),
+          ),
+      ],
       body: switch (history) {
         AsyncData(:final value) when value.isEmpty => const EmptyState(
           icon: Icons.history,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 保留内容树，在同层级的选中项改变时淡入当前内容。
 class ContentSwitchFade extends StatefulWidget {

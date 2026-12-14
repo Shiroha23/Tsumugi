@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/widgets/app_page.dart';
+import '../../../shared/ui/app_page.dart';
+import '../../../shared/widgets/app_route_page.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/repository/providers.dart';
@@ -95,22 +96,16 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
       for (final s in ref.watch(sourceRepositoryStatusProvider).values)
         if (s is SourceUpdateAvailable) s,
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('规则仓库'),
-        actions: [
-          AppIconButton(
-            onPressed: () => _refreshKey.currentState?.show(),
-            label: '检查更新',
-            icon: const Icon(Icons.refresh),
-          ),
-          AppIconButton(
-            onPressed: _add,
-            label: '添加仓库',
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
+    return AppPage(
+      title: '规则仓库',
+      actions: [
+        AppPageAction(
+          onPressed: () => _refreshKey.currentState?.show(),
+          label: '检查更新',
+          icon: Icons.refresh,
+        ),
+        AppPageAction(onPressed: _add, label: '添加仓库', icon: Icons.add),
+      ],
       body: RefreshIndicator(
         key: _refreshKey,
         onRefresh: _refresh,

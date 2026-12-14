@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/media_session/media_session.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/video/video_settings.dart';
 
 class VideoSettingsPage extends ConsumerStatefulWidget {
@@ -55,8 +56,8 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('视频')),
+    return AppPage(
+      title: '视频',
       body: ListView(
         children: [
           AppSwitchTile(

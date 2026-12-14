@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/source_header.dart';
 import 'package:tsumugi/shared/history/providers.dart';
@@ -9,6 +9,7 @@ import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
 import 'app_harness.dart';
 
 const _sourceId = 'com.example.accessibility';
@@ -16,7 +17,7 @@ const _sourceName = '漫画示例源';
 const _item = LibraryItem(
   sourceId: _sourceId,
   itemId: 'shelf-item',
-  title: '书架上的长标题适合检查文字放大后还能否正常换行',
+  title: '收藏上的长标题适合检查文字放大后还能否正常换行',
   mediaType: MediaType.comic,
 );
 
@@ -91,7 +92,7 @@ void main() {
           ('/sources/manage', '源管理'),
           ('/source/$_sourceId', '分类里的作品'),
           (
-            Uri(path: '/search', queryParameters: {'q': '书架上的长标题'}).toString(),
+            Uri(path: '/search', queryParameters: {'q': '收藏上的长标题'}).toString(),
             _item.title,
           ),
         ]) {
@@ -114,7 +115,7 @@ void main() {
 
         app.router.go('/sources/manage');
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('导入源'));
+        await tester.tap(findTooltip('导入源'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '导入源弹窗');
         expect(find.text('下一步'), findsOneWidget);
@@ -174,7 +175,7 @@ void main() {
         find.byKey(const ValueKey('shelf-$_sourceId-shelf-item')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('移出书架'), findsOneWidget);
+      expect(find.text('取消收藏'), findsOneWidget);
       expect(
         feedback,
         platform == TargetPlatform.windows

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
 
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
 const sourceRepositoryUrl = 'https://github.com/Shiroha23/Tsumugi';
@@ -30,8 +31,8 @@ class AboutPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionProvider).value;
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('关于')),
+    return AppPage(
+      title: '关于',
       body: ListView(
         children: [
           Padding(

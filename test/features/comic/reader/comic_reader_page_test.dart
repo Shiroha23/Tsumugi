@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/comic/reader/comic_reader_page.dart';
 import 'package:tsumugi/features/comic/reader/reader_preferences.dart';
@@ -19,6 +19,7 @@ import 'package:tsumugi/sources/source.dart';
 
 import '../../../core/storage/test_database.dart';
 import '../../../shared/image/image_fakes.dart';
+import '../../../tooltip_finder.dart';
 
 const _sourceId = 'com.example.comic';
 const _itemId = '/comic/book/1';
@@ -339,7 +340,7 @@ void main() {
     final pageView = tester.widget<PageView>(find.byType(PageView));
     expect(pageView.physics, isA<NeverScrollableScrollPhysics>());
     // 双击不会切换工具栏。
-    expect(find.byTooltip('阅读设置'), findsNothing);
+    expect(findTooltip('阅读设置'), findsNothing);
 
     await tester.tapAt(center);
     await tester.pump(const Duration(milliseconds: 50));
@@ -417,7 +418,7 @@ void main() {
     expect(find.text('第1话'), findsOneWidget);
     expect(find.text('虚构漫画'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('阅读设置'));
+    await tester.tap(findTooltip('阅读设置'));
     await settle(tester);
     await tester.tap(
       find.ancestor(
