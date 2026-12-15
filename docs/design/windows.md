@@ -94,7 +94,7 @@
 
 ### 2.2 内容区
 
-- **内边距**：左右 24，LeftMinimal 时 12（Learn「NavigationView」的内容边距）；页面标题区高 52（NavigationView Header）。画板的 28 / 36 不采用。
+- **内边距**：左右 24，LeftMinimal 时 12（Learn「NavigationView」的内容边距）；上 24（本文决定，与左右一致）。页面标题区高 52（NavigationView Header），页面头右侧的命令与标题垂直居中。画板的 28 / 36 不采用。
 - **最大宽度**：设置类页面内容最大宽 1000（Learn「App settings」：约 1000–1100），左对齐，单列自上而下；设置的分组标题用 Body Strong；内容浏览页（收藏、源应用、搜索、全部源）铺满，不限宽。
 - **页面头**：页面标题（Title）在左；页面操作在同一行靠右（`CommandBar` 的主要命令为文字按钮，次要命令收进「···」）。标题下方 16 为选择栏或第一个区块。
 
