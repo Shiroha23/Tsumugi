@@ -45,8 +45,33 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   double? _scrub;
   Timer? _hideTimer;
 
+  /// 最近一次已知的音量；快捷键以它为基准累加，而不是构建时的 [FluentVideoControls.volume]。
+  late double _latestVolume = widget.volume;
+  StreamSubscription<double>? _volumeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenVolume();
+  }
+
+  @override
+  void didUpdateWidget(FluentVideoControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.volume != widget.volume) _latestVolume = widget.volume;
+    if (oldWidget.volumeChanges != widget.volumeChanges) {
+      _volumeSub?.cancel();
+      _listenVolume();
+    }
+  }
+
+  void _listenVolume() {
+    _volumeSub = widget.volumeChanges.listen((v) => _latestVolume = v);
+  }
+
   @override
   void dispose() {
+    _volumeSub?.cancel();
     _hideTimer?.cancel();
     _volumeFlyout.dispose();
     super.dispose();
@@ -65,8 +90,10 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     });
   }
 
-  void _adjustVolume(int step) =>
-      widget.onVolume((widget.volume + step).clamp(0, 100).toDouble());
+  void _adjustVolume(int step) {
+    _latestVolume = (_latestVolume + step).clamp(0, 100).toDouble();
+    widget.onVolume(_latestVolume);
+  }
 
   void _toggle() {
     widget.onPlayPause();
