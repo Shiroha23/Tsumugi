@@ -662,6 +662,7 @@ docs/
 > 完整规格（令牌、组件状态、断点、逐页规格、交互、动效、无障碍、验收）见 [`docs/design/windows.md`](design/windows.md)；本节保留选型与决定，两者冲突时以该文档为准。画布画板是示意图，数值只作参照。
 
 - **库**：[`fluent_ui`](https://pub.dev/packages/fluent_ui) 4.18.1（BSD-3-Clause），按 WinUI 3 的控件与度量实现；Windows 上整个应用用 `FluentApp` / `FluentTheme`，不混用 Material 控件。
+  通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版，见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)。
   图标用 Segoe Fluent Icons（`fluent_ui` 自带的 `FluentIcons`），缺的用微软官方 [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons)（MIT）。
 - **配色**：Fluent 2 的中性色层级（窗口底、Layer、Card、描边、Subtle 填充）与系统强调色（一律跟随 Windows 强调色，不提供应用内选色，与 Windows 自带应用一致）；深浅色跟随系统；高对比度用系统高对比度主题。
 - **字体**：Segoe UI Variable + 微软雅黑 UI，字阶用 Fluent 2 的 Caption / Body / Body Strong / Subtitle / Title / Display。
@@ -755,7 +756,7 @@ docs/
 |---|---|---|---|
 | [`material_ui`](https://pub.dev/packages/material_ui) | 1.13.0 / BSD-3-Clause | 全部（Android 主用） | Material 3 / Expressive；取代框架内置的 Material |
 | [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 / BSD-3-Clause | iOS | Cupertino 控件；取代框架内置的 Cupertino |
-| [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView` |
+| [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView`，通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版（见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)） |
 | [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons) | 1.1.273 / MIT | Windows | 补充图标（按需） |
 | iOS 原生控件包（待小样选定） | MIT / BSD-3-Clause | iOS | 液态玻璃控件 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0（已引入） | Android、Windows | 壁纸取色 / 系统强调色 |
