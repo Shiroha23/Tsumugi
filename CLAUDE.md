@@ -44,14 +44,14 @@ flutter run -d windows
 **直接推 main**（提交信息写清楚即可）：
 - 文档的小修：错别字、补链接、状态更新（如“Android 已验证”）、README 措辞。
 - 不影响构建、测试和应用行为的配置：`.mcp.json`、`.gitignore`、编辑器 / AI 工具设置。
-- 把用户已确认的设计（画布画板）转录进 `docs/`，如 §4.8 的「关键尺寸」：不引入新的决定，只照抄画板上的值。
+- 把用户已确认的画布画板上的数值照抄进 `docs/`（如 §4.8 的「关键尺寸」）。画板是示意图，不是设计文档：数值只作参照，不引入新的决定。
 - 本文件（`CLAUDE.md`）中的流程约定。
 
 **走 PR**（CI 4 项通过、Codex 审查结束、讨论线程全部关闭后 squash 合并）：
 - 所有代码：`lib/`、`test/`、`integration_test/`、`tool/`（含 mock 服务器与发版脚本）。
 - 构建与依赖：`pubspec.yaml`、`analysis_options.yaml`、`android/`、`ios/`、`windows/`。
 - CI 与发版：`.github/workflows/`，**无论改动多小**。
-- 规范与设计决定：`docs/source-spec.md` 的规则、`docs/architecture.md` 中的选型或方案决定（照抄已确认画板的除外，见上）。
+- 规范与设计决定：`docs/source-spec.md` 的规则、`docs/architecture.md` 中的选型或方案决定（含 `docs/design/` 下的平台设计文档；照抄画板数值的除外，见上）。
 
 ## 红线
 
