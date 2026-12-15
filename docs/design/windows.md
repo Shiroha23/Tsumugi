@@ -1,6 +1,6 @@
 # Windows 设计文档（Fluent 2）
 
-> 状态：草稿（2026-12-15），待用户确认。适用于 `AppPlatformStyle.fluent`。
+> 状态：已定（2026-12-15 用户确认，含 §9 的取值），实现中。适用于 `AppPlatformStyle.fluent`。
 > 上位文档：[`docs/architecture.md`](../architecture.md) §4.8（各平台遵循自己的规范）与 §4.8.2（Windows 的选型与决定）。本文把 §4.8.2 展开成可以照着实现和验收的规格。
 
 ## 0. 依据与优先级
@@ -87,7 +87,7 @@
 
 | 窗口宽度 | 模式 | 窗格 |
 |---|---|---|
-| ≥ 1008 | LeftExpanded | 展开宽 **320**（WinUI `OpenPaneLength` 默认值；画板为 280，见 §9） |
+| ≥ 1008 | LeftExpanded | 展开宽 **320**（WinUI `OpenPaneLength` 默认值；画板为 280，以本文为准，见 §9） |
 | 641–1007 | LeftCompact | 图标条宽 48；点汉堡按钮以覆盖方式临时展开 |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格 |
 
@@ -249,15 +249,15 @@
 
 | 项目 | 规范 / 系统应用 | 画板 | `fluent_ui` 4.18.1 | 本文决定 |
 |---|---|---|---|---|
-| 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320 | 280 | 320 | **320**（待用户确认） |
+| 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320 | 280 | 320 | **320** |
 | Compact 图标条宽度 | WinUI `CompactPaneLength` 默认 48 | 48 | 50 | 48（覆盖 `fluent_ui` 默认） |
 | Caption 字重 | Regular | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
 | 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
-| 设置内容最大宽 | Windows 11 设置约 1000 | 900 | — | 1000（待用户确认） |
+| 设置内容最大宽 | Windows 11 设置约 1000 | 900 | — | 1000 |
 | 页面内边距 | — | 上 28、左右 36 | `ScaffoldPage` 24 / 24 | 上 28、左右 36，不用 `ScaffoldPage` 默认 |
 | 导航项高度 | WinUI 视觉 36、槽 40 | 36 | `kPaneItemMinHeight` 40 | 视觉 36、槽 40 |
 
-标「待用户确认」的项目确认后改为定稿，并同步 `architecture.md` §4.8.2 的「关键尺寸」。
+以上取值已于 2026-12-15 由用户确认（按规范取值），并已同步 `architecture.md` §4.8.2 的「关键尺寸」。
 
 ## 10. 验收
 
