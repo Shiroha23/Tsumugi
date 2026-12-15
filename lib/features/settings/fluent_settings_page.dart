@@ -49,7 +49,7 @@ class FluentSettingsPage extends StatelessWidget {
           Align(
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: const BoxConstraints(maxWidth: 1000),
               child: Column(
                 spacing: 4,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

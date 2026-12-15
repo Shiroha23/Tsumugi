@@ -1,10 +1,12 @@
 import '../ui/adaptive/adaptive.dart';
+import '../ui/platform_style.dart';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
-/// A static placeholder with no ticker or interaction.
+/// A non-interactive placeholder for the final content.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({
     super.key,
@@ -22,17 +24,70 @@ class SkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return SizedBox(
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final box = SizedBox(
       width: width,
       height: height,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: card ? colors.card : colors.selected,
+          color: fluent
+              ? f.FluentTheme.of(context).resources.subtleFillColorSecondary
+              : card
+              ? colors.card
+              : colors.selected,
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
     );
+    return fluent && !MediaQuery.disableAnimationsOf(context)
+        ? _FluentSkeletonPulse(child: box)
+        : box;
   }
+}
+
+class _FluentSkeletonPulse extends StatefulWidget {
+  const _FluentSkeletonPulse({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FluentSkeletonPulse> createState() => _FluentSkeletonPulseState();
+}
+
+class _FluentSkeletonPulseState extends State<_FluentSkeletonPulse>
+    with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat();
+  late final _opacity = _clock.drive(
+    TweenSequence([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: .45,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: .45,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 1,
+      ),
+    ]),
+  );
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _opacity, child: widget.child);
 }
 
 class SkeletonCover extends StatelessWidget {
@@ -45,7 +100,9 @@ class SkeletonCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const box = SkeletonBox(radius: 8);
+    final box = SkeletonBox(
+      radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent ? 4 : 8,
+    );
     return SizedBox(
       width: width,
       child: aspectRatio == null

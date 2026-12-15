@@ -65,7 +65,8 @@ class AppSidebar extends ConsumerStatefulWidget {
   final ValueChanged<SidebarItem>? onSelect;
 
   static const width = 240.0;
-  static const fluentWidth = 280.0;
+  static const fluentWidth = 320.0;
+  static const fluentCompactWidth = 48.0;
 
   @override
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
@@ -73,6 +74,8 @@ class AppSidebar extends ConsumerStatefulWidget {
 
 class _AppSidebarState extends ConsumerState<AppSidebar> {
   final _view = GlobalKey<f.NavigationViewState>();
+  void _togglePane() => _view.currentState?.togglePane();
+  WindowPaneToggleController? _captionToggle;
   late final _search = TextEditingController(
     text:
         widget.location == SearchRoutes.path &&
@@ -87,6 +90,13 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   @override
   void dispose() {
+    final captionToggle = _captionToggle;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (captionToggle?.attached == true &&
+          captionToggle!.value == _togglePane) {
+        captionToggle.value = null;
+      }
+    });
     _search.dispose();
     _ownFocus?.dispose();
     super.dispose();
@@ -95,7 +105,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   void _select(SidebarItem item) {
     if (item == SidebarItem.sources &&
         AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      context.go(SourcesRoutes.manage);
+      context.go(SourcesRoutes.launcher);
       return;
     }
     final onSelect = widget.onSelect;
@@ -260,12 +270,23 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       );
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final width = MediaQuery.sizeOf(context).width;
-      final mode = width >= 1008
-          ? f.PaneDisplayMode.expanded
-          : width >= 640
-          ? f.PaneDisplayMode.compact
-          : f.PaneDisplayMode.minimal;
+      final mode = fluentPaneMode(context);
+      final fluent = f.FluentTheme.of(context);
+      final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
+      final minimalCaption =
+          captionToggle != null && mode == f.PaneDisplayMode.minimal;
+      final current = ModalRoute.isCurrentOf(context) ?? true;
+      if (captionToggle != null) {
+        _captionToggle = captionToggle;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !captionToggle.attached) return;
+          if (current && minimalCaption) {
+            captionToggle.value = _togglePane;
+          } else if (captionToggle.value == _togglePane) {
+            captionToggle.value = null;
+          }
+        });
+      }
       final entries = ordered.take(sidebarSourceLimit).toList();
       final installed =
           ref.watch(installedSourcesProvider()).value?.length ?? 0;
@@ -286,19 +307,40 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           invoke();
         }
 
+        final key = ValueKey('sidebar-$id');
         return f.PaneItem(
-          key: ValueKey('sidebar-$id'),
+          key: key,
           body: const SizedBox.shrink(),
           title: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
+            style: active
+                ? fluent.typography.bodyStrong
+                : fluent.typography.body,
           ),
           icon: KeyTipScope.wrap(context, letter, activate, icon),
+          contentBuilder: (_, data) => ConstrainedBox(
+            key: key,
+            constraints: const BoxConstraints(minHeight: 36),
+            child: data.displayMode == f.PaneDisplayMode.compact
+                ? Center(child: data.icon)
+                : Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 12,
+                          end: 14,
+                        ),
+                        child: SizedBox(
+                          width: 20,
+                          child: Center(child: data.icon),
+                        ),
+                      ),
+                      Expanded(child: data.title!),
+                    ],
+                  ),
+          ),
           onTap: activate,
         );
       }
@@ -312,7 +354,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         value.name,
         letter,
         label,
-        Icon(AppIcons.of(context, icon)),
+        Icon(AppIcons.of(context, icon), size: 16, semanticLabel: label),
         value == selected,
         () => _select(value),
       );
@@ -329,14 +371,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                 return const SizedBox.shrink();
               }
               return Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 8, 2),
+                padding: const EdgeInsets.fromLTRB(52, 16, 8, 4),
                 child: Row(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        '源',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
+                    Expanded(
+                      child: Text('源', style: fluent.typography.bodyStrong),
                     ),
                     Expanded(
                       child: Align(
@@ -345,15 +384,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                           key: const ValueKey('sidebar-manage'),
                           onPressed: () {
                             _view.currentState?.closePane();
-                            context.go(SourcesRoutes.manage);
+                            _select(SidebarItem.sources);
                           },
-                          child: const Text(
-                            '管理',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
+                          child: const Text('管理'),
                         ),
                       ),
                     ),
@@ -382,7 +415,6 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       final footer = [
         fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
       ];
-      final fluent = f.FluentTheme.of(context);
       final base = WindowCaptionScope.maybeOf(context)?.mica == true
           ? Colors.transparent
           : fluent.resources.solidBackgroundFillColorBase;
@@ -392,7 +424,10 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           visualDensity: const f.VisualDensity(vertical: -1),
           navigationPaneTheme: f.NavigationPaneThemeData(
             backgroundColor: base,
-            iconPadding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+            animationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 167),
+            animationCurve: fluentRepositionCurve,
           ),
         ),
         child: CallbackShortcuts(
@@ -421,21 +456,37 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             ),
             pane: f.NavigationPane(
               displayMode: mode,
+              indicator: f.StickyNavigationIndicator(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 167),
+                curve: fluentRepositionCurve,
+                color: fluent.accentColor.defaultBrushFor(fluent.brightness),
+              ),
               selected: index,
               items: items,
               footerItems: footer,
               toggleable: mode != f.PaneDisplayMode.expanded,
-              toggleButton: KeyTipScope.wrap(
-                context,
-                'Z',
-                () => _view.currentState?.togglePane(),
-                const f.PaneToggleButton(),
-              ),
+              toggleButton: minimalCaption
+                  ? null
+                  : KeyTipScope.wrap(
+                      context,
+                      'Z',
+                      _togglePane,
+                      const f.PaneToggleButton(),
+                    ),
               size: const f.NavigationPaneSize(
                 openWidth: AppSidebar.fluentWidth,
-                compactWidth: 48,
+                compactWidth: AppSidebar.fluentCompactWidth,
               ),
-              autoSuggestBoxReplacement: const Icon(f.FluentIcons.search),
+              autoSuggestBoxReplacement: const f.Tooltip(
+                message: '搜索（Ctrl+K）',
+                child: Icon(
+                  f.FluentIcons.search,
+                  size: 16,
+                  semanticLabel: '搜索',
+                ),
+              ),
               autoSuggestBox: CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.escape): _clear,
@@ -462,6 +513,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                                 icon: const Icon(
                                   f.FluentIcons.chrome_close,
                                   size: 10,
+                                  semanticLabel: '清除搜索',
                                 ),
                                 onPressed: () {
                                   _search.clear();
@@ -472,7 +524,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                       f.Tooltip(
                         message: '搜索（Ctrl+K）',
                         child: f.IconButton(
-                          icon: const Icon(f.FluentIcons.search, size: 12),
+                          icon: const Icon(
+                            f.FluentIcons.search,
+                            size: 16,
+                            semanticLabel: '搜索',
+                          ),
                           onPressed: () => _submit(_search.text),
                         ),
                       ),

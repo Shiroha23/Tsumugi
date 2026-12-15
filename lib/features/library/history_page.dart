@@ -31,7 +31,7 @@ class HistoryPage extends ConsumerWidget {
         if (hasItems && fluent)
           AppPageAction.custom(
             AppButton(
-              variant: AppButtonVariant.text,
+              variant: AppButtonVariant.dangerText,
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _confirmClear(context, ref),
               child: const Text('清除全部'),
@@ -79,7 +79,9 @@ class HistoryPage extends ConsumerWidget {
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: '清空',
+          label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? '清除全部'
+              : '清空',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -203,17 +205,11 @@ class _HistoryTile extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              Text(time, style: Theme.of(context).textTheme.bodySmall),
-              AppIconButton(
-                label: '删除记录',
-                icon: const Icon(Icons.close, size: 12),
-                onPressed: remove,
-              ),
-            ],
+          trailing: Text(time, style: Theme.of(context).textTheme.bodySmall),
+          trailingAction: AppIconButton(
+            label: '删除记录',
+            icon: const Icon(Icons.close, size: 12),
+            onPressed: remove,
           ),
           onPressed: open,
         ),

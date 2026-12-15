@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -88,10 +89,10 @@ class SourceAppContent extends StatelessWidget {
     return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
       child: LayoutBuilder(
-        builder: (context, constraints) {
+        builder: (context, _) {
           final paired =
               AppPlatformStyle.of(context) == AppPlatformStyle.fluent &&
-              constraints.maxWidth >= 680;
+              fluentPaneMode(context) == f.PaneDisplayMode.expanded;
           final sections = <Widget>[];
           for (var index = 0; index < page.sections.length; index++) {
             final next = index + 1;
@@ -472,7 +473,7 @@ class SourceAppContent extends StatelessWidget {
               return SizedBox(
                 height:
                     width / SearchItemCard.coverAspectRatio +
-                    SearchItemCard.titleGap +
+                    SearchItemCard.fluentTitleGap +
                     SearchItemCard.titleHeight(context),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,

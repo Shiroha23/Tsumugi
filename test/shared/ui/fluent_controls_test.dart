@@ -1,12 +1,19 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/common/search_item_grid.dart';
+import 'package:tsumugi/features/settings/fluent_settings_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/ui/app_page.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 
-Widget _host(Widget child) => AppPlatformStyleScope(
+Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
   style: AppPlatformStyle.fluent,
   child: f.FluentApp(
     theme: buildFluentTheme(Brightness.light, null, false),
@@ -14,11 +21,235 @@ Widget _host(Widget child) => AppPlatformStyleScope(
       data: fluentBridge(f.FluentTheme.of(context), false),
       child: child!,
     ),
-    home: Center(child: SizedBox(width: 360, child: child)),
+    home: Center(
+      child: SizedBox(width: width, child: child),
+    ),
   ),
 );
 
 void main() {
+  testWidgets('Fluent 页头保留 24 epx 顶距，命令与标题垂直居中', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        AppPage(
+          title: '页头',
+          actions: [
+            AppPageAction.custom(
+              AppButton(onPressed: () {}, child: const Text('命令')),
+            ),
+          ],
+          body: const SizedBox(),
+        ),
+        width: 600,
+      ),
+    );
+    final heading = find.text('页头');
+    final command = find.byType(AppButton);
+    expect(tester.getTopLeft(heading).dy, greaterThanOrEqualTo(24));
+    expect(
+      tester.getCenter(heading).dy,
+      closeTo(tester.getCenter(command).dy, .5),
+    );
+  });
+
+  testWidgets('Fluent 内容卡片在悬停时替换底色并保持描边', (tester) async {
+    await tester.pumpWidget(
+      _host(const FluentContentCard(child: SizedBox(height: 64))),
+    );
+    final card = find.byType(f.Card);
+    final theme = f.FluentTheme.of(tester.element(card));
+    f.Card surface() => tester.widget<f.Card>(card);
+    expect(
+      surface().backgroundColor,
+      theme.resources.cardBackgroundFillColorDefault,
+    );
+    expect(surface().borderColor, theme.resources.cardStrokeColorDefault);
+    expect(surface().borderRadius, BorderRadius.circular(8));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(card));
+    await tester.pumpAndSettle();
+    expect(
+      surface().backgroundColor,
+      theme.resources.cardBackgroundFillColorSecondary,
+    );
+    expect(surface().borderColor, theme.resources.cardStrokeColorDefault);
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+    expect(
+      surface().backgroundColor,
+      theme.resources.cardBackgroundFillColorDefault,
+    );
+  });
+
+  testWidgets(
+    'Fluent typography, settings width and cover grid follow the spec',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const key = ValueKey('settings-content');
+      await tester.pumpWidget(
+        _host(
+          FluentSettingsPage(
+            children: [
+              Builder(
+                key: key,
+                builder: (context) {
+                  final caption = f.FluentTheme.of(context).typography.caption!;
+                  expect(caption.fontSize, 12);
+                  expect(caption.fontWeight, FontWeight.w400);
+                  for (final (width, columns) in [
+                    (80.0, 2),
+                    (391.0, 2),
+                    (392.0, 3),
+                    (592.0, 4),
+                    (780.0, 5),
+                    (888.0, 6),
+                    (4080.0, 30),
+                  ]) {
+                    final grid = fluentCoverGrid(context, width);
+                    expect(
+                      grid.crossAxisCount,
+                      columns,
+                      reason: 'width $width',
+                    );
+                    expect(grid.crossAxisSpacing, 16);
+                    expect(grid.mainAxisSpacing, 18);
+                  }
+                  final scaled = MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: const TextScaler.linear(2)),
+                    child: Builder(
+                      builder: (context) {
+                        expect(fluentCoverGrid(context, 888).crossAxisCount, 3);
+                        return const SizedBox(height: 68);
+                      },
+                    ),
+                  );
+                  return scaled;
+                },
+              ),
+            ],
+          ),
+          width: 1600,
+        ),
+      );
+      expect(tester.getSize(find.byKey(key)).width, 1000);
+      expect(tester.getTopLeft(find.byKey(key)).dx, 24);
+    },
+  );
+
+  testWidgets(
+    'Fluent selector has one tab stop and arrow keys slide the indicator',
+    (tester) async {
+      final after = FocusNode();
+      addTearDown(after.dispose);
+      var selected = 1;
+      await tester.pumpWidget(
+        _host(
+          StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                FluentSelectorBar<int>(
+                  segments: const [
+                    AppSegment(value: 1, label: Text('漫画')),
+                    AppSegment(value: 2, label: Text('小说')),
+                    AppSegment(value: 3, label: Text('视频')),
+                  ],
+                  selected: selected,
+                  onChanged: (value) => setState(() => selected = value),
+                ),
+                f.Button(
+                  focusNode: after,
+                  onPressed: () {},
+                  child: const Text('下一控件'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final indicator = find.byType(AnimatedPositioned);
+      final initial = tester.getTopLeft(indicator);
+      expect(tester.getSize(indicator), const Size(16, 3));
+      expect(
+        tester.widget<AnimatedPositioned>(indicator).duration,
+        const Duration(milliseconds: 167),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(after.hasFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(selected, 2);
+      expect(tester.getTopLeft(indicator).dx, greaterThan(initial.dx));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(selected, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(after.hasFocus, isTrue);
+    },
+  );
+
+  for (final label in ['删除配置', '清除全部', '清空']) {
+    testWidgets('Fluent confirmation has no default action for $label', (
+      tester,
+    ) async {
+      var confirmed = 0;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => AppButton(
+              onPressed: () async {
+                if (await showAppDialog<bool>(
+                      context: context,
+                      title: Text('确认$label'),
+                      content: const Text('请确认操作'),
+                      actions: [
+                        AppDialogAction(label: '取消', onPressed: () => false),
+                        AppDialogAction(
+                          label: label,
+                          onPressed: () => true,
+                          isDestructive: true,
+                        ),
+                      ],
+                    ) ==
+                    true) {
+                  confirmed++;
+                }
+              },
+              child: Text(label),
+            ),
+          ),
+        ),
+      );
+      final trigger = find.widgetWithText(AppButton, label);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(f.ContentDialog);
+      expect(dialog, findsOneWidget);
+      final accept = find.descendant(of: dialog, matching: find.text(label));
+      final cancel = find.descendant(of: dialog, matching: find.text('取消'));
+      expect(
+        tester.getCenter(accept).dx,
+        lessThan(tester.getCenter(cancel).dx),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(dialog, findsOneWidget);
+      expect(confirmed, 0);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(accept);
+      await tester.pumpAndSettle();
+      expect(confirmed, 1);
+    });
+  }
+
   testWidgets('命令栏次要操作只在更多菜单中显示并执行', (tester) async {
     var calls = 0;
     await tester.pumpWidget(

@@ -77,7 +77,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       return Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: const BoxConstraints(maxWidth: 1000, minHeight: 48),
           child: LayoutBuilder(
             builder: (context, constraints) => f.InfoBar(
               title: Text(info.title),
@@ -97,7 +97,11 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
                             child: Text(widget.verificationLabel),
                           ),
                         if (onRetry != null)
-                          f.Button(onPressed: onRetry, child: const Text('重试')),
+                          AppButton(
+                            variant: AppButtonVariant.subtle,
+                            onPressed: onRetry,
+                            child: const Text('重试'),
+                          ),
                       ],
                     )
                   : null,

@@ -12,7 +12,11 @@ import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/sources/sources_launcher_page.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -90,7 +94,7 @@ void main() {
     await choose(SidebarItem.sources);
     await tester.pumpAndSettle();
 
-    expect(app.router.state.uri.path, '/sources/manage');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(find.text('还没有安装任何源'), findsOneWidget);
 
     await choose(SidebarItem.settings);
@@ -113,9 +117,52 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('全部源、管理和旧的管理地址进入同一个 Fluent 页面', (tester) async {
+    final app = await _pump(tester, const Size(1280, 800));
+    try {
+      void expectAllSources() {
+        expect(app.router.state.uri.path, SourcesRoutes.launcher);
+        expect(find.byType(SourcesPage), findsOneWidget);
+        expect(find.byType(SourcesLauncherPage), findsNothing);
+        expect(_selected(tester, SidebarItem.sources), isTrue);
+      }
+
+      await tester.tap(_sidebar(SidebarItem.sources));
+      await tester.pumpAndSettle();
+      expectAllSources();
+      await tester.tap(_sidebar(SidebarItem.library));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
+      await tester.pumpAndSettle();
+      expectAllSources();
+      app.router.go('${SourcesRoutes.manage}?from=legacy');
+      await tester.pumpAndSettle();
+      expectAllSources();
+      expect(app.router.state.uri.queryParameters['from'], 'legacy');
+    } finally {
+      await app.dispose(tester);
+    }
+  });
+
+  testWidgets('Compact 窗格保留 20×20 源图标并沿图标条居中', (tester) async {
+    final app = await _pump(tester, const Size(900, 800));
+    try {
+      await app.install(tester, [
+        fakeManifestJson('com.example.badge', name: '示例', explore: true),
+      ]);
+      await tester.pumpAndSettle();
+      final badge = find.byType(FluentSourceIcon);
+      expect(badge, findsOneWidget);
+      expect(tester.getSize(badge), const Size.square(20));
+      expect(tester.getCenter(badge).dx, 24);
+    } finally {
+      await app.dispose(tester);
+    }
+  });
+
   for (final (width, mode) in [
     (639.0, f.PaneDisplayMode.minimal),
-    (640.0, f.PaneDisplayMode.compact),
+    (640.0, f.PaneDisplayMode.minimal),
     (641.0, f.PaneDisplayMode.compact),
     (1007.0, f.PaneDisplayMode.compact),
     (1008.0, f.PaneDisplayMode.expanded),
@@ -179,7 +226,7 @@ void main() {
 
     await tester.tap(_sidebar(SidebarItem.sources));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources/manage');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(_selected(tester, SidebarItem.sources), isTrue);
 
     await tester.tap(_sidebar(SidebarItem.library));
@@ -231,7 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources/manage');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(find.text('全部源'), findsOneWidget);
     expect(_selected(tester, SidebarItem.sources), isTrue);
     await app.dispose(tester);

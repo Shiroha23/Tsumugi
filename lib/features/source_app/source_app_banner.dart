@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
@@ -56,9 +57,11 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
     if (!widget.active || _dragging || widget.items.length < 2) return;
     _timer = Timer(const Duration(seconds: 5), () async {
       if (!_pages.hasClients) return;
+      final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+      if (fluent && MediaQuery.disableAnimationsOf(context)) return;
       await _pages.animateToPage(
         (_index + 1) % widget.items.length,
-        duration: const Duration(milliseconds: 300),
+        duration: Duration(milliseconds: fluent ? 250 : 300),
         curve: Curves.easeInOut,
       );
       if (mounted && !_dragging) _schedule();
@@ -90,6 +93,9 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? f.FluentTheme.of(context)
+        : null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
@@ -141,7 +147,11 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                       end: Alignment.bottomCenter,
                                       colors: [
                                         Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.72),
+                                        (fluent
+                                                    ?.resources
+                                                    .smokeFillColorDefault ??
+                                                Colors.black)
+                                            .withValues(alpha: 0.72),
                                       ],
                                     ),
                                   ),
@@ -164,6 +174,14 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                             Flexible(
                                               child: Text(
                                                 title,
+                                                style: fluent
+                                                    ?.typography
+                                                    .subtitle
+                                                    ?.copyWith(
+                                                      color: fluent
+                                                          .resources
+                                                          .textOnAccentFillColorSelectedText,
+                                                    ),
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -232,7 +250,11 @@ class SourceAppBannerSkeleton extends StatelessWidget {
     child: Center(
       child: _BannerFrame(
         aspectRatio: aspectRatio,
-        child: const SkeletonBox(radius: 6),
+        child: SkeletonBox(
+          radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? 8
+              : 6,
+        ),
       ),
     ),
   );
@@ -251,13 +273,7 @@ class _BannerFrame extends StatelessWidget {
       child: child,
     );
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return LayoutBuilder(
-        builder: (context, constraints) => SizedBox(
-          width: double.infinity,
-          height: (constraints.maxWidth / aspectRatio).clamp(72.0, 220.0),
-          child: frame,
-        ),
-      );
+      return SizedBox(width: double.infinity, height: 220, child: frame);
     }
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: _maxHeight * aspectRatio),

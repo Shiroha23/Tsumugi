@@ -55,23 +55,34 @@ Finder _inFlightFade(Finder content) => find.ancestor(
 );
 
 void main() {
-  testWidgets('关闭动画时，分支切换和页面压栈立即完成', (tester) async {
+  testWidgets('减弱动态效果时，只使用 83 ms 线性淡入淡出', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final app = await _pumpApp(tester, size: const Size(1280, 800));
     await tester.tap(find.byKey(const ValueKey('sidebar-settings')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 41));
     expect(find.text('外观'), findsOneWidget);
-    expect(find.byWidgetPredicate(_isFading), findsNothing);
+    expect(
+      tester
+          .widget<FadeTransition>(_inFlightFade(find.text('外观')))
+          .opacity
+          .value,
+      closeTo(41 / 83, .01),
+    );
+    expect(find.byType(f.EntrancePageTransition), findsNothing);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('外观'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
     final page = find.byType(AppearancePage);
     expect(page, findsOneWidget);
     final route = ModalRoute.of(tester.element(page))!;
+    expect(route.transitionDuration, const Duration(milliseconds: 83));
+    await tester.pumpAndSettle();
     expect(route.animation!.isCompleted, isTrue);
-    expect(route.transitionDuration, Duration.zero);
     expect(find.byWidgetPredicate(_isFading), findsNothing);
     await app.dispose(tester);
   });
@@ -94,7 +105,7 @@ void main() {
       findsOneWidget,
     );
     final initialOpacity = tester.widget<FadeTransition>(fade).opacity.value;
-    expect(initialOpacity, closeTo(Curves.easeOutCubic.transform(0.5), 0.001));
+    expect(initialOpacity, closeTo(.4, .001));
 
     void expectStationarySidebars() {
       final sidebars = find.byType(AppSidebar);
@@ -116,10 +127,10 @@ void main() {
     }
 
     expectStationarySidebars();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     app.router.pop();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
     expect(
       tester.widget<FadeTransition>(fade).opacity.value,
       closeTo(initialOpacity, 0.001),
@@ -130,7 +141,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('同级分支只淡入内容，外观压栈使用页面转场', (tester) async {
+  testWidgets('同级分支使用进入转场，外观压栈使用钻取转场', (tester) async {
     final app = await _pumpApp(tester, size: const Size(1280, 800));
     final bar = find.byKey(const ValueKey('sidebar-settings'));
     final barPosition = tester.getTopLeft(bar);
@@ -138,7 +149,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 75));
     final branchFade = _inFlightFade(find.text('外观'));
-    expect(tester.widget<FadeTransition>(branchFade).opacity.value, 0.5);
+    expect(tester.widget<FadeTransition>(branchFade).opacity.value, .3);
+    expect(
+      find.ancestor(
+        of: branchFade,
+        matching: find.byType(f.EntrancePageTransition),
+      ),
+      findsOneWidget,
+    );
     expect(tester.getTopLeft(bar), barPosition);
     expect(_inFlightFade(bar), findsNothing);
     await tester.pumpAndSettle();
@@ -147,6 +165,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(_inFlightFade(find.byType(AppearancePage)), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: _inFlightFade(find.byType(AppearancePage)),
+        matching: find.byType(f.DrillInPageTransition),
+      ),
+      findsOneWidget,
+    );
     expect(_inFlightFade(bar), findsNothing);
     expect(tester.getTopLeft(bar), barPosition);
     await tester.pumpAndSettle();
@@ -212,7 +237,7 @@ void main() {
     await app.dispose(tester);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
-  testWidgets('Windows Esc 和鼠标侧键返回，搜索框内 Esc 留给输入框', (tester) async {
+  testWidgets('Windows Esc、Alt+← 和鼠标侧键返回，搜索框内 Esc 留给输入框', (tester) async {
     final app = await _pumpApp(
       tester,
       location: MeRoutes.root,
@@ -221,6 +246,14 @@ void main() {
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
+
+    await tester.tap(find.text('外观'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, MeRoutes.root);
 

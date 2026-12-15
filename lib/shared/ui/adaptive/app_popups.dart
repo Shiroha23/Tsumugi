@@ -53,13 +53,28 @@ Future<T?> showAppDialog<T>({
         : title == null && content == null && actions == null,
   );
   if (_fluent(context)) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final dialogBuilder =
+        builder ??
+        (_) =>
+            AppDialog<T>(title: title!, content: content!, actions: actions!);
+    final smoke = f.FluentTheme.of(context).resources.smokeFillColorDefault;
+    if (reduce) {
+      return f.showDialog<T>(
+        context: context,
+        barrierColor: smoke,
+        barrierDismissible: barrierDismissible,
+        transitionDuration: const Duration(milliseconds: 83),
+        transitionBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        builder: dialogBuilder,
+      );
+    }
     return f.showDialog<T>(
       context: context,
+      barrierColor: smoke,
       barrierDismissible: barrierDismissible,
-      builder:
-          builder ??
-          (_) =>
-              AppDialog<T>(title: title!, content: content!, actions: actions!),
+      builder: dialogBuilder,
     );
   }
   return showDialog<T>(
@@ -91,11 +106,20 @@ class AppDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_fluent(context)) {
+      final defaultFirst = [
+        ...actions.where((action) => action.label != '取消'),
+        ...actions.where((action) => action.label == '取消'),
+      ];
       return f.ContentDialog(
+        constraints: const BoxConstraints(
+          minWidth: 320,
+          maxWidth: 548,
+          maxHeight: 756,
+        ),
         title: title,
         content: SingleChildScrollView(child: content),
         actions: [
-          for (final action in actions) _PopupActionButton(action: action),
+          for (final action in defaultFirst) _PopupActionButton(action: action),
         ],
       );
     }
@@ -644,11 +668,14 @@ Future<T?> _showFlyout<T>(
   try {
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted || !entry.mounted) return null;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      return await controller.showFlyout<T>(builder: builder);
+    }
     return await controller.showFlyout<T>(
       builder: builder,
-      transitionDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : null,
+      transitionDuration: const Duration(milliseconds: 83),
+      transitionBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
     );
   } finally {
     entry.remove();

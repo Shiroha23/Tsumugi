@@ -24,7 +24,7 @@ class DownloadsPage extends ConsumerWidget {
         actions: [
           AppPageAction.custom(
             AppButton(
-              variant: AppButtonVariant.text,
+              variant: AppButtonVariant.subtle,
               onPressed: hasTasks
                   ? ref.read(downloadManagerProvider).pauseAll
                   : null,
@@ -33,7 +33,7 @@ class DownloadsPage extends ConsumerWidget {
           ),
           AppPageAction.custom(
             AppButton(
-              variant: AppButtonVariant.text,
+              variant: AppButtonVariant.dangerText,
               onPressed: total.value == null || total.value == 0
                   ? null
                   : () => DownloadUsageTile._confirmClear(context, ref),

@@ -40,7 +40,7 @@ class VideoPlayerLayout extends StatelessWidget {
                   : appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth >= (fluent ? 640 : 900)) {
+                  if (constraints.maxWidth >= (fluent ? 600 : 900)) {
                     return Row(
                       children: [
                         Expanded(child: player),

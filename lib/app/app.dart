@@ -65,13 +65,16 @@ class TsumugiApp extends ConsumerWidget {
         themeMode: mode,
         theme: buildFluentTheme(Brightness.light, accent, contrast),
         darkTheme: buildFluentTheme(Brightness.dark, accent, contrast),
-        builder: (context, child) => Theme(
-          data: fluentBridge(f.FluentTheme.of(context), contrast),
-          child: ScaffoldMessenger(
+        builder: (context, child) {
+          final content = ScaffoldMessenger(
             key: messenger,
             child: AccessKeys(child: frame(context, child)),
-          ),
-        ),
+          );
+          return Theme(
+            data: fluentBridge(f.FluentTheme.of(context), contrast),
+            child: contrast ? f.DisableAcrylic(child: content) : content,
+          );
+        },
       );
     }
     final useWallpaper =

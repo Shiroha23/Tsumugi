@@ -401,9 +401,11 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       builder: (context, constraints) {
         if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
           final insets = fluentPageInsets(context);
-          final columns = ((constraints.maxWidth - insets.horizontal) / 170)
-              .floor()
-              .clamp(1, 4);
+          final columns = switch (fluentPaneMode(context)) {
+            f.PaneDisplayMode.expanded => 4,
+            f.PaneDisplayMode.compact => 3,
+            _ => 2,
+          };
           final captionBack =
               WindowCaptionScope.maybeOf(context)?.hasBack ?? false;
           return Scaffold(
@@ -437,7 +439,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                                 ),
                               ),
                               const SizedBox.square(
-                                dimension: 22,
+                                dimension: 16,
                                 child: AppProgressRing(strokeWidth: 2),
                               ),
                             ],
@@ -595,6 +597,10 @@ class _HeaderState extends State<_Header> {
     };
     final description = detail.description?.trim();
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final fluent = f.FluentTheme.of(context);
+      final metadata = fluent.typography.caption?.copyWith(
+        color: fluent.resources.textFillColorSecondary,
+      );
       return LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 490;
@@ -620,7 +626,7 @@ class _HeaderState extends State<_Header> {
                       sourceId: widget.sourceId,
                       url: detail.cover,
                       headers: widget.coverHeaders,
-                      width: compact ? 92 : 160,
+                      width: constraints.maxWidth < 360 ? 92 : 160,
                       aspectRatio: _Header.coverAspectRatio,
                     ),
                   ),
@@ -638,10 +644,10 @@ class _HeaderState extends State<_Header> {
                             status != null)
                           Text(
                             [?detail.author, ?sourceName, ?status].join(' · '),
-                            style: muted,
+                            style: metadata,
                           ),
                         if (detail.updatedAt case final updated?)
-                          Text('更新于 $updated', style: muted),
+                          Text('更新于 $updated', style: metadata),
                         if (detail.tags.isNotEmpty)
                           Wrap(
                             spacing: 6,
@@ -651,7 +657,7 @@ class _HeaderState extends State<_Header> {
                                 AppChip(
                                   label: Text(
                                     tag,
-                                    style: const TextStyle(fontSize: 12),
+                                    style: fluent.typography.caption,
                                   ),
                                 ),
                             ],

@@ -440,11 +440,15 @@ f.FluentThemeData buildFluentTheme(
   final dark = brightness == Brightness.dark;
   final foreground = dark ? Colors.white : Colors.black;
   final background = dark ? Colors.black : Colors.white;
+  final systemAccent =
+      (dark ? accent?.dark : accent?.light) ?? const Color(0xff0078d4);
   final resources = highContrast
       ? (dark
             ? f.ResourceDictionary.dark(
                 textFillColorPrimary: foreground,
                 textFillColorSecondary: foreground,
+                textFillColorTertiary: foreground,
+                layerFillColorDefault: background,
                 solidBackgroundFillColorBase: background,
                 cardBackgroundFillColorDefault: background,
                 dividerStrokeColorDefault: foreground,
@@ -454,6 +458,8 @@ f.FluentThemeData buildFluentTheme(
             : f.ResourceDictionary.light(
                 textFillColorPrimary: foreground,
                 textFillColorSecondary: foreground,
+                textFillColorTertiary: foreground,
+                layerFillColorDefault: background,
                 solidBackgroundFillColorBase: background,
                 cardBackgroundFillColorDefault: background,
                 dividerStrokeColorDefault: foreground,
@@ -474,10 +480,27 @@ f.FluentThemeData buildFluentTheme(
   return f.FluentThemeData(
     brightness: brightness,
     resources: resources,
-    accentColor: f.ColorExtension(
-      (dark ? accent?.dark : accent?.light) ??
-          (dark ? f.Colors.blue.lightest : const Color(0xff005fb8)),
-    ).toAccentColor(),
+    accentColor: f.ColorExtension(systemAccent).toAccentColor(),
+    buttonTheme: f.ButtonThemeData(
+      hyperlinkButtonStyle: f.ButtonStyle(
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontWeight: FontWeight.w400, letterSpacing: 0),
+        ),
+      ),
+    ),
+    dialogTheme: f.ContentDialogThemeData(
+      decoration: BoxDecoration(
+        color: resources.solidBackgroundFillColorBase,
+        border: Border.all(color: resources.surfaceStrokeColorDefault),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+      bodyPadding: EdgeInsets.zero,
+      titlePadding: const EdgeInsets.only(bottom: 8),
+      actionsDecoration: const BoxDecoration(),
+      actionsPadding: const EdgeInsets.all(24),
+      actionsSpacing: 8,
+    ),
     typography: f.Typography.raw(
       caption: style(12, 16),
       body: style(14, 20),
@@ -495,7 +518,7 @@ f.FluentThemeData buildFluentTheme(
 ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
   final r = theme.resources;
   final t = theme.typography;
-  final accent = theme.accentColor.normal;
+  final accent = theme.accentColor.defaultBrushFor(theme.brightness);
   final c = AppColors(
     background: r.solidBackgroundFillColorBase,
     sidebar: r.solidBackgroundFillColorBase,
@@ -506,10 +529,10 @@ ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
     text: r.textFillColorPrimary,
     textSecondary: r.textFillColorSecondary,
     accent: accent,
-    onAccent: contrastRatio(accent, Colors.white) >= 4.5
-        ? Colors.white
-        : Colors.black,
-    coverHairline: r.cardStrokeColorDefault,
+    onAccent: r.textOnAccentFillColorPrimary,
+    coverHairline: highContrast
+        ? r.dividerStrokeColorDefault
+        : r.subtleFillColorTransparent,
     highContrast: highContrast,
   );
   final type = AppTypography(
@@ -544,6 +567,8 @@ ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
           onSurface: c.text,
           onSurfaceVariant: c.textSecondary,
           outlineVariant: c.divider,
+          error: r.systemFillColorCritical,
+          errorContainer: r.systemFillColorCriticalBackground,
         ),
     textTheme: TextTheme(
       displayLarge: t.display,

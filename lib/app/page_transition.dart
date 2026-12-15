@@ -1,8 +1,9 @@
-import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/theme/app_tokens.dart';
+import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/platform_style.dart';
+import '../shared/widgets/app_route_page.dart';
 
 class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   const AppPageTransitionsBuilder();
@@ -31,17 +32,16 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child, {
     bool drillIn = false,
   }) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final progress = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-      return drillIn
-          ? f.DrillInPageTransition(animation: progress, child: child)
-          : f.EntrancePageTransition(
-              animation: progress,
-              startFrom: 0.06,
-              child: child,
-            );
+      return fluentTransition(
+        context,
+        animation,
+        child,
+        drillIn:
+            drillIn || route is AppPageRoute<dynamic> && route.fluentDrillIn,
+      );
     }
+    if (MediaQuery.disableAnimationsOf(context)) return child;
 
     return ColoredBox(
       // 背景覆盖整个内容区，只有前景随动画改变透明度和位置。

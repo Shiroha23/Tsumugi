@@ -17,6 +17,7 @@ import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -139,7 +140,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources/manage');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(find.text('S'), findsNothing);
     expect(find.byKey(const ValueKey('manage-source-filter')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -148,7 +149,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.text('C'), findsNothing);
-    expect(app.router.state.uri.path, '/sources/manage');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
@@ -243,7 +244,7 @@ void main() {
     expect(find.text('播放器'), findsNothing);
   });
 
-  testWidgets('系统高对比度切换深浅主题，减弱动态效果取消转场', variant: windows, (tester) async {
+  testWidgets('系统高对比度切换深浅主题，减弱动态效果只淡入淡出', variant: windows, (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(
           highContrast: true,
@@ -269,9 +270,11 @@ void main() {
 
     unawaited(app.router.push<void>(Routes.search));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
     final route = ModalRoute.of(tester.element(find.byType(SearchPage)))!;
-    expect(route.transitionDuration, Duration.zero);
-    expect(route.reverseTransitionDuration, Duration.zero);
+    expect(route.transitionDuration, const Duration(milliseconds: 83));
+    await tester.pumpAndSettle();
+    expect(route.reverseTransitionDuration, const Duration(milliseconds: 83));
     expect(route.animation!.isCompleted, isTrue);
     await app.dispose(tester);
   });

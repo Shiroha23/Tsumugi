@@ -35,6 +35,11 @@ class _FramedRoute<T> extends AppPageRoute<T> {
   _FramedRoute(FramedPage<T> super.page);
 
   FramedPage<T> get _page => settings as FramedPage<T>;
+  @override
+  bool get fluentDrillIn =>
+      RegExp(r'^/(comic|novel|video)/').hasMatch(_page.location) ||
+      _page.location.startsWith('/source/') &&
+          _page.location.split('/').length > 3;
 
   @override
   Widget buildContent(BuildContext context) =>
@@ -111,8 +116,6 @@ class _SidebarFrameState extends State<SidebarFrame> {
               widget.route,
               widget.route.animation!,
               widget.child,
-              drillIn: RegExp(r'^/(comic|novel|video)/')
-                  .hasMatch(widget.location),
             ),
           ),
         ),

@@ -643,7 +643,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
             MediaQuery.highContrastOf(context),
           ),
           child: Scaffold(
-            backgroundColor: dark.solidBackgroundFillColorBase,
+            backgroundColor: Colors.black,
             body: Focus(
               focusNode: _focusNode,
               autofocus: true,
@@ -672,8 +672,14 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                     ),
                   Expanded(
                     child: MouseRegion(
+                      cursor: _showToolbar || chapter.hasError
+                          ? MouseCursor.defer
+                          : SystemMouseCursors.none,
                       onHover: (_) => _revealFluentToolbar(),
-                      onExit: (_) => _scheduleToolbarHide(),
+                      onExit: (_) {
+                        _hideToolbar?.cancel();
+                        if (_showToolbar) setState(() => _showToolbar = false);
+                      },
                       child: Stack(
                         children: [
                           Positioned.fill(
@@ -1254,41 +1260,43 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (modeMenu != null) {
       final theme = f.FluentTheme.of(context);
-      return f.Card(
-        borderRadius: BorderRadius.circular(8),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: DefaultTextStyle.merge(
-          style: theme.typography.caption,
-          child: Row(
-            spacing: 4,
-            children: [
-              AppButton(
-                variant: AppButtonVariant.text,
-                onPressed: hasPrevious ? onPrevious : null,
-                child: const Text('上一章'),
-              ),
-              if (count > 0) Text('${page + 1} / $count'),
-              Expanded(
-                child: count > 1
-                    ? Directionality(
-                        textDirection: rtl
-                            ? TextDirection.rtl
-                            : TextDirection.ltr,
-                        child: _PageSlider(
-                          page: page,
-                          count: count,
-                          onJump: onJump,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              AppButton(
-                variant: AppButtonVariant.text,
-                onPressed: hasNext ? onNext : null,
-                child: const Text('下一章'),
-              ),
-              ?modeMenu,
-            ],
+      return f.Acrylic(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: DefaultTextStyle.merge(
+            style: theme.typography.caption,
+            child: Row(
+              spacing: 4,
+              children: [
+                AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: hasPrevious ? onPrevious : null,
+                  child: const Text('上一章'),
+                ),
+                if (count > 0) Text('${page + 1} / $count'),
+                Expanded(
+                  child: count > 1
+                      ? Directionality(
+                          textDirection: rtl
+                              ? TextDirection.rtl
+                              : TextDirection.ltr,
+                          child: _PageSlider(
+                            page: page,
+                            count: count,
+                            onJump: onJump,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: hasNext ? onNext : null,
+                  child: const Text('下一章'),
+                ),
+                ?modeMenu,
+              ],
+            ),
           ),
         ),
       );

@@ -186,7 +186,7 @@ class SourceAppPage extends ConsumerWidget {
                           true)))
             const AppPageAction.custom(
               SizedBox.square(
-                dimension: 22,
+                dimension: 16,
                 child: AppProgressRing(strokeWidth: 2),
               ),
             ),
@@ -234,7 +234,7 @@ class SourceAppPage extends ConsumerWidget {
         bottom: showTabs && topTabs && !searching
             ? fluent
                   ? PreferredSize(
-                      preferredSize: const Size.fromHeight(36),
+                      preferredSize: const Size.fromHeight(48),
                       child: Padding(
                         padding: fluentPageInsets(context)
                             .copyWith(top: 0, bottom: 8),

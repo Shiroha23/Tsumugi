@@ -234,11 +234,14 @@ const searchItemGridPadding = 12.0;
 
 SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
   BuildContext context,
-  double width, {
-  double targetWidth = 132,
-}) {
+  double width,
+) {
   const gap = 16.0;
-  final columns = ((width + gap) / (targetWidth + gap)).round().clamp(1, 20);
+  final titleScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+  final columns = math.max(
+    2,
+    ((width + gap) / (120 * titleScale + gap)).floor(),
+  );
   final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
   return SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: columns,
@@ -246,7 +249,7 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
     mainAxisSpacing: 18,
     mainAxisExtent:
         columnWidth / SearchItemCard.coverAspectRatio +
-        SearchItemCard.titleGap +
+        SearchItemCard.fluentTitleGap +
         SearchItemCard.titleHeight(context),
   );
 }

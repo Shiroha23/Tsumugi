@@ -1,7 +1,9 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -135,9 +137,9 @@ class SourceAppFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide =
-        AppPlatformStyle.of(context) == AppPlatformStyle.fluent ||
-        WindowClass.of(context) != WindowClass.compact;
+    final wide = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? fluentPaneMode(context) == f.PaneDisplayMode.expanded
+        : WindowClass.of(context) != WindowClass.compact;
     final hidden = wide
         ? const <AppFilterView>[]
         : page.filters.skip(3).where(_hasRow).toList();
@@ -239,7 +241,7 @@ class _FilterGroup extends StatelessWidget {
     children: [
       SizedBox(
         width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-            ? 42
+            ? 56
             : (MediaQuery.sizeOf(context).width * 0.23)
                   .clamp(56.0, 112.0)
                   .toDouble(),
@@ -261,11 +263,14 @@ class _FilterGroup extends StatelessWidget {
       children: [
         for (final option in options)
           if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent)
-            AppButton(
-              variant: filter.selected.elementAtOrNull(level) == option
-                  ? AppButtonVariant.primary
-                  : AppButtonVariant.secondary,
-              onPressed: filter.loading ? null : () => onSelect(level, option),
+            f.ToggleButton(
+              checked: filter.selected.elementAtOrNull(level) == option,
+              onChanged: filter.loading
+                  ? null
+                  : (checked) {
+                      if (checked) onSelect(level, option);
+                    },
+              style: _smallToggle,
               child: Text(option.name),
             )
           else
@@ -282,3 +287,14 @@ class _FilterGroup extends StatelessWidget {
     ),
   );
 }
+
+const _smallFilterButton = f.ButtonStyle(
+  padding: WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  ),
+);
+
+const _smallToggle = f.ToggleButtonThemeData(
+  checkedButtonStyle: _smallFilterButton,
+  uncheckedButtonStyle: _smallFilterButton,
+);

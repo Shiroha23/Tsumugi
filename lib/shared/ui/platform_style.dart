@@ -65,16 +65,24 @@ class WindowCaptionScope extends InheritedWidget {
     required this.hasBack,
     this.mica = false,
     this.caption,
+    this.paneToggle,
     required super.child,
   });
   final bool hasBack;
   final bool mica;
   final WindowCaptionController? caption;
+  final WindowPaneToggleController? paneToggle;
   static WindowCaptionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WindowCaptionScope>();
   @override
   bool updateShouldNotify(WindowCaptionScope oldWidget) =>
       mica != oldWidget.mica || hasBack != oldWidget.hasBack;
+}
+
+class WindowPaneToggleController extends ValueNotifier<VoidCallback?> {
+  WindowPaneToggleController() : super(null);
+
+  bool get attached => hasListeners;
 }
 
 class WindowCaptionController extends ValueNotifier<WindowCaptionData?> {

@@ -72,7 +72,27 @@ class AppTextField extends StatelessWidget {
             inputFormatters: inputFormatters,
             placeholder: hintText,
             prefix: prefix == null ? null : AppIcons.widget(context, prefix!),
-            suffix: suffix,
+            suffix: controller == null || !enabled
+                ? suffix
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder(
+                        valueListenable: controller!,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : AppIconButton(
+                                label: '清除文本',
+                                icon: const Icon(Icons.close, size: 12),
+                                onPressed: () {
+                                  controller!.clear();
+                                  onChanged?.call('');
+                                },
+                              ),
+                      ),
+                      ?suffix,
+                    ],
+                  ),
           )
         : TextField(
             controller: controller,

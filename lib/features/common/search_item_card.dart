@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import 'cover_action.dart';
@@ -20,6 +21,12 @@ class SearchItemCard extends ConsumerWidget {
 
   static const coverAspectRatio = 3 / 4;
   static const titleGap = 4.0;
+  static const fluentTitleGap = 6.0;
+
+  static double titleGapOf(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+      ? fluentTitleGap
+      : titleGap;
 
   static double titleHeight(BuildContext context) {
     var style = DefaultTextStyle.of(context).style
@@ -60,7 +67,7 @@ class SearchItemCard extends ConsumerWidget {
           headers: item.coverHeaders,
           aspectRatio: coverAspectRatio,
         ),
-        const SizedBox(height: titleGap),
+        SizedBox(height: titleGapOf(context)),
         Flexible(
           child: Semantics(
             excludeSemantics: true,
@@ -81,12 +88,12 @@ class SearchItemCardSkeleton extends StatelessWidget {
   const SearchItemCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SkeletonCover(aspectRatio: SearchItemCard.coverAspectRatio),
-      SizedBox(height: SearchItemCard.titleGap),
-      Flexible(
+      const SkeletonCover(aspectRatio: SearchItemCard.coverAspectRatio),
+      SizedBox(height: SearchItemCard.titleGapOf(context)),
+      const Flexible(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

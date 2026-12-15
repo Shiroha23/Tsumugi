@@ -1,3 +1,5 @@
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/sources/import_source_dialog.dart';
+import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/platform_style.dart';
+import 'theme.dart' show buildFluentTheme;
 
 abstract final class WindowChrome {
   static const _channel = OptionalMethodChannel('tsumugi/window');
@@ -71,27 +75,31 @@ class WindowFrame extends StatefulWidget {
   State<WindowFrame> createState() => _WindowFrameState();
 }
 
-class _WindowFrameState extends State<WindowFrame> {
+class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   static const height = 32.0;
-  static const back = Rect.fromLTWH(8, 0, 40, 32);
+  static const back = Rect.fromLTWH(4, 0, 40, 32);
   static const _systemButtonsWidth = 138.0;
   static const _settingsWidth = 92.0;
   final _caption = WindowCaptionController();
+  final _paneToggle = WindowPaneToggleController();
   double _windowWidth = 0;
   List<Rect> _captionRects = const [];
   String? backdrop;
   bool captionRegistered = false;
   bool canPop = false;
   bool? dark;
+  bool _windowFocused = true;
 
   @override
   void initState() {
     super.initState();
     final binding = WidgetsBinding.instance;
+    binding.addObserver(this);
     binding.deferFirstFrame();
     _prepare().whenComplete(binding.allowFirstFrame);
     widget.router.routerDelegate.addListener(_syncBack);
     _caption.addListener(_syncBack);
+    _paneToggle.addListener(_syncBack);
     WindowChrome.listenForDrops((path) async {
       if (!mounted) return;
       final overlay =
@@ -125,16 +133,12 @@ class _WindowFrameState extends State<WindowFrame> {
       if (!mounted || !captionRegistered || backdrop == null) return;
       final path = widget.router.state.uri.path;
       final enabled =
-          widget.router.canPop() &&
-          !const {
-            '/me/appearance',
-            '/me/video',
-            '/me/sync',
-            '/me/about',
-          }.contains(path);
+          widget.router.canPop() || _captionBackTarget(path) != null;
       if (enabled != canPop) setState(() => canPop = enabled);
       final rects = [
         if (enabled) back,
+        if (_paneToggle.value != null && _windowWidth <= 640)
+          _hamburgerRect(enabled),
         if (_caption.value?.onSettings != null &&
             _windowWidth > _systemButtonsWidth + _settingsWidth)
           Rect.fromLTWH(
@@ -152,12 +156,39 @@ class _WindowFrameState extends State<WindowFrame> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     WindowChrome.listenForDrops(null);
     widget.router.routerDelegate.removeListener(_syncBack);
     _caption.dispose();
+    _paneToggle.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
     super.dispose();
   }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId != View.of(context).viewId) return;
+    final focused = event.state == ViewFocusState.focused;
+    if (_windowFocused != focused) setState(() => _windowFocused = focused);
+  }
+
+  String? _captionBackTarget(String path) => const {
+    '/me/appearance': '/me',
+    '/me/video': '/me',
+    '/me/sync': '/me',
+    '/me/about': '/me',
+  }[path];
+
+  void _goBack() {
+    if (_captionBackTarget(widget.router.state.uri.path) case final target?) {
+      widget.router.go(target);
+    } else {
+      widget.router.routerDelegate.popRoute();
+    }
+  }
+
+  Rect _hamburgerRect(bool hasBack) =>
+      Rect.fromLTWH(hasBack ? back.right : 4, 0, 40, height);
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +200,12 @@ class _WindowFrameState extends State<WindowFrame> {
     }
     final highContrast = MediaQuery.highContrastOf(context);
     final showMica = backdrop == 'mica' && !highContrast;
-    final base = highContrast ? theme.colorScheme.surface : _windowBase(isDark);
+    final fluent =
+        f.FluentTheme.maybeOf(context) ??
+        buildFluentTheme(theme.brightness, null, highContrast);
+    final base = fluent.resources.solidBackgroundFillColorBase;
+    Widget captionElement(Widget child) =>
+        _windowFocused ? child : Opacity(opacity: .5, child: child);
     if (backdrop == 'legacy') {
       return ColoredBox(color: base, child: widget.child);
     }
@@ -181,9 +217,10 @@ class _WindowFrameState extends State<WindowFrame> {
     return WindowCaptionScope(
       hasBack: canPop,
       caption: _caption,
+      paneToggle: _paneToggle,
       mica: showMica,
       child: ColoredBox(
-        color: Colors.transparent,
+        color: showMica ? Colors.transparent : base,
         child: Column(
           children: [
             SizedBox(
@@ -195,45 +232,92 @@ class _WindowFrameState extends State<WindowFrame> {
                     if (canPop)
                       Positioned.fromRect(
                         rect: back,
-                        child: f.IconButton(
-                          onPressed: widget.router.routerDelegate.popRoute,
-                          icon: const Icon(
-                            f.FluentIcons.back,
-                            size: 16,
-                            semanticLabel: '返回',
+                        child: captionElement(
+                          f.IconButton(
+                            onPressed: _goBack,
+                            icon: const Icon(
+                              f.FluentIcons.back,
+                              size: 16,
+                              semanticLabel: '返回',
+                            ),
                           ),
                         ),
                       ),
-                    Positioned.fill(
-                      left: canPop ? 56 : 16,
-                      right: _systemButtonsWidth,
-                      child: ValueListenableBuilder(
-                        valueListenable: _caption,
-                        builder: (context, caption, _) => Row(
+                    ValueListenableBuilder(
+                      valueListenable: _paneToggle,
+                      builder: (context, toggle, _) {
+                        final minimal =
+                            toggle != null &&
+                            fluentPaneMode(context) ==
+                                f.PaneDisplayMode.minimal;
+                        return Stack(
                           children: [
-                            Expanded(
-                              child: Text(
-                                caption?.title ?? 'Tsumugi',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                            if (caption?.onSettings case final action?)
-                              SizedBox(
-                                width: _settingsWidth,
-                                child: f.Button(
-                                  onPressed: action,
-                                  child: const Text(
-                                    'Aa 阅读设置',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                            if (minimal)
+                              Positioned.fromRect(
+                                rect: _hamburgerRect(canPop),
+                                child: captionElement(
+                                  f.IconButton(
+                                    onPressed: toggle,
+                                    icon: const Icon(
+                                      f.FluentIcons.global_nav_button,
+                                      size: 16,
+                                      semanticLabel: '导航菜单',
+                                    ),
                                   ),
                                 ),
                               ),
+                            Positioned.fill(
+                              left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
+                              right: _systemButtonsWidth,
+                              child: ValueListenableBuilder(
+                                valueListenable: _caption,
+                                builder: (context, caption, _) => Row(
+                                  spacing: 16,
+                                  children: [
+                                    captionElement(
+                                      const Icon(
+                                        f.FluentIcons.library,
+                                        size: 16,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        caption?.title ?? 'Tsumugi',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: fluent.typography.caption
+                                            ?.copyWith(
+                                              color: _windowFocused
+                                                  ? fluent
+                                                        .resources
+                                                        .textFillColorPrimary
+                                                  : fluent
+                                                        .resources
+                                                        .textFillColorTertiary,
+                                            ),
+                                      ),
+                                    ),
+                                    if (caption?.onSettings case final action?)
+                                      SizedBox(
+                                        width: _settingsWidth,
+                                        child: captionElement(
+                                          f.HyperlinkButton(
+                                            onPressed: action,
+                                            child: const Text(
+                                              'Aa 阅读设置',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ],
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -336,6 +420,37 @@ class WindowLayer extends StatelessWidget {
     final contrast = MediaQuery.highContrastOf(context);
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final resources = fluent ? f.FluentTheme.maybeOf(context)?.resources : null;
+    if (resources != null) {
+      final minimal = fluentPaneMode(context) == f.PaneDisplayMode.minimal;
+      final fill = resources.layerFillColorDefault;
+      return DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _FluentLayerBorder(
+          resources.cardStrokeColorDefault,
+          minimal,
+        ),
+        child: Material(
+          clipBehavior: Clip.antiAlias,
+          color: scope?.mica == true
+              ? fill
+              : Color.alphaBlend(fill, resources.solidBackgroundFillColorBase),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(minimal ? 0 : 8),
+          ),
+          child: scope != null
+              ? child
+              : Theme(
+                  data: theme.copyWith(
+                    scaffoldBackgroundColor: Colors.transparent,
+                    appBarTheme: theme.appBarTheme.copyWith(
+                      backgroundColor: Colors.transparent,
+                    ),
+                  ),
+                  child: child,
+                ),
+        ),
+      );
+    }
     final fill =
         resources?.layerFillColorDefault ??
         (dark ? const Color(0x4d3a3a3a) : const Color(0x80ffffff));
@@ -370,6 +485,48 @@ class WindowLayer extends StatelessWidget {
               ),
               child: child,
             ),
+    );
+  }
+}
+
+class _FluentLayerBorder extends Decoration {
+  const _FluentLayerBorder(this.color, this.minimal);
+
+  final Color color;
+  final bool minimal;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _FluentLayerBorderPainter(color, minimal);
+}
+
+class _FluentLayerBorderPainter extends BoxPainter {
+  _FluentLayerBorderPainter(this.color, this.minimal);
+
+  final Color color;
+  final bool minimal;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size!;
+    final edge = Path()
+      ..moveTo(offset.dx + size.width, offset.dy + .5)
+      ..lineTo(offset.dx + (minimal ? 0 : 8), offset.dy + .5);
+    if (!minimal) {
+      edge
+        ..arcToPoint(
+          offset + const Offset(.5, 8),
+          radius: const Radius.circular(7.5),
+          clockwise: false,
+        )
+        ..lineTo(offset.dx + .5, offset.dy + size.height);
+    }
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
     );
   }
 }

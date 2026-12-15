@@ -151,12 +151,17 @@ class DownloadsList extends ConsumerWidget {
 
       final label = item.item.mediaType == MediaType.video ? '集' : '章';
       final completed = '${done.length}/${mine.length} $label';
+      final partial = running.fold(0.0, (sum, unit) {
+        final total = unit.totalFiles;
+        return sum +
+            (total > 0 ? (unit.completedFiles / total).clamp(0.0, 1.0) : 0.0);
+      });
       final row = Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: FluentCardRow(
-          height: 68,
+          height: 60,
           leading: SizedBox(
-            width: 36,
+            width: 32,
             child: CoverImage(
               sourceId: item.sourceId,
               url: item.item.cover,
@@ -181,7 +186,7 @@ class DownloadsList extends ConsumerWidget {
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 360),
                         child: AppProgressBar(
-                          value: done.length / mine.length,
+                          value: (done.length + partial) / mine.length,
                           minHeight: 3,
                         ),
                       ),

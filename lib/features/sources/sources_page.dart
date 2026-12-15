@@ -500,8 +500,7 @@ class _SourceTile extends StatelessWidget {
         child: AppActionRegion(
           onContextMenu: onActions,
           child: FluentCardRow(
-            height: 62,
-            leading: FluentSourceIcon(source.name),
+            leading: FluentSourceIcon(source.name, size: 20),
             title: Text(
               source.name,
               maxLines: 1,

@@ -33,18 +33,21 @@ class AppDropdown<T> extends StatelessWidget {
     if (_fluent(context)) {
       final combo = Semantics(
         label: semanticLabel,
-        child: f.ComboBox<T>(
-          value: value,
-          onChanged: onChanged,
-          placeholder: hint,
-          isExpanded: isExpanded || decoration != null,
-          items: [
-            for (final item in items)
-              f.ComboBoxItem<T>(
-                value: item.value,
-                child: Text(item.label, overflow: overflow),
-              ),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 160),
+          child: f.ComboBox<T>(
+            value: value,
+            onChanged: onChanged,
+            placeholder: hint,
+            isExpanded: isExpanded || decoration != null,
+            items: [
+              for (final item in items)
+                f.ComboBoxItem<T>(
+                  value: item.value,
+                  child: Text(item.label, overflow: overflow),
+                ),
+            ],
+          ),
         ),
       );
       return decoration?.labelText == null

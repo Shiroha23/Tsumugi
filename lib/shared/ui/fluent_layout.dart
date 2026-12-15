@@ -3,14 +3,68 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_icons.dart';
 
+f.PaneDisplayMode fluentPaneMode(BuildContext context) =>
+    switch (MediaQuery.sizeOf(context).width) {
+      <= 640 => f.PaneDisplayMode.minimal,
+      < 1008 => f.PaneDisplayMode.compact,
+      _ => f.PaneDisplayMode.expanded,
+    };
+
+const fluentHeaderHeight = 52.0;
+const fluentRepositionCurve = Cubic(.55, .55, 0, 1);
+
 EdgeInsets fluentPageInsets(BuildContext context) {
-  final width = MediaQuery.sizeOf(context).width;
-  final horizontal = width < 480
-      ? 16.0
-      : width < 1008
-      ? 24.0
-      : 36.0;
-  return EdgeInsets.fromLTRB(horizontal, 28, horizontal, 0);
+  final horizontal = fluentPaneMode(context) == f.PaneDisplayMode.minimal
+      ? 12.0
+      : 24.0;
+  return EdgeInsets.fromLTRB(horizontal, 24, horizontal, 0);
+}
+
+Widget fluentTransition(
+  BuildContext context,
+  Animation<double> animation,
+  Widget child, {
+  bool drillIn = false,
+}) {
+  if (MediaQuery.disableAnimationsOf(context)) {
+    return FadeTransition(opacity: animation, child: child);
+  }
+  return drillIn
+      ? f.DrillInPageTransition(animation: animation, child: child)
+      : f.EntrancePageTransition(animation: animation, child: child);
+}
+
+class FluentEmptyPosition extends StatelessWidget {
+  const FluentEmptyPosition({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => constraints.hasBoundedHeight
+        ? CustomSingleChildLayout(delegate: const _EmptyLayout(), child: child)
+        : Center(child: child),
+  );
+}
+
+class _EmptyLayout extends SingleChildLayoutDelegate {
+  const _EmptyLayout();
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    (size.width - childSize.width) / 2,
+    (size.height * .35 - childSize.height / 2).clamp(
+      0.0,
+      size.height - childSize.height,
+    ),
+  );
+
+  @override
+  bool shouldRelayout(_EmptyLayout oldDelegate) => false;
 }
 
 class FluentSectionHeading extends StatelessWidget {
@@ -48,20 +102,22 @@ class FluentSourceIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: theme.resources.subtleFillColorSecondary,
+        color: theme.resources.controlFillColorSecondary,
         borderRadius: BorderRadius.circular(size == 20 ? 4 : 6),
+        border: Border.all(color: theme.resources.controlStrokeColorDefault),
       ),
       child: Text(
         name.characters.firstOrNull ?? '?',
         style: theme.typography.bodyStrong?.copyWith(
           fontSize: size == 20 ? 11 : 14,
+          color: theme.resources.textFillColorPrimary,
         ),
       ),
     );
   }
 }
 
-class FluentCardRow extends StatelessWidget {
+class FluentCardRow extends StatefulWidget {
   const FluentCardRow({
     super.key,
     required this.title,
@@ -71,6 +127,8 @@ class FluentCardRow extends StatelessWidget {
     this.onPressed,
     this.height = 68,
     this.radius = 4,
+    this.contentCard = false,
+    this.trailingAction,
   });
 
   final Widget title;
@@ -80,18 +138,49 @@ class FluentCardRow extends StatelessWidget {
   final VoidCallback? onPressed;
   final double height;
   final double radius;
+  final bool contentCard;
+  final Widget? trailingAction;
+
+  @override
+  State<FluentCardRow> createState() => _FluentCardRowState();
+}
+
+class _FluentCardRowState extends State<FluentCardRow> {
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final FluentCardRow(
+      :title,
+      :subtitle,
+      :leading,
+      :trailing,
+      :onPressed,
+      :height,
+      :radius,
+      :contentCard,
+      :trailingAction,
+    ) = widget;
     final theme = f.FluentTheme.of(context);
+    final settingsRow = height == 68 && !contentCard;
     final content = ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: contentCard
+            ? const EdgeInsets.all(10)
+            : EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: settingsRow ? 16 : 8,
+              ),
         child: Row(
-          spacing: 16,
+          spacing: settingsRow ? 20 : 16,
           children: [
-            if (leading case final icon?) AppIcons.widget(context, icon),
+            if (leading case final icon?)
+              IconTheme.merge(
+                data: const IconThemeData(size: 20),
+                child: AppIcons.widget(context, icon),
+              ),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -111,12 +200,42 @@ class FluentCardRow extends StatelessWidget {
                 ],
               ),
             ),
-            ?trailing,
+            if (trailing case final action?)
+              if (settingsRow && action is! Icon)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 120),
+                  child: Align(
+                    widthFactor: 1,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: action,
+                  ),
+                )
+              else
+                action,
+            if (trailingAction != null)
+              ExcludeSemantics(
+                excluding: !_hovered && !_focused,
+                child: IgnorePointer(
+                  ignoring: !_hovered && !_focused,
+                  child: Opacity(
+                    opacity: _hovered || _focused ? 1 : 0,
+                    child: trailingAction,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
-    return f.Card(
+    if (contentCard) {
+      return FluentContentCard(
+        child: onPressed == null
+            ? content
+            : f.HoverButton(onPressed: onPressed, builder: (_, _) => content),
+      );
+    }
+    final card = f.Card(
+      backgroundColor: theme.resources.cardBackgroundFillColorDefault,
       borderRadius: BorderRadius.circular(radius),
       padding: EdgeInsets.zero,
       child: onPressed == null
@@ -136,5 +255,91 @@ class FluentCardRow extends StatelessWidget {
               ),
             ),
     );
+    if (trailingAction == null) return card;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: card,
+      ),
+    );
   }
+}
+
+class FluentContentCard extends StatefulWidget {
+  const FluentContentCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<FluentContentCard> createState() => _FluentContentCardState();
+}
+
+class _FluentContentCardState extends State<FluentContentCard> {
+  static const _corners = BorderRadius.all(Radius.circular(8));
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    final colors = theme.resources;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: CustomPaint(
+        painter: MediaQuery.highContrastOf(context)
+            ? null
+            : _ContentCardShadow(
+                colors.smokeFillColorDefault.withValues(
+                  alpha: theme.brightness == Brightness.light ? .14 : .26,
+                ),
+                _corners,
+              ),
+        child: f.Card(
+          backgroundColor: _hovered
+              ? colors.cardBackgroundFillColorSecondary
+              : colors.cardBackgroundFillColorDefault,
+          borderColor: colors.cardStrokeColorDefault,
+          borderRadius: _corners,
+          padding: EdgeInsets.zero,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class _ContentCardShadow extends CustomPainter {
+  const _ContentCardShadow(this.color, this.corners);
+
+  final Color color;
+  final BorderRadius corners;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const offset = Offset(0, 4);
+    final outline = corners.toRRect(Offset.zero & size);
+    canvas.save();
+    // Keep the shadow outside the translucent card fill.
+    canvas.clipPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(outline.outerRect.inflate(32))
+        ..addRRect(outline),
+    );
+    const shadow = BoxShadow(blurRadius: 8);
+    canvas.drawRRect(
+      outline.shift(offset),
+      Paint()
+        ..color = color
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadow.blurSigma),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ContentCardShadow oldDelegate) =>
+      color != oldDelegate.color || corners != oldDelegate.corners;
 }

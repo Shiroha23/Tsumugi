@@ -250,7 +250,7 @@ class _ShelfMatches extends ConsumerWidget {
           const FluentSectionHeading('收藏中'),
           for (final entry in matches)
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 446),
+              constraints: const BoxConstraints(maxWidth: 420),
               child: _ShelfMatchTile(entry: entry),
             ),
           const SizedBox(height: 12),
@@ -291,6 +291,7 @@ class _ShelfMatchTile extends ConsumerWidget {
         key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
         height: 78,
         radius: 8,
+        contentCard: true,
         leading: SizedBox(
           width: 42,
           child: CoverImage(
@@ -476,11 +477,7 @@ class _CardRow extends StatelessWidget {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          final grid = fluentCoverGrid(
-            context,
-            constraints.maxWidth,
-            targetWidth: 118,
-          );
+          final grid = fluentCoverGrid(context, constraints.maxWidth);
           final count = items.isEmpty
               ? grid.crossAxisCount
               : items.length.clamp(0, grid.crossAxisCount);

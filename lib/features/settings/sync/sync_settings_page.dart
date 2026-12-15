@@ -75,6 +75,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   bool _busy = false;
   String? _message;
   bool _messageIsError = false;
+  bool _testingConnection = false;
   bool _seeded = false;
 
   @override
@@ -100,10 +101,14 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
 
   SyncService get _service => ref.read(syncServiceProvider);
 
-  Future<void> _run(Future<String> Function() action) async {
+  Future<void> _run(
+    Future<String> Function() action, {
+    bool testingConnection = false,
+  }) async {
     setState(() {
       _busy = true;
       _message = null;
+      _testingConnection = testingConnection;
     });
     try {
       final ok = await action();
@@ -157,7 +162,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   void _test() => _run(() async {
     await _service.testConnection(await _formConfig());
     return '连接成功';
-  });
+  }, testingConnection: true);
 
   void _save() => _run(() async {
     await _service.configure(
@@ -181,7 +186,9 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: '删除',
+          label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? '删除配置'
+              : '删除',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -203,6 +210,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     final theme = Theme.of(context);
     final configured = widget.status.configured;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final connectionMessage = fluent && _testingConnection ? _message : null;
     Widget field(String label, AppTextField input) {
       if (!fluent) return input;
       return LayoutBuilder(
@@ -305,6 +313,12 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
               AppButton(
                 variant: AppButtonVariant.secondary,
                 onPressed: _busy ? null : _test,
+                icon: fluent && _busy && _testingConnection
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: AppProgressRing(strokeWidth: 2),
+                      )
+                    : null,
                 child: const Text('测试连接'),
               ),
               if (fluent)
@@ -314,18 +328,48 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                 ),
               if (configured)
                 AppButton(
-                  variant: AppButtonVariant.text,
+                  variant: fluent
+                      ? AppButtonVariant.dangerText
+                      : AppButtonVariant.text,
                   onPressed: _busy ? null : _clear,
-                  child: Text(
-                    '删除配置',
-                    style: fluent
-                        ? TextStyle(color: theme.colorScheme.error)
-                        : null,
-                  ),
+                  child: const Text('删除配置'),
+                ),
+              if (connectionMessage != null)
+                Builder(
+                  builder: (context) {
+                    final theme = f.FluentTheme.of(context);
+                    final color = _messageIsError
+                        ? theme.resources.systemFillColorCritical
+                        : theme.resources.systemFillColorSuccess;
+                    return Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            _messageIsError
+                                ? f.FluentIcons.error
+                                : f.FluentIcons.check_mark,
+                            color: color,
+                            size: 16,
+                          ),
+                          Flexible(
+                            child: Text(
+                              connectionMessage,
+                              style: theme.typography.caption?.copyWith(
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
-          if (_message case final m?) ...[
+          if (_message case final m? when connectionMessage == null) ...[
             const SizedBox(height: 8),
             Text(
               m,

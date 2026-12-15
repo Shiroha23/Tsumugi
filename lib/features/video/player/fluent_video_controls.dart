@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,12 +43,30 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   bool _hovered = false;
   bool _keyboardFocus = false;
   double? _scrub;
+  Timer? _hideTimer;
 
   @override
   void dispose() {
+    _hideTimer?.cancel();
     _volumeFlyout.dispose();
     super.dispose();
   }
+
+  void _reveal() {
+    if (!_hovered || _keyboardFocus) {
+      setState(() {
+        _hovered = true;
+        _keyboardFocus = false;
+      });
+    }
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _hovered) setState(() => _hovered = false);
+    });
+  }
+
+  void _adjustVolume(int step) =>
+      widget.onVolume((widget.volume + step).clamp(0, 100).toDouble());
 
   void _toggle() {
     widget.onPlayPause();
@@ -102,9 +122,13 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
           widget.playback.pause,
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seekBy(-5),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seekBy(5),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _adjustVolume(5),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+          _adjustVolume(-5),
       const SingleActivator(LogicalKeyboardKey.keyJ): () => _seekBy(-10),
       const SingleActivator(LogicalKeyboardKey.keyI): () => _seekBy(10),
       const SingleActivator(LogicalKeyboardKey.keyF): widget.onFullscreen,
+      const SingleActivator(LogicalKeyboardKey.f11): widget.onFullscreen,
       const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
           ?widget.onPrevious,
       const SingleActivator(LogicalKeyboardKey.mediaTrackNext): ?widget.onNext,
@@ -117,41 +141,64 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         }
         return KeyEventResult.ignored;
       },
-      child: MouseRegion(
-        onEnter: (_) => setState(() {
-          _hovered = true;
-          _keyboardFocus = false;
-        }),
-        onExit: (_) => setState(() => _hovered = false),
-        child: ValueListenableBuilder(
-          valueListenable: widget.playback,
-          builder: (context, state, _) => Stack(
-            fit: StackFit.expand,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggle,
-                onDoubleTap: widget.onFullscreen,
-              ),
-              if (state.buffering)
-                const Center(
-                  child: IgnorePointer(
-                    child: AppProgressRing(color: Colors.white),
-                  ),
+      child: ValueListenableBuilder(
+        valueListenable: widget.playback,
+        builder: (context, state, _) {
+          final visible =
+              _hovered || _keyboardFocus || !state.playing || _scrub != null;
+          return MouseRegion(
+            cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
+            onEnter: (_) => _reveal(),
+            onHover: (_) => _reveal(),
+            onExit: (_) {
+              _hideTimer?.cancel();
+              if (_hovered) setState(() => _hovered = false);
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggle,
+                  onDoubleTap: widget.onFullscreen,
                 ),
-              if (_hovered ||
-                  _keyboardFocus ||
-                  !state.playing ||
-                  _scrub != null)
+                if (state.buffering)
+                  Center(
+                    child: IgnorePointer(
+                      child: AppProgressRing(
+                        color: const f.ResourceDictionary.dark()
+                            .textOnAccentFillColorSelectedText,
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 16,
                   right: 16,
                   bottom: 16,
-                  child: _bar(context, state),
+                  child: IgnorePointer(
+                    ignoring: !visible,
+                    child: ExcludeFocus(
+                      excluding: !visible,
+                      child: ExcludeSemantics(
+                        excluding: !visible,
+                        child: AnimatedOpacity(
+                          duration: Duration(
+                            milliseconds:
+                                MediaQuery.disableAnimationsOf(context)
+                                ? 83
+                                : 167,
+                          ),
+                          opacity: visible ? 1 : 0,
+                          child: _bar(context, state),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       ),
     ),
   );
@@ -202,70 +249,96 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         onPressed: widget.onFullscreen,
       ),
     ];
-    return f.Card(
-      borderRadius: BorderRadius.circular(8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              spacing: 6,
-              children: [
-                Text(
-                  formatVideoTime(Duration(milliseconds: position.round())),
-                  style: theme.typography.caption,
-                ),
-                Expanded(
-                  child: AppSlider(
-                    semanticLabel: '播放进度',
-                    max: duration > 0 ? duration : 1,
-                    value: position,
-                    onChanged: duration <= 0
-                        ? null
-                        : (value) => setState(() => _scrub = value),
-                    onChangeEnd: duration <= 0
-                        ? null
-                        : (value) {
-                            widget.playback.seek(
-                              Duration(milliseconds: value.round()),
-                            );
-                            setState(() => _scrub = null);
-                          },
-                  ),
-                ),
-                Text(
-                  formatVideoTime(state.duration),
-                  style: theme.typography.caption,
-                ),
-              ],
+    final isContrast = MediaQuery.highContrastOf(context);
+    final darkResources = isContrast
+        ? theme.resources
+        : const f.ResourceDictionary.dark();
+    return f.FluentTheme(
+      data: isContrast
+          ? theme
+          : f.FluentThemeData(
+              brightness: Brightness.dark,
+              resources: darkResources,
+              accentColor: theme.accentColor,
             ),
-            if (constraints.maxWidth < 580)
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [transport, ?widget.subtitle, ...options],
-              )
-            else
-              Row(
+      child: f.Acrylic(
+        tint: darkResources.solidBackgroundFillColorBase,
+        fallbackColor: darkResources.solidBackgroundFillColorBase,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: darkResources.textFillColorPrimary),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: widget.subtitle,
-                    ),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      Text(
+                        formatVideoTime(
+                          Duration(milliseconds: position.round()),
+                        ),
+                        style: theme.typography.caption?.copyWith(
+                          color: darkResources.textFillColorPrimary,
+                        ),
+                      ),
+                      Expanded(
+                        child: AppSlider(
+                          semanticLabel: '播放进度',
+                          max: duration > 0 ? duration : 1,
+                          value: position,
+                          onChanged: duration <= 0
+                              ? null
+                              : (value) => setState(() => _scrub = value),
+                          onChangeEnd: duration <= 0
+                              ? null
+                              : (value) {
+                                  widget.playback.seek(
+                                    Duration(milliseconds: value.round()),
+                                  );
+                                  setState(() => _scrub = null);
+                                },
+                        ),
+                      ),
+                      Text(
+                        formatVideoTime(state.duration),
+                        style: theme.typography.caption?.copyWith(
+                          color: darkResources.textFillColorPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                  transport,
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: options,
+                  if (constraints.maxWidth < 580)
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [transport, ?widget.subtitle, ...options],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: widget.subtitle,
+                          ),
+                        ),
+                        transport,
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: options,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
                 ],
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );

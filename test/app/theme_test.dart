@@ -161,10 +161,8 @@ void main() {
   test('Fluent tokens follow Windows instead of the saved accent', () {
     for (final brightness in Brightness.values) {
       final theme = buildTheme(brightness, accent: AccentColor.red);
-      expect(
-        theme.colorScheme.primary,
-        buildFluentTheme(brightness, null, false).accentColor.normal,
-      );
+      final accent = buildFluentTheme(brightness, null, false).accentColor;
+      expect(theme.colorScheme.primary, accent.defaultBrushFor(brightness));
       final type = theme.extension<AppTypography>()!;
       expect(
         [

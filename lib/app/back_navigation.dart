@@ -69,6 +69,11 @@ class BackNavigation extends StatefulWidget {
 }
 
 class _BackNavigationState extends State<BackNavigation> {
+  static const _altBack = SingleActivator(
+    LogicalKeyboardKey.arrowLeft,
+    alt: true,
+    includeRepeats: false,
+  );
   AppPageRoute<dynamic>? _candidate;
   AppPageRoute<dynamic>? _dragging;
 
@@ -115,8 +120,14 @@ class _BackNavigationState extends State<BackNavigation> {
 
   void _back() => unawaited(widget.router.routerDelegate.popRoute());
 
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) =>
-      BackNavigation.handleEscape(widget.router, event);
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (_altBack.accepts(event, HardwareKeyboard.instance) &&
+        widget.router.canPop()) {
+      _back();
+      return KeyEventResult.handled;
+    }
+    return BackNavigation.handleEscape(widget.router, event);
+  }
 
   @override
   void dispose() {

@@ -7,7 +7,7 @@ class AppSegment<T extends Object> {
   final Widget label;
 }
 
-class FluentSelectorBar<T extends Object> extends StatelessWidget {
+class FluentSelectorBar<T extends Object> extends StatefulWidget {
   const FluentSelectorBar({
     super.key,
     required this.segments,
@@ -20,67 +20,161 @@ class FluentSelectorBar<T extends Object> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
 
   @override
+  State<FluentSelectorBar<T>> createState() => _FluentSelectorBarState<T>();
+}
+
+class _FluentSelectorBarState<T extends Object>
+    extends State<FluentSelectorBar<T>> {
+  final _items = <T, GlobalKey>{};
+  final _track = GlobalKey();
+  final _scroll = ScrollController();
+  double? _indicatorLeft;
+  T? _revealed;
+  bool _showFocus = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _measure(Duration _) {
+    if (!mounted) return;
+    final item = _items[widget.selected]?.currentContext;
+    final box = item?.findRenderObject() as RenderBox?;
+    final track = _track.currentContext?.findRenderObject() as RenderBox?;
+    if (item == null || box == null || track == null) return;
+    final left =
+        box.localToGlobal(Offset.zero, ancestor: track).dx +
+        (box.size.width - 16) / 2;
+    if (_indicatorLeft != left) setState(() => _indicatorLeft = left);
+    if (_revealed == widget.selected) return;
+    _revealed = widget.selected;
+    _scroll.position.ensureVisible(
+      box,
+      alignment: .5,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 167),
+    );
+  }
+
+  void _move(int offset) {
+    final items = widget.segments;
+    if (items.isEmpty) return;
+    final current = items.indexWhere((item) => item.value == widget.selected);
+    widget.onChanged?.call(items[(current + offset) % items.length].value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: 8,
-        children: [
-          for (final segment in segments)
-            Semantics(
-              selected: segment.value == selected,
-              inMutuallyExclusiveGroup: true,
-              child: f.HoverButton(
-                onPressed: onChanged == null
-                    ? null
-                    : () => onChanged!(segment.value),
-                builder: (context, states) {
-                  final active = segment.value == selected;
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      color: states.isHovered
-                          ? theme.resources.subtleFillColorSecondary
-                          : null,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 5,
-                        children: [
-                          DefaultTextStyle.merge(
-                            style: theme.typography.body?.copyWith(
-                              fontSize: 13,
-                              fontWeight: active
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: active
-                                  ? theme.resources.textFillColorPrimary
-                                  : theme.resources.textFillColorSecondary,
+    final colors = theme.resources;
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    return CallbackShortcuts(
+      bindings: {
+        SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-direction),
+        SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(direction),
+      },
+      child: FocusableActionDetector(
+        enabled: widget.onChanged != null,
+        onShowFocusHighlight: (show) => setState(() => _showFocus = show),
+        child: ExcludeFocus(
+          child: LayoutBuilder(
+            builder: (context, _) {
+              final segments = widget.segments;
+              _items.removeWhere(
+                (value, _) => !segments.any((item) => item.value == value),
+              );
+              WidgetsBinding.instance.addPostFrameCallback(_measure);
+              return SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Stack(
+                  key: _track,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (index, segment) in segments.indexed)
+                          Semantics(
+                            key: _items.putIfAbsent(
+                              segment.value,
+                              GlobalKey.new,
                             ),
-                            child: segment.label,
+                            selected: segment.value == widget.selected,
+                            inMutuallyExclusiveGroup: true,
+                            label: '第 ${index + 1} 项，共 ${segments.length} 项',
+                            child: f.HoverButton(
+                              onPressed: widget.onChanged == null
+                                  ? null
+                                  : () => widget.onChanged!(segment.value),
+                              builder: (context, states) {
+                                final active = segment.value == widget.selected;
+                                return f.FocusBorder(
+                                  focused: active && _showFocus,
+                                  renderOutside: false,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                    ),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      10,
+                                      12,
+                                      7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: states.isHovered
+                                          ? colors.subtleFillColorSecondary
+                                          : null,
+                                    ),
+                                    child: DefaultTextStyle.merge(
+                                      style: theme.typography.body?.copyWith(
+                                        color: widget.onChanged == null
+                                            ? colors.textFillColorDisabled
+                                            : active
+                                            ? colors.textFillColorPrimary
+                                            : colors.textFillColorSecondary,
+                                      ),
+                                      child: segment.label,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                          Container(
+                      ],
+                    ),
+                    if (_indicatorLeft != null)
+                      AnimatedPositioned(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 167),
+                        curve: fluentRepositionCurve,
+                        left: _indicatorLeft,
+                        bottom: 0,
+                        child: IgnorePointer(
+                          child: Container(
                             width: 16,
                             height: 3,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(2),
-                              color: active ? theme.accentColor.normal : null,
+                              borderRadius: BorderRadius.circular(1),
+                              color: theme.accentColor.defaultBrushFor(
+                                theme.brightness,
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-        ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

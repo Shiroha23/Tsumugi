@@ -9,6 +9,7 @@ import '../../shared/library/providers.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
 
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -200,6 +201,44 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     MediaType? type,
   ) {
     final empty = all.value?.isEmpty == true;
+    if (empty) {
+      final colors = AppColors.of(context);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const AppPage(title: '收藏', body: SizedBox.shrink()),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: fluentPageInsets(context).left,
+            ),
+            child: FluentEmptyPosition(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  AppIcon(
+                    Icons.bookmark_border,
+                    size: 48,
+                    color: colors.textSecondary,
+                  ),
+                  Text('还没有收藏', style: AppTypography.of(context).groupTitle),
+                  Text(
+                    '先导入一个源，或把源清单文件拖进窗口。',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.of(context).body
+                        .copyWith(color: colors.textSecondary),
+                  ),
+                  AppButton(
+                    onPressed: () => showImportSourceDialog(context),
+                    child: const Text('导入源'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final filters = <Object>[
       '全部',
       ...MediaType.values.where(types.contains),
@@ -211,64 +250,31 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           slivers: [
-            if (!empty) ...[
-              const SliverToBoxAdapter(child: _ContinueSection()),
-              SliverPadding(
-                padding: const EdgeInsets.only(top: 16, bottom: 16),
-                sliver: SliverToBoxAdapter(
-                  child: FluentSelectorBar<Object>(
-                    segments: [
-                      for (final filter in filters)
-                        AppSegment(
-                          value: filter,
-                          label: Text(
-                            filter is MediaType
-                                ? filter.label
-                                : filter.toString(),
-                          ),
+            const SliverToBoxAdapter(child: _ContinueSection()),
+            SliverPadding(
+              padding: const EdgeInsets.only(top: 16, bottom: 16),
+              sliver: SliverToBoxAdapter(
+                child: FluentSelectorBar<Object>(
+                  segments: [
+                    for (final filter in filters)
+                      AppSegment(
+                        value: filter,
+                        label: Text(
+                          filter is MediaType
+                              ? filter.label
+                              : filter.toString(),
                         ),
-                    ],
-                    selected: _downloaded ? '已下载' : type ?? '全部',
-                    onChanged: (value) => setState(() {
-                      _type = value is MediaType ? value : null;
-                      _downloaded = value == '已下载';
-                    }),
-                  ),
+                      ),
+                  ],
+                  selected: _downloaded ? '已下载' : type ?? '全部',
+                  onChanged: (value) => setState(() {
+                    _type = value is MediaType ? value : null;
+                    _downloaded = value == '已下载';
+                  }),
                 ),
               ),
-            ],
-            if (empty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 80),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 12,
-                      children: [
-                        const AppIcon(Icons.bookmark_border, size: 48),
-                        Text(
-                          '还没有收藏',
-                          style: AppTypography.of(context).groupTitle,
-                        ),
-                        Text(
-                          '先导入一个源，或把源清单文件拖进窗口。',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.of(context).textSecondary,
-                          ),
-                        ),
-                        AppButton(
-                          onPressed: () => showImportSourceDialog(context),
-                          child: const Text('导入源'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            else if (entries.hasError || entries.value?.isEmpty == true)
+            ),
+            if (entries.hasError || entries.value?.isEmpty == true)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
@@ -347,29 +353,40 @@ class _ContinueSection extends ConsumerWidget {
             ],
           ),
         ),
-        SizedBox(
-          height:
-              (fluent ? 78 : 96) +
-              (fluent ? 2 : 3) *
-                  (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
-                    0,
-                    double.infinity,
-                  ),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: fluent
-                ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: recent?.length ?? 4,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => recent == null
-                ? SkeletonBox(
-                    width: fluent ? 222 : _continueCardWidth,
-                    radius: 12,
-                    card: true,
-                  )
-                : _ContinueCard(progress: recent[i]),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final count = recent?.length ?? 4;
+            final visible = fluent
+                ? ((constraints.maxWidth + 12) / 212).floor().clamp(0, count)
+                : count;
+            if (visible == 0) return const SizedBox.shrink();
+            return SizedBox(
+              height:
+                  (fluent ? 78 : 96) +
+                  (fluent ? 2 : 3) *
+                      (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
+                        0,
+                        double.infinity,
+                      ),
+              child: ListView.separated(
+                clipBehavior: fluent ? Clip.none : Clip.hardEdge,
+                scrollDirection: Axis.horizontal,
+                padding: fluent
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.symmetric(horizontal: 16),
+                physics: fluent ? const NeverScrollableScrollPhysics() : null,
+                itemCount: visible,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, i) => recent == null
+                    ? SkeletonBox(
+                        width: fluent ? 200 : _continueCardWidth,
+                        radius: fluent ? 8 : 12,
+                        card: true,
+                      )
+                    : _ContinueCard(progress: recent[i]),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -393,97 +410,106 @@ class _ContinueCard extends ConsumerWidget {
     final fraction = page != null && count != null && count > 0
         ? ((page + 1) / count).clamp(0.0, 1.0)
         : null;
-    return SizedBox(
-      width: fluent ? 222 : _continueCardWidth,
-      child: AppCard.filled(
-        color: AppColors.of(context).card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(
-            Radius.circular(AppTokens.cardRadius(context)),
-          ),
+    final action = CoverAction(
+      fluentCard: true,
+      borderRadius: fluent ? BorderRadius.circular(8) : null,
+      label:
+          '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
+      key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
+      onTap: () => openFromLibrary(context, ref, p.item, progress: p),
+      actions: [
+        AppDialogAction(
+          label: '继续',
+          icon: Icons.play_arrow,
+          onPressed: () =>
+              () => openFromLibrary(context, ref, p.item, progress: p),
         ),
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: CoverAction(
-          label:
-              '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
-          key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
-          onTap: () => openFromLibrary(context, ref, p.item, progress: p),
-          actions: [
-            AppDialogAction(
-              label: '继续',
-              icon: Icons.play_arrow,
-              onPressed: () =>
-                  () => openFromLibrary(context, ref, p.item, progress: p),
+        AppDialogAction(
+          label: '查看详情',
+          icon: Icons.open_in_new,
+          onPressed: () =>
+              () => openFromLibrary(context, ref, p.item),
+        ),
+      ],
+      child: Padding(
+        padding: EdgeInsets.all(fluent ? 10 : 8),
+        child: Row(
+          spacing: 10,
+          children: [
+            SizedBox(
+              width: fluent ? 42 : 54,
+              child: CoverImage(
+                sourceId: p.item.sourceId,
+                url: p.item.cover,
+                headers: p.item.coverHeaders,
+              ),
             ),
-            AppDialogAction(
-              label: '查看详情',
-              icon: Icons.open_in_new,
-              onPressed: () =>
-                  () => openFromLibrary(context, ref, p.item),
+            Expanded(
+              child: Semantics(
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      p.item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: fluent
+                          ? theme.textTheme.titleMedium
+                          : theme.textTheme.titleSmall,
+                    ),
+                    Text(
+                      fluent && fraction != null
+                          ? '${p.unitTitle} · ${(fraction * 100).round()}%'
+                          : fluent
+                          ? fluentHistoryProgressLabel(p)
+                          : progressLabel(p),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: fluent
+                          ? AppTypography.of(context).caption
+                          : theme.textTheme.bodySmall,
+                    ),
+                    if (!fluent)
+                      Text(
+                        relativeTime(p.updatedAt, DateTime.now()),
+                        maxLines: 1,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    if (fraction != null) ...[
+                      SizedBox(height: fluent ? 0 : 4),
+                      AppProgressBar(
+                        value: fraction,
+                        minHeight: fluent ? 3 : null,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
-          child: Padding(
-            padding: EdgeInsets.all(fluent ? 10 : 8),
-            child: Row(
-              spacing: 10,
-              children: [
-                SizedBox(
-                  width: fluent ? 42 : 54,
-                  child: CoverImage(
-                    sourceId: p.item.sourceId,
-                    url: p.item.cover,
-                    headers: p.item.coverHeaders,
-                  ),
-                ),
-                Expanded(
-                  child: Semantics(
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          p.item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        Text(
-                          fluent && fraction != null
-                              ? '${p.unitTitle} · ${(fraction * 100).round()}%'
-                              : fluent
-                              ? fluentHistoryProgressLabel(p)
-                              : progressLabel(p),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        if (!fluent)
-                          Text(
-                            relativeTime(p.updatedAt, DateTime.now()),
-                            maxLines: 1,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        if (fraction != null) ...[
-                          SizedBox(height: fluent ? 0 : 4),
-                          AppProgressBar(
-                            value: fraction,
-                            minHeight: fluent ? 3 : null,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
+    );
+    return SizedBox(
+      width: fluent ? 200 : _continueCardWidth,
+      child: fluent
+          ? FluentContentCard(child: action)
+          : AppCard.filled(
+              color: AppColors.of(context).card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  AppTokens.cardRadius(context),
+                ),
+              ),
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: action,
+            ),
     );
   }
 }
@@ -551,7 +577,7 @@ class _ShelfTileLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final gap = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-          ? SearchItemCard.titleGap
+          ? SearchItemCard.fluentTitleGap
           : 6.0;
       final titleHeight = SearchItemCard.titleHeight(
         context,

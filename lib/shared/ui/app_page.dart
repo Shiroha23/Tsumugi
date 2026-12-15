@@ -234,10 +234,7 @@ class AppPage extends StatelessWidget {
     final buttons = fluent && actions.isNotEmpty
         ? [_commands(context)]
         : _buttons();
-    final style = fluent
-        ? f.FluentTheme.of(context).typography.title
-              ?.copyWith(fontSize: 28, fontWeight: FontWeight.w600)
-        : null;
+    final style = fluent ? f.FluentTheme.of(context).typography.title : null;
 
     if (fluent && slivers == null && heading != null && !inlineBar) {
       final insets = fluentPageInsets(context);
@@ -276,20 +273,29 @@ class AppPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 8,
                     children: [
-                      Row(
-                        spacing: 8,
-                        children: [
-                          ?pageLeading,
-                          Expanded(child: title),
-                          if (!stacked)
-                            for (final command in commands)
-                              Flexible(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: command,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: fluentHeaderHeight,
+                        ),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            ?pageLeading,
+                            Expanded(child: title),
+                            if (!stacked)
+                              for (final command in commands)
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: constraints.maxWidth * .75,
+                                  ),
+                                  child: Align(
+                                    widthFactor: 1,
+                                    alignment: Alignment.centerRight,
+                                    child: command,
+                                  ),
                                 ),
-                              ),
-                        ],
+                          ],
+                        ),
                       ),
                       if (stacked) ...commands,
                     ],

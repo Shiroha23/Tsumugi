@@ -15,12 +15,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
+import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -70,15 +73,26 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
       final view = tester.widget<f.NavigationView>(
         find.byType(f.NavigationView),
       );
-      expect(view.pane?.size?.openWidth, 280);
-      if (size.width == 640) {
-        expect(view.pane?.displayMode, f.PaneDisplayMode.compact);
-      }
+      expect(view.pane?.size?.openWidth, 320);
+      expect(view.pane?.size?.compactWidth, 48);
+      expect(view.pane?.displayMode, switch (size.width) {
+        <= 640 => f.PaneDisplayMode.minimal,
+        < 1008 => f.PaneDisplayMode.compact,
+        _ => f.PaneDisplayMode.expanded,
+      });
       expect(find.byType(FluentSelectorBar<Object>), findsOneWidget);
       expect(find.byType(f.ToggleButton), findsNothing);
     case 'appearance':
       expect(find.byKey(const ValueKey('settings-breadcrumb')), findsOneWidget);
       expect(find.byType(f.ComboBox<ThemeMode>), findsOneWidget);
+    case 'sources':
+    case 'manage':
+      expect(find.byType(SourcesPage), findsOneWidget);
+      expect(find.byType(FluentSelectorBar<Object>), findsOneWidget);
+      final view = tester.widget<f.NavigationView>(
+        find.byType(f.NavigationView),
+      );
+      expect(view.pane!.selectedItem.key, const ValueKey('sidebar-sources'));
     case 'search':
       expect(find.byKey(const ValueKey('search-field')), findsNothing);
       expect(
@@ -183,6 +197,23 @@ void registerScreenshots({bool layoutOnly = false}) {
         SearchItem(id: 'g', title: '星空列车'),
         SearchItem(id: 'h', title: '星海拾光'),
       ];
+      const fluentSearchResults = [
+        ...results,
+        SearchItem(id: 'i', title: '星河来信'),
+        SearchItem(id: 'j', title: '星间灯塔'),
+        SearchItem(id: 'k', title: '群星航线'),
+        SearchItem(id: 'l', title: '星云之下'),
+      ];
+      final timestamp = DateTime(2026, 12, 15, 18, 24);
+      final downloadItems = [
+        for (final (id, title) in [('a', '星之栖处'), ('c', '青石巷的钟表匠')])
+          DownloadItem(
+            item: _item('com.example.comic', id, title, MediaType.comic),
+            detail: null,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          ),
+      ];
       final app = AppHarness(
         FakeFactory(
           (manifest) => FakeSource(
@@ -195,7 +226,10 @@ void registerScreenshots({bool layoutOnly = false}) {
               if (fluent && manifest.id == 'com.example.plain') {
                 return const PageResult(items: [], hasMore: false);
               }
-              return const PageResult(items: results, hasMore: false);
+              return PageResult(
+                items: fluent ? fluentSearchResults : results,
+                hasMore: false,
+              );
             },
             onDetail: (id) async => Detail(
               id: id,
@@ -238,6 +272,45 @@ void registerScreenshots({bool layoutOnly = false}) {
         style: style,
         overrides: [
           if (fluent) ...[
+            downloadItemsProvider.overrideWith(
+              (_) => Stream.value(downloadItems),
+            ),
+            allDownloadUnitsProvider.overrideWith(
+              (_) => Stream.value([
+                for (final item in downloadItems)
+                  DownloadUnit(
+                    sourceId: item.sourceId,
+                    itemId: item.itemId,
+                    unitId: 'c1',
+                    title: '第 1 话',
+                    groupName: '',
+                    index: 0,
+                    status: item.itemId == 'a'
+                        ? DownloadStatus.running
+                        : DownloadStatus.done,
+                    completedFiles: item.itemId == 'a' ? 8 : 16,
+                    totalFiles: 16,
+                    bytes: 8 * 1024 * 1024,
+                    errorCode: null,
+                    queueOrder: 0,
+                    updatedAt: timestamp,
+                  ),
+              ]),
+            ),
+            downloadTotalBytesProvider.overrideWith(
+              (_) async => 16 * 1024 * 1024,
+            ),
+            syncStatusProvider.overrideWith(
+              (_) => Stream.value(
+                SyncStatus(
+                  enabled: true,
+                  serverUrl: 'https://dav.example.com/remote.php/dav/files/me/',
+                  username: '示例用户',
+                  remoteDir: 'Tsumugi',
+                  lastSyncAt: timestamp.millisecondsSinceEpoch,
+                ),
+              ),
+            ),
             credentialStoreProvider.overrideWithValue(MemoryCredentialStore()),
             videoSettingsStoreProvider.overrideWithValue(
               MemoryVideoSettingsStore(),
@@ -300,8 +373,8 @@ void registerScreenshots({bool layoutOnly = false}) {
           'library': '/library',
           'history': '/me/history',
           'downloads': '/me/downloads',
-          'sources': '/sources',
-          'manage': '/sources/manage',
+          'sources': SourcesRoutes.launcher,
+          'manage': SourcesRoutes.manage,
           'search': Uri(
             path: '/search',
             queryParameters: {'q': '星'},
@@ -322,12 +395,18 @@ void registerScreenshots({bool layoutOnly = false}) {
         };
         final sizes = device
             ? [tester.view.physicalSize / tester.view.devicePixelRatio]
-            : [
-                const Size(390, 844),
-                if (fluent) const Size(640, 760),
-                const Size(800, 900),
+            : fluent
+            ? [
+                const Size(600, 800),
+                if (layoutOnly) ...[
+                  const Size(640, 800),
+                  const Size(641, 800),
+                  const Size(1008, 800),
+                ],
+                const Size(900, 800),
                 const Size(1280, 800),
-              ];
+              ]
+            : const [Size(390, 844), Size(800, 900), Size(1280, 800)];
         for (final size in sizes) {
           for (final brightness in Brightness.values) {
             await app.pump(
@@ -401,6 +480,19 @@ void registerScreenshots({bool layoutOnly = false}) {
                 '${style.name}-${brightness.name}-${size.width.toInt()}-${page.key}',
                 size,
               );
+              if (fluent && page.key == 'sources' && size.width < 1008) {
+                final toggle = find.byType(f.PaneToggleButton).hitTestable();
+                await tester.tap(toggle.first);
+                await _shot(
+                  tester,
+                  'fluent-${brightness.name}-${size.width.toInt()}-sources-pane-open',
+                  size,
+                );
+                tester
+                    .state<f.NavigationViewState>(find.byType(f.NavigationView))
+                    .closePane();
+                await tester.pumpAndSettle();
+              }
             }
           }
         }
@@ -438,16 +530,42 @@ void registerScreenshots({bool layoutOnly = false}) {
           expect(find.byKey(const ValueKey('search-field')), findsNothing);
         }
         if (fluent && !layoutOnly) {
-          const size = Size(1280, 800);
-          app.router.go('/source/com.example.loading');
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 350));
+          final contrastSize = sizes.last;
+          app.router.go('/library');
+          await app.pump(
+            tester,
+            size: device ? null : contrastSize,
+            app: _fluentScreenshotApp(
+              app,
+              platform,
+              Brightness.dark,
+              highContrast: true,
+            ),
+          );
           await _shot(
             tester,
-            'fluent-light-1280-source-loading',
-            size,
-            settle: false,
+            'fluent-high-contrast-${contrastSize.width.toInt()}-library',
+            contrastSize,
           );
+          for (final size in sizes) {
+            for (final brightness in Brightness.values) {
+              app.router.go('/library');
+              await app.pump(
+                tester,
+                size: device ? null : size,
+                app: _fluentScreenshotApp(app, platform, brightness),
+              );
+              app.router.go('/source/com.example.loading');
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 350));
+              await _shot(
+                tester,
+                'fluent-${brightness.name}-${size.width.toInt()}-source-loading',
+                size,
+                settle: false,
+              );
+            }
+          }
           pendingSource.complete();
           await tester.pumpAndSettle();
           await tester.runAsync(() async {
@@ -458,71 +576,93 @@ void registerScreenshots({bool layoutOnly = false}) {
             }
           });
           app.router.go('/library');
-          await _shot(tester, 'fluent-light-1280-library-empty', size);
+          for (final size in sizes) {
+            for (final brightness in Brightness.values) {
+              await app.pump(
+                tester,
+                size: device ? null : size,
+                app: _fluentScreenshotApp(app, platform, brightness),
+              );
+              await _shot(
+                tester,
+                'fluent-${brightness.name}-${size.width.toInt()}-library-empty',
+                size,
+              );
+            }
+          }
           final playback = _ScreenshotPlayback();
-          await tester.pumpWidget(
-            AppPlatformStyleScope(
-              style: AppPlatformStyle.fluent,
-              child: f.FluentApp(
-                debugShowCheckedModeBanner: false,
-                theme: buildFluentTheme(Brightness.light, null, false),
-                builder: (context, child) => Theme(
-                  data: fluentBridge(f.FluentTheme.of(context), false),
-                  child: child!,
-                ),
-                home: VideoPlayerLayout(
-                  fullscreen: false,
-                  appBar: AppBar(title: const Text('第七个夏天 · 第 2 集')),
-                  onExitFullscreen: () {},
-                  player: ColoredBox(
-                    color: const Color(0xff192235),
-                    child: FluentVideoControls(
-                      playback: playback,
-                      onPlayPause: () {},
-                      onFullscreen: () {},
-                      onVolume: (_) {},
-                      volume: 70,
-                      volumeChanges: const Stream.empty(),
-                      onPrevious: () {},
-                      onNext: () {},
-                      subtitle: AppButton(
-                        variant: AppButtonVariant.secondary,
-                        onPressed: () {},
-                        child: const Text('字幕'),
-                      ),
-                      options: const [
-                        Text('1080P'),
-                        SizedBox(width: 12),
-                        Text('1.0×'),
-                      ],
+          for (final size in sizes) {
+            if (!device) tester.view.physicalSize = size;
+            for (final brightness in Brightness.values) {
+              await tester.pumpWidget(
+                AppPlatformStyleScope(
+                  style: AppPlatformStyle.fluent,
+                  child: f.FluentApp(
+                    debugShowCheckedModeBanner: false,
+                    theme: buildFluentTheme(brightness, null, false),
+                    builder: (context, child) => Theme(
+                      data: fluentBridge(f.FluentTheme.of(context), false),
+                      child: child!,
                     ),
-                  ),
-                  panel: VideoEpisodePanel(
-                    playlist: VideoPlaylist(
-                      Detail(
-                        id: 'd',
-                        title: '第七个夏天',
-                        groups: [
-                          UnitGroup(
-                            name: '线路 1',
-                            units: [
-                              for (var i = 1; i <= 12; i++)
-                                Unit(id: 'e$i', title: '第 $i 集'),
+                    home: VideoPlayerLayout(
+                      fullscreen: false,
+                      appBar: AppBar(title: const Text('第七个夏天 · 第 2 集')),
+                      onExitFullscreen: () {},
+                      player: ColoredBox(
+                        color: const Color(0xff192235),
+                        child: FluentVideoControls(
+                          playback: playback,
+                          onPlayPause: () {},
+                          onFullscreen: () {},
+                          onVolume: (_) {},
+                          volume: 70,
+                          volumeChanges: const Stream.empty(),
+                          onPrevious: () {},
+                          onNext: () {},
+                          subtitle: AppButton(
+                            variant: AppButtonVariant.secondary,
+                            onPressed: () {},
+                            child: const Text('字幕'),
+                          ),
+                          options: const [
+                            Text('1080P'),
+                            SizedBox(width: 12),
+                            Text('1.0×'),
+                          ],
+                        ),
+                      ),
+                      panel: VideoEpisodePanel(
+                        playlist: VideoPlaylist(
+                          Detail(
+                            id: 'd',
+                            title: '第七个夏天',
+                            groups: [
+                              UnitGroup(
+                                name: '线路 1',
+                                units: [
+                                  for (var i = 1; i <= 12; i++)
+                                    Unit(id: 'e$i', title: '第 $i 集'),
+                                ],
+                              ),
                             ],
                           ),
-                        ],
+                        ),
+                        current: (line: 0, index: 1),
+                        readUnitIds: const {},
+                        onOpen: (_) {},
+                        onSwitchLine: (_) {},
                       ),
                     ),
-                    current: (line: 0, index: 1),
-                    readUnitIds: const {},
-                    onOpen: (_) {},
-                    onSwitchLine: (_) {},
                   ),
                 ),
-              ),
-            ),
-          );
-          await _shot(tester, 'fluent-light-1280-video-player', size);
+              );
+              await _shot(
+                tester,
+                'fluent-${brightness.name}-${size.width.toInt()}-video-player',
+                size,
+              );
+            }
+          }
           await tester.pumpWidget(const SizedBox());
           playback.dispose();
         }
@@ -533,3 +673,21 @@ void registerScreenshots({bool layoutOnly = false}) {
     }, skip: !layoutOnly && (device ? !nativeReporting : _out.isEmpty));
   }
 }
+
+Widget _fluentScreenshotApp(
+  AppHarness app,
+  TargetPlatform platform,
+  Brightness brightness, {
+  bool highContrast = false,
+}) => f.FluentApp.router(
+  debugShowCheckedModeBanner: false,
+  routerConfig: app.router,
+  theme: buildFluentTheme(brightness, null, highContrast),
+  builder: (context, child) => Theme(
+    data: fluentBridge(
+      f.FluentTheme.of(context),
+      highContrast,
+    ).copyWith(platform: platform),
+    child: ScaffoldMessenger(child: child!),
+  ),
+);

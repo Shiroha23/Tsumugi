@@ -53,7 +53,7 @@ class AppListTile extends StatelessWidget {
             trailing ??
             (onTap == null
                 ? null
-                : const Icon(f.FluentIcons.chevron_right, size: 12)),
+                : const Icon(f.FluentIcons.chevron_right, size: 13)),
         onPressed: enabled ? onTap : null,
       );
     }
