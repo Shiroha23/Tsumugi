@@ -255,9 +255,10 @@
 | 选择栏短条 | 不在项之间移动。新选中项的短条横向放大 1 → 4（宽 4 → 16）并由透明到不透明，167 ms，曲线 (0, 0, 0, 1)；原选中项的短条立即消失 | WinUI `SelectorBar/SelectorBar.xaml`；时长 `ComboBoxItemScaleAnimationDuration`（`ComboBox_themeresources.xaml`） |
 | 窗格展开 / 收起（紧凑与最小模式） | 展开 200 ms、收起 100 ms，曲线 (0, 0.35, 0.15, 1) | WinUI `SplitView/SplitView_themeresources.xaml` |
 | 对话框 | 出现：缩放 1.05 → 1，250 ms，曲线 (0, 0, 0, 1)；透明度 0 → 1，线性 83 ms。关闭：缩放 1 → 1.05，167 ms，曲线 (0, 0, 0, 1)；透明度 1 → 0，线性 83 ms | WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
-| 开关 | 用 `fluent_ui` 的 `ToggleSwitch`。拇指悬停 12 → 14、按下拉宽到 17，均 83 ms，曲线 (0, 0, 0, 1)；开关切换时拇指平移（WinUI 用系统的 `RepositionThemeAnimation`） | WinUI `CommonStyles/ToggleSwitch_themeresources.xaml` |
+| 开关 | 用 `fluent_ui` 的 `ToggleSwitch`，尺寸动画已一致（拇指悬停 12 → 14、按下拉宽到 17，均 83 ms），曲线改为 WinUI 的 (0, 0, 0, 1)（`fluent_ui` 默认为 `fastOutSlowIn`）；开关切换时拇指平移用系统的 `RepositionThemeAnimation`，数值不在公开源码中，沿用 `fluent_ui` | WinUI `CommonStyles/ToggleSwitch_themeresources.xaml` |
 | 视频播放控件卡片 | 出现：透明度 0 → 1 并由下方 50 上移到 0，均 300 ms 线性；隐藏：透明度 1 → 0，700 ms 线性 | WinUI `CommonStyles/MediaTransportControls_themeresources.xaml`（`ControlPanelFadeIn` / `ControlPanelFadeOut`） |
-| 弹出菜单、浮出层、工具提示 | 用 `fluent_ui` 默认动画（WinUI 用系统主题动画，数值不在公开源码中） | — |
+| 弹出菜单（`MenuFlyout`，含右键菜单与「更多」菜单） | 打开：菜单内容从展开方向的反侧、菜单高度一半处向展开方向移动到 0，同时裁剪区随之展开、边框纵向缩放 0.5 → 1，均 250 ms，曲线 (0, 0, 0, 1)；关闭：透明度 1 → 0，线性 83 ms。（`fluent_ui` 默认为线性滑入 15% 高度、关闭无动画） | WinUI `dxaml/xcp/dxaml/lib/LayoutTransition_partial.cpp`（`MenuPopupThemeTransition`，时长见 `MenuPopupThemeTransition_Partial.h`）；`ClosedRatio` 0.5 见 `MenuFlyout_Partial.cpp` |
+| 浮出层、工具提示 | 用 `fluent_ui` 默认动画（WinUI 用 `PopupThemeTransition`，时长来自系统动画库 PVL，不在公开源码中） | — |
 - 「减弱动态效果」开启时取消位移与缩放，只保留线性 83 ms 的淡入淡出（本文决定）。
 
 ## 8. 无障碍
@@ -331,8 +332,8 @@
 | InfoBar 用法 | Learn「InfoBar」 |
 | 对话框尺寸、按钮位置、默认按钮 | Learn「Dialogs」；WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
 | 动画时长与曲线、页面转场种类 | Learn「Motion」「Timing and easing」「Page transitions」 |
-| 导航竖条、选择栏短条、窗格展开收起、对话框、开关的动画 | 见 §7 控件动画表的出处列 |
+| 导航竖条、选择栏短条、窗格展开收起、对话框、开关、弹出菜单、视频控件的动画 | 见 §7 控件动画表的出处列 |
 | 页面转场的位移、缩放、时长与曲线 | WinUI `dxaml/phone/lib/ThemeTransitions.cpp`（`EntranceNavigationTransitionInfo`、`DrillInNavigationTransitionInfo`）与 `ThemeTransitions.h` |
-| 颜色令牌值 | `fluent_ui` 4.18.1 `styles/color_resources.dart` |
+| 颜色令牌值 | `fluent_ui` 4.18.1 `styles/color_resources.dart`；2026-12-16 与 WinUI `CommonStyles/Common_themeresources_any.xaml` 的浅色、深色字典逐个比对，166 个值全部一致 |
 
 **本文决定**（规范未规定）：封面网格公式与尺寸、内容卡片圆角 8 与尺寸、列表行高 60、同组设置卡片间距 4 与组间距 28、导航项文字间距与选中字重、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、减弱动态效果的处理、各页面的结构（来自画板）。
