@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
+import '../settings/fluent_settings_page.dart';
 import 'me_routes.dart';
 
 /// 「我的」：记录（历史、下载）与设置（architecture §4.7）。原设置页并入这里。
@@ -18,9 +19,53 @@ class MePage extends StatelessWidget {
     final platform = Theme.of(context).platform;
     final mobile =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    if (fluent) {
+      return FluentSettingsPage(
+        children: [
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('外观'),
+            subtitle: const Text('主题与颜色'),
+            onTap: () => context.push(MeRoutes.appearance),
+          ),
+          if (mobile)
+            AppListTile(
+              setting: true,
+              leading: const Icon(Icons.smart_display_outlined),
+              title: const Text('视频'),
+              subtitle: const Text('后台播放与锁屏控制'),
+              onTap: () => context.push(MeRoutes.video),
+            ),
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.sync),
+            title: const Text('WebDAV 同步'),
+            subtitle: const Text('在多台设备间同步收藏、进度与源'),
+            onTap: () => context.push(MeRoutes.sync),
+          ),
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.info_outline),
+            title: const Text('关于 Tsumugi'),
+            subtitle: const Text('版本、许可证与源码'),
+            onTap: () => context.push(MeRoutes.about),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              '历史和下载可从左侧导航打开。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return AppPage(
       largeTitle: true,
-      title: fluent ? '设置' : '我的',
+      title: '我的',
       body: ListView(
         children: [
           const _GroupHeader('记录'),
@@ -43,7 +88,7 @@ class MePage extends StatelessWidget {
             setting: true,
             leading: Icon(AppIcons.of(context, Icons.palette_outlined)),
             title: const Text('外观'),
-            subtitle: Text(fluent ? '跟随系统、浅色与深色' : '浅色、深色与强调色'),
+            subtitle: const Text('浅色、深色与强调色'),
             onTap: () => context.push(MeRoutes.appearance),
           ),
           if (mobile)

@@ -64,16 +64,30 @@ class WindowCaptionScope extends InheritedWidget {
     super.key,
     required this.hasBack,
     this.mica = false,
+    this.caption,
     required super.child,
   });
   final bool hasBack;
   final bool mica;
+  final WindowCaptionController? caption;
   static WindowCaptionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WindowCaptionScope>();
   @override
   bool updateShouldNotify(WindowCaptionScope oldWidget) =>
       mica != oldWidget.mica || hasBack != oldWidget.hasBack;
 }
+
+class WindowCaptionController extends ValueNotifier<WindowCaptionData?> {
+  WindowCaptionController() : super(null);
+
+  bool get attached => hasListeners;
+}
+
+typedef WindowCaptionData = ({
+  Object owner,
+  String title,
+  VoidCallback? onSettings,
+});
 
 class AppPlatformStyleScope extends InheritedWidget {
   const AppPlatformStyleScope({

@@ -7,6 +7,8 @@ import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -41,6 +43,9 @@ class DownloadsList extends ConsumerWidget {
         icon: Icons.download_outlined,
         message: '还没有下载的内容',
       ),
+      AsyncData(:final value)
+          when AppPlatformStyle.of(context) == AppPlatformStyle.fluent =>
+        _fluentList(context, ref, value, units),
       AsyncData(:final value) => ListView.builder(
         padding: _padding,
         itemCount: value.length + (_iosHint ? 1 : 0),
@@ -113,6 +118,117 @@ class DownloadsList extends ConsumerWidget {
         ),
       ),
     };
+  }
+
+  Widget _fluentList(
+    BuildContext context,
+    WidgetRef ref,
+    List<DownloadItem> items,
+    List<DownloadUnit> units,
+  ) {
+    final grouped = <(String, String), List<DownloadUnit>>{};
+    for (final unit in units) {
+      (grouped[(unit.sourceId, unit.itemId)] ??= []).add(unit);
+    }
+    final active = <Widget>[];
+    final downloaded = <Widget>[];
+    final other = <Widget>[];
+    final manager = ref.read(downloadManagerProvider);
+    for (final item in items) {
+      final mine = grouped[(item.sourceId, item.itemId)] ?? const [];
+      final done = mine
+          .where((unit) => unit.status == DownloadStatus.done)
+          .toList();
+      final running = mine
+          .where(
+            (unit) =>
+                unit.status == DownloadStatus.running ||
+                unit.status == DownloadStatus.queued,
+          )
+          .toList();
+      void open() =>
+          context.push(DownloadRoutes.item(item.sourceId, item.itemId));
+
+      final label = item.item.mediaType == MediaType.video ? '集' : '章';
+      final completed = '${done.length}/${mine.length} $label';
+      final row = Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: FluentCardRow(
+          height: 68,
+          leading: SizedBox(
+            width: 36,
+            child: CoverImage(
+              sourceId: item.sourceId,
+              url: item.item.cover,
+              headers: item.item.coverHeaders,
+            ),
+          ),
+          title: Text(
+            item.item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: running.isEmpty
+              ? Text(
+                  '$completed · ${formatBytes(done.fold(0, (sum, unit) => sum + unit.bytes))}${_summary(mine)}',
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text('$completed${_summary(mine)}'),
+                    if (mine.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: AppProgressBar(
+                          value: done.length / mine.length,
+                          minHeight: 3,
+                        ),
+                      ),
+                  ],
+                ),
+          trailing: running.isEmpty
+              ? const AppIcon(Icons.chevron_right, size: 12)
+              : AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () async {
+                    for (final unit in running) {
+                      await manager.pause(unit);
+                    }
+                  },
+                  child: const Text('暂停'),
+                ),
+          onPressed: open,
+        ),
+      );
+      if (running.isNotEmpty) {
+        active.add(row);
+      } else if (mine.isNotEmpty && done.length == mine.length) {
+        downloaded.add(row);
+      } else {
+        other.add(row);
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        for (final (title, rows) in [
+          ('正在下载', active),
+          ('已下载', downloaded),
+          ('其他下载', other),
+        ])
+          if (rows.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 8),
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ...rows,
+          ],
+      ],
+    );
   }
 
   // iOS 在后台继续下载的时间有限（architecture §4.5.1）。

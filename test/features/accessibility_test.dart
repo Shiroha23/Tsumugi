@@ -100,7 +100,10 @@ void main() {
           ('/me/about', '关于'),
           ('/me/history', _item.title),
           ('/me/downloads', '下载'),
-          ('/sources/manage', '源管理'),
+          (
+            '/sources/manage',
+            platform == TargetPlatform.windows ? '全部源' : '源管理',
+          ),
           ('/source/$_sourceId', '分类里的作品'),
           (
             Uri(path: '/search', queryParameters: {'q': '收藏上的长标题'}).toString(),
@@ -111,7 +114,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: route);
           expect(find.text(visibleText), findsWidgets, reason: route);
-          if (route == '/source/$_sourceId') {
+          if (route == '/source/$_sourceId' &&
+              platform != TargetPlatform.windows) {
             final title = find.byType(SourceTitle);
             final toolbar = find.ancestor(
               of: title,
@@ -126,7 +130,11 @@ void main() {
 
         app.router.go('/sources/manage');
         await tester.pumpAndSettle();
-        await tester.tap(findTooltip('导入源'));
+        await tester.tap(
+          platform == TargetPlatform.windows
+              ? find.text('导入源').hitTestable().first
+              : findTooltip('导入源'),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '导入源弹窗');
         expect(find.text('下一步'), findsOneWidget);

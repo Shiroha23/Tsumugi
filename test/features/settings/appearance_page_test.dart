@@ -16,7 +16,7 @@ void main() {
   const fakeAccent = (light: Color(0xFF008574), dark: Color(0xFF8BE3D9));
   const switchKey = ValueKey('appearance-follow-system-accent');
 
-  testWidgets('外观 aligns its groups with the 24px page inset at width 1200', (
+  testWidgets('外观 aligns its groups with the 36px page inset at width 1200', (
     tester,
   ) async {
     final app = AppHarness(
@@ -62,7 +62,7 @@ void main() {
       );
       final pageLeft = tester.getTopLeft(scaffold).dx;
       final card = find.byKey(const ValueKey('appearance-theme-mode'));
-      expect(tester.getTopLeft(card).dx - pageLeft, 24);
+      expect(tester.getTopLeft(card).dx - pageLeft, 36);
       expect(
         find.descendant(of: card, matching: find.text('主题')),
         findsOneWidget,

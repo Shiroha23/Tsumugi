@@ -1,8 +1,8 @@
-import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 import '../sources/labels.dart';
@@ -30,14 +30,28 @@ class SourceTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = this.source;
     if (source == null) return const Text('源主页');
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return Row(
+        spacing: 12,
+        children: [
+          FluentSourceIcon(source.name),
+          Expanded(
+            child: Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         AppIcon(source.type.icon),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
-            mainAxisSize: fluent ? MainAxisSize.min : MainAxisSize.max,
+            mainAxisSize: MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -45,9 +59,7 @@ class SourceTitle extends StatelessWidget {
                 source.type.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: fluent
-                    ? f.FluentTheme.of(context).typography.caption
-                    : Theme.of(context).textTheme.labelMedium,
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -58,9 +70,17 @@ class SourceTitle extends StatelessWidget {
 }
 
 class SourceMenu extends ConsumerWidget {
-  const SourceMenu({super.key, required this.source});
+  const SourceMenu({
+    super.key,
+    required this.source,
+    this.onRefresh,
+    this.onExitSearch,
+  });
 
   final InstalledSource source;
+
+  final VoidCallback? onRefresh;
+  final VoidCallback? onExitSearch;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +89,10 @@ class SourceMenu extends ConsumerWidget {
       tooltip: '源菜单',
       onSelected: (action) => action(),
       items: [
+        if (onRefresh case final refresh?)
+          AppMenuItem(value: refresh, label: '刷新', icon: Icons.refresh),
+        if (onExitSearch case final exit?)
+          AppMenuItem(value: exit, label: '退出源内搜索', icon: Icons.close),
         AppMenuItem(value: () => actions.openLogin(source), label: '登录 / 打开网页'),
         if (SourceActions.hasSettings(source))
           AppMenuItem(value: () => actions.openSettings(source), label: '源设置'),

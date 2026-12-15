@@ -475,7 +475,8 @@ f.FluentThemeData buildFluentTheme(
     brightness: brightness,
     resources: resources,
     accentColor: f.ColorExtension(
-      (dark ? accent?.dark : accent?.light) ?? const Color(0xff0078d4),
+      (dark ? accent?.dark : accent?.light) ??
+          (dark ? f.Colors.blue.lightest : const Color(0xff005fb8)),
     ).toAccentColor(),
     typography: f.Typography.raw(
       caption: style(12, 16),
@@ -515,7 +516,7 @@ ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
     display: t.display,
     pageTitle: t.title!,
     groupTitle: t.subtitle!,
-    coverTitle: t.bodyStrong!,
+    coverTitle: t.body!.copyWith(fontSize: 13, fontWeight: FontWeight.w400),
     body: t.body!,
     caption: t.caption!.copyWith(color: c.textSecondary),
   );

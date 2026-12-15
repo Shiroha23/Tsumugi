@@ -7,6 +7,7 @@ import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -14,6 +15,7 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../common/search_item_card.dart';
+import '../common/search_item_grid.dart';
 import '../library/history_page.dart' show progressLabel;
 import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
@@ -81,6 +83,30 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(sourceSearchControllerProvider);
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final query = widget.initialQuery?.trim() ?? '';
+      return AppPage(
+        title: query.isEmpty ? '搜索' : '“$query”的搜索结果',
+        fluentBodyInsets: true,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FluentSelectorBar(
+              segments: [
+                for (final type in MediaType.values)
+                  AppSegment(value: type, label: Text(type.label)),
+              ],
+              selected: state.type,
+              onChanged: ref
+                  .read(sourceSearchControllerProvider.notifier)
+                  .setType,
+            ),
+            const SizedBox(height: 14),
+            Expanded(child: _Results(state: state)),
+          ],
+        ),
+      );
+    }
     return AppPage(
       title: '搜索',
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
@@ -215,6 +241,22 @@ class _ShelfMatches extends ConsumerWidget {
     ];
     if (matches.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return Column(
+        key: const ValueKey('search-shelf'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          const FluentSectionHeading('收藏中'),
+          for (final entry in matches)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 446),
+              child: _ShelfMatchTile(entry: entry),
+            ),
+          const SizedBox(height: 12),
+        ],
+      );
+    }
     return Column(
       key: const ValueKey('search-shelf'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -244,6 +286,39 @@ class _ShelfMatchTile extends ConsumerWidget {
     final progress = ref
         .watch(itemProgressProvider(item.sourceId, item.itemId))
         .value;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentCardRow(
+        key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
+        height: 78,
+        radius: 8,
+        leading: SizedBox(
+          width: 42,
+          child: CoverImage(
+            sourceId: item.sourceId,
+            url: item.cover,
+            headers: item.coverHeaders,
+          ),
+        ),
+        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            item.mediaType.label,
+            if (progress != null) progressLabel(progress),
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: progress == null
+            ? null
+            : AppButton(
+                variant: AppButtonVariant.secondary,
+                onPressed: () =>
+                    openFromLibrary(context, ref, item, progress: progress),
+                child: const Text('继续'),
+              ),
+        onPressed: () => openFromLibrary(context, ref, item),
+      );
+    }
     return AppListTile(
       key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
       leading: SizedBox(
@@ -290,6 +365,45 @@ class _GroupSection extends ConsumerWidget {
         .read(sourceSearchControllerProvider.notifier)
         .loadMore(group.sourceId);
 
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return Padding(
+        key: ValueKey('search-group-${group.sourceId}'),
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            FluentSectionHeading(
+              group.sourceName,
+              action: group.items.isEmpty
+                  ? null
+                  : AppButton(
+                      variant: AppButtonVariant.text,
+                      key: ValueKey('search-all-${group.sourceId}'),
+                      onPressed: () => context.push(
+                        SourceHomeRoutes.path(group.sourceId, search: keyword),
+                      ),
+                      child: const Text('查看全部'),
+                    ),
+            ),
+            if (group.loading || group.items.isNotEmpty)
+              _CardRow(
+                sourceId: group.sourceId,
+                items: group.items,
+                type: type,
+              ),
+            if (error != null)
+              SourceErrorView(
+                error: error,
+                sourceId: group.sourceId,
+                onRetry: retry,
+                compact: true,
+                verificationLabel: '去验证',
+              ),
+          ],
+        ),
+      );
+    }
     return Column(
       key: ValueKey('search-group-${group.sourceId}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,6 +473,36 @@ class _CardRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final grid = fluentCoverGrid(
+            context,
+            constraints.maxWidth,
+            targetWidth: 118,
+          );
+          final count = items.isEmpty
+              ? grid.crossAxisCount
+              : items.length.clamp(0, grid.crossAxisCount);
+          return SizedBox(
+            height: grid.mainAxisExtent,
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              gridDelegate: grid,
+              itemCount: count,
+              itemBuilder: (context, index) => items.isEmpty
+                  ? const SearchItemCardSkeleton()
+                  : SearchItemCard(
+                      sourceId: sourceId,
+                      item: items[index],
+                      type: type,
+                    ),
+            ),
+          );
+        },
+      );
+    }
     final compact = WindowClass.of(context) == WindowClass.compact;
     final cardWidth = compact ? 104.0 : 132.0;
     final height =

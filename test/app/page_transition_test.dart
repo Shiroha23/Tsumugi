@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/router.dart';
+import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
-import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
 
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -213,7 +213,11 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('Windows Esc 和鼠标侧键返回，搜索框内 Esc 留给输入框', (tester) async {
-    final app = await _pumpApp(tester, location: MeRoutes.root);
+    final app = await _pumpApp(
+      tester,
+      location: MeRoutes.root,
+      size: const Size(1200, 800),
+    );
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -224,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
-        of: find.byType(SearchPage),
+        of: find.byKey(const ValueKey('sidebar-search')),
         matching: find.byType(EditableText),
       ),
       '测试',

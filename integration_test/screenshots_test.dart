@@ -5,18 +5,30 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 // Android（PowerShell，先设置电脑上的输出目录）：
 // $env:SHOT_DIR='C:/Temp/tsumugi'
 // flutter drive --driver=test_driver/screenshots_driver.dart --target=integration_test/screenshots_test.dart -d <设备>
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_episode_panel.dart';
+import 'package:tsumugi/features/video/player/video_playback.dart';
+import 'package:tsumugi/features/video/player/video_player_layout.dart';
+import 'package:tsumugi/features/video/player/video_playlist.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/sync/providers.dart';
+import 'package:tsumugi/shared/video/video_settings.dart';
+import 'package:tsumugi/sources/model/app_structure.dart' show BannerItem;
+import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 
@@ -29,8 +41,13 @@ const _out = String.fromEnvironment('SHOT_DIR');
 LibraryItem _item(String src, String id, String title, MediaType type) =>
     LibraryItem(sourceId: src, itemId: id, title: title, mediaType: type);
 
-Future<void> _shot(WidgetTester tester, String name, Size size) async {
-  await tester.pumpAndSettle();
+Future<void> _shot(
+  WidgetTester tester,
+  String name,
+  Size size, {
+  bool settle = true,
+}) async {
+  if (settle) await tester.pumpAndSettle();
   if (Platform.isAndroid) {
     await IntegrationTestWidgetsFlutterBinding.instance.takeScreenshot(name);
     return;
@@ -45,6 +62,84 @@ Future<void> _shot(WidgetTester tester, String name, Size size) async {
       image.dispose();
     }
   });
+}
+
+void _assertFluentPage(WidgetTester tester, String page, Size size) {
+  switch (page) {
+    case 'library':
+      final view = tester.widget<f.NavigationView>(
+        find.byType(f.NavigationView),
+      );
+      expect(view.pane?.size?.openWidth, 280);
+      if (size.width == 640) {
+        expect(view.pane?.displayMode, f.PaneDisplayMode.compact);
+      }
+      expect(find.byType(FluentSelectorBar<Object>), findsOneWidget);
+      expect(find.byType(f.ToggleButton), findsNothing);
+    case 'appearance':
+      expect(find.byKey(const ValueKey('settings-breadcrumb')), findsOneWidget);
+      expect(find.byType(f.ComboBox<ThemeMode>), findsOneWidget);
+    case 'search':
+      expect(find.byKey(const ValueKey('search-field')), findsNothing);
+      expect(
+        tester
+            .widget<f.NavigationView>(find.byType(f.NavigationView))
+            .pane
+            ?.selected,
+        isNull,
+      );
+      expect(find.text('“星”的搜索结果'), findsOneWidget);
+    case 'detail':
+      final actions = find.byKey(const ValueKey('detail-fluent-actions'));
+      expect(actions, findsOneWidget);
+      for (final label in ['继续阅读 · 第 12 话', '已收藏', '下载']) {
+        expect(
+          find.descendant(of: actions, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+    case 'source-categories':
+      expect(find.text('题材'), findsOneWidget);
+    case 'source-challenge':
+      expect(find.byType(f.InfoBar), findsOneWidget);
+      expect(find.text('打开验证页'), findsOneWidget);
+    case 'novel-reader':
+      expect(
+        tester.getSize(find.byKey(const ValueKey('novel-reader-pane'))).width,
+        320,
+      );
+      expect(find.text('字号'), findsOneWidget);
+      expect(find.text('左右翻页'), findsOneWidget);
+      expect(find.byType(f.NavigationView), findsNothing);
+      expect(
+        find.byKey(const ValueKey('novel-reader-pane-close')),
+        findsOneWidget,
+      );
+  }
+}
+
+class _ScreenshotPlayback extends ValueNotifier<VideoPlaybackState>
+    implements VideoPlayback {
+  _ScreenshotPlayback()
+    : super(
+        const VideoPlaybackState(
+          position: Duration(minutes: 12, seconds: 4),
+          duration: Duration(minutes: 24, seconds: 10),
+        ),
+      );
+
+  @override
+  Future<void> play() async => value = value.copyWith(playing: true);
+
+  @override
+  Future<void> pause() async => value = value.copyWith(playing: false);
+
+  @override
+  Future<void> seek(Duration position) async =>
+      value = value.copyWith(position: position);
+
+  @override
+  Future<void> setRate(double rate) async => value = value.copyWith(rate: rate);
 }
 
 void main() {
@@ -76,6 +171,8 @@ void registerScreenshots({bool layoutOnly = false}) {
       } else if (!layoutOnly) {
         await tester.runAsync(() => Directory(_out).create(recursive: true));
       }
+      final fluent = style == AppPlatformStyle.fluent;
+      final pendingSource = Completer<void>();
       final platform = switch (style) {
         AppPlatformStyle.material => TargetPlatform.android,
         AppPlatformStyle.fluent => TargetPlatform.windows,
@@ -91,8 +188,15 @@ void registerScreenshots({bool layoutOnly = false}) {
           (manifest) => FakeSource(
             manifest,
             onExplore: () async => const [],
-            onSearch: (keyword, page) async =>
-                const PageResult(items: results, hasMore: false),
+            onSearch: (keyword, page) async {
+              if (fluent && manifest.id == 'com.example.challenge') {
+                throw const SourceException(SourceErrorCode.challenge);
+              }
+              if (fluent && manifest.id == 'com.example.plain') {
+                return const PageResult(items: [], hasMore: false);
+              }
+              return const PageResult(items: results, hasMore: false);
+            },
             onDetail: (id) async => Detail(
               id: id,
               title: results.first.title,
@@ -101,14 +205,53 @@ void registerScreenshots({bool layoutOnly = false}) {
                 for (var i = 1; i <= 16; i++) Unit(id: "c$i", title: "第 $i 话"),
               ],
             ),
-            onAppData: (_) async => AppSearchItemsResult(results, false),
+            onAppData: (request) async {
+              if (manifest.id == 'com.example.challenge') {
+                throw const SourceException(SourceErrorCode.challenge);
+              }
+              if (manifest.id == 'com.example.loading') {
+                await pendingSource.future;
+              }
+              if (request.output == AppDataOutput.banners) {
+                return AppBannersResult([
+                  BannerItem(
+                    image: 'https://example.com/banner.png',
+                    title: '星之栖处 · 新章上线',
+                  ),
+                ]);
+              }
+              return AppSearchItemsResult(results, false);
+            },
+            onContent: fluent
+                ? (_) async => manifest.type == MediaType.novel
+                      ? const NovelContent(
+                          text: '海风把灯塔的门吹得吱呀作响。她踩着旋转楼梯往上走。\n\n守夜人的日志摊在桌上。',
+                        )
+                      : const ComicContent(
+                          images: [
+                            ImageRef(url: 'https://example.com/page-1.png'),
+                          ],
+                        )
+                : null,
           ),
         ),
         style: style,
+        overrides: [
+          if (fluent) ...[
+            credentialStoreProvider.overrideWithValue(MemoryCredentialStore()),
+            videoSettingsStoreProvider.overrideWithValue(
+              MemoryVideoSettingsStore(),
+            ),
+          ],
+        ],
       );
       try {
         await app.install(tester, [
-          screenshotSource('com.example.comic'),
+          screenshotSource('com.example.comic', fluent: fluent),
+          if (fluent) ...[
+            screenshotSource('com.example.challenge', fluent: true),
+            screenshotSource('com.example.loading', fluent: true),
+          ],
           fakeManifestJson(
             'com.example.novel',
             name: '小说样例',
@@ -168,10 +311,23 @@ void registerScreenshots({bool layoutOnly = false}) {
           'me': '/me',
           'appearance': '/me/appearance',
           'about': '/me/about',
+          if (fluent) ...{
+            'video-settings': '/me/video',
+            'webdav': '/me/sync',
+            'source-categories': '/source/com.example.comic?tab=categories',
+            'source-challenge': '/source/com.example.challenge',
+            'comic-reader': '/comic/com.example.comic/a/read/c12',
+            'novel-reader': '/novel/com.example.novel/b/read/c3',
+          },
         };
         final sizes = device
             ? [tester.view.physicalSize / tester.view.devicePixelRatio]
-            : const [Size(390, 844), Size(800, 900), Size(1280, 800)];
+            : [
+                const Size(390, 844),
+                if (fluent) const Size(640, 760),
+                const Size(800, 900),
+                const Size(1280, 800),
+              ];
         for (final size in sizes) {
           for (final brightness in Brightness.values) {
             await app.pump(
@@ -201,6 +357,25 @@ void registerScreenshots({bool layoutOnly = false}) {
             );
             for (final page in pages.entries) {
               app.router.go(page.value);
+              if (fluent && page.key == 'novel-reader') {
+                await tester.pumpAndSettle();
+                await tester.tap(find.text('Aa 阅读设置'));
+              }
+              if (fluent && page.key == 'comic-reader' && !layoutOnly) {
+                await tester.pumpAndSettle();
+                final mouse = await tester.createGesture(
+                  kind: ui.PointerDeviceKind.mouse,
+                );
+                await mouse.addPointer(location: const Offset(100, 200));
+                await mouse.moveTo(const Offset(110, 210));
+                await _shot(
+                  tester,
+                  'fluent-${brightness.name}-${size.width.toInt()}-comic-reader',
+                  size,
+                );
+                await mouse.removePointer();
+                continue;
+              }
               if (layoutOnly) {
                 await tester.pumpAndSettle();
                 expect(
@@ -208,6 +383,17 @@ void registerScreenshots({bool layoutOnly = false}) {
                   isNull,
                   reason: '${page.key} $size $brightness',
                 );
+                _assertFluentPage(tester, page.key, size);
+                if (page.key == 'novel-reader') {
+                  await tester.tap(
+                    find.byKey(const ValueKey('novel-reader-pane-close')),
+                  );
+                  await tester.pumpAndSettle();
+                  expect(
+                    find.byKey(const ValueKey('novel-reader-pane')),
+                    findsNothing,
+                  );
+                }
                 continue;
               }
               await _shot(
@@ -218,7 +404,130 @@ void registerScreenshots({bool layoutOnly = false}) {
             }
           }
         }
+        if (fluent && layoutOnly) {
+          app.router.go('/library');
+          await tester.pumpAndSettle();
+          final libraryItem = find.byKey(
+            const ValueKey('shelf-com.example.comic-a'),
+          );
+          await tester.ensureVisible(libraryItem);
+          await tester.tap(libraryItem);
+          await tester.pumpAndSettle();
+          final navigation = tester.widget<f.NavigationView>(
+            find.byType(f.NavigationView),
+          );
+          expect(navigation.pane?.selected, 0);
+          expect(
+            find.byKey(const ValueKey('detail-fluent-actions')),
+            findsOneWidget,
+          );
+
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await tester.pumpAndSettle();
+          final sidebarSearch = find.byKey(const ValueKey('sidebar-search'));
+          expect(
+            tester.widget<f.TextBox>(sidebarSearch).focusNode?.hasFocus,
+            isTrue,
+          );
+          await tester.enterText(sidebarSearch, '星');
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(find.text('“星”的搜索结果'), findsOneWidget);
+          expect(find.byKey(const ValueKey('search-field')), findsNothing);
+        }
+        if (fluent && !layoutOnly) {
+          const size = Size(1280, 800);
+          app.router.go('/source/com.example.loading');
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          await _shot(
+            tester,
+            'fluent-light-1280-source-loading',
+            size,
+            settle: false,
+          );
+          pendingSource.complete();
+          await tester.pumpAndSettle();
+          await tester.runAsync(() async {
+            final library = LibraryRepository(app.db);
+            await HistoryRepository(app.db).clearHistory();
+            for (final item in items) {
+              await library.remove(item.sourceId, item.itemId);
+            }
+          });
+          app.router.go('/library');
+          await _shot(tester, 'fluent-light-1280-library-empty', size);
+          final playback = _ScreenshotPlayback();
+          await tester.pumpWidget(
+            AppPlatformStyleScope(
+              style: AppPlatformStyle.fluent,
+              child: f.FluentApp(
+                debugShowCheckedModeBanner: false,
+                theme: buildFluentTheme(Brightness.light, null, false),
+                builder: (context, child) => Theme(
+                  data: fluentBridge(f.FluentTheme.of(context), false),
+                  child: child!,
+                ),
+                home: VideoPlayerLayout(
+                  fullscreen: false,
+                  appBar: AppBar(title: const Text('第七个夏天 · 第 2 集')),
+                  onExitFullscreen: () {},
+                  player: ColoredBox(
+                    color: const Color(0xff192235),
+                    child: FluentVideoControls(
+                      playback: playback,
+                      onPlayPause: () {},
+                      onFullscreen: () {},
+                      onVolume: (_) {},
+                      volume: 70,
+                      volumeChanges: const Stream.empty(),
+                      onPrevious: () {},
+                      onNext: () {},
+                      subtitle: AppButton(
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () {},
+                        child: const Text('字幕'),
+                      ),
+                      options: const [
+                        Text('1080P'),
+                        SizedBox(width: 12),
+                        Text('1.0×'),
+                      ],
+                    ),
+                  ),
+                  panel: VideoEpisodePanel(
+                    playlist: VideoPlaylist(
+                      Detail(
+                        id: 'd',
+                        title: '第七个夏天',
+                        groups: [
+                          UnitGroup(
+                            name: '线路 1',
+                            units: [
+                              for (var i = 1; i <= 12; i++)
+                                Unit(id: 'e$i', title: '第 $i 集'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    current: (line: 0, index: 1),
+                    readUnitIds: const {},
+                    onOpen: (_) {},
+                    onSwitchLine: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await _shot(tester, 'fluent-light-1280-video-player', size);
+          await tester.pumpWidget(const SizedBox());
+          playback.dispose();
+        }
       } finally {
+        if (!pendingSource.isCompleted) pendingSource.complete();
         await app.dispose(tester);
       }
     }, skip: !layoutOnly && (device ? !nativeReporting : _out.isEmpty));

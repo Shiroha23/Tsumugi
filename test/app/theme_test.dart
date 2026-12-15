@@ -161,7 +161,10 @@ void main() {
   test('Fluent tokens follow Windows instead of the saved accent', () {
     for (final brightness in Brightness.values) {
       final theme = buildTheme(brightness, accent: AccentColor.red);
-      expect(theme.colorScheme.primary, const Color(0xff0078d4));
+      expect(
+        theme.colorScheme.primary,
+        buildFluentTheme(brightness, null, false).accentColor.normal,
+      );
       final type = theme.extension<AppTypography>()!;
       expect(
         [
@@ -172,9 +175,9 @@ void main() {
           type.pageTitle,
           type.display!,
         ].map((t) => t.fontSize),
-        [12, 14, 14, 20, 28, 68],
+        [12, 14, 13, 20, 28, 68],
       );
-      expect(type.coverTitle.fontWeight, FontWeight.w600);
+      expect(type.coverTitle.fontWeight, FontWeight.w400);
       expect(type.body.fontFamily, 'Segoe UI Variable');
     }
   });

@@ -139,11 +139,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources');
+    expect(app.router.state.uri.path, '/sources/manage');
     expect(find.text('S'), findsNothing);
-    app.router.go('/sources/manage');
-    await tester.pumpAndSettle();
-    expect(find.byType(f.CommandBar), findsOneWidget);
+    expect(find.byKey(const ValueKey('manage-source-filter')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
     expect(find.text('C'), findsOneWidget);
@@ -162,23 +160,22 @@ void main() {
   });
 
   for (final width in [440.0, 740.0, 1200.0]) {
-    testWidgets('Ctrl+K 在宽度 $width 打开搜索', variant: windows, (tester) async {
+    testWidgets('Ctrl+K 在宽度 $width 聚焦窗格搜索', variant: windows, (tester) async {
       final app = makeApp();
       await app.pump(tester, size: Size(width, 800), app: const TsumugiApp());
       await _control(tester, LogicalKeyboardKey.keyK);
+      expect(find.byType(SearchPage), findsNothing);
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      expect(tester.widget<f.TextBox>(field).focusNode!.hasFocus, isTrue);
+      await tester.enterText(field, '测试');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
       expect(find.byType(SearchPage), findsOneWidget);
-      final field = find.descendant(
-        of: find.byKey(const ValueKey('search-field')),
-        matching: find.byType(EditableText),
-      );
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
-      // 焦点离开搜索框后，再按 Ctrl+K 把焦点移回搜索框，不再压入第二个搜索页。
-      tester.widget<EditableText>(field).focusNode.unfocus();
-      await tester.pump();
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+      expect(find.byKey(const ValueKey('search-field')), findsNothing);
       await _control(tester, LogicalKeyboardKey.keyK);
       expect(find.byType(SearchPage), findsOneWidget);
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      expect(tester.widget<f.TextBox>(field).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<f.TextBox>(field).controller!.text, '测试');
       await app.dispose(tester);
     });
   }
@@ -199,6 +196,9 @@ void main() {
     }
 
     await _control(tester, LogicalKeyboardKey.keyK);
+    await tester.enterText(find.byKey(const ValueKey('sidebar-search')), '测试');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
     await _control(tester, LogicalKeyboardKey.keyW);
     expect(find.byType(SearchPage), findsOneWidget);
     await app.dispose(tester);

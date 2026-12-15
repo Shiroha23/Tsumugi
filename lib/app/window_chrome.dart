@@ -74,6 +74,11 @@ class WindowFrame extends StatefulWidget {
 class _WindowFrameState extends State<WindowFrame> {
   static const height = 32.0;
   static const back = Rect.fromLTWH(8, 0, 40, 32);
+  static const _systemButtonsWidth = 138.0;
+  static const _settingsWidth = 92.0;
+  final _caption = WindowCaptionController();
+  double _windowWidth = 0;
+  List<Rect> _captionRects = const [];
   String? backdrop;
   bool captionRegistered = false;
   bool canPop = false;
@@ -86,6 +91,7 @@ class _WindowFrameState extends State<WindowFrame> {
     binding.deferFirstFrame();
     _prepare().whenComplete(binding.allowFirstFrame);
     widget.router.routerDelegate.addListener(_syncBack);
+    _caption.addListener(_syncBack);
     WindowChrome.listenForDrops((path) async {
       if (!mounted) return;
       final overlay =
@@ -117,10 +123,30 @@ class _WindowFrameState extends State<WindowFrame> {
     // go_router 更新配置后，等分支 Navigator 完成布局再查询返回栈。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !captionRegistered || backdrop == null) return;
-      final enabled = widget.router.canPop();
-      if (enabled == canPop) return;
-      setState(() => canPop = enabled);
-      WindowChrome.setCaption(height, [if (enabled) back]);
+      final path = widget.router.state.uri.path;
+      final enabled =
+          widget.router.canPop() &&
+          !const {
+            '/me/appearance',
+            '/me/video',
+            '/me/sync',
+            '/me/about',
+          }.contains(path);
+      if (enabled != canPop) setState(() => canPop = enabled);
+      final rects = [
+        if (enabled) back,
+        if (_caption.value?.onSettings != null &&
+            _windowWidth > _systemButtonsWidth + _settingsWidth)
+          Rect.fromLTWH(
+            _windowWidth - _systemButtonsWidth - _settingsWidth,
+            0,
+            _settingsWidth,
+            height,
+          ),
+      ];
+      if (listEquals(_captionRects, rects)) return;
+      _captionRects = rects;
+      WindowChrome.setCaption(height, rects);
     });
   }
 
@@ -128,6 +154,7 @@ class _WindowFrameState extends State<WindowFrame> {
   void dispose() {
     WindowChrome.listenForDrops(null);
     widget.router.routerDelegate.removeListener(_syncBack);
+    _caption.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
     super.dispose();
   }
@@ -146,8 +173,14 @@ class _WindowFrameState extends State<WindowFrame> {
     if (backdrop == 'legacy') {
       return ColoredBox(color: base, child: widget.child);
     }
+    final width = MediaQuery.sizeOf(context).width;
+    if (width != _windowWidth) {
+      _windowWidth = width;
+      _syncBack();
+    }
     return WindowCaptionScope(
       hasBack: canPop,
+      caption: _caption,
       mica: showMica,
       child: ColoredBox(
         color: Colors.transparent,
@@ -171,14 +204,34 @@ class _WindowFrameState extends State<WindowFrame> {
                           ),
                         ),
                       ),
-                    Positioned(
+                    Positioned.fill(
                       left: canPop ? 56 : 16,
-                      top: 0,
-                      bottom: 0,
-                      child: Center(
-                        child: Text(
-                          'Tsumugi',
-                          style: theme.textTheme.bodySmall,
+                      right: _systemButtonsWidth,
+                      child: ValueListenableBuilder(
+                        valueListenable: _caption,
+                        builder: (context, caption, _) => Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                caption?.title ?? 'Tsumugi',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                            if (caption?.onSettings case final action?)
+                              SizedBox(
+                                width: _settingsWidth,
+                                child: f.Button(
+                                  onPressed: action,
+                                  child: const Text(
+                                    'Aa 阅读设置',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -204,6 +257,66 @@ class _WindowFrameState extends State<WindowFrame> {
   }
 }
 
+/// Supplies caption content while the surrounding route is visible.
+class WindowCaptionContent extends StatefulWidget {
+  const WindowCaptionContent({
+    super.key,
+    required this.title,
+    this.onSettings,
+    required this.child,
+  });
+
+  final String title;
+  final VoidCallback? onSettings;
+  final Widget child;
+
+  @override
+  State<WindowCaptionContent> createState() => _WindowCaptionContentState();
+}
+
+class _WindowCaptionContentState extends State<WindowCaptionContent> {
+  final _owner = Object();
+  WindowCaptionController? _caption;
+  VoidCallback? _settingsAction;
+
+  @override
+  void dispose() {
+    final caption = _caption;
+    final owner = _owner;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (caption?.attached == true && caption?.value?.owner == owner) {
+        caption!.value = null;
+      }
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = WindowCaptionScope.maybeOf(context)?.caption;
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (caption != null) {
+      _caption = caption;
+      final settings = widget.onSettings == null
+          ? null
+          : _settingsAction ??= () => widget.onSettings?.call();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !caption.attached) return;
+        if (current) {
+          caption.value = (
+            owner: _owner,
+            title: widget.title,
+            onSettings: settings,
+          );
+        } else if (caption.value?.owner == _owner) {
+          caption.value = null;
+        }
+      });
+    }
+    return widget.child;
+  }
+}
+
 Color _windowBase(bool dark) =>
     dark ? const Color(0xff202020) : const Color(0xfff3f3f3);
 
@@ -221,14 +334,21 @@ class WindowLayer extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final contrast = MediaQuery.highContrastOf(context);
-    final fill = dark ? const Color(0x4d3a3a3a) : const Color(0x80ffffff);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final resources = fluent ? f.FluentTheme.maybeOf(context)?.resources : null;
+    final fill =
+        resources?.layerFillColorDefault ??
+        (dark ? const Color(0x4d3a3a3a) : const Color(0x80ffffff));
     return Material(
       clipBehavior: Clip.antiAlias,
       color: contrast
           ? Theme.of(context).colorScheme.surface
           : scope?.mica == true
           ? fill
-          : Color.alphaBlend(fill, _windowBase(dark)),
+          : Color.alphaBlend(
+              fill,
+              resources?.solidBackgroundFillColorBase ?? _windowBase(dark),
+            ),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.only(topLeft: Radius.circular(8)),
         side: BorderSide(

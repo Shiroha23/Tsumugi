@@ -102,20 +102,17 @@ class _SidebarFrameState extends State<SidebarFrame> {
             const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
                 focusSearch,
         },
-        child: Focus(
-          autofocus: widget.location != SearchRoutes.path,
-          child: AppSidebar(
-            location: widget.location,
-            searchFocus: _searchFocus,
-            content: WindowLayer(
-              child: AppPageTransitionsBuilder.buildContentTransition(
-                context,
-                widget.route,
-                widget.route.animation!,
-                widget.child,
-                drillIn: RegExp(r'^/(comic|novel|video)/')
-                    .hasMatch(widget.location),
-              ),
+        child: AppSidebar(
+          location: widget.location,
+          searchFocus: _searchFocus,
+          content: WindowLayer(
+            child: AppPageTransitionsBuilder.buildContentTransition(
+              context,
+              widget.route,
+              widget.route.animation!,
+              widget.child,
+              drillIn: RegExp(r'^/(comic|novel|video)/')
+                  .hasMatch(widget.location),
             ),
           ),
         ),

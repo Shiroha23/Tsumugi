@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../app/window_chrome.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/download/providers.dart';
@@ -26,6 +27,7 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import 'fluent_video_controls.dart';
 import 'video_audio_session.dart';
 import 'video_background_playback.dart';
 import 'video_media_session.dart';
@@ -1089,22 +1091,30 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             onSwitchLine: _switchLine,
           );
 
-    return VideoPlayerLayout(
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final title = [_item?.title, _unitTitle].whereType<String>().join(' · ');
+    final layout = VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
       appBar: AppBar(
         automaticallyImplyLeading:
             !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
-        title: Text(_unitTitle ?? '播放'),
-        actions: _menus(),
+        title: Text(fluent && title.isNotEmpty ? title : _unitTitle ?? '播放'),
+        actions: fluent ? null : _menus(),
       ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
     );
+    return fluent
+        ? WindowCaptionContent(
+            title: title.isEmpty ? '播放' : title,
+            child: layout,
+          )
+        : layout;
   }
 
   /// 清晰度与倍速菜单（标题栏；移动端全屏时在顶栏）。
-  List<Widget> _menus() => [
+  List<Widget> _menus({bool includeSubtitles = true}) => [
     if (_streams.length > 1)
       AppMenuButton<int>(
         tooltip: '清晰度',
@@ -1121,41 +1131,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           _streamIndex >= 0 ? streamLabel(_streams, _streamIndex) : '',
         ),
       ),
-    if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
-      AppMenuButton<SubtitleChoice>(
-        tooltip: '字幕',
-        onSelected: _chooseSubtitle,
-        icon: Icon(
-          _subChoice is SubtitleChoiceOff
-              ? Icons.subtitles_off_outlined
-              : Icons.subtitles,
-        ),
-        items: [
-          AppMenuItem(
-            value: const SubtitleChoiceOff(),
-            selected: _subChoice is SubtitleChoiceOff,
-            label: '关闭',
-          ),
-          for (var i = 0; i < _externalSubs.length; i++)
-            AppMenuItem(
-              value: SubtitleChoiceExternal(i),
-              selected: _subChoice == SubtitleChoiceExternal(i),
-              label: externalSubtitleLabel(_externalSubs, i),
-            ),
-          for (var i = 0; i < _embeddedSubs.length; i++)
-            AppMenuItem(
-              value: SubtitleChoiceEmbedded(
-                embeddedSubtitleLabel(_embeddedSubs, i),
-              ),
-              selected:
-                  _subChoice ==
-                  SubtitleChoiceEmbedded(
-                    embeddedSubtitleLabel(_embeddedSubs, i),
-                  ),
-              label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
-            ),
-        ],
-      ),
+    if (includeSubtitles &&
+        (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty))
+      _subtitleMenu(),
     AppMenuButton<double>(
       tooltip: '倍速',
       onSelected: _player.setRate,
@@ -1166,6 +1144,67 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       child: Text('${_rate}x'),
     ),
   ];
+
+  Widget _subtitleMenu({bool label = false}) => AppMenuButton<SubtitleChoice>(
+    tooltip: '字幕',
+    onSelected: _chooseSubtitle,
+    icon: Icon(
+      _subChoice is SubtitleChoiceOff
+          ? Icons.subtitles_off_outlined
+          : Icons.subtitles,
+    ),
+    items: [
+      AppMenuItem(
+        value: const SubtitleChoiceOff(),
+        selected: _subChoice is SubtitleChoiceOff,
+        label: '关闭',
+      ),
+      for (var i = 0; i < _externalSubs.length; i++)
+        AppMenuItem(
+          value: SubtitleChoiceExternal(i),
+          selected: _subChoice == SubtitleChoiceExternal(i),
+          label: externalSubtitleLabel(_externalSubs, i),
+        ),
+      for (var i = 0; i < _embeddedSubs.length; i++)
+        AppMenuItem(
+          value: SubtitleChoiceEmbedded(
+            embeddedSubtitleLabel(_embeddedSubs, i),
+          ),
+          selected:
+              _subChoice ==
+              SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
+          label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
+        ),
+    ],
+    child: label ? const Text('字幕') : null,
+  );
+
+  Widget _fluentControls(VideoState state) {
+    final playlist = _playlist;
+    final location = _location;
+    final previous = location == null ? null : playlist?.neighbor(location, -1);
+    final next = location == null ? null : playlist?.neighbor(location, 1);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        VideoSubtitleOverlay(cues: _subtitles),
+        FluentVideoControls(
+          playback: _playback,
+          onPlayPause: _audioSession.cancelInterruptionResume,
+          onFullscreen: state.toggleFullscreen,
+          onVolume: _player.setVolume,
+          volume: _player.state.volume,
+          volumeChanges: _player.stream.volume,
+          onPrevious: previous == null ? null : () => _openEpisode(previous),
+          onNext: next == null ? null : () => _openEpisode(next),
+          subtitle: _externalSubs.isEmpty && _embeddedSubs.isEmpty
+              ? null
+              : _subtitleMenu(label: true),
+          options: _menus(includeSubtitles: false),
+        ),
+      ],
+    );
+  }
 
   // 方法引用而不是闭包：Video 按 == 比较 controls，每次 build 新建闭包会让它反复更新。
   Widget _subtitlesOnly(VideoState state) =>
@@ -1194,6 +1233,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       );
     }
     final touch = _touch;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return Column(
       children: [
         Expanded(
@@ -1208,6 +1248,8 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                 controller: _video,
                 controls: touch || _loading
                     ? _subtitlesOnly
+                    : fluent
+                    ? _fluentControls
                     : _subtitlesAndDesktopControls,
                 subtitleViewConfiguration: const SubtitleViewConfiguration(
                   visible: false,

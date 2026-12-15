@@ -8,6 +8,8 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/fluent_layout.dart';
+import 'fluent_settings_page.dart';
 
 /// 「外观」设置：主题模式与强调色（architecture §4.8）。
 class AppearancePage extends ConsumerWidget {
@@ -18,6 +20,40 @@ class AppearancePage extends ConsumerWidget {
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final prefs = ref.watch(appearanceSettingsProvider);
     final settings = ref.read(appearanceSettingsProvider.notifier);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentSettingsPage(
+        section: '外观',
+        children: [
+          FluentCardRow(
+            key: const ValueKey('appearance-theme-mode'),
+            leading: const SizedBox(
+              width: 20,
+              child: Icon(f.FluentIcons.color, size: 16),
+            ),
+            title: const Text('主题'),
+            subtitle: const Text('更改应用的浅色或深色外观'),
+            trailing: SizedBox(
+              width: 160,
+              child: f.ComboBox<ThemeMode>(
+                isExpanded: true,
+                value: prefs.themeMode,
+                items: const [
+                  f.ComboBoxItem(
+                    value: ThemeMode.system,
+                    child: Text('使用系统设置'),
+                  ),
+                  f.ComboBoxItem(value: ThemeMode.light, child: Text('浅色')),
+                  f.ComboBoxItem(value: ThemeMode.dark, child: Text('深色')),
+                ],
+                onChanged: (mode) {
+                  if (mode != null) settings.setThemeMode(mode);
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final systemAccent = supportsSystemAccent(Theme.of(context).platform)
         ? ref.watch(systemAccentProvider).asData?.value
         : null;
@@ -37,37 +73,7 @@ class AppearancePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent)
-                    AppCard(
-                      key: const ValueKey('appearance-theme-mode'),
-                      margin: EdgeInsets.zero,
-                      child: f.ListTile(
-                        leading: const Icon(f.FluentIcons.color),
-                        title: const Text('主题'),
-                        subtitle: const Text('选择模式'),
-                        trailing: f.ComboBox<ThemeMode>(
-                          value: prefs.themeMode,
-                          items: const [
-                            f.ComboBoxItem(
-                              value: ThemeMode.system,
-                              child: Text('跟随系统'),
-                            ),
-                            f.ComboBoxItem(
-                              value: ThemeMode.light,
-                              child: Text('浅色'),
-                            ),
-                            f.ComboBoxItem(
-                              value: ThemeMode.dark,
-                              child: Text('深色'),
-                            ),
-                          ],
-                          onChanged: (mode) {
-                            if (mode != null) settings.setThemeMode(mode);
-                          },
-                        ),
-                      ),
-                    )
-                  else ...[
+                  ...[
                     _GroupLabel('主题', style: type.caption),
                     AppSegmented<ThemeMode>(
                       key: const ValueKey('appearance-theme-mode'),

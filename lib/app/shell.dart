@@ -67,20 +67,17 @@ class _AppShellState extends State<AppShell> {
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
               _openSearch,
         },
-        child: Focus(
-          autofocus: true,
-          child: AppSidebar(
-            location: widget.location,
-            searchFocus: _searchFocus,
-            content: widget.shell,
-            onSelect: (item) => switch (item) {
-              SidebarItem.library => _goBranch(0),
-              SidebarItem.sources => _goBranch(1),
-              SidebarItem.history => context.go('/me/history'),
-              SidebarItem.downloads => context.go('/me/downloads'),
-              SidebarItem.settings => _goBranch(2, reset: true),
-            },
-          ),
+        child: AppSidebar(
+          location: widget.location,
+          searchFocus: _searchFocus,
+          content: widget.shell,
+          onSelect: (item) => switch (item) {
+            SidebarItem.library => _goBranch(0),
+            SidebarItem.sources => _goBranch(1),
+            SidebarItem.history => context.go('/me/history'),
+            SidebarItem.downloads => context.go('/me/downloads'),
+            SidebarItem.settings => _goBranch(2, reset: true),
+          },
         ),
       );
     }

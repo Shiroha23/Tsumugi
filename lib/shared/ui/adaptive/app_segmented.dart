@@ -7,6 +7,85 @@ class AppSegment<T extends Object> {
   final Widget label;
 }
 
+class FluentSelectorBar<T extends Object> extends StatelessWidget {
+  const FluentSelectorBar({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<AppSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final segment in segments)
+            Semantics(
+              selected: segment.value == selected,
+              inMutuallyExclusiveGroup: true,
+              child: f.HoverButton(
+                onPressed: onChanged == null
+                    ? null
+                    : () => onChanged!(segment.value),
+                builder: (context, states) {
+                  final active = segment.value == selected;
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: states.isHovered
+                          ? theme.resources.subtleFillColorSecondary
+                          : null,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 5,
+                        children: [
+                          DefaultTextStyle.merge(
+                            style: theme.typography.body?.copyWith(
+                              fontSize: 13,
+                              fontWeight: active
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: active
+                                  ? theme.resources.textFillColorPrimary
+                                  : theme.resources.textFillColorSecondary,
+                            ),
+                            child: segment.label,
+                          ),
+                          Container(
+                            width: 16,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(2),
+                              color: active ? theme.accentColor.normal : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class AppSegmented<T extends Object> extends StatelessWidget {
   const AppSegmented({
     super.key,
@@ -22,22 +101,10 @@ class AppSegmented<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_fluent(context)) {
-      return Row(
-        spacing: 4,
-        children: [
-          for (final segment in segments)
-            Expanded(
-              child: f.ToggleButton(
-                checked: segment.value == selected,
-                onChanged: onChanged == null
-                    ? null
-                    : (checked) {
-                        if (checked) onChanged!(segment.value);
-                      },
-                child: segment.label,
-              ),
-            ),
-        ],
+      return FluentSelectorBar<T>(
+        segments: segments,
+        selected: selected,
+        onChanged: onChanged,
       );
     }
     if (_material(context)) {

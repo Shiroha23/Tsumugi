@@ -1,4 +1,9 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/ui/fluent_layout.dart';
+import '../../../shared/ui/platform_style.dart';
+import '../../../sources/model/common.dart';
 
 import 'video_playlist.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -25,12 +30,112 @@ class VideoEpisodePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = playlist.lines;
-    final line = (current?.line ?? 0).clamp(0, lines.length - 1);
-    final units = lines.isEmpty ? const [] : lines[line].units;
+    final line = lines.isEmpty
+        ? 0
+        : (current?.line ?? 0).clamp(0, lines.length - 1);
+    final units = lines.isEmpty ? const <Unit>[] : lines[line].units;
     final prev = current == null ? null : playlist.neighbor(current!, -1);
     final next = current == null ? null : playlist.neighbor(current!, 1);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final resources = f.FluentTheme.of(context).resources;
+      return ColoredBox(
+        color: resources.layerFillColorDefault,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              const FluentSectionHeading('剧集'),
+              if (lines.isNotEmpty)
+                AppDropdown<int>(
+                  value: line,
+                  semanticLabel: '线路',
+                  isExpanded: true,
+                  items: [
+                    for (final (index, group) in lines.indexed)
+                      AppDropdownItem(
+                        value: index,
+                        label: group.name.isEmpty
+                            ? '线路 ${index + 1}'
+                            : group.name,
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null && value != line) onSwitchLine(value);
+                  },
+                ),
+              Expanded(
+                child: units.isEmpty
+                    ? const Center(child: Text('没有剧集'))
+                    : ListView.separated(
+                        itemCount: units.length,
+                        separatorBuilder: (context, i) =>
+                            const SizedBox(height: 4),
+                        itemBuilder: (context, i) {
+                          final unit = units[i];
+                          final playing =
+                              current?.line == line && current?.index == i;
+                          return Semantics(
+                            selected: playing,
+                            child: f.HoverButton(
+                              onPressed: () {
+                                if (!playing) onOpen((line: line, index: i));
+                              },
+                              builder: (context, states) => Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  Container(
+                                    alignment: Alignment.centerLeft,
+                                    height: 36,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: playing || states.isHovered
+                                          ? resources.subtleFillColorSecondary
+                                          : null,
+                                    ),
+                                    child: Text(
+                                      unit.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: playing
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                        color:
+                                            !playing &&
+                                                readUnitIds.contains(unit.id)
+                                            ? muted
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  if (playing)
+                                    Container(
+                                      width: 3,
+                                      height: 16,
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.primary,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

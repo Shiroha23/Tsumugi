@@ -102,12 +102,11 @@ void main() {
       final label = find.text(['WebDAV 地址', '用户名', '密码', '远端目录'][index]);
       expect(tester.widget<f.TextBox>(field).enabled, isTrue);
       expect(tester.getSize(field).height, fieldHeight);
+      expect(tester.getTopLeft(label).dx + 116, tester.getTopLeft(field).dx);
       expect(
-        tester.getBottomLeft(label).dy,
-        lessThan(tester.getTopLeft(field).dy),
+        tester.getTopLeft(label).dy,
+        lessThan(tester.getBottomLeft(field).dy),
       );
-      expect(tester.widget<Text>(label).style!.color, colors.textSecondary);
-      expect(tester.widget<Text>(label).style!.fontSize, 12);
       if (index > 0) {
         final gap =
             tester.getTopLeft(groups[index]).dy -

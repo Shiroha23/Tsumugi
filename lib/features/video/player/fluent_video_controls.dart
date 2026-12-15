@@ -1,0 +1,273 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/ui/adaptive/adaptive.dart';
+import 'video_playback.dart';
+import 'video_touch_controls.dart' show formatVideoTime;
+
+class FluentVideoControls extends StatefulWidget {
+  const FluentVideoControls({
+    super.key,
+    required this.playback,
+    required this.onPlayPause,
+    required this.onFullscreen,
+    required this.onVolume,
+    required this.volume,
+    required this.volumeChanges,
+    this.onPrevious,
+    this.onNext,
+    this.subtitle,
+    required this.options,
+  });
+
+  final VideoPlayback playback;
+  final VoidCallback onPlayPause;
+  final VoidCallback onFullscreen;
+  final ValueChanged<double> onVolume;
+  final double volume;
+  final Stream<double> volumeChanges;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+  final Widget? subtitle;
+  final List<Widget> options;
+
+  @override
+  State<FluentVideoControls> createState() => _FluentVideoControlsState();
+}
+
+class _FluentVideoControlsState extends State<FluentVideoControls> {
+  final _volumeFlyout = f.FlyoutController();
+  bool _hovered = false;
+  bool _keyboardFocus = false;
+  double? _scrub;
+
+  @override
+  void dispose() {
+    _volumeFlyout.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    widget.onPlayPause();
+    if (widget.playback.value.playing) {
+      widget.playback.pause();
+    } else {
+      widget.playback.play();
+    }
+  }
+
+  void _seekBy(int seconds) {
+    final state = widget.playback.value;
+    if (state.duration <= Duration.zero) return;
+    final target = (state.position.inMilliseconds + seconds * 1000).clamp(
+      0,
+      state.duration.inMilliseconds,
+    );
+    widget.playback.seek(Duration(milliseconds: target));
+  }
+
+  Widget _volume() => f.FlyoutTarget(
+    controller: _volumeFlyout,
+    child: AppIconButton(
+      label: '音量',
+      icon: const Icon(Icons.volume_up_outlined),
+      onPressed: () => _volumeFlyout.showFlyout(
+        builder: (context) => f.FlyoutContent(
+          child: SizedBox(
+            width: 160,
+            child: StreamBuilder<double>(
+              stream: widget.volumeChanges,
+              initialData: widget.volume,
+              builder: (context, value) => AppSlider(
+                semanticLabel: '音量',
+                value: (value.data ?? widget.volume).clamp(0, 100),
+                max: 100,
+                onChanged: widget.onVolume,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.space): _toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaPlay): widget.playback.play,
+      const SingleActivator(LogicalKeyboardKey.mediaPause):
+          widget.playback.pause,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seekBy(-5),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seekBy(5),
+      const SingleActivator(LogicalKeyboardKey.keyJ): () => _seekBy(-10),
+      const SingleActivator(LogicalKeyboardKey.keyI): () => _seekBy(10),
+      const SingleActivator(LogicalKeyboardKey.keyF): widget.onFullscreen,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
+          ?widget.onPrevious,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): ?widget.onNext,
+    },
+    child: Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        if (!_keyboardFocus && event is KeyDownEvent) {
+          setState(() => _keyboardFocus = true);
+        }
+        return KeyEventResult.ignored;
+      },
+      child: MouseRegion(
+        onEnter: (_) => setState(() {
+          _hovered = true;
+          _keyboardFocus = false;
+        }),
+        onExit: (_) => setState(() => _hovered = false),
+        child: ValueListenableBuilder(
+          valueListenable: widget.playback,
+          builder: (context, state, _) => Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggle,
+                onDoubleTap: widget.onFullscreen,
+              ),
+              if (state.buffering)
+                const Center(
+                  child: IgnorePointer(
+                    child: AppProgressRing(color: Colors.white),
+                  ),
+                ),
+              if (_hovered ||
+                  _keyboardFocus ||
+                  !state.playing ||
+                  _scrub != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: _bar(context, state),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _bar(BuildContext context, VideoPlaybackState state) {
+    final theme = f.FluentTheme.of(context);
+    final duration = state.duration.inMilliseconds.toDouble();
+    final position = (_scrub ?? state.position.inMilliseconds.toDouble()).clamp(
+      0.0,
+      duration,
+    );
+    final transport = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        AppIconButton(
+          label: '上一集',
+          icon: const Icon(Icons.skip_previous),
+          onPressed: widget.onPrevious,
+        ),
+        f.FilledButton(
+          style: const f.ButtonStyle(
+            shape: WidgetStatePropertyAll(CircleBorder()),
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+          ),
+          onPressed: _toggle,
+          child: SizedBox.square(
+            dimension: 40,
+            child: Icon(
+              state.playing ? Icons.pause : Icons.play_arrow,
+              semanticLabel: state.playing ? '暂停' : '播放',
+            ),
+          ),
+        ),
+        AppIconButton(
+          label: '下一集',
+          icon: const Icon(Icons.skip_next),
+          onPressed: widget.onNext,
+        ),
+      ],
+    );
+    final options = [
+      ...widget.options,
+      _volume(),
+      AppIconButton(
+        label: '全屏',
+        icon: const Icon(Icons.fullscreen),
+        onPressed: widget.onFullscreen,
+      ),
+    ];
+    return f.Card(
+      borderRadius: BorderRadius.circular(8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              spacing: 6,
+              children: [
+                Text(
+                  formatVideoTime(Duration(milliseconds: position.round())),
+                  style: theme.typography.caption,
+                ),
+                Expanded(
+                  child: AppSlider(
+                    semanticLabel: '播放进度',
+                    max: duration > 0 ? duration : 1,
+                    value: position,
+                    onChanged: duration <= 0
+                        ? null
+                        : (value) => setState(() => _scrub = value),
+                    onChangeEnd: duration <= 0
+                        ? null
+                        : (value) {
+                            widget.playback.seek(
+                              Duration(milliseconds: value.round()),
+                            );
+                            setState(() => _scrub = null);
+                          },
+                  ),
+                ),
+                Text(
+                  formatVideoTime(state.duration),
+                  style: theme.typography.caption,
+                ),
+              ],
+            ),
+            if (constraints.maxWidth < 580)
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [transport, ?widget.subtitle, ...options],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: widget.subtitle,
+                    ),
+                  ),
+                  transport,
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: options,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../app/window_chrome.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/novel/novel_document.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -48,6 +51,8 @@ class NovelReaderPage extends ConsumerStatefulWidget {
 
 enum _Step { previous, next }
 
+enum _ReaderPane { contents, settings }
+
 const _pageAnimation = Duration(milliseconds: 220);
 
 /// 翻页模式下页眉 / 页脚的高度。
@@ -68,6 +73,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   final _progress = ValueNotifier<_Progress>((position: 0, atEnd: false));
 
   bool _showToolbar = false;
+  _ReaderPane? _readerPane;
   NovelReaderMode? _mode;
   NovelReaderPreferences? _layoutPrefs;
   NovelReadingProgress? _lastReported;
@@ -331,6 +337,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     } else if (key == LogicalKeyboardKey.end) {
       _jumpToEdge(end: true);
       return KeyEventResult.handled;
+    } else if (key == LogicalKeyboardKey.escape && _readerPane != null) {
+      setState(() => _readerPane = null);
+      return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.escape && _showToolbar) {
       setState(() => _showToolbar = false);
       return KeyEventResult.handled;
@@ -574,9 +583,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       _ => const <Unit>[],
     };
     final unit = chapters.where((u) => u.id == _unitId).firstOrNull;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final styles = NovelTextStyles(
       prefs,
       textScaler: MediaQuery.textScalerOf(context),
+      fontFallback: fluent
+          ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
+          : const [],
     );
 
     final Widget body;
@@ -605,6 +618,186 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         chapter.blocks.isNotEmpty &&
         chapterAsync is AsyncData;
     final showToolbar = _showToolbar || !readable;
+    if (fluent) {
+      final title = [
+        detail.value?.title,
+        unit?.title,
+      ].whereType<String>().join(' · ');
+      final nativeCaption =
+          WindowCaptionScope.maybeOf(context)?.caption != null;
+      void toggleSettings() => setState(() {
+        _readerPane = _readerPane == _ReaderPane.settings
+            ? null
+            : _ReaderPane.settings;
+      });
+      return WindowCaptionContent(
+        title: title.isEmpty ? '小说阅读' : title,
+        onSettings: toggleSettings,
+        child: Scaffold(
+          backgroundColor: theme.background,
+          body: Focus(
+            focusNode: _focusNode,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: Column(
+              children: [
+                if (!nativeCaption)
+                  Row(
+                    children: [
+                      AppIconButton(
+                        label: '返回',
+                        icon: Icon(Icons.arrow_back, color: theme.foreground),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(
+                        child: Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: theme.foreground),
+                        ),
+                      ),
+                      AppButton(
+                        variant: AppButtonVariant.secondary,
+                        onPressed: toggleSettings,
+                        child: const Text('Aa 阅读设置'),
+                      ),
+                    ],
+                  ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final paneInset =
+                          constraints.maxWidth >= 650 && _readerPane != null
+                          ? 320.0
+                          : 0.0;
+                      return Stack(
+                        children: [
+                          Positioned.fill(
+                            right: paneInset,
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: 640 + styles.padding.horizontal,
+                                ),
+                                child: SizedBox.expand(child: body),
+                              ),
+                            ),
+                          ),
+                          if (showToolbar)
+                            Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: paneInset,
+                              child: _BottomBar(
+                                progress: _progress,
+                                chapterLength: chapter?.length ?? 0,
+                                pageCount: prefs.mode == NovelReaderMode.paged
+                                    ? _pages?.length
+                                    : null,
+                                pageIndex: () => _pageIndex,
+                                scrollFraction: _scrollFraction,
+                                hasPrevious:
+                                    _neighbor(-1) != null ||
+                                    detail is AsyncError,
+                                hasNext:
+                                    _neighbor(1) != null ||
+                                    detail is AsyncError,
+                                onSeek: _seek,
+                                onPrevious: () =>
+                                    _previousChapter(toEnd: false),
+                                onNext: _nextChapter,
+                              ),
+                            ),
+                          if (_readerPane case final pane?)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: SizedBox(
+                                key: const ValueKey('novel-reader-pane'),
+                                width: 320,
+                                height: double.infinity,
+                                child: ColoredBox(
+                                  color: f.FluentTheme.of(context)
+                                      .resources
+                                      .solidBackgroundFillColorBase,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      spacing: 8,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: FluentSelectorBar(
+                                                selected: pane,
+                                                segments: [
+                                                  AppSegment(
+                                                    value: _ReaderPane.contents,
+                                                    label: Text(
+                                                      '目录（${chapters.length}）',
+                                                    ),
+                                                  ),
+                                                  const AppSegment(
+                                                    value: _ReaderPane.settings,
+                                                    label: Text('阅读设置'),
+                                                  ),
+                                                ],
+                                                onChanged: (value) => setState(
+                                                  () => _readerPane = value,
+                                                ),
+                                              ),
+                                            ),
+                                            AppIconButton(
+                                              key: const ValueKey(
+                                                'novel-reader-pane-close',
+                                              ),
+                                              label: '收起阅读窗格',
+                                              icon: const Icon(
+                                                Icons.close,
+                                                size: 14,
+                                              ),
+                                              onPressed: () => setState(
+                                                () => _readerPane = null,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Expanded(
+                                          child: pane == _ReaderPane.settings
+                                              ? const _SettingsSheet()
+                                              : _Contents(
+                                                  chapters: chapters,
+                                                  current: chapters.indexWhere(
+                                                    (u) => u.id == _unitId,
+                                                  ),
+                                                  onPick: (picked) {
+                                                    setState(
+                                                      () => _readerPane = null,
+                                                    );
+                                                    if (picked.id != _unitId) {
+                                                      _openChapter(picked);
+                                                    }
+                                                  },
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Theme(
       data: ThemeData(
         splashFactory: NoSplash.splashFactory,
@@ -648,16 +841,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                         ? _pages?.length
                         : null,
                     pageIndex: () => _pageIndex,
-                    scrollFraction: () {
-                      final c = _scrollController;
-                      if (c == null ||
-                          !c.hasClients ||
-                          !c.position.hasContentDimensions) {
-                        return 0;
-                      }
-                      final max = c.position.maxScrollExtent;
-                      return max <= 0 ? 0 : (c.offset / max).clamp(0, 1);
-                    },
+                    scrollFraction: _scrollFraction,
                     hasPrevious: _neighbor(-1) != null || detail is AsyncError,
                     hasNext: _neighbor(1) != null || detail is AsyncError,
                     onSeek: _seek,
@@ -671,6 +855,17 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         ),
       ),
     );
+  }
+
+  double _scrollFraction() {
+    final controller = _scrollController;
+    if (controller == null ||
+        !controller.hasClients ||
+        !controller.position.hasContentDimensions) {
+      return 0;
+    }
+    final max = controller.position.maxScrollExtent;
+    return max <= 0 ? 0 : (controller.offset / max).clamp(0, 1);
   }
 
   Widget _buildReader(
@@ -1225,10 +1420,11 @@ class _SeekSliderState extends State<_SeekSlider> {
 }
 
 class _Contents extends StatefulWidget {
-  const _Contents({required this.chapters, required this.current});
+  const _Contents({required this.chapters, required this.current, this.onPick});
 
   final List<Unit> chapters;
   final int current;
+  final ValueChanged<Unit>? onPick;
 
   @override
   State<_Contents> createState() => _ContentsState();
@@ -1253,13 +1449,14 @@ class _ContentsState extends State<_Contents> {
       height: MediaQuery.sizeOf(context).height * 0.7,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              '目录（${widget.chapters.length}）',
-              style: Theme.of(context).textTheme.titleMedium,
+          if (widget.onPick == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                '目录（${widget.chapters.length}）',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-          ),
           Expanded(
             child: ListView.builder(
               controller: _controller,
@@ -1280,7 +1477,14 @@ class _ContentsState extends State<_Contents> {
                   trailing: current
                       ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
                       : null,
-                  onTap: () => Navigator.of(context).pop(unit),
+                  onTap: () {
+                    final pick = widget.onPick;
+                    if (pick == null) {
+                      Navigator.of(context).pop(unit);
+                    } else {
+                      pick(unit);
+                    }
+                  },
                 );
               },
             ),
@@ -1300,6 +1504,7 @@ class _SettingsSheet extends ConsumerWidget {
         ref.watch(novelReaderSettingsProvider).value ??
         const NovelReaderPreferences();
     final notifier = ref.read(novelReaderSettingsProvider.notifier);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     Widget slider({
       required String label,
       required double value,
@@ -1308,23 +1513,150 @@ class _SettingsSheet extends ConsumerWidget {
       required int divisions,
       required String Function(double) format,
       required NovelReaderPreferences Function(double) apply,
-    }) => Row(
-      children: [
-        SizedBox(width: 64, child: Text(label)),
-        Expanded(
-          child: AppSlider(
-            semanticLabel: label,
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            semanticFormatterCallback: format,
-            onChanged: (v) => notifier.change((_) => apply(v)),
+    }) {
+      final control = AppSlider(
+        semanticLabel: label,
+        value: value.clamp(min, max),
+        min: min,
+        max: max,
+        divisions: divisions,
+        semanticFormatterCallback: format,
+        onChanged: (v) => notifier.change((_) => apply(v)),
+      );
+      return fluent
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [Text(label), Text(format(value))],
+                ),
+                control,
+              ],
+            )
+          : Row(
+              children: [
+                SizedBox(width: 64, child: Text(label)),
+                Expanded(child: control),
+                SizedBox(width: 48, child: Text(format(value))),
+              ],
+            );
+    }
+
+    final sliders = [
+      slider(
+        label: '字号',
+        value: prefs.fontSize,
+        min: NovelReaderPreferences.minFontSize,
+        max: NovelReaderPreferences.maxFontSize,
+        divisions: 28,
+        format: (v) => '${v.round()}',
+        apply: (v) => prefs.copyWith(fontSize: v.roundToDouble()),
+      ),
+      slider(
+        label: '行距',
+        value: prefs.lineHeight,
+        min: 1.2,
+        max: 2.6,
+        divisions: 14,
+        format: (v) => v.toStringAsFixed(1),
+        apply: (v) => prefs.copyWith(lineHeight: _round1(v)),
+      ),
+      slider(
+        label: '段距',
+        value: prefs.paragraphSpacing,
+        min: 0,
+        max: 2,
+        divisions: 20,
+        format: (v) => v.toStringAsFixed(1),
+        apply: (v) => prefs.copyWith(paragraphSpacing: _round1(v)),
+      ),
+      slider(
+        label: '页边距',
+        value: prefs.margin,
+        min: 4,
+        max: 64,
+        divisions: 30,
+        format: (v) => '${v.round()}',
+        apply: (v) => prefs.copyWith(margin: v.roundToDouble()),
+      ),
+    ];
+    if (fluent) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          ...sliders,
+          const SizedBox(height: 8),
+          const Text('字体'),
+          AppDropdown<NovelFont>(
+            semanticLabel: '字体',
+            isExpanded: true,
+            value: prefs.font,
+            items: [
+              for (final font in NovelFont.values)
+                AppDropdownItem(value: font, label: font.label),
+            ],
+            onChanged: (font) {
+              if (font != null) notifier.change((p) => p.copyWith(font: font));
+            },
           ),
-        ),
-        SizedBox(width: 48, child: Text(format(value))),
-      ],
-    );
+          const SizedBox(height: 12),
+          const Text('背景'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final theme in NovelReaderTheme.values)
+                f.Tooltip(
+                  message: theme.label,
+                  child: Semantics(
+                    selected: prefs.theme == theme,
+                    label: theme.label,
+                    child: f.HoverButton(
+                      onPressed: () =>
+                          notifier.change((p) => p.copyWith(theme: theme)),
+                      builder: (context, states) => Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: theme.background,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: prefs.theme == theme
+                                ? f.FluentTheme.of(context).accentColor.normal
+                                : f.FluentTheme.of(context)
+                                      .resources
+                                      .controlStrokeColorDefault,
+                            width: prefs.theme == theme ? 2 : 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('翻页'),
+          RadioGroup<NovelReaderMode>(
+            groupValue: prefs.mode,
+            onChanged: (mode) {
+              if (mode != null) notifier.change((p) => p.copyWith(mode: mode));
+            },
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                for (final mode in [
+                  NovelReaderMode.paged,
+                  NovelReaderMode.scroll,
+                ])
+                  f.RadioButton(value: mode, content: Text(mode.label)),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -1351,42 +1683,7 @@ class _SettingsSheet extends ConsumerWidget {
               onChanged: (s) => notifier.change((p) => p.copyWith(theme: s)),
             ),
             const SizedBox(height: 12),
-            slider(
-              label: '字号',
-              value: prefs.fontSize,
-              min: NovelReaderPreferences.minFontSize,
-              max: NovelReaderPreferences.maxFontSize,
-              divisions: 28,
-              format: (v) => '${v.round()}',
-              apply: (v) => prefs.copyWith(fontSize: v.roundToDouble()),
-            ),
-            slider(
-              label: '行距',
-              value: prefs.lineHeight,
-              min: 1.2,
-              max: 2.6,
-              divisions: 14,
-              format: (v) => v.toStringAsFixed(1),
-              apply: (v) => prefs.copyWith(lineHeight: _round1(v)),
-            ),
-            slider(
-              label: '段距',
-              value: prefs.paragraphSpacing,
-              min: 0,
-              max: 2,
-              divisions: 20,
-              format: (v) => v.toStringAsFixed(1),
-              apply: (v) => prefs.copyWith(paragraphSpacing: _round1(v)),
-            ),
-            slider(
-              label: '页边距',
-              value: prefs.margin,
-              min: 4,
-              max: 64,
-              divisions: 30,
-              format: (v) => '${v.round()}',
-              apply: (v) => prefs.copyWith(margin: v.roundToDouble()),
-            ),
+            ...sliders,
             Row(
               children: [
                 const SizedBox(width: 64, child: Text('字体')),

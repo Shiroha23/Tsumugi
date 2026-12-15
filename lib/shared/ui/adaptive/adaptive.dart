@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_tokens.dart';
 import '../app_icons.dart';
+import '../fluent_layout.dart';
 import '../platform_style.dart';
 import 'tsumugi_styles.dart';
 

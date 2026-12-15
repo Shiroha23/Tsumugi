@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:fluent_ui/fluent_ui.dart' as f;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,11 +11,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../app/window_chrome.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';
 import '../../../shared/image/source_image_provider.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
@@ -62,6 +67,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   int _page = 0;
   bool _atTrailer = false;
   bool _showToolbar = false;
+  bool _toolbarHovered = false;
+  Timer? _hideToolbar;
   ReaderMode? _mode;
   ComicReadingProgress? _lastReported;
 
@@ -90,6 +97,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
 
   @override
   void dispose() {
+    _hideToolbar?.cancel();
     _focusNode.dispose();
     _pageController?.dispose();
     _scrollController?.dispose();
@@ -618,6 +626,151 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     }
 
     final images = chapter.value?.images;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final title = [
+        detail.value?.title,
+        unit?.title,
+      ].whereType<String>().join(' · ');
+      final hasCaption = WindowCaptionScope.maybeOf(context)?.caption != null;
+      final prefs = settings.value ?? const ReaderPreferences();
+      final dark = const f.ResourceDictionary.dark();
+      return WindowCaptionContent(
+        title: title.isEmpty ? '漫画阅读' : title,
+        child: f.FluentTheme(
+          data: buildFluentTheme(
+            Brightness.dark,
+            null,
+            MediaQuery.highContrastOf(context),
+          ),
+          child: Scaffold(
+            backgroundColor: dark.solidBackgroundFillColorBase,
+            body: Focus(
+              focusNode: _focusNode,
+              autofocus: true,
+              onKeyEvent: _onKey,
+              child: Column(
+                children: [
+                  if (!hasCaption)
+                    Row(
+                      children: [
+                        AppIconButton(
+                          label: '返回',
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color: dark.textFillColorPrimary,
+                          ),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                        Expanded(
+                          child: Text(
+                            title,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: dark.textFillColorPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  Expanded(
+                    child: MouseRegion(
+                      onHover: (_) => _revealFluentToolbar(),
+                      onExit: (_) => _scheduleToolbarHide(),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: prefs.mode.isPaged
+                                ? body
+                                : Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 520,
+                                      ),
+                                      child: body,
+                                    ),
+                                  ),
+                          ),
+                          if (_showToolbar || chapter.hasError)
+                            Positioned(
+                              left: 12,
+                              right: 12,
+                              bottom: 16,
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 560,
+                                  ),
+                                  child: MouseRegion(
+                                    onEnter: (_) {
+                                      _toolbarHovered = true;
+                                      _hideToolbar?.cancel();
+                                    },
+                                    onExit: (_) {
+                                      _toolbarHovered = false;
+                                      _scheduleToolbarHide();
+                                    },
+                                    child: _BottomBar(
+                                      page: _page,
+                                      count: images?.length ?? 0,
+                                      rtl: prefs.mode == ReaderMode.rightToLeft,
+                                      hasPrevious:
+                                          _neighbor(-1) != null ||
+                                          detail is AsyncError,
+                                      hasNext:
+                                          _neighbor(1) != null ||
+                                          detail is AsyncError,
+                                      onJump: _jumpTo,
+                                      onPrevious: () =>
+                                          _previousChapter(toLastPage: false),
+                                      onNext: () =>
+                                          _nextChapterIntent(explicit: true),
+                                      modeMenu: AppMenuButton<Object>(
+                                        tooltip: '翻页方式',
+                                        items: [
+                                          for (final mode in ReaderMode.values)
+                                            AppMenuItem(
+                                              value: mode,
+                                              label: mode.label,
+                                              selected: prefs.mode == mode,
+                                            ),
+                                          AppMenuItem(
+                                            value: #autoNext,
+                                            selected: prefs.autoNextChapter,
+                                            dividerBefore: true,
+                                            label: '自动进入下一章',
+                                          ),
+                                        ],
+                                        onSelected: (value) {
+                                          final notifier = ref.read(
+                                            readerSettingsProvider.notifier,
+                                          );
+                                          if (value is ReaderMode) {
+                                            notifier.setMode(value);
+                                          } else {
+                                            notifier.change(
+                                              (p) => p.copyWith(
+                                                autoNextChapter:
+                                                    !p.autoNextChapter,
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: Text(prefs.mode.label),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Theme(
       data: ThemeData(
         splashFactory: NoSplash.splashFactory,
@@ -688,6 +841,22 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         ),
       ),
     );
+  }
+
+  void _revealFluentToolbar() {
+    if (!_showToolbar) {
+      _toolbarHovered = false;
+      setState(() => _showToolbar = true);
+    }
+    _scheduleToolbarHide();
+  }
+
+  void _scheduleToolbarHide() {
+    _hideToolbar?.cancel();
+    if (_toolbarHovered) return;
+    _hideToolbar = Timer(const Duration(seconds: 3), () {
+      if (mounted && _showToolbar) setState(() => _showToolbar = false);
+    });
   }
 
   Widget _endOfChapter(String message) => _EndOfChapter(
@@ -1068,8 +1237,10 @@ class _BottomBar extends StatelessWidget {
     required this.onJump,
     required this.onPrevious,
     required this.onNext,
+    this.modeMenu,
   });
 
+  final Widget? modeMenu;
   final int page;
   final int count;
   final bool rtl;
@@ -1080,45 +1251,90 @@ class _BottomBar extends StatelessWidget {
   final VoidCallback onNext;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black87,
-    child: SafeArea(
-      top: false,
-      child: Row(
-        children: [
-          AppIconButton(
-            label: '上一章',
-            icon: const Icon(Icons.skip_previous),
-            onPressed: hasPrevious ? onPrevious : null,
+  Widget build(BuildContext context) {
+    if (modeMenu != null) {
+      final theme = f.FluentTheme.of(context);
+      return f.Card(
+        borderRadius: BorderRadius.circular(8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: DefaultTextStyle.merge(
+          style: theme.typography.caption,
+          child: Row(
+            spacing: 4,
+            children: [
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: hasPrevious ? onPrevious : null,
+                child: const Text('上一章'),
+              ),
+              if (count > 0) Text('${page + 1} / $count'),
+              Expanded(
+                child: count > 1
+                    ? Directionality(
+                        textDirection: rtl
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                        child: _PageSlider(
+                          page: page,
+                          count: count,
+                          onJump: onJump,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: hasNext ? onNext : null,
+                child: const Text('下一章'),
+              ),
+              ?modeMenu,
+            ],
           ),
-          Expanded(
-            child: count > 1
-                ? Directionality(
-                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-                    child: _PageSlider(
-                      page: page,
-                      count: count,
-                      onJump: onJump,
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          SizedBox(
-            width: 64,
-            child: Text(
-              count == 0 ? '' : '${page + 1} / $count',
-              textAlign: TextAlign.center,
+        ),
+      );
+    }
+    return Material(
+      color: Colors.black87,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            AppIconButton(
+              label: '上一章',
+              icon: const Icon(Icons.skip_previous),
+              onPressed: hasPrevious ? onPrevious : null,
             ),
-          ),
-          AppIconButton(
-            label: '下一章',
-            icon: const Icon(Icons.skip_next),
-            onPressed: hasNext ? onNext : null,
-          ),
-        ],
+            Expanded(
+              child: count > 1
+                  ? Directionality(
+                      textDirection: rtl
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      child: _PageSlider(
+                        page: page,
+                        count: count,
+                        onJump: onJump,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            SizedBox(
+              width: 64,
+              child: Text(
+                count == 0 ? '' : '${page + 1} / $count',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            AppIconButton(
+              label: '下一章',
+              icon: const Icon(Icons.skip_next),
+              onPressed: hasNext ? onNext : null,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 拖动时只更新标签，松手后才跳页。

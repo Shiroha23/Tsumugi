@@ -98,7 +98,8 @@ void main() {
     expect(find.byType(f.Slider), findsOneWidget);
     expect(find.byType(f.ComboBox<int>), findsOneWidget);
     expect(find.byType(f.RadioButton<int>), findsNWidgets(2));
-    expect(find.byType(f.ToggleButton), findsNWidgets(2));
+    expect(find.byType(FluentSelectorBar<int>), findsOneWidget);
+    expect(find.byType(f.ToggleButton), findsNothing);
     expect(
       tester.widget<f.ProgressRing>(find.byType(f.ProgressRing)).value,
       25,

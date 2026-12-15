@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/media_session/media_session.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
+import 'fluent_settings_page.dart';
 import '../../shared/video/video_settings.dart';
 
 class VideoSettingsPage extends ConsumerStatefulWidget {
@@ -55,6 +58,36 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final enabled = _settings?.backgroundPlayback ?? false;
+      return FluentSettingsPage(
+        section: '视频',
+        children: [
+          FluentCardRow(
+            leading: const SizedBox(
+              width: 20,
+              child: AppIcon(Icons.smart_display_outlined, size: 16),
+            ),
+            title: const Text('后台继续播放'),
+            subtitle: const Text('切到后台或锁屏时继续播放声音。下次打开播放页时生效。'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Text(enabled ? '开' : '关'),
+                AppSwitch(
+                  semanticLabel: '后台继续播放',
+                  value: enabled,
+                  onChanged: _settings == null || _saving
+                      ? null
+                      : _setBackgroundPlayback,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return AppPage(
       title: '视频',
       body: ListView(

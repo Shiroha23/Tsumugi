@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/script/static_exports.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/manifest.dart';
@@ -49,7 +50,18 @@ class _SourceSearchFieldState extends State<SourceSearchField> {
     textInputAction: TextInputAction.search,
     hintText: '在此源中搜索',
     compact: true,
-    prefix: widget.autofocus ? null : const Icon(Icons.search),
+    prefix:
+        widget.autofocus ||
+            AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? null
+        : const Icon(Icons.search),
+    suffix: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? AppIconButton(
+            label: '在此源中搜索',
+            icon: const Icon(Icons.search, size: 14),
+            onPressed: () => widget.onSubmit(_controller.text),
+          )
+        : null,
     onSubmitted: widget.onSubmit,
   );
 }

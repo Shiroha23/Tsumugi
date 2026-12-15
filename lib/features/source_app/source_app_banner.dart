@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../shared/image/source_image.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 
@@ -244,11 +245,26 @@ class _BannerFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(maxWidth: _maxHeight * aspectRatio),
-    child: AspectRatio(
-      aspectRatio: aspectRatio,
-      child: ClipRRect(borderRadius: BorderRadius.circular(6), child: child),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final frame = ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: child,
+    );
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return LayoutBuilder(
+        builder: (context, constraints) => SizedBox(
+          width: double.infinity,
+          height: (constraints.maxWidth / aspectRatio).clamp(72.0, 220.0),
+          child: frame,
+        ),
+      );
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: _maxHeight * aspectRatio),
+      child: AspectRatio(
+        aspectRatio: aspectRatio,
+        child: ClipRRect(borderRadius: BorderRadius.circular(6), child: child),
+      ),
+    );
+  }
 }

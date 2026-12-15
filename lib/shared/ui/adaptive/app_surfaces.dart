@@ -39,22 +39,22 @@ class AppListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_fluent(context) && setting) {
-      return AppCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        child: f.ListTile(
-          leading: AppIcons.widget(
+      return FluentCardRow(
+        title: title ?? const SizedBox.shrink(),
+        subtitle: subtitle,
+        leading: SizedBox(
+          width: 20,
+          child: AppIcons.widget(
             context,
             leading ?? const Icon(Icons.settings_outlined),
           ),
-          title: title,
-          subtitle: subtitle,
-          trailing:
-              trailing ??
-              (onTap == null
-                  ? null
-                  : const Icon(f.FluentIcons.chevron_right, size: 12)),
-          onPressed: enabled ? onTap : null,
         ),
+        trailing:
+            trailing ??
+            (onTap == null
+                ? null
+                : const Icon(f.FluentIcons.chevron_right, size: 12)),
+        onPressed: enabled ? onTap : null,
       );
     }
     return _fluent(context)

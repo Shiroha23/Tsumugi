@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
+import 'fluent_layout.dart';
 import 'platform_style.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
@@ -42,6 +43,7 @@ class AppPage extends StatelessWidget {
     this.refreshEnabled = true,
     this.inlineBar = false,
     this.autoSizeFluentHeader = false,
+    this.fluentBodyInsets = false,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -58,7 +60,8 @@ class AppPage extends StatelessWidget {
        onRefresh = null,
        body = null,
        inlineBar = false,
-       autoSizeFluentHeader = false;
+       autoSizeFluentHeader = false,
+       fluentBodyInsets = false;
 
   final String? title;
 
@@ -76,6 +79,7 @@ class AppPage extends StatelessWidget {
   /// 详情页宽屏和错误态原本将标题栏放在正文列中。
   final bool inlineBar;
   final bool autoSizeFluentHeader;
+  final bool fluentBodyInsets;
   final RefreshCallback? onRefresh;
   final bool refreshEnabled;
 
@@ -235,26 +239,73 @@ class AppPage extends StatelessWidget {
               ?.copyWith(fontSize: 28, fontWeight: FontWeight.w600)
         : null;
 
-    if (fluent && autoSizeFluentHeader && heading != null) {
+    if (fluent && slivers == null && heading != null && !inlineBar) {
+      final insets = fluentPageInsets(context);
+      final title = DefaultTextStyle.merge(style: style, child: heading);
+      final customActions =
+          actions.isNotEmpty && actions.every((action) => action.child != null);
+      final commands = customActions
+          ? <Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.end,
+                children: [
+                  for (final (index, action) in actions.indexed)
+                    CommandKey(
+                      letter: 'ABCFJKNOPVX'[index % 11],
+                      child: action.child!,
+                    ),
+                ],
+              ),
+            ]
+          : buttons ?? const <Widget>[];
       return Scaffold(
         floatingActionButton: floatingActionButton,
         body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 16, 12),
-              child: Row(
-                spacing: 8,
-                children: [
-                  ?pageLeading,
-                  Expanded(
-                    child: DefaultTextStyle.merge(style: style, child: heading),
-                  ),
-                  ...?buttons,
-                ],
+              padding: insets.copyWith(bottom: 16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked =
+                      commands.isNotEmpty && constraints.maxWidth < 480;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        spacing: 8,
+                        children: [
+                          ?pageLeading,
+                          Expanded(child: title),
+                          if (!stacked)
+                            for (final command in commands)
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: command,
+                                ),
+                              ),
+                        ],
+                      ),
+                      if (stacked) ...commands,
+                    ],
+                  );
+                },
               ),
             ),
             ?bottom,
-            Expanded(child: body!),
+            Expanded(
+              child: fluentBodyInsets
+                  ? Padding(
+                      padding: EdgeInsets.symmetric(horizontal: insets.left),
+                      child: body!,
+                    )
+                  : body!,
+            ),
           ],
         ),
       );

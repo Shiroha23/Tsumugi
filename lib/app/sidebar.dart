@@ -13,7 +13,9 @@ import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
 import '../features/sources/sources_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
+import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/platform_style.dart';
+import '../sources/registry/providers.dart';
 import 'back_navigation.dart';
 
 /// 侧栏（宽屏）中的固定项。
@@ -63,6 +65,7 @@ class AppSidebar extends ConsumerStatefulWidget {
   final ValueChanged<SidebarItem>? onSelect;
 
   static const width = 240.0;
+  static const fluentWidth = 280.0;
 
   @override
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
@@ -90,6 +93,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   }
 
   void _select(SidebarItem item) {
+    if (item == SidebarItem.sources &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      context.go(SourcesRoutes.manage);
+      return;
+    }
     final onSelect = widget.onSelect;
     if (onSelect != null) return onSelect(item);
     context.go(switch (item) {
@@ -129,12 +137,42 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     _focus.unfocus();
   }
 
+  String _fluentSelectionLocation() {
+    if (!RegExp(r'^/(comic|novel|video)/').hasMatch(widget.location)) {
+      return widget.location;
+    }
+    final matches = GoRouter.maybeOf(context)
+        ?.routerDelegate
+        .currentConfiguration
+        .matches;
+    if (matches == null || matches.length < 2) return widget.location;
+    final origin = matches[matches.length - 2];
+    return switch (origin) {
+      ImperativeRouteMatch() => origin.matches.uri.path,
+      ShellRouteMatch() => origin.matches.last.matchedLocation,
+      _ => origin.matchedLocation,
+    };
+  }
+
+  void _openSearch() {
+    _view.currentState?.openPane();
+    if (_focus.context != null) {
+      _focus.requestFocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final selected = sidebarSelection(widget.location);
-    final selectedSource = sidebarSourceOf(widget.location);
+    final isFluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final location = isFluent ? _fluentSelectionLocation() : widget.location;
+    final selected = sidebarSelection(location);
+    final selectedSource = sidebarSourceOf(location);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
     final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
     final ordered = orderExploreSources(sources, recent);
@@ -225,10 +263,12 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       final width = MediaQuery.sizeOf(context).width;
       final mode = width >= 1008
           ? f.PaneDisplayMode.expanded
-          : width > 640
+          : width >= 640
           ? f.PaneDisplayMode.compact
           : f.PaneDisplayMode.minimal;
       final entries = ordered.take(sidebarSourceLimit).toList();
+      final installed =
+          ref.watch(installedSourcesProvider()).value?.length ?? 0;
       int? index;
       var count = 0;
       f.PaneItem paneItem(
@@ -249,7 +289,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         return f.PaneItem(
           key: ValueKey('sidebar-$id'),
           body: const SizedBox.shrink(),
-          title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
           icon: KeyTipScope.wrap(context, letter, activate, icon),
           onTap: activate,
         );
@@ -281,10 +329,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                 return const SizedBox.shrink();
               }
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(12, 16, 8, 2),
                 child: Row(
                   children: [
-                    const Expanded(child: Text('源')),
+                    const Expanded(
+                      child: Text(
+                        '源',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerRight,
@@ -294,7 +347,13 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                             _view.currentState?.closePane();
                             context.go(SourcesRoutes.manage);
                           },
-                          child: const Text('管理'),
+                          child: const Text(
+                            '管理',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -309,14 +368,14 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             'source-${source.id}',
             'QWERTYUI'[i],
             source.name,
-            SourceMonogram(name: source.name, size: 20),
+            FluentSourceIcon(source.name, size: 20),
             selectedSource == source.id,
             () => _openSource(source.id),
           ),
         fixed(
           SidebarItem.sources,
           'S',
-          ordered.isEmpty ? '全部源' : '全部源（${ordered.length}）',
+          installed == 0 ? '全部源' : '全部源（$installed）',
           Icons.apps_outlined,
         ),
       ];
@@ -330,70 +389,95 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       return f.FluentTheme(
         data: fluent.copyWith(
           scaffoldBackgroundColor: base,
-          navigationPaneTheme: f.NavigationPaneThemeData(backgroundColor: base),
-        ),
-        child: f.NavigationView(
-          key: _view,
-          contentShape: const RoundedRectangleBorder(),
-          onOpenSearch: () {
-            _view.currentState?.openPane();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _focus.requestFocus();
-            });
-          },
-          paneBodyBuilder: (_, _) => Focus(
-            canRequestFocus: false,
-            onKeyEvent: (_, event) {
-              // NavigationView consumes Escape even when no pane is open.
-              if (_view.currentState?.isMinimalPaneOpen == true ||
-                  _view.currentState?.compactOverlayOpen == true) {
-                return KeyEventResult.ignored;
-              }
-              final router = GoRouter.maybeOf(context);
-              return router == null
-                  ? KeyEventResult.ignored
-                  : BackNavigation.handleEscape(router, event);
-            },
-            child: widget.content,
+          visualDensity: const f.VisualDensity(vertical: -1),
+          navigationPaneTheme: f.NavigationPaneThemeData(
+            backgroundColor: base,
+            iconPadding: const EdgeInsetsDirectional.only(start: 12, end: 14),
           ),
-          pane: f.NavigationPane(
-            displayMode: mode,
-            selected: index,
-            items: items,
-            footerItems: footer,
-            toggleable: mode != f.PaneDisplayMode.expanded,
-            toggleButton: KeyTipScope.wrap(
-              context,
-              'Z',
-              () => _view.currentState?.togglePane(),
-              const f.PaneToggleButton(),
-            ),
-            size: const f.NavigationPaneSize(openWidth: AppSidebar.width),
-            autoSuggestBoxReplacement: const Icon(f.FluentIcons.search),
-            autoSuggestBox: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _clear,
-                const SingleActivator(LogicalKeyboardKey.enter): () =>
-                    _submit(_search.text),
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
-                    _submit(_search.text),
+        ),
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                _openSearch,
+          },
+          child: f.NavigationView(
+            key: _view,
+            contentShape: const RoundedRectangleBorder(),
+            onOpenSearch: _openSearch,
+            paneBodyBuilder: (_, _) => Focus(
+              autofocus: true,
+              onKeyEvent: (_, event) {
+                // NavigationView consumes Escape even when no pane is open.
+                if (_view.currentState?.isMinimalPaneOpen == true ||
+                    _view.currentState?.compactOverlayOpen == true) {
+                  return KeyEventResult.ignored;
+                }
+                final router = GoRouter.maybeOf(context);
+                return router == null
+                    ? KeyEventResult.ignored
+                    : BackNavigation.handleEscape(router, event);
               },
-              child: f.AutoSuggestBox<String>(
-                key: const ValueKey('sidebar-search'),
-                controller: _search,
-                focusNode: _focus,
-                items: const [],
-                enableKeyboardControls: false,
-                noResultsFoundBuilder: (_) => const SizedBox.shrink(),
-                placeholder: '搜索',
-                textInputAction: TextInputAction.search,
-                leadingIcon: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(f.FluentIcons.search, size: 16),
-                ),
-                trailingIcon: const Padding(
-                  padding: EdgeInsets.only(right: 8),
-                  child: Text('Ctrl+K', textScaler: TextScaler.noScaling),
+              child: f.FluentTheme(data: fluent, child: widget.content),
+            ),
+            pane: f.NavigationPane(
+              displayMode: mode,
+              selected: index,
+              items: items,
+              footerItems: footer,
+              toggleable: mode != f.PaneDisplayMode.expanded,
+              toggleButton: KeyTipScope.wrap(
+                context,
+                'Z',
+                () => _view.currentState?.togglePane(),
+                const f.PaneToggleButton(),
+              ),
+              size: const f.NavigationPaneSize(
+                openWidth: AppSidebar.fluentWidth,
+                compactWidth: 48,
+              ),
+              autoSuggestBoxReplacement: const Icon(f.FluentIcons.search),
+              autoSuggestBox: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): _clear,
+                  const SingleActivator(LogicalKeyboardKey.enter): () =>
+                      _submit(_search.text),
+                  const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                      _submit(_search.text),
+                },
+                child: f.TextBox(
+                  key: const ValueKey('sidebar-search'),
+                  controller: _search,
+                  focusNode: _focus,
+                  placeholder: '搜索收藏和所有源',
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _submit,
+                  suffix: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder(
+                        valueListenable: _search,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : f.IconButton(
+                                icon: const Icon(
+                                  f.FluentIcons.chrome_close,
+                                  size: 10,
+                                ),
+                                onPressed: () {
+                                  _search.clear();
+                                  _focus.requestFocus();
+                                },
+                              ),
+                      ),
+                      f.Tooltip(
+                        message: '搜索（Ctrl+K）',
+                        child: f.IconButton(
+                          icon: const Icon(f.FluentIcons.search, size: 12),
+                          onPressed: () => _submit(_search.text),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

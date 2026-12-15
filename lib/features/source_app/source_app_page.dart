@@ -7,6 +7,8 @@ import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/window_class.dart';
@@ -148,7 +150,8 @@ class SourceAppPage extends ConsumerWidget {
         : appTabKeys(structure);
     final selected = tab == null ? -1 : keys.indexOf(tab);
     // 宽屏（≥ 840）标签在顶部，其他宽度在底部（architecture §4.7）。
-    final topTabs = WindowClass.of(context) == WindowClass.expanded;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final topTabs = fluent || WindowClass.of(context) == WindowClass.expanded;
     final showTabs = tabs.length > 1 && selected >= 0;
 
     return PopScope(
@@ -157,14 +160,16 @@ class SourceAppPage extends ConsumerWidget {
         if (!popped && searching) controller.exitSearch();
       },
       child: AppPage(
-        leading: AppIconButton(
-          label: '返回',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: back,
-        ),
+        leading: fluent
+            ? null
+            : AppIconButton(
+                label: '返回',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: back,
+              ),
         autoSizeFluentHeader: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
-        titleWidget: searching
+        titleWidget: searching && !fluent
             ? SourceSearchField(
                 autofocus: true,
                 keyword: view.keyword,
@@ -172,27 +177,90 @@ class SourceAppPage extends ConsumerWidget {
               )
             : SourceTitle(source: source),
         actions: [
-          if (!searching && tab != null)
+          if (fluent &&
+              (selected < 0 ||
+                  (!searching &&
+                      view.pages[tab]?.sections.any(
+                            (section) => section.result?.isLoading == true,
+                          ) ==
+                          true)))
+            const AppPageAction.custom(
+              SizedBox.square(
+                dimension: 22,
+                child: AppProgressRing(strokeWidth: 2),
+              ),
+            ),
+          if (fluent)
+            AppPageAction.custom(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (supportsSourceSearch(source.manifest!))
+                    Flexible(
+                      child: SizedBox(
+                        width: 240,
+                        child: SourceSearchField(
+                          key: ValueKey(view.keyword),
+                          keyword: view.keyword,
+                          onSubmit: controller.enterSearch,
+                        ),
+                      ),
+                    ),
+                  SourceMenu(
+                    source: source,
+                    onRefresh: tab == null
+                        ? null
+                        : () => controller.refresh(tab),
+                    onExitSearch: searching ? controller.exitSearch : null,
+                  ),
+                ],
+              ),
+            ),
+          if (!fluent && !searching && tab != null)
             AppPageAction(
               label: '刷新',
               icon: Icons.refresh,
               onPressed: () => controller.refresh(tab),
             ),
-          if (!searching && supportsSourceSearch(source.manifest!))
+          if (!fluent && !searching && supportsSourceSearch(source.manifest!))
             AppPageAction(
               label: '在此源中搜索',
               icon: Icons.search,
               onPressed: controller.enterSearch,
             ),
-          AppPageAction.custom(SourceMenu(source: source)),
+          if (!fluent) AppPageAction.custom(SourceMenu(source: source)),
         ],
         bottom: showTabs && topTabs && !searching
-            ? _TopTabs(
-                titles: [for (final entry in tabs) entry.title],
-                icons: [for (final entry in tabs) entry.icon],
-                selected: selected,
-                onSelect: (index) => controller.selectTab(keys[index]),
-              )
+            ? fluent
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(36),
+                      child: Padding(
+                        padding: fluentPageInsets(context)
+                            .copyWith(top: 0, bottom: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FluentSelectorBar<int>(
+                            segments: [
+                              for (final (index, entry) in tabs.indexed)
+                                AppSegment(
+                                  value: index,
+                                  label: Text(entry.title),
+                                ),
+                            ],
+                            selected: selected,
+                            onChanged: (index) =>
+                                controller.selectTab(keys[index]),
+                          ),
+                        ),
+                      ),
+                    )
+                  : _TopTabs(
+                      titles: [for (final entry in tabs) entry.title],
+                      icons: [for (final entry in tabs) entry.icon],
+                      selected: selected,
+                      onSelect: (index) => controller.selectTab(keys[index]),
+                    )
             : null,
         body: selected < 0
             ? const SearchItemGridSkeleton()
