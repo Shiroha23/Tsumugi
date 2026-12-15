@@ -349,8 +349,8 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     return KeyEventResult.handled;
   }
 
-  void _onTapUp(TapUpDetails details) {
-    final size = context.size;
+  /// [size] 是阅读区（手势区域）本身的尺寸：宽窗口下阅读区比整页窄。
+  void _onTapUp(TapUpDetails details, Size? size) {
     if (size == null) return;
     final paged = _currentMode == NovelReaderMode.paged;
     final pos = details.localPosition;
@@ -883,10 +883,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         : _buildScroll(styles, chapter, unit);
     return Semantics(
       label: '小说阅读区',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: _onTapUp,
-        child: reader,
+      child: Builder(
+        builder: (area) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => _onTapUp(details, area.size),
+          child: reader,
+        ),
       ),
     );
   }
