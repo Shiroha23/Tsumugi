@@ -1,0 +1,284 @@
+# Windows 设计文档（Fluent 2）
+
+> 状态：草稿（2026-12-15），待用户确认。适用于 `AppPlatformStyle.fluent`。
+> 上位文档：[`docs/architecture.md`](../architecture.md) §4.8（各平台遵循自己的规范）与 §4.8.2（Windows 的选型与决定）。本文把 §4.8.2 展开成可以照着实现和验收的规格。
+
+## 0. 依据与优先级
+
+冲突时按下列顺序取舍，上面的优先：
+
+1. **Fluent 2 / WinUI 3 规范**（Microsoft Learn 上的 WinUI 控件文档与 Windows 设计指南），以及 Windows 11 系统应用的实际做法（设置、Microsoft Store、媒体播放器）。
+2. **本文**：规范没有规定的地方，在这里做出决定。
+3. **画布画板**（Tsumugi 视觉方向画布，Windows 行：第四轮、第五轮、第五轮续）：**示意图，不是设计文档**。它决定页面上画什么、怎么排；具体数值只作参照，与 1、2 冲突时以 1、2 为准。
+
+令牌和度量以项目实际依赖的 `fluent_ui` 4.18.1 源码为准（`lib/src/styles/color_resources.dart`、`typography.dart`、`controls/navigation/navigation_view/pane.dart` 等），不以 GitHub 上的最新代码为准。`fluent_ui` 与 WinUI 不一致的地方见 §9。
+
+单位一律为有效像素（epx）。
+
+## 1. 令牌
+
+页面与组件代码**只引用令牌名**，不写颜色字面量。令牌来自 `FluentTheme.of(context).resources`（`ResourceDictionary`）与 `FluentTheme.of(context).accentColor`，深色和高对比度由主题切换，代码不分支。
+
+### 1.1 颜色
+
+| 用途 | 令牌（`ResourceDictionary`） | 浅色 | 深色 |
+|---|---|---|---|
+| 主要文字 | `textFillColorPrimary` | `#E4000000` | `#FFFFFFFF` |
+| 次要文字（说明、未选中项、元数据） | `textFillColorSecondary` | `#9E000000` | `#C5FFFFFF` |
+| 第三级文字（占位、弱提示） | `textFillColorTertiary` | `#72000000` | `#87FFFFFF` |
+| 窗口底（无 Mica 时的回退） | `solidBackgroundFillColorBase` | `#F3F3F3` | `#202020` |
+| 内容 Layer（导航窗格右侧整块） | `layerFillColorDefault` | `#80FFFFFF` | `#4C3A3A3A` |
+| 卡片底 | `cardBackgroundFillColorDefault` | `#B3FFFFFF` | `#0DFFFFFF` |
+| 卡片悬停 | `cardBackgroundFillColorSecondary` | `#80F6F6F6` | `#08FFFFFF` |
+| 卡片描边 | `cardStrokeColorDefault` | `#0F000000` | `#19000000` |
+| 分隔线 | `dividerStrokeColorDefault` | `#0F000000` | `#15FFFFFF` |
+| 透明控件悬停（导航项、文字按钮、列表行） | `subtleFillColorSecondary` | `#09000000` | `#0FFFFFFF` |
+| 透明控件按下 | `subtleFillColorTertiary` | `#06000000` | `#0AFFFFFF` |
+| 标准控件底（按钮、输入框） | `controlFillColorDefault` | `#B3FFFFFF` | `#0FFFFFFF` |
+| 标准控件悬停 / 按下 | `controlFillColorSecondary` / `controlFillColorTertiary` | `#80F9F9F9` / `#4DF9F9F9` | `#15FFFFFF` / `#08FFFFFF` |
+| 控件描边 | `controlStrokeColorDefault` | `#0F000000` | `#12FFFFFF` |
+| 强调色（主按钮、选中竖条、开关、链接） | `accentColor`（系统强调色，经 `dynamic_color` 读取） | 强调色的 `.dark` 档 | 强调色的 `.lighter` 档 |
+| 警告（InfoBar） | `systemFillColorCaution` / `systemFillColorCautionBackground` | `#9D5D00` / `#FFF4CE` | `#FCE100` / `#433519` |
+| 错误（InfoBar、危险操作文字） | `systemFillColorCritical` / `systemFillColorCriticalBackground` | `#C42B1C` / `#FDE7E9` | `#FF99A4` / `#442726` |
+
+- 强调色跟随 Windows 设置中的强调色（§4.8.2），不提供应用内选色。读取失败时用 Windows 默认蓝 `#0078D4` 生成 `AccentColor`。
+- 封面、源图标块等「内容色」不是令牌：源图标块底色用 `controlFillColorSecondary`，文字用 `textFillColorPrimary`。
+
+### 1.2 材质与层级
+
+自下而上，与 Windows 11 设置相同：
+
+1. **窗口底**：Mica（`DWMSBT_MAINWINDOW`，原生实现见 §4.8.2）。标题栏和导航窗格直接画在 Mica 上，不加底色。不支持 Mica 时为 `solidBackgroundFillColorBase`。
+2. **内容 Layer**：导航窗格右侧整块，`layerFillColorDefault`，左上角圆角 8，左边与上边 1 epx `cardStrokeColorDefault` 描边。LeftMinimal 时不画圆角和左描边。
+3. **卡片**：在 Layer 上，`cardBackgroundFillColorDefault` + 1 epx `cardStrokeColorDefault`。
+4. **弹出层**（`Flyout`、`MenuFlyout`、`ComboBox` 下拉、`ToolTip`、`ContentDialog`）：Acrylic，圆角 8，带系统阴影。
+
+除弹出层外不用阴影：卡片靠描边与底色区分（与 Windows 11 设置一致）。
+
+### 1.3 字阶
+
+`FluentTheme.of(context).typography`，字体 Segoe UI Variable（中文回退微软雅黑 UI）：
+
+| 名称 | 字号 / 行高 | 字重 | 用途 |
+|---|---|---|---|
+| Caption | 12 / 16 | Regular（见 §9） | 说明文字、元数据、徽标 |
+| Body | 14 / 20 | Regular | 正文、列表行、控件文字 |
+| Body Strong | 14 / 20 | Semibold | 列表行标题、选中的选择栏项、分组标题 |
+| Body Large | 18 / 24 | Regular | 不用 |
+| Subtitle | 20 / 28 | Semibold | 区块标题（「继续」「章节（N）」「收藏中」） |
+| Title | 28 / 36 | Semibold | 页面标题、面包屑 |
+| Title Large / Display | 40 / 52、68 / 92 | Semibold | 不用 |
+
+不另造字号。唯一例外是封面标题 13 / Regular（§2.3），与 Windows 媒体播放器、Microsoft Store 的封面网格一致。小说正文字号由阅读设置决定，不属于字阶。
+
+### 1.4 圆角、间距、尺寸
+
+- **圆角**：控件 4（WinUI `ControlCornerRadius`）；卡片、弹出层、内容 Layer、横幅 8（`OverlayCornerRadius`）；封面 4。不使用其他值（源应用头部 32×32 的源图标块为 6，是放大的源图标，按比例取值）。
+- **间距**：4 的倍数：4、8、12、16、20、24、28、36。设置卡片行之间 4，内容卡片之间 12，区块之间 28。
+- **控件高度**：按钮、输入框、`ComboBox` 32；导航项视觉高 36（槽 40）；列表行 60；设置卡片行最小 68。
+- **点击区域**：鼠标最小 32×32；可能用触摸的控件（阅读器、播放控件）最小 40×40。
+- **图标**：导航与按钮内 16；设置卡片 20；空状态 48。用 `FluentIcons`（Segoe Fluent Icons），缺的用 `fluentui_system_icons` 的 Regular 版，选中态用 Filled 版。
+
+## 2. 布局与断点
+
+### 2.1 NavigationView 三档
+
+阈值与 WinUI `NavigationView` 默认值一致（`fluent_ui` 的 `kCompactModeThresholdWidth` = 640、`kExpandedModeThresholdWidth` = 1008）：
+
+| 窗口宽度 | 模式 | 窗格 |
+|---|---|---|
+| ≥ 1008 | LeftExpanded | 展开宽 **320**（WinUI `OpenPaneLength` 默认值；画板为 280，见 §9） |
+| 641–1007 | LeftCompact | 图标条宽 48；点汉堡按钮以覆盖方式临时展开 |
+| ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格 |
+
+窗格内容自上而下：搜索框 `AutoSuggestBox` → 收藏 / 历史 / 下载 → 「源」分组标题与「管理」 → 常用源（最多 8 个，按最近使用） → 「全部源（N）」 → 弹性空白 → 底部「设置」。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
+
+### 2.2 内容区
+
+- **内边距**：上 28，左右 36；LeftMinimal 时左右 24。源应用上 24（头部自带选择栏）。
+- **最大宽度**：设置类页面内容最大宽 1000（Windows 11 设置），左对齐；内容浏览页（收藏、源应用、搜索、全部源）铺满，不限宽。
+- **页面头**：页面标题（Title）在左；页面操作在同一行靠右（`CommandBar` 的主要命令为文字按钮，次要命令收进「···」）。标题下方 16 为选择栏或第一个区块。
+
+### 2.3 封面网格
+
+- 列数 = max(2, ⌊(可用宽 + 16) ÷ 136⌋)，即最小列宽 120、列距 16；列宽随可用宽度伸缩，铺满内容区。
+- 行距 18；封面 3:4、圆角 4；标题在封面下方 6，13 / Regular，最多两行。
+- 例：1280 宽、展开窗格 320 → 可用宽 888 → 6 列；900 宽、Compact → 可用宽 780 → 5 列；640 宽、Minimal → 可用宽 592 → 4 列。
+
+## 3. 外壳
+
+- **标题栏**：高 32，延伸到内容（`ExtendsContentIntoTitleBar` 的做法），左起：返回按钮（需要时才出现，40×32）、LeftMinimal 时的汉堡按钮、应用图标 16、标题文字 Caption；右侧系统的最小化 / 最大化 / 关闭按钮（各宽 46）。窗口失去焦点时标题文字用 `textFillColorTertiary`。标题栏中按钮以外的部分可拖动窗口。
+- **返回**：只在标题栏，不放在页面内。出现条件：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。
+- **导航项**：视觉高 36（槽 40），左内边距 12，图标 16，图标与文字间距 14。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16 强调色竖条（圆角 1.5，垂直居中）+ 文字 Body Strong。
+- **源图标块**：20×20、圆角 4，底 `controlFillColorSecondary`，源名首字 11 / Semibold。
+- **「源」分组标题**：Body Strong，与导航项文字左对齐；同一行右侧为超链接按钮「管理」（Body、强调色）。
+- **搜索框**：高 32、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内并显示清除按钮，窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
+
+## 4. 组件
+
+每个组件列出各状态；未列出的状态按 `fluent_ui` 默认实现。
+
+### 4.1 按钮
+
+| 类型 | 用途 | 静止 | 悬停 | 按下 | 禁用 |
+|---|---|---|---|---|---|
+| 主按钮 `FilledButton` | 每页最多一个：继续阅读、导入源、立即同步、保存 | 强调色底、`textOnAccentFillColorPrimary` 字 | 强调色 90% 不透明 | 强调色 80%、字 `textOnAccentFillColorSecondary` | `accentFillColorDisabled` |
+| 标准按钮 `Button` | 次要操作：已收藏、下载、测试连接、打开验证页 | `controlFillColorDefault` + 描边 | `controlFillColorSecondary` | `controlFillColorTertiary`、字次要色 | `controlFillColorDisabled` |
+| 文字按钮（Subtle） | 页面头命令、「···」、清除全部 | 透明 | `subtleFillColorSecondary` | `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
+| 超链接按钮 | 全部历史、查看全部、倒序、管理 | 强调色文字 | 底 `subtleFillColorSecondary` | 底 `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
+| 危险操作 | 删除配置、清除全部、清空 | 文字按钮，删除类用 `systemFillColorCritical` 字；点击后必须经 `ContentDialog` 确认 | 同文字按钮 | 同文字按钮 | 同文字按钮 |
+
+按钮高 32、圆角 4、左右内边距 12，图标与文字间距 8。
+
+### 4.2 卡片与列表行
+
+- **内容卡片**（「继续」卡片、搜索的「收藏中」）：圆角 8、内边距 10；整卡可点击，悬停换 `cardBackgroundFillColorSecondary`。「继续」卡片宽 200：封面 42×56（圆角 4）、标题 Body Strong 一行、进度文字 Caption 次要色、3 epx `ProgressBar`。
+- **设置卡片行**（设置各页、全部源）：同 Windows 11 设置。最小高 68，圆角 4，左右内边距 16，图标 20 在左，标题 Body + 说明 Caption 次要色，右侧为控件或 `›`；相邻卡片间距 4；整行可点击时悬停换色。
+- **列表行**（历史、下载）：设置卡片行的变体，高 60，左侧为封面 32×42 代替图标。
+- **封面**：3:4、圆角 4，无描边；悬停时叠 `subtleFillColorSecondary`；右键与长按弹出 `MenuFlyout`（同 `AppActionRegion`）。
+
+### 4.3 选择栏（类型筛选、源应用分区、小说窗格的「目录 / 阅读设置」）
+
+对应 WinUI 3 的 `SelectorBar`。`fluent_ui` 4.18.1 没有这个控件，按下列规格在控件层实现（`AppSelectorBar` 的 fluent 分支）；不用 `ToggleButton` 或 `TabView` 代替。
+
+- 文字项 Body，项间距 20，左对齐，整栏高 40。
+- 未选项 `textFillColorSecondary`，悬停 `textFillColorPrimary`；选中项 Body Strong，文字下方 16×3、圆角 1.5 的强调色短条（与导航选中竖条同一视觉语言）；切换时短条滑动 167 ms。
+- 键盘：整栏是一个 Tab 停靠点，左右方向键切换。
+
+### 4.4 输入与选择
+
+- `TextBox` / `AutoSuggestBox`：高 32、圆角 4；静止时底边 1 epx `controlStrongStrokeColorDefault`，聚焦时 2 epx 强调色；有内容时显示清除按钮。
+- `ComboBox`：最小宽 160、高 32；下拉为 Acrylic 弹出层。
+- `ToggleSwitch`：40×20；左侧显示「开 / 关」文字（Windows 11 设置的做法）。
+- `Slider`：轨道 4、拇指 20（内圈强调色）；数值显示在标签行右侧，不用悬停气泡。
+- `RadioButton` / `Checkbox`：20，与文字间距 8。
+- 小号切换按钮（源应用 · 分类的筛选项）：`ToggleButton`，高 28、左右内边距 10、圆角 4；选中为强调色底、`textOnAccentFillColorPrimary` 字。
+
+### 4.5 反馈
+
+- **InfoBar**：最小高 48、圆角 4、最大宽 1000。需要人机验证为 Warning（标准按钮「打开验证页」+ 文字按钮「重试」）；其他错误为 Error（只有「重试」）；成功为 Success（如「连接成功」）。不可忽略的错误不显示关闭按钮。
+- **骨架**：与成品同尺寸、同圆角，底 `subtleFillColorSecondary`，透明度 1.2 s 呼吸；「减弱动态效果」开启时静止。
+- **ProgressRing**：页面级刷新放在页面标题右侧，16；按钮内的等待替换按钮图标，16。
+- **空状态**：内容区水平居中、垂直方向在 Layer 高度 35% 处：48 线性图标（`textFillColorSecondary`）、Subtitle 标题、Body 次要色说明、主按钮。
+- **ContentDialog**：危险操作的确认；主按钮文字写明动作（如「删除配置」），默认焦点在「取消」。
+
+## 5. 页面
+
+每页对应画布上的一个窗口（括号内为画板编号，见 §11）；页面结构以画板为准，数值以 §1–§4 为准。
+
+### 5.1 收藏（r4-1；空状态 r6-8、深色 r6-9、窄窗口 r6-10）
+
+页面标题「收藏」→「继续」区块（Subtitle + 右侧超链接「全部历史」；一行「继续」卡片，放不下的不显示）→ 类型选择栏（全部 / 漫画 / 小说 / 视频 / 已下载）→ 封面网格。没有收藏时为空状态：标题「还没有收藏」，说明「先导入一个源，或把源清单文件拖进窗口。」，主按钮「导入源」。
+
+### 5.2 搜索结果（r4-3）
+
+窗格搜索框回车后打开。标题「“关键词”的搜索结果」→ 类型选择栏 →「收藏中」区块（内容卡片宽 420，右侧标准按钮「继续」）→ 每个源一个区块（Subtitle 源名 + 右侧「查看全部」，封面网格只显示一行）。每个源独立显示状态：加载中为骨架；需要验证为 Warning InfoBar（「去验证」）；出错为 Error InfoBar；没有结果的源折叠到末尾一行「N 个源没有结果」，点击展开。
+
+### 5.3 详情（r5-1）
+
+返回在标题栏；窗格保持进入前的选中项。
+
+- 头部：封面 160×213（圆角 8）；右侧 Title 标题、Caption 次要色「作者 · 源名 · 状态」、标签（`controlFillColorSecondary` 底、圆角 4、Caption）、简介（Body，3 行截断，点击展开）；按钮行：主按钮「继续阅读 · 第 N 话」（无进度时「开始阅读」）、标准按钮「已收藏 / 收藏」与「下载」、文字按钮「···」。
+- 章节：Subtitle「章节（N）」+ 右侧「倒序」；章节为扁平行，展开窗格时 4 列、Compact 3 列、Minimal 2 列；行高 36、`cardBackgroundFillColorDefault`、圆角 4、间距 4；当前章左侧强调色竖条 + 右侧 Caption「读到第 N 页」；已下载的章节右侧 Caption「已下载」。
+
+### 5.4 历史（r5-2）
+
+标题「历史」+ 右侧文字按钮「清除全部」（带图标，需确认）。按日分组（Body Strong：今天 / 昨天 / 日期）；每条为列表行：标题 Body、Caption 次要色「源名 · 章节 · 页 / 时间点」、右侧时间 Caption 与删除按钮（悬停整行或键盘聚焦时才显示 ✕）。
+
+### 5.5 下载（r5-3）
+
+标题「下载」+ 右侧文字按钮「全部暂停」「清空」（需确认）。存储卡片：「已占用 X · 共 N 部」+ 右侧「磁盘剩余 X」+ `ProgressBar`。分组「正在下载」（行内 `ProgressBar` 与速度，右侧标准按钮「暂停 / 继续」）与「已下载」（行右侧 `›`，进入该作品的已下载章节）。
+
+### 5.6 全部源（r5-4）
+
+窗格的「全部源（N）」与「管理」都进入此页。标题「全部源」+ 右侧：筛选输入框（宽 200）、主按钮「导入源」、标准按钮「规则仓库」、「···」。类型选择栏（全部 / 漫画 / 小说 / 视频 / 音乐）。按类型分组（Body Strong「漫画（2）」）；每个源一个设置卡片行：源图标块、名称、Caption 次要色「版本 · 类型 · 域名」，右侧「开 / 关」+ `ToggleSwitch` +「···」（`MenuFlyout`，内容为该源现有的操作）。
+
+### 5.7 设置（根页 r5-5；外观 r4-2；视频 r6-3；WebDAV 同步 r6-4；关于 r6-5）
+
+- **根页**：标题「设置」；卡片行：外观（主题与颜色）、视频（后台播放与锁屏控制）、WebDAV 同步、关于 Tsumugi，右侧 `›`。
+- **子页标题**：`BreadcrumbBar`「设置 › 外观」，Title 字阶；「设置」为次要色、可点击返回。页面内不放返回箭头（标题栏的返回仍在）。
+- **外观**：卡片行「主题」，说明「更改应用的浅色或深色外观」，右侧 `ComboBox`（使用系统设置 / 浅色 / 深色）。
+- **视频**：卡片行「后台继续播放」+ 说明 +「开 / 关」+ `ToggleSwitch`。
+- **WebDAV 同步**：状态卡片（同步图标、「上次同步：…」、说明「启动、回到前台、以及本地有改动后 2 分钟内」、右侧主按钮「立即同步」）；「服务器」卡片（左侧标签宽 100 + `TextBox` 最大宽 460：WebDAV 地址、用户名、密码；下方按钮行：标准按钮「测试连接」、主按钮「保存」、危险文字按钮「删除配置」）；底部 Caption 次要色说明同步与不同步的内容。现有页面的全部字段、校验与提示保留，只改排布。
+- **关于**：头部卡片（应用图标 40×40 圆角 8、Subtitle「Tsumugi」、Caption「版本 · GPL-3.0-or-later」）；链接卡片行：源码仓库、第三方许可证、发布与原生组件源码包（右侧 ↗ 图标）；底部 Caption 许可说明。
+
+### 5.8 源应用（首页 r4-5；分类 r5-6）
+
+头部一行：源图标块 32×32（圆角 6）、源名 Title、右侧「在此源中搜索」`AutoSuggestBox`（宽 240）、「···」（刷新与该源现有的操作）。分区选择栏（按源声明：首页 / 分类 / 排行 / 更新…）。
+
+- **首页**：横幅（高 220、圆角 8，底部渐变上叠 Subtitle 白字标题与页码点）；展开窗格时相邻的短分区左右并排（封面横排 : 排行 = 1.6 : 1）；排行为卡片内的列表（行高 56，序号 Subtitle，前三位强调色）。
+- **分类**：每组一行：左侧组名（Body 次要色，宽 56）+ 小号切换按钮；Compact 与 Minimal 时第 4 组起收进「更多筛选」`Flyout`；下方封面网格。
+
+### 5.9 视频播放（r4-4）
+
+占满窗口、不带导航窗格；标题栏显示返回与「作品 · 集」。右侧剧集窗格宽 300：Subtitle「剧集」、线路 `ComboBox`、剧集为导航项样式（选中有竖条）。底部浮动控件卡片（距窗口边 16、圆角 8、深色 Acrylic）：进度条一行（两端 Caption 时间）；下一行左侧「字幕」，中间上一集 / 播放（40 圆形主按钮）/ 下一集，右侧清晰度、倍速、音量、全屏。鼠标静止 3 秒或移出窗口后控件与光标一起淡出，移动即出现。
+
+### 5.10 阅读器（漫画 r6-1；小说 r6-2）
+
+都占满窗口、不带导航窗格，返回与「作品 · 章节」在标题栏。
+
+- **漫画**：底色 `#000000`（不随主题）；单页居中、按窗口高度适配；翻页方式只有现有的三种（右→左、左→右、纵向滚动）。底部浮动控件卡片（宽 560、圆角 8、深色 Acrylic，距底 16）：「上一章」、页码 Caption、`Slider`、「下一章」、翻页方式 `ComboBox`、全屏。显示规则同播放页。
+- **小说**：底色与文字色取阅读设置的背景（白 / 米黄 / 浅绿 / 深色），不随应用主题。正文最大宽 640 居中，距顶 40。标题栏右侧文字按钮「Aa 阅读设置」开关右侧窗格（宽 320，可收起，记住开关状态）；窗格顶部选择栏「目录（N）/ 阅读设置」。阅读设置：字号、行距、段距、页边距四个 `Slider`（标签行右侧显示数值）、字体 `ComboBox`、背景 4 个 32×32 色块（选中加 2 epx 强调色描边）、翻页 `RadioButton`（左右翻页 / 上下滚动）。
+
+## 6. 交互
+
+- **键盘**：`Ctrl+K` 搜索；`Esc` 先关闭弹出层，其次返回；`Ctrl+W` 关闭阅读器 / 播放页；`F5` 刷新；`F11` 全屏（阅读器、播放页）；阅读器 `←` `→` `PageUp` `PageDown` `Space` 翻页、`Home` `End` 首页 / 末页；播放页 `Space` 播放 / 暂停、`←` `→` 后退 / 前进 5 秒、`↑` `↓` 音量。按 `Alt` 显示访问键。
+- **焦点**：`Tab` 顺序为标题栏返回 → 窗格 → 页面头命令 → 内容（自上而下、自左而右）；焦点框为 2 epx `focusStrokeColorOuter` 外框 + 1 epx `focusStrokeColorInner` 内框，只在键盘操作时显示。
+- **鼠标**：悬停态见 §4；`ToolTip` 只用于纯图标按钮和被截断的文字；鼠标侧键后退；右键与长按弹出同一个 `MenuFlyout`。
+- **拖放**：把源清单文件拖进窗口即进入导入预览；拖入时内容 Layer 显示 2 epx 强调色虚线框与「松开以导入源」。
+- **滚动**：WinUI 滚动条（静止为细线，悬停展开并显示箭头），无越界效果，滚轮平滑滚动。
+
+## 7. 动效
+
+时长与曲线按 WinUI 的控件动画资源：快 167 ms、常规 250 ms、慢 333 ms；进入用 `Cubic(0, 0, 0, 1)`，退出用 `Cubic(1, 0, 1, 1)`。
+
+- 窗格一级目标之间切换：新页从下方 28 epx 上移并淡入，250 ms（WinUI 的 Entrance 转场）。
+- 进入详情与下级页：钻取（Drill In），新页从 94% 放大到 100% 并淡入，333 ms；返回反向。
+- 选择栏短条、导航选中竖条：滑动 167 ms。
+- 弹出层：淡入并从 8 epx 外滑入，167 ms。
+- 「减弱动态效果」开启时取消位移与缩放，只保留短淡入淡出（≤ 83 ms）。
+
+## 8. 无障碍
+
+- **对比度**：正文 ≥ 4.5:1，大字（≥ 18 Regular / 14 Semibold）与图标 ≥ 3:1。令牌组合本身满足；在 Mica 着色较深的壁纸下抽查。
+- **高对比度**：Windows 高对比度主题开启时用系统高对比度颜色，去掉 Mica 与半透明。
+- **读屏**：纯图标按钮都有中文标签；封面读作「作品名，源名，进度」；选择栏读出当前项与位置（「漫画，已选中，第 2 项，共 5 项」）。
+- **文字缩放**：跟随 Windows「文本大小」；200% 时不截断关键操作，封面网格列数随之减少。
+
+## 9. 已知差异与待定
+
+| 项目 | 规范 / 系统应用 | 画板 | `fluent_ui` 4.18.1 | 本文决定 |
+|---|---|---|---|---|
+| 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320 | 280 | 320 | **320**（待用户确认） |
+| Compact 图标条宽度 | WinUI `CompactPaneLength` 默认 48 | 48 | 50 | 48（覆盖 `fluent_ui` 默认） |
+| Caption 字重 | Regular | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
+| 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
+| 设置内容最大宽 | Windows 11 设置约 1000 | 900 | — | 1000（待用户确认） |
+| 页面内边距 | — | 上 28、左右 36 | `ScaffoldPage` 24 / 24 | 上 28、左右 36，不用 `ScaffoldPage` 默认 |
+| 导航项高度 | WinUI 视觉 36、槽 40 | 36 | `kPaneItemMinHeight` 40 | 视觉 36、槽 40 |
+
+标「待用户确认」的项目确认后改为定稿，并同步 `architecture.md` §4.8.2 的「关键尺寸」。
+
+## 10. 验收
+
+- §5 的每一页在真实窗口中截图：1280 宽（展开）、900 宽（Compact）、600 宽（Minimal），浅色与深色，另开一次高对比度。
+- 逐页对照：结构对照画板，数值对照本文；再与 Windows 11 设置、Microsoft Store、媒体播放器并排比较导航、标题栏、控件、间距、字体、图标与转场。
+- 检查清单：标题与窗格选中项一致；所有交互控件有悬停、按下、聚焦、禁用态；键盘能走完每一页；空状态、出错、加载三态都看过；页面与组件代码中没有颜色字面量（阅读器背景色除外）。
+
+## 11. 画板编号
+
+画布 Windows 行，按窗口顺序：
+
+| 编号 | 页面 | 编号 | 页面 |
+|---|---|---|---|
+| r4-1 | 收藏 | r6-1 | 漫画阅读 |
+| r4-2 | 设置 › 外观 | r6-2 | 小说阅读 |
+| r4-3 | 搜索结果 | r6-3 | 设置 › 视频 |
+| r4-4 | 视频播放 | r6-4 | 设置 › WebDAV 同步 |
+| r4-5 | 源应用 · 首页 | r6-5 | 设置 › 关于 |
+| r5-1 | 详情 | r6-6 | 加载中 |
+| r5-2 | 历史 | r6-7 | 出错 |
+| r5-3 | 下载 | r6-8 | 空状态 |
+| r5-4 | 全部源 | r6-9 | 深色 · 收藏 |
+| r5-5 | 设置根页 | r6-10 | 窄窗口 640 |
+| r5-6 | 源应用 · 分类 | | |

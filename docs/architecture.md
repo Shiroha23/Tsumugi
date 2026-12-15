@@ -659,6 +659,8 @@ docs/
 
 #### 4.8.2 Windows：Fluent 2（WinUI 风格）
 
+> 完整规格（令牌、组件状态、断点、逐页规格、交互、动效、无障碍、验收）见 [`docs/design/windows.md`](design/windows.md)；本节保留选型与决定，两者冲突时以该文档为准。画布画板是示意图，数值只作参照。
+
 - **库**：[`fluent_ui`](https://pub.dev/packages/fluent_ui) 4.18.1（BSD-3-Clause），按 WinUI 3 的控件与度量实现；Windows 上整个应用用 `FluentApp` / `FluentTheme`，不混用 Material 控件。
   图标用 Segoe Fluent Icons（`fluent_ui` 自带的 `FluentIcons`），缺的用微软官方 [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons)（MIT）。
 - **配色**：Fluent 2 的中性色层级（窗口底、Layer、Card、描边、Subtle 填充）与系统强调色（一律跟随 Windows 强调色，不提供应用内选色，与 Windows 自带应用一致）；深浅色跟随系统；高对比度用系统高对比度主题。
@@ -759,7 +761,7 @@ docs/
 **验收**（每步都做，结果写进 PR）
 
 - Android：手机上跑 `integration_test` 逐页截图；Windows：真实窗口逐页截图（宽 / 中 / 窄）；iOS：CI 模拟器逐页截图，阶段结束时请用户在 iPhone 上看一次。全部含浅色与深色。
-- 每页先与画布第四轮画板及各平台「关键尺寸」逐项对照，再与「对照应用」并排比较：导航、标题栏、控件、间距、字体、图标、转场；逐页检查清单（文字与标题一致、对齐、选中态、空状态、错误页、加载态）。
+- 每页先对照各平台设计文档（Windows 为 `docs/design/windows.md`）与画布画板逐项检查，再与「对照应用」并排比较：导航、标题栏、控件、间距、字体、图标、转场；逐页检查清单（文字与标题一致、对齐、选中态、空状态、错误页、加载态）。
 - 合并以视觉验收为前提，不为赶进度先合并后修。
 
 **实现拆分**（合为 5 个 PR，连续进行、前一个合并后即开始下一个（2026-12-14 用户决定）：第 0 步、第 1–2 步、第 3–4 步、第 5–7 步、第 8 步各一个 PR。Claude 设计与验收、Codex 实现；先 Android，再 Windows，最后 iOS。第 3 步的 Mica 小样与第 5 步的 iOS 小样未通过时暂停，交用户决定；iOS 小样需用户在 iPhone 上安装一次测试包）
