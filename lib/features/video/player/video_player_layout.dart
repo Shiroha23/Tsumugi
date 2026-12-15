@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/ui/platform_style.dart';
+
 /// 播放页的布局（architecture §5.2「移动端全屏」）。
 ///
 /// 非全屏：标题栏 + 播放器 + 选集面板（宽 ≥ 900 时面板在右侧，否则在下方、播放器 16:9）。
@@ -23,6 +25,7 @@ class VideoPlayerLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return PopScope(
       canPop: !fullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -31,20 +34,31 @@ class VideoPlayerLayout extends StatelessWidget {
       child: fullscreen
           ? Scaffold(backgroundColor: Colors.black, body: player)
           : Scaffold(
-              appBar: appBar,
+              appBar:
+                  fluent && WindowCaptionScope.maybeOf(context)?.caption != null
+                  ? null
+                  : appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth >= 900) {
+                  if (constraints.maxWidth >= (fluent ? 600 : 900)) {
                     return Row(
                       children: [
                         Expanded(child: player),
-                        SizedBox(width: 320, child: panel),
+                        SizedBox(width: fluent ? 300 : 320, child: panel),
                       ],
                     );
                   }
                   return Column(
                     children: [
-                      AspectRatio(aspectRatio: 16 / 9, child: player),
+                      if (fluent)
+                        Flexible(
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: player,
+                          ),
+                        )
+                      else
+                        AspectRatio(aspectRatio: 16 / 9, child: player),
                       Expanded(child: panel),
                     ],
                   );

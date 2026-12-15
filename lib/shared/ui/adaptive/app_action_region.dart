@@ -47,30 +47,39 @@ class _AppActionRegionState extends State<AppActionRegion> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final menu = widget.onContextMenu;
+    final fluent = _fluent(context) && f.FluentTheme.maybeOf(context) != null;
+    final focused = _focused && _keyboard;
+    final content = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        color: _hovered ? widget.hoverOverlay : null,
+        borderRadius: widget.borderRadius,
+        border: focused && !fluent
+            ? Border.all(color: colors.focusColor, width: colors.focusWidth)
+            : null,
+      ),
+      child: menu == null
+          ? widget.child
+          : GestureDetector(
+              supportedDevices: _material(context)
+                  ? null
+                  : const {PointerDeviceKind.mouse},
+              onLongPress: _material(context) ? menu : null,
+              behavior: HitTestBehavior.opaque,
+              onSecondaryTapUp: (details) => menu(details.globalPosition),
+              child: widget.child,
+            ),
+    );
     final region = Focus(
       canRequestFocus: false,
       onFocusChange: (focused) => setState(() => _focused = focused),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          color: _hovered ? widget.hoverOverlay : null,
-          borderRadius: widget.borderRadius,
-          border: _focused && _keyboard
-              ? Border.all(color: colors.focusColor, width: colors.focusWidth)
-              : null,
-        ),
-        child: menu == null
-            ? widget.child
-            : GestureDetector(
-                supportedDevices: _material(context)
-                    ? null
-                    : const {PointerDeviceKind.mouse},
-                onLongPress: _material(context) ? menu : null,
-                behavior: HitTestBehavior.opaque,
-                onSecondaryTapUp: (details) => menu(details.globalPosition),
-                child: widget.child,
-              ),
-      ),
+      child: fluent
+          ? f.FocusBorder(
+              focused: focused,
+              renderOutside: false,
+              child: content,
+            )
+          : content,
     );
     if (widget.hoverOverlay == null) return region;
     return MouseRegion(

@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
@@ -7,16 +8,17 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../../tooltip_finder.dart';
 
-Widget _host(
-  Widget child, {
-  TargetPlatform platform = TargetPlatform.windows,
-}) => MaterialApp(
-  theme: buildTheme(
-    Brightness.light,
-    style: AppPlatformStyle.forPlatform(platform),
-  ).copyWith(platform: platform),
-  home: child,
-);
+Widget _host(Widget child, {TargetPlatform platform = TargetPlatform.iOS}) =>
+    MaterialApp(
+      localizationsDelegates: const [f.FluentLocalizations.delegate],
+      builder: (_, child) =>
+          f.FluentTheme(data: f.FluentThemeData(), child: child!),
+      theme: buildTheme(
+        Brightness.light,
+        style: AppPlatformStyle.forPlatform(platform),
+      ).copyWith(platform: platform),
+      home: child,
+    );
 
 void main() {
   testWidgets('风格跟随主题平台，注入后控件使用指定风格', (tester) async {
@@ -54,10 +56,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(AppPlatformStyle.of(tester.element(button)), style);
-      expect(
-        tester.getSize(button).height,
-        style == AppPlatformStyle.fluent ? 36 : 48,
-      );
+      if (style == AppPlatformStyle.fluent) {
+        expect(find.byType(f.IconButton), findsOneWidget);
+      } else {
+        expect(tester.getSize(button).height, 48);
+      }
     }
   });
 

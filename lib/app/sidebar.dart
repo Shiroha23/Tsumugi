@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,10 @@ import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
 import '../features/sources/sources_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
+import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/platform_style.dart';
+import '../sources/registry/providers.dart';
+import 'back_navigation.dart';
 
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
@@ -48,10 +52,12 @@ class AppSidebar extends ConsumerStatefulWidget {
     required this.location,
     this.searchFocus,
     this.onSelect,
+    this.content = const SizedBox.shrink(),
   });
 
   /// 当前地址的路径。
   final String location;
+  final Widget content;
 
   /// 搜索框的焦点（`Ctrl+K` 由持有者请求）；缺省时自建。
   final FocusNode? searchFocus;
@@ -59,13 +65,24 @@ class AppSidebar extends ConsumerStatefulWidget {
   final ValueChanged<SidebarItem>? onSelect;
 
   static const width = 240.0;
+  static const fluentWidth = 320.0;
+  static const fluentCompactWidth = 48.0;
 
   @override
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
 }
 
 class _AppSidebarState extends ConsumerState<AppSidebar> {
-  final _search = TextEditingController();
+  final _view = GlobalKey<f.NavigationViewState>();
+  void _togglePane() => _view.currentState?.togglePane();
+  WindowPaneToggleController? _captionToggle;
+  late final _search = TextEditingController(
+    text:
+        widget.location == SearchRoutes.path &&
+            AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? GoRouter.maybeOf(context)?.state.uri.queryParameters['q']
+        : null,
+  );
   FocusNode? _ownFocus;
 
   FocusNode get _focus =>
@@ -73,12 +90,24 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   @override
   void dispose() {
+    final captionToggle = _captionToggle;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (captionToggle?.attached == true &&
+          captionToggle!.value == _togglePane) {
+        captionToggle.value = null;
+      }
+    });
     _search.dispose();
     _ownFocus?.dispose();
     super.dispose();
   }
 
   void _select(SidebarItem item) {
+    if (item == SidebarItem.sources &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      context.go(SourcesRoutes.launcher);
+      return;
+    }
     final onSelect = widget.onSelect;
     if (onSelect != null) return onSelect(item);
     context.go(switch (item) {
@@ -103,6 +132,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   void _submit(String query) {
     if (query.trim().isEmpty) return;
+    _view.currentState?.closePane();
     final location = SearchRoutes.location(query);
     // 已在搜索页时替换它，不叠加多层搜索页。
     if (widget.location == SearchRoutes.path) {
@@ -117,12 +147,42 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     _focus.unfocus();
   }
 
+  String _fluentSelectionLocation() {
+    if (!RegExp(r'^/(comic|novel|video)/').hasMatch(widget.location)) {
+      return widget.location;
+    }
+    final matches = GoRouter.maybeOf(context)
+        ?.routerDelegate
+        .currentConfiguration
+        .matches;
+    if (matches == null || matches.length < 2) return widget.location;
+    final origin = matches[matches.length - 2];
+    return switch (origin) {
+      ImperativeRouteMatch() => origin.matches.uri.path,
+      ShellRouteMatch() => origin.matches.last.matchedLocation,
+      _ => origin.matchedLocation,
+    };
+  }
+
+  void _openSearch() {
+    _view.currentState?.openPane();
+    if (_focus.context != null) {
+      _focus.requestFocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final selected = sidebarSelection(widget.location);
-    final selectedSource = sidebarSourceOf(widget.location);
+    final isFluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final location = isFluent ? _fluentSelectionLocation() : widget.location;
+    final selected = sidebarSelection(location);
+    final selectedSource = sidebarSourceOf(location);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
     final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
     final ordered = orderExploreSources(sources, recent);
@@ -179,8 +239,8 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                 selectedIcon: Icon(d.selected),
                 label: Text(d.label),
               ),
-            const Divider(indent: 16, endIndent: 16),
-            ListTile(
+            const AppDivider(indent: 16, endIndent: 16),
+            AppListTile(
               title: const Text('常用源'),
               trailing: TextButton(
                 key: const ValueKey('sidebar-manage'),
@@ -191,7 +251,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             for (final source in recentSources)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ListTile(
+                child: AppListTile(
                   key: ValueKey('sidebar-source-${source.id}'),
                   shape: const StadiumBorder(),
                   selectedTileColor: scheme.secondaryContainer,
@@ -209,6 +269,278 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final mode = fluentPaneMode(context);
+      final fluent = f.FluentTheme.of(context);
+      final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
+      final minimalCaption =
+          captionToggle != null && mode == f.PaneDisplayMode.minimal;
+      final current = ModalRoute.isCurrentOf(context) ?? true;
+      if (captionToggle != null) {
+        _captionToggle = captionToggle;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !captionToggle.attached) return;
+          if (current && minimalCaption) {
+            captionToggle.value = _togglePane;
+          } else if (captionToggle.value == _togglePane) {
+            captionToggle.value = null;
+          }
+        });
+      }
+      final entries = ordered.take(sidebarSourceLimit).toList();
+      final installed =
+          ref.watch(installedSourcesProvider()).value?.length ?? 0;
+      int? index;
+      var count = 0;
+      f.PaneItem paneItem(
+        String id,
+        String letter,
+        String label,
+        Widget icon,
+        bool active,
+        VoidCallback invoke,
+      ) {
+        if (active) index = count;
+        count++;
+        void activate() {
+          _view.currentState?.closePane();
+          invoke();
+        }
+
+        final key = ValueKey('sidebar-$id');
+        return f.PaneItem(
+          key: key,
+          body: const SizedBox.shrink(),
+          title: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: active
+                ? fluent.typography.bodyStrong
+                : fluent.typography.body,
+          ),
+          icon: KeyTipScope.wrap(context, letter, activate, icon),
+          contentBuilder: (_, data) => ConstrainedBox(
+            key: key,
+            constraints: const BoxConstraints(minHeight: 36),
+            child: data.displayMode == f.PaneDisplayMode.compact
+                ? Center(child: data.icon)
+                : Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 12,
+                          end: 14,
+                        ),
+                        child: SizedBox(
+                          width: 20,
+                          child: Center(child: data.icon),
+                        ),
+                      ),
+                      Expanded(child: data.title!),
+                    ],
+                  ),
+          ),
+          onTap: activate,
+        );
+      }
+
+      f.PaneItem fixed(
+        SidebarItem value,
+        String letter,
+        String label,
+        IconData icon,
+      ) => paneItem(
+        value.name,
+        letter,
+        label,
+        Icon(AppIcons.of(context, icon), size: 16, semanticLabel: label),
+        value == selected,
+        () => _select(value),
+      );
+      final items = <f.NavigationPaneItem>[
+        fixed(SidebarItem.library, 'L', '收藏', Icons.bookmark_border),
+        fixed(SidebarItem.history, 'H', '历史', Icons.history),
+        fixed(SidebarItem.downloads, 'D', '下载', Icons.download_outlined),
+        f.PaneItemWidgetAdapter(
+          applyPadding: false,
+          child: Builder(
+            builder: (context) {
+              if (f.NavigationView.dataOf(context).displayMode ==
+                  f.PaneDisplayMode.compact) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(52, 16, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('源', style: fluent.typography.bodyStrong),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: f.HyperlinkButton(
+                          key: const ValueKey('sidebar-manage'),
+                          onPressed: () {
+                            _view.currentState?.closePane();
+                            _select(SidebarItem.sources);
+                          },
+                          child: const Text('管理'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        for (final (i, source) in entries.indexed)
+          paneItem(
+            'source-${source.id}',
+            'QWERTYUI'[i],
+            source.name,
+            FluentSourceIcon(source.name, size: 20),
+            selectedSource == source.id,
+            () => _openSource(source.id),
+          ),
+        fixed(
+          SidebarItem.sources,
+          'S',
+          installed == 0 ? '全部源' : '全部源（$installed）',
+          Icons.apps_outlined,
+        ),
+      ];
+      final footer = [
+        fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
+      ];
+      final base = WindowCaptionScope.maybeOf(context)?.mica == true
+          ? Colors.transparent
+          : fluent.resources.solidBackgroundFillColorBase;
+      return f.FluentTheme(
+        data: fluent.copyWith(
+          scaffoldBackgroundColor: base,
+          visualDensity: const f.VisualDensity(vertical: -1),
+          navigationPaneTheme: f.NavigationPaneThemeData(
+            backgroundColor: base,
+            animationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 167),
+            animationCurve: fluentRepositionCurve,
+          ),
+        ),
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                _openSearch,
+          },
+          child: f.NavigationView(
+            key: _view,
+            contentShape: const RoundedRectangleBorder(),
+            onOpenSearch: _openSearch,
+            paneBodyBuilder: (_, _) => Focus(
+              autofocus: true,
+              onKeyEvent: (_, event) {
+                // NavigationView consumes Escape even when no pane is open.
+                if (_view.currentState?.isMinimalPaneOpen == true ||
+                    _view.currentState?.compactOverlayOpen == true) {
+                  return KeyEventResult.ignored;
+                }
+                final router = GoRouter.maybeOf(context);
+                return router == null
+                    ? KeyEventResult.ignored
+                    : BackNavigation.handleEscape(router, event);
+              },
+              child: f.FluentTheme(data: fluent, child: widget.content),
+            ),
+            pane: f.NavigationPane(
+              displayMode: mode,
+              indicator: f.StickyNavigationIndicator(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 167),
+                curve: fluentRepositionCurve,
+                color: fluent.accentColor.defaultBrushFor(fluent.brightness),
+              ),
+              selected: index,
+              items: items,
+              footerItems: footer,
+              toggleable: mode != f.PaneDisplayMode.expanded,
+              toggleButton: minimalCaption
+                  ? null
+                  : KeyTipScope.wrap(
+                      context,
+                      'Z',
+                      _togglePane,
+                      const f.PaneToggleButton(),
+                    ),
+              size: const f.NavigationPaneSize(
+                openWidth: AppSidebar.fluentWidth,
+                compactWidth: AppSidebar.fluentCompactWidth,
+              ),
+              autoSuggestBoxReplacement: const f.Tooltip(
+                message: '搜索（Ctrl+K）',
+                child: Icon(
+                  f.FluentIcons.search,
+                  size: 16,
+                  semanticLabel: '搜索',
+                ),
+              ),
+              autoSuggestBox: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): _clear,
+                  const SingleActivator(LogicalKeyboardKey.enter): () =>
+                      _submit(_search.text),
+                  const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                      _submit(_search.text),
+                },
+                child: f.TextBox(
+                  key: const ValueKey('sidebar-search'),
+                  controller: _search,
+                  focusNode: _focus,
+                  placeholder: '搜索收藏和所有源',
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _submit,
+                  suffix: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder(
+                        valueListenable: _search,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : f.IconButton(
+                                icon: const Icon(
+                                  f.FluentIcons.chrome_close,
+                                  size: 10,
+                                  semanticLabel: '清除搜索',
+                                ),
+                                onPressed: () {
+                                  _search.clear();
+                                  _focus.requestFocus();
+                                },
+                              ),
+                      ),
+                      f.Tooltip(
+                        message: '搜索（Ctrl+K）',
+                        child: f.IconButton(
+                          icon: const Icon(
+                            f.FluentIcons.search,
+                            size: 16,
+                            semanticLabel: '搜索',
+                          ),
+                          onPressed: () => _submit(_search.text),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     Widget item(
       SidebarItem value,
       IconData icon,
@@ -223,7 +555,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     );
 
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: WindowCaptionScope.maybeOf(context) == null
+          ? scheme.surfaceContainerLow
+          : Colors.transparent,
       child: SizedBox(
         width: AppSidebar.width,
         child: SafeArea(
@@ -366,7 +700,10 @@ class _SidebarTile extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            SizedBox(width: 24, child: Center(child: leading)),
+            SizedBox(
+              width: 24,
+              child: Center(child: AppIcons.widget(context, leading)),
+            ),
             Expanded(
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),

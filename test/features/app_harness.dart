@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -99,8 +100,12 @@ class AppHarness {
     final root =
         app ??
         Consumer(
-          builder: (context, ref, _) =>
-              MaterialApp.router(routerConfig: ref.watch(routerProvider)),
+          builder: (context, ref, _) => style == AppPlatformStyle.fluent
+              ? f.FluentApp.router(
+                  routerConfig: ref.watch(routerProvider),
+                  builder: (_, child) => ScaffoldMessenger(child: child!),
+                )
+              : MaterialApp.router(routerConfig: ref.watch(routerProvider)),
         );
     await tester.pumpWidget(
       UncontrolledProviderScope(

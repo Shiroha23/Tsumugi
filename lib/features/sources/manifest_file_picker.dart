@@ -19,6 +19,13 @@ class PlatformManifestFilePicker implements ManifestFilePicker {
   /// 清单文件上限，防止误选大文件。
   static const maxBytes = 4 * 1024 * 1024;
 
+  static Future<PickedManifestFile> readDropped(File file) async {
+    if (await file.length() > maxBytes) {
+      throw const FileSystemException('文件过大（超过 4 MB），不像是源清单');
+    }
+    return (name: file.uri.pathSegments.last, bytes: await file.readAsBytes());
+  }
+
   @override
   Future<PickedManifestFile?> pick() async {
     // Android 上 .json 的 MIME 识别不可靠，不按扩展名过滤。

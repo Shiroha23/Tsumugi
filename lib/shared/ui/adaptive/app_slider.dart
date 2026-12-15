@@ -36,6 +36,21 @@ class _AppSliderState extends State<AppSlider> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final enabled = widget.onChanged != null && widget.max > widget.min;
+    if (_fluent(context)) {
+      return Semantics(
+        label: widget.semanticLabel,
+        value: widget.semanticFormatterCallback?.call(widget.value),
+        child: f.Slider(
+          value: widget.value,
+          min: widget.min,
+          max: widget.max,
+          divisions: widget.divisions,
+          onChanged: enabled ? widget.onChanged : null,
+          onChangeStart: widget.onChangeStart,
+          onChangeEnd: widget.onChangeEnd,
+        ),
+      );
+    }
     if (_material(context)) {
       return Slider(
         // ignore: deprecated_member_use

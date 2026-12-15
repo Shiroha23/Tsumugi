@@ -232,10 +232,35 @@ class SearchItemGridSkeleton extends StatelessWidget {
 
 const searchItemGridPadding = 12.0;
 
+SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
+  BuildContext context,
+  double width,
+) {
+  const gap = 16.0;
+  final titleScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+  final columns = math.max(
+    2,
+    ((width + gap) / (120 * titleScale + gap)).floor(),
+  );
+  final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: gap,
+    mainAxisSpacing: 18,
+    mainAxisExtent:
+        columnWidth / SearchItemCard.coverAspectRatio +
+        SearchItemCard.fluentTitleGap +
+        SearchItemCard.titleHeight(context),
+  );
+}
+
 SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
   BuildContext context,
   double viewportWidth,
 ) {
+  if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+    return fluentCoverGrid(context, viewportWidth - 2 * searchItemGridPadding);
+  }
   final minWidth = WindowClass.of(context) != WindowClass.compact ? 140 : 104;
   const gap = 8.0;
   final width = math.max(0.0, viewportWidth - 2 * searchItemGridPadding);

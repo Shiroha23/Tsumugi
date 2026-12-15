@@ -38,11 +38,11 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       entry: entry,
     );
     if (result == RepositoryInstallResult.installed && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('已安装「${entry.name}」${entry.version}')),
-        );
+      showAppMessage(
+        context,
+        replace: true,
+        content: Text('已安装「${entry.name}」${entry.version}'),
+      );
     }
   }
 
@@ -79,7 +79,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                 ],
               ),
             ),
-            const Divider(),
+            const AppDivider(),
             const Expanded(
               child: SkeletonList(
                 tile: SkeletonTile(
@@ -167,7 +167,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
               ],
             ),
           ),
-          const Divider(),
+          const AppDivider(),
           Expanded(
             child: visible.isEmpty
                 ? EmptyState(
@@ -241,7 +241,7 @@ class _EntryTile extends StatelessWidget {
         child: Text('不可用'),
       ),
     };
-    return ListTile(
+    return AppListTile(
       key: ValueKey('repo-entry-${e.id}'),
       leading: Icon(e.type.icon),
       title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),

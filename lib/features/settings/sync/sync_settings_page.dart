@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,9 @@ import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/platform_style.dart';
+import '../../../shared/ui/fluent_layout.dart';
+import '../fluent_settings_page.dart';
 import 'pending_source_dialog.dart';
 
 /// 设置 → WebDAV 同步（architecture §4.6）：服务器配置、立即同步、自动同步开关、最近的错误、待安装的源。
@@ -14,20 +18,36 @@ class SyncSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).value ?? const SyncStatus();
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentSettingsPage(
+        section: 'WebDAV 同步',
+        children: [
+          if (status.configured) _SyncControls(status: status),
+          f.Card(
+            borderRadius: BorderRadius.circular(4),
+            padding: EdgeInsets.zero,
+            child: _ServerForm(status: status),
+          ),
+          if (status.configured && status.pending.isNotEmpty)
+            _PendingSources(status: status),
+          const _Notice(),
+        ],
+      );
+    }
     return AppPage(
       title: 'WebDAV 同步',
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           _ServerForm(status: status),
-          const Divider(),
+          const AppDivider(),
           if (status.configured) ...[
             _SyncControls(status: status),
             if (status.pending.isNotEmpty) ...[
-              const Divider(),
+              const AppDivider(),
               _PendingSources(status: status),
             ],
-            const Divider(),
+            const AppDivider(),
           ],
           const _Notice(),
         ],
@@ -55,6 +75,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   bool _busy = false;
   String? _message;
   bool _messageIsError = false;
+  bool _testingConnection = false;
   bool _seeded = false;
 
   @override
@@ -80,10 +101,14 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
 
   SyncService get _service => ref.read(syncServiceProvider);
 
-  Future<void> _run(Future<String> Function() action) async {
+  Future<void> _run(
+    Future<String> Function() action, {
+    bool testingConnection = false,
+  }) async {
     setState(() {
       _busy = true;
       _message = null;
+      _testingConnection = testingConnection;
     });
     try {
       final ok = await action();
@@ -137,7 +162,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   void _test() => _run(() async {
     await _service.testConnection(await _formConfig());
     return '连接成功';
-  });
+  }, testingConnection: true);
 
   void _save() => _run(() async {
     await _service.configure(
@@ -161,7 +186,9 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: '删除',
+          label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? '删除配置'
+              : '删除',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -182,6 +209,44 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final configured = widget.status.configured;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final connectionMessage = fluent && _testingConnection ? _message : null;
+    Widget field(String label, AppTextField input) {
+      if (!fluent) return input;
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 400) return input;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: SizedBox(width: 100, child: Text(label)),
+              ),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Semantics(
+                    label: label,
+                    child: AppTextField(
+                      key: input.key,
+                      controller: input.controller,
+                      enabled: input.enabled,
+                      keyboardType: input.keyboardType,
+                      obscureText: input.obscureText,
+                      hintText: input.hintText,
+                      helperText: input.helperText,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
@@ -189,61 +254,122 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         children: [
           Text('服务器', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          AppTextField(
-            key: const ValueKey('sync-url'),
-            controller: _url,
-            enabled: !_busy,
-            keyboardType: TextInputType.url,
-            labelText: 'WebDAV 地址',
-            hintText: 'https://dav.example.com/remote.php/dav/files/me/',
-            helperText: '只支持 https',
+          field(
+            'WebDAV 地址',
+            AppTextField(
+              key: const ValueKey('sync-url'),
+              controller: _url,
+              enabled: !_busy,
+              keyboardType: TextInputType.url,
+              labelText: 'WebDAV 地址',
+              hintText: 'https://dav.example.com/remote.php/dav/files/me/',
+              helperText: '只支持 https',
+            ),
           ),
           const SizedBox(height: 12),
-          AppTextField(
-            key: const ValueKey('sync-user'),
-            controller: _user,
-            enabled: !_busy,
-            labelText: '用户名',
+          field(
+            '用户名',
+            AppTextField(
+              key: const ValueKey('sync-user'),
+              controller: _user,
+              enabled: !_busy,
+              labelText: '用户名',
+            ),
           ),
           const SizedBox(height: 12),
-          AppTextField(
-            key: const ValueKey('sync-password'),
-            controller: _password,
-            enabled: !_busy,
-            obscureText: true,
-            labelText: '密码',
-            helperText: configured ? '留空则保留已保存的密码（仅限同一服务器与用户名）' : '保存在系统的安全存储中',
+          field(
+            '密码',
+            AppTextField(
+              key: const ValueKey('sync-password'),
+              controller: _password,
+              enabled: !_busy,
+              obscureText: true,
+              labelText: '密码',
+              helperText: configured
+                  ? '留空则保留已保存的密码（仅限同一服务器与用户名）'
+                  : '保存在系统的安全存储中',
+            ),
           ),
           const SizedBox(height: 12),
-          AppTextField(
-            key: const ValueKey('sync-dir'),
-            controller: _dir,
-            enabled: !_busy,
-            labelText: '远端目录',
+          field(
+            '远端目录',
+            AppTextField(
+              key: const ValueKey('sync-dir'),
+              controller: _dir,
+              enabled: !_busy,
+              labelText: '远端目录',
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              AppButton(
-                onPressed: _busy ? null : _save,
-                child: const Text('保存'),
-              ),
+              if (!fluent)
+                AppButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('保存'),
+                ),
               AppButton(
                 variant: AppButtonVariant.secondary,
                 onPressed: _busy ? null : _test,
+                icon: fluent && _busy && _testingConnection
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: AppProgressRing(strokeWidth: 2),
+                      )
+                    : null,
                 child: const Text('测试连接'),
               ),
+              if (fluent)
+                AppButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('保存'),
+                ),
               if (configured)
                 AppButton(
-                  variant: AppButtonVariant.text,
+                  variant: fluent
+                      ? AppButtonVariant.dangerText
+                      : AppButtonVariant.text,
                   onPressed: _busy ? null : _clear,
                   child: const Text('删除配置'),
                 ),
+              if (connectionMessage != null)
+                Builder(
+                  builder: (context) {
+                    final theme = f.FluentTheme.of(context);
+                    final color = _messageIsError
+                        ? theme.resources.systemFillColorCritical
+                        : theme.resources.systemFillColorSuccess;
+                    return Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            _messageIsError
+                                ? f.FluentIcons.error
+                                : f.FluentIcons.check_mark,
+                            color: color,
+                            size: 16,
+                          ),
+                          Flexible(
+                            child: Text(
+                              connectionMessage,
+                              style: theme.typography.caption?.copyWith(
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
-          if (_message case final m?) ...[
+          if (_message case final m? when connectionMessage == null) ...[
             const SizedBox(height: 8),
             Text(
               m,
@@ -276,43 +402,81 @@ class _SyncControls extends ConsumerWidget {
     final theme = Theme.of(context);
     final running = ref.watch(syncRunningProvider).value ?? false;
     final service = ref.read(syncServiceProvider);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    Future<void> sync() async {
+      try {
+        await service.sync();
+      } on SyncException {
+        // 错误显示在下方。
+      }
+    }
+
+    final syncLabel = status.lastSyncAt == null
+        ? '尚未同步'
+        : _formatTime(status.lastSyncAt!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: fluent ? 4 : 0,
       children: [
+        if (fluent)
+          FluentCardRow(
+            leading: const SizedBox(
+              width: 20,
+              child: Icon(Icons.sync, size: 16),
+            ),
+            title: Text('上次同步：$syncLabel'),
+            subtitle: Text(
+              status.enabled ? '启动、回到前台、以及本地有改动后 2 分钟内自动同步' : '自动同步已关闭',
+            ),
+            trailing: AppButton(
+              onPressed: running ? null : sync,
+              child: running
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: AppProgressRing(strokeWidth: 2),
+                    )
+                  : const Text('立即同步'),
+            ),
+          ),
         AppSwitchTile(
+          settingIcon: Icons.sync,
           title: const Text('自动同步'),
           subtitle: const Text('启动、回到前台、以及本地有改动后 2 分钟内'),
           value: status.enabled,
           onChanged: (v) => service.store.setEnabled(v),
         ),
-        ListTile(
-          title: const Text('上次同步'),
-          subtitle: Text(
-            status.lastSyncAt == null
-                ? '尚未同步'
-                : _formatTime(status.lastSyncAt!),
+        if (!fluent)
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.history),
+            title: const Text('上次同步'),
+            subtitle: Text(
+              status.lastSyncAt == null
+                  ? '尚未同步'
+                  : _formatTime(status.lastSyncAt!),
+            ),
+            trailing: AppButton(
+              variant: AppButtonVariant.secondary,
+              onPressed: running
+                  ? null
+                  : () async {
+                      try {
+                        await service.sync();
+                      } on SyncException {
+                        // 错误显示在下方。
+                      }
+                    },
+              child: running
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: AppProgressRing(strokeWidth: 2),
+                    )
+                  : const Text('立即同步'),
+            ),
           ),
-          trailing: AppButton(
-            variant: AppButtonVariant.secondary,
-            onPressed: running
-                ? null
-                : () async {
-                    try {
-                      await service.sync();
-                    } on SyncException {
-                      // 错误显示在下方。
-                    }
-                  },
-            child: running
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('立即同步'),
-          ),
-        ),
         if (status.lastError case final error?)
-          ListTile(
+          AppListTile(
+            setting: true,
             leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
             title: Text(
               error,
@@ -323,7 +487,8 @@ class _SyncControls extends ConsumerWidget {
                 : Text('最近一次尝试：${_formatTime(status.lastAttemptAt!)}'),
           ),
         if (status.conditionalUnsupported)
-          const ListTile(
+          const AppListTile(
+            setting: true,
             leading: Icon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
             subtitle: Text(
@@ -362,7 +527,9 @@ class _PendingSources extends ConsumerWidget {
           ),
         ),
         for (final p in active)
-          ListTile(
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.extension_outlined),
             title: Text(p.name),
             subtitle: Text('${p.isUpdate ? '更新' : '新源'} · ${p.version}'),
             trailing: Wrap(
@@ -382,7 +549,9 @@ class _PendingSources extends ConsumerWidget {
             ),
           ),
         for (final p in dismissed)
-          ListTile(
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.extension_outlined),
             enabled: false,
             title: Text(p.name),
             subtitle: Text('已忽略 · ${p.version}'),

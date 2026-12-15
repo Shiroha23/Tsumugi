@@ -214,7 +214,7 @@ class _Categories extends StatelessWidget {
               final category = value[i];
               final colors = Theme.of(context).colorScheme;
               // 与导航侧栏的选中指示一致：填充色而不只是文字变色。
-              return ListTile(
+              return AppListTile(
                 key: ValueKey('source-home-category-${category.id}'),
                 selected: i == selected,
                 selectedTileColor: colors.secondaryContainer,
@@ -259,7 +259,7 @@ class _CategoryLayout extends StatelessWidget {
       children: [
         if (wide) ...[
           SizedBox(width: 200, child: sidebar),
-          const VerticalDivider(width: 1),
+          const AppVerticalDivider(width: 1),
         ] else
           tabs,
         Expanded(child: grid),

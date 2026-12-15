@@ -1,3 +1,5 @@
+import '../shared/ui/adaptive/adaptive.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/window_class.dart';
 import 'page_transition.dart';
 import 'sidebar.dart';
+import 'window_chrome.dart';
 
 /// 导航外壳之外、宽屏时仍带侧栏的页面（源应用、详情、搜索，architecture §4.7）。
 ///
@@ -32,6 +35,11 @@ class _FramedRoute<T> extends AppPageRoute<T> {
   _FramedRoute(FramedPage<T> super.page);
 
   FramedPage<T> get _page => settings as FramedPage<T>;
+  @override
+  bool get fluentDrillIn =>
+      RegExp(r'^/(comic|novel|video)/').hasMatch(_page.location) ||
+      _page.location.startsWith('/source/') &&
+          _page.location.split('/').length > 3;
 
   @override
   Widget buildContent(BuildContext context) =>
@@ -44,6 +52,7 @@ class _FramedRoute<T> extends AppPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) return child;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material ||
         WindowClass.of(context) != WindowClass.expanded) {
       return super.buildTransitions(
@@ -87,7 +96,31 @@ class _SidebarFrameState extends State<SidebarFrame> {
   Widget build(BuildContext context) {
     // 子树结构在各宽度下保持一致（child 始终在同一位置），改变窗口宽度不重建页面状态。
     final expanded = WindowClass.of(context) == WindowClass.expanded;
+    final background = WindowCaptionScope.maybeOf(context) == null
+        ? AppColors.of(context).background
+        : Colors.transparent;
     void focusSearch() => _searchFocus.requestFocus();
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return CallbackShortcuts(
+        bindings: {
+          if (MediaQuery.sizeOf(context).width >= 1008)
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+                focusSearch,
+        },
+        child: AppSidebar(
+          location: widget.location,
+          searchFocus: _searchFocus,
+          content: WindowLayer(
+            child: AppPageTransitionsBuilder.buildContentTransition(
+              context,
+              widget.route,
+              widget.route.animation!,
+              widget.child,
+            ),
+          ),
+        ),
+      );
+    }
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{
@@ -98,7 +131,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
       child: Focus(
         autofocus: widget.location != SearchRoutes.path,
         child: Material(
-          color: AppColors.of(context).background,
+          color: background,
           child: Row(
             children: [
               if (expanded) ...[
@@ -106,16 +139,18 @@ class _SidebarFrameState extends State<SidebarFrame> {
                   location: widget.location,
                   searchFocus: _searchFocus,
                 ),
-                const VerticalDivider(width: 1),
+                const AppVerticalDivider(width: 1),
               ],
               Expanded(
                 key: const ValueKey('framed-content'),
-                child: Material(
-                  color: AppColors.of(context).background,
-                  child: _FramedContent(
-                    expanded: expanded,
-                    route: widget.route,
-                    child: widget.child,
+                child: WindowLayer(
+                  child: Material(
+                    color: background,
+                    child: _FramedContent(
+                      expanded: expanded,
+                      route: widget.route,
+                      child: widget.child,
+                    ),
                   ),
                 ),
               ),

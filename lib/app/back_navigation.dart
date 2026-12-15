@@ -41,6 +41,24 @@ class BackRouteObserver extends NavigatorObserver {
 }
 
 class BackNavigation extends StatefulWidget {
+  static KeyEventResult handleEscape(GoRouter router, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorWidgetOfExactType<EditableText>() != null ||
+        !router.canPop()) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(router.routerDelegate.popRoute());
+    return KeyEventResult.handled;
+  }
+
   const BackNavigation({super.key, required this.router, required this.child});
 
   final GoRouter router;
@@ -51,6 +69,11 @@ class BackNavigation extends StatefulWidget {
 }
 
 class _BackNavigationState extends State<BackNavigation> {
+  static const _altBack = SingleActivator(
+    LogicalKeyboardKey.arrowLeft,
+    alt: true,
+    includeRepeats: false,
+  );
   AppPageRoute<dynamic>? _candidate;
   AppPageRoute<dynamic>? _dragging;
 
@@ -98,21 +121,12 @@ class _BackNavigationState extends State<BackNavigation> {
   void _back() => unawaited(widget.router.routerDelegate.popRoute());
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.escape ||
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isAltPressed ||
-        HardwareKeyboard.instance.isMetaPressed ||
-        HardwareKeyboard.instance.isShiftPressed) {
-      return KeyEventResult.ignored;
+    if (_altBack.accepts(event, HardwareKeyboard.instance) &&
+        widget.router.canPop()) {
+      _back();
+      return KeyEventResult.handled;
     }
-    final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused?.findAncestorWidgetOfExactType<EditableText>() != null ||
-        !widget.router.canPop()) {
-      return KeyEventResult.ignored;
-    }
-    _back();
-    return KeyEventResult.handled;
+    return BackNavigation.handleEscape(widget.router, event);
   }
 
   @override

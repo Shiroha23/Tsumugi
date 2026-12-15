@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/image/source_image.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
@@ -53,27 +57,62 @@ class SourceAppContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = _content(context);
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return content;
+    // Sections and feeds already provide 12 px of the 24 px page inset.
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: fluentPageInsets(context).left - 12,
+      ),
+      child: content,
+    );
+  }
+
+  Widget _content(BuildContext context) {
     if (page.definition.kind == AppPageKind.feed) return _feed(context);
 
     final error = _commonVerificationError(page.sections);
     if (error != null) {
-      return SourceErrorView(
+      final message = SourceErrorView(
         error: error,
         sourceId: source.id,
         onRetry: () => controller.retryErrors(instance),
       );
+      return AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: message,
+            )
+          : message;
     }
 
-    return RefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
-      child: CustomScrollView(
-        primary: false,
-        physics: const AlwaysScrollableScrollPhysics(),
-        scrollCacheExtent: const ScrollCacheExtent.viewport(1),
-        slivers: [
-          for (var index = 0; index < page.sections.length; index++)
-            _sectionSliver(context, index),
-        ],
+      child: LayoutBuilder(
+        builder: (context, _) {
+          final paired =
+              AppPlatformStyle.of(context) == AppPlatformStyle.fluent &&
+              fluentPaneMode(context) == f.PaneDisplayMode.expanded;
+          final sections = <Widget>[];
+          for (var index = 0; index < page.sections.length; index++) {
+            final next = index + 1;
+            final pair =
+                paired &&
+                next < page.sections.length &&
+                page.definition.sections[index].type == AppSectionType.row &&
+                page.definition.sections[next].type == AppSectionType.ranking &&
+                !_sectionEmpty(index) &&
+                !_sectionEmpty(next);
+            sections.add(_sectionSliver(context, index, pair ? next : null));
+            if (pair) index++;
+          }
+          return CustomScrollView(
+            primary: false,
+            physics: const AlwaysScrollableScrollPhysics(),
+            scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+            slivers: sections,
+          );
+        },
       ),
     );
   }
@@ -127,19 +166,30 @@ class SourceAppContent extends StatelessWidget {
         waiting: waiting,
       ),
     };
-    return RefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
       child: list,
     );
   }
 
-  Widget _sectionSliver(BuildContext context, int index) {
+  bool _sectionEmpty(int index) {
+    final items = page.sections[index].result?.value;
+    return items != null &&
+        _isEmpty(items) &&
+        page.definition.sections[index].switchConfig == null;
+  }
+
+  Widget _sectionSliver(BuildContext context, int index, [int? next]) {
     final section = page.definition.sections[index];
     final view = page.sections[index];
     final route = ModalRoute.of(context);
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        if (view.result == null &&
+        final pending = [
+          index,
+          ?next,
+        ].where((i) => page.sections[i].result == null).toList();
+        if (pending.isNotEmpty &&
             active &&
             constraints.remainingCacheExtent > 0) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -147,7 +197,9 @@ class SourceAppContent extends StatelessWidget {
             // The loading extent depends on the section layout and viewport.
             final sliver = context.findRenderObject() as RenderSliver;
             if ((sliver.geometry?.cacheExtent ?? 0) <= 0) return;
-            controller.ensureSection(instance, index, page.contentKey);
+            for (final i in pending) {
+              controller.ensureSection(instance, i, page.contentKey);
+            }
           });
         }
 
@@ -159,8 +211,27 @@ class SourceAppContent extends StatelessWidget {
         }
         return SliverList.builder(
           itemCount: 1,
-          itemBuilder: (context, _) =>
-              _section(context, section, view, index, empty),
+          itemBuilder: (context, _) {
+            final first = _section(context, section, view, index, empty);
+            if (next == null) return first;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Expanded(flex: 8, child: first),
+                Expanded(
+                  flex: 5,
+                  child: _section(
+                    context,
+                    page.definition.sections[next],
+                    page.sections[next],
+                    next,
+                    false,
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -174,6 +245,7 @@ class SourceAppContent extends StatelessWidget {
     bool empty,
   ) {
     final theme = Theme.of(context);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final config = section.switchConfig;
     final result = view.result;
     return Padding(
@@ -188,7 +260,12 @@ class SourceAppContent extends StatelessWidget {
                 children: [
                   if (section.title case final title?)
                     Expanded(
-                      child: Text(title, style: theme.textTheme.titleMedium),
+                      child: Text(
+                        title,
+                        style: fluent
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.titleMedium,
+                      ),
                     )
                   else
                     const Spacer(),
@@ -196,7 +273,7 @@ class SourceAppContent extends StatelessWidget {
                     AppButton(
                       variant: AppButtonVariant.text,
                       onPressed: () => onLink(more),
-                      child: const Text('更多 ›'),
+                      child: Text(fluent ? '查看全部' : '更多 ›'),
                     ),
                 ],
               ),
@@ -285,7 +362,7 @@ class SourceAppContent extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final item in items)
-                ActionChip(
+                AppActionChip(
                   label: Text(item.title),
                   onPressed: () => onLink(item.link),
                 ),
@@ -321,8 +398,95 @@ class SourceAppContent extends StatelessWidget {
       );
     }
 
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    if (fluent && section.type == AppSectionType.ranking) {
+      final theme = Theme.of(context);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: AppCard(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var index = 0; index < count; index++)
+                if (loading)
+                  const SizedBox(
+                    height: 56,
+                    child: SkeletonTile(subtitleLines: 1),
+                  )
+                else
+                  AppListTile(
+                    leading: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 12,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          child: Text(
+                            '${index + 1}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: index < 3
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 33,
+                          child: CoverImage(
+                            sourceId: source.id,
+                            url: items[index].cover,
+                            headers: items[index].coverHeaders,
+                          ),
+                        ),
+                      ],
+                    ),
+                    title: Text(
+                      items[index].title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: items[index].subtitle == null
+                        ? null
+                        : Text(
+                            items[index].subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    onTap: () => _openItem(context, items[index]),
+                  ),
+            ],
+          ),
+        ),
+      );
+    }
+
     switch (section.type) {
       case AppSectionType.row:
+        if (fluent) {
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 16.0;
+              final visible = count.clamp(1, 4);
+              final width =
+                  ((constraints.maxWidth - 24 - gap * (visible - 1)) / visible)
+                      .clamp(90.0, 150.0);
+              return SizedBox(
+                height:
+                    width / SearchItemCard.coverAspectRatio +
+                    SearchItemCard.fluentTitleGap +
+                    SearchItemCard.titleHeight(context),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: count,
+                  separatorBuilder: (_, _) => const SizedBox(width: gap),
+                  itemBuilder: (_, index) =>
+                      SizedBox(width: width, child: card(index)),
+                ),
+              );
+            },
+          );
+        }
         const width = 120.0;
         return SizedBox(
           height:

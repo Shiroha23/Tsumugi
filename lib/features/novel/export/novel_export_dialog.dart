@@ -259,7 +259,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
     switch (s.phase) {
       case ExportPhase.fetching || ExportPhase.building:
         children.addAll([
-          LinearProgressIndicator(
+          AppProgressBar(
             value: s.phase == ExportPhase.building ? null : s.fraction,
           ),
           const SizedBox(height: 12),
@@ -274,7 +274,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         );
       case ExportPhase.paused:
         children.addAll([
-          LinearProgressIndicator(value: s.fraction),
+          AppProgressBar(value: s.fraction),
           const SizedBox(height: 12),
           Text(
             '「${s.current?.title ?? ''}」导出失败（${s.completed + 1} / ${s.total}）',

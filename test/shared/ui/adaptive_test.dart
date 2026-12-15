@@ -10,7 +10,7 @@ import '../../tooltip_finder.dart';
 
 Widget _host(
   Widget child, {
-  TargetPlatform platform = TargetPlatform.windows,
+  TargetPlatform platform = TargetPlatform.iOS,
   Brightness brightness = Brightness.light,
 }) => MaterialApp(
   theme: buildTheme(

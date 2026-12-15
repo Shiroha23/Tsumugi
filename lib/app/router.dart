@@ -34,6 +34,7 @@ import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'framed_page.dart';
 import 'shell.dart';
+import 'window_chrome.dart';
 
 part 'router.g.dart';
 
@@ -99,11 +100,21 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: Routes.sources,
-                pageBuilder: (_, state) =>
-                    _page(state, const SourcesLauncherPage()),
+                pageBuilder: (context, state) => _page(
+                  state,
+                  AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                      ? const SourcesPage()
+                      : const SourcesLauncherPage(),
+                ),
                 routes: [
                   GoRoute(
                     path: SourcesRoutes.managePattern,
+                    redirect: (context, state) =>
+                        AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                        ? state.uri
+                              .replace(path: SourcesRoutes.launcher)
+                              .toString()
+                        : null,
                     pageBuilder: (_, state) =>
                         _page(state, const SourcesPage()),
                   ),
@@ -307,7 +318,14 @@ AppRoutePage<void> _page(GoRouterState state, Widget child) =>
       name: state.name ?? state.path,
       arguments: {...state.pathParameters, ...state.uri.queryParameters},
       restorationId: state.pageKey.value,
-      child: child,
+      fluentDrillIn:
+          (state.matchedLocation.startsWith('/me/') &&
+              state.matchedLocation != MeRoutes.history &&
+              state.matchedLocation != MeRoutes.downloads) ||
+          state.matchedLocation.startsWith('/comic/') ||
+          state.matchedLocation.startsWith('/novel/') ||
+          state.matchedLocation.startsWith('/video/'),
+      child: WindowLayer(child: child),
     );
 
 // Keep each nested navigator mounted while the outgoing branch fades out.

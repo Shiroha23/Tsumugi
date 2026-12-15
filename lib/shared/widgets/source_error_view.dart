@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sources/runtime/source_error_text.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/platform_style.dart';
 
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
 ///
@@ -18,6 +20,7 @@ class SourceErrorView extends ConsumerStatefulWidget {
     this.onRetry,
     this.onVerified,
     this.compact = false,
+    this.verificationLabel = '打开验证页',
   });
 
   final Object error;
@@ -31,6 +34,7 @@ class SourceErrorView extends ConsumerStatefulWidget {
 
   /// 紧凑模式：用于搜索结果分组内的一行。
   final bool compact;
+  final String verificationLabel;
 
   @override
   ConsumerState<SourceErrorView> createState() => _SourceErrorViewState();
@@ -54,8 +58,9 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     } on Object catch (e) {
       if (mounted) {
         final info = describeSourceError(e);
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('无法打开验证页：${info.detail ?? info.title}')),
+        showAppMessage(
+          context,
+          content: Text('无法打开验证页：${info.detail ?? info.title}'),
         );
       }
     } finally {
@@ -67,6 +72,44 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
   Widget build(BuildContext context) {
     final info = describeSourceError(widget.error);
     final onRetry = widget.onRetry;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final verify = info.needsVerification && widget.sourceId != null;
+      return Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000, minHeight: 48),
+          child: LayoutBuilder(
+            builder: (context, constraints) => f.InfoBar(
+              title: Text(info.title),
+              content: info.detail == null ? null : Text(info.detail!),
+              severity: info.needsVerification
+                  ? f.InfoBarSeverity.warning
+                  : f.InfoBarSeverity.error,
+              isLong: constraints.maxWidth < 600,
+              action: verify || onRetry != null
+                  ? Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (verify)
+                          f.Button(
+                            onPressed: _verifying ? null : _openVerification,
+                            child: Text(widget.verificationLabel),
+                          ),
+                        if (onRetry != null)
+                          AppButton(
+                            variant: AppButtonVariant.subtle,
+                            onPressed: onRetry,
+                            child: const Text('重试'),
+                          ),
+                      ],
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     final actions = [
       if (info.needsVerification && widget.sourceId != null)
@@ -84,7 +127,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
           child: const Text('重试'),
         ),
     ];
-    final icon = Icon(
+    final icon = AppIcon(
       info.needsVerification ? Icons.gpp_maybe_outlined : Icons.error_outline,
       color: scheme.error,
     );
@@ -125,7 +168,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon.icon, size: 48, color: scheme.error),
+            AppIcon(icon.icon, size: 48, color: scheme.error),
             const SizedBox(height: 12),
             Text(info.title, style: Theme.of(context).textTheme.titleMedium),
             if (detail != null) ...[

@@ -4,21 +4,60 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
 import 'downloads_view.dart';
 
 /// 「我的 › 下载」（architecture §4.7）：顶部为已下载内容的总占用与「清空」，下面是下载的条目。
-class DownloadsPage extends StatelessWidget {
+class DownloadsPage extends ConsumerWidget {
   const DownloadsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final hasTasks =
+          ref.watch(allDownloadUnitsProvider).value?.isNotEmpty == true;
+      final total = ref.watch(downloadTotalBytesProvider);
+      return AppPage(
+        title: '下载',
+        fluentBodyInsets: true,
+        actions: [
+          AppPageAction.custom(
+            AppButton(
+              variant: AppButtonVariant.subtle,
+              onPressed: hasTasks
+                  ? ref.read(downloadManagerProvider).pauseAll
+                  : null,
+              child: const Text('全部暂停'),
+            ),
+          ),
+          AppPageAction.custom(
+            AppButton(
+              variant: AppButtonVariant.dangerText,
+              onPressed: total.value == null || total.value == 0
+                  ? null
+                  : () => DownloadUsageTile._confirmClear(context, ref),
+              child: const Text('清空'),
+            ),
+          ),
+        ],
+        body: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            DownloadUsageTile(),
+            Expanded(child: DownloadsList()),
+          ],
+        ),
+      );
+    }
     return AppPage(
       title: '下载',
       body: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DownloadUsageTile(),
-          Divider(height: 1),
+          AppDivider(height: 1),
           Expanded(child: DownloadsList()),
         ],
       ),
@@ -30,7 +69,7 @@ class DownloadsPage extends StatelessWidget {
 class DownloadUsageTile extends ConsumerWidget {
   const DownloadUsageTile({super.key});
 
-  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+  static Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final ok = await showAppDialog<bool>(
       context: context,
       title: const Text('清空下载'),
@@ -62,7 +101,19 @@ class DownloadUsageTile extends ConsumerWidget {
       ),
       (_, _) => ref.invalidate(downloadTotalBytesProvider),
     );
-    return ListTile(
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final count = ref.watch(downloadItemsProvider).value?.length;
+      final usage = switch (total) {
+        AsyncData(:final value) => '已占用 ${formatBytes(value)}',
+        AsyncError() => '无法统计占用',
+        _ => '正在统计…',
+      };
+      return FluentCardRow(
+        key: const ValueKey('download-storage-overview'),
+        title: Text(count == null ? usage : '$usage · 共 $count 部'),
+      );
+    }
+    return AppListTile(
       leading: const Icon(Icons.sd_storage_outlined),
       title: const Text('已下载内容'),
       subtitle: Text(switch (total) {

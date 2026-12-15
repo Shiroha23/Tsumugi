@@ -1,3 +1,5 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -10,14 +12,17 @@ import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/sources/sources_launcher_page.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/window_class.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
-import '../tooltip_finder.dart';
 
 const _compact = Size(400, 800);
 const _medium = Size(700, 800);
@@ -35,13 +40,13 @@ Future<AppHarness> _pump(WidgetTester tester, Size size) async {
 Finder _sidebar(SidebarItem item) =>
     find.byKey(ValueKey('sidebar-${item.name}'));
 
-bool _selected(WidgetTester tester, SidebarItem item) => tester
-    .widgetList<Semantics>(
-      find.descendant(of: _sidebar(item), matching: find.byType(Semantics)),
-    )
-    .singleWhere((s) => s.properties.selected != null)
-    .properties
-    .selected!;
+bool _selected(WidgetTester tester, SidebarItem item) =>
+    tester
+        .widget<f.NavigationView>(find.byType(f.NavigationView))
+        .pane!
+        .selectedItem
+        .key ==
+    ValueKey('sidebar-${item.name}');
 
 void main() {
   test('按宽度分三档', () {
@@ -75,75 +80,119 @@ void main() {
     expect(sidebarSelection('/source/a'), isNull);
   });
 
-  testWidgets('窄屏：底部导航三项，切换收藏 / 源 / 我的', (tester) async {
+  testWidgets('最少模式：汉堡菜单切换收藏 / 源 / 设置', (tester) async {
     final app = await _pump(tester, _compact);
-    expect(find.byType(AppNavigationBar), findsOneWidget);
-    expect(
-      tester
-          .widget<AppNavigationBar>(find.byType(AppNavigationBar))
-          .destinations,
-      hasLength(3),
-    );
-    expect(find.byType(AppNavigationRail), findsNothing);
-    expect(_sidebar(SidebarItem.library), findsNothing);
-    expect(find.text('还没有收藏'), findsOneWidget);
-    expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
+    Future<void> choose(SidebarItem item) async {
+      await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(_sidebar(item).hitTestable());
+    }
 
-    await tester.tap(find.text('源'));
+    expect(find.text('还没有收藏'), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-entry')), findsNothing);
+
+    await choose(SidebarItem.sources);
     await tester.pumpAndSettle();
-    expect(find.textContaining('还没有启用的源'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '管理'));
-    await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources/manage');
+
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(find.text('还没有安装任何源'), findsOneWidget);
 
-    await tester.tap(find.text('我的'));
+    await choose(SidebarItem.settings);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, '历史'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, '下载'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'WebDAV 同步'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, '下载'));
+    expect(find.widgetWithText(AppListTile, '历史'), findsNothing);
+    expect(find.widgetWithText(AppListTile, '下载'), findsNothing);
+    expect(find.widgetWithText(AppListTile, 'WebDAV 同步'), findsOneWidget);
+    await choose(SidebarItem.downloads);
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/me/downloads');
-    expect(find.text('已下载内容'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('download-storage-overview')),
+      findsOneWidget,
+    );
     expect(find.text('还没有下载的内容'), findsOneWidget);
 
-    // 搜索入口打开搜索页，返回回到原处。
-    await tester.tap(find.text('收藏'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('search-entry')));
-    await tester.pumpAndSettle();
-    expect(find.byType(SearchPage), findsOneWidget);
-    expect(find.byType(AppNavigationBar), findsNothing);
-    await tester.pageBack();
+    await choose(SidebarItem.library);
     await tester.pumpAndSettle();
     expect(find.text('还没有收藏'), findsOneWidget);
     await app.dispose(tester);
   });
 
-  testWidgets('中等宽度：侧边导航栏三项', (tester) async {
-    final app = await _pump(tester, _medium);
-    expect(find.byType(AppNavigationRail), findsOneWidget);
-    expect(find.text('我的'), findsOneWidget);
-    expect(find.byType(AppNavigationBar), findsNothing);
-    expect(_sidebar(SidebarItem.library), findsNothing);
-    expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);
-    await app.dispose(tester);
+  testWidgets('全部源、管理和旧的管理地址进入同一个 Fluent 页面', (tester) async {
+    final app = await _pump(tester, const Size(1280, 800));
+    try {
+      void expectAllSources() {
+        expect(app.router.state.uri.path, SourcesRoutes.launcher);
+        expect(find.byType(SourcesPage), findsOneWidget);
+        expect(find.byType(SourcesLauncherPage), findsNothing);
+        expect(_selected(tester, SidebarItem.sources), isTrue);
+      }
+
+      await tester.tap(_sidebar(SidebarItem.sources));
+      await tester.pumpAndSettle();
+      expectAllSources();
+      await tester.tap(_sidebar(SidebarItem.library));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
+      await tester.pumpAndSettle();
+      expectAllSources();
+      app.router.go('${SourcesRoutes.manage}?from=legacy');
+      await tester.pumpAndSettle();
+      expectAllSources();
+      expect(app.router.state.uri.queryParameters['from'], 'legacy');
+    } finally {
+      await app.dispose(tester);
+    }
   });
 
-  testWidgets('侧栏已选中项悬停时保留选中灰底与正常文字颜色', (tester) async {
+  testWidgets('Compact 窗格保留 20×20 源图标并沿图标条居中', (tester) async {
+    final app = await _pump(tester, const Size(900, 800));
+    try {
+      await app.install(tester, [
+        fakeManifestJson('com.example.badge', name: '示例', explore: true),
+      ]);
+      await tester.pumpAndSettle();
+      final badge = find.byType(FluentSourceIcon);
+      expect(badge, findsOneWidget);
+      expect(tester.getSize(badge), const Size.square(20));
+      expect(tester.getCenter(badge).dx, 24);
+    } finally {
+      await app.dispose(tester);
+    }
+  });
+
+  for (final (width, mode) in [
+    (639.0, f.PaneDisplayMode.minimal),
+    (640.0, f.PaneDisplayMode.minimal),
+    (641.0, f.PaneDisplayMode.compact),
+    (1007.0, f.PaneDisplayMode.compact),
+    (1008.0, f.PaneDisplayMode.expanded),
+  ]) {
+    testWidgets('窗格断点 $width', (tester) async {
+      final app = await _pump(tester, Size(width, 800));
+      expect(
+        tester
+            .widget<f.NavigationView>(find.byType(f.NavigationView))
+            .pane!
+            .displayMode,
+        mode,
+      );
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('侧栏已选中项悬停时保留 Fluent 选中状态', (tester) async {
     final app = await _pump(tester, _expanded);
     final tile = _sidebar(SidebarItem.library);
-    final colors = AppColors.of(tester.element(tile));
-    final material = find.descendant(of: tile, matching: find.byType(Material));
-    final label = find.descendant(of: tile, matching: find.text('收藏'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
 
-    expect(tester.widget<Material>(material).color, colors.selected);
+    expect(_selected(tester, SidebarItem.library), isTrue);
     await mouse.addPointer(location: tester.getCenter(tile));
     await tester.pumpAndSettle();
-    expect(tester.widget<Material>(material).color, colors.selected);
-    expect(DefaultTextStyle.of(tester.element(label)).style.color, colors.text);
+    expect(_selected(tester, SidebarItem.library), isTrue);
+    expect(
+      find.descendant(of: tile, matching: find.byType(f.ToggleButton)),
+      findsNothing,
+    );
 
     await mouse.removePointer();
     await app.dispose(tester);
@@ -177,7 +226,7 @@ void main() {
 
     await tester.tap(_sidebar(SidebarItem.sources));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources');
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
     expect(_selected(tester, SidebarItem.sources), isTrue);
 
     await tester.tap(_sidebar(SidebarItem.library));
@@ -219,7 +268,7 @@ void main() {
       tester.getTopLeft(source(ids[9])).dy,
       lessThan(tester.getTopLeft(source(ids[0])).dy),
     );
-    expect(find.text('全部源（10）'), findsOneWidget);
+    expect(find.text('全部源（11）'), findsOneWidget);
 
     await tester.tap(source(ids[0]));
     await tester.pumpAndSettle();
@@ -229,8 +278,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources/manage');
-    expect(find.text('源管理'), findsOneWidget);
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(find.text('全部源'), findsOneWidget);
     expect(_selected(tester, SidebarItem.sources), isTrue);
     await app.dispose(tester);
   });
@@ -242,7 +291,7 @@ void main() {
     expect(sidebarSourceOf('/library'), isNull);
   });
 
-  testWidgets('宽屏：侧栏搜索占位文字、图标与快捷键垂直居中', (tester) async {
+  testWidgets('宽屏：侧栏搜索图标位于占位文字右侧', (tester) async {
     final app = AppHarness(
       FakeFactory(FakeSource.new),
       style: AppPlatformStyle.fluent,
@@ -251,8 +300,8 @@ void main() {
       await app.pump(
         tester,
         size: _expanded,
-        app: MaterialApp(
-          theme: buildTheme(brightness),
+        app: f.FluentApp(
+          theme: buildFluentTheme(brightness, null, false),
           home: const Scaffold(body: AppSidebar(location: '/library')),
         ),
       );
@@ -260,9 +309,14 @@ void main() {
       double centerY(Finder matching) =>
           tester.getCenter(find.descendant(of: field, matching: matching)).dy;
 
-      final iconCenter = centerY(find.byIcon(Icons.search));
-      expect(centerY(find.text('搜索')), closeTo(iconCenter, 1));
-      expect(centerY(find.text('Ctrl K')), closeTo(iconCenter, 1));
+      final iconCenter = centerY(find.byIcon(f.FluentIcons.search));
+      final placeholder = find.text('搜索收藏和所有源');
+      expect(centerY(placeholder), closeTo(iconCenter, 2));
+      expect(
+        tester.getCenter(find.byIcon(f.FluentIcons.search)).dx,
+        greaterThan(tester.getCenter(placeholder).dx),
+      );
+      expect(find.text('Ctrl+K'), findsNothing);
     }
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -271,26 +325,22 @@ void main() {
     final app = await _pump(tester, _expanded);
     final field = find.byKey(const ValueKey('sidebar-search'));
     await tester.enterText(field, '  ');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(SearchPage), findsNothing);
 
     await tester.enterText(field, '星');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(SearchPage), findsOneWidget);
     expect(app.router.state.uri.toString(), '/search?q=%E6%98%9F');
+    expect(tester.widget<f.TextBox>(field).controller!.text, '星');
     expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byType(SearchPage),
-              matching: find.byType(TextField),
-            ),
-          )
-          .controller!
-          .text,
-      '星',
+      find.descendant(
+        of: find.byType(SearchPage),
+        matching: find.byType(f.TextBox),
+      ),
+      findsNothing,
     );
     await app.dispose(tester);
   });
@@ -301,7 +351,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    final field = tester.widget<AppTextField>(
+    final field = tester.widget<f.TextBox>(
       find.byKey(const ValueKey('sidebar-search')),
     );
     expect(field.focusNode!.hasFocus, isTrue);
@@ -327,18 +377,16 @@ void main() {
     app.router.go('/settings');
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/me');
-    expect(find.widgetWithText(ListTile, 'WebDAV 同步'), findsOneWidget);
+    expect(find.widgetWithText(AppListTile, 'WebDAV 同步'), findsOneWidget);
 
     app.router.go('/explore');
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/sources');
 
-    // 直接打开（没有可返回的页面）的搜索页显示「关闭」，回到书架。
     app.router.go('/search');
     await tester.pumpAndSettle();
-    await tester.tap(findTooltip('关闭'));
-    await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/library');
+    expect(find.byType(SearchPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-field')), findsNothing);
     await app.dispose(tester);
   });
 
@@ -385,16 +433,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widgetList<Semantics>(
-              find.descendant(
-                of: find.byKey(const ValueKey('sidebar-source-$comic')),
-                matching: find.byType(Semantics),
-              ),
-            )
-            .singleWhere((s) => s.properties.selected != null)
-            .properties
-            .selected,
-        isTrue,
+            .widget<f.NavigationView>(find.byType(f.NavigationView))
+            .pane!
+            .selectedItem
+            .key,
+        const ValueKey('sidebar-source-$comic'),
       );
       await tester.tap(_sidebar(SidebarItem.library));
       await tester.pumpAndSettle();
@@ -411,7 +454,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pump();
-      final field = tester.widget<AppTextField>(
+      final field = tester.widget<f.TextBox>(
         find.byKey(const ValueKey('sidebar-search')),
       );
       expect(field.focusNode!.hasFocus, isTrue);
@@ -419,7 +462,7 @@ void main() {
     });
 
     for (final size in [_medium, _compact]) {
-      testWidgets('宽度 ${size.width.toInt()}：这些页面全屏，不带侧栏', (tester) async {
+      testWidgets('宽度 ${size.width.toInt()}：这些页面使用窄窗格', (tester) async {
         final app = await open(tester, size);
         for (final location in [
           '/search',
@@ -428,7 +471,15 @@ void main() {
         ]) {
           unawaited(app.router.push(location));
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('sidebar-search')), findsNothing);
+          expect(
+            tester
+                .widget<f.NavigationView>(find.byType(f.NavigationView))
+                .pane!
+                .displayMode,
+            size == _medium
+                ? f.PaneDisplayMode.compact
+                : f.PaneDisplayMode.minimal,
+          );
           expect(find.byType(AppNavigationRail), findsNothing);
           expect(find.byType(AppNavigationBar), findsNothing);
         }
@@ -436,14 +487,17 @@ void main() {
       });
     }
 
-    testWidgets('详情：内容区够宽时左右两栏，章节多列', (tester) async {
+    testWidgets('详情：操作位于章节上方，章节按窗口宽度重排', (tester) async {
       final app = await open(tester, const Size(1400, 900));
       unawaited(app.router.push(ComicRoutes.detail(comic, 'item-1')));
       await tester.pumpAndSettle();
-      final info = find.byKey(const ValueKey('detail-info-column'));
-      final units = find.byKey(const ValueKey('detail-units-column'));
+      expect(find.byType(f.DrillInPageTransition), findsOneWidget);
+      final info = find.byKey(const ValueKey('detail-fluent-actions'));
       expect(info, findsOneWidget);
-      expect(units, findsOneWidget);
+      expect(
+        tester.getBottomLeft(info).dy,
+        lessThan(tester.getTopLeft(find.text('章节（6）')).dy),
+      );
       expect(
         find.descendant(of: info, matching: find.text('开始阅读')),
         findsOneWidget,
@@ -453,9 +507,9 @@ void main() {
         tester.getTopLeft(find.text('第 0 话')).dy,
         tester.getTopLeft(find.text('第 1 话')).dy,
       );
-      tester.view.physicalSize = const Size(900, 900);
+      tester.view.physicalSize = const Size(740, 900);
       await tester.pumpAndSettle();
-      expect(info, findsNothing, reason: '内容区不足 720 时单栏');
+      expect(info, findsOneWidget);
       expect(find.text('第 0 话'), findsOneWidget);
       await app.dispose(tester);
     });

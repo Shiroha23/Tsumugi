@@ -41,11 +41,11 @@ class SourceActions {
     if (ok != true) return;
     await ref.read(sourceSessionsProvider).clear(source.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('已清除「${source.name}」的 Cookie 与登录状态')),
-      );
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text('已清除「${source.name}」的 Cookie 与登录状态'),
+    );
   }
 
   Future<void> openSettings(InstalledSource source) async {
@@ -66,8 +66,6 @@ class SourceActions {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppMessage(context, replace: true, content: Text(message));
   }
 }

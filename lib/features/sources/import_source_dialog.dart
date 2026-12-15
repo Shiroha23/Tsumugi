@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,15 +13,18 @@ import 'source_permissions.dart';
 /// 导入源：粘贴 JSON / 剪贴板 / 选择文件 → 预览（名称、类型、版本、访问的主机）→ 安装。
 ///
 /// 安装成功时以 [InstalledSource] 关闭，取消时返回 null。
-Future<InstalledSource?> showImportSourceDialog(BuildContext context) =>
-    showAppDialog<InstalledSource>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const ImportSourceDialog(),
-    );
+Future<InstalledSource?> showImportSourceDialog(
+  BuildContext context, {
+  String? droppedPath,
+}) => showAppDialog<InstalledSource>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => ImportSourceDialog(droppedPath: droppedPath),
+);
 
 class ImportSourceDialog extends ConsumerStatefulWidget {
-  const ImportSourceDialog({super.key});
+  const ImportSourceDialog({super.key, this.droppedPath});
+  final String? droppedPath;
 
   @override
   ConsumerState<ImportSourceDialog> createState() => _ImportSourceDialogState();
@@ -77,8 +82,16 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     if (mounted) setState(() => _preview = preview);
   });
 
-  void _pickFile() => _run(() async {
-    final file = await ref.read(manifestFilePickerProvider).pick();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.droppedPath case final path?) _pickFile(File(path));
+  }
+
+  void _pickFile([File? dropped]) => _run(() async {
+    final file = dropped == null
+        ? await ref.read(manifestFilePickerProvider).pick()
+        : await PlatformManifestFilePicker.readDropped(dropped);
     if (file == null) return;
     final preview = await _registry.prepareImportBytes(
       file.bytes,
@@ -199,7 +212,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     return [
       Row(
         children: [
-          Icon(m.type.icon, color: theme.colorScheme.primary),
+          AppIcon(m.type.icon, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(child: Text(m.name, style: theme.textTheme.titleLarge)),
           if (m.nsfw) const _Badge('NSFW'),
@@ -224,7 +237,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              Icon(Icons.public, size: 16, color: theme.colorScheme.outline),
+              AppIcon(Icons.public, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 8),
               Expanded(
                 child: AppSelectableText(
@@ -313,7 +326,7 @@ class _MessageBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          AppIcon(
             error ? Icons.error_outline : Icons.info_outline,
             size: 20,
             color: fg,

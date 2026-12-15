@@ -1,3 +1,5 @@
+import '../../shared/ui/adaptive/adaptive.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,8 +26,7 @@ void openSearchItem(
     case MediaType.video:
       context.push(VideoRoutes.detail(sourceId, item.id), extra: item);
     case MediaType.music:
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${type.label}详情页尚未实现')));
+      showAppMessage(context, content: Text('${type.label}详情页尚未实现'));
   }
 }
 
@@ -55,7 +56,7 @@ class SearchItemTile extends StatelessWidget {
       ?item.subtitle,
       if (item.tags.isNotEmpty) item.tags.join(' · '),
     ].join('\n');
-    return ListTile(
+    return AppListTile(
       minTileHeight: rowHeight,
       titleAlignment: coverAlignment,
       leading: CoverImage(

@@ -41,7 +41,9 @@ class AppNavigationBar extends StatelessWidget {
           ],
         )
       : Material(
-          color: AppColors.of(context).sidebar,
+          color: WindowCaptionScope.maybeOf(context) == null
+              ? AppColors.of(context).sidebar
+              : Colors.transparent,
           child: SafeArea(
             top: false,
             child: Padding(
@@ -95,7 +97,9 @@ class AppNavigationRail extends StatelessWidget {
           ],
         )
       : Material(
-          color: AppColors.of(context).sidebar,
+          color: WindowCaptionScope.maybeOf(context) == null
+              ? AppColors.of(context).sidebar
+              : Colors.transparent,
           child: SafeArea(
             right: false,
             child: SingleChildScrollView(
@@ -145,9 +149,12 @@ class _DestinationButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            selected
-                ? destination.selectedIcon ?? destination.icon
-                : destination.icon,
+            AppIcons.widget(
+              context,
+              selected
+                  ? destination.selectedIcon ?? destination.icon
+                  : destination.icon,
+            ),
             Text(destination.label, textAlign: TextAlign.center),
           ],
         ),

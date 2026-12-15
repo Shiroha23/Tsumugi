@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/fluent_layout.dart';
+import '../../../shared/ui/platform_style.dart';
+import '../fluent_settings_page.dart';
 
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
 const sourceRepositoryUrl = 'https://github.com/Shiroha23/Tsumugi';
@@ -31,6 +35,73 @@ class AboutPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionProvider).value;
     final theme = Theme.of(context);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentSettingsPage(
+        section: '关于',
+        children: [
+          FluentCardRow(
+            height: 84,
+            leading: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'T',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onPrimary,
+                ),
+              ),
+            ),
+            title: Text(
+              'Tsumugi',
+              style: f.FluentTheme.of(context).typography.subtitle,
+            ),
+            subtitle: Text(
+              '版本 ${version ?? '…'} · GPL-3.0-or-later',
+              key: const ValueKey('about-version'),
+            ),
+          ),
+          const _LinkTile(
+            icon: Icons.code,
+            title: '源码仓库',
+            url: sourceRepositoryUrl,
+          ),
+          FluentCardRow(
+            height: 60,
+            title: const Text('第三方许可证'),
+            subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
+            trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
+            onPressed: () => showLicensePage(
+              context: context,
+              applicationName: 'Tsumugi',
+              applicationVersion: version,
+              applicationLegalese: _legalese,
+            ),
+          ),
+          const _LinkTile(
+            icon: Icons.inventory_2_outlined,
+            title: '发布与原生组件源码包',
+            subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
+            url: releasesUrl,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _legalese,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return AppPage(
       title: '关于',
       body: ListView(
@@ -54,7 +125,7 @@ class AboutPage extends ConsumerWidget {
               ],
             ),
           ),
-          const Divider(),
+          const AppDivider(),
           const _LinkTile(
             icon: Icons.code,
             title: '源码仓库',
@@ -66,7 +137,8 @@ class AboutPage extends ConsumerWidget {
             subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
             url: releasesUrl,
           ),
-          ListTile(
+          AppListTile(
+            setting: true,
             leading: const Icon(Icons.description_outlined),
             title: const Text('第三方许可证'),
             subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
@@ -99,7 +171,22 @@ class _LinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    Future<void> copy() async {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (context.mounted) showAppMessage(context, content: const Text('已复制'));
+    }
+
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentCardRow(
+        height: 60,
+        title: Text(title),
+        subtitle: Text(subtitle ?? '复制地址'),
+        trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
+        onPressed: copy,
+      );
+    }
+    return AppListTile(
+      setting: true,
       leading: Icon(icon),
       title: Text(title),
       subtitle: Column(
@@ -112,12 +199,7 @@ class _LinkTile extends StatelessWidget {
       trailing: AppIconButton(
         label: '复制地址',
         icon: const Icon(Icons.copy),
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: url));
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('已复制')));
-        },
+        onPressed: copy,
       ),
     );
   }

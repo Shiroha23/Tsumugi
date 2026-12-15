@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_providers.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../sources/runtime/runtime_support.dart';
@@ -54,6 +56,8 @@ Future<_Reader> _open(
   NovelReaderPreferences prefs = const NovelReaderPreferences(),
   String unitId = 'c1',
   int position = 0,
+  AppPlatformStyle? style,
+  Size size = const Size(600, 800),
 }) async {
   late _Reader reader;
   final app = AppHarness(
@@ -80,19 +84,22 @@ Future<_Reader> _open(
   await app.install(tester, [
     fakeManifestJson(_sourceId, type: MediaType.novel),
   ]);
-  tester.view.physicalSize = const Size(600, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: app.container,
       child: MaterialApp(
-        home: NovelReaderPage(
-          sourceId: _sourceId,
-          itemId: _itemId,
-          unitId: unitId,
-          initialPosition: position,
-          onProgress: reader.progress.add,
+        home: _withStyle(
+          style,
+          NovelReaderPage(
+            sourceId: _sourceId,
+            itemId: _itemId,
+            unitId: unitId,
+            initialPosition: position,
+            onProgress: reader.progress.add,
+          ),
         ),
       ),
     ),
@@ -100,6 +107,13 @@ Future<_Reader> _open(
   await tester.pumpAndSettle();
   return reader;
 }
+
+Widget _withStyle(AppPlatformStyle? style, Widget child) => style == null
+    ? child
+    : AppPlatformStyleScope(
+        style: style,
+        child: f.FluentTheme(data: f.FluentThemeData(), child: child),
+      );
 
 Finder _text(String s) => find.textContaining(s, findRichText: true);
 
@@ -206,6 +220,38 @@ void main() {
     await _key(tester, LogicalKeyboardKey.end);
     expect(find.text('$total / $total'), findsOneWidget);
     expect(r.last.atEnd, isTrue);
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('Fluent 宽窗口：点击分区按阅读区自身的宽度计算', (tester) async {
+    final r = await _open(
+      tester,
+      prefs: const NovelReaderPreferences(mode: NovelReaderMode.paged),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1400, 800),
+    );
+    final area = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '小说阅读区',
+      ),
+    );
+    // 阅读区比整页窄：这两个点落在阅读区的左、右三分之一，
+    // 但按整页宽度算都在中间三分之一（会被误当成切换工具栏）。
+    final right = Offset(area.left + area.width * 0.8, area.center.dy);
+    final left = Offset(area.left + area.width * 0.2, area.center.dy);
+    expect(area.width, lessThan(1400));
+    expect(right.dx, inExclusiveRange(1400 / 3, 1400 * 2 / 3));
+    expect(left.dx, inExclusiveRange(1400 / 3, 1400 * 2 / 3));
+    final footer = find.textContaining(RegExp(r'^1 / \d+$'));
+    final total = int.parse(
+      tester.widget<Text>(footer).data!.split(' / ').last,
+    );
+    await tester.tapAt(right);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / $total'), findsOneWidget);
+    await tester.tapAt(left);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / $total'), findsOneWidget);
     await _dispose(tester, r.app);
   });
 

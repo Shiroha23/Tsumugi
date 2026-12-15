@@ -1,7 +1,10 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
@@ -134,7 +137,9 @@ class SourceAppFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = WindowClass.of(context) != WindowClass.compact;
+    final wide = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? fluentPaneMode(context) == f.PaneDisplayMode.expanded
+        : WindowClass.of(context) != WindowClass.compact;
     final hidden = wide
         ? const <AppFilterView>[]
         : page.filters.skip(3).where(_hasRow).toList();
@@ -181,6 +186,9 @@ class _FilterGroup extends StatelessWidget {
       filter.definition.name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+      style: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+          ? TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)
+          : null,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -192,7 +200,7 @@ class _FilterGroup extends StatelessWidget {
               name,
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Tooltip(
+                child: AppTooltip(
                   message: describeSourceError(error).title,
                   child: AppButton(
                     variant: AppButtonVariant.text,
@@ -215,10 +223,14 @@ class _FilterGroup extends StatelessWidget {
               ),
             )
           else ...[
-            _row(context, name, _choices(0, filter.options)),
+            _row(context, name, _choices(context, 0, filter.options)),
             for (final (level, option) in filter.selected.indexed)
               if (option.children.isNotEmpty)
-                _row(context, null, _choices(level + 1, option.children)),
+                _row(
+                  context,
+                  null,
+                  _choices(context, level + 1, option.children),
+                ),
           ],
         ],
       ),
@@ -228,9 +240,11 @@ class _FilterGroup extends StatelessWidget {
   Widget _row(BuildContext context, Widget? name, Widget choices) => Row(
     children: [
       SizedBox(
-        width: (MediaQuery.sizeOf(context).width * 0.23)
-            .clamp(56.0, 112.0)
-            .toDouble(),
+        width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+            ? 56
+            : (MediaQuery.sizeOf(context).width * 0.23)
+                  .clamp(56.0, 112.0)
+                  .toDouble(),
         child: name,
       ),
       const SizedBox(width: 8),
@@ -238,23 +252,49 @@ class _FilterGroup extends StatelessWidget {
     ],
   );
 
-  Widget _choices(int level, List<FilterOption> options) =>
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          spacing: 8,
-          children: [
-            for (final option in options)
-              AppChoiceChip(
-                label: Text(option.name),
-                selected: filter.selected[level] == option,
-                onSelected: filter.loading
-                    ? null
-                    : (selected) {
-                        if (selected) onSelect(level, option);
-                      },
-              ),
-          ],
-        ),
-      );
+  Widget _choices(
+    BuildContext context,
+    int level,
+    List<FilterOption> options,
+  ) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      spacing: 8,
+      children: [
+        for (final option in options)
+          if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent)
+            f.ToggleButton(
+              checked: filter.selected.elementAtOrNull(level) == option,
+              onChanged: filter.loading
+                  ? null
+                  : (checked) {
+                      if (checked) onSelect(level, option);
+                    },
+              style: _smallToggle,
+              child: Text(option.name),
+            )
+          else
+            AppChoiceChip(
+              label: Text(option.name),
+              selected: filter.selected[level] == option,
+              onSelected: filter.loading
+                  ? null
+                  : (selected) {
+                      if (selected) onSelect(level, option);
+                    },
+            ),
+      ],
+    ),
+  );
 }
+
+const _smallFilterButton = f.ButtonStyle(
+  padding: WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  ),
+);
+
+const _smallToggle = f.ToggleButtonThemeData(
+  checkedButtonStyle: _smallFilterButton,
+  uncheckedButtonStyle: _smallFilterButton,
+);

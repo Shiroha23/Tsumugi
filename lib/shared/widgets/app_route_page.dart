@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/platform_style.dart';
+
 class AppRoutePage<T> extends Page<T> {
   const AppRoutePage({
     super.key,
@@ -7,9 +9,11 @@ class AppRoutePage<T> extends Page<T> {
     super.arguments,
     super.restorationId,
     required this.child,
+    this.fluentDrillIn = false,
   });
 
   final Widget child;
+  final bool fluentDrillIn;
 
   @override
   Route<T> createRoute(BuildContext context) => AppPageRoute<T>(this);
@@ -39,13 +43,37 @@ class AppPageRoute<T> extends PageRoute<T>
   bool get _disableAnimations =>
       MediaQuery.disableAnimationsOf(navigator!.context);
 
-  @override
-  Duration get transitionDuration =>
-      _disableAnimations ? Duration.zero : super.transitionDuration;
+  bool get _fluent =>
+      AppPlatformStyle.of(navigator!.context) == AppPlatformStyle.fluent;
+
+  bool get fluentDrillIn =>
+      settings is AppRoutePage<T> &&
+      (settings as AppRoutePage<T>).fluentDrillIn;
 
   @override
-  Duration get reverseTransitionDuration =>
-      _disableAnimations ? Duration.zero : super.reverseTransitionDuration;
+  Duration get transitionDuration => _fluent
+      ? Duration(milliseconds: _disableAnimations ? 83 : 250)
+      : _disableAnimations
+      ? Duration.zero
+      : super.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => _fluent
+      ? transitionDuration
+      : _disableAnimations
+      ? Duration.zero
+      : super.reverseTransitionDuration;
+
+  @override
+  AnimationController createAnimationController() {
+    if (!_fluent) return super.createAnimationController();
+    return AnimationController(
+      duration: transitionDuration,
+      reverseDuration: reverseTransitionDuration,
+      animationBehavior: AnimationBehavior.preserve,
+      vsync: navigator!,
+    );
+  }
 
   @override
   bool get popGestureEnabled =>

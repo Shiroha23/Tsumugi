@@ -50,7 +50,9 @@ class _AppShellState extends State<AppShell> {
   );
 
   void _openSearch() {
-    if (WindowClass.of(context) == WindowClass.expanded) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? MediaQuery.sizeOf(context).width >= 1008
+        : WindowClass.of(context) == WindowClass.expanded) {
       _searchFocus.requestFocus();
     } else {
       context.push(SearchRoutes.path);
@@ -59,6 +61,26 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+              _openSearch,
+        },
+        child: AppSidebar(
+          location: widget.location,
+          searchFocus: _searchFocus,
+          content: widget.shell,
+          onSelect: (item) => switch (item) {
+            SidebarItem.library => _goBranch(0),
+            SidebarItem.sources => _goBranch(1),
+            SidebarItem.history => context.go('/me/history'),
+            SidebarItem.downloads => context.go('/me/downloads'),
+            SidebarItem.settings => _goBranch(2, reset: true),
+          },
+        ),
+      );
+    }
     final Widget body =
         AppPlatformStyle.of(context) == AppPlatformStyle.material
         ? MaterialShell(
@@ -73,7 +95,7 @@ class _AppShellState extends State<AppShell> {
               bottomNavigationBar: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Divider(height: 1),
+                  const AppDivider(height: 1),
                   AppNavigationBar(
                     selectedIndex: widget.shell.currentIndex,
                     onDestinationSelected: _goBranch,
@@ -104,7 +126,7 @@ class _AppShellState extends State<AppShell> {
                         ),
                     ],
                   ),
-                  const VerticalDivider(width: 1),
+                  const AppVerticalDivider(width: 1),
                   Expanded(child: widget.shell),
                 ],
               ),
@@ -123,7 +145,7 @@ class _AppShellState extends State<AppShell> {
                       SidebarItem.settings => _goBranch(2, reset: true),
                     },
                   ),
-                  const VerticalDivider(width: 1),
+                  const AppVerticalDivider(width: 1),
                   Expanded(child: widget.shell),
                 ],
               ),

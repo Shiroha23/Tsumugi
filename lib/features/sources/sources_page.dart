@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -34,13 +35,17 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
 
   /// 排序模式：显示拖动柄、隐藏开关，点行无效。
   var _sorting = false;
+  MediaType? _type;
+  String _filter = '';
 
   Future<void> _import() async {
     final installed = await showImportSourceDialog(context);
     if (installed == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已安装「${installed.name}」')));
+    showAppMessage(
+      context,
+      replace: true,
+      content: Text('已安装「${installed.name}」'),
+    );
   }
 
   Future<void> _confirmRemove(InstalledSource source) async {
@@ -103,9 +108,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppMessage(context, replace: true, content: Text(message));
   }
 
   void _reorder(MediaType type, List<InstalledSource> group, int from, int to) {
@@ -137,14 +140,20 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .values
         .whereType<SourceUpdateAvailable>()
         .length;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return AppPage(
+      fluentBodyInsets: fluent,
       onRefresh: _sorting
           ? null
           : () async {
               ref.invalidate(installedSourcesProvider());
               await ref.read(installedSourcesProvider().future);
             },
-      title: _sorting ? '拖动调整顺序' : '源管理',
+      title: _sorting
+          ? '拖动调整顺序'
+          : fluent
+          ? '全部源'
+          : '源管理',
       actions: _sorting
           ? [
               AppPageAction.custom(
@@ -155,6 +164,58 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                 ),
               ),
               AppPageAction.custom(const SizedBox(width: 8)),
+            ]
+          : fluent
+          ? [
+              AppPageAction.custom(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 220,
+                      child: AppTextField(
+                        key: const ValueKey('manage-source-filter'),
+                        hintText: '筛选源',
+                        onChanged: (value) => setState(
+                          () => _filter = value.trim().toLowerCase(),
+                        ),
+                      ),
+                    ),
+                    CommandKey(
+                      letter: 'C',
+                      child: AppButton(
+                        onPressed: _import,
+                        child: const Text('导入源'),
+                      ),
+                    ),
+                    CommandKey(
+                      letter: 'B',
+                      child: AppButton(
+                        variant: AppButtonVariant.text,
+                        onPressed: _openRepositories,
+                        child: Text(updates == 0 ? '规则仓库' : '规则仓库（$updates）'),
+                      ),
+                    ),
+                    AppMenuButton<VoidCallback>(
+                      tooltip: '更多',
+                      onSelected: (action) => action(),
+                      items: [
+                        AppMenuItem(
+                          value: () => setState(() => _sorting = true),
+                          label: '排序',
+                        ),
+                        AppMenuItem(
+                          value: () =>
+                              ref.invalidate(installedSourcesProvider()),
+                          label: '刷新',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ]
           : [
               AppPageAction(
@@ -169,7 +230,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                   icon: Badge(
                     isLabelVisible: updates > 0,
                     label: Text('$updates'),
-                    child: const Icon(Icons.inventory_2_outlined),
+                    child: const AppIcon(Icons.inventory_2_outlined),
                   ),
                 ),
               ),
@@ -193,6 +254,29 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                 ),
               ],
             ),
+          ),
+          AsyncValue(:final value?) when fluent && !_sorting => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FluentSelectorBar<Object>(
+                segments: [
+                  const AppSegment(value: '全部', label: Text('全部')),
+                  for (final type in MediaType.values)
+                    AppSegment(value: type, label: Text(type.label)),
+                ],
+                selected: _type ?? '全部',
+                onChanged: (value) =>
+                    setState(() => _type = value is MediaType ? value : null),
+              ),
+              Expanded(
+                child: _buildList([
+                  for (final source in value)
+                    if ((_type == null || source.type == _type) &&
+                        source.name.toLowerCase().contains(_filter))
+                      source,
+                ]),
+              ),
+            ],
           ),
           AsyncValue(:final value?) => _buildList(value),
           AsyncValue(:final error?) => EmptyState(
@@ -234,6 +318,10 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         ],
     }..removeWhere((_, list) => list.isEmpty);
 
+    if (all.isEmpty &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return const EmptyState(icon: Icons.search, message: '没有符合筛选条件的源');
+    }
     return CustomScrollView(
       physics: AppPlatformStyle.of(context) == AppPlatformStyle.material
           ? const AlwaysScrollableScrollPhysics()
@@ -351,7 +439,9 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+          ? const EdgeInsets.only(top: 16, bottom: 8)
+          : const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         '${type.label}（$count）',
         style: theme.textTheme.titleSmall?.copyWith(
@@ -404,12 +494,54 @@ class _SourceTile extends StatelessWidget {
           },
         ].join(' · ');
     final muted = theme.colorScheme.onSurfaceVariant;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent && !sorting) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: AppActionRegion(
+          onContextMenu: onActions,
+          child: FluentCardRow(
+            leading: FluentSourceIcon(source.name, size: 20),
+            title: Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: [
+                Text(
+                  source.enabled ? '开' : '关',
+                  style: TextStyle(color: muted),
+                ),
+                AppSwitch(
+                  value: source.enabled,
+                  semanticLabel: '启用 ${source.name}',
+                  onChanged: m == null ? null : onEnabledChanged,
+                ),
+                AppIconButton(
+                  label: '源操作',
+                  icon: const Icon(Icons.more_horiz, size: 14),
+                  onPressed: onActions,
+                ),
+              ],
+            ),
+            onPressed: onActions,
+          ),
+        ),
+      );
+    }
 
     return Material(
       type: MaterialType.transparency,
       child: AppActionRegion(
         onContextMenu: sorting ? null : onActions,
-        child: ListTile(
+        child: AppListTile(
           leading: Icon(
             m == null ? Icons.error_outline : source.type.icon,
             color: m == null
@@ -437,7 +569,7 @@ class _SourceTile extends StatelessWidget {
                   index: index,
                   child: const Padding(
                     padding: EdgeInsets.all(8),
-                    child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                    child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
                   ),
                 )
               : AppSwitch(

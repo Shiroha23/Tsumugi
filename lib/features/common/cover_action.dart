@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +27,7 @@ class CoverAction extends StatelessWidget {
     required this.child,
     this.actions,
     this.borderRadius,
+    this.fluentCard = false,
   });
 
   final String label;
@@ -33,6 +35,7 @@ class CoverAction extends StatelessWidget {
   final List<AppDialogAction<VoidCallback>>? actions;
   final Widget child;
   final BorderRadius? borderRadius;
+  final bool fluentCard;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +66,8 @@ class CoverAction extends StatelessWidget {
       showActions();
     }
 
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final resources = fluent ? f.FluentTheme.maybeOf(context)?.resources : null;
     return Semantics(
       container: true,
       label: label,
@@ -72,7 +77,11 @@ class CoverAction extends StatelessWidget {
       child: AppActionRegion(
         borderRadius: corners,
         onContextMenu: showActions,
-        hoverOverlay: AppColors.of(context).text.withValues(alpha: 0.08),
+        hoverOverlay: resources == null
+            ? AppColors.of(context).text.withValues(alpha: 0.08)
+            : fluentCard
+            ? null
+            : resources.subtleFillColorSecondary,
         child: InkWell(
           excludeFromSemantics: true,
           enableFeedback: false,

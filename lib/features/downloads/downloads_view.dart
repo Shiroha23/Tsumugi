@@ -7,6 +7,8 @@ import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -41,6 +43,9 @@ class DownloadsList extends ConsumerWidget {
         icon: Icons.download_outlined,
         message: '还没有下载的内容',
       ),
+      AsyncData(:final value)
+          when AppPlatformStyle.of(context) == AppPlatformStyle.fluent =>
+        _fluentList(context, ref, value, units),
       AsyncData(:final value) => ListView.builder(
         padding: _padding,
         itemCount: value.length + (_iosHint ? 1 : 0),
@@ -73,7 +78,7 @@ class DownloadsList extends ConsumerWidget {
           );
           return AppActionRegion(
             onContextMenu: showActions,
-            child: ListTile(
+            child: AppListTile(
               leading: SizedBox(
                 width: _coverWidth,
                 child: CoverImage(
@@ -115,8 +120,124 @@ class DownloadsList extends ConsumerWidget {
     };
   }
 
+  Widget _fluentList(
+    BuildContext context,
+    WidgetRef ref,
+    List<DownloadItem> items,
+    List<DownloadUnit> units,
+  ) {
+    final grouped = <(String, String), List<DownloadUnit>>{};
+    for (final unit in units) {
+      (grouped[(unit.sourceId, unit.itemId)] ??= []).add(unit);
+    }
+    final active = <Widget>[];
+    final downloaded = <Widget>[];
+    final other = <Widget>[];
+    final manager = ref.read(downloadManagerProvider);
+    for (final item in items) {
+      final mine = grouped[(item.sourceId, item.itemId)] ?? const [];
+      final done = mine
+          .where((unit) => unit.status == DownloadStatus.done)
+          .toList();
+      final running = mine
+          .where(
+            (unit) =>
+                unit.status == DownloadStatus.running ||
+                unit.status == DownloadStatus.queued,
+          )
+          .toList();
+      void open() =>
+          context.push(DownloadRoutes.item(item.sourceId, item.itemId));
+
+      final label = item.item.mediaType == MediaType.video ? '集' : '章';
+      final completed = '${done.length}/${mine.length} $label';
+      final partial = running.fold(0.0, (sum, unit) {
+        final total = unit.totalFiles;
+        return sum +
+            (total > 0 ? (unit.completedFiles / total).clamp(0.0, 1.0) : 0.0);
+      });
+      final row = Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: FluentCardRow(
+          height: 60,
+          leading: SizedBox(
+            width: 32,
+            child: CoverImage(
+              sourceId: item.sourceId,
+              url: item.item.cover,
+              headers: item.item.coverHeaders,
+            ),
+          ),
+          title: Text(
+            item.item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: running.isEmpty
+              ? Text(
+                  '$completed · ${formatBytes(done.fold(0, (sum, unit) => sum + unit.bytes))}${_summary(mine)}',
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text('$completed${_summary(mine)}'),
+                    if (mine.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: AppProgressBar(
+                          value: (done.length + partial) / mine.length,
+                          minHeight: 3,
+                        ),
+                      ),
+                  ],
+                ),
+          trailing: running.isEmpty
+              ? const AppIcon(Icons.chevron_right, size: 12)
+              : AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () async {
+                    for (final unit in running) {
+                      await manager.pause(unit);
+                    }
+                  },
+                  child: const Text('暂停'),
+                ),
+          onPressed: open,
+        ),
+      );
+      if (running.isNotEmpty) {
+        active.add(row);
+      } else if (mine.isNotEmpty && done.length == mine.length) {
+        downloaded.add(row);
+      } else {
+        other.add(row);
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        for (final (title, rows) in [
+          ('正在下载', active),
+          ('已下载', downloaded),
+          ('其他下载', other),
+        ])
+          if (rows.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 8),
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ...rows,
+          ],
+      ],
+    );
+  }
+
   // iOS 在后台继续下载的时间有限（architecture §4.5.1）。
-  Widget _backgroundHint(BuildContext context) => ListTile(
+  Widget _backgroundHint(BuildContext context) => AppListTile(
     dense: true,
     leading: const Icon(Icons.info_outline),
     title: Text(
@@ -274,9 +395,9 @@ class _SourcePausedBanner extends ConsumerWidget {
     void resume() => manager.resumeSource(unit.sourceId);
     final code = SourceErrorCode.fromWire(unit.errorCode ?? '');
     if (code == null) {
-      return Card(
+      return AppCard(
         margin: const EdgeInsets.all(12),
-        child: ListTile(
+        child: AppListTile(
           leading: const Icon(Icons.pause_circle_outline),
           title: const Text('源不可用，该源的下载已暂停'),
           subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
@@ -288,7 +409,7 @@ class _SourcePausedBanner extends ConsumerWidget {
         ),
       );
     }
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.all(12),
       child: SourceErrorView(
         error: SourceException(code, '该源的下载已暂停，完成验证 / 登录后自动继续'),
@@ -370,7 +491,7 @@ class _UnitTile extends ConsumerWidget {
     );
     return AppActionRegion(
       onContextMenu: showActions,
-      child: ListTile(
+      child: AppListTile(
         title: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,9 +500,7 @@ class _UnitTile extends ConsumerWidget {
             if (u.status == DownloadStatus.running && u.totalFiles > 1)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: LinearProgressIndicator(
-                  value: u.completedFiles / u.totalFiles,
-                ),
+                child: AppProgressBar(value: u.completedFiles / u.totalFiles),
               ),
           ],
         ),

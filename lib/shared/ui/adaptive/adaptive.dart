@@ -1,15 +1,18 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_tokens.dart';
 import '../app_icons.dart';
+import '../fluent_layout.dart';
 import '../platform_style.dart';
 import 'tsumugi_styles.dart';
 
 part 'app_button.dart';
+part 'app_surfaces.dart';
 part 'app_choices.dart';
 part 'app_action_region.dart';
 part 'app_icon_button.dart';
@@ -47,3 +50,6 @@ void _selectionFeedback(BuildContext context) {
       break;
   }
 }
+
+bool _fluent(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.fluent;

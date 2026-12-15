@@ -129,14 +129,20 @@ void main() {
       final app = await _open(tester, size: Size(wide ? 900 : 390, 700));
       expect(find.byType(AppTabBar), wide ? findsNothing : findsOneWidget);
       if (wide) {
-        expect(tester.widget<ListTile>(_category('latest')).selected, isTrue);
+        expect(
+          tester.widget<AppListTile>(_category('latest')).selected,
+          isTrue,
+        );
       } else {}
       expect(find.text('latest-0'), findsOneWidget);
 
       await tester.tap(_category('ranking'));
       await tester.pumpAndSettle();
       if (wide) {
-        expect(tester.widget<ListTile>(_category('ranking')).selected, isTrue);
+        expect(
+          tester.widget<AppListTile>(_category('ranking')).selected,
+          isTrue,
+        );
       } else {
         expect(
           tester.widget<AppTabBar>(find.byType(AppTabBar)).controller.index,

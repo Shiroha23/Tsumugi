@@ -1,3 +1,5 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -15,6 +17,7 @@ import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/library/library_page.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -50,7 +53,7 @@ void main() {
     final row = find.byKey(const ValueKey(id));
     await tester.longPress(row);
     await tester.pumpAndSettle();
-    final sheet = find.byType(BottomSheet);
+    final sheet = find.byType(f.FlyoutContent);
     final sheetActions = tester
         .widgetList<Text>(
           find.descendant(of: sheet, matching: find.byType(Text)),
@@ -71,7 +74,7 @@ void main() {
     await mouse.down(pointer);
     await mouse.up();
     await tester.pumpAndSettle();
-    final menu = find.byWidgetPredicate((widget) => widget is PopupMenuItem);
+    final menu = find.byType(f.MenuFlyout);
     final menuActions = tester
         .widgetList<Text>(
           find.descendant(of: menu, matching: find.byType(Text)),
@@ -79,40 +82,101 @@ void main() {
         .map((widget) => widget.data)
         .toList();
     expect(menuActions, sheetActions);
-    expect(tester.getTopLeft(menu.first).dx, closeTo(pointer.dx, 1));
-    expect(tester.getTopLeft(menu.first).dy, greaterThan(pointer.dy));
-    final material = tester.widget<Material>(
-      find.ancestor(of: menu.first, matching: find.byType(Material)).first,
-    );
-    expect(material.elevation, 0);
+    expect(find.byType(f.MenuFlyout), findsOneWidget);
     expect(
-      material.shape,
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: AppColors.of(tester.element(row)).divider),
-      ),
+      tester.getRect(find.byType(f.MenuFlyout)).inflate(16).contains(pointer),
+      isTrue,
     );
     await app.dispose(tester);
   });
 
+  testWidgets('拖放源清单停在安装预览，返回并取消不会写入', variant: windows, (tester) async {
+    final app = makeApp();
+    await app.pump(
+      tester,
+      size: const Size(1200, 800),
+      app: const TsumugiApp(),
+    );
+    const channel = MethodChannel('tsumugi/window');
+    final drop = tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('dropFiles', [
+          'test/fixtures/sources/declarative_comic.json',
+        ]),
+      ),
+      null,
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 20 && find.text('安装源').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('安装源'), findsOneWidget);
+    expect(find.text('示例漫画'), findsOneWidget);
+    expect(find.text('安装'), findsOneWidget);
+    await tester.tap(find.text('返回'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await drop;
+    expect(await app.registry.getAll(), isEmpty);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Alt 访问窗格与命令栏，松开或 Esc 隐藏提示', variant: windows, (tester) async {
+    final app = makeApp();
+    await app.pump(
+      tester,
+      size: const Size(1200, 800),
+      app: const TsumugiApp(),
+    );
+    expect(find.byType(f.Scrollbar), findsWidgets);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(find.text('S'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(find.text('S'), findsNothing);
+    expect(find.byKey(const ValueKey('manage-source-filter')), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(find.text('C'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('C'), findsNothing);
+    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('下一步'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   for (final width in [440.0, 740.0, 1200.0]) {
-    testWidgets('Ctrl+K 在宽度 $width 打开搜索', variant: windows, (tester) async {
+    testWidgets('Ctrl+K 在宽度 $width 聚焦窗格搜索', variant: windows, (tester) async {
       final app = makeApp();
       await app.pump(tester, size: Size(width, 800), app: const TsumugiApp());
       await _control(tester, LogicalKeyboardKey.keyK);
+      expect(find.byType(SearchPage), findsNothing);
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      expect(tester.widget<f.TextBox>(field).focusNode!.hasFocus, isTrue);
+      await tester.enterText(field, '测试');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
       expect(find.byType(SearchPage), findsOneWidget);
-      final field = find.descendant(
-        of: find.byKey(const ValueKey('search-field')),
-        matching: find.byType(EditableText),
-      );
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
-      // 焦点离开搜索框后，再按 Ctrl+K 把焦点移回搜索框，不再压入第二个搜索页。
-      tester.widget<EditableText>(field).focusNode.unfocus();
-      await tester.pump();
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+      expect(find.byKey(const ValueKey('search-field')), findsNothing);
       await _control(tester, LogicalKeyboardKey.keyK);
       expect(find.byType(SearchPage), findsOneWidget);
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      expect(tester.widget<f.TextBox>(field).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<f.TextBox>(field).controller!.text, '测试');
       await app.dispose(tester);
     });
   }
@@ -133,6 +197,9 @@ void main() {
     }
 
     await _control(tester, LogicalKeyboardKey.keyK);
+    await tester.enterText(find.byKey(const ValueKey('sidebar-search')), '测试');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
     await _control(tester, LogicalKeyboardKey.keyW);
     expect(find.byType(SearchPage), findsOneWidget);
     await app.dispose(tester);
@@ -177,7 +244,7 @@ void main() {
     expect(find.text('播放器'), findsNothing);
   });
 
-  testWidgets('系统高对比度切换深浅主题，减弱动态效果取消转场', variant: windows, (tester) async {
+  testWidgets('系统高对比度切换深浅主题，减弱动态效果只淡入淡出', variant: windows, (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(
           highContrast: true,
@@ -191,7 +258,7 @@ void main() {
         AppColors.of(tester.element(find.byType(LibraryPage)));
     expect(colors().text, Colors.black);
     expect(colors().textSecondary, Colors.black);
-    expect(colors().divider, const Color(0xFF767676));
+    expect(colors().divider, Colors.black);
     expect(colors().coverHairline, colors().divider);
     expect(colors().focusWidth, 3);
 
@@ -199,13 +266,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(colors().text, Colors.white);
     expect(colors().textSecondary, Colors.white);
-    expect(colors().divider, const Color(0xFFA6A6A6));
+    expect(colors().divider, Colors.white);
 
     unawaited(app.router.push<void>(Routes.search));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
     final route = ModalRoute.of(tester.element(find.byType(SearchPage)))!;
-    expect(route.transitionDuration, Duration.zero);
-    expect(route.reverseTransitionDuration, Duration.zero);
+    expect(route.transitionDuration, const Duration(milliseconds: 83));
+    await tester.pumpAndSettle();
+    expect(route.reverseTransitionDuration, const Duration(milliseconds: 83));
     expect(route.animation!.isCompleted, isTrue);
     await app.dispose(tester);
   });

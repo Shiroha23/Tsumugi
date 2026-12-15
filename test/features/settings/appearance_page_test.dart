@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
@@ -21,7 +22,16 @@ void main() {
     final app = AppHarness(
       FakeFactory(),
       style: AppPlatformStyle.fluent,
-      overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
+      overrides: [
+        repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
+        systemAccentProvider.overrideWith((ref) async => fakeAccent),
+        initialAppearanceProvider.overrideWithValue(
+          const AppearancePreferences(
+            followSystemAccent: false,
+            accent: AccentColor.red,
+          ),
+        ),
+      ],
     );
     try {
       app.router.go(MeRoutes.appearance);
@@ -35,15 +45,28 @@ void main() {
         of: find.byType(AppearancePage),
         matching: find.byType(Scaffold),
       );
+      expect(find.byType(f.FluentApp), findsOneWidget);
+      expect(
+        Theme.of(tester.element(scaffold)).colorScheme.primary,
+        f.FluentTheme.of(tester.element(scaffold)).accentColor.dark,
+      );
+      expect(find.text('强调色'), findsNothing);
+      expect(find.byKey(switchKey), findsNothing);
+      await tester.tap(find.byType(f.ComboBox<ThemeMode>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('深色').hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+        (await app.appearancePreferences.load()).themeMode,
+        ThemeMode.dark,
+      );
       final pageLeft = tester.getTopLeft(scaffold).dx;
-      for (final group in [
-        find.byKey(const ValueKey('appearance-theme-mode')),
-        find.byKey(const ValueKey('appearance-accent-card')),
-        find.text('主题'),
-        find.text('强调色'),
-      ]) {
-        expect(tester.getTopLeft(group).dx - pageLeft, 24);
-      }
+      final card = find.byKey(const ValueKey('appearance-theme-mode'));
+      expect(tester.getTopLeft(card).dx - pageLeft, 24);
+      expect(
+        find.descendant(of: card, matching: find.text('主题')),
+        findsOneWidget,
+      );
     } finally {
       await app.dispose(tester);
     }
@@ -52,7 +75,7 @@ void main() {
   testWidgets('外观 changes and saves the theme mode and accent', (tester) async {
     final app = AppHarness(
       FakeFactory(),
-      style: AppPlatformStyle.fluent,
+      style: AppPlatformStyle.cupertino,
       overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
     );
     try {
@@ -95,7 +118,7 @@ void main() {
   testWidgets('外观 toggles and saves the system accent', (tester) async {
     final app = AppHarness(
       FakeFactory(),
-      style: AppPlatformStyle.fluent,
+      style: AppPlatformStyle.cupertino,
       overrides: [
         repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
         systemAccentProvider.overrideWith((ref) async => fakeAccent),
@@ -156,7 +179,7 @@ void main() {
     ) async {
       final app = AppHarness(
         FakeFactory(),
-        style: AppPlatformStyle.fluent,
+        style: AppPlatformStyle.cupertino,
         overrides: [
           repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
           initialAppearanceProvider.overrideWithValue(

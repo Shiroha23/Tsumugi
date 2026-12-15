@@ -667,7 +667,10 @@ docs/
 - **字体**：Segoe UI Variable + 微软雅黑 UI，字阶用 Fluent 2 的 Caption / Body / Body Strong / Subtitle / Title / Display。
 - **窗口材质与标题栏**（2026-12-13 用户决定改用 Mica，取代「第一阶段保留系统标题栏、不用 Mica」）：窗口底、标题栏与导航窗格用 Mica（随桌面壁纸淡淡着色），
   内容区为半透明的 Layer，卡片在其上；弹出菜单、`Flyout` 用 Acrylic。标题栏延伸到窗口内容（`ExtendsContentIntoTitleBar` 的做法），保留系统的最小化 / 最大化 / 关闭按钮与贴靠布局，播放页的返回按钮放进标题栏。
-  Windows 10 与关闭了透明效果的系统自动回退为纯色底。上一轮出现过的整窗白屏、标题栏与侧栏颜色不一致须在小样中先解决（第 3 步之前），小样过关才实现；所需原生包在小样中选型，按依赖规则核对许可证与最新版本。
+  实现（2026-12-15 小样实机通过）：不用第三方窗口插件，在 `windows/runner/window_chrome.*` 里直接调用 DWM——Windows build ≥ 22621 设 `DWMSBT_MAINWINDOW` 并延伸边框，处理 `WM_NCCALCSIZE` / `WM_NCHITTEST`（`DwmDefWindowProc` 识别系统按钮，Flutter 子窗口在标题栏空白处返回 `HTTRANSPARENT`）；
+  Dart 侧经 `tsumugi/window` 通道登记标题栏高度（32）与可点击区域，标题栏一行始终透明以保留系统按钮。关闭透明效果或省电时由 DWM 把 Mica 渲染为纯色。更早的版本（含 22000 与 Windows 10）保留系统标题栏、返回按钮放在页面内。
+  选型时调研过的插件（`window_manager`、`flutter_acrylic`、`snap_layouts`、`caption_core`、`window_frame`、`bitsdojo_window` 等）都改为自绘系统按钮，支持贴靠布局的组合需叠加多个插件或要求 Flutter 3.50，故不采用（2026-12-15 用户确认）。
+  旧版系统和无窗口装饰的截图中，窗口底与窗格统一使用浅色 #F3F3F3 / 深色 #202020，内容区用 Layer 合成后的实色，保留左上圆角和描边。
 - **导航与布局**：`NavigationView`：
   - ≥ 1008：左侧展开窗格（顶部搜索框 `AutoSuggestBox`、收藏、历史、下载、「源」分组与常用源、底部「设置」）；
   - 641–1007：收起为图标窄条（Compact）；≤ 640：最少模式（汉堡按钮）。
@@ -769,7 +772,7 @@ docs/
 0. 基础：迁移到 `material_ui` / `cupertino_ui`（`dart fix --code=migrate_design_widgets`）；平台风格枚举与测试注入；控件层接口整理（补下拉与单选）；`AppPage`；验收截图工具（三平台逐页截图）；界面文字「书架」改称「收藏」（见「命名」）。
 1. Android 主题与控件：Material 3 Expressive 配色（动态取色默认开）、字阶、图标；控件层 material 实现。
 2. Android 外壳与页面框架：导航栏 / 导航轨 / 展开导航轨、可折叠大标题应用栏、列表-详情；共享轴转场与预测性返回；拉伸越界；下拉刷新、长按菜单。
-3. Windows 主题与控件：Mica 小样（窗口材质、延伸标题栏、白屏与颜色一致性）通过后，`fluent_ui`、Fluent 2 配色（系统强调色）、字阶、Segoe Fluent Icons；控件层 fluent 实现。
+3. Windows 主题与控件：Mica 小样（窗口材质、延伸标题栏、白屏与颜色一致性，2026-12-15 已通过）通过后，`fluent_ui`、Fluent 2 配色（系统强调色）、字阶、Segoe Fluent Icons；控件层 fluent 实现。
 4. Windows 外壳：`NavigationView` 三档、页面标题 + `CommandBar`、设置卡片页；WinUI 转场与滚动条；访问键、拖放。
 5. iOS 小样：原生液态玻璃控件包选型（标签栏、导航栏按钮、上下文菜单、开关），在 CI 模拟器与用户 iPhone 上验证；结论写回本节。
 6. iOS 主题与控件：系统语义色、字阶、动态字体、SF Symbols / CupertinoIcons；控件层 cupertino 实现（含原生视图）。

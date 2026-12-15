@@ -95,16 +95,14 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
       if (!mounted) return;
       if (!saved) {
         setState(() => _saving = false);
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(const SnackBar(content: Text('源不可用，设置未保存')));
+        showAppMessage(context, content: Text('源不可用，设置未保存'));
         return;
       }
       Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text('保存设置失败：$e')));
+      showAppMessage(context, content: Text('保存设置失败：$e'));
     }
   }
 

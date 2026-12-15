@@ -10,17 +10,24 @@ const novelIndent = '　　';
 
 /// 由偏好得到的正文样式。阅读器的渲染与分页都只通过这里构造文字，保证二者一致。
 final class NovelTextStyles {
-  NovelTextStyles(this.prefs, {this.textScaler = TextScaler.noScaling});
+  NovelTextStyles(
+    this.prefs, {
+    this.textScaler = TextScaler.noScaling,
+    this.fontFallback = const [],
+  });
 
   final NovelReaderPreferences prefs;
   final TextScaler textScaler;
+  final List<String> fontFallback;
 
   late final TextStyle body = TextStyle(
     fontSize: prefs.fontSize,
     height: prefs.lineHeight,
     color: prefs.theme.foreground,
-    fontFamily: prefs.font.families?.first,
-    fontFamilyFallback: prefs.font.families,
+    fontFamily: prefs.font.families?.first ?? fontFallback.firstOrNull,
+    fontFamilyFallback: fontFallback.isEmpty
+        ? prefs.font.families
+        : [...?prefs.font.families, ...fontFallback],
     leadingDistribution: TextLeadingDistribution.even,
   );
 

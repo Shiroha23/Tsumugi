@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -42,10 +43,14 @@ void main() {
           child: MaterialApp.router(
             routerConfig: router,
             theme: ThemeData(platform: platform),
+            localizationsDelegates: const [f.FluentLocalizations.delegate],
+            builder: (_, child) => platform == TargetPlatform.windows
+                ? f.FluentTheme(data: f.FluentThemeData(), child: child!)
+                : child!,
           ),
         ),
       );
-      final entry = find.widgetWithText(ListTile, '视频');
+      final entry = find.widgetWithText(AppListTile, '视频');
       if (platform == TargetPlatform.android ||
           platform == TargetPlatform.iOS) {
         expect(entry, findsOneWidget);

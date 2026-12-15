@@ -5,8 +5,14 @@ import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/platform_style.dart';
+import '../../sources/model/common.dart';
+import '../../sources/registry/providers.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../common/source_session.dart';
+import '../video/player/video_playlist.dart' show formatPlaybackPosition;
 import 'open_item.dart';
 
 /// 「我的 › 历史」（architecture §4.7）：最近阅读与观看，点击从记录的进度继续。
@@ -17,10 +23,21 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return AppPage(
+      fluentBodyInsets: fluent,
       title: '历史',
       actions: [
-        if (hasItems)
+        if (hasItems && fluent)
+          AppPageAction.custom(
+            AppButton(
+              variant: AppButtonVariant.dangerText,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _confirmClear(context, ref),
+              child: const Text('清除全部'),
+            ),
+          )
+        else if (hasItems)
           AppPageAction(
             label: '清空历史',
             icon: Icons.delete_sweep_outlined,
@@ -32,6 +49,7 @@ class HistoryPage extends ConsumerWidget {
           icon: Icons.history,
           message: '还没有阅读记录',
         ),
+        AsyncData(:final value) when fluent => _FluentHistoryList(value),
         AsyncData(:final value) => ListView.builder(
           padding: _historyPadding,
           itemCount: value.length,
@@ -61,7 +79,9 @@ class HistoryPage extends ConsumerWidget {
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: '清空',
+          label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? '清除全部'
+              : '清空',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -73,6 +93,58 @@ class HistoryPage extends ConsumerWidget {
 
 const _historyPadding = EdgeInsets.symmetric(vertical: 8);
 const _historyCoverWidth = 42.0;
+
+class _FluentHistoryList extends StatelessWidget {
+  const _FluentHistoryList(this.items);
+
+  final List<ItemProgress> items;
+
+  @override
+  Widget build(BuildContext context) {
+    DateTime day(DateTime t) {
+      final local = t.toLocal();
+      return DateTime(local.year, local.month, local.day);
+    }
+
+    final now = DateTime.now();
+    final today = day(now);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final groups = <DateTime, List<ItemProgress>>{};
+    for (final item in items) {
+      (groups[day(item.updatedAt)] ??= []).add(item);
+    }
+    return CustomScrollView(
+      slivers: [
+        for (final entry in groups.entries) ...[
+          SliverPadding(
+            padding: EdgeInsets.only(
+              top: entry.key == groups.keys.first ? 0 : 16,
+              bottom: 8,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                entry.key == today
+                    ? '今天'
+                    : entry.key == yesterday
+                    ? '昨天'
+                    : '${entry.key.year} 年 ${entry.key.month} 月 ${entry.key.day} 日',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+          SliverList.builder(
+            itemCount: entry.value.length,
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: _HistoryTile(progress: entry.value[index]),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
+    );
+  }
+}
 
 class _HistoryTile extends ConsumerWidget {
   const _HistoryTile({required this.progress});
@@ -103,9 +175,49 @@ class _HistoryTile extends ConsumerWidget {
         ),
       ],
     );
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final name = findInstalledSource(
+        ref.watch(installedSourcesProvider()).value ?? [],
+        p.sourceId,
+      )?.name;
+      final local = p.updatedAt.toLocal();
+      final time =
+          '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+      return AppActionRegion(
+        onContextMenu: showActions,
+        child: FluentCardRow(
+          height: 60,
+          leading: SizedBox(
+            width: 32,
+            child: CoverImage(
+              sourceId: p.sourceId,
+              url: p.item.cover,
+              headers: p.item.coverHeaders,
+            ),
+          ),
+          title: Text(
+            p.item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            [?name, fluentHistoryProgressLabel(p)].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Text(time, style: Theme.of(context).textTheme.bodySmall),
+          trailingAction: AppIconButton(
+            label: '删除记录',
+            icon: const Icon(Icons.close, size: 12),
+            onPressed: remove,
+          ),
+          onPressed: open,
+        ),
+      );
+    }
     return AppActionRegion(
       onContextMenu: showActions,
-      child: ListTile(
+      child: AppListTile(
         leading: SizedBox(
           width: _historyCoverWidth,
           child: CoverImage(
@@ -140,6 +252,17 @@ String progressLabel(ItemProgress p) {
   return count == null
       ? '${p.unitTitle} · 第 ${page + 1} 页'
       : '${p.unitTitle} · 第 ${page + 1}/$count 页';
+}
+
+String fluentHistoryProgressLabel(ItemProgress progress) {
+  final position = progress.position;
+  if (progress.item.mediaType == MediaType.video &&
+      position != null &&
+      position > 0) {
+    final time = formatPlaybackPosition(Duration(milliseconds: position));
+    return '${progress.unitTitle} · $time';
+  }
+  return progressLabel(progress);
 }
 
 /// 粗粒度相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期。
