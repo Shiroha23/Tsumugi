@@ -141,7 +141,7 @@
 对应 WinUI 3 的 `SelectorBar`（Learn「Selector bar」）。`fluent_ui` 4.18.1 没有这个控件，按 WinUI 源码（`SelectorBar_themeresources.xaml`）在控件层实现（`AppSelectorBar` 的 fluent 分支）；不用 `ToggleButton` 或 `TabView` 代替。
 
 - 文字项 Body，项内边距 12,10,12,7，项圆角 4（悬停底 `subtleFillColorSecondary`），整栏上下内边距 4，左对齐；切换时不改字重，避免项目移位。
-- 未选项 `textFillColorSecondary`，选中项 `textFillColorPrimary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），圆角 1；切换时短条移动，曲线见 §7。
+- 未选项 `textFillColorSecondary`，选中项 `textFillColorPrimary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），圆角 1；切换时短条不在项之间移动，而是在新选中项上长出，见 §7。
 - 键盘：整栏是一个 Tab 停靠点，左右方向键切换。
 
 ### 4.4 输入与选择
@@ -246,8 +246,17 @@
 - 缩放以页面中心为原点。动的只是页面内容：窗格、标题栏和内容区的 Layer（底色、描边、圆角）始终不动，与 WinUI 中 `Frame` 放在 NavigationView 内容区里一致。
 - 旧页面必须在新页面进入前完成上表的退出动画，期间不能露出空白内容区；新旧页面不同时完全可见。
 - 动画进行中再次导航：立即结束当前转场，从当前画面开始下一次转场（本文决定）。
-- 选择栏短条、导航选中竖条：点到点移动，167 ms，`Cubic(0.55, 0.55, 0, 1)`。
-- 弹出层：用 `fluent_ui` 默认动画。
+
+控件动画同样照 WinUI 源码（曲线写法同上表）：
+
+| 控件 | 动画 | 出处 |
+|---|---|---|
+| 导航选中竖条 | 共 600 ms。0–200 ms 竖条从旧位置拉长到覆盖新位置，曲线 (0.9, 0.1, 1, 0.2)；200–600 ms 收缩到新位置的 3×16，曲线 (0.1, 0.9, 0.2, 1)；旧竖条 200 ms 后淡出，600 ms 时为 0，曲线 (0.1, 0.9, 0.2, 1)。只要两项缩进相同（本应用窗格没有子项，包括页脚「设置」在内都属此类）都用这个动画；缩进不同时 WinUI 改为旧竖条缩到 0、新竖条从 0 长出，各 600 ms | WinUI `NavigationView/NavigationView.cpp`（`PlayIndicatorAnimations`、`PlayIndicatorNonSameLevelAnimations`） |
+| 选择栏短条 | 不在项之间移动。新选中项的短条横向放大 1 → 4（宽 4 → 16）并由透明到不透明，167 ms，曲线 (0, 0, 0, 1)；原选中项的短条立即消失 | WinUI `SelectorBar/SelectorBar.xaml`；时长 `ComboBoxItemScaleAnimationDuration`（`ComboBox_themeresources.xaml`） |
+| 窗格展开 / 收起（紧凑与最小模式） | 展开 200 ms、收起 100 ms，曲线 (0, 0.35, 0.15, 1) | WinUI `SplitView/SplitView_themeresources.xaml` |
+| 对话框 | 出现：缩放 1.05 → 1，250 ms，曲线 (0, 0, 0, 1)；透明度 0 → 1，线性 83 ms。关闭：缩放 1 → 1.05，167 ms，曲线 (0, 0, 0, 1)；透明度 1 → 0，线性 83 ms | WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
+| 开关 | 用 `fluent_ui` 的 `ToggleSwitch`。拇指悬停 12 → 14、按下拉宽到 17，均 83 ms，曲线 (0, 0, 0, 1)；开关切换时拇指平移（WinUI 用系统的 `RepositionThemeAnimation`） | WinUI `CommonStyles/ToggleSwitch_themeresources.xaml` |
+| 弹出菜单、浮出层、工具提示 | 用 `fluent_ui` 默认动画（WinUI 用系统主题动画，数值不在公开源码中） | — |
 - 「减弱动态效果」开启时取消位移与缩放，只保留线性 83 ms 的淡入淡出（本文决定）。
 
 ## 8. 无障碍
@@ -321,6 +330,7 @@
 | InfoBar 用法 | Learn「InfoBar」 |
 | 对话框尺寸、按钮位置、默认按钮 | Learn「Dialogs」；WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
 | 动画时长与曲线、页面转场种类 | Learn「Motion」「Timing and easing」「Page transitions」 |
+| 导航竖条、选择栏短条、窗格展开收起、对话框、开关的动画 | 见 §7 控件动画表的出处列 |
 | 页面转场的位移、缩放、时长与曲线 | WinUI `dxaml/phone/lib/ThemeTransitions.cpp`（`EntranceNavigationTransitionInfo`、`DrillInNavigationTransitionInfo`）与 `ThemeTransitions.h` |
 | 颜色令牌值 | `fluent_ui` 4.18.1 `styles/color_resources.dart` |
 
