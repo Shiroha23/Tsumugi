@@ -125,10 +125,10 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
             width: 160,
             child: StreamBuilder<double>(
               stream: widget.volumeChanges,
-              initialData: widget.volume,
+              initialData: _latestVolume,
               builder: (context, value) => AppSlider(
                 semanticLabel: '音量',
-                value: (value.data ?? widget.volume).clamp(0, 100),
+                value: (value.data ?? _latestVolume).clamp(0, 100),
                 max: 100,
                 onChanged: widget.onVolume,
               ),
