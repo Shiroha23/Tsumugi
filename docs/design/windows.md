@@ -231,9 +231,21 @@
 
 时长按 Learn「Timing and easing」：`ControlFasterAnimationDuration` 83 ms、`ControlFastAnimationDuration` 167 ms、`ControlNormalAnimationDuration` 250 ms（Learn「Motion」的表中另有 333 ms，无名称）。曲线：进入 `Cubic(0, 0, 0, 1)`；退出 `Cubic(1, 0, 1, 1)`；已有元素点到点移动 `Cubic(0.55, 0.55, 0, 1)`；纯淡入淡出为线性 83 ms。
 
-- 窗格一级目标之间切换：页面刷新（Entrance）转场，上移并淡入（Learn「Page transitions」）。
-- 进入详情与下级页：钻取（Drill In）转场；返回反向。
-- 两种转场的距离、缩放与时长 Learn 未规定，直接用 `fluent_ui` 的 `EntrancePageTransition` 与 `DrillInPageTransition` 默认参数，不自定。
+- 窗格一级目标之间切换：页面刷新（Entrance）转场；进入详情与下级页：钻取（Drill In）转场，返回用钻出（Learn「Page transitions」）。
+- 两种转场的数值照 WinUI `NavigationThemeTransition` 的实现（`dxaml/phone/lib/ThemeTransitions.cpp`），不用 `fluent_ui` 的 `EntrancePageTransition` / `DrillInPageTransition`（它们的距离、缩放、曲线都与 WinUI 不同，且没有旧页面的退出动画）。表中曲线为三次贝塞尔控制点 (x1, y1, x2, y2)，时间从导航开始算：
+
+| 转场 | 页面 | 透明度 | 位移 / 缩放 |
+|---|---|---|---|
+| 页面刷新 | 旧页面 | 0–150 ms 由 1 到 0，曲线 (0.7, 0, 1, 0.5) | 不动 |
+| 页面刷新 | 新页面 | 0–150 ms 隐藏，150 ms 起直接为 1 | 150–450 ms 由下方 140 上移到 0，曲线 (0.1, 0.9, 0.2, 1) |
+| 钻取 | 旧页面 | 0–100 ms 由 1 到 0，曲线 (0.17, 0.17, 0, 1) | 0–100 ms 放大 1 → 1.04，曲线 (0.1, 0.9, 0.2, 1) |
+| 钻取 | 新页面 | 0–333 ms 由 0 到 1，曲线 (0.17, 0.17, 0, 1) | 0–783 ms 缩放 0.94 → 1，曲线 (0.1, 0.9, 0.2, 1) |
+| 钻出（返回） | 离开的页面 | 0–100 ms 由 1 到 0，曲线 (0.17, 0.17, 0, 1) | 0–100 ms 缩小 1 → 0.96，曲线 (0.1, 0.9, 0.2, 1) |
+| 钻出（返回） | 回到的页面 | 0–333 ms 由 0 到 1，曲线 (0.17, 0.17, 0, 1) | 0–333 ms 缩放 1.06 → 1，曲线 (0.12, 0, 0, 1) |
+
+- 缩放以页面中心为原点。动的只是页面内容：窗格、标题栏和内容区的 Layer（底色、描边、圆角）始终不动，与 WinUI 中 `Frame` 放在 NavigationView 内容区里一致。
+- 旧页面必须在新页面进入前完成上表的退出动画，期间不能露出空白内容区；新旧页面不同时完全可见。
+- 动画进行中再次导航：立即结束当前转场，从当前画面开始下一次转场（本文决定）。
 - 选择栏短条、导航选中竖条：点到点移动，167 ms，`Cubic(0.55, 0.55, 0, 1)`。
 - 弹出层：用 `fluent_ui` 默认动画。
 - 「减弱动态效果」开启时取消位移与缩放，只保留线性 83 ms 的淡入淡出（本文决定）。
@@ -287,7 +299,7 @@
 
 ## 12. 出处
 
-核对日期 2026-12-15。Learn 页面均在 `learn.microsoft.com/windows/apps/design/` 下；WinUI 源码为 microsoft-ui-xaml 主分支的 `controls/dev/`。
+核对日期 2026-12-15。Learn 页面均在 `learn.microsoft.com/windows/apps/design/` 下；WinUI 源码为 microsoft-ui-xaml 主分支（控件在 `controls/dev/`，页面转场在 `dxaml/phone/lib/`）。
 
 | 内容 | 出处 |
 |---|---|
@@ -309,7 +321,7 @@
 | InfoBar 用法 | Learn「InfoBar」 |
 | 对话框尺寸、按钮位置、默认按钮 | Learn「Dialogs」；WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
 | 动画时长与曲线、页面转场种类 | Learn「Motion」「Timing and easing」「Page transitions」 |
-| 页面转场的位移与缩放 | `fluent_ui` 4.18.1 `styles/page_transitions.dart` |
+| 页面转场的位移、缩放、时长与曲线 | WinUI `dxaml/phone/lib/ThemeTransitions.cpp`（`EntranceNavigationTransitionInfo`、`DrillInNavigationTransitionInfo`）与 `ThemeTransitions.h` |
 | 颜色令牌值 | `fluent_ui` 4.18.1 `styles/color_resources.dart` |
 
 **本文决定**（规范未规定）：封面网格公式与尺寸、内容卡片圆角 8 与尺寸、列表行高 60、同组设置卡片间距 4 与组间距 28、导航项文字间距与选中字重、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、减弱动态效果的处理、各页面的结构（来自画板）。

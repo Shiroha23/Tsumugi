@@ -679,7 +679,7 @@ docs/
   - 播放页占满窗口（不带导航窗格），剧集列表放在右侧窗格（线路用 `ComboBox`），播放控件参照媒体播放器：上一集 / 播放 / 下一集居中，清晰度、倍速、音量、全屏在右。
   - 搜索结果页：关键词留在窗格的搜索框中；某个源需要验证时用 `InfoBar` 提示并给出「去验证」。
 - **控件**：`ToggleSwitch`、`Slider`、`ComboBox`、`RadioButton`、`Checkbox`、`TextBox`、`Button` / `FilledButton`（强调色）、`ContentDialog`、`Flyout` / `MenuFlyout`、`InfoBar`、`ProgressRing` / `ProgressBar`、`TeachingTip`、`ToolTip`。
-- **转场与动效**：页面进入为 WinUI 的“进入”动画（从下方少量上移并淡入）、钻取（drill in）用于进入详情；导航窗格切换为淡入；动效时长与缓动按 Fluent。
+- **转场与动效**：导航窗格一级目标之间用 WinUI 的页面刷新（Entrance），进入详情用钻取（Drill In）、返回用钻出；数值照 WinUI 实现，见 `docs/design/windows.md` §7。
 - **滚动**：WinUI 滚动条（细，悬停展开带箭头），无越界效果；鼠标滚轮平滑滚动。
 - **交互**：右键菜单（`MenuFlyout`，与长按同内容）；悬停态与工具提示；键盘快捷键（`Ctrl+K` 搜索、`Esc` 返回 / 关闭、`Ctrl+W` 关闭阅读器、`F5` 刷新）与访问键（按 `Alt` 显示）；
   `Tab` 焦点遍历与焦点框；拖放导入源清单文件；鼠标侧键返回。
