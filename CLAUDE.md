@@ -37,6 +37,17 @@ flutter run -d windows
 - 提交前必须通过 `flutter analyze` 和 `flutter test`。
 - 代码注释与提交信息用中文或英文均可，标识符一律英文。
 
+## 界面规范与验收
+
+- **设计文档里的每个数值都要有出处**：Windows 为 WinUI 源码（microsoft-ui-xaml）或 Microsoft Learn，
+  Android 为 Material 3 规范或 material-components 源码，iOS 为 HIG 或 UIKit / SwiftUI 的系统行为；
+  出处写进设计文档的出处表。第三方库（`fluent_ui`、`material_ui`、`cupertino_ui` 等）的默认值不能当规范，
+  要用库的默认行为，先对照官方源码核对，不一致就以官方为准。
+- **动画按帧验收**：用测试时钟逐帧截图，在设计文档规定的关键时刻断言透明度、位移、缩放，
+  并亲自看拼好的帧序列图；只看最终画面的截图不算验收动画。
+- **合并前在真机 / 真实窗口里跑截图测试**：`flutter test` 的软件渲染与真实 GPU 渲染可能不同
+  （例如 Acrylic 等背景模糊材质），涉及材质、模糊、混合模式的界面必须看真实渲染的截图。
+
 ## 提交方式：直接推 main 还是走 PR
 
 按改动的**文件类型**判断，不按改动大小。拿不准时走 PR。
