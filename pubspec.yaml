@@ -60,6 +60,10 @@ dev_dependencies:
   flutter_driver:
     sdk: flutter
 
+dependency_overrides:
+  fluent_ui:
+    path: third_party/fluent_ui
+
 flutter:
   uses-material-design: true
   assets:
