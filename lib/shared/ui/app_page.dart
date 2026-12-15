@@ -239,6 +239,16 @@ class AppPage extends StatelessWidget {
     if (fluent && slivers == null && heading != null && !inlineBar) {
       final insets = fluentPageInsets(context);
       final title = DefaultTextStyle.merge(style: style, child: heading);
+      // 旧版标题栏没有返回按钮：可返回时在页头补一个，与 AppBar 的默认行为一致。
+      final headerLeading =
+          pageLeading ??
+          (!captionBack && Navigator.canPop(context)
+              ? AppIconButton(
+                  label: '返回',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.maybePop(context),
+                )
+              : null);
       final customActions =
           actions.isNotEmpty && actions.every((action) => action.child != null);
       final commands = customActions
@@ -280,7 +290,7 @@ class AppPage extends StatelessWidget {
                         child: Row(
                           spacing: 8,
                           children: [
-                            ?pageLeading,
+                            ?headerLeading,
                             Expanded(child: title),
                             if (!stacked)
                               for (final command in commands)

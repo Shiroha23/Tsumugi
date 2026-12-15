@@ -28,6 +28,47 @@ Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
 );
 
 void main() {
+  Future<void> pushHeaderPage(WidgetTester tester, {bool? captionBack}) async {
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => AppButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) {
+                  const page = AppPage(title: '下级页', body: SizedBox());
+                  return captionBack == null
+                      ? page
+                      : WindowCaptionScope(hasBack: captionBack, child: page);
+                },
+              ),
+            ),
+            child: const Text('打开'),
+          ),
+        ),
+        width: 600,
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('旧版标题栏下，Fluent 页头在可返回时补返回按钮', (tester) async {
+    await pushHeaderPage(tester);
+    final back = find.bySemanticsLabel('返回');
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.text('下级页'), findsNothing);
+    expect(find.text('打开'), findsOneWidget);
+  });
+
+  testWidgets('标题栏已有返回按钮时，Fluent 页头不重复显示', (tester) async {
+    await pushHeaderPage(tester, captionBack: true);
+    expect(find.text('下级页'), findsOneWidget);
+    expect(find.bySemanticsLabel('返回'), findsNothing);
+  });
+
   testWidgets('Fluent 页头保留 24 epx 顶距，命令与标题垂直居中', (tester) async {
     await tester.pumpWidget(
       _host(
