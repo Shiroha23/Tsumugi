@@ -256,6 +256,7 @@
 | 窗格展开 / 收起（紧凑与最小模式） | 展开 200 ms、收起 100 ms，曲线 (0, 0.35, 0.15, 1) | WinUI `SplitView/SplitView_themeresources.xaml` |
 | 对话框 | 出现：缩放 1.05 → 1，250 ms，曲线 (0, 0, 0, 1)；透明度 0 → 1，线性 83 ms。关闭：缩放 1 → 1.05，167 ms，曲线 (0, 0, 0, 1)；透明度 1 → 0，线性 83 ms | WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
 | 开关 | 用 `fluent_ui` 的 `ToggleSwitch`。拇指悬停 12 → 14、按下拉宽到 17，均 83 ms，曲线 (0, 0, 0, 1)；开关切换时拇指平移（WinUI 用系统的 `RepositionThemeAnimation`） | WinUI `CommonStyles/ToggleSwitch_themeresources.xaml` |
+| 视频播放控件卡片 | 出现：透明度 0 → 1 并由下方 50 上移到 0，均 300 ms 线性；隐藏：透明度 1 → 0，700 ms 线性 | WinUI `CommonStyles/MediaTransportControls_themeresources.xaml`（`ControlPanelFadeIn` / `ControlPanelFadeOut`） |
 | 弹出菜单、浮出层、工具提示 | 用 `fluent_ui` 默认动画（WinUI 用系统主题动画，数值不在公开源码中） | — |
 - 「减弱动态效果」开启时取消位移与缩放，只保留线性 83 ms 的淡入淡出（本文决定）。
 
