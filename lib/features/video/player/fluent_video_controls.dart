@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -287,7 +288,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       children: [
         AppIconButton(
           label: '上一集',
-          icon: const Icon(f.WindowsIcons.previous, size: 16),
+          icon: const Icon(fsi.FluentIcons.previous_16_filled, size: 16),
           onPressed: widget.onPrevious,
         ),
         f.FilledButton(
@@ -299,7 +300,9 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
           child: SizedBox.square(
             dimension: 40,
             child: Icon(
-              state.playing ? f.WindowsIcons.pause : f.WindowsIcons.play,
+              state.playing
+                  ? fsi.FluentIcons.pause_16_filled
+                  : fsi.FluentIcons.play_16_filled,
               size: 16,
               semanticLabel: state.playing ? '暂停' : '播放',
             ),
@@ -307,7 +310,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         ),
         AppIconButton(
           label: '下一集',
-          icon: const Icon(f.WindowsIcons.next, size: 16),
+          icon: const Icon(fsi.FluentIcons.next_16_filled, size: 16),
           onPressed: widget.onNext,
         ),
       ],

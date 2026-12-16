@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -135,8 +136,8 @@ void main() {
 
     // 图标按钮宽 40、高 32，图标是 Segoe Fluent 字形（同 MediaTransportControls）。
     for (final icon in [
-      f.WindowsIcons.previous,
-      f.WindowsIcons.next,
+      fsi.FluentIcons.previous_16_filled,
+      fsi.FluentIcons.next_16_filled,
       f.WindowsIcons.volume3,
       f.WindowsIcons.full_screen,
     ]) {
