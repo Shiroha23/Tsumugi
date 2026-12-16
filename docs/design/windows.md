@@ -62,7 +62,7 @@
 |---|---|---|---|
 | Caption | 12 / 16 | Regular（Segoe UI Variable Small 字形；见 §9） | 说明文字、元数据、徽标 |
 | Body | 14 / 20 | Regular | 正文、列表行、控件文字 |
-| Body Strong | 14 / 20 | Semibold | 列表行标题、选中的选择栏项、分组标题 |
+| Body Strong | 14 / 20 | Semibold | 选中的选择栏项、分组标题 |
 | Body Large | 18 / 24 | Regular | 不用 |
 | Subtitle | 20 / 28 | Semibold | 区块标题（「继续」「章节（N）」「收藏中」） |
 | Title | 28 / 36 | Semibold | 页面标题、面包屑 |
@@ -74,7 +74,7 @@
 
 - **圆角**：控件、`ToolTip`、设置卡片行、进度条与滑块 4（`ControlCornerRadius`）；弹出层、对话框、窗口 8（`OverlayCornerRadius`）；内容卡片、内容 Layer、横幅 8（本文决定）；封面 4。不使用其他值（源应用头部 32×32 的源图标块为 6，是放大的源图标，按比例取值）。
 - **间距**（Learn「Content layout and spacing」）：按钮之间 8，控件与上方标题 8，控件与旁边标签 12，内容区块（卡片、表面）之间 12，表面到边缘 16。同一组设置卡片行之间 4、组与组之间 28（本文决定，照 Windows 11 设置）。
-- **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项最小高 36、外边距 4,2（槽 40）；设置卡片行最小 68；列表行 60（本文决定）。
+- **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项最小高 36、外边距 4,2（槽 40）；设置卡片行与列表行最小 68。
 - **点击区域**：鼠标最小 32×32；可能用触摸的控件（阅读器、播放控件）最小 40×40。
 - **图标**：导航与按钮内 16；设置卡片 20；空状态 48。用 `FluentIcons`（Segoe Fluent Icons），缺的用 `fluentui_system_icons` 的 Regular 版，选中态用 Filled 版。
 
@@ -95,7 +95,7 @@
 ### 2.2 内容区
 
 - **内边距**：左右 24，LeftMinimal 时 12（Learn「NavigationView」的内容边距）；上 24（本文决定，与左右一致）。页面标题区高 52（NavigationView Header），页面头右侧的命令与标题垂直居中。画板的 28 / 36 不采用。
-- **最大宽度**：设置类页面内容最大宽 1000（Learn「App settings」：约 1000–1100），左对齐，单列自上而下；设置的分组标题用 Body Strong；内容浏览页（收藏、源应用、搜索、全部源）铺满，不限宽。
+- **最大宽度**：设置类页面与列表页（历史、下载、全部源）内容最大宽 1000（Learn「App settings」：约 1000–1100），左对齐，单列自上而下；窗口再宽时右侧留空，不拉长卡片；设置的分组标题用 Body Strong；内容浏览页（收藏、源应用、搜索、全部源）铺满，不限宽。
 - **页面头**：页面标题（Title）在左；页面操作在同一行靠右（`CommandBar` 的主要命令为文字按钮，次要命令收进「···」）。标题下方 16 为选择栏或第一个区块。
 
 ### 2.3 封面网格
@@ -125,7 +125,7 @@
 | 标准按钮 `Button` | 次要操作：已收藏、下载、测试连接、打开验证页 | `controlFillColorDefault` + 描边 | `controlFillColorSecondary` | `controlFillColorTertiary`、字次要色 | `controlFillColorDisabled` |
 | 文字按钮（Subtle） | 页面头命令、「···」、清除全部 | 透明 | `subtleFillColorSecondary` | `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
 | 超链接按钮 | 全部历史、查看全部、倒序、管理 | 强调色文字 | 底 `subtleFillColorSecondary` | 底 `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
-| 危险操作 | 删除配置、清除全部、清空 | 文字按钮，删除类用 `systemFillColorCritical` 字；点击后必须经 `ContentDialog` 确认 | 同文字按钮 | 同文字按钮 | 同文字按钮 |
+| 危险操作 | 删除配置、清除全部、清空 | 页面头命令（清除全部、清空）与其他文字按钮相同，用默认文字色（照画板）；页面内删除单个对象的按钮（删除配置）用 `systemFillColorCritical` 字。点击后都必须经 `ContentDialog` 确认 | 同文字按钮 | 同文字按钮 | 同文字按钮 |
 
 按钮内边距 11,5,11,6、圆角 4，图标与文字间距 8；相邻按钮间距 8。
 
@@ -133,7 +133,7 @@
 
 - **内容卡片**（「继续」卡片、搜索的「收藏中」）：圆角 8、内边距 10；整卡可点击，悬停换 `cardBackgroundFillColorSecondary`。「继续」卡片宽 200：封面 42×56（圆角 4）、标题 Body Strong 一行、进度文字 Caption 次要色、3 epx `ProgressBar`。
 - **设置卡片行**（设置各页、全部源）：照 Community Toolkit `SettingsCard`。最小高 68、内边距 16、圆角 4、描边 1；图标最大 20，图标与文字间距 20；标题 Body + 说明 12 次要色；右侧控件最小宽 120，可点击时末尾 `›` 图标 13；同组卡片间距 4；整行可点击时悬停换色。
-- **列表行**（历史、下载）：设置卡片行的变体，高 60，左侧为封面 32×42 代替图标。
+- **列表行**（历史、下载）：设置卡片行的变体，最小高 68（同 `SettingsCard`，与画板一致）、内边距 16，左侧为封面 36×48（圆角 4）代替图标，封面与文字间距 16；标题 Body、说明 Caption 次要色；右侧时间 Caption 次要色，再右为 32×32 的删除按钮（悬停整行或键盘聚焦时才显示，不显示时仍占位）。
 - **封面**：3:4、圆角 4，无描边；悬停时叠 `subtleFillColorSecondary`；右键与长按弹出 `MenuFlyout`（同 `AppActionRegion`）。
 
 ### 4.3 选择栏（类型筛选、源应用分区、小说窗格的「目录 / 阅读设置」）
@@ -277,6 +277,8 @@
 | Caption 字重 | Learn 字阶表为「Small」字形；最小字号规则写「12px Regular」 | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
 | 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
 | 设置内容最大宽 | Learn「App settings」约 1000–1100 | 900 | — | 1000 |
+| 列表行高（历史、下载） | Toolkit `SettingsCard` 最小高 68（源码） | 68，封面 36×48 | — | 68，封面 36×48 |
+| 页面头的「清除全部」「清空」 | WinUI 的 `AppBarButton` 无危险色样式 | 默认文字色 | — | 默认文字色 |
 | 页面内边距 | Learn「NavigationView」：24，Minimal 时 12 | 上 28、左右 36 | `ScaffoldPage` 24 / 12 | 24，Minimal 时 12 |
 | 导航项高度 | WinUI 最小高 36、外边距 4,2（源码） | 36 | `kPaneItemMinHeight` 40 | 最小高 36、槽 40 |
 | 选择栏 | WinUI 项内边距 12,10,12,7，短条高 3 | 项间距 20、短条 16×3 | 无 | 按 WinUI |
@@ -336,4 +338,4 @@
 | 页面转场的位移、缩放、时长与曲线 | WinUI `dxaml/phone/lib/ThemeTransitions.cpp`（`EntranceNavigationTransitionInfo`、`DrillInNavigationTransitionInfo`）与 `ThemeTransitions.h` |
 | 颜色令牌值 | `fluent_ui` 4.18.1 `styles/color_resources.dart`；2026-12-16 与 WinUI `CommonStyles/Common_themeresources_any.xaml` 的浅色、深色字典逐个比对，166 个值全部一致 |
 
-**本文决定**（规范未规定）：封面网格公式与尺寸、内容卡片圆角 8 与尺寸、列表行高 60、同组设置卡片间距 4 与组间距 28、导航项文字间距与选中字重、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、减弱动态效果的处理、各页面的结构（来自画板）。
+**本文决定**（规范未规定）：封面网格公式与尺寸、内容卡片圆角 8 与尺寸、同组设置卡片间距 4 与组间距 28、导航项文字间距与选中字重、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、减弱动态效果的处理、各页面的结构（来自画板）。
