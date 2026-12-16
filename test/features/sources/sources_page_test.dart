@@ -132,6 +132,25 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Fluent 源操作从「···」下方弹出 MenuFlyout，不是底部面板', (tester) async {
+    await tester.runAsync(
+      () => registry.importText(fixture('declarative_comic.json')),
+    );
+    await pumpPage(tester, fluent: true);
+    final button = find.bySemanticsLabel('源操作');
+    final anchor = tester.getRect(button.first);
+    await tester.tap(button.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(f.MenuFlyout), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    final menu = tester.getRect(find.byType(f.MenuFlyout));
+    expect(menu.top, greaterThanOrEqualTo(anchor.bottom - 1));
+    expect(find.text('删除'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await unmount(tester);
+  });
+
   testWidgets('Fluent 源管理分组标题为主文字色 Body Strong', (tester) async {
     await tester.runAsync(
       () => registry.importText(fixture('declarative_comic.json')),

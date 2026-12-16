@@ -517,39 +517,45 @@ class _SourceTile extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: AppActionRegion(
           onContextMenu: onActions,
-          child: FluentCardRow(
-            leading: FluentSourceIcon(source.name, size: 20),
-            title: Text(
-              source.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          // 点行或「···」都从按钮下方弹出 MenuFlyout（画板「状态与弹出层」第 8 个窗口），
+          // 不传位置时会退回到手机的底部面板。
+          child: Builder(
+            builder: (row) => FluentCardRow(
+              leading: FluentSourceIcon(source.name, size: 20),
+              title: Text(
+                source.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  Text(
+                    source.enabled ? '开' : '关',
+                    style: TextStyle(color: muted),
+                  ),
+                  AppSwitch(
+                    value: source.enabled,
+                    semanticLabel: '启用 ${source.name}',
+                    onChanged: m == null ? null : onEnabledChanged,
+                  ),
+                  Builder(
+                    builder: (button) => AppIconButton(
+                      label: '源操作',
+                      icon: const Icon(Icons.more_horiz, size: 14),
+                      onPressed: () => onActions(_bottomEnd(button)),
+                    ),
+                  ),
+                ],
+              ),
+              onPressed: () => onActions(_bottomEnd(row)),
             ),
-            subtitle: Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                Text(
-                  source.enabled ? '开' : '关',
-                  style: TextStyle(color: muted),
-                ),
-                AppSwitch(
-                  value: source.enabled,
-                  semanticLabel: '启用 ${source.name}',
-                  onChanged: m == null ? null : onEnabledChanged,
-                ),
-                AppIconButton(
-                  label: '源操作',
-                  icon: const Icon(Icons.more_horiz, size: 14),
-                  onPressed: onActions,
-                ),
-              ],
-            ),
-            onPressed: onActions,
           ),
         ),
       );
@@ -602,3 +608,10 @@ class _SourceTile extends StatelessWidget {
 }
 
 enum _SourceAction { open, update, settings, login, clearSession, remove }
+
+/// [context] 所在控件右下角的全局坐标，用作 MenuFlyout 的锚点。
+Offset? _bottomEnd(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize) return null;
+  return box.localToGlobal(box.size.bottomRight(Offset.zero));
+}
