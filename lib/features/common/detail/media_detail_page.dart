@@ -559,7 +559,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
-class _Header extends StatefulWidget {
+class _Header extends ConsumerStatefulWidget {
   static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
   static const coverWidth = 112.0;
   static const coverAspectRatio = coverWidth / 156;
@@ -579,10 +579,10 @@ class _Header extends StatefulWidget {
   final Widget actions;
 
   @override
-  State<_Header> createState() => _HeaderState();
+  ConsumerState<_Header> createState() => _HeaderState();
 }
 
-class _HeaderState extends State<_Header> {
+class _HeaderState extends ConsumerState<_Header> {
   bool _expanded = false;
 
   @override
@@ -601,17 +601,17 @@ class _HeaderState extends State<_Header> {
       final metadata = fluent.typography.caption?.copyWith(
         color: fluent.resources.textFillColorSecondary,
       );
+      final sourceName = ref.watch(
+        installedSourcesProvider().select(
+          (sources) => findInstalledSource(
+            sources.value ?? const [],
+            widget.sourceId,
+          )?.name,
+        ),
+      );
       return LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 490;
-          final sourceName = findInstalledSource(
-            ProviderScope.containerOf(
-                  context,
-                  listen: false,
-                ).read(installedSourcesProvider()).value ??
-                [],
-            widget.sourceId,
-          )?.name;
           final coverWidth = constraints.maxWidth < 360 ? 92.0 : 160.0;
           return IntrinsicHeight(
             child: Row(
