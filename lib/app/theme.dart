@@ -7,6 +7,7 @@ import '../shared/appearance/system_accent.dart';
 import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
+import '../shared/ui/fluent_control_motion.dart';
 import '../shared/ui/platform_style.dart';
 import 'page_transition.dart';
 
@@ -481,6 +482,9 @@ f.FluentThemeData buildFluentTheme(
     brightness: brightness,
     resources: resources,
     accentColor: f.ColorExtension(systemAccent).toAccentColor(),
+    toggleSwitchTheme: const f.ToggleSwitchThemeData(
+      animationCurve: fluentControlEntranceCurve,
+    ),
     buttonTheme: f.ButtonThemeData(
       hyperlinkButtonStyle: f.ButtonStyle(
         textStyle: const WidgetStatePropertyAll(

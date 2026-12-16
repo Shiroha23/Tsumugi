@@ -24,16 +24,33 @@ class FluentSelectorBar<T extends Object> extends StatefulWidget {
 }
 
 class _FluentSelectorBarState<T extends Object>
-    extends State<FluentSelectorBar<T>> {
+    extends State<FluentSelectorBar<T>>
+    with SingleTickerProviderStateMixin {
   final _items = <T, GlobalKey>{};
-  final _track = GlobalKey();
   final _scroll = ScrollController();
-  double? _indicatorLeft;
+  late final _indicator = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 167),
+    value: 1,
+  );
   T? _revealed;
   bool _showFocus = false;
 
   @override
+  void didUpdateWidget(FluentSelectorBar<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _indicator.value = 1;
+      } else {
+        _indicator.forward(from: 0);
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    _indicator.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -42,12 +59,7 @@ class _FluentSelectorBarState<T extends Object>
     if (!mounted) return;
     final item = _items[widget.selected]?.currentContext;
     final box = item?.findRenderObject() as RenderBox?;
-    final track = _track.currentContext?.findRenderObject() as RenderBox?;
-    if (item == null || box == null || track == null) return;
-    final left =
-        box.localToGlobal(Offset.zero, ancestor: track).dx +
-        (box.size.width - 16) / 2;
-    if (_indicatorLeft != left) setState(() => _indicatorLeft = left);
+    if (box == null) return;
     if (_revealed == widget.selected) return;
     _revealed = widget.selected;
     _scroll.position.ensureVisible(
@@ -70,6 +82,7 @@ class _FluentSelectorBarState<T extends Object>
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
     final colors = theme.resources;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     return CallbackShortcuts(
       bindings: {
@@ -91,22 +104,19 @@ class _FluentSelectorBarState<T extends Object>
                 controller: _scroll,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Stack(
-                  key: _track,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (index, segment) in segments.indexed)
-                          Semantics(
-                            key: _items.putIfAbsent(
-                              segment.value,
-                              GlobalKey.new,
-                            ),
-                            selected: segment.value == widget.selected,
-                            inMutuallyExclusiveGroup: true,
-                            label: '第 ${index + 1} 项，共 ${segments.length} 项',
-                            child: f.HoverButton(
+                    for (final (index, segment) in segments.indexed)
+                      Semantics(
+                        key: _items.putIfAbsent(segment.value, GlobalKey.new),
+                        selected: segment.value == widget.selected,
+                        inMutuallyExclusiveGroup: true,
+                        label: '第 ${index + 1} 项，共 ${segments.length} 项',
+                        child: Stack(
+                          alignment: Alignment.bottomCenter,
+                          children: [
+                            f.HoverButton(
                               onPressed: widget.onChanged == null
                                   ? null
                                   : () => widget.onChanged!(segment.value),
@@ -145,28 +155,45 @@ class _FluentSelectorBarState<T extends Object>
                                 );
                               },
                             ),
-                          ),
-                      ],
-                    ),
-                    if (_indicatorLeft != null)
-                      AnimatedPositioned(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 167),
-                        curve: fluentRepositionCurve,
-                        left: _indicatorLeft,
-                        bottom: 0,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 16,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(1),
-                              color: theme.accentColor.defaultBrushFor(
-                                theme.brightness,
+                            if (segment.value == widget.selected)
+                              Positioned(
+                                bottom: 0,
+                                child: IgnorePointer(
+                                  child: AnimatedBuilder(
+                                    animation: _indicator,
+                                    builder: (context, child) {
+                                      final progress = reduce
+                                          ? 1.0
+                                          : fluentControlEntranceCurve
+                                                .transform(_indicator.value);
+                                      return Opacity(
+                                        opacity: progress,
+                                        child: Transform.scale(
+                                          scaleX: 1 + 3 * progress,
+                                          scaleY: 1,
+                                          child: child,
+                                        ),
+                                      );
+                                    },
+                                    child: SizedBox(
+                                      width: 4,
+                                      height: 3,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            1,
+                                          ),
+                                          color: theme.accentColor
+                                              .defaultBrushFor(
+                                                theme.brightness,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                   ],
