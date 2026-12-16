@@ -244,20 +244,203 @@ class AppProgressBar extends StatelessWidget {
 void showAppMessage(
   BuildContext context, {
   required Widget content,
-  Duration duration = const Duration(seconds: 4),
+  Duration? duration,
   bool replace = false,
 }) {
   if (_fluent(context)) {
-    f.displayInfoBar(
+    _showFluentMessage(
       context,
-      duration: duration,
-      builder: (_, close) => f.InfoBar(title: content, onClose: close),
+      content,
+      duration ?? const Duration(seconds: 3),
     );
     return;
   }
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (replace) messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(content: content, duration: duration));
+  messenger?.showSnackBar(
+    SnackBar(
+      content: content,
+      duration: duration ?? const Duration(seconds: 4),
+    ),
+  );
+}
+
+// The content navigators fill the NavigationView Layer. Full-window routes
+// use the root overlay. Keep a single message across both kinds of overlay.
+final _fluentMessages = Expando<OverlayEntry>();
+
+void _showFluentMessage(
+  BuildContext context,
+  Widget content,
+  Duration duration,
+) {
+  // App-wide callers can supply the overlay's own context.
+  final state = context is StatefulElement ? context.state : null;
+  final overlay = state is OverlayState ? state : Overlay.of(context);
+  final root = Overlay.maybeOf(context, rootOverlay: true) ?? overlay;
+  final previous = _fluentMessages[root];
+  previous?.remove();
+  previous?.dispose();
+
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  final useAcrylic = f.DisableAcrylic.of(context) == null;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    maintainState: true,
+    builder: (_) => themes.wrap(
+      _FluentMessage(
+        content: content,
+        duration: duration,
+        useAcrylic: useAcrylic,
+        onDismissed: () {
+          if (_fluentMessages[root] != entry) return;
+          _fluentMessages[root] = null;
+          entry.remove();
+          entry.dispose();
+        },
+      ),
+    ),
+  );
+  _fluentMessages[root] = entry;
+  overlay.insert(entry);
+}
+
+class _FluentMessage extends StatefulWidget {
+  const _FluentMessage({
+    required this.content,
+    required this.duration,
+    required this.useAcrylic,
+    required this.onDismissed,
+  });
+
+  final Widget content;
+  final Duration duration;
+  final bool useAcrylic;
+  final VoidCallback onDismissed;
+
+  @override
+  State<_FluentMessage> createState() => _FluentMessageState();
+}
+
+class _FluentMessageState extends State<_FluentMessage>
+    with SingleTickerProviderStateMixin {
+  static const _flyoutCurve = Cubic(0, 0, 0, 1);
+  late final _animation = AnimationController(vsync: this)
+    ..addStatusListener((status) {
+      if (_closing && status == AnimationStatus.dismissed) widget.onDismissed();
+    });
+  // FlyoutPage applies the transition curve to the route and again to its fade.
+  late final _opacity = _animation
+      .drive(CurveTween(curve: _flyoutCurve))
+      .drive(CurveTween(curve: _flyoutCurve));
+  late final Timer _timer;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.duration, _close);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animation.duration = MediaQuery.disableAnimationsOf(context)
+        ? fluentControlFadeDuration
+        : f.FluentTheme.of(context).mediumAnimationDuration;
+    if (_animation.isDismissed && !_closing) _animation.forward();
+  }
+
+  void _close() {
+    if (_closing) return;
+    _timer.cancel();
+    setState(() => _closing = true);
+    _animation.reverse();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _animation.dispose();
+    // The content navigator can disappear while the window stays mounted.
+    scheduleMicrotask(widget.onDismissed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    final closeLabel = f.FluentLocalizations.of(context).closeButtonLabel;
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 24,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: IgnorePointer(
+          ignoring: _closing,
+          child: ExcludeSemantics(
+            excluding: _closing,
+            child: FadeTransition(
+              opacity: _opacity,
+              child: SizedBox(
+                height: 48,
+                child: f.FlyoutContent(
+                  constraints: const BoxConstraints(),
+                  // FlyoutContent already insets its child by the 1 px stroke.
+                  padding: const EdgeInsets.fromLTRB(15, 0, 7, 0),
+                  useAcrylic: widget.useAcrylic,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      f.WindowsIcon(
+                        f.WindowsIcons.info_solid,
+                        fallbackIcon: f.FluentIcons.info_solid,
+                        size: 16,
+                        color: theme.accentColor.defaultBrushFor(
+                          theme.brightness,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: DefaultTextStyle.merge(
+                            style: theme.typography.bodyStrong?.copyWith(
+                              color: theme.resources.textFillColorPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            child: widget.content,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox.square(
+                        dimension: 32,
+                        child: f.Tooltip(
+                          message: closeLabel,
+                          child: f.IconButton(
+                            onPressed: _close,
+                            icon: Icon(
+                              f.FluentIcons.chrome_close,
+                              size: 12,
+                              color: theme.resources.textFillColorSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class AppActionChip extends StatelessWidget {

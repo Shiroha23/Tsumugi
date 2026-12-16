@@ -319,6 +319,7 @@ GoRouter router(Ref ref) {
     routes: fluent
         ? [
             ShellRoute(
+              navigatorKey: ref.watch(fluentContentNavigatorKeyProvider),
               pageBuilder: (_, state, navigator) => AppRoutePage<void>(
                 key: state.pageKey,
                 child: navigator,

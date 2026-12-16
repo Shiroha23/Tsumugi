@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -5,6 +6,7 @@ import '../../sources/registry/providers.dart';
 import '../../sources/script/script_ui.dart';
 import '../../sources/session/source_sessions.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/platform_style.dart';
 import 'inappwebview_cookie_store.dart';
 import 'inappwebview_page.dart';
 import 'source_verification.dart';
@@ -22,6 +24,10 @@ part 'providers.g.dart';
 @Riverpod(keepAlive: true)
 GlobalKey<NavigatorState> rootNavigatorKey(Ref ref) =>
     GlobalKey<NavigatorState>(debugLabel: 'root');
+
+final fluentContentNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => GlobalKey<NavigatorState>(debugLabel: 'fluent-content'),
+);
 
 /// 根 ScaffoldMessenger（`MaterialApp.scaffoldMessengerKey`），用于 `tsumugi.ui.toast`。
 @Riverpod(keepAlive: true)
@@ -69,12 +75,20 @@ SourceVerification sourceVerification(Ref ref) => RegistrySourceVerification(
 @Riverpod(keepAlive: true)
 ScriptUi webViewScriptUi(Ref ref) {
   final navigator = ref.watch(rootNavigatorKeyProvider);
+  final fluentContentNavigator = ref.watch(fluentContentNavigatorKeyProvider);
   return WebViewScriptUi(
     verifier: ref.watch(sourceVerifierProvider),
     isForeground: ref.watch(appInForegroundProvider),
     showToast: (sourceId, message) {
-      final context = navigator.currentState?.overlay?.context;
-      if (context == null) return;
+      final rootContext = navigator.currentState?.overlay?.context;
+      if (rootContext == null) return;
+      final layerContext = fluentContentNavigator.currentState?.context;
+      final context =
+          AppPlatformStyle.of(rootContext) == AppPlatformStyle.fluent &&
+              layerContext != null &&
+              ModalRoute.of(layerContext)?.isCurrent == true
+          ? fluentContentNavigator.currentState?.overlay?.context ?? rootContext
+          : rootContext;
       // 标明来源，避免源脚本的提示被误认为应用自身的提示。
       showAppMessage(
         context,

@@ -167,13 +167,18 @@ void main() {
   });
 
   group('AboutPage', () {
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester, {bool fluent = false}) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
           ],
-          child: const MaterialApp(home: AboutPage()),
+          child: fluent
+              ? const AppPlatformStyleScope(
+                  style: AppPlatformStyle.fluent,
+                  child: f.FluentApp(home: AboutPage()),
+                )
+              : const MaterialApp(home: AboutPage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -187,29 +192,44 @@ void main() {
       expect(find.text(releasesUrl), findsOneWidget);
     });
 
-    testWidgets('复制源码地址', (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    for (final fluent in [false, true]) {
+      testWidgets(fluent ? 'Fluent 复制源码地址并显示浮动提示' : '复制源码地址', (tester) async {
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
-          null,
-        ),
-      );
-      await pump(tester);
-      await tester.tap(findTooltip('复制地址').first);
-      await tester.pump();
-      expect(copied, sourceRepositoryUrl);
-      expect(find.text('已复制'), findsOneWidget);
-    });
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await pump(tester, fluent: fluent);
+        await tester.tap(
+          fluent ? find.text('源码仓库') : findTooltip('复制地址').first,
+        );
+        if (fluent) {
+          await tester.pumpAndSettle();
+        } else {
+          await tester.pump();
+        }
+        expect(copied, sourceRepositoryUrl);
+        final message = find.text('已复制');
+        expect(message, findsOneWidget);
+        if (fluent) {
+          expect(
+            find.ancestor(of: message, matching: find.byType(f.FlyoutContent)),
+            findsOneWidget,
+          );
+        }
+      });
+    }
 
     testWidgets('打开第三方许可证页', (tester) async {
       LicenseRegistry.reset();
