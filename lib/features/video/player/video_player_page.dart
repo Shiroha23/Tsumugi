@@ -28,6 +28,7 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import 'fluent_player_error.dart';
 import 'fluent_video_controls.dart';
 import 'video_audio_session.dart';
 import 'video_background_playback.dart';
@@ -1233,6 +1234,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   Widget _buildPlayer(BuildContext context) {
     if (_error case final error?) {
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+        return FluentPlayerError(
+          error: error,
+          sourceId: widget.sourceId,
+          onRetry: _load,
+        );
+      }
       return ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: Center(
