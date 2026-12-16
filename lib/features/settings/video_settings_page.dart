@@ -59,7 +59,9 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
   @override
   Widget build(BuildContext context) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final enabled = _settings?.backgroundPlayback ?? false;
+      // 桌面播放页不在切到后台时暂停（video_player_page 的
+      // pauseUponEnteringBackgroundMode 只对触屏平台生效），也没有系统媒体控件，
+      // 所以这里如实显示为始终开启、不可切换，不读写保存的设置。
       return FluentSettingsPage(
         section: '视频',
         children: [
@@ -69,18 +71,16 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
               child: AppIcon(Icons.smart_display_outlined, size: 16),
             ),
             title: const Text('后台继续播放'),
-            subtitle: const Text('切到后台或锁屏时继续播放声音。下次打开播放页时生效。'),
-            trailing: Row(
+            subtitle: const Text('在 Windows 上，窗口最小化或切到其他应用时始终继续播放。'),
+            trailing: const Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
-                Text(enabled ? '开' : '关'),
+                Text('开'),
                 AppSwitch(
                   semanticLabel: '后台继续播放',
-                  value: enabled,
-                  onChanged: _settings == null || _saving
-                      ? null
-                      : _setBackgroundPlayback,
+                  value: true,
+                  onChanged: null,
                 ),
               ],
             ),

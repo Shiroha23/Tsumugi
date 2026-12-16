@@ -71,7 +71,7 @@ void main() {
           lessThan(tester.getTopLeft(find.text('WebDAV 同步')).dy),
         );
         if (platform == TargetPlatform.windows) {
-          expect(find.text('后台播放与锁屏控制'), findsOneWidget);
+          expect(find.text('后台播放'), findsOneWidget);
           expect(find.text('历史和下载可从左侧导航打开。'), findsNothing);
           final positions = [
             for (final title in ['外观', '视频', 'WebDAV 同步', '关于 Tsumugi'])
@@ -124,4 +124,30 @@ void main() {
       );
     });
   }
+
+  testWidgets('Windows 上后台播放固定为开、不可切换，也不改保存的设置', (tester) async {
+    final store = MemoryVideoSettingsStore(
+      const VideoSettings(backgroundPlayback: false),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [videoSettingsStoreProvider.overrideWithValue(store)],
+        child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          localizationsDelegates: const [f.FluentLocalizations.delegate],
+          builder: (_, child) =>
+              f.FluentTheme(data: f.FluentThemeData(), child: child!),
+          home: const VideoSettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final toggle = tester.widget<AppSwitch>(find.byType(AppSwitch));
+    expect(toggle.value, isTrue);
+    expect(toggle.onChanged, isNull);
+    expect(find.text('开'), findsOneWidget);
+    await tester.tap(find.byType(AppSwitch));
+    await tester.pumpAndSettle();
+    expect((await store.load()).backgroundPlayback, isFalse);
+  });
 }

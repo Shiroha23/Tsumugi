@@ -33,7 +33,8 @@ class MePage extends StatelessWidget {
             setting: true,
             leading: const Icon(Icons.smart_display_outlined),
             title: const Text('视频'),
-            subtitle: const Text('后台播放与锁屏控制'),
+            // 桌面没有锁屏与系统媒体控件，只写后台播放。
+            subtitle: const Text('后台播放'),
             onTap: () => context.push(MeRoutes.video),
           ),
           AppListTile(
