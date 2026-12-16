@@ -90,7 +90,7 @@
 | 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；点汉堡按钮以覆盖方式临时展开 |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格 |
 
-窗格内容自上而下：搜索框 `TextBox` → 收藏 / 历史 / 下载 → 分隔线（`NavigationViewItemSeparator`）→ 常用源（最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。常用源用「最近打开」只决定显示哪 8 个；这 8 个按源管理页的顺序排列（用户可在源管理页调整），点击某个源不会改变它在窗格里的位置（本文决定：导航项不在点击时移动）。Compact 模式：源图标块接在分隔线后，「源管理」图标在底部「设置」上方。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
+窗格内容自上而下：搜索框 `TextBox` → 收藏 / 历史 / 下载 → 分隔线（`NavigationViewItemSeparator`）→ 源（按用户排序，最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。窗格里的源由用户排序：顺序与源管理页相同（在源管理页拖动调整），取前 8 个；不按最近打开排序，点击某个源不会改变它的位置（照画板评论：源列表的排序由用户决定）。Compact 模式：源图标块接在分隔线后，「源管理」图标在底部「设置」上方。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
 
 ### 2.2 内容区
 
@@ -296,7 +296,7 @@
 | 缺图封面占位 | 应用决定封面占位 | 原封面尺寸、`subtleFillColorSecondary`、圆角 4、居中图标 | — | 保留封面尺寸与底色（照画板） |
 | 选择栏 | WinUI 项内边距 12,10,12,7，短条高 3 | 项间距 20、短条 16×3 | 无 | 按 WinUI |
 | 测试连接结果 | Learn：InfoBar 不用于直接回应用户操作 | — | — | 按钮旁的 Caption 文字 |
-| 窗格的源 | WinUI `NavigationView` 支持 `MenuItems` 分隔线与 `FooterMenuItems`；导航项顺序由应用决定 | 去掉「源」标题与「管理」，分隔线后接常用源，「源管理」在底部「设置」上方 | — | 照画板；常用源按源管理页顺序，点击不重排 |
+| 窗格的源 | WinUI `NavigationView` 支持 `MenuItems` 分隔线与 `FooterMenuItems`；导航项顺序由应用决定 | 去掉「源」标题与「管理」，分隔线后接常用源，「源管理」在底部「设置」上方 | — | 照画板；源按用户在源管理页的排序，取前 8 个，点击不重排 |
 | 临时提示（如「已复制」） | Learn：InfoBar 不用于直接回应用户操作；WinUI 无应用内浮动通知控件 | 内容区底部居中、距底 24，浮出层表面，圆角 8，3 秒后消失 | `displayInfoBar` 把半透明 InfoBar 浮在内容上，外包无圆角的 `PhysicalModel(elevation: 8)` | 照画板 |
 | 标题栏应用标志 | [Learn「Title bar customization」](https://learn.microsoft.com/windows/apps/develop/title-bar) 示例为 16×16 应用图标 | 强调色 T 标志，16×16、圆角 4、字号 10 粗体 | — | 共用应用标志（照画板） |
 | 内容卡片 | [Learn「Layering」](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) 的 Card elevation 8 | 1 epx 描边、圆角 8、无阴影 | — | 无阴影（照画板） |
