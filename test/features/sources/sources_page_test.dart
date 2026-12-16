@@ -92,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Fluent 全部源空状态和导入操作统一定位', (tester) async {
+  testWidgets('Fluent 源管理空状态和导入操作统一定位', (tester) async {
     await pumpPage(tester, fluent: true);
     final empty = find.byType(FluentEmptyPosition);
     final icon = find.descendant(of: empty, matching: find.byType(AppIcon));
@@ -105,12 +105,12 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Fluent 全部源页头与选择栏按画板排布', (tester) async {
+  testWidgets('Fluent 源管理页头与选择栏按画板排布', (tester) async {
     await tester.runAsync(
       () => registry.importText(fixture('declarative_comic.json')),
     );
     await pumpPage(tester, fluent: true);
-    final title = find.text('全部源');
+    final title = find.text('源管理');
     final all = find.text('全部');
     final comics = find.text('漫画');
     final resources = f.FluentTheme.of(tester.element(all)).resources;
@@ -132,7 +132,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Fluent 全部源分组标题为主文字色 Body Strong', (tester) async {
+  testWidgets('Fluent 源管理分组标题为主文字色 Body Strong', (tester) async {
     await tester.runAsync(
       () => registry.importText(fixture('declarative_comic.json')),
     );

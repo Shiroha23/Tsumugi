@@ -114,25 +114,19 @@ GoRouter router(Ref ref) {
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: Routes.sources,
-              pageBuilder: (context, state) => _page(
+              path: fluent ? SourcesRoutes.manage : Routes.sources,
+              pageBuilder: (_, state) => _page(
                 state,
-                AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                    ? const SourcesPage()
-                    : const SourcesLauncherPage(),
+                fluent ? const SourcesPage() : const SourcesLauncherPage(),
                 inFrame: fluent,
               ),
               routes: [
-                GoRoute(
-                  path: SourcesRoutes.managePattern,
-                  redirect: (context, state) =>
-                      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                      ? state.uri
-                            .replace(path: SourcesRoutes.launcher)
-                            .toString()
-                      : null,
-                  pageBuilder: (_, state) => _page(state, const SourcesPage()),
-                ),
+                if (!fluent)
+                  GoRoute(
+                    path: SourcesRoutes.managePattern,
+                    pageBuilder: (_, state) =>
+                        _page(state, const SourcesPage()),
+                  ),
               ],
             ),
           ],
@@ -315,7 +309,7 @@ GoRouter router(Ref ref) {
     navigatorKey: rootKey,
     initialLocation: Routes.library,
     observers: [BackRouteObserver()],
-    redirect: (_, state) => legacyRedirect(state.uri),
+    redirect: (_, state) => legacyRedirect(state.uri, fluent: fluent),
     routes: fluent
         ? [
             ShellRoute(
@@ -343,13 +337,13 @@ final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
 );
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
-/// `/explore` → `/sources`，`/settings[/…]` → `/me[/…]`；查询串保留。其他地址返回 null。
-String? legacyRedirect(Uri uri) {
+/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 的 `/sources` 也指向源管理。
+String? legacyRedirect(Uri uri, {bool fluent = false}) {
   const settings = '/settings';
   final path = uri.path;
   final String target;
-  if (path == '/explore') {
-    target = SourcesRoutes.launcher;
+  if (path == '/explore' || (fluent && path == SourcesRoutes.launcher)) {
+    target = fluent ? SourcesRoutes.manage : SourcesRoutes.launcher;
   } else if (path == settings || path.startsWith('$settings/')) {
     target = '${MeRoutes.root}${path.substring(settings.length)}';
   } else {

@@ -10,8 +10,10 @@ import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
+import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/sources_launcher_page.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
@@ -23,6 +25,7 @@ import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
 
 const _compact = Size(400, 800);
 const _medium = Size(700, 800);
@@ -40,13 +43,11 @@ Future<AppHarness> _pump(WidgetTester tester, Size size) async {
 Finder _sidebar(SidebarItem item) =>
     find.byKey(ValueKey('sidebar-${item.name}'));
 
+f.NavigationPane _pane(WidgetTester tester) =>
+    tester.widget<f.NavigationView>(find.byType(f.NavigationView)).pane!;
+
 bool _selected(WidgetTester tester, SidebarItem item) =>
-    tester
-        .widget<f.NavigationView>(find.byType(f.NavigationView))
-        .pane!
-        .selectedItem
-        .key ==
-    ValueKey('sidebar-${item.name}');
+    _pane(tester).selectedItem.key == ValueKey('sidebar-${item.name}');
 
 void main() {
   test('按宽度分三档', () {
@@ -75,12 +76,21 @@ void main() {
     expect(sidebarSelection('/me/downloads'), SidebarItem.downloads);
     expect(sidebarSelection('/sources'), SidebarItem.sources);
     expect(sidebarSelection('/sources/manage'), SidebarItem.sources);
+    expect(sidebarSelection('/sources', fluent: true), isNull);
+    expect(
+      sidebarSelection('/sources/manage', fluent: true),
+      SidebarItem.sources,
+    );
+    expect(
+      sidebarSelection('/sources/manage/repositories', fluent: true),
+      SidebarItem.sources,
+    );
     expect(sidebarSelection('/me'), SidebarItem.settings);
     expect(sidebarSelection('/me/about'), SidebarItem.settings);
     expect(sidebarSelection('/source/a'), isNull);
   });
 
-  testWidgets('最少模式：汉堡菜单切换收藏 / 源 / 设置', (tester) async {
+  testWidgets('最少模式：汉堡菜单切换收藏 / 源管理 / 设置', (tester) async {
     final app = await _pump(tester, _compact);
     Future<void> choose(SidebarItem item) async {
       await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
@@ -94,7 +104,7 @@ void main() {
     await choose(SidebarItem.sources);
     await tester.pumpAndSettle();
 
-    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(app.router.state.uri.path, SourcesRoutes.manage);
     expect(find.text('还没有安装任何源'), findsOneWidget);
 
     await choose(SidebarItem.settings);
@@ -117,32 +127,94 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('全部源、管理和旧的管理地址进入同一个 Fluent 页面', (tester) async {
-    final app = await _pump(tester, const Size(1280, 800));
-    try {
-      void expectAllSources() {
-        expect(app.router.state.uri.path, SourcesRoutes.launcher);
+  for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
+    testWidgets('$mode 窗格的分隔线和源管理 footer', (tester) async {
+      final app = AppHarness(
+        FakeFactory(FakeSource.new),
+        style: AppPlatformStyle.fluent,
+      );
+      try {
+        const id = 'com.example.badge';
+        await app.install(tester, [fakeManifestJson(id, explore: true)]);
+        await app.pump(tester, size: size);
+        expect(find.text('源'), findsNothing);
+        expect(find.text('管理'), findsNothing);
+        expect(find.byKey(const ValueKey('sidebar-manage')), findsNothing);
+
+        final separator = find.byKey(
+          const ValueKey('sidebar-source-separator'),
+        );
+        final line = find.descendant(
+          of: separator,
+          matching: find.byType(DecoratedBox),
+        );
+        final paneWidth = size == _medium
+            ? AppSidebar.fluentCompactWidth
+            : AppSidebar.fluentWidth;
+        final separatorBounds = tester.getRect(separator);
+        final lineBounds = tester.getRect(line);
+        expect(separatorBounds.size, Size(paneWidth, 13));
+        expect(lineBounds.size, Size(paneWidth - 32, 1));
+        expect(
+          lineBounds.topLeft - separatorBounds.topLeft,
+          const Offset(16, 6),
+        );
+        expect(
+          (tester.widget<DecoratedBox>(line).decoration as BoxDecoration).color,
+          f.FluentTheme.of(tester.element(separator))
+              .resources
+              .dividerStrokeColorDefault,
+        );
+        expect(
+          tester.getBottomLeft(_sidebar(SidebarItem.downloads)).dy,
+          lessThanOrEqualTo(separatorBounds.top),
+        );
+        expect(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('sidebar-source-$id')))
+              .dy,
+          greaterThanOrEqualTo(separatorBounds.bottom),
+        );
+
+        final manage = _sidebar(SidebarItem.sources);
+        expect(_pane(tester).footerItems.map((item) => item.key), const [
+          ValueKey('sidebar-sources'),
+          ValueKey('sidebar-settings'),
+        ]);
+        expect(
+          tester.getCenter(_sidebar(SidebarItem.settings)).dy -
+              tester.getCenter(manage).dy,
+          38,
+        );
+        if (size == _medium) {
+          final tooltip = tester.widget<f.Tooltip>(
+            find.ancestor(of: manage, matching: find.byType(f.Tooltip)),
+          );
+          expect(tooltip.message ?? tooltip.richMessage?.toPlainText(), '源管理');
+          expect(find.text('源管理'), findsNothing);
+        } else {
+          expect(
+            find.descendant(of: manage, matching: find.text('源管理')),
+            findsOneWidget,
+          );
+        }
+
+        await tester.tap(manage);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, SourcesRoutes.manage);
         expect(find.byType(SourcesPage), findsOneWidget);
         expect(find.byType(SourcesLauncherPage), findsNothing);
         expect(_selected(tester, SidebarItem.sources), isTrue);
-      }
 
-      await tester.tap(_sidebar(SidebarItem.sources));
-      await tester.pumpAndSettle();
-      expectAllSources();
-      await tester.tap(_sidebar(SidebarItem.library));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
-      await tester.pumpAndSettle();
-      expectAllSources();
-      app.router.go('${SourcesRoutes.manage}?from=legacy');
-      await tester.pumpAndSettle();
-      expectAllSources();
-      expect(app.router.state.uri.queryParameters['from'], 'legacy');
-    } finally {
-      await app.dispose(tester);
-    }
-  });
+        await tester.tap(find.widgetWithText(f.Button, '规则仓库'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RepositoriesPage), findsOneWidget);
+        expect(_selected(tester, SidebarItem.sources), isTrue);
+      } finally {
+        await app.dispose(tester);
+      }
+    });
+  }
 
   testWidgets('Compact 窗格保留 20×20 源图标并沿图标条居中', (tester) async {
     final app = await _pump(tester, const Size(900, 800));
@@ -226,7 +298,7 @@ void main() {
 
     await tester.tap(_sidebar(SidebarItem.sources));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(app.router.state.uri.path, SourcesRoutes.manage);
     expect(_selected(tester, SidebarItem.sources), isTrue);
 
     await tester.tap(_sidebar(SidebarItem.library));
@@ -235,7 +307,32 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('宽屏：侧栏「源」分组列出最近打开的前 8 个源，管理与全部源可达', (tester) async {
+  test('Fluent 窗格排序按 sortOrder 取前 8 个，打开记录变化不影响结果', () async {
+    final app = AppHarness(FakeFactory());
+    addTearDown(app.db.close);
+    final ids = [for (var i = 0; i < 10; i++) 'com.example.s$i'];
+    for (final id in ids) {
+      await app.registry.importText(fakeManifestJson(id, explore: true));
+    }
+    await app.registry.reorder(ids.reversed.toList());
+    final sources = (await app.registry.getAll()).reversed.toList();
+    final initial = const ExplorePreferences.empty();
+    final withRecent = initial.opened(ids[0], 100).opened(ids[3], 200);
+    final before = orderExploreSources(sources, initial.recent);
+    final after = orderExploreSources(sources, withRecent.recent);
+    expect(after.first.id, ids[3]);
+    expect(before, isNot(after));
+    final expected = ids.reversed.take(8);
+    for (final input in [sources, before, after]) {
+      expect(
+        fluentSidebarSources(input, sidebarSourceLimit).map((s) => s.id),
+        expected,
+      );
+    }
+    expect(sources.map((s) => s.id), ids);
+  });
+
+  testWidgets('Fluent 窗格显示用户排序的前 8 个可浏览源，点击后顺序不变', (tester) async {
     final ids = [for (var i = 0; i < 10; i++) 'com.example.s$i'];
     final app = AppHarness(
       FakeFactory(FakeSource.new),
@@ -245,42 +342,73 @@ void main() {
       ),
     );
     await app.install(tester, [
+      fakeManifestJson('com.example.plain', name: '只搜'),
       for (final (i, id) in ids.indexed)
         fakeManifestJson(id, name: '源$i', explore: true),
-      fakeManifestJson('com.example.plain', name: '只搜'),
     ]);
     await app.pump(tester, size: _expanded);
     Finder source(String id) => find.byKey(ValueKey('sidebar-source-$id'));
 
-    // 最近打开的在前，其余按注册表顺序；只支持搜索的源不列出。
-    final listed = [
-      for (final id in ids)
-        if (source(id).evaluate().isNotEmpty) id,
-    ];
-    expect(listed.length, sidebarSourceLimit);
-    expect(listed, containsAll([ids[8], ids[9]]));
+    List<String> visibleSources() =>
+        ids.where((id) => source(id).evaluate().isNotEmpty).toList()..sort(
+          (a, b) => tester
+              .getTopLeft(source(a))
+              .dy
+              .compareTo(tester.getTopLeft(source(b)).dy),
+        );
+
+    final before = visibleSources();
+    expect(before, ids.take(sidebarSourceLimit));
     expect(source('com.example.plain'), findsNothing);
-    expect(
-      tester.getTopLeft(source(ids[8])).dy,
-      lessThan(tester.getTopLeft(source(ids[9])).dy),
-    );
-    expect(
-      tester.getTopLeft(source(ids[9])).dy,
-      lessThan(tester.getTopLeft(source(ids[0])).dy),
-    );
-    expect(find.text('全部源（11）'), findsOneWidget);
 
-    await tester.tap(source(ids[0]));
+    await tester.tap(source(ids[3]));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/source/${ids[0]}');
+    expect(app.router.state.uri.path, '/source/${ids[3]}');
+    expect(app.explorePreferences.value.recent.first.sourceId, ids[3]);
+    expect(visibleSources(), before);
+    await app.dispose(tester);
+  });
 
-    app.router.go('/sources');
+  testWidgets('Fluent 源管理页拖动排序后更新窗格', (tester) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.fluent,
+    );
+    const ids = [
+      'com.example.first',
+      'com.example.second',
+      'com.example.third',
+    ];
+    await app.install(tester, [
+      for (final id in ids) fakeManifestJson(id, explore: true),
+    ]);
+    await app.pump(tester, size: _expanded);
+    Iterable<Key?> sidebarKeys() =>
+        _pane(tester).items
+            .whereType<f.PaneItem>()
+            .skip(3)
+            .map((item) => item.key);
+    ValueKey<String> keyFor(String id) => ValueKey('sidebar-source-$id');
+    expect(sidebarKeys(), ids.map(keyFor));
+
+    await tester.tap(_sidebar(SidebarItem.sources));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('sidebar-manage')));
+    await tester.tap(findTooltip('更多'));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, SourcesRoutes.launcher);
-    expect(find.text('全部源'), findsOneWidget);
-    expect(_selected(tester, SidebarItem.sources), isTrue);
+    await tester.tap(find.text('排序'));
+    await tester.pumpAndSettle();
+    final handles = find.byType(ReorderableDragStartListener);
+    final start = tester.getCenter(handles.first);
+    final end = tester.getCenter(handles.last);
+    final drag = await tester.startGesture(start);
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await drag.moveBy((end - start) / 10);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(sidebarKeys(), [keyFor(ids[1]), keyFor(ids[2]), keyFor(ids[0])]);
     await app.dispose(tester);
   });
 
@@ -329,10 +457,7 @@ void main() {
       expect(y(downloads) - y(history), 38);
       final sourceCenters = [y(sourceA), y(sourceB)]..sort();
       expect(sourceCenters.last - sourceCenters.first, 38);
-      expect(y(sources) - sourceCenters.last, 38);
-      if (size == _medium) {
-        expect(sourceCenters.first - y(downloads), 38);
-      }
+      expect(y(settings) - y(sources), 38);
     }
     await app.dispose(tester);
   });
@@ -432,9 +557,12 @@ void main() {
     expect(app.router.state.uri.path, '/me');
     expect(find.widgetWithText(AppListTile, 'WebDAV 同步'), findsOneWidget);
 
-    app.router.go('/explore');
-    await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, '/sources');
+    for (final path in ['/explore', SourcesRoutes.launcher]) {
+      app.router.go('$path?from=$path');
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.path, SourcesRoutes.manage);
+      expect(app.router.state.uri.queryParameters['from'], path);
+    }
 
     app.router.go('/search');
     await tester.pumpAndSettle();

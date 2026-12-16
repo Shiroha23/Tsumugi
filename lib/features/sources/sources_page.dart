@@ -164,11 +164,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               ref.invalidate(installedSourcesProvider());
               await ref.read(installedSourcesProvider().future);
             },
-      title: _sorting
-          ? '拖动调整顺序'
-          : fluent
-          ? '全部源'
-          : '源管理',
+      title: _sorting ? '拖动调整顺序' : '源管理',
       actions: _sorting
           ? [
               AppPageAction.custom(
