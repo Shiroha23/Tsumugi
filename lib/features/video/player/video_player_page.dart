@@ -1139,9 +1139,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       onSelected: _player.setRate,
       items: [
         for (final s in _speeds)
-          AppMenuItem(value: s, selected: s == _rate, label: '${s}x'),
+          AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
       ],
-      child: Text('${_rate}x'),
+      child: Text('$_rate×'),
     ),
   ];
 

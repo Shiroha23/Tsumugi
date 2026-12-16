@@ -556,6 +556,7 @@ class AppMenuButton<T> extends StatelessWidget {
             message: tooltip,
             child: AppButton(
               variant: AppButtonVariant.secondary,
+              icon: icon,
               onPressed: onPressed,
               child: child!,
             ),

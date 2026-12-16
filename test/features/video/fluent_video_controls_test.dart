@@ -16,6 +16,7 @@ void main() {
     WidgetTester tester,
     StreamController<double> volumes, {
     Brightness brightness = Brightness.light,
+    List<Widget> options = const [],
   }) async {
     final requested = <double>[];
     final playback = FakePlayback(
@@ -40,7 +41,7 @@ void main() {
             onVolume: requested.add,
             volume: 50,
             volumeChanges: volumes.stream,
-            options: const [],
+            options: options,
           ),
         ),
       ),
@@ -92,6 +93,58 @@ void main() {
       const f.ResourceDictionary.dark().textFillColorPrimary,
     );
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('控件卡片照画板：内边距 10/16/8，按钮为无边框的 subtle 按钮', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpControls(
+      tester,
+      volumes,
+      options: [
+        AppMenuButton<double>(
+          tooltip: '倍速',
+          onSelected: (_) {},
+          items: const [AppMenuItem(value: 1.0, selected: true, label: '1.0×')],
+          child: const Text('1.0×'),
+        ),
+      ],
+    );
+    final surface = tester.widget<Padding>(
+      find.byKey(const ValueKey('fluent-video-controls-surface')),
+    );
+    expect(surface.padding, const EdgeInsets.fromLTRB(16, 10, 16, 8));
+
+    // 倍速是文字按钮：静止时透明、无边框，高 32、左右内边距 10。
+    final rate = find.ancestor(
+      of: find.text('1.0×'),
+      matching: find.byType(f.Button),
+    );
+    final rateStyle = f.ButtonTheme.of(tester.element(rate))
+        .defaultButtonStyle!;
+    expect(rateStyle.backgroundColor!.resolve({})!.a, 0);
+    final rateShape = rateStyle.shape!.resolve({})! as RoundedRectangleBorder;
+    expect(rateShape.side, BorderSide.none);
+    expect(tester.getSize(rate).height, closeTo(32, 1));
+    expect(
+      tester.getRect(find.text('1.0×')).left - tester.getRect(rate).left,
+      10,
+    );
+
+    // 图标按钮宽 40、高 32，图标是 Material 字形（实心三角加竖线、四角折线）。
+    for (final icon in [
+      Icons.skip_previous,
+      Icons.skip_next,
+      Icons.fullscreen,
+    ]) {
+      final button = find.ancestor(
+        of: find.byIcon(icon),
+        matching: find.byType(f.IconButton),
+      );
+      expect(tester.getSize(button), const Size(40, 32));
+    }
   });
 
   testWidgets('音量快捷键以最新音量为基准累加', (tester) async {

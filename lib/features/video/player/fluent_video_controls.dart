@@ -119,7 +119,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     controller: _volumeFlyout,
     child: AppIconButton(
       label: '音量',
-      icon: const Icon(Icons.volume_up_outlined),
+      icon: _glyph(Icons.volume_up_outlined),
       onPressed: () => _volumeFlyout.showFlyout(
         builder: (context) => f.FlyoutContent(
           child: SizedBox(
@@ -226,6 +226,57 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     ),
   );
 
+  /// 画板的媒体控件：上一集 / 下一集为实心三角加竖线、全屏为四角折线，
+  /// 所以直接用 Material 字形，不经 AppIcons 换成 Segoe 字形。
+  static Widget _glyph(IconData icon) =>
+      SizedBox.square(dimension: 16, child: Icon(icon, size: 16));
+
+  /// 卡片里的按钮照 WinUI MediaTransportControls 的 AppBarButton：无底色、无边框，
+  /// 悬停和按下用 subtle 填充；高 32，文字按钮左右 10，图标按钮宽 40。
+  static Widget _subtleButtons(f.ResourceDictionary resources, Widget child) {
+    final background = WidgetStateProperty.resolveWith<Color>(
+      (states) => states.isDisabled
+          ? resources.subtleFillColorDisabled
+          : states.isPressed
+          ? resources.subtleFillColorTertiary
+          : states.isHovered
+          ? resources.subtleFillColorSecondary
+          : resources.subtleFillColorTransparent,
+    );
+    final foreground = WidgetStateProperty.resolveWith<Color>(
+      (states) => states.isDisabled
+          ? resources.textFillColorDisabled
+          : resources.textFillColorPrimary,
+    );
+    const shape = WidgetStatePropertyAll<ShapeBorder>(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(4)),
+      ),
+    );
+    return f.ButtonTheme.merge(
+      data: f.ButtonThemeData(
+        defaultButtonStyle: f.ButtonStyle(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          shape: shape,
+          padding: const WidgetStatePropertyAll(
+            EdgeInsetsDirectional.fromSTEB(10, 5, 10, 6),
+          ),
+        ),
+        iconButtonStyle: f.ButtonStyle(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          shape: shape,
+          iconSize: const WidgetStatePropertyAll(16),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+
   Widget _bar(BuildContext context, VideoPlaybackState state) {
     final theme = f.FluentTheme.of(context);
     final duration = state.duration.inMilliseconds.toDouble();
@@ -239,7 +290,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       children: [
         AppIconButton(
           label: '上一集',
-          icon: const Icon(Icons.skip_previous),
+          icon: _glyph(Icons.skip_previous),
           onPressed: widget.onPrevious,
         ),
         f.FilledButton(
@@ -258,7 +309,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         ),
         AppIconButton(
           label: '下一集',
-          icon: const Icon(Icons.skip_next),
+          icon: _glyph(Icons.skip_next),
           onPressed: widget.onNext,
         ),
       ],
@@ -268,7 +319,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       _volume(),
       AppIconButton(
         label: '全屏',
-        icon: const Icon(Icons.fullscreen),
+        icon: _glyph(Icons.fullscreen),
         onPressed: widget.onFullscreen,
       ),
     ];
@@ -279,7 +330,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         : const f.ResourceDictionary.dark();
     final content = Padding(
       key: const ValueKey('fluent-video-controls-surface'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: DefaultTextStyle.merge(
         style: TextStyle(color: resources.textFillColorPrimary),
         child: LayoutBuilder(
@@ -287,7 +338,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
-                spacing: 6,
+                spacing: 12,
                 children: [
                   Text(
                     formatVideoTime(Duration(milliseconds: position.round())),
@@ -321,6 +372,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
               if (constraints.maxWidth < 580)
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -329,22 +381,26 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   children: [transport, ?widget.subtitle, ...options],
                 )
               else
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: widget.subtitle,
+                SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: widget.subtitle,
+                        ),
                       ),
-                    ),
-                    transport,
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: options,
+                      transport,
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          spacing: 4,
+                          children: options,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -367,7 +423,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         ),
         child: IconTheme.merge(
           data: IconThemeData(color: resources.textFillColorPrimary),
-          child: content,
+          child: _subtleButtons(resources, content),
         ),
       );
     }
@@ -383,7 +439,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         tint: resources.solidBackgroundFillColorBase,
         fallbackColor: resources.solidBackgroundFillColorBase,
         shape: RoundedRectangleBorder(borderRadius: corners),
-        child: content,
+        child: _subtleButtons(resources, content),
       ),
     );
   }
