@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../sources/runtime/source_error_text.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/fluent_layout.dart';
 import '../ui/platform_style.dart';
 
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
@@ -77,7 +78,10 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       return Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000, minHeight: 48),
+          constraints: const BoxConstraints(
+            maxWidth: fluentContentMaxWidth,
+            minHeight: 48,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) => f.InfoBar(
               title: Text(info.title),

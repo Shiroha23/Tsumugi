@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/fluent_layout.dart';
 import '../me/me_routes.dart';
 
 class FluentSettingsPage extends StatelessWidget {
@@ -46,15 +47,11 @@ class FluentSettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000),
-              child: Column(
-                spacing: 4,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
+          FluentContentWidth(
+            child: Column(
+              spacing: 4,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
           ),
         ],

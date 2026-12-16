@@ -33,7 +33,7 @@ class DownloadsPage extends ConsumerWidget {
           ),
           AppPageAction.custom(
             AppButton(
-              variant: AppButtonVariant.dangerText,
+              variant: AppButtonVariant.subtle,
               onPressed: total.value == null || total.value == 0
                   ? null
                   : () => DownloadUsageTile._confirmClear(context, ref),
@@ -45,7 +45,7 @@ class DownloadsPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
           children: [
-            DownloadUsageTile(),
+            FluentContentWidth(child: DownloadUsageTile()),
             Expanded(child: DownloadsList()),
           ],
         ),

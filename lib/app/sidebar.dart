@@ -66,7 +66,7 @@ class AppSidebar extends ConsumerStatefulWidget {
   final ValueChanged<SidebarItem>? onSelect;
 
   static const width = 240.0;
-  static const fluentWidth = 320.0;
+  static const fluentWidth = 280.0;
   static const fluentCompactWidth = 48.0;
 
   @override
@@ -426,7 +426,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             'source-${source.id}',
             'QWERTYUI'[i],
             source.name,
-            FluentSourceIcon(source.name, size: 20),
+            FluentSourceIcon(
+              source.name,
+              size: 20,
+              backgroundColor: fluent.resources.subtleFillColorSecondary,
+            ),
             selectedSource == source.id,
             () => _openSource(source.id),
           ),

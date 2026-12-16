@@ -214,24 +214,27 @@ class DownloadsList extends ConsumerWidget {
         other.add(row);
       }
     }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        for (final (title, rows) in [
-          ('正在下载', active),
-          ('已下载', downloaded),
-          ('其他下载', other),
-        ])
-          if (rows.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 8),
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            ...rows,
-          ],
+    final rows = <Widget>[
+      for (final (title, rows) in [
+        ('正在下载', active),
+        ('已下载', downloaded),
+        ('其他下载', other),
+      ])
+        if (rows.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          ...rows,
+        ],
+    ];
+    return CustomScrollView(
+      slivers: [
+        SliverConstrainedCrossAxis(
+          maxExtent: fluentContentMaxWidth,
+          sliver: SliverList.list(children: rows),
+        ),
+        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
       ],
     );
   }

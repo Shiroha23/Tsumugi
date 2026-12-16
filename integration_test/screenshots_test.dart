@@ -26,6 +26,8 @@ import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
+import 'package:tsumugi/shared/ui/app_page.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/sync/providers.dart';
@@ -68,20 +70,65 @@ Future<void> _shot(
 }
 
 void _assertFluentPage(WidgetTester tester, String page, Size size) {
+  final (paneWidth, horizontalInset, topInset) = switch (size.width) {
+    <= 640 => (0.0, 24.0, 24.0),
+    < 1008 => (48.0, 24.0, 24.0),
+    _ => (280.0, 36.0, 28.0),
+  };
   switch (page) {
     case 'library':
       final view = tester.widget<f.NavigationView>(
         find.byType(f.NavigationView),
       );
-      expect(view.pane?.size?.openWidth, 320);
+      expect(view.pane?.size?.openWidth, 280);
       expect(view.pane?.size?.compactWidth, 48);
       expect(view.pane?.displayMode, switch (size.width) {
         <= 640 => f.PaneDisplayMode.minimal,
         < 1008 => f.PaneDisplayMode.compact,
         _ => f.PaneDisplayMode.expanded,
       });
-      expect(find.byType(FluentSelectorBar<Object>), findsOneWidget);
+      final library = find.byType(AppPage);
+      final heading = find.descendant(of: library, matching: find.text('收藏'));
+      final selector = find.byType(FluentSelectorBar<Object>);
+      final pageBounds = tester.getRect(library);
+      expect(pageBounds.left, paneWidth);
+      expect(tester.getTopLeft(heading).dx, paneWidth + horizontalInset);
+      expect(tester.getCenter(heading).dy, pageBounds.top + topInset + 18);
+      expect(tester.getTopLeft(selector).dx, paneWidth + horizontalInset);
+      expect(
+        tester.getTopRight(selector).dx,
+        pageBounds.right - horizontalInset,
+      );
       expect(find.byType(f.ToggleButton), findsNothing);
+      if (size.width >= 1008) {
+        final source = find.byKey(
+          const ValueKey('sidebar-source-com.example.comic'),
+        );
+        final icon = find.descendant(
+          of: source,
+          matching: find.byType(FluentSourceIcon),
+        );
+        final block = find.descendant(
+          of: icon,
+          matching: find.byType(Container),
+        );
+        final brightness = f.FluentTheme.of(tester.element(icon)).brightness;
+        expect(tester.getSize(icon), const Size.square(20));
+        expect(
+          (tester.widget<Container>(block).decoration as BoxDecoration).color,
+          brightness == Brightness.light
+              ? const Color(0x09000000)
+              : const Color(0x0fffffff),
+        );
+      }
+    case 'downloads':
+      final bounds = tester.getRect(find.byType(AppPage));
+      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 900);
+      final rows = find.byType(FluentCardRow);
+      expect(rows, findsWidgets);
+      for (var i = 0; i < rows.evaluate().length; i++) {
+        expect(tester.getSize(rows.at(i)).width, expectedWidth);
+      }
     case 'appearance':
       expect(find.byKey(const ValueKey('settings-breadcrumb')), findsOneWidget);
       expect(find.byType(f.ComboBox<ThemeMode>), findsOneWidget);
@@ -93,6 +140,10 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
         find.byType(f.NavigationView),
       );
       expect(view.pane!.selectedItem.key, const ValueKey('sidebar-sources'));
+      final bounds = tester.getRect(find.byType(AppPage));
+      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 900);
+      final row = find.byType(FluentCardRow).first;
+      expect(tester.getSize(row).width, expectedWidth);
     case 'search':
       expect(find.byKey(const ValueKey('search-field')), findsNothing);
       expect(

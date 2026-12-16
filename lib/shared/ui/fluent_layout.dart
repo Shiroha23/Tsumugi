@@ -10,14 +10,28 @@ f.PaneDisplayMode fluentPaneMode(BuildContext context) =>
       _ => f.PaneDisplayMode.expanded,
     };
 
-const fluentHeaderHeight = 52.0;
+const fluentHeaderHeight = 36.0;
+const fluentContentMaxWidth = 900.0;
 const fluentRepositionCurve = Cubic(.55, .55, 0, 1);
 
-EdgeInsets fluentPageInsets(BuildContext context) {
-  final horizontal = fluentPaneMode(context) == f.PaneDisplayMode.minimal
-      ? 12.0
-      : 24.0;
-  return EdgeInsets.fromLTRB(horizontal, 24, horizontal, 0);
+EdgeInsets fluentPageInsets(BuildContext context) =>
+    fluentPaneMode(context) == f.PaneDisplayMode.expanded
+    ? const EdgeInsets.fromLTRB(36, 28, 36, 0)
+    : const EdgeInsets.fromLTRB(24, 24, 24, 0);
+
+class FluentContentWidth extends StatelessWidget {
+  const FluentContentWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topLeft,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: fluentContentMaxWidth),
+      child: child,
+    ),
+  );
 }
 
 class FluentEmptyPosition extends StatelessWidget {
@@ -75,10 +89,16 @@ class FluentSectionHeading extends StatelessWidget {
 }
 
 class FluentSourceIcon extends StatelessWidget {
-  const FluentSourceIcon(this.name, {super.key, this.size = 32});
+  const FluentSourceIcon(
+    this.name, {
+    super.key,
+    this.size = 32,
+    this.backgroundColor,
+  });
 
   final String name;
   final double size;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +108,7 @@ class FluentSourceIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: theme.resources.controlFillColorSecondary,
+        color: backgroundColor ?? theme.resources.controlFillColorSecondary,
         borderRadius: BorderRadius.circular(size == 20 ? 4 : 6),
         border: Border.all(color: theme.resources.controlStrokeColorDefault),
       ),
@@ -114,7 +134,9 @@ class FluentCardRow extends StatefulWidget {
     this.height = 68,
     this.radius = 4,
     this.contentCard = false,
+    this.listRow = false,
     this.trailingAction,
+    this.trailingActionAlwaysVisible = false,
   });
 
   final Widget title;
@@ -125,7 +147,9 @@ class FluentCardRow extends StatefulWidget {
   final double height;
   final double radius;
   final bool contentCard;
+  final bool listRow;
   final Widget? trailingAction;
+  final bool trailingActionAlwaysVisible;
 
   @override
   State<FluentCardRow> createState() => _FluentCardRowState();
@@ -146,18 +170,28 @@ class _FluentCardRowState extends State<FluentCardRow> {
       :height,
       :radius,
       :contentCard,
+      :listRow,
       :trailingAction,
+      :trailingActionAlwaysVisible,
     ) = widget;
     final theme = f.FluentTheme.of(context);
-    final settingsRow = height == 68 && !contentCard;
+    final settingsRow = height == 68 && !contentCard && !listRow;
+    final revealTrailingAction =
+        trailingAction != null && !trailingActionAlwaysVisible;
+    final actionVisible = _hovered || _focused;
     final content = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: height),
+      // f.Card 在外面再加 1px 描边；WinUI 的最小高度含描边，这里先减掉。
+      constraints: BoxConstraints(minHeight: contentCard ? height : height - 2),
       child: Padding(
         padding: contentCard
             ? const EdgeInsets.all(10)
             : EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: settingsRow ? 16 : 8,
+                vertical: settingsRow
+                    ? 16
+                    : listRow
+                    ? 9
+                    : 8,
               ),
         child: Row(
           spacing: settingsRow ? 20 : 16,
@@ -198,17 +232,19 @@ class _FluentCardRowState extends State<FluentCardRow> {
                 )
               else
                 action,
-            if (trailingAction != null)
+            if (revealTrailingAction)
               ExcludeSemantics(
-                excluding: !_hovered && !_focused,
+                excluding: !actionVisible,
                 child: IgnorePointer(
-                  ignoring: !_hovered && !_focused,
+                  ignoring: !actionVisible,
                   child: Opacity(
-                    opacity: _hovered || _focused ? 1 : 0,
+                    opacity: actionVisible ? 1 : 0,
                     child: trailingAction,
                   ),
                 ),
-              ),
+              )
+            else
+              ?trailingAction,
           ],
         ),
       ),
@@ -241,7 +277,7 @@ class _FluentCardRowState extends State<FluentCardRow> {
               ),
             ),
     );
-    if (trailingAction == null) return card;
+    if (!revealTrailingAction) return card;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/source.dart';
@@ -17,6 +19,29 @@ void main() {
   setUp(() {
     verification = FakeSourceVerification();
     retries = 0;
+  });
+
+  testWidgets('Fluent InfoBar is left aligned and capped at 900', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 720);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(
+            home: SourceErrorView(
+              error: SourceException(SourceErrorCode.network),
+            ),
+          ),
+        ),
+      ),
+    );
+    final infoBar = find.byType(f.InfoBar);
+    expect(tester.getTopLeft(infoBar).dx, 0);
+    expect(tester.renderObject<RenderBox>(infoBar).constraints.maxWidth, 900);
   });
 
   Future<void> pump(
