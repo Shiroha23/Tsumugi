@@ -18,6 +18,7 @@ import '../features/novel/novel_routes.dart';
 import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
+import '../features/settings/about/fluent_licenses_page.dart';
 import '../features/settings/appearance_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
@@ -169,6 +170,29 @@ GoRouter router(Ref ref) {
                   path: MeRoutes.aboutPattern,
                   pageBuilder: (_, state) =>
                       _page(state, const AboutPage(), inFrame: fluent),
+                  routes: [
+                    if (fluent)
+                      GoRoute(
+                        path: MeRoutes.licensesPattern,
+                        pageBuilder: (_, state) => _page(
+                          state,
+                          const FluentLicensesPage(),
+                          inFrame: true,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: MeRoutes.licensePattern,
+                            pageBuilder: (_, state) => _page(
+                              state,
+                              FluentLicenseDetailPage(
+                                package: state.pathParameters['package']!,
+                              ),
+                              inFrame: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
               ],
             ),
