@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -38,12 +37,6 @@ Future<AppHarness> _pumpApp(
   return app;
 }
 
-bool _isFading(Widget widget) => switch (widget) {
-  FadeTransition(:final opacity) => opacity.value < 1,
-  Opacity(:final opacity) => opacity < 1,
-  _ => false,
-};
-
 Finder _inFlightFade(Finder content) => find.ancestor(
   of: content,
   matching: find.byWidgetPredicate(
@@ -55,124 +48,60 @@ Finder _inFlightFade(Finder content) => find.ancestor(
 );
 
 void main() {
-  testWidgets('减弱动态效果时，只使用 83 ms 线性淡入淡出', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  testWidgets('搜索推入使用页面刷新，返回使用钻出，窗格和 Layer 保持原位', (tester) async {
     final app = await _pumpApp(tester, size: const Size(1280, 800));
-    await tester.tap(find.byKey(const ValueKey('sidebar-settings')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 41));
-    expect(find.text('外观'), findsOneWidget);
-    expect(
-      tester
-          .widget<FadeTransition>(_inFlightFade(find.text('外观')))
-          .opacity
-          .value,
-      closeTo(41 / 83, .01),
-    );
-    expect(find.byType(f.EntrancePageTransition), findsNothing);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('外观'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    final page = find.byType(AppearancePage);
-    expect(page, findsOneWidget);
-    final route = ModalRoute.of(tester.element(page))!;
-    expect(route.transitionDuration, const Duration(milliseconds: 83));
-    await tester.pumpAndSettle();
-    expect(route.animation!.isCompleted, isTrue);
-    expect(find.byWidgetPredicate(_isFading), findsNothing);
-    await app.dispose(tester);
-  });
-
-  testWidgets('1280×800 下压栈与返回只移动内容，保留 Layer', (tester) async {
-    final app = await _pumpApp(tester, size: const Size(1280, 800));
+    final sidebar = find.byType(AppSidebar);
+    final layer = find.byType(WindowLayer);
+    final sidebarState = tester.state(sidebar);
+    final layerBounds = tester.getRect(layer);
     unawaited(app.router.push<void>(Routes.search));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
     final search = find.byType(SearchPage);
-    final fade = _inFlightFade(search);
-    expect(fade, findsOneWidget);
-    expect(
-      find.ancestor(of: fade, matching: find.byType(WindowLayer)),
-      findsOneWidget,
-    );
-    expect(
-      find.ancestor(of: fade, matching: find.byType(f.EntrancePageTransition)),
-      findsOneWidget,
-    );
-    final initialOpacity = tester.widget<FadeTransition>(fade).opacity.value;
-    expect(initialOpacity, closeTo(.4, .001));
-
-    void expectStationarySidebars() {
-      final sidebars = find.byType(AppSidebar);
-      expect(sidebars, findsWidgets);
+    final route = ModalRoute.of(tester.element(search))!;
+    expect(route.transitionDuration.inMilliseconds, 450);
+    expect(route.reverseTransitionDuration.inMilliseconds, 333);
+    expect(find.ancestor(of: search, matching: layer), findsOneWidget);
+    void expectStationaryFrame() {
+      expect(tester.state(sidebar), same(sidebarState));
+      expect(tester.getRect(layer), layerBounds);
       expect(
-        find.ancestor(
-          of: sidebars,
-          matching: find.byWidgetPredicate(_isFading),
-        ),
+        find.ancestor(of: layer, matching: find.byType(Transform)),
         findsNothing,
       );
-      for (final sidebar in tester.elementList(sidebars)) {
-        expect(
-          sidebar.findAncestorWidgetOfExactType<SlideTransition>(),
-          isNull,
-        );
-        expect(sidebar.findAncestorWidgetOfExactType<Transform>(), isNull);
-      }
     }
 
-    expectStationarySidebars();
+    expectStationaryFrame();
     await tester.pumpAndSettle();
     app.router.pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
-    expect(
-      tester.widget<FadeTransition>(fade).opacity.value,
-      closeTo(initialOpacity, 0.001),
-    );
-    expectStationarySidebars();
+    expectStationaryFrame();
     await tester.pumpAndSettle();
     expect(search, findsNothing);
     await app.dispose(tester);
   });
 
-  testWidgets('同级分支使用进入转场，外观压栈使用钻取转场', (tester) async {
+  testWidgets('设置一级目标切换后，外观在同一 Layer 内钻取', (tester) async {
     final app = await _pumpApp(tester, size: const Size(1280, 800));
     final bar = find.byKey(const ValueKey('sidebar-settings'));
     final barPosition = tester.getTopLeft(bar);
     await tester.tap(bar);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 75));
-    final branchFade = _inFlightFade(find.text('外观'));
-    expect(tester.widget<FadeTransition>(branchFade).opacity.value, .3);
-    expect(
-      find.ancestor(
-        of: branchFade,
-        matching: find.byType(f.EntrancePageTransition),
-      ),
-      findsOneWidget,
-    );
     expect(tester.getTopLeft(bar), barPosition);
-    expect(_inFlightFade(bar), findsNothing);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('外观'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(_inFlightFade(find.byType(AppearancePage)), findsOneWidget);
+    final appearance = find.byType(AppearancePage);
+    final route = ModalRoute.of(tester.element(appearance))!;
+    expect(route.transitionDuration.inMilliseconds, 783);
     expect(
-      find.ancestor(
-        of: _inFlightFade(find.byType(AppearancePage)),
-        matching: find.byType(f.DrillInPageTransition),
-      ),
+      find.ancestor(of: appearance, matching: find.byType(WindowLayer)),
       findsOneWidget,
     );
-    expect(_inFlightFade(bar), findsNothing);
     expect(tester.getTopLeft(bar), barPosition);
     await tester.pumpAndSettle();
     await app.dispose(tester);

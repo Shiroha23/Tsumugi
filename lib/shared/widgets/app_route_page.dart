@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/platform_style.dart';
+import 'fluent_page_motion.dart';
 
 class AppRoutePage<T> extends Page<T> {
   const AppRoutePage({
@@ -10,10 +13,12 @@ class AppRoutePage<T> extends Page<T> {
     super.restorationId,
     required this.child,
     this.fluentDrillIn = false,
+    this.frame,
   });
 
   final Widget child;
   final bool fluentDrillIn;
+  final Widget Function(BuildContext, Widget)? frame;
 
   @override
   Route<T> createRoute(BuildContext context) => AppPageRoute<T>(this);
@@ -31,35 +36,77 @@ class AppPageRoute<T> extends PageRoute<T>
   final WidgetBuilder? _builder;
 
   NavigatorState? _gestureNavigator;
+  AppPageRoute<dynamic>? _previousPage;
+  AppPageRoute<dynamic>? _nextPage;
+  AppPageRoute<dynamic>? _showUnderlayUntil;
+  AppPageRoute<dynamic>? _carriedBy;
+  final _handoffClock = ProxyAnimation();
+  FluentPagePose? _carriedPose;
+  FluentPagePose? _exitStart;
+  FluentPagePose? _returnStart;
+  double? _interruptedPush;
+  bool _pushReduced = false;
+  bool _reduced = false;
+  bool get _fluent =>
+      AppPlatformStyle.of(navigator!.context) == AppPlatformStyle.fluent;
 
   @override
   bool get maintainState => true;
 
   @override
-  Widget buildContent(BuildContext context) =>
-      _builder?.call(context) ?? (settings as AppRoutePage<T>).child;
+  bool get opaque =>
+      super.opaque &&
+      (navigator == null ||
+          !_fluent ||
+          controller?.isCompleted == true && _showUnderlayUntil == null);
+
+  @override
+  Widget buildContent(BuildContext context) {
+    final page = settings is AppRoutePage<T>
+        ? settings as AppRoutePage<T>
+        : null;
+    final child = _builder?.call(context) ?? page!.child;
+    final content = _fluent
+        ? AnimatedBuilder(
+            animation: Listenable.merge([
+              controller,
+              secondaryAnimation,
+              _handoffClock,
+            ]),
+            child: child,
+            builder: (context, child) {
+              final pose = _pose;
+              return IgnorePointer(
+                ignoring: pose.opacity == 0,
+                child: pose.apply(child!),
+              );
+            },
+          )
+        : child;
+    return page?.frame?.call(context, content) ?? content;
+  }
 
   // MaterialRouteTransitionMixin 会在 push 和 pop 时重新读取时长。
   bool get _disableAnimations =>
       MediaQuery.disableAnimationsOf(navigator!.context);
 
-  bool get _fluent =>
-      AppPlatformStyle.of(navigator!.context) == AppPlatformStyle.fluent;
-
   bool get fluentDrillIn =>
       settings is AppRoutePage<T> &&
       (settings as AppRoutePage<T>).fluentDrillIn;
 
+  FluentPageMotion get _pushMotion =>
+      fluentDrillIn ? FluentPageMotion.drillIn : FluentPageMotion.entrance;
+
   @override
   Duration get transitionDuration => _fluent
-      ? Duration(milliseconds: _disableAnimations ? 83 : 250)
+      ? _pushMotion.duration(reduced: _disableAnimations)
       : _disableAnimations
       ? Duration.zero
       : super.transitionDuration;
 
   @override
   Duration get reverseTransitionDuration => _fluent
-      ? transitionDuration
+      ? FluentPageMotion.drillOut.duration(reduced: _disableAnimations)
       : _disableAnimations
       ? Duration.zero
       : super.reverseTransitionDuration;
@@ -74,6 +121,208 @@ class AppPageRoute<T> extends PageRoute<T>
       vsync: navigator!,
     );
   }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => _fluent
+      ? child
+      : super.buildTransitions(context, animation, secondaryAnimation, child);
+
+  @override
+  bool canTransitionTo(TransitionRoute<dynamic> nextRoute) => _fluent
+      ? nextRoute is AppPageRoute<dynamic> && !nextRoute.fullscreenDialog
+      : super.canTransitionTo(nextRoute);
+
+  @override
+  TickerFuture didPush() {
+    if (_fluent) _pushReduced = _disableAnimations;
+    return super.didPush();
+  }
+
+  @override
+  bool didPop(T? result) {
+    if (_fluent && !willHandlePopInternally) {
+      final clock = controller!;
+      _interruptedPush = clock.isForwardOrCompleted && !clock.isCompleted
+          ? clock.value
+          : null;
+      if (_interruptedPush case final value?) {
+        _returnStart = _pushPose(value, entering: true);
+        clock.value = 1;
+      }
+      _reduced = _disableAnimations;
+    }
+    return super.didPop(result);
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    if (_fluent && nextRoute != _nextPage) {
+      final previous = _nextPage;
+      final current = _pose;
+      if (nextRoute is AppPageRoute<dynamic> && canTransitionTo(nextRoute)) {
+        if (controller!.status == AnimationStatus.forward) {
+          _carryUnderlayInto(nextRoute);
+        }
+        nextRoute._previousPage = this;
+        _nextPage = nextRoute;
+      } else {
+        _nextPage = null;
+      }
+      _exitStart = current;
+      // Finish the previous route controller outside Navigator's update lock.
+      scheduleMicrotask(() {
+        if (previous?.controller?.status == AnimationStatus.reverse) {
+          previous!.controller!.value = 0;
+        }
+        if (navigator != null &&
+            _nextPage != null &&
+            controller?.status == AnimationStatus.forward) {
+          controller!.value = 1;
+        }
+      });
+    }
+    super.didChangeNext(nextRoute);
+  }
+
+  // A second push can arrive before the first incoming content has covered
+  // its predecessor. Keep those visible pixels in the new exit, too.
+  void _carryUnderlayInto(AppPageRoute<dynamic> target) {
+    final clock = target.controller!;
+    AppPageRoute<dynamic> covering = this;
+    while (true) {
+      final underneath = covering._previousPage;
+      if (underneath == null ||
+          underneath.navigator == null ||
+          covering.overlayEntries.first.opaque) {
+        break;
+      }
+      final start = underneath._pose;
+      final cover = covering;
+      if (start.opacity > 0) {
+        underneath._carriedBy = target;
+        underneath._carriedPose = start;
+        underneath._handoffClock.parent = clock;
+      }
+      cover._showUnderlayUntil = target;
+      void release(AnimationStatus status) {
+        if (status.isAnimating) return;
+        // A partial push is reset to 1 immediately before starting its pop.
+        scheduleMicrotask(() {
+          if (clock.isAnimating) return;
+          clock.removeStatusListener(release);
+          if (cover._showUnderlayUntil == target) {
+            cover._showUnderlayUntil = null;
+            if (cover.controller?.isCompleted == true &&
+                cover.overlayEntries.isNotEmpty) {
+              cover.overlayEntries.first.opaque = true;
+            }
+          }
+          if (underneath._carriedBy == target) {
+            underneath._carriedBy = null;
+            underneath._carriedPose = null;
+            underneath._handoffClock.parent = null;
+          }
+        });
+      }
+
+      clock.addStatusListener(release);
+      covering = underneath;
+    }
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    if (_fluent &&
+        nextRoute is AppPageRoute<dynamic> &&
+        canTransitionTo(nextRoute)) {
+      _nextPage = nextRoute;
+    }
+    super.didPopNext(nextRoute);
+  }
+
+  FluentPagePose _pushPose(double value, {required bool entering}) =>
+      _pushMotion.at(
+        value * _pushMotion.duration(reduced: _pushReduced).inMilliseconds,
+        entering: entering,
+        reduced: _pushReduced,
+      );
+
+  FluentPagePose _popPose(double value, {required bool entering}) =>
+      FluentPageMotion.drillOut.at(
+        (1 - value) *
+            FluentPageMotion.drillOut
+                .duration(reduced: _reduced)
+                .inMilliseconds,
+        entering: entering,
+        reduced: _reduced,
+      );
+
+  FluentPagePose get _pose {
+    if ((_carriedBy, _carriedPose) case (final target?, final start?)) {
+      if (_handoffClock.status == AnimationStatus.reverse) {
+        final previous = target._pushPose(
+          target._interruptedPush ?? 1,
+          entering: false,
+        );
+        return target
+            ._popPose(_handoffClock.value, entering: false)
+            .exitFrom(previous.exitFrom(start));
+      }
+      return target
+          ._pushPose(_handoffClock.value, entering: false)
+          .exitFrom(_startForMotion(start, target._pushReduced));
+    }
+    // HeroController briefly supplies a completed proxy while it measures the
+    // incoming route offstage. The page motion must still start at time zero.
+    final primary = controller!;
+    if (primary.status == AnimationStatus.reverse) {
+      final pose = _popPose(primary.value, entering: false);
+      final start = _returnStart;
+      return start == null
+          ? pose
+          : pose.exitFrom(_startForMotion(start, _reduced));
+    }
+    final next = _nextPage;
+    final nextAnimation = next?.controller;
+    if (next != null && nextAnimation != null && !nextAnimation.isDismissed) {
+      // Flutter can retain the previous train in secondaryAnimation during a
+      // rapid change of neighbours. Use the new route's clock in that case.
+      final secondary = secondaryAnimation!;
+      final value =
+          secondary.status == nextAnimation.status &&
+              secondary.value == nextAnimation.value
+          ? secondary.value
+          : nextAnimation.value;
+      if (nextAnimation.status == AnimationStatus.reverse) {
+        final pose = next._popPose(value, entering: true);
+        final interrupted = next._interruptedPush;
+        if (interrupted == null) return pose;
+        final start = next._pushPose(interrupted, entering: false);
+        return pose.returnFrom(
+          _startForMotion(
+            start.exitFrom(_exitStart ?? const FluentPagePose()),
+            next._reduced,
+          ),
+        );
+      }
+      final pose = next._pushPose(value, entering: false);
+      final start = _exitStart;
+      return start == null
+          ? pose
+          : pose.exitFrom(_startForMotion(start, next._pushReduced));
+    }
+    return primary.isCompleted
+        ? const FluentPagePose()
+        : _pushPose(primary.value, entering: true);
+  }
+
+  static FluentPagePose _startForMotion(FluentPagePose pose, bool reduced) =>
+      reduced ? FluentPagePose(opacity: pose.opacity) : pose;
 
   @override
   bool get popGestureEnabled =>

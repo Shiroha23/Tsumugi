@@ -405,8 +405,9 @@ Color _windowBase(bool dark) =>
     dark ? const Color(0xff202020) : const Color(0xfff3f3f3);
 
 class WindowLayer extends StatelessWidget {
-  const WindowLayer({super.key, required this.child});
+  const WindowLayer({super.key, required this.child, this.showSurface = true});
   final Widget child;
+  final bool showSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -426,12 +427,14 @@ class WindowLayer extends StatelessWidget {
       return DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: _FluentLayerBorder(
-          resources.cardStrokeColorDefault,
+          showSurface ? resources.cardStrokeColorDefault : Colors.transparent,
           minimal,
         ),
         child: Material(
           clipBehavior: Clip.antiAlias,
-          color: scope?.mica == true
+          color: !showSurface
+              ? Colors.transparent
+              : scope?.mica == true
               ? fill
               : Color.alphaBlend(fill, resources.solidBackgroundFillColorBase),
           borderRadius: BorderRadius.only(

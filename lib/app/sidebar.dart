@@ -151,10 +151,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     if (!RegExp(r'^/(comic|novel|video)/').hasMatch(widget.location)) {
       return widget.location;
     }
-    final matches = GoRouter.maybeOf(context)
+    final rootMatches = GoRouter.maybeOf(context)
         ?.routerDelegate
         .currentConfiguration
         .matches;
+    final matches = switch (rootMatches?.firstOrNull) {
+      ShellRouteMatch(:final route, :final matches) when route is ShellRoute =>
+        matches,
+      _ => rootMatches,
+    };
     if (matches == null || matches.length < 2) return widget.location;
     final origin = matches[matches.length - 2];
     return switch (origin) {

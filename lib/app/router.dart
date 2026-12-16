@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -53,81 +55,96 @@ abstract final class Routes {
 
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
-  final router = GoRouter(
-    navigatorKey: ref.watch(rootNavigatorKeyProvider),
-    initialLocation: Routes.library,
-    observers: [BackRouteObserver()],
-    redirect: (_, state) => legacyRedirect(state.uri),
-    routes: [
-      // architecture §4.7：书架 · 源 · 我的。
-      StatefulShellRoute(
-        pageBuilder: (_, state, shell) => NoTransitionPage<void>(
-          key: state.pageKey,
-          child: AppShell(shell: shell, location: state.uri.path),
+  final rootKey = ref.watch(rootNavigatorKeyProvider);
+  final fluent =
+      ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.fluent;
+  final fullWindowKey = fluent ? rootKey : null;
+  final downloadItem = GoRoute(
+    path: DownloadRoutes.itemPattern,
+    pageBuilder: (_, state) =>
+        _page(state, downloadItemPage(state.pathParameters)),
+  );
+  final contentRoutes = <RouteBase>[
+    // architecture §4.7：书架 · 源 · 我的。
+    StatefulShellRoute(
+      pageBuilder: (_, state, shell) => fluent
+          ? AppRoutePage<void>(key: state.pageKey, child: shell)
+          : NoTransitionPage<void>(
+              key: state.pageKey,
+              child: AppShell(shell: shell, location: state.uri.path),
+            ),
+      navigatorContainerBuilder: (context, shell, children) {
+        if (fluent) {
+          return FluentBranchTransition(
+            index: shell.currentIndex,
+            branches: children,
+          );
+        }
+        if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+          return _MaterialBranches(
+            index: shell.currentIndex,
+            branches: children,
+          );
+        }
+        final selected = shell.currentIndex;
+        return ContentSwitchFade(
+          selection: selected,
+          child: IndexedStack(
+            index: selected,
+            children: [
+              for (final (index, child) in children.indexed)
+                Offstage(
+                  offstage: selected != index,
+                  child: TickerMode(enabled: selected == index, child: child),
+                ),
+            ],
+          ),
+        );
+      },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.library,
+              pageBuilder: (_, state) =>
+                  _page(state, const LibraryPage(), inFrame: fluent),
+            ),
+          ],
         ),
-        navigatorContainerBuilder: (context, shell, children) {
-          if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-            return _MaterialBranches(
-              index: shell.currentIndex,
-              branches: children,
-            );
-          }
-          final selected = shell.currentIndex;
-          return ContentSwitchFade(
-            selection: selected,
-            child: IndexedStack(
-              index: selected,
-              children: [
-                for (final (index, child) in children.indexed)
-                  Offstage(
-                    offstage: selected != index,
-                    child: TickerMode(enabled: selected == index, child: child),
-                  ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.sources,
+              pageBuilder: (context, state) => _page(
+                state,
+                AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                    ? const SourcesPage()
+                    : const SourcesLauncherPage(),
+                inFrame: fluent,
+              ),
+              routes: [
+                GoRoute(
+                  path: SourcesRoutes.managePattern,
+                  redirect: (context, state) =>
+                      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                      ? state.uri
+                            .replace(path: SourcesRoutes.launcher)
+                            .toString()
+                      : null,
+                  pageBuilder: (_, state) => _page(state, const SourcesPage()),
+                ),
               ],
             ),
-          );
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.library,
-                pageBuilder: (_, state) => _page(state, const LibraryPage()),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.sources,
-                pageBuilder: (context, state) => _page(
-                  state,
-                  AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                      ? const SourcesPage()
-                      : const SourcesLauncherPage(),
-                ),
-                routes: [
-                  GoRoute(
-                    path: SourcesRoutes.managePattern,
-                    redirect: (context, state) =>
-                        AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                        ? state.uri
-                              .replace(path: SourcesRoutes.launcher)
-                              .toString()
-                        : null,
-                    pageBuilder: (_, state) =>
-                        _page(state, const SourcesPage()),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.me,
-                pageBuilder: (_, state) => _page(state, const MePage()),
-                routes: [
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.me,
+              pageBuilder: (_, state) =>
+                  _page(state, const MePage(), inFrame: fluent),
+              routes: [
+                if (!fluent) ...[
                   GoRoute(
                     path: MeRoutes.historyPattern,
                     pageBuilder: (_, state) =>
@@ -138,155 +155,191 @@ GoRouter router(Ref ref) {
                     pageBuilder: (_, state) =>
                         _page(state, const DownloadsPage()),
                   ),
-                  GoRoute(
-                    path: MeRoutes.appearancePattern,
-                    pageBuilder: (_, state) =>
-                        _page(state, const AppearancePage()),
-                  ),
-                  GoRoute(
-                    path: MeRoutes.videoPattern,
-                    pageBuilder: (_, state) =>
-                        _page(state, const VideoSettingsPage()),
-                  ),
-                  GoRoute(
-                    path: MeRoutes.syncPattern,
-                    pageBuilder: (_, state) =>
-                        _page(state, const SyncSettingsPage()),
-                  ),
-                  GoRoute(
-                    path: MeRoutes.aboutPattern,
-                    pageBuilder: (_, state) => _page(state, const AboutPage()),
-                  ),
                 ],
-              ),
-            ],
-          ),
-        ],
-      ),
-      // 全局搜索：外壳之外，从各处搜索入口进入（`?q=` 为带入的关键词）。
-      GoRoute(
-        path: Routes.search,
-        pageBuilder: (_, state) => _framed(
-          state,
-          SearchPage(initialQuery: state.uri.queryParameters['q']),
-        ),
-      ),
-      GoRoute(
-        path: SourceHomeRoutes.pattern,
-        name: SourceHomeRoutes.name,
-        pageBuilder: (_, state) {
-          final sourceId = state.pathParameters['sourceId']!;
-          final root = state.uri.pathSegments.length == 2;
-          final session = root && state.uri.hasQuery ? state.pageKey : null;
-          return FramedPage<void>(
-            key: state.pageKey,
-            name: SourceHomeRoutes.name,
-            location: state.uri.path,
-            child: SourceEntryPage(
-              key: ValueKey(sourceId),
-              sourceId: sourceId,
-              session: session,
-              query: root ? state.uri.queryParameters : const {},
+                GoRoute(
+                  path: MeRoutes.appearancePattern,
+                  pageBuilder: (_, state) =>
+                      _page(state, const AppearancePage(), inFrame: fluent),
+                ),
+                GoRoute(
+                  path: MeRoutes.videoPattern,
+                  pageBuilder: (_, state) =>
+                      _page(state, const VideoSettingsPage(), inFrame: fluent),
+                ),
+                GoRoute(
+                  path: MeRoutes.syncPattern,
+                  pageBuilder: (_, state) =>
+                      _page(state, const SyncSettingsPage(), inFrame: fluent),
+                ),
+                GoRoute(
+                  path: MeRoutes.aboutPattern,
+                  pageBuilder: (_, state) =>
+                      _page(state, const AboutPage(), inFrame: fluent),
+                ),
+              ],
             ),
-          );
-        },
-        routes: [
-          GoRoute(
-            path: SourceHomeRoutes.pagePattern,
-            pageBuilder: (_, state) => _framed(
-              state,
-              SourceAppSubpage(
-                key: ValueKey((
-                  state.pageKey,
-                  state.pathParameters['sourceId'],
-                )),
-                sourceId: state.pathParameters['sourceId']!,
-                pageId: state.pathParameters['pageId']!,
-                query: state.uri.queryParameters,
-                scope: switch (state.extra) {
-                  final SourceAppRouteScope scope => scope,
-                  _ => (session: null, hasRoot: true),
-                },
-              ),
+          ],
+        ),
+        if (fluent)
+          for (final (path, page) in [
+            (MeRoutes.history, const HistoryPage()),
+            (MeRoutes.downloads, const DownloadsPage()),
+          ])
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: path,
+                  pageBuilder: (_, state) => _page(state, page, inFrame: true),
+                ),
+              ],
+            ),
+      ],
+    ),
+    // 全局搜索：外壳之外，从各处搜索入口进入（`?q=` 为带入的关键词）。
+    GoRoute(
+      path: Routes.search,
+      pageBuilder: (_, state) => _framed(
+        state,
+        SearchPage(initialQuery: state.uri.queryParameters['q']),
+      ),
+    ),
+    GoRoute(
+      path: SourceHomeRoutes.pattern,
+      name: SourceHomeRoutes.name,
+      pageBuilder: (_, state) {
+        final sourceId = state.pathParameters['sourceId']!;
+        final root = state.uri.pathSegments.length == 2;
+        final session = root && state.uri.hasQuery ? state.pageKey : null;
+        return FramedPage<void>(
+          key: state.pageKey,
+          name: SourceHomeRoutes.name,
+          location: state.uri.path,
+          child: SourceEntryPage(
+            key: ValueKey(sourceId),
+            sourceId: sourceId,
+            session: session,
+            query: root ? state.uri.queryParameters : const {},
+          ),
+        );
+      },
+      routes: [
+        GoRoute(
+          path: SourceHomeRoutes.pagePattern,
+          pageBuilder: (_, state) => _framed(
+            state,
+            SourceAppSubpage(
+              key: ValueKey((state.pageKey, state.pathParameters['sourceId'])),
+              sourceId: state.pathParameters['sourceId']!,
+              pageId: state.pathParameters['pageId']!,
+              query: state.uri.queryParameters,
+              scope: switch (state.extra) {
+                final SourceAppRouteScope scope => scope,
+                _ => (session: null, hasRoot: true),
+              },
             ),
           ),
-        ],
-      ),
-      // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
-      GoRoute(
-        path: DownloadRoutes.itemPattern,
-        pageBuilder: (_, state) =>
-            _page(state, downloadItemPage(state.pathParameters)),
-      ),
-      // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
-      GoRoute(
-        path: ComicRoutes.detailPattern,
-        pageBuilder: (_, state) => _framed(
-          state,
-          ComicDetailPage(
-            sourceId: state.pathParameters['sourceId']!,
-            itemId: state.pathParameters['itemId']!,
-            preview: state.extra is SearchItem
-                ? state.extra! as SearchItem
-                : null,
-          ),
         ),
-        routes: [
-          // 漫画阅读器：完整路径即 Routes.comicReader（`?page=N` 为初始页，从 0 开始）。
-          GoRoute(
-            path: ComicRoutes.readerPattern,
-            pageBuilder: (_, state) =>
-                _page(state, comicReaderPageFromState(state)),
-          ),
-        ],
-      ),
-      // M3 小说：详情与阅读器（`?pos=N` 为章节内字符偏移）。
-      GoRoute(
-        path: NovelRoutes.detailPattern,
-        pageBuilder: (_, state) => _framed(
-          state,
-          NovelDetailPage(
-            sourceId: state.pathParameters['sourceId']!,
-            itemId: state.pathParameters['itemId']!,
-            preview: state.extra is SearchItem
-                ? state.extra! as SearchItem
-                : null,
-          ),
+      ],
+    ),
+    // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
+    if (!fluent) downloadItem,
+    // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
+    GoRoute(
+      path: ComicRoutes.detailPattern,
+      pageBuilder: (_, state) => _framed(
+        state,
+        ComicDetailPage(
+          sourceId: state.pathParameters['sourceId']!,
+          itemId: state.pathParameters['itemId']!,
+          preview: state.extra is SearchItem
+              ? state.extra! as SearchItem
+              : null,
         ),
-        routes: [
-          GoRoute(
-            path: NovelRoutes.readerPattern,
-            pageBuilder: (_, state) =>
-                _page(state, novelReaderPageFromState(state)),
-          ),
-        ],
       ),
-      // M4 视频（技术验证）：详情与最小播放页。
-      GoRoute(
-        path: VideoRoutes.detailPattern,
-        pageBuilder: (_, state) => _framed(
-          state,
-          VideoDetailPage(
-            sourceId: state.pathParameters['sourceId']!,
-            itemId: state.pathParameters['itemId']!,
-            preview: state.extra is SearchItem
-                ? state.extra! as SearchItem
-                : null,
-          ),
+      routes: [
+        // 漫画阅读器：完整路径即 Routes.comicReader（`?page=N` 为初始页，从 0 开始）。
+        GoRoute(
+          path: ComicRoutes.readerPattern,
+          parentNavigatorKey: fullWindowKey,
+          pageBuilder: (_, state) =>
+              _page(state, comicReaderPageFromState(state)),
         ),
-        routes: [
-          GoRoute(
-            path: VideoRoutes.playerPattern,
-            pageBuilder: (_, state) =>
-                _page(state, videoPlayerPageFromState(state)),
-          ),
-        ],
+      ],
+    ),
+    // M3 小说：详情与阅读器（`?pos=N` 为章节内字符偏移）。
+    GoRoute(
+      path: NovelRoutes.detailPattern,
+      pageBuilder: (_, state) => _framed(
+        state,
+        NovelDetailPage(
+          sourceId: state.pathParameters['sourceId']!,
+          itemId: state.pathParameters['itemId']!,
+          preview: state.extra is SearchItem
+              ? state.extra! as SearchItem
+              : null,
+        ),
       ),
-    ],
+      routes: [
+        GoRoute(
+          path: NovelRoutes.readerPattern,
+          parentNavigatorKey: fullWindowKey,
+          pageBuilder: (_, state) =>
+              _page(state, novelReaderPageFromState(state)),
+        ),
+      ],
+    ),
+    // M4 视频（技术验证）：详情与最小播放页。
+    GoRoute(
+      path: VideoRoutes.detailPattern,
+      pageBuilder: (_, state) => _framed(
+        state,
+        VideoDetailPage(
+          sourceId: state.pathParameters['sourceId']!,
+          itemId: state.pathParameters['itemId']!,
+          preview: state.extra is SearchItem
+              ? state.extra! as SearchItem
+              : null,
+        ),
+      ),
+      routes: [
+        GoRoute(
+          path: VideoRoutes.playerPattern,
+          parentNavigatorKey: fullWindowKey,
+          pageBuilder: (_, state) =>
+              _page(state, videoPlayerPageFromState(state)),
+        ),
+      ],
+    ),
+  ];
+  final router = GoRouter(
+    navigatorKey: rootKey,
+    initialLocation: Routes.library,
+    observers: [BackRouteObserver()],
+    redirect: (_, state) => legacyRedirect(state.uri),
+    routes: fluent
+        ? [
+            ShellRoute(
+              pageBuilder: (_, state, navigator) => AppRoutePage<void>(
+                key: state.pageKey,
+                child: navigator,
+                frame: (_, content) => FluentNavigationFrame(
+                  location: state.uri.path,
+                  child: content,
+                ),
+              ),
+              routes: contentRoutes,
+            ),
+            downloadItem,
+          ]
+        : contentRoutes,
   );
   ref.onDispose(router.dispose);
   return router;
 }
+
+final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
+  (ref) => AppPlatformStyle.forPlatform(defaultTargetPlatform),
+);
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
 /// `/explore` → `/sources`，`/settings[/…]` → `/me[/…]`；查询串保留。其他地址返回 null。
@@ -312,21 +365,41 @@ FramedPage<void> _framed(GoRouterState state, Widget child) => FramedPage<void>(
 );
 
 // 显式声明 Page，避免 go_router 识别应用类型失败时回退到无转场页面。
-AppRoutePage<void> _page(GoRouterState state, Widget child) =>
-    AppRoutePage<void>(
-      key: state.pageKey,
-      name: state.name ?? state.path,
-      arguments: {...state.pathParameters, ...state.uri.queryParameters},
-      restorationId: state.pageKey.value,
-      fluentDrillIn:
-          (state.matchedLocation.startsWith('/me/') &&
-              state.matchedLocation != MeRoutes.history &&
-              state.matchedLocation != MeRoutes.downloads) ||
-          state.matchedLocation.startsWith('/comic/') ||
-          state.matchedLocation.startsWith('/novel/') ||
-          state.matchedLocation.startsWith('/video/'),
-      child: WindowLayer(child: child),
-    );
+AppRoutePage<void> _page(
+  GoRouterState state,
+  Widget child, {
+  bool inFrame = false,
+}) => AppRoutePage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  arguments: {...state.pathParameters, ...state.uri.queryParameters},
+  restorationId: state.pageKey.value,
+  fluentDrillIn:
+      (state.matchedLocation.startsWith('/me/') &&
+          state.matchedLocation != MeRoutes.history &&
+          state.matchedLocation != MeRoutes.downloads) ||
+      state.matchedLocation.startsWith('/comic/') ||
+      state.matchedLocation.startsWith('/novel/') ||
+      state.matchedLocation.startsWith('/video/'),
+  frame: inFrame ? null : _windowLayer,
+  child: child,
+);
+
+Widget _windowLayer(BuildContext context, Widget child) {
+  final route = ModalRoute.of(context);
+  if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent ||
+      route == null ||
+      route.isFirst) {
+    return WindowLayer(child: child);
+  }
+  final animation = route.animation!;
+  return AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) =>
+        WindowLayer(showSurface: animation.isCompleted, child: child!),
+  );
+}
 
 // Keep each nested navigator mounted while the outgoing branch fades out.
 class _MaterialBranches extends StatefulWidget {

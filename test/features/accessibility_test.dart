@@ -42,6 +42,7 @@ Future<AppHarness> _open(
         ),
       ),
     ),
+    style: AppPlatformStyle.forPlatform(platform),
   );
   await app.install(tester, [
     fakeManifestJson(_sourceId, name: _sourceName, explore: true),

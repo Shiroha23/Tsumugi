@@ -56,6 +56,8 @@ class AppHarness {
   late final SourceRegistry registry = SourceRegistry(db);
   late final ProviderContainer container = ProviderContainer(
     overrides: [
+      if (style case final style?)
+        routerPlatformStyleProvider.overrideWithValue(style),
       appDatabaseProvider.overrideWithValue(db),
       sessionPersistenceProvider.overrideWithValue(null),
       sourceFactoriesProvider.overrideWithValue(SourceFactories([factory])),
