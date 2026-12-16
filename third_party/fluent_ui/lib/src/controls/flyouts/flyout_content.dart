@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart';
 
@@ -98,18 +100,6 @@ class FlyoutContent extends StatelessWidget {
           side: BorderSide(color: theme.resources.surfaceStrokeColorFlyout),
         );
 
-    final resolvedBorderRadius = () {
-      if (resolvedShape is RoundedRectangleBorder) {
-        return resolvedShape.borderRadius;
-      } else if (resolvedShape is ContinuousRectangleBorder) {
-        return resolvedShape.borderRadius;
-      } else if (resolvedShape is BeveledRectangleBorder) {
-        return resolvedShape.borderRadius;
-      } else {
-        return null;
-      }
-    }();
-
     final content = Acrylic(
       shape: resolvedShape,
       // Flyout presenters use the explicit transient brush resource, not
@@ -130,17 +120,57 @@ class FlyoutContent extends StatelessWidget {
     final result = useAcrylic ? content : DisableAcrylic(child: content);
 
     if (elevation > 0.0) {
-      return PhysicalModel(
-        elevation: elevation,
-        color: Colors.transparent,
-        borderRadius: resolvedBorderRadius?.resolve(textDirection),
-        shadowColor: shadowColor,
+      return CustomPaint(
+        painter: _FlyoutShadowPainter(
+          shape: resolvedShape,
+          elevation: elevation,
+          shadowColor: shadowColor,
+          textDirection: textDirection,
+        ),
         child: result,
       );
     }
 
     return result;
   }
+}
+
+class _FlyoutShadowPainter extends CustomPainter {
+  const _FlyoutShadowPainter({
+    required this.shape,
+    required this.elevation,
+    required this.shadowColor,
+    required this.textDirection,
+  });
+
+  final ShapeBorder shape;
+  final double elevation;
+  final Color shadowColor;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = shape.getOuterPath(rect, textDirection: textDirection);
+    final extent = math.max(64.0, elevation * 8);
+    // Tsumugi patch: Acrylic's BackdropFilter samples beneath the surface, so draw the shadow only outside it.
+    canvas.save();
+    canvas.clipPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(rect.inflate(extent))
+        ..addPath(path, Offset.zero),
+    );
+    canvas.drawShadow(path, shadowColor, elevation, true);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FlyoutShadowPainter oldDelegate) =>
+      shape != oldDelegate.shape ||
+      elevation != oldDelegate.elevation ||
+      shadowColor != oldDelegate.shadowColor ||
+      textDirection != oldDelegate.textDirection;
 }
 
 /// A tile that is used inside of [FlyoutContent].
