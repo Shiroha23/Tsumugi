@@ -156,6 +156,7 @@
 ### 4.5 反馈
 
 - **InfoBar**（Learn「InfoBar」）：内嵌在布局里，不浮在内容上；圆角 4，撑满可用内容宽，最大 900（照画板）。用于应用状态，不用来直接回应用户刚做的操作。Warning 显示「需要验证」和手动完成验证的说明，提供标准按钮「打开验证页」及文字按钮「重试」；Error 显示「加载失败」和具体原因，提供标准按钮「重试」；不可忽略的状态设为不可关闭。「测试连接」这类操作的结果不用 InfoBar，在按钮行旁以带图标的 Caption 文字显示。
+- **临时提示**（复制成功等直接回应用户操作的一句话反馈，照定稿画板「状态与弹出层」第 9 个窗口）：不用 InfoBar（上一条：InfoBar 内嵌、不回应用户操作；其信息底色 `systemFillColorAttentionBackground` 半透明，浮在内容上会透出阴影而发灰）。改用与 `MenuFlyout` 相同的浮出层表面：Acrylic、圆角 8、1 px 浮出层描边与浮出层阴影，深色同样沿用 `MenuFlyout` 的深色表面。位置在内容区底部水平居中、距底 24；高 48，左 16 右 8，内容依次为 16 的强调色信息图标、Body Strong 文字、32×32 的关闭按钮（✕）。显示 3 秒后自动消失，也可点 ✕ 关闭；出现与消失用 §7「浮出层」的动画。同一时刻只显示一条，新的替换旧的。
 - **骨架**：与成品同尺寸、同圆角，底 `subtleFillColorSecondary`，透明度 1.2 s 呼吸；「减弱动态效果」开启时静止。
 - **ProgressRing**：页面级刷新放在页面标题右侧，16；按钮内的等待替换按钮图标，16。
 - **空状态**：内容区水平居中、图标顶部距内容 Layer 顶部约 236（照画板）：48 线性图标（`textFillColorSecondary`）、Subtitle 标题、Body 次要色说明、主按钮。
@@ -295,6 +296,7 @@
 | 缺图封面占位 | 应用决定封面占位 | 原封面尺寸、`subtleFillColorSecondary`、圆角 4、居中图标 | — | 保留封面尺寸与底色（照画板） |
 | 选择栏 | WinUI 项内边距 12,10,12,7，短条高 3 | 项间距 20、短条 16×3 | 无 | 按 WinUI |
 | 测试连接结果 | Learn：InfoBar 不用于直接回应用户操作 | — | — | 按钮旁的 Caption 文字 |
+| 临时提示（如「已复制」） | Learn：InfoBar 不用于直接回应用户操作；WinUI 无应用内浮动通知控件 | 内容区底部居中、距底 24，浮出层表面，圆角 8，3 秒后消失 | `displayInfoBar` 把半透明 InfoBar 浮在内容上，外包无圆角的 `PhysicalModel(elevation: 8)` | 照画板 |
 | 标题栏应用标志 | [Learn「Title bar customization」](https://learn.microsoft.com/windows/apps/develop/title-bar) 示例为 16×16 应用图标 | 强调色 T 标志，16×16、圆角 4、字号 10 粗体 | — | 共用应用标志（照画板） |
 | 内容卡片 | [Learn「Layering」](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) 的 Card elevation 8 | 1 epx 描边、圆角 8、无阴影 | — | 无阴影（照画板） |
 | 列表分组标题 | Learn「App settings」推荐 Body Strong | 各列表统一 14 / 600 主文字色 | — | 复用分组标题（照画板） |
