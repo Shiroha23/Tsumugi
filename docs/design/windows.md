@@ -211,7 +211,7 @@
 
 ### 5.9 视频播放（r4-4）
 
-占满窗口、不带导航窗格；标题栏显示返回与「作品 · 集」。右侧剧集窗格宽 300：Subtitle「剧集」、线路 `ComboBox`、剧集为导航项样式（选中有竖条）。底部浮动控件卡片（左、右、下各留 16，圆角 8；浅色 `rgba(249,249,249,.92)`、阴影 `0 8 24 rgba(0,0,0,.25)`、文字和图标用主文字色；深色沿用现有外观）：内边距上 10、左右 16、下 8（照画板）。进度条一行，两端 Caption 时间，时间与进度条间距 12。下一行与进度条相隔 6、高 40：左侧「字幕」，中间上一集 / 播放（40 圆形主按钮）/ 下一集（间距 8），右侧清晰度、倍速、音量、全屏（间距 4）。所有按钮都是无底色无边框的 subtle 按钮（同 WinUI MediaTransportControls 的 AppBarButton），高 32；文字按钮左右内边距 10，图标按钮宽 40；图标 16。倍速写作「1.0×」。上一集、播放 / 暂停、下一集用 Fluent UI System Icons 的 Filled 16（`previous_16_filled`、`play_16_filled` / `pause_16_filled`、`next_16_filled`），与 Windows 11「媒体播放器」一致；Segoe Fluent 只有实心播放（PlaySolid），没有实心暂停和上一集 / 下一集，空心字形在强调色圆形按钮里偏弱（照画板评论）。音量 Volume（E995）、全屏 FullScreen（E740）、字幕 CC（E7F0）仍用 Segoe Fluent Icons。鼠标静止 3 秒或移出窗口后控件与光标一起淡出，移动即出现。
+占满窗口、不带导航窗格；标题栏显示返回与「作品 · 集」。右侧剧集窗格宽 300：Subtitle「剧集」、线路 `ComboBox`、剧集为导航项样式（选中有竖条）。底部浮动控件卡片（左、右、下各留 16，圆角 8；浅色 `rgba(249,249,249,.92)`、阴影 `0 8 24 rgba(0,0,0,.25)`、文字和图标用主文字色；深色沿用现有外观）：内边距上 10、左右 16、下 8（照画板）。进度条一行，两端 Caption 时间，时间与进度条间距 12。下一行与进度条相隔 6、高 40：左侧「字幕」，中间上一集 / 播放（40 圆形主按钮）/ 下一集（间距 8），右侧清晰度、倍速、音量、全屏（间距 4）。所有按钮都是无底色无边框的 subtle 按钮（同 WinUI MediaTransportControls 的 AppBarButton），高 32；文字按钮左右内边距 10，图标按钮宽 40；图标 16。倍速写作「1.0×」。上一集、播放 / 暂停、下一集用 Fluent UI System Icons 的 Filled 16（`previous_16_filled`、`play_16_filled` / `pause_16_filled`、`next_16_filled`），与 Windows 11「媒体播放器」一致；Segoe Fluent 只有实心播放（PlaySolid），没有实心暂停和上一集 / 下一集，空心字形在强调色圆形按钮里偏弱（照画板评论）。音量 Volume（E995）、全屏 FullScreen（E740）、字幕 CC（E7F0）仍用 Segoe Fluent Icons。全屏时窗口不显示标题栏（照 WinUI `AppWindow` 的 FullScreen 呈现方式，整窗给视频），全屏按钮换成「退出全屏」BackToWindow（E73F），与 MediaTransportControls 一致。鼠标静止 3 秒或移出窗口后控件与光标一起淡出，移动即出现。
 
 ### 5.10 阅读器（漫画 r6-1；小说 r6-2）
 
