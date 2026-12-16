@@ -74,7 +74,7 @@
 
 - **圆角**：控件、`ToolTip`、设置卡片行、进度条与滑块 4（`ControlCornerRadius`）；弹出层、对话框、窗口 8（`OverlayCornerRadius`）；内容卡片、内容 Layer、横幅 8（本文决定）；封面 4。不使用其他值（源应用头部 32×32 的源图标块为 6，是放大的源图标，按比例取值）。
 - **间距**（Learn「Content layout and spacing」）：按钮之间 8，控件与上方标题 8，控件与旁边标签 12，内容区块（卡片、表面）之间 12，表面到边缘 16。同一组设置卡片行之间 4、组与组之间 28（本文决定，照 Windows 11 设置）。
-- **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项最小高 36、外边距 4,2（槽 40）；设置卡片行与列表行最小 68。
+- **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项高 36、相邻项间隔 2（行距 38，照画板）；设置卡片行与列表行最小 68。
 - **点击区域**：鼠标最小 32×32；可能用触摸的控件（阅读器、播放控件）最小 40×40。
 - **图标**：导航与按钮内 16；设置卡片 20；空状态 48。标题栏与关于页使用同一个强调色底、白色粗体 T 应用标志。用 `FluentIcons`（Segoe Fluent Icons），缺的用 `fluentui_system_icons` 的 Regular 版，选中态用 Filled 版。
 
@@ -90,13 +90,13 @@
 | 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；点汉堡按钮以覆盖方式临时展开 |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格 |
 
-窗格内容自上而下：搜索框 `AutoSuggestBox` → 收藏 / 历史 / 下载 → 「源」分组标题与「管理」 → 常用源（最多 8 个，按最近使用） → 「全部源（N）」 → 弹性空白 → 底部「设置」。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
+窗格内容自上而下：搜索框 `TextBox` → 收藏 / 历史 / 下载 → 「源」分组标题与「管理」 → 常用源（最多 8 个，按最近使用） → 「全部源（N）」 → 弹性空白 → 底部「设置」。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
 
 ### 2.2 内容区
 
-- **内边距**：展开窗格时上 28、左右 36（照画板）；Compact 与 Minimal 时 24（画板窄窗口）。页面标题行高 36（Title 28/36，照画板；Learn 的 NavigationView Header 为 52），标题行下方留 20；页面头右侧的命令与标题垂直居中。
+- **内边距**：展开窗格时上 28、左右 36（照画板）；Compact 与 Minimal 时 24（画板窄窗口）。页面标题行高 36（Title 28/36，照画板；Learn 的 NavigationView Header 为 52），标题行留出 20 的间距；紧跟标题的选择栏放在这段间距内，余量留在栏下。页面头右侧的命令与标题垂直居中。
 - **最大宽度**：设置类页面与列表页（历史、下载、全部源）内容最大宽 900（照画板；Learn「App settings」为约 1000–1100），左对齐，单列自上而下；窗口再宽时右侧留空，不拉长卡片；设置和列表的分组标题使用同一组件，采用 Body Strong（14 / 600）及 `textFillColorPrimary`；内容浏览页（收藏、源应用、搜索）铺满，不限宽。
-- **页面头**：页面标题（Title）在左；页面操作在同一行靠右（`CommandBar` 的主要命令为文字按钮，次要命令收进「···」）。标题下方 16 为选择栏或第一个区块。
+- **页面头**：页面标题（Title）在左；页面操作在同一行靠右（`CommandBar` 的主要命令为文字按钮，次要命令收进「···」）。全部源、源应用和搜索的选择栏紧跟标题行，文字中线与标题文字中线相差 43（照画板）；其余页面标题下方按各页布局。
 
 ### 2.3 封面网格
 
@@ -108,10 +108,10 @@
 
 - **标题栏**（Learn「Title bar」）：高 32，延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。左起：返回按钮（需要时才出现；图标 16，距左边 16、距下一元素 16）、LeftMinimal 时的汉堡按钮、应用标志 16×16（圆角 4、字号 10 粗体；无返回时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是系统的最小化 / 最大化 / 关闭按钮，尺寸由系统决定。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
 - **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。
-- **导航项**：最小高 36、外边距 4,2（槽 40），图标 16，图标与文字间距 14、左内边距 12（本文决定，照画板）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
+- **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16，图标与文字间距 14、左内边距 12（本文决定，照画板）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
 - **「源」分组标题**：Body Strong，与导航项文字左对齐；同一行右侧为超链接按钮「管理」（Body、强调色）。
-- **搜索框**：高 32、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内并显示清除按钮，窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
+- **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内并显示清除按钮，窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
 
 ## 4. 组件
 
@@ -122,7 +122,7 @@
 | 类型 | 用途 | 静止 | 悬停 | 按下 | 禁用 |
 |---|---|---|---|---|---|
 | 主按钮 `FilledButton` | 每页最多一个：继续阅读、导入源、立即同步、保存 | 强调色底、`textOnAccentFillColorPrimary` 字 | 强调色 90% 不透明 | 强调色 80%、字 `textOnAccentFillColorSecondary` | `accentFillColorDisabled` |
-| 标准按钮 `Button` | 次要操作：已收藏、下载、测试连接、打开验证页 | `controlFillColorDefault` + 描边 | `controlFillColorSecondary` | `controlFillColorTertiary`、字次要色 | `controlFillColorDisabled` |
+| 标准按钮 `Button` | 次要操作：已收藏、下载、测试连接、打开验证页、规则仓库 | `controlFillColorDefault` + 描边 | `controlFillColorSecondary` | `controlFillColorTertiary`、字次要色 | `controlFillColorDisabled` |
 | 文字按钮（Subtle） | 页面头命令、「···」、清除全部 | 透明 | `subtleFillColorSecondary` | `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
 | 超链接按钮 | 全部历史、查看全部、倒序、管理 | 强调色文字 | 底 `subtleFillColorSecondary` | 底 `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
 | 危险操作 | 删除配置、清除全部、清空 | 页面头命令（清除全部、清空）与其他文字按钮相同，用默认文字色（照画板）；页面内删除单个对象的按钮（删除配置）用 `systemFillColorCritical` 字。点击后都必须经 `ContentDialog` 确认 | 同文字按钮 | 同文字按钮 | 同文字按钮 |
@@ -134,14 +134,14 @@
 - **内容卡片**（「继续」卡片、搜索的「收藏中」）：圆角 8、内边距 10；整卡可点击，悬停换 `cardBackgroundFillColorSecondary`。「继续」卡片宽 200：封面 42×56（圆角 4）、标题 Body Strong 一行、进度文字 Caption 次要色、3 epx `ProgressBar`。
 - **设置卡片行**（设置各页、全部源）：照 Community Toolkit `SettingsCard`。最小高 68、内边距 16、圆角 4、描边 1；图标最大 20，图标与文字间距 20；标题 Body + 说明 12 次要色；右侧控件最小宽 120，可点击时末尾 `›` 图标 13；同组卡片间距 4；整行可点击时悬停换色。
 - **列表行**（历史、下载）：设置卡片行的变体，最小高 68（同 `SettingsCard`，与画板一致）、内边距 16，左侧为封面 36×48（圆角 4）代替图标，封面与文字间距 16；标题 Body、说明 Caption 次要色；右侧时间 Caption 次要色，再右为 32×32 的删除按钮 ✕（一直显示，照画板）。
-- **封面**：3:4、圆角 4，无描边；悬停时叠 `subtleFillColorSecondary`；右键与长按弹出 `MenuFlyout`（同 `AppActionRegion`）。
+- **封面**：3:4、圆角 4，无描边；缺图或加载失败时，保留封面尺寸，使用 `subtleFillColorSecondary` 底、圆角 4 及居中图标（含「继续」卡片的 42×56 封面）；悬停时叠 `subtleFillColorSecondary`；右键与长按弹出 `MenuFlyout`（同 `AppActionRegion`）。
 
 ### 4.3 选择栏（类型筛选、源应用分区、小说窗格的「目录 / 阅读设置」）
 
-对应 WinUI 3 的 `SelectorBar`（Learn「Selector bar」）。`fluent_ui` 4.18.1 没有这个控件，按 WinUI 源码（`SelectorBar_themeresources.xaml`）在控件层实现（`AppSelectorBar` 的 fluent 分支）；不用 `ToggleButton` 或 `TabView` 代替。
+对应 WinUI 3 的 `SelectorBar`（Learn「Selector bar」）。`fluent_ui` 4.18.1 没有这个控件，按 WinUI 源码（`SelectorBar_themeresources.xaml`）在控件层实现（`FluentSelectorBar`）；不用 `ToggleButton` 或 `TabView` 代替。
 
-- 文字项 Body，项内边距 12,10,12,7，项圆角 4（悬停底 `subtleFillColorSecondary`），整栏上下内边距 4，左对齐；切换时不改字重，避免项目移位。
-- 未选项 `textFillColorSecondary`，选中项 `textFillColorPrimary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），圆角 1；切换时短条不在项之间移动，而是在新选中项上长出，见 §7。
+- 文字项 Body，项内边距 12,10,12,7，项圆角 4（悬停底 `subtleFillColorSecondary`），整栏上下内边距 4，左对齐；紧跟页面标题时按 §2.2 定位。
+- 未选项 Body Regular、`textFillColorSecondary`，选中项 Body Strong（600）、`textFillColorPrimary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），圆角 1；切换时短条不在项之间移动，而是在新选中项上长出，见 §7。
 - 键盘：整栏是一个 Tab 停靠点，左右方向键切换。
 
 ### 4.4 输入与选择
@@ -171,7 +171,7 @@
 
 ### 5.2 搜索结果（r4-3）
 
-窗格搜索框回车后打开。标题「“关键词”的搜索结果」→ 类型选择栏 →「收藏中」区块（内容卡片宽 420，右侧标准按钮「继续」）→ 每个源一个区块（Subtitle 源名 + 右侧「查看全部」，封面网格只显示一行）。每个源独立显示状态：加载中为骨架；需要验证和出错时使用 §4.5 的 InfoBar，验证按钮为「打开验证页」；没有结果的源折叠到末尾一行「N 个源没有结果」，点击展开。
+窗格搜索框回车后打开。标题「“关键词”的搜索结果」→ 紧跟标题行的类型选择栏（§2.2）→「收藏中」区块（内容卡片宽 300（照画板），右侧标准按钮「继续」）→ 每个源一个区块（Subtitle 源名 + 右侧「查看全部」，封面网格只显示一行）。每个源独立显示状态：加载中为骨架；需要验证和出错时使用 §4.5 的 InfoBar，验证按钮为「打开验证页」；没有结果的源折叠到末尾一行「N 个源没有结果」，点击展开。
 
 ### 5.3 详情（r5-1）
 
@@ -190,7 +190,7 @@
 
 ### 5.6 全部源（r5-4）
 
-窗格的「全部源（N）」与「管理」都进入此页。标题「全部源」+ 右侧：筛选输入框（宽 200）、主按钮「导入源」、标准按钮「规则仓库」、「···」。类型选择栏（全部 / 漫画 / 小说 / 视频 / 音乐）。按类型分组（Body Strong「漫画（2）」）；每个源一个设置卡片行：源图标块、名称、Caption 次要色「版本 · 类型 · 域名」，右侧「开 / 关」+ `ToggleSwitch` +「···」（`MenuFlyout`，内容为该源现有的操作）。
+窗格的「全部源（N）」与「管理」都进入此页。标题「全部源」+ 右侧：筛选输入框（宽 200）、主按钮「导入源」、标准按钮「规则仓库」、「···」。类型选择栏（全部 / 漫画 / 小说 / 视频 / 音乐）紧跟标题行（§2.2）。按类型分组（Body Strong「漫画（2）」）；每个源一个设置卡片行：源图标块、名称、Caption 次要色「版本 · 类型 · 域名」，右侧「开 / 关」+ `ToggleSwitch` +「···」（`MenuFlyout`，内容为该源现有的操作）。
 
 ### 5.7 设置（根页 r5-5；外观 r4-2；视频 r6-3；WebDAV 同步 r6-4；关于 r6-5）
 
@@ -203,9 +203,9 @@
 
 ### 5.8 源应用（首页 r4-5；分类 r5-6）
 
-头部一行：源图标块 32×32（圆角 6）、源名 Title、右侧「在此源中搜索」`AutoSuggestBox`（宽 240）、「···」（刷新与该源现有的操作）。分区选择栏（按源声明：首页 / 分类 / 排行 / 更新…）。
+头部一行：源图标块 32×32（圆角 6）、源名 Title、右侧「在此源中搜索」`AutoSuggestBox`（宽 240）、「···」（刷新与该源现有的操作）。分区选择栏（按源声明：首页 / 分类 / 排行 / 更新…）紧跟标题行（§2.2）。
 
-- **首页**：横幅（高 220、圆角 8，底部渐变上叠 Subtitle 白字标题与页码点）；展开窗格时相邻的短分区左右并排（封面横排 : 排行 = 1.6 : 1）；排行为卡片内的列表（行高 56，序号 Subtitle，前三位强调色）。
+- **首页**：横幅（高 220、圆角 8，底部渐变上叠 Subtitle 白字标题与页码点）；展开窗格时相邻的短分区左右并排（封面横排 : 排行 = 1.6 : 1）；「本周热门」在左列同时显示 4 列，封面宽 110、空间不足时等比缩小，比例 3:4。右侧「人气排行」行距 56，封面 33×44、圆角 4，标题 Body 14，已有副标题（如作者或状态）使用一行次要色 Caption；前三位序号用强调色 16 / 700，其余序号用次要色。
 - **分类**：每组一行：左侧组名（Body 次要色，宽 44）+ 小号切换按钮；Compact 与 Minimal 时第 4 组起收进「更多筛选」`Flyout`；下方封面网格。
 
 ### 5.9 视频播放（r4-4）
@@ -217,7 +217,7 @@
 都占满窗口、不带导航窗格，返回与「作品 · 章节」在标题栏。
 
 - **漫画**：底色 `#1C1C1C`（不随主题）；单页居中、按窗口高度适配；翻页方式只有现有的三种（右→左、左→右、纵向滚动）。底部浮动控件卡片（宽 560、圆角 8、深色 Acrylic，距底 16）：白字文字按钮「上一章」、页码 Caption、`Slider`（多于 1 页时）、白字文字按钮「下一章」、竖分隔线、翻页方式 `ComboBox`、已有的全屏按钮。显示规则同播放页。
-- **小说**：底色与文字色取阅读设置的背景（白 / 米黄 / 浅绿 / 深色），不随应用主题。正文最大宽 640 居中，距顶 40。标题栏右侧文字按钮「Aa 阅读设置」开关右侧窗格（宽 320，可收起，记住开关状态）；窗格顶部选择栏「目录（N）/ 阅读设置」。阅读设置：字号、行距、段距、页边距四个 `Slider`（标签行右侧显示数值）、字体 `ComboBox`、背景 4 个 32×32 色块（选中加 2 epx 强调色描边）、翻页 `RadioButton`（左右翻页 / 上下滚动）。
+- **小说**：底色与文字色取阅读设置的背景（白 / 米黄 / 浅绿 / 深色），不随应用主题。正文最大宽 640 居中，距顶 40。标题栏右侧高 32 的 Subtle 按钮「Aa 阅读设置」使用主文字色并完整显示；窗格打开时底色为 `subtleFillColorSecondary`。按钮开关右侧窗格（宽 320，可收起，记住开关状态）；窗格顶部选择栏「目录（N）/ 阅读设置」。阅读设置：字号、行距、段距、页边距四个 `Slider`（标签行右侧显示数值；实线轨道，已选段为强调色，未选段为 `controlStrongFillColorDefault`，无刻度点）、字体 `ComboBox`、背景 4 个 32×32 色块（选中加 2 epx 强调色描边）、翻页 `RadioButton`（左右翻页 / 上下滚动）。
 
 ## 6. 交互
 
@@ -225,7 +225,7 @@
 - **焦点**：`Tab` 顺序为标题栏返回 → 窗格 → 页面头命令 → 内容（自上而下、自左而右）；焦点框为 2 epx 外框 + 1 epx 内框（Learn「Reveal Focus」页的焦点框结构；颜色用 `focusStrokeColorOuter` / `focusStrokeColorInner`），只在键盘或手柄移动焦点时显示。
 - **鼠标**：悬停态见 §4；`ToolTip` 只用于纯图标按钮和被截断的文字；右键与长按弹出同一个 `MenuFlyout`。
 - **拖放**：把源清单文件拖进窗口即进入导入预览；拖入时内容 Layer 显示 2 epx 强调色虚线框与「松开以导入源」。
-- **滚动**：WinUI 滚动条（静止为细线，悬停展开并显示箭头），无越界效果，滚轮平滑滚动。
+- **滚动**：WinUI 滚动条静止时隐藏，滚动时或鼠标靠近时显示细指示条，随后淡出，无越界效果，滚轮平滑滚动。
 
 ## 7. 动效
 
@@ -282,7 +282,17 @@
 | 页面内边距 | Learn「NavigationView」：24，Minimal 时 12 | 上 28、左右 36；窄窗口 24 | `ScaffoldPage` 24 / 12 | 照画板 |
 | 列表行删除按钮 | — | 一直显示 | — | 一直显示（照画板） |
 | 页面标题行 | Learn「NavigationView」Header 高 52 | 标题 28/36、下方 20 | — | 36 + 20（照画板） |
-| 导航项高度 | WinUI 最小高 36、外边距 4,2（源码） | 36 | `kPaneItemMinHeight` 40 | 最小高 36、槽 40 |
+| 导航项行距 | WinUI 最小高 36、外边距 4,2（源码） | 项高 36、间隔 2、行距 38 | `kPaneItemMinHeight` 40 | 展开及 Compact 均按 38 排列（照画板） |
+| 窗格搜索框 | WinUI `TextBox` 最小高 32（§12）；窗格内间距由应用决定 | 高 32、上 6、下 8 | — | 高 32、上 6、下 8（照画板） |
+| 选择栏字重 | WinUI `SelectorBar`（§12） | 选中 600、未选中 Regular 次要色 | 无 | 按选中状态应用字重和颜色（照画板） |
+| 标题与选择栏 | WinUI `SelectorBar` 由页面布局定位 | 文字中线相差 43 | 无 | 全部源、源应用、搜索均为 43（照画板） |
+| 滚动条 | [Learn「Scroll viewer controls」](https://learn.microsoft.com/en-us/windows/uwp/controls-and-patterns/scroll-controls) 说明平移指示条及悬停滚动条 | 静止隐藏，滚动或鼠标靠近时显示 | 静止可见细线 | 仅交互时显示（照画板） |
+| 全部源页头 | WinUI 提供标准 `Button`；输入框宽由应用决定 | 标准「规则仓库」按钮、筛选宽 200 | — | 标准按钮、筛选宽 200（照画板） |
+| 源首页热门 | 应用决定封面网格布局 | 左列 4 列，封面约 110，3:4 | — | 左列 4 列，封面宽 110，空间不足时缩小（照画板） |
+| 源首页排行 | Learn「Typography」定义 Body 14、Caption 12；应用决定列表度量和序号 | 行距 56、封面 33×44 圆角 4、标题 Body、副标题 Caption、前三名强调色 16 / 700 | — | 行距、封面和字阶按画板（照画板） |
+| 小说阅读设置按钮 | WinUI 提供 Subtle 按钮样式 | 主文字色、高 32、完整文案、打开时 `subtleFillColorSecondary` | — | Subtle 按钮及选中底色（照画板） |
+| 小说设置滑块 | WinUI `Slider` 提供实线轨道及 [`TickPlacement`](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.primitives.tickplacement) | 实线，强调色和 `controlStrongFillColorDefault`，无刻度点 | 有分段时显示刻度 | 实线且隐藏刻度（照画板） |
+| 缺图封面占位 | 应用决定封面占位 | 原封面尺寸、`subtleFillColorSecondary`、圆角 4、居中图标 | — | 保留封面尺寸与底色（照画板） |
 | 选择栏 | WinUI 项内边距 12,10,12,7，短条高 3 | 项间距 20、短条 16×3 | 无 | 按 WinUI |
 | 测试连接结果 | Learn：InfoBar 不用于直接回应用户操作 | — | — | 按钮旁的 Caption 文字 |
 | 标题栏应用标志 | [Learn「Title bar customization」](https://learn.microsoft.com/windows/apps/develop/title-bar) 示例为 16×16 应用图标 | 强调色 T 标志，16×16、圆角 4、字号 10 粗体 | — | 共用应用标志（照画板） |
