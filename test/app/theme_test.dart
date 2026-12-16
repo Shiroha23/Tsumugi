@@ -277,4 +277,24 @@ void main() {
       },
     );
   }
+  for (final brightness in Brightness.values) {
+    test(
+      'ContentDialog 照画板：标题 20，上半叠 LayerFillColorAlt，按钮区底色加分隔线（${brightness.name}）',
+      () {
+        final theme = buildFluentTheme(brightness, null, false);
+        final r = theme.resources;
+        final dialog = theme.dialogTheme;
+        expect(dialog.titleStyle?.fontSize, 20);
+        expect(dialog.padding, const EdgeInsets.all(24));
+        expect(dialog.titlePadding, const EdgeInsets.only(bottom: 12));
+        expect(
+          (dialog.decoration! as BoxDecoration).color,
+          Color.alphaBlend(r.layerFillColorAlt, r.solidBackgroundFillColorBase),
+        );
+        final actions = dialog.actionsDecoration! as BoxDecoration;
+        expect(actions.color, r.solidBackgroundFillColorBase);
+        expect((actions.border! as Border).top.color, r.cardStrokeColorDefault);
+      },
+    );
+  }
 }
