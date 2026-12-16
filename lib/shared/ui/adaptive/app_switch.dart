@@ -18,7 +18,7 @@ class AppSwitch extends StatelessWidget {
       return MergeSemantics(
         child: Semantics(
           label: semanticLabel,
-          child: f.ToggleSwitch(checked: value, onChanged: onChanged),
+          child: _fluentSwitch(context, value, onChanged),
         ),
       );
     }
@@ -86,7 +86,7 @@ class AppSwitchTile extends StatelessWidget {
             title: title,
             subtitle: subtitle,
             onTap: onChanged == null ? null : () => onChanged!(!value),
-            trailing: f.ToggleSwitch(checked: value, onChanged: onChanged),
+            trailing: _fluentSwitch(context, value, onChanged),
           ),
         );
       }
@@ -96,7 +96,7 @@ class AppSwitchTile extends StatelessWidget {
           subtitle: subtitle,
           contentPadding: contentPadding ?? const EdgeInsets.all(12),
           onPressed: onChanged == null ? null : () => onChanged!(!value),
-          trailing: f.ToggleSwitch(checked: value, onChanged: onChanged),
+          trailing: _fluentSwitch(context, value, onChanged),
         ),
       );
     }
@@ -121,6 +121,59 @@ class AppSwitchTile extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _fluentSwitch(
+  BuildContext context,
+  bool value,
+  ValueChanged<bool>? onChanged,
+) {
+  final reduce = MediaQuery.disableAnimationsOf(context);
+  final toggle = f.ToggleSwitch(
+    checked: value,
+    onChanged: onChanged,
+    style: reduce
+        ? const f.ToggleSwitchThemeData(animationDuration: Duration.zero)
+        : null,
+  );
+  if (!reduce) return toggle;
+  return _FluentSwitchFade(value: value, child: toggle);
+}
+
+class _FluentSwitchFade extends StatefulWidget {
+  const _FluentSwitchFade({required this.value, required this.child});
+
+  final bool value;
+  final Widget child;
+
+  @override
+  State<_FluentSwitchFade> createState() => _FluentSwitchFadeState();
+}
+
+class _FluentSwitchFadeState extends State<_FluentSwitchFade>
+    with SingleTickerProviderStateMixin {
+  late final _fade = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: fluentControlFadeDuration,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void didUpdateWidget(_FluentSwitchFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) _fade.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _fade, child: widget.child);
 }
 
 class _TsumugiSwitchButton extends StatelessWidget {

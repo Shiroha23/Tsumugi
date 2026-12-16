@@ -20,20 +20,6 @@ EdgeInsets fluentPageInsets(BuildContext context) {
   return EdgeInsets.fromLTRB(horizontal, 24, horizontal, 0);
 }
 
-Widget fluentTransition(
-  BuildContext context,
-  Animation<double> animation,
-  Widget child, {
-  bool drillIn = false,
-}) {
-  if (MediaQuery.disableAnimationsOf(context)) {
-    return FadeTransition(opacity: animation, child: child);
-  }
-  return drillIn
-      ? f.DrillInPageTransition(animation: animation, child: child)
-      : f.EntrancePageTransition(animation: animation, child: child);
-}
-
 class FluentEmptyPosition extends StatelessWidget {
   const FluentEmptyPosition({super.key, required this.child});
 

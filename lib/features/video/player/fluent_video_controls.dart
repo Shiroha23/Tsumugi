@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/fluent_control_motion.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
 
@@ -208,14 +209,9 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                       excluding: !visible,
                       child: ExcludeSemantics(
                         excluding: !visible,
-                        child: AnimatedOpacity(
-                          duration: Duration(
-                            milliseconds:
-                                MediaQuery.disableAnimationsOf(context)
-                                ? 83
-                                : 167,
-                          ),
-                          opacity: visible ? 1 : 0,
+                        child: _FluentVideoCardMotion(
+                          visible: visible,
+                          reduce: MediaQuery.disableAnimationsOf(context),
                           child: _bar(context, state),
                         ),
                       ),
@@ -370,4 +366,73 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       ),
     );
   }
+}
+
+class _FluentVideoCardMotion extends StatefulWidget {
+  const _FluentVideoCardMotion({
+    required this.visible,
+    required this.reduce,
+    required this.child,
+  });
+
+  final bool visible;
+  final bool reduce;
+  final Widget child;
+
+  @override
+  State<_FluentVideoCardMotion> createState() => _FluentVideoCardMotionState();
+}
+
+class _FluentVideoCardMotionState extends State<_FluentVideoCardMotion>
+    with SingleTickerProviderStateMixin {
+  late final _progress = AnimationController(
+    vsync: this,
+    value: 1,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late var _opacity = Tween<double>(
+    begin: widget.visible ? 1 : 0,
+    end: widget.visible ? 1 : 0,
+  );
+  var _offset = Tween<double>(begin: 0, end: 0);
+
+  @override
+  void didUpdateWidget(_FluentVideoCardMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible == oldWidget.visible &&
+        widget.reduce == oldWidget.reduce) {
+      return;
+    }
+    final opacity = _opacity.evaluate(_progress);
+    final offset = _offset.evaluate(_progress);
+    _opacity = Tween(begin: opacity, end: widget.visible ? 1 : 0);
+    _offset = widget.reduce
+        ? Tween(begin: 0, end: 0)
+        : widget.visible
+        ? Tween(begin: opacity == 0 ? 50 : offset, end: 0)
+        : Tween(begin: offset, end: offset);
+    _progress.duration = widget.reduce
+        ? fluentControlFadeDuration
+        : Duration(milliseconds: widget.visible ? 300 : 700);
+    _progress.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _progress,
+    child: widget.child,
+    builder: (context, child) => Opacity(
+      opacity: _opacity.evaluate(_progress),
+      child: Transform.translate(
+        offset: Offset(0, _offset.evaluate(_progress)),
+        child: child,
+      ),
+    ),
+  );
 }

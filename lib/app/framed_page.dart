@@ -1,6 +1,7 @@
 import '../shared/ui/adaptive/adaptive.dart';
 
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/search/search_routes.dart';
@@ -28,19 +29,21 @@ class FramedPage<T> extends AppRoutePage<T> {
   final String location;
 
   @override
-  Route<T> createRoute(BuildContext context) => _FramedRoute<T>(this);
+  Route<T> createRoute(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+      ? AppPageRoute<T>(this)
+      : _FramedRoute<T>(this);
+
+  @override
+  bool get fluentDrillIn =>
+      RegExp(r'^/(comic|novel|video)/').hasMatch(location) ||
+      location.startsWith('/source/') && location.split('/').length > 3;
 }
 
 class _FramedRoute<T> extends AppPageRoute<T> {
   _FramedRoute(FramedPage<T> super.page);
 
   FramedPage<T> get _page => settings as FramedPage<T>;
-  @override
-  bool get fluentDrillIn =>
-      RegExp(r'^/(comic|novel|video)/').hasMatch(_page.location) ||
-      _page.location.startsWith('/source/') &&
-          _page.location.split('/').length > 3;
-
   @override
   Widget buildContent(BuildContext context) =>
       SidebarFrame(location: _page.location, route: this, child: _page.child);
@@ -52,7 +55,6 @@ class _FramedRoute<T> extends AppPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) return child;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material ||
         WindowClass.of(context) != WindowClass.expanded) {
       return super.buildTransitions(
@@ -63,6 +65,53 @@ class _FramedRoute<T> extends AppPageRoute<T> {
       );
     }
     return child;
+  }
+}
+
+/// Fluent uses one stationary pane and Layer around its content navigator.
+class FluentNavigationFrame extends StatefulWidget {
+  const FluentNavigationFrame({
+    super.key,
+    required this.location,
+    required this.child,
+  });
+
+  final String location;
+  final Widget child;
+
+  @override
+  State<FluentNavigationFrame> createState() => _FluentNavigationFrameState();
+}
+
+class _FluentNavigationFrameState extends State<FluentNavigationFrame> {
+  final _searchFocus = FocusNode(debugLabel: 'frame-sidebar-search');
+
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expanded = MediaQuery.sizeOf(context).width >= 1008;
+    return CallbackShortcuts(
+      bindings: {
+        if (expanded || sidebarSelection(widget.location) != null)
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
+            if (expanded) {
+              _searchFocus.requestFocus();
+            } else {
+              context.push(SearchRoutes.path);
+            }
+          },
+      },
+      child: AppSidebar(
+        location: widget.location,
+        searchFocus: _searchFocus,
+        content: WindowLayer(child: widget.child),
+      ),
+    );
   }
 }
 
@@ -100,27 +149,6 @@ class _SidebarFrameState extends State<SidebarFrame> {
         ? AppColors.of(context).background
         : Colors.transparent;
     void focusSearch() => _searchFocus.requestFocus();
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return CallbackShortcuts(
-        bindings: {
-          if (MediaQuery.sizeOf(context).width >= 1008)
-            const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
-                focusSearch,
-        },
-        child: AppSidebar(
-          location: widget.location,
-          searchFocus: _searchFocus,
-          content: WindowLayer(
-            child: AppPageTransitionsBuilder.buildContentTransition(
-              context,
-              widget.route,
-              widget.route.animation!,
-              widget.child,
-            ),
-          ),
-        ),
-      );
-    }
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{

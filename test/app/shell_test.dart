@@ -491,7 +491,6 @@ void main() {
       final app = await open(tester, const Size(1400, 900));
       unawaited(app.router.push(ComicRoutes.detail(comic, 'item-1')));
       await tester.pumpAndSettle();
-      expect(find.byType(f.DrillInPageTransition), findsOneWidget);
       final info = find.byKey(const ValueKey('detail-fluent-actions'));
       expect(info, findsOneWidget);
       expect(

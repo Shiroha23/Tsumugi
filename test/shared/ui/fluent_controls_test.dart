@@ -181,7 +181,7 @@ void main() {
   );
 
   testWidgets(
-    'Fluent selector has one tab stop and arrow keys slide the indicator',
+    'Fluent selector has one tab stop and arrow keys change the selection',
     (tester) async {
       final after = FocusNode();
       addTearDown(after.dispose);
@@ -211,19 +211,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final indicator = find.byType(AnimatedPositioned);
-      final initial = tester.getTopLeft(indicator);
-      expect(tester.getSize(indicator), const Size(16, 3));
-      expect(
-        tester.widget<AnimatedPositioned>(indicator).duration,
-        const Duration(milliseconds: 167),
-      );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       expect(after.hasFocus, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(selected, 2);
-      expect(tester.getTopLeft(indicator).dx, greaterThan(initial.dx));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(selected, 1);

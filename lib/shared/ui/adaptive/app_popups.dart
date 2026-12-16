@@ -53,28 +53,20 @@ Future<T?> showAppDialog<T>({
         : title == null && content == null && actions == null,
   );
   if (_fluent(context)) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     final dialogBuilder =
         builder ??
         (_) =>
             AppDialog<T>(title: title!, content: content!, actions: actions!);
-    final smoke = f.FluentTheme.of(context).resources.smokeFillColorDefault;
-    if (reduce) {
-      return f.showDialog<T>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    return navigator.push(
+      _FluentControlDialogRoute<T>(
         context: context,
-        barrierColor: smoke,
-        barrierDismissible: barrierDismissible,
-        transitionDuration: const Duration(milliseconds: 83),
-        transitionBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
         builder: dialogBuilder,
-      );
-    }
-    return f.showDialog<T>(
-      context: context,
-      barrierColor: smoke,
-      barrierDismissible: barrierDismissible,
-      builder: dialogBuilder,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        barrierColor: f.FluentTheme.of(context).resources.smokeFillColorDefault,
+        barrierDismissible: barrierDismissible,
+        reduce: MediaQuery.disableAnimationsOf(context),
+      ),
     );
   }
   return showDialog<T>(
@@ -87,6 +79,84 @@ Future<T?> showAppDialog<T>({
         builder ??
         (_) =>
             AppDialog<T>(title: title!, content: content!, actions: actions!),
+  );
+}
+
+class _FluentControlDialogRoute<T> extends f.FluentDialogRoute<T> {
+  _FluentControlDialogRoute({
+    required super.context,
+    required super.builder,
+    required super.themes,
+    required super.barrierColor,
+    required super.barrierDismissible,
+    required this.reduce,
+  }) : super(
+         transitionDuration: reduce
+             ? fluentControlFadeDuration
+             : const Duration(milliseconds: 250),
+       );
+
+  final bool reduce;
+  double _dismissFrom = 1;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reduce ? fluentControlFadeDuration : const Duration(milliseconds: 167);
+
+  @override
+  AnimationController createAnimationController() => AnimationController(
+    vsync: navigator!,
+    duration: transitionDuration,
+    reverseDuration: reverseTransitionDuration,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  bool didPop(T? result) {
+    _dismissFrom = animation!.value;
+    return super.didPop(result);
+  }
+
+  double _fade(double progress, Duration duration) =>
+      (progress *
+              duration.inMilliseconds /
+              fluentControlFadeDuration.inMilliseconds)
+          .clamp(0.0, 1.0);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) {
+      final progress = animation.value;
+      final closing = animation.status == AnimationStatus.reverse;
+      final elapsed = _dismissFrom - progress;
+      final opacity = closing
+          ? (_fade(_dismissFrom, transitionDuration) -
+                    elapsed *
+                        reverseTransitionDuration.inMilliseconds /
+                        fluentControlFadeDuration.inMilliseconds)
+                .clamp(0.0, 1.0)
+          : _fade(progress, transitionDuration);
+      final scale = closing
+          ? 1.05 -
+                .05 *
+                    fluentControlEntranceCurve.transform(_dismissFrom) *
+                    (1 -
+                        fluentControlEntranceCurve.transform(
+                          elapsed.clamp(0.0, 1.0),
+                        ))
+          : 1.05 - .05 * fluentControlEntranceCurve.transform(progress);
+      return Opacity(
+        opacity: opacity,
+        child: reduce ? child : Transform.scale(scale: scale, child: child),
+      );
+    },
   );
 }
 
@@ -275,17 +345,18 @@ Future<T?> showAppMenu<T>({
   required List<AppMenuItem<T>> items,
 }) {
   if (_fluent(context)) {
+    final hasIcons = items.any((item) => item.icon != null);
     return _showFlyout<T>(
       context,
       position,
-      (context) => f.MenuFlyout(
+      (context) => _FluentMenuSurface(
         items: [
           for (final item in items) ...[
             if (item.dividerBefore) const f.MenuFlyoutSeparator(),
             f.MenuFlyoutItem(
               selected: item.selected,
               leading: item.icon == null
-                  ? null
+                  ? (hasIcons ? const Icon(null) : null)
                   : Icon(AppIcons.of(context, item.icon)),
               text: Text(
                 item.label,
@@ -299,6 +370,7 @@ Future<T?> showAppMenu<T>({
           ],
         ],
       ),
+      menu: true,
     );
   }
   if (_material(context)) {
@@ -649,8 +721,9 @@ Widget _actionLabel<T>(AppDialogAction<T> action) => action.icon == null
 Future<T?> _showFlyout<T>(
   BuildContext context,
   RelativeRect position,
-  WidgetBuilder builder,
-) async {
+  WidgetBuilder builder, {
+  bool menu = false,
+}) async {
   final overlay = Overlay.of(context);
   final controller = f.FlyoutController();
   final entry = OverlayEntry(
@@ -668,6 +741,9 @@ Future<T?> _showFlyout<T>(
   try {
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted || !entry.mounted) return null;
+    if (menu) {
+      return await _showFluentMenu<T>(controller, context, position, builder);
+    }
     if (!MediaQuery.disableAnimationsOf(context)) {
       return await controller.showFlyout<T>(builder: builder);
     }

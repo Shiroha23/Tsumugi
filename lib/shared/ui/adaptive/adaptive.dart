@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart'
+    show RenderFractionalTranslation, RenderPhysicalShape;
+import 'package:flutter/semantics.dart' show SemanticsBinding;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_tokens.dart';
 import '../app_icons.dart';
+import '../fluent_control_motion.dart';
 import '../fluent_layout.dart';
 import '../platform_style.dart';
 import 'tsumugi_styles.dart';
@@ -23,6 +27,7 @@ part 'app_selection_button.dart';
 part 'app_slider.dart';
 part 'app_switch.dart';
 part 'app_text_field.dart';
+part 'fluent_menu_motion.dart';
 
 bool _material(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;

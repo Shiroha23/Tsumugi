@@ -50,9 +50,7 @@ class _AppShellState extends State<AppShell> {
   );
 
   void _openSearch() {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? MediaQuery.sizeOf(context).width >= 1008
-        : WindowClass.of(context) == WindowClass.expanded) {
+    if (WindowClass.of(context) == WindowClass.expanded) {
       _searchFocus.requestFocus();
     } else {
       context.push(SearchRoutes.path);
@@ -61,26 +59,6 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
-              _openSearch,
-        },
-        child: AppSidebar(
-          location: widget.location,
-          searchFocus: _searchFocus,
-          content: widget.shell,
-          onSelect: (item) => switch (item) {
-            SidebarItem.library => _goBranch(0),
-            SidebarItem.sources => _goBranch(1),
-            SidebarItem.history => context.go('/me/history'),
-            SidebarItem.downloads => context.go('/me/downloads'),
-            SidebarItem.settings => _goBranch(2, reset: true),
-          },
-        ),
-      );
-    }
     final Widget body =
         AppPlatformStyle.of(context) == AppPlatformStyle.material
         ? MaterialShell(
