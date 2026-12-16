@@ -76,7 +76,7 @@
 - **间距**（Learn「Content layout and spacing」）：按钮之间 8，控件与上方标题 8，控件与旁边标签 12，内容区块（卡片、表面）之间 12，表面到边缘 16。同一组设置卡片行之间 4、组与组之间 28（本文决定，照 Windows 11 设置）。
 - **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项高 36、相邻项间隔 2（行距 38，照画板）；设置卡片行与列表行最小 68。
 - **点击区域**：鼠标最小 32×32；可能用触摸的控件（阅读器、播放控件）最小 40×40。
-- **图标**：导航与按钮内 16；设置卡片 20；空状态 48。标题栏与关于页使用同一个强调色底、白色粗体 T 应用标志。用 Segoe Fluent Icons，即 `fluent_ui` 的 `WindowsIcons`（字体 SegoeIcons.ttf）；不用 `FluentIcons`，它是 Office / Windows 10 时期的 Fabric MDL2 Assets。Segoe Fluent Icons 没有的图标取意思最近的字形（如损坏图片用 Photo、排行用 AreaChart），选中与未选中用同一字形。图标形状以 Segoe Fluent Icons 为准，画板上的图标只表示位置和尺寸（照用户决定）。
+- **图标**：导航与按钮内 16；设置卡片 20；空状态 48。标题栏与关于页使用同一个强调色底、白色粗体 T 应用标志。用 Segoe Fluent Icons，即 `fluent_ui` 的 `WindowsIcons`（字体 SegoeIcons.ttf）；不用 `FluentIcons`，它是 Office / Windows 10 时期的 Fabric MDL2 Assets。Segoe Fluent Icons 没有的图标取意思最近的字形（如损坏图片用 Photo、排行用 AreaChart）；没有单个书签字形，「收藏」用 Windows 惯用的 FavoriteStar，已收藏与选中用 FavoriteStarFill。图标形状以 Segoe Fluent Icons 为准，画板上的图标只表示位置和尺寸（照用户决定）。
 
 ## 2. 布局与断点
 
