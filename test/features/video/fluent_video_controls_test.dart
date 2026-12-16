@@ -14,8 +14,9 @@ import 'video_touch_controls_test.dart' show FakePlayback;
 void main() {
   Future<List<double>> pumpControls(
     WidgetTester tester,
-    StreamController<double> volumes,
-  ) async {
+    StreamController<double> volumes, {
+    Brightness brightness = Brightness.light,
+  }) async {
     final requested = <double>[];
     final playback = FakePlayback(
       const VideoPlaybackState(duration: Duration(minutes: 10)),
@@ -25,7 +26,10 @@ void main() {
         // 浮层画在 Navigator 的 Overlay 里，主题要包在 Navigator 外面。
         builder: (context, child) => AppPlatformStyleScope(
           style: AppPlatformStyle.fluent,
-          child: f.FluentTheme(data: f.FluentThemeData(), child: child!),
+          child: f.FluentTheme(
+            data: f.FluentThemeData(brightness: brightness),
+            child: child!,
+          ),
         ),
         home: Scaffold(
           body: FluentVideoControls(
@@ -44,6 +48,51 @@ void main() {
     await tester.pump();
     return requested;
   }
+
+  testWidgets('视频控件随 Fluent 主题使用浅色浮层或深色 Acrylic', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await pumpControls(tester, volumes);
+    final bar = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color ==
+              const Color.fromRGBO(249, 249, 249, .92),
+    );
+    final decoration =
+        tester.widget<DecoratedBox>(bar).decoration as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(8));
+    final shadow = decoration.boxShadow!.single;
+    expect(shadow.blurRadius, 24);
+    expect(shadow.offset, const Offset(0, 8));
+    expect(shadow.color.a, closeTo(.25, .002));
+    final bounds = tester.getRect(find.byType(FluentVideoControls));
+    expect(tester.getRect(bar).left - bounds.left, 16);
+    expect(bounds.right - tester.getRect(bar).right, 16);
+    expect(bounds.bottom - tester.getRect(bar).bottom, 16);
+    final time = find.text('10:00');
+    final theme = f.FluentTheme.of(tester.element(time));
+    expect(
+      tester.widget<Text>(time).style?.color,
+      theme.resources.textFillColorPrimary,
+    );
+    final play = find.byType(f.FilledButton);
+    expect(tester.getSize(play), const Size.square(40));
+    expect(
+      tester.widget<f.FilledButton>(play).style?.shape?.resolve({}),
+      const CircleBorder(),
+    );
+
+    await pumpControls(tester, volumes, brightness: Brightness.dark);
+    expect(bar, findsNothing);
+    expect(find.byType(f.Acrylic), findsOneWidget);
+    expect(
+      tester.widget<Text>(time).style?.color,
+      const f.ResourceDictionary.dark().textFillColorPrimary,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('音量快捷键以最新音量为基准累加', (tester) async {
     final volumes = StreamController<double>.broadcast();

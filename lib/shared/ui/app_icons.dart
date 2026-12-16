@@ -114,7 +114,7 @@ abstract final class AppIcons {
         Icons.music_note_rounded => FluentIcons.music_note,
         Icons.open_in_new ||
         Icons.open_in_new_rounded => FluentIcons.open_in_new_window,
-        Icons.palette_outlined || Icons.palette_rounded => FluentIcons.color,
+        Icons.palette_outlined || Icons.palette_rounded => FluentIcons.contrast,
         Icons.pause || Icons.pause_circle_outline => FluentIcons.pause,
         Icons.person ||
         Icons.person_outline ||

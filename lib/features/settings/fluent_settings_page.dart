@@ -38,11 +38,17 @@ class FluentSettingsPage extends StatelessWidget {
                 Icon(
                   f.FluentIcons.chevron_right,
                   size: 12,
-                  color: theme.resources.textFillColorSecondary,
+                  color: theme.resources.textFillColorTertiary,
                 ),
-                Text(section!),
+                Text(
+                  section!,
+                  style: theme.typography.title?.copyWith(
+                    color: theme.resources.textFillColorPrimary,
+                  ),
+                ),
               ],
             ),
+      fluentCaptionBackOnly: true,
       fluentBodyInsets: true,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

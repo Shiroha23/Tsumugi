@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/settings/about/about_page.dart';
 import 'package:tsumugi/features/settings/about/native_licenses.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../../tooltip_finder.dart';
 
@@ -133,6 +136,34 @@ void main() {
       expect(ios, isNot(contains('ANGLE')));
       expect(ios, isNot(contains('media-kit-android-helper')));
     });
+  });
+
+  testWidgets('Fluent 关于页使用 40px 共用应用标志', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appVersionProvider.overrideWith((ref) async => '1.2.3')],
+        child: const AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(home: AboutPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mark = find.byType(FluentAppMark);
+    expect(tester.getSize(mark), const Size.square(40));
+    final text = tester.widget<Text>(find.text('T'));
+    expect(text.style?.color, Colors.white);
+    expect(text.style?.fontWeight, FontWeight.bold);
+    final box =
+        tester
+                .widget<Container>(
+                  find.descendant(of: mark, matching: find.byType(Container)),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(box.borderRadius, BorderRadius.circular(8));
+    final theme = f.FluentTheme.of(tester.element(mark));
+    expect(box.color, theme.accentColor.defaultBrushFor(theme.brightness));
   });
 
   group('AboutPage', () {

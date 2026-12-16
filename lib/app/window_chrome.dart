@@ -275,9 +275,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                   spacing: 16,
                                   children: [
                                     captionElement(
-                                      const Icon(
-                                        f.FluentIcons.library,
-                                        size: 16,
+                                      f.FluentTheme(
+                                        data: fluent,
+                                        child: const FluentAppMark(
+                                          compact: true,
+                                        ),
                                       ),
                                     ),
                                     Expanded(

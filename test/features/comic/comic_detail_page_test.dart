@@ -8,6 +8,7 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 import '../../sources/runtime/runtime_support.dart';
@@ -44,6 +45,31 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  testWidgets('Fluent 详情操作与 160×213 封面底边对齐', (tester) async {
+    final app = AppHarness(
+      FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),
+      style: AppPlatformStyle.fluent,
+    );
+    await app.install(tester, [fakeManifestJson('com.example.a', name: '漫画源')]);
+    await app.pump(tester, size: const Size(1280, 850));
+    app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+    await tester.pumpAndSettle();
+    final cover = tester.getRect(find.byType(CoverImage));
+    final actions = tester.getRect(
+      find.byKey(const ValueKey('detail-fluent-actions')),
+    );
+    final author = find.text('虚构作者甲 · 漫画源 · 连载中');
+    expect(cover.size, const Size(160, 213));
+    expect(actions.bottom, moreOrLessEquals(cover.bottom));
+    expect(actions.left, greaterThan(cover.right));
+    expect(author, findsOneWidget);
+    expect(_y(tester, '奇幻'), greaterThan(tester.getTopLeft(author).dy));
+    expect(_y(tester, _detail.description!), lessThan(actions.top));
+    expect(find.widgetWithText(AppButton, '收藏'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, '下载'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   for (final wide in [false, true]) {
     testWidgets(wide ? '双栏详情在原位替换骨架' : '单栏详情在原位替换骨架', (tester) async {
       final detail = Completer<Detail>();

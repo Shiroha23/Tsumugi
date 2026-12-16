@@ -399,7 +399,6 @@ class _GroupSection extends ConsumerWidget {
                 sourceId: group.sourceId,
                 onRetry: retry,
                 compact: true,
-                verificationLabel: '去验证',
               ),
           ],
         ),

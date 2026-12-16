@@ -273,96 +273,117 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       ),
     ];
     final isContrast = MediaQuery.highContrastOf(context);
-    final darkResources = isContrast
+    final light = theme.brightness == Brightness.light && !isContrast;
+    final resources = light || isContrast
         ? theme.resources
         : const f.ResourceDictionary.dark();
+    final content = Padding(
+      key: const ValueKey('fluent-video-controls-surface'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: resources.textFillColorPrimary),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                spacing: 6,
+                children: [
+                  Text(
+                    formatVideoTime(Duration(milliseconds: position.round())),
+                    style: theme.typography.caption?.copyWith(
+                      color: resources.textFillColorPrimary,
+                    ),
+                  ),
+                  Expanded(
+                    child: AppSlider(
+                      semanticLabel: '播放进度',
+                      max: duration > 0 ? duration : 1,
+                      value: position,
+                      onChanged: duration <= 0
+                          ? null
+                          : (value) => setState(() => _scrub = value),
+                      onChangeEnd: duration <= 0
+                          ? null
+                          : (value) {
+                              widget.playback.seek(
+                                Duration(milliseconds: value.round()),
+                              );
+                              setState(() => _scrub = null);
+                            },
+                    ),
+                  ),
+                  Text(
+                    formatVideoTime(state.duration),
+                    style: theme.typography.caption?.copyWith(
+                      color: resources.textFillColorPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              if (constraints.maxWidth < 580)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  children: [transport, ?widget.subtitle, ...options],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: widget.subtitle,
+                      ),
+                    ),
+                    transport,
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: options,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final corners = BorderRadius.circular(8);
+    if (light) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color.fromRGBO(249, 249, 249, .92),
+          borderRadius: corners,
+          boxShadow: const [
+            BoxShadow(
+              color: Color.fromRGBO(0, 0, 0, .25),
+              offset: Offset(0, 8),
+              blurRadius: 24,
+            ),
+          ],
+        ),
+        child: IconTheme.merge(
+          data: IconThemeData(color: resources.textFillColorPrimary),
+          child: content,
+        ),
+      );
+    }
     return f.FluentTheme(
       data: isContrast
           ? theme
           : f.FluentThemeData(
               brightness: Brightness.dark,
-              resources: darkResources,
+              resources: resources,
               accentColor: theme.accentColor,
             ),
       child: f.Acrylic(
-        tint: darkResources.solidBackgroundFillColorBase,
-        fallbackColor: darkResources.solidBackgroundFillColorBase,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: darkResources.textFillColorPrimary),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    spacing: 6,
-                    children: [
-                      Text(
-                        formatVideoTime(
-                          Duration(milliseconds: position.round()),
-                        ),
-                        style: theme.typography.caption?.copyWith(
-                          color: darkResources.textFillColorPrimary,
-                        ),
-                      ),
-                      Expanded(
-                        child: AppSlider(
-                          semanticLabel: '播放进度',
-                          max: duration > 0 ? duration : 1,
-                          value: position,
-                          onChanged: duration <= 0
-                              ? null
-                              : (value) => setState(() => _scrub = value),
-                          onChangeEnd: duration <= 0
-                              ? null
-                              : (value) {
-                                  widget.playback.seek(
-                                    Duration(milliseconds: value.round()),
-                                  );
-                                  setState(() => _scrub = null);
-                                },
-                        ),
-                      ),
-                      Text(
-                        formatVideoTime(state.duration),
-                        style: theme.typography.caption?.copyWith(
-                          color: darkResources.textFillColorPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (constraints.maxWidth < 580)
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [transport, ?widget.subtitle, ...options],
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: widget.subtitle,
-                          ),
-                        ),
-                        transport,
-                        Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: options,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        tint: resources.solidBackgroundFillColorBase,
+        fallbackColor: resources.solidBackgroundFillColorBase,
+        shape: RoundedRectangleBorder(borderRadius: corners),
+        child: content,
       ),
     );
   }

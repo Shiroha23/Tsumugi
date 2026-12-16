@@ -29,14 +29,13 @@ class MePage extends StatelessWidget {
             subtitle: const Text('主题与颜色'),
             onTap: () => context.push(MeRoutes.appearance),
           ),
-          if (mobile)
-            AppListTile(
-              setting: true,
-              leading: const Icon(Icons.smart_display_outlined),
-              title: const Text('视频'),
-              subtitle: const Text('后台播放与锁屏控制'),
-              onTap: () => context.push(MeRoutes.video),
-            ),
+          AppListTile(
+            setting: true,
+            leading: const Icon(Icons.smart_display_outlined),
+            title: const Text('视频'),
+            subtitle: const Text('后台播放与锁屏控制'),
+            onTap: () => context.push(MeRoutes.video),
+          ),
           AppListTile(
             setting: true,
             leading: const Icon(Icons.sync),
@@ -50,15 +49,6 @@ class MePage extends StatelessWidget {
             title: const Text('关于 Tsumugi'),
             subtitle: const Text('版本、许可证与源码'),
             onTap: () => context.push(MeRoutes.about),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '历史和下载可从左侧导航打开。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
           ),
         ],
       );

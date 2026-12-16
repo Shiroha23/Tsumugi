@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/window_chrome.dart';
+import 'package:tsumugi/features/settings/fluent_settings_page.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 void main() {
@@ -112,6 +115,100 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets('设置四个子页由标题栏返回，面包屑使用三个文字层级', (tester) async {
+    const sections = {
+      'appearance': '外观',
+      'video': '视频',
+      'sync': 'WebDAV 同步',
+      'about': '关于',
+    };
+    final router = GoRouter(
+      initialLocation: '/me',
+      routes: [
+        GoRoute(
+          path: '/me',
+          builder: (_, _) => const FluentSettingsPage(children: []),
+          routes: [
+            for (final entry in sections.entries)
+              GoRoute(
+                path: entry.key,
+                builder: (_, _) => FluentSettingsPage(
+                  section: entry.value,
+                  children: const [],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: WindowFrame(router: router, child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mark = find.byType(FluentAppMark);
+    expect(tester.getSize(mark), const Size.square(16));
+    final markText = tester.widget<Text>(find.text('T'));
+    expect(markText.style?.fontSize, 10);
+    expect(markText.style?.fontWeight, FontWeight.bold);
+    final decoration =
+        tester
+                .widget<Container>(
+                  find.descendant(of: mark, matching: find.byType(Container)),
+                )
+                .decoration!
+            as BoxDecoration;
+    final theme = f.FluentTheme.of(tester.element(mark));
+    expect(decoration.borderRadius, BorderRadius.circular(4));
+    expect(
+      decoration.color,
+      theme.accentColor.defaultBrushFor(theme.brightness),
+    );
+
+    for (final entry in sections.entries) {
+      router.push('/me/${entry.key}');
+      await tester.pumpAndSettle();
+      final back = find.widgetWithIcon(f.IconButton, f.FluentIcons.back);
+      expect(back, findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is AppIconButton && w.label == '返回'),
+        findsNothing,
+      );
+      final crumb = find.byKey(const ValueKey('settings-breadcrumb'));
+      final colors = f.FluentTheme.of(tester.element(crumb)).resources;
+      final parent = tester.widget<f.HyperlinkButton>(
+        find.descendant(of: crumb, matching: find.byType(f.HyperlinkButton)),
+      );
+      expect(
+        parent.style?.foregroundColor?.resolve({}),
+        colors.textFillColorSecondary,
+      );
+      final divider = tester.widget<Icon>(
+        find.descendant(
+          of: crumb,
+          matching: find.byIcon(f.FluentIcons.chevron_right),
+        ),
+      );
+      expect(divider.color, colors.textFillColorTertiary);
+      final title = tester.widget<Text>(find.text(entry.value));
+      expect(title.style?.color, colors.textFillColorPrimary);
+      expect(title.style?.fontSize, 28);
+      expect(title.style?.fontWeight, FontWeight.w600);
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/me');
+      expect(back, findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final mode in ['mica', 'legacy']) {
     testWidgets(

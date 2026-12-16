@@ -452,7 +452,7 @@ void main() {
           reduce: reduce,
         ),
       );
-      final card = find.byType(f.Acrylic);
+      final card = find.byKey(const ValueKey('fluent-video-controls-surface'));
       final resting = tester.getTopLeft(card);
       final crop = tester.getRect(card).inflate(20);
       await playback.play();

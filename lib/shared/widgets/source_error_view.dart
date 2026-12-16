@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sources/runtime/source_error_text.dart';
+import '../../sources/source.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
@@ -21,7 +22,6 @@ class SourceErrorView extends ConsumerStatefulWidget {
     this.onRetry,
     this.onVerified,
     this.compact = false,
-    this.verificationLabel = '打开验证页',
   });
 
   final Object error;
@@ -35,7 +35,6 @@ class SourceErrorView extends ConsumerStatefulWidget {
 
   /// 紧凑模式：用于搜索结果分组内的一行。
   final bool compact;
-  final String verificationLabel;
 
   @override
   ConsumerState<SourceErrorView> createState() => _SourceErrorViewState();
@@ -75,41 +74,55 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final onRetry = widget.onRetry;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final verify = info.needsVerification && widget.sourceId != null;
-      return Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: fluentContentMaxWidth,
-            minHeight: 48,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => f.InfoBar(
-              title: Text(info.title),
-              content: info.detail == null ? null : Text(info.detail!),
-              severity: info.needsVerification
-                  ? f.InfoBarSeverity.warning
-                  : f.InfoBarSeverity.error,
-              isLong: constraints.maxWidth < 600,
-              action: verify || onRetry != null
-                  ? Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        if (verify)
-                          f.Button(
-                            onPressed: _verifying ? null : _openVerification,
-                            child: Text(widget.verificationLabel),
-                          ),
-                        if (onRetry != null)
-                          AppButton(
-                            variant: AppButtonVariant.subtle,
-                            onPressed: onRetry,
-                            child: const Text('重试'),
-                          ),
-                      ],
-                    )
-                  : null,
+      final detail = info.detail;
+      final description = info.needsVerification
+          ? switch (info.code) {
+              SourceErrorCode.loginRequired => '站点要求登录，请打开验证页手动登录后重试。',
+              _ when info.title != '需要验证' && detail != null => detail,
+              _ => '站点要求人机验证，请打开验证页手动完成后重试。',
+            }
+          : detail == null || detail.isEmpty
+          ? info.title
+          : '${info.title}：$detail';
+      return FluentContentWidth(
+        child: SizedBox(
+          width: double.infinity,
+          // fluent_ui 的 InfoBar 把按钮紧跟在文字后面；定稿画板要求按钮靠右，
+          // 所以标题、说明与按钮放进同一行，说明占满剩余宽度。
+          child: f.InfoBar(
+            title: LayoutBuilder(
+              builder: (context, constraints) => SizedBox(
+                width: constraints.maxWidth,
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Text(info.needsVerification ? '需要验证' : '加载失败'),
+                    Expanded(
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(fontWeight: FontWeight.w400),
+                        child: Text(description),
+                      ),
+                    ),
+                    if (verify)
+                      f.Button(
+                        onPressed: _verifying ? null : _openVerification,
+                        child: const Text('打开验证页'),
+                      ),
+                    if (onRetry != null)
+                      AppButton(
+                        variant: info.needsVerification
+                            ? AppButtonVariant.subtle
+                            : AppButtonVariant.secondary,
+                        onPressed: onRetry,
+                        child: const Text('重试'),
+                      ),
+                  ],
+                ),
+              ),
             ),
+            severity: info.needsVerification
+                ? f.InfoBarSeverity.warning
+                : f.InfoBarSeverity.error,
           ),
         ),
       );

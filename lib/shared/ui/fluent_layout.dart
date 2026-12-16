@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 import 'package:material_ui/material_ui.dart';
 
 import 'app_icons.dart';
@@ -11,6 +12,7 @@ f.PaneDisplayMode fluentPaneMode(BuildContext context) =>
     };
 
 const fluentHeaderHeight = 36.0;
+const fluentEmptyIconTop = 236.0;
 const fluentContentMaxWidth = 900.0;
 const fluentRepositionCurve = Cubic(.55, .55, 0, 1);
 
@@ -34,37 +36,112 @@ class FluentContentWidth extends StatelessWidget {
   );
 }
 
-class FluentEmptyPosition extends StatelessWidget {
-  const FluentEmptyPosition({super.key, required this.child});
+class FluentEmptyPosition extends SingleChildRenderObjectWidget {
+  const FluentEmptyPosition({
+    super.key,
+    required Widget super.child,
+    this.top = fluentEmptyIconTop,
+  });
 
-  final Widget child;
+  final double top;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => constraints.hasBoundedHeight
-        ? CustomSingleChildLayout(delegate: const _EmptyLayout(), child: child)
-        : Center(child: child),
-  );
+  RenderShiftedBox createRenderObject(BuildContext context) =>
+      _EmptyLayout(top);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderShiftedBox renderObject) {
+    (renderObject as _EmptyLayout).top = top;
+  }
 }
 
-class _EmptyLayout extends SingleChildLayoutDelegate {
-  const _EmptyLayout();
+// SliverFillRemaining queries the child's intrinsic height before laying it out.
+class _EmptyLayout extends RenderShiftedBox {
+  _EmptyLayout(this._top) : super(null);
+
+  double _top;
+
+  set top(double value) {
+    if (value == _top) return;
+    _top = value;
+    markNeedsLayout();
+  }
+
+  Size _viewportSize(BoxConstraints constraints, Size childSize) =>
+      constraints.constrain(
+        Size(
+          constraints.hasBoundedWidth ? constraints.maxWidth : childSize.width,
+          constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : childSize.height,
+        ),
+      );
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (size.width - childSize.width) / 2,
-    (size.height * .35 - childSize.height / 2).clamp(
-      0.0,
-      size.height - childSize.height,
-    ),
+  Size computeDryLayout(BoxConstraints constraints) => _viewportSize(
+    constraints,
+    child?.getDryLayout(constraints.loosen()) ?? Size.zero,
   );
 
   @override
-  bool shouldRelayout(_EmptyLayout oldDelegate) => false;
+  void performLayout() {
+    final content = child;
+    content?.layout(constraints.loosen(), parentUsesSize: true);
+    final childSize = content?.size ?? Size.zero;
+    size = _viewportSize(constraints, childSize);
+    if (content != null) {
+      (content.parentData! as BoxParentData).offset = Offset(
+        (size.width - childSize.width) / 2,
+        _top.clamp(0.0, size.height - childSize.height),
+      );
+    }
+  }
+}
+
+class FluentGroupHeading extends StatelessWidget {
+  const FluentGroupHeading(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    return Text(
+      title,
+      style: theme.typography.bodyStrong?.copyWith(
+        color: theme.resources.textFillColorPrimary,
+      ),
+    );
+  }
+}
+
+class FluentAppMark extends StatelessWidget {
+  const FluentAppMark({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    return Container(
+      width: compact ? 16 : 40,
+      height: compact ? 16 : 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: theme.accentColor.defaultBrushFor(theme.brightness),
+        borderRadius: BorderRadius.circular(compact ? 4 : 8),
+      ),
+      child: Text(
+        'T',
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: compact ? 10 : 20,
+          fontWeight: FontWeight.bold,
+          color: const f.ResourceDictionary.dark().textFillColorPrimary,
+        ),
+      ),
+    );
+  }
 }
 
 class FluentSectionHeading extends StatelessWidget {
@@ -310,58 +387,15 @@ class _FluentContentCardState extends State<FluentContentCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: CustomPaint(
-        painter: MediaQuery.highContrastOf(context)
-            ? null
-            : _ContentCardShadow(
-                colors.smokeFillColorDefault.withValues(
-                  alpha: theme.brightness == Brightness.light ? .14 : .26,
-                ),
-                _corners,
-              ),
-        child: f.Card(
-          backgroundColor: _hovered
-              ? colors.cardBackgroundFillColorSecondary
-              : colors.cardBackgroundFillColorDefault,
-          borderColor: colors.cardStrokeColorDefault,
-          borderRadius: _corners,
-          padding: EdgeInsets.zero,
-          child: widget.child,
-        ),
+      child: f.Card(
+        backgroundColor: _hovered
+            ? colors.cardBackgroundFillColorSecondary
+            : colors.cardBackgroundFillColorDefault,
+        borderColor: colors.cardStrokeColorDefault,
+        borderRadius: _corners,
+        padding: EdgeInsets.zero,
+        child: widget.child,
       ),
     );
   }
-}
-
-class _ContentCardShadow extends CustomPainter {
-  const _ContentCardShadow(this.color, this.corners);
-
-  final Color color;
-  final BorderRadius corners;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const offset = Offset(0, 4);
-    final outline = corners.toRRect(Offset.zero & size);
-    canvas.save();
-    // Keep the shadow outside the translucent card fill.
-    canvas.clipPath(
-      Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(outline.outerRect.inflate(32))
-        ..addRRect(outline),
-    );
-    const shadow = BoxShadow(blurRadius: 8);
-    canvas.drawRRect(
-      outline.shift(offset),
-      Paint()
-        ..color = color
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadow.blurSigma),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_ContentCardShadow oldDelegate) =>
-      color != oldDelegate.color || corners != oldDelegate.corners;
 }

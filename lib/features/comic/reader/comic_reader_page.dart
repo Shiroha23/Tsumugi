@@ -643,7 +643,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
             MediaQuery.highContrastOf(context),
           ),
           child: Scaffold(
-            backgroundColor: Colors.black,
+            backgroundColor: const Color(0xFF1C1C1C),
             body: Focus(
               focusNode: _focusNode,
               autofocus: true,
@@ -1270,7 +1270,7 @@ class _BottomBar extends StatelessWidget {
               spacing: 4,
               children: [
                 AppButton(
-                  variant: AppButtonVariant.text,
+                  variant: AppButtonVariant.subtle,
                   onPressed: hasPrevious ? onPrevious : null,
                   child: const Text('上一章'),
                 ),
@@ -1290,9 +1290,17 @@ class _BottomBar extends StatelessWidget {
                       : const SizedBox.shrink(),
                 ),
                 AppButton(
-                  variant: AppButtonVariant.text,
+                  variant: AppButtonVariant.subtle,
                   onPressed: hasNext ? onNext : null,
                   child: const Text('下一章'),
+                ),
+                SizedBox(
+                  height: 20,
+                  child: VerticalDivider(
+                    width: 8,
+                    thickness: 1,
+                    color: theme.resources.dividerStrokeColorDefault,
+                  ),
                 ),
                 ?modeMenu,
               ],

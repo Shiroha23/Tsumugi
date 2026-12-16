@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/model/app_structure.dart';
@@ -114,6 +116,7 @@ Future<AppHarness> _open(
   String? location,
   List<Override> overrides = const [],
   ExplorePreferences? preferences,
+  AppPlatformStyle? style,
 }) async {
   final app = AppHarness(
     FakeFactory(
@@ -125,6 +128,7 @@ Future<AppHarness> _open(
           ),
     ),
     overrides: overrides,
+    style: style,
     explorePreferences: preferences == null
         ? null
         : MemoryExplorePreferencesStore(preferences),
@@ -186,6 +190,54 @@ bool _selected(WidgetTester tester, String label) => tester
     .selected;
 
 void main() {
+  testWidgets('Fluent 分类筛选使用紧凑切换按钮和强调色选中态', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([
+          _filter('genre', '题材', [
+            _option('全部题材', ''),
+            _option('冒险', 'adventure'),
+          ]),
+        ]),
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    final all = find.widgetWithText(f.ToggleButton, '全部题材');
+    final adventure = find.widgetWithText(f.ToggleButton, '冒险');
+    final selectedButton = tester.widget<f.Button>(
+      find.descendant(of: all, matching: find.byType(f.Button)),
+    );
+    final theme = f.FluentTheme.of(tester.element(all));
+    expect(tester.getSize(all).height, 28);
+    expect(tester.getRect(adventure).left - tester.getRect(all).right, 6);
+    final name = find.text('题材');
+    expect(tester.getSize(name).width, 44);
+    expect(
+      tester.widget<Text>(name).style?.color,
+      theme.resources.textFillColorSecondary,
+    );
+    expect(
+      selectedButton.style?.padding?.resolve({}),
+      const EdgeInsets.symmetric(horizontal: 10),
+    );
+    expect(
+      selectedButton.style?.backgroundColor?.resolve({}),
+      theme.accentColor.defaultBrushFor(theme.brightness),
+    );
+    expect(
+      selectedButton.style?.foregroundColor?.resolve({}),
+      theme.resources.textOnAccentFillColorPrimary,
+    );
+    expect(tester.widget<f.ToggleButton>(adventure).checked, isFalse);
+    await tester.tap(adventure);
+    await tester.pumpAndSettle();
+    expect(tester.widget<f.ToggleButton>(adventure).checked, isTrue);
+    await app.dispose(tester);
+  });
+
   for (final wide in [false, true]) {
     testWidgets('${wide ? '宽屏' : '窄屏'}组合筛选、展开三层并立即重新请求', (tester) async {
       final requests = <AppDataRequest>[];

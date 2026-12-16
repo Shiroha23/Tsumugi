@@ -43,6 +43,7 @@ class AppPage extends StatelessWidget {
     this.refreshEnabled = true,
     this.inlineBar = false,
     this.autoSizeFluentHeader = false,
+    this.fluentCaptionBackOnly = false,
     this.fluentBodyInsets = false,
   }) : slivers = null;
   const AppPage.sliver({
@@ -61,6 +62,7 @@ class AppPage extends StatelessWidget {
        body = null,
        inlineBar = false,
        autoSizeFluentHeader = false,
+       fluentCaptionBackOnly = false,
        fluentBodyInsets = false;
 
   final String? title;
@@ -79,6 +81,7 @@ class AppPage extends StatelessWidget {
   /// 详情页宽屏和错误态原本将标题栏放在正文列中。
   final bool inlineBar;
   final bool autoSizeFluentHeader;
+  final bool fluentCaptionBackOnly;
   final bool fluentBodyInsets;
   final RefreshCallback? onRefresh;
   final bool refreshEnabled;
@@ -242,7 +245,7 @@ class AppPage extends StatelessWidget {
       // 旧版标题栏没有返回按钮：可返回时在页头补一个，与 AppBar 的默认行为一致。
       final headerLeading =
           pageLeading ??
-          (!captionBack && Navigator.canPop(context)
+          (!fluentCaptionBackOnly && !captionBack && Navigator.canPop(context)
               ? AppIconButton(
                   label: '返回',
                   icon: const Icon(Icons.arrow_back),

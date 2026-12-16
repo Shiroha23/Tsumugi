@@ -52,16 +52,17 @@ void main() {
       );
       final entry = find.widgetWithText(AppListTile, '视频');
       if (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS) {
+          platform == TargetPlatform.iOS ||
+          platform == TargetPlatform.windows) {
         expect(entry, findsOneWidget);
         expect(
           find.descendant(
             of: entry,
-            matching: find.byIcon(
-              platform == TargetPlatform.android
-                  ? Icons.smart_display_rounded
-                  : Icons.smart_display_outlined,
-            ),
+            matching: find.byIcon(switch (platform) {
+              TargetPlatform.android => Icons.smart_display_rounded,
+              TargetPlatform.windows => f.FluentIcons.video,
+              _ => Icons.smart_display_outlined,
+            }),
           ),
           findsOneWidget,
         );
@@ -69,9 +70,19 @@ void main() {
           tester.getTopLeft(entry).dy,
           lessThan(tester.getTopLeft(find.text('WebDAV 同步')).dy),
         );
+        if (platform == TargetPlatform.windows) {
+          expect(find.text('后台播放与锁屏控制'), findsOneWidget);
+          expect(find.text('历史和下载可从左侧导航打开。'), findsNothing);
+          final positions = [
+            for (final title in ['外观', '视频', 'WebDAV 同步', '关于 Tsumugi'])
+              tester.getTopLeft(find.text(title)).dy,
+          ];
+          expect(positions, orderedEquals([...positions]..sort()));
+        }
         await tester.tap(entry);
         await tester.pumpAndSettle();
         expect(find.byType(VideoSettingsPage), findsOneWidget);
+        expect(router.state.uri.path, MeRoutes.video);
       } else {
         expect(entry, findsNothing);
       }

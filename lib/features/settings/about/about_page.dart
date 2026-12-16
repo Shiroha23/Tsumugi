@@ -41,23 +41,7 @@ class AboutPage extends ConsumerWidget {
         children: [
           FluentCardRow(
             height: 84,
-            leading: Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'T',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              ),
-            ),
+            leading: const FluentAppMark(),
             title: Text(
               'Tsumugi',
               style: f.FluentTheme.of(context).typography.subtitle,

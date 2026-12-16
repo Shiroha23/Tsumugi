@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/manifest_file_picker.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -53,6 +56,7 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     SessionPersistence? persistence,
+    bool fluent = false,
   }) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
@@ -65,7 +69,12 @@ void main() {
           manifestFilePickerProvider.overrideWithValue(picker),
           sourceVerificationProvider.overrideWithValue(verification),
         ],
-        child: const MaterialApp(home: SourcesPage()),
+        child: fluent
+            ? const AppPlatformStyleScope(
+                style: AppPlatformStyle.fluent,
+                child: f.FluentApp(home: SourcesPage()),
+              )
+            : const MaterialApp(home: SourcesPage()),
       ),
     );
     await tester.pumpAndSettle();
@@ -82,6 +91,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Fluent 全部源空状态和导入操作统一定位', (tester) async {
+    await pumpPage(tester, fluent: true);
+    final empty = find.byType(FluentEmptyPosition);
+    final icon = find.descendant(of: empty, matching: find.byType(AppIcon));
+    final top = tester.getTopLeft(icon).dy;
+    expect(top, 236);
+    expect(
+      find.descendant(of: empty, matching: find.text('导入源')),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('Fluent 全部源分组标题为主文字色 Body Strong', (tester) async {
+    await tester.runAsync(
+      () => registry.importText(fixture('declarative_comic.json')),
+    );
+    await pumpPage(tester, fluent: true);
+    final heading = find.byType(FluentGroupHeading);
+    final label = find.text('漫画（1）');
+    expect(find.descendant(of: heading, matching: label), findsOneWidget);
+    final style = tester.widget<Text>(label).style;
+    expect(style?.fontSize, 14);
+    expect(style?.fontWeight, FontWeight.w600);
+    expect(
+      style?.color,
+      f.FluentTheme.of(tester.element(heading)).resources.textFillColorPrimary,
+    );
+    await unmount(tester);
+  });
 
   testWidgets('没有源时显示空状态与导入按钮', (tester) async {
     await pumpPage(tester);

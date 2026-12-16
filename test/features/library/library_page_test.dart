@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,8 @@ import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
@@ -42,6 +46,7 @@ void main() {
     WidgetTester tester, {
     OpenLibraryItem? open,
     Widget page = const LibraryPage(),
+    Brightness? fluentBrightness,
   }) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
@@ -52,7 +57,15 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           openItemProvider.overrideWithValue(open),
         ],
-        child: MaterialApp(home: page),
+        child: fluentBrightness == null
+            ? MaterialApp(home: page)
+            : AppPlatformStyleScope(
+                style: AppPlatformStyle.fluent,
+                child: f.FluentApp(
+                  theme: f.FluentThemeData(brightness: fluentBrightness),
+                  home: page,
+                ),
+              ),
       ),
     );
     await tester.pumpAndSettle();
@@ -117,6 +130,49 @@ void main() {
     expect(tester.getTopLeft(cover), position);
     expect(tester.getSize(cover), size);
     await unmount(tester);
+  });
+
+  testWidgets('Fluent 空收藏图标距内容区顶部 236', (tester) async {
+    await pumpPage(tester, fluentBrightness: Brightness.light);
+    final position = find.byType(FluentEmptyPosition);
+    final icon = find.descendant(of: position, matching: find.byType(AppIcon));
+    expect(tester.getSize(icon), const Size.square(48));
+    expect(tester.getTopLeft(icon).dy - tester.getTopLeft(position).dy, 236);
+    await unmount(tester);
+  });
+
+  testWidgets('Fluent 筛选后的空收藏也能在 Sliver 中定位', (tester) async {
+    await tester.runAsync(() => library.add(item('a')));
+    await pumpPage(tester, fluentBrightness: Brightness.light);
+    await tester.tap(find.text('已下载'));
+    await tester.pumpAndSettle();
+    expect(find.text('收藏里还没有已下载的条目'), findsOneWidget);
+    expect(find.byType(FluentEmptyPosition), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('Fluent 继续卡片浅色和深色都只使用卡片底色及描边', (tester) async {
+    await tester.runAsync(() async {
+      await library.add(item('a'));
+      await history.recordProgress(item('b'), unitId: 'u1', unitTitle: '第 1 话');
+    });
+    for (final brightness in Brightness.values) {
+      await pumpPage(tester, fluentBrightness: brightness);
+      final content = find.byType(FluentContentCard);
+      final card = tester.widget<f.Card>(
+        find.descendant(of: content, matching: find.byType(f.Card)),
+      );
+      final colors = f.FluentTheme.of(tester.element(content)).resources;
+      expect(card.backgroundColor, colors.cardBackgroundFillColorDefault);
+      expect(card.borderColor, colors.cardStrokeColorDefault);
+      expect(card.borderRadius, BorderRadius.circular(8));
+      expect(
+        find.descendant(of: content, matching: find.byType(CustomPaint)),
+        findsNothing,
+      );
+      await unmount(tester);
+    }
   });
 
   testWidgets('空收藏：不显示「继续」，显示搜索入口', (tester) async {

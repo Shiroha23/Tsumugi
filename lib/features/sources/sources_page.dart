@@ -239,22 +239,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       body: _refreshableState(
         sources.hasValue && sources.value!.isNotEmpty,
         switch (sources) {
-          AsyncValue(:final value?) when value.isEmpty => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const EmptyState(
-                  icon: Icons.extension_outlined,
-                  message: '还没有安装任何源',
-                ),
-                AppButton(
-                  onPressed: _import,
-                  icon: const Icon(Icons.add),
-                  child: const Text('导入源'),
-                ),
-              ],
-            ),
-          ),
+          AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
           AsyncValue(:final value?) when fluent && !_sorting => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -299,6 +284,27 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         },
       ),
     );
+  }
+
+  Widget _emptySources(bool fluent) {
+    final import = AppButton(
+      onPressed: _import,
+      icon: const Icon(Icons.add),
+      child: const Text('导入源'),
+    );
+    final empty = EmptyState(
+      icon: Icons.extension_outlined,
+      message: '还没有安装任何源',
+      action: fluent ? import : null,
+    );
+    return fluent
+        ? empty
+        : Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [empty, import],
+            ),
+          );
   }
 
   Widget _refreshableState(bool hasList, Widget child) {
@@ -449,10 +455,14 @@ class _GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: FluentGroupHeading('${type.label}（$count）'),
+      );
+    }
     return Padding(
-      padding: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-          ? const EdgeInsets.only(top: 16, bottom: 8)
-          : const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         '${type.label}（$count）',
         style: theme.textTheme.titleSmall?.copyWith(
