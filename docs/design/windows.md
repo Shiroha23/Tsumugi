@@ -52,7 +52,7 @@
 2. **内容 Layer**：导航窗格右侧整块，`layerFillColorDefault`，左上角圆角 8，左边与上边 1 epx `cardStrokeColorDefault` 描边。LeftMinimal 时不画圆角和左描边。
 3. **卡片**：在 Layer 上，`cardBackgroundFillColorDefault` + 1 epx `cardStrokeColorDefault`。设置卡片行照 `SettingsCard` 只有描边、没有阴影；内容卡片（「继续」「收藏中」）在浅色和深色均使用相同的描边规则，圆角 8，无阴影（照画板，见 §9）。
 4. **轻触即关的弹出层**（`Flyout`、`MenuFlyout`、`ComboBox` 下拉）：Acrylic，圆角 8（Learn「Materials」：Acrylic 只用于轻触即关的临时表面）。`ToolTip` 圆角 4。
-5. **`ContentDialog`**：不用 Acrylic。底 `solidBackgroundFillColorBase`、1 epx `surfaceStrokeColorDefault`、圆角 8，背后为 Smoke 遮罩（`smokeFillColorDefault`）。
+5. **`ContentDialog`**：不用 Acrylic。底 `solidBackgroundFillColorBase`、1 epx `surfaceStrokeColorDefault`、圆角 8，背后为 Smoke 遮罩（`smokeFillColorDefault`）。标题与正文区叠一层 `layerFillColorAlt`（浅色为白），底部按钮区保持底色，两区之间 1 epx `cardStrokeColorDefault` 分隔线（照 WinUI `ContentDialog` 的 TopOverlay 与画板「状态与弹出层」第 7 个窗口）；标题用 Subtitle（20 / 28 粗体）。
 
 ### 1.3 字阶
 
