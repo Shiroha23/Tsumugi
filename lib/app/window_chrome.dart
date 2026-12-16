@@ -79,7 +79,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   static const height = 32.0;
   static const back = Rect.fromLTWH(4, 0, 40, 32);
   static const _systemButtonsWidth = 138.0;
-  static const _settingsWidth = 92.0;
+  final _settingsButton = GlobalKey();
   final _caption = WindowCaptionController();
   final _paneToggle = WindowPaneToggleController();
   double _windowWidth = 0;
@@ -139,14 +139,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         if (enabled) back,
         if (_paneToggle.value != null && _windowWidth <= 640)
           _hamburgerRect(enabled),
-        if (_caption.value?.onSettings != null &&
-            _windowWidth > _systemButtonsWidth + _settingsWidth)
-          Rect.fromLTWH(
-            _windowWidth - _systemButtonsWidth - _settingsWidth,
-            0,
-            _settingsWidth,
-            height,
-          ),
+        if (_settingsButton.currentContext?.findRenderObject()
+            case final RenderBox button when button.hasSize)
+          button.localToGlobal(Offset.zero) & button.size,
       ];
       if (listEquals(_captionRects, rects)) return;
       _captionRects = rects;
@@ -300,17 +295,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                       ),
                                     ),
                                     if (caption?.onSettings case final action?)
-                                      SizedBox(
-                                        width: _settingsWidth,
-                                        child: captionElement(
-                                          f.HyperlinkButton(
-                                            onPressed: action,
-                                            child: const Text(
-                                              'Aa 阅读设置',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
+                                      captionElement(
+                                        WindowReadingSettingsButton(
+                                          key: _settingsButton,
+                                          onPressed: action,
+                                          selected: caption!.settingsSelected,
                                         ),
                                       ),
                                   ],
@@ -343,17 +332,57 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   }
 }
 
+class WindowReadingSettingsButton extends StatelessWidget {
+  const WindowReadingSettingsButton({
+    super.key,
+    required this.onPressed,
+    required this.selected,
+  });
+
+  final VoidCallback onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = f.FluentTheme.of(context).resources;
+    return Semantics(
+      selected: selected,
+      child: SizedBox(
+        height: 32,
+        child: f.HyperlinkButton(
+          onPressed: onPressed,
+          style: f.ButtonStyle(
+            foregroundColor: WidgetStatePropertyAll(
+              colors.textFillColorPrimary,
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.isPressed
+                  ? colors.subtleFillColorTertiary
+                  : selected || states.isHovered
+                  ? colors.subtleFillColorSecondary
+                  : Colors.transparent,
+            ),
+          ),
+          child: const Text('Aa 阅读设置', softWrap: false),
+        ),
+      ),
+    );
+  }
+}
+
 /// Supplies caption content while the surrounding route is visible.
 class WindowCaptionContent extends StatefulWidget {
   const WindowCaptionContent({
     super.key,
     required this.title,
     this.onSettings,
+    this.settingsSelected = false,
     required this.child,
   });
 
   final String title;
   final VoidCallback? onSettings;
+  final bool settingsSelected;
   final Widget child;
 
   @override
@@ -393,6 +422,7 @@ class _WindowCaptionContentState extends State<WindowCaptionContent> {
             owner: _owner,
             title: widget.title,
             onSettings: settings,
+            settingsSelected: widget.settingsSelected,
           );
         } else if (caption.value?.owner == _owner) {
           caption.value = null;

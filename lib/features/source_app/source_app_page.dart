@@ -7,7 +7,6 @@ import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
-import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -231,36 +230,26 @@ class SourceAppPage extends ConsumerWidget {
             ),
           if (!fluent) AppPageAction.custom(SourceMenu(source: source)),
         ],
-        bottom: showTabs && topTabs && !searching
-            ? fluent
-                  ? PreferredSize(
-                      preferredSize: const Size.fromHeight(48),
-                      child: Padding(
-                        padding: fluentPageInsets(context)
-                            .copyWith(top: 0, bottom: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: FluentSelectorBar<int>(
-                            segments: [
-                              for (final (index, entry) in tabs.indexed)
-                                AppSegment(
-                                  value: index,
-                                  label: Text(entry.title),
-                                ),
-                            ],
-                            selected: selected,
-                            onChanged: (index) =>
-                                controller.selectTab(keys[index]),
-                          ),
-                        ),
-                      ),
-                    )
-                  : _TopTabs(
-                      titles: [for (final entry in tabs) entry.title],
-                      icons: [for (final entry in tabs) entry.icon],
-                      selected: selected,
-                      onSelect: (index) => controller.selectTab(keys[index]),
-                    )
+        fluentTitleSelector: fluent && showTabs && !searching
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FluentSelectorBar<int>(
+                  segments: [
+                    for (final (index, entry) in tabs.indexed)
+                      AppSegment(value: index, label: Text(entry.title)),
+                  ],
+                  selected: selected,
+                  onChanged: (index) => controller.selectTab(keys[index]),
+                ),
+              )
+            : null,
+        bottom: !fluent && showTabs && topTabs && !searching
+            ? _TopTabs(
+                titles: [for (final entry in tabs) entry.title],
+                icons: [for (final entry in tabs) entry.icon],
+                selected: selected,
+                onSelect: (index) => controller.selectTab(keys[index]),
+              )
             : null,
         body: selected < 0
             ? const SearchItemGridSkeleton()

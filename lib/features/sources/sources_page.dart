@@ -143,6 +143,21 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return AppPage(
       fluentBodyInsets: fluent,
+      fluentTitleSelector:
+          fluent && !_sorting && sources.value?.isNotEmpty == true
+          ? FluentContentWidth(
+              child: FluentSelectorBar<Object>(
+                segments: [
+                  const AppSegment(value: '全部', label: Text('全部')),
+                  for (final type in MediaType.values)
+                    AppSegment(value: type, label: Text(type.label)),
+                ],
+                selected: _type ?? '全部',
+                onChanged: (value) =>
+                    setState(() => _type = value is MediaType ? value : null),
+              ),
+            )
+          : null,
       onRefresh: _sorting
           ? null
           : () async {
@@ -174,7 +189,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SizedBox(
-                      width: 220,
+                      width: 200,
                       child: AppTextField(
                         key: const ValueKey('manage-source-filter'),
                         hintText: '筛选源',
@@ -193,7 +208,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                     CommandKey(
                       letter: 'B',
                       child: AppButton(
-                        variant: AppButtonVariant.text,
+                        variant: AppButtonVariant.secondary,
                         onPressed: _openRepositories,
                         child: Text(updates == 0 ? '规则仓库' : '规则仓库（$updates）'),
                       ),
@@ -240,31 +255,12 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         sources.hasValue && sources.value!.isNotEmpty,
         switch (sources) {
           AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
-          AsyncValue(:final value?) when fluent && !_sorting => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FluentContentWidth(
-                child: FluentSelectorBar<Object>(
-                  segments: [
-                    const AppSegment(value: '全部', label: Text('全部')),
-                    for (final type in MediaType.values)
-                      AppSegment(value: type, label: Text(type.label)),
-                  ],
-                  selected: _type ?? '全部',
-                  onChanged: (value) =>
-                      setState(() => _type = value is MediaType ? value : null),
-                ),
-              ),
-              Expanded(
-                child: _buildList([
-                  for (final source in value)
-                    if ((_type == null || source.type == _type) &&
-                        source.name.toLowerCase().contains(_filter))
-                      source,
-                ]),
-              ),
-            ],
-          ),
+          AsyncValue(:final value?) when fluent && !_sorting => _buildList([
+            for (final source in value)
+              if ((_type == null || source.type == _type) &&
+                  source.name.toLowerCase().contains(_filter))
+                source,
+          ]),
           AsyncValue(:final value?) => _buildList(value),
           AsyncValue(:final error?) => EmptyState(
             icon: Icons.error_outline,

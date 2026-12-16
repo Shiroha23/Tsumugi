@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:tsumugi/shared/image/source_image_loader.dart';
 import 'package:tsumugi/shared/image/source_image_provider.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import 'image_fakes.dart';
 
@@ -99,6 +101,51 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('Fluent 封面加载失败后保持尺寸、占位底色和重试入口', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sourceImageLoaderProvider.overrideWithValue(loader)],
+        child: const AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(
+            home: Center(
+              child: Material(
+                type: MaterialType.transparency,
+                child: CoverImage(
+                  sourceId: _source,
+                  url: _url,
+                  width: 42,
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    client.finish(Uint8List.fromList([0, 1, 2]));
+    await _settleDecode(tester, placeholder: find.byType(SkeletonBox));
+    final cover = find.byType(CoverImage);
+    final color = f.FluentTheme.of(tester.element(cover))
+        .resources
+        .subtleFillColorSecondary;
+    final fill = find.descendant(
+      of: cover,
+      matching: find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == color,
+      ),
+    );
+    final clip = find.descendant(of: cover, matching: find.byType(ClipRRect));
+    expect(tester.getSize(fill), const Size(42, 56));
+    expect(
+      tester.widget<ClipRRect>(clip).borderRadius,
+      BorderRadius.circular(4),
+    );
+    final icon = find.descendant(of: fill, matching: find.byType(Icon));
+    expect(tester.getCenter(icon), tester.getCenter(fill));
+    expect(find.bySemanticsLabel('重试加载图片'), findsOneWidget);
+  });
 
   group('ImageLoadingIndicator', () {
     testWidgets('有总长度时为确定进度，否则为不确定进度', (tester) async {

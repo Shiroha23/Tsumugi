@@ -291,7 +291,53 @@ void main() {
     expect(sidebarSourceOf('/library'), isNull);
   });
 
-  testWidgets('宽屏：侧栏搜索图标位于占位文字右侧', (tester) async {
+  testWidgets('展开和 Compact 的导航项高 36，行距 38', (tester) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.fluent,
+    );
+    await app.install(tester, [
+      fakeManifestJson('com.example.a', explore: true),
+      fakeManifestJson('com.example.b', explore: true),
+    ]);
+    for (final size in [_expanded, _medium]) {
+      await app.pump(tester, size: size);
+      final library = _sidebar(SidebarItem.library);
+      final history = _sidebar(SidebarItem.history);
+      final downloads = _sidebar(SidebarItem.downloads);
+      final sources = _sidebar(SidebarItem.sources);
+      final settings = _sidebar(SidebarItem.settings);
+      final sourceA = find.byKey(
+        const ValueKey('sidebar-source-com.example.a'),
+      );
+      final sourceB = find.byKey(
+        const ValueKey('sidebar-source-com.example.b'),
+      );
+      for (final item in [
+        library,
+        history,
+        downloads,
+        sources,
+        settings,
+        sourceA,
+        sourceB,
+      ]) {
+        expect(tester.getSize(item).height, 36);
+      }
+      double y(Finder item) => tester.getCenter(item).dy;
+      expect(y(history) - y(library), 38);
+      expect(y(downloads) - y(history), 38);
+      final sourceCenters = [y(sourceA), y(sourceB)]..sort();
+      expect(sourceCenters.last - sourceCenters.first, 38);
+      expect(y(sources) - sourceCenters.last, 38);
+      if (size == _medium) {
+        expect(sourceCenters.first - y(downloads), 38);
+      }
+    }
+    await app.dispose(tester);
+  });
+
+  testWidgets('宽屏：侧栏搜索框尺寸、位置与图标对齐', (tester) async {
     final app = AppHarness(
       FakeFactory(FakeSource.new),
       style: AppPlatformStyle.fluent,
@@ -309,6 +355,13 @@ void main() {
       double centerY(Finder matching) =>
           tester.getCenter(find.descendant(of: field, matching: matching)).dy;
 
+      final fieldRect = tester.getRect(field);
+      expect(fieldRect.height, 32);
+      expect(fieldRect.top, 6);
+      expect(
+        tester.getTopLeft(_sidebar(SidebarItem.library)).dy - fieldRect.bottom,
+        8,
+      );
       final iconCenter = centerY(find.byIcon(f.FluentIcons.search));
       final placeholder = find.text('搜索收藏和所有源');
       expect(centerY(placeholder), closeTo(iconCenter, 2));

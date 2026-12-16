@@ -152,7 +152,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Fluent 继续卡片浅色和深色都只使用卡片底色及描边', (tester) async {
+  testWidgets('Fluent 继续卡片保留封面占位，收藏选择栏加粗选中项', (tester) async {
     await tester.runAsync(() async {
       await library.add(item('a'));
       await history.recordProgress(item('b'), unitId: 'u1', unitTitle: '第 1 话');
@@ -167,6 +167,24 @@ void main() {
       expect(card.backgroundColor, colors.cardBackgroundFillColorDefault);
       expect(card.borderColor, colors.cardStrokeColorDefault);
       expect(card.borderRadius, BorderRadius.circular(8));
+      final cover = find.descendant(
+        of: content,
+        matching: find.byType(CoverImage),
+      );
+      expect(tester.getSize(cover), const Size(42, 56));
+      final fill = find.descendant(
+        of: cover,
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == colors.subtleFillColorSecondary,
+        ),
+      );
+      expect(tester.getSize(fill), const Size(42, 56));
+      final icon = find.descendant(of: fill, matching: find.byType(Icon));
+      expect(tester.getCenter(icon), tester.getCenter(fill));
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('全部'))).style.fontWeight,
+        FontWeight.w600,
+      );
       expect(
         find.descendant(of: content, matching: find.byType(CustomPaint)),
         findsNothing,

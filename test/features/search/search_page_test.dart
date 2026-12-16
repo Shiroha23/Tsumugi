@@ -77,6 +77,20 @@ void main() {
     app.router.go(SearchRoutes.location('星'));
     await tester.pumpAndSettle();
 
+    final selector = find.descendant(
+      of: find.byWidgetPredicate((widget) => widget is FluentSelectorBar),
+      matching: find.text('漫画'),
+    );
+    final title = find.text('“星”的搜索结果');
+    expect(
+      tester.getCenter(selector).dy - tester.getCenter(title).dy,
+      closeTo(43, 0.5),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(selector)).style.fontWeight,
+      FontWeight.w600,
+    );
+
     final contentCard = find.byType(FluentContentCard);
     final card = tester.widget<f.Card>(
       find.descendant(of: contentCard, matching: find.byType(f.Card)),

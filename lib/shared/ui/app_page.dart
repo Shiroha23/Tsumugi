@@ -45,6 +45,7 @@ class AppPage extends StatelessWidget {
     this.autoSizeFluentHeader = false,
     this.fluentCaptionBackOnly = false,
     this.fluentBodyInsets = false,
+    this.fluentTitleSelector,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -63,7 +64,8 @@ class AppPage extends StatelessWidget {
        inlineBar = false,
        autoSizeFluentHeader = false,
        fluentCaptionBackOnly = false,
-       fluentBodyInsets = false;
+       fluentBodyInsets = false,
+       fluentTitleSelector = null;
 
   final String? title;
 
@@ -83,6 +85,9 @@ class AppPage extends StatelessWidget {
   final bool autoSizeFluentHeader;
   final bool fluentCaptionBackOnly;
   final bool fluentBodyInsets;
+
+  /// Places the selector inside the title's trailing space.
+  final Widget? fluentTitleSelector;
   final RefreshCallback? onRefresh;
   final bool refreshEnabled;
 
@@ -271,13 +276,21 @@ class AppPage extends StatelessWidget {
               ),
             ]
           : buttons ?? const <Widget>[];
+      const headerGap = 20.0;
+      const selectorTopGap = 1.0;
+      // The canvas puts the first section right under the SelectorBar; the
+      // section itself brings its own top spacing.
+      const selectorBottomGap = 2.0;
+      final selector = fluentTitleSelector;
       return Scaffold(
         floatingActionButton: floatingActionButton,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: insets.copyWith(bottom: 20),
+              padding: insets.copyWith(
+                bottom: selector != null ? selectorTopGap : headerGap,
+              ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final stacked =
@@ -316,6 +329,16 @@ class AppPage extends StatelessWidget {
                 },
               ),
             ),
+            if (selector != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  insets.left,
+                  0,
+                  insets.right,
+                  selectorBottomGap,
+                ),
+                child: selector,
+              ),
             ?bottom,
             Expanded(
               child: fluentBodyInsets

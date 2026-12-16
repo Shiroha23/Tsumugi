@@ -10,6 +10,7 @@ class AppSlider extends StatefulWidget {
     this.min = 0,
     this.max = 1,
     this.divisions,
+    this.showFluentTickMarks = true,
     this.semanticLabel,
     this.semanticFormatterCallback,
   });
@@ -18,6 +19,7 @@ class AppSlider extends StatefulWidget {
   final double min;
   final double max;
   final int? divisions;
+  final bool showFluentTickMarks;
   final String? semanticLabel;
   final SemanticFormatterCallback? semanticFormatterCallback;
   final ValueChanged<double>? onChanged;
@@ -45,6 +47,7 @@ class _AppSliderState extends State<AppSlider> {
           min: widget.min,
           max: widget.max,
           divisions: widget.divisions,
+          showTickMarks: widget.showFluentTickMarks,
           onChanged: enabled ? widget.onChanged : null,
           onChangeStart: widget.onChangeStart,
           onChangeEnd: widget.onChangeEnd,

@@ -1,11 +1,12 @@
-import '../ui/adaptive/adaptive.dart';
-
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
 import '../theme/app_tokens.dart';
+import '../ui/adaptive/adaptive.dart';
+import '../ui/platform_style.dart';
 import '../widgets/skeleton.dart';
 import 'image_providers.dart';
 import 'source_image_provider.dart';
@@ -33,6 +34,7 @@ class SourceImage extends ConsumerStatefulWidget {
     this.placeholder,
     this.errorWidget,
     this.semanticLabel,
+    this.imageBorderRadius,
   });
 
   final String sourceId;
@@ -50,6 +52,9 @@ class SourceImage extends ConsumerStatefulWidget {
   errorWidget;
   final String? semanticLabel;
 
+  /// Clips decoded frames independently of loading and error placeholders.
+  final BorderRadius? imageBorderRadius;
+
   @override
   ConsumerState<SourceImage> createState() => _SourceImageState();
 }
@@ -65,6 +70,8 @@ class _SourceImageState extends ConsumerState<SourceImage> {
   @override
   Widget build(BuildContext context) {
     final provider = ref.sourceImage(widget.sourceId, widget.image);
+    final placeholder = widget.placeholder;
+    final radius = widget.imageBorderRadius;
     return Image(
       key: ValueKey(_attempt),
       image: provider,
@@ -74,10 +81,16 @@ class _SourceImageState extends ConsumerState<SourceImage> {
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
-      frameBuilder: widget.placeholder == null
+      frameBuilder: placeholder == null && radius == null
           ? null
-          : (context, child, frame, synchronous) =>
-                frame == null ? _sized(widget.placeholder!) : child,
+          : (context, child, frame, synchronous) {
+              if (frame == null && placeholder != null) {
+                return _sized(placeholder);
+              }
+              return radius == null
+                  ? child
+                  : ClipRRect(borderRadius: radius, child: child);
+            },
       loadingBuilder: widget.placeholder != null
           ? null
           : (context, child, progress) => progress == null
@@ -208,32 +221,49 @@ class CoverImage extends StatelessWidget {
     final borderRadius =
         this.borderRadius ??
         BorderRadius.circular(AppTokens.coverRadius(context));
+    final placeholderColor =
+        AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? f.FluentTheme.of(context).resources.subtleFillColorSecondary
+        : null;
+    Widget placeholder(Widget child) => placeholderColor == null
+        ? child
+        : ColoredBox(color: placeholderColor, child: child);
+    const placeholderRadius = BorderRadius.all(Radius.circular(4));
     final image = ClipRRect(
-      borderRadius: borderRadius,
+      borderRadius: placeholderColor == null ? borderRadius : placeholderRadius,
       child: Container(
-        color: colors.card,
+        color: placeholderColor == null ? colors.card : null,
         foregroundDecoration: BoxDecoration(
           borderRadius: borderRadius,
           border: Border.all(color: colors.coverHairline),
         ),
         child: url == null || url.isEmpty
-            ? Center(
-                child: AppIcon(
-                  Icons.image_outlined,
-                  color: colors.textSecondary,
+            ? placeholder(
+                Center(
+                  child: AppIcon(
+                    Icons.image_outlined,
+                    color: colors.textSecondary,
+                  ),
                 ),
               )
             : SourceImage(
                 sourceId: sourceId,
                 image: ImageRef(url: url, headers: headers),
                 fit: BoxFit.cover,
+                imageBorderRadius:
+                    placeholderColor != null &&
+                        borderRadius != placeholderRadius
+                    ? borderRadius
+                    : null,
                 width: double.infinity,
                 height: double.infinity,
                 placeholder: SkeletonBox(radius: borderRadius.topLeft.x),
-                errorWidget: (_, _, retry) => ImageErrorPlaceholder(
-                  onRetry: retry,
-                  compact: true,
-                  color: colors.textSecondary,
+                errorWidget: (_, _, retry) => placeholder(
+                  ImageErrorPlaceholder(
+                    onRetry: retry,
+                    compact: true,
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
@@ -212,7 +213,14 @@ class SourceAppContent extends StatelessWidget {
         return SliverList.builder(
           itemCount: 1,
           itemBuilder: (context, _) {
-            final first = _section(context, section, view, index, empty);
+            final first = _section(
+              context,
+              section,
+              view,
+              index,
+              empty,
+              pairedRow: next != null,
+            );
             if (next == null) return first;
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,8 +250,9 @@ class SourceAppContent extends StatelessWidget {
     AppSection section,
     AppSectionView view,
     int index,
-    bool empty,
-  ) {
+    bool empty, {
+    bool pairedRow = false,
+  }) {
     final theme = Theme.of(context);
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final config = section.switchConfig;
@@ -305,7 +314,7 @@ class SourceAppContent extends StatelessWidget {
               ),
             ),
           if (result == null || result.isLoading)
-            _sectionSkeleton(context, section)
+            _sectionSkeleton(context, section, pairedRow: pairedRow)
           else if (result.hasError)
             SourceErrorView(
               key: ValueKey(index),
@@ -318,13 +327,17 @@ class SourceAppContent extends StatelessWidget {
           else if (empty)
             const Padding(padding: EdgeInsets.all(12), child: Text('暂无内容'))
           else
-            _data(context, section, result.requireValue),
+            _data(context, section, result.requireValue, pairedRow: pairedRow),
         ],
       ),
     );
   }
 
-  Widget _sectionSkeleton(BuildContext context, AppSection section) {
+  Widget _sectionSkeleton(
+    BuildContext context,
+    AppSection section, {
+    required bool pairedRow,
+  }) {
     return switch (section.type) {
       AppSectionType.banner => SourceAppBannerSkeleton(
         aspectRatio: section.aspectRatio ?? 16 / 9,
@@ -340,11 +353,16 @@ class SourceAppContent extends StatelessWidget {
           ],
         ),
       ),
-      _ => _items(context, section, const []),
+      _ => _items(context, section, const [], pairedRow: pairedRow),
     };
   }
 
-  Widget _data(BuildContext context, AppSection section, AppDataResult result) {
+  Widget _data(
+    BuildContext context,
+    AppSection section,
+    AppDataResult result, {
+    required bool pairedRow,
+  }) {
     switch (result) {
       case AppBannersResult(:final items):
         return SourceAppBanner(
@@ -374,6 +392,7 @@ class SourceAppContent extends StatelessWidget {
           context,
           section,
           items.take(section.displayLimit).toList(),
+          pairedRow: pairedRow,
         );
       case AppFilterOptionsResult():
         return const SizedBox.shrink();
@@ -383,8 +402,9 @@ class SourceAppContent extends StatelessWidget {
   Widget _items(
     BuildContext context,
     AppSection section,
-    List<SearchItem> items,
-  ) {
+    List<SearchItem> items, {
+    required bool pairedRow,
+  }) {
     final loading = items.isEmpty;
     final count = loading ? section.displayLimit.clamp(1, 4) : items.length;
     Widget card(int index) {
@@ -400,7 +420,9 @@ class SourceAppContent extends StatelessWidget {
 
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     if (fluent && section.type == AppSectionType.ranking) {
-      final theme = Theme.of(context);
+      final theme = f.FluentTheme.of(context);
+      final secondary = theme.resources.textFillColorSecondary;
+      final accent = theme.accentColor.defaultBrushFor(theme.brightness);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: AppCard(
@@ -414,19 +436,26 @@ class SourceAppContent extends StatelessWidget {
                     child: SkeletonTile(subtitleLines: 1),
                   )
                 else
-                  AppListTile(
+                  f.ListTile(
+                    margin: EdgeInsets.zero,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     leading: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 12,
                       children: [
                         SizedBox(
-                          width: 18,
+                          width: count >= 100 ? 30 : 18,
                           child: Text(
                             '${index + 1}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: index < 3
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.onSurfaceVariant,
+                            style: theme.typography.body?.copyWith(
+                              fontSize: 16,
+                              fontWeight: index < 3
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              color: index < 3 ? accent : secondary,
                             ),
                           ),
                         ),
@@ -442,6 +471,9 @@ class SourceAppContent extends StatelessWidget {
                     ),
                     title: Text(
                       items[index].title,
+                      style: theme.typography.body?.copyWith(
+                        color: theme.resources.textFillColorPrimary,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -449,10 +481,13 @@ class SourceAppContent extends StatelessWidget {
                         ? null
                         : Text(
                             items[index].subtitle!,
+                            style: theme.typography.caption?.copyWith(
+                              color: secondary,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                    onTap: () => _openItem(context, items[index]),
+                    onPressed: () => _openItem(context, items[index]),
                   ),
             ],
           ),
@@ -466,22 +501,34 @@ class SourceAppContent extends StatelessWidget {
           return LayoutBuilder(
             builder: (context, constraints) {
               const gap = 16.0;
-              final visible = count.clamp(1, 4);
-              final width =
-                  ((constraints.maxWidth - 24 - gap * (visible - 1)) / visible)
-                      .clamp(90.0, 150.0);
-              return SizedBox(
-                height:
-                    width / SearchItemCard.coverAspectRatio +
-                    SearchItemCard.fluentTitleGap +
-                    SearchItemCard.titleHeight(context),
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: count,
-                  separatorBuilder: (_, _) => const SizedBox(width: gap),
-                  itemBuilder: (_, index) =>
-                      SizedBox(width: width, child: card(index)),
+              const sidePadding = 12.0;
+              final columns = pairedRow ? 4 : count.clamp(1, 4);
+              final spacing = 2 * sidePadding + gap * (columns - 1);
+              final viewportWidth = pairedRow
+                  ? math.min(constraints.maxWidth, 4 * 110 + spacing)
+                  : constraints.maxWidth;
+              final columnWidth = (viewportWidth - spacing) / columns;
+              final width = pairedRow
+                  ? columnWidth
+                  : columnWidth.clamp(90.0, 150.0);
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SizedBox(
+                  width: viewportWidth,
+                  height:
+                      width / SearchItemCard.coverAspectRatio +
+                      SearchItemCard.fluentTitleGap +
+                      SearchItemCard.titleHeight(context),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: sidePadding,
+                    ),
+                    itemCount: count,
+                    separatorBuilder: (_, _) => const SizedBox(width: gap),
+                    itemBuilder: (_, index) =>
+                        SizedBox(width: width, child: card(index)),
+                  ),
                 ),
               );
             },

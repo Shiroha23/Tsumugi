@@ -190,6 +190,92 @@ bool _selected(WidgetTester tester, String label) => tester
     .selected;
 
 void main() {
+  testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('本周热门', type: 'row', extra: {'limit': 4}),
+          _section('人气排行', type: 'ranking'),
+        ]),
+        'browse': _sections([]),
+      }, secondTab: true),
+      size: const Size(1280, 800),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async => _ruleName(request) == '/本周热门'
+          ? _items('热门', count: 4)
+          : AppSearchItemsResult([
+              for (var i = 0; i < 4; i++)
+                SearchItem(
+                  id: '/rank/$i',
+                  title: '排行 $i',
+                  subtitle: i == 0 ? '作者 · 连载中' : null,
+                ),
+            ], false),
+    );
+    final home = find.text('首页');
+    final title = find.descendant(
+      of: find.byType(SourceAppPage),
+      matching: find.text('示例应用'),
+    );
+    expect(
+      tester.getCenter(home).dy - tester.getCenter(title).dy,
+      closeTo(43, 0.5),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(home)).style.fontWeight,
+      FontWeight.w600,
+    );
+
+    final covers = find.descendant(
+      of: find.byType(SearchItemCard),
+      matching: find.byType(CoverImage),
+    );
+    expect(covers, findsNWidgets(4));
+    final first = tester.getRect(covers.first);
+    expect(first.width, 110);
+    expect(first.width / first.height, closeTo(3 / 4, 0.001));
+    for (var i = 1; i < 4; i++) {
+      final rect = tester.getRect(covers.at(i));
+      expect(rect.top, first.top);
+      expect(rect.left - tester.getRect(covers.at(i - 1)).right, 16);
+    }
+    expect(find.text('查看全部'), findsNothing);
+
+    final firstRow = find.widgetWithText(f.ListTile, '排行 0');
+    final nextRow = find.widgetWithText(f.ListTile, '排行 1');
+    expect(tester.getTopLeft(nextRow).dy - tester.getTopLeft(firstRow).dy, 56);
+    final rankCover = find.descendant(
+      of: firstRow,
+      matching: find.byType(CoverImage),
+    );
+    expect(tester.getSize(rankCover), const Size(33, 44));
+    final clip = find.descendant(
+      of: rankCover,
+      matching: find.byType(ClipRRect),
+    );
+    expect(
+      tester.widget<ClipRRect>(clip).borderRadius,
+      BorderRadius.circular(4),
+    );
+    final theme = f.FluentTheme.of(tester.element(firstRow));
+    TextStyle? style(String label) =>
+        tester.widget<Text>(find.text(label)).style;
+    expect(style('排行 0')?.fontSize, 14);
+    expect(style('作者 · 连载中')?.fontSize, 12);
+    expect(style('作者 · 连载中')?.color, theme.resources.textFillColorSecondary);
+    for (final number in ['1', '2', '3']) {
+      expect(style(number)?.fontSize, 16);
+      expect(style(number)?.fontWeight, FontWeight.w700);
+      expect(
+        style(number)?.color,
+        theme.accentColor.defaultBrushFor(theme.brightness),
+      );
+    }
+    expect(style('4')?.color, theme.resources.textFillColorSecondary);
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 分类筛选使用紧凑切换按钮和强调色选中态', (tester) async {
     final app = await _open(
       tester,

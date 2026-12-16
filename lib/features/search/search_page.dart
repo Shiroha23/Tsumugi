@@ -88,22 +88,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       return AppPage(
         title: query.isEmpty ? '搜索' : '“$query”的搜索结果',
         fluentBodyInsets: true,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FluentSelectorBar(
-              segments: [
-                for (final type in MediaType.values)
-                  AppSegment(value: type, label: Text(type.label)),
-              ],
-              selected: state.type,
-              onChanged: ref
-                  .read(sourceSearchControllerProvider.notifier)
-                  .setType,
-            ),
-            const SizedBox(height: 14),
-            Expanded(child: _Results(state: state)),
+        fluentTitleSelector: FluentSelectorBar(
+          segments: [
+            for (final type in MediaType.values)
+              AppSegment(value: type, label: Text(type.label)),
           ],
+          selected: state.type,
+          onChanged: ref.read(sourceSearchControllerProvider.notifier).setType,
+        ),
+        body: Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: _Results(state: state),
         ),
       );
     }
@@ -250,7 +245,7 @@ class _ShelfMatches extends ConsumerWidget {
           const FluentSectionHeading('收藏中'),
           for (final entry in matches)
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 300),
               child: _ShelfMatchTile(entry: entry),
             ),
           const SizedBox(height: 12),

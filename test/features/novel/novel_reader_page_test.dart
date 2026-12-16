@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_page.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_providers.dart';
@@ -91,6 +92,7 @@ Future<_Reader> _open(
     UncontrolledProviderScope(
       container: app.container,
       child: MaterialApp(
+        localizationsDelegates: const [f.FluentLocalizations.delegate],
         home: _withStyle(
           style,
           NovelReaderPage(
@@ -220,6 +222,58 @@ void main() {
     await _key(tester, LogicalKeyboardKey.end);
     expect(find.text('$total / $total'), findsOneWidget);
     expect(r.last.atEnd, isTrue);
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('Fluent 小说设置按钮和四条无刻度滑块', (tester) async {
+    final r = await _open(tester, style: AppPlatformStyle.fluent);
+    final button = find.byType(WindowReadingSettingsButton);
+    final subtleButton = find.widgetWithText(f.HyperlinkButton, 'Aa 阅读设置');
+    final theme = f.FluentTheme.of(tester.element(button));
+    f.ButtonStyle? buttonStyle() =>
+        tester.widget<f.HyperlinkButton>(subtleButton).style;
+    expect(
+      buttonStyle()?.foregroundColor?.resolve({}),
+      theme.resources.textFillColorPrimary,
+    );
+    expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
+    final label = find.text('Aa 阅读设置');
+    expect(tester.widget<Text>(label).overflow, isNull);
+    expect(tester.getRect(button).contains(tester.getCenter(label)), isTrue);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(
+      buttonStyle()?.backgroundColor?.resolve({}),
+      theme.resources.subtleFillColorSecondary,
+    );
+    final sliders = tester.widgetList<f.Slider>(find.byType(f.Slider)).toList();
+    expect(sliders, hasLength(4));
+    expect(sliders.map((slider) => slider.divisions), [28, 14, 20, 30]);
+    for (final slider in sliders) {
+      final materialSlider = find.descendant(
+        of: find.byWidget(slider),
+        matching: find.byType(Slider),
+      );
+      final context = tester.element(materialSlider);
+      expect(
+        SliderTheme.of(context).tickMarkShape,
+        SliderTickMarkShape.noTickMark,
+      );
+      final control = tester.widget<Slider>(materialSlider);
+      expect(
+        control.activeColor,
+        theme.accentColor.defaultBrushFor(theme.brightness),
+      );
+      expect(
+        control.inactiveColor,
+        theme.resources.controlStrongFillColorDefault,
+      );
+    }
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(f.Slider), findsNothing);
+    expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
     await _dispose(tester, r.app);
   });
 

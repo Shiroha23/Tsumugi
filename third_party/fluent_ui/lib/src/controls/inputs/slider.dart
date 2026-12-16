@@ -80,6 +80,7 @@ class Slider extends StatefulWidget {
     this.min = 0.0,
     this.max = 100.0,
     this.divisions,
+    this.showTickMarks = true,
     this.style,
     this.label,
     this.focusNode,
@@ -222,6 +223,9 @@ class Slider extends StatefulWidget {
   ///
   /// If null, the slider is continuous.
   final int? divisions;
+
+  /// Whether discrete divisions are painted on the track.
+  final bool showTickMarks;
 
   /// The style used in this slider.
   ///
@@ -371,6 +375,10 @@ class _SliderState extends State<Slider> {
               ),
               trackHeight: style.trackHeight?.resolve(states),
               trackShape: _CustomTrackShape(),
+              // Tsumugi patch: keep snapping while suppressing visible ticks.
+              tickMarkShape: widget.showTickMarks
+                  ? null
+                  : m.SliderTickMarkShape.noTickMark,
               disabledThumbColor: style.thumbColor?.resolve(disabledState),
               disabledInactiveTrackColor: style.inactiveColor?.resolve(
                 disabledState,

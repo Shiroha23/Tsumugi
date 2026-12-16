@@ -71,6 +71,49 @@ void main() {
     await WindowChrome.setCaption(0, const []);
   });
 
+  testWidgets('小说标题栏按实际按钮尺寸注册点击区域', (tester) async {
+    var selected = false;
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => StatefulBuilder(
+            builder: (context, setState) {
+              return WindowCaptionContent(
+                title: '小说 · 第一章',
+                settingsSelected: selected,
+                onSettings: () => setState(() => selected = !selected),
+                child: const SizedBox(),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.byType(WindowReadingSettingsButton);
+    final bounds = tester.getRect(button);
+    expect(bounds.height, 32);
+    expect(bounds.top, 0);
+    expect(calls.lastWhere((call) => call.method == 'setCaption').arguments, {
+      'height': 32.0,
+      'interactiveRects': [
+        [bounds.left, bounds.top, bounds.right, bounds.bottom],
+      ],
+    });
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.widget<WindowReadingSettingsButton>(button).selected, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets(
     'caption registers the visible back button and clears it on pop',
     (tester) async {

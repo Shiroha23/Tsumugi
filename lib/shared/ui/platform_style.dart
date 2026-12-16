@@ -95,6 +95,7 @@ typedef WindowCaptionData = ({
   Object owner,
   String title,
   VoidCallback? onSettings,
+  bool settingsSelected,
 });
 
 class AppPlatformStyleScope extends InheritedWidget {

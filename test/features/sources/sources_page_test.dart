@@ -105,6 +105,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Fluent 全部源页头与选择栏按画板排布', (tester) async {
+    await tester.runAsync(
+      () => registry.importText(fixture('declarative_comic.json')),
+    );
+    await pumpPage(tester, fluent: true);
+    final title = find.text('全部源');
+    final all = find.text('全部');
+    final comics = find.text('漫画');
+    final resources = f.FluentTheme.of(tester.element(all)).resources;
+    final selected = DefaultTextStyle.of(tester.element(all)).style;
+    final unselected = DefaultTextStyle.of(tester.element(comics)).style;
+    expect(
+      tester.getCenter(all).dy - tester.getCenter(title).dy,
+      closeTo(43, 0.5),
+    );
+    expect(selected.fontWeight, FontWeight.w600);
+    expect(selected.color, resources.textFillColorPrimary);
+    expect(unselected.fontWeight, FontWeight.w400);
+    expect(unselected.color, resources.textFillColorSecondary);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('manage-source-filter'))).width,
+      200,
+    );
+    expect(find.widgetWithText(f.Button, '规则仓库'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('Fluent 全部源分组标题为主文字色 Body Strong', (tester) async {
     await tester.runAsync(
       () => registry.importText(fixture('declarative_comic.json')),

@@ -633,6 +633,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       return WindowCaptionContent(
         title: title.isEmpty ? '小说阅读' : title,
         onSettings: toggleSettings,
+        settingsSelected: _readerPane != null,
         child: Scaffold(
           backgroundColor: theme.background,
           body: Focus(
@@ -656,10 +657,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                           style: TextStyle(color: theme.foreground),
                         ),
                       ),
-                      AppButton(
-                        variant: AppButtonVariant.secondary,
+                      WindowReadingSettingsButton(
                         onPressed: toggleSettings,
-                        child: const Text('Aa 阅读设置'),
+                        selected: _readerPane != null,
                       ),
                     ],
                   ),
@@ -1522,6 +1522,7 @@ class _SettingsSheet extends ConsumerWidget {
         min: min,
         max: max,
         divisions: divisions,
+        showFluentTickMarks: false,
         semanticFormatterCallback: format,
         onChanged: (v) => notifier.change((_) => apply(v)),
       );

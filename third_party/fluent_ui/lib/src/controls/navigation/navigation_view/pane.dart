@@ -1325,10 +1325,10 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
               if (widget.pane.autoSuggestBox != null)
                 if (width > kOpenNavigationPaneWidth / 1.5)
                   Container(
-                    padding: theme.iconPadding ?? EdgeInsetsDirectional.zero,
-                    height: 41,
-                    alignment: AlignmentDirectional.center,
-                    margin: topPadding,
+                    // Tsumugi patch: 32 px search field with 6 / 8 px gaps.
+                    padding: (theme.iconPadding ?? EdgeInsetsDirectional.zero)
+                        .add(const EdgeInsets.only(top: 6, bottom: 8)),
+                    height: 46,
                     child: widget.pane.autoSuggestBox,
                   )
                 else
