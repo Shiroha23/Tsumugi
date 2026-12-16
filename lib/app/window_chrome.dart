@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/sources/import_source_dialog.dart';
 import '../shared/ui/fluent_layout.dart';
+import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/platform_style.dart';
 import 'theme.dart' show buildFluentTheme;
 
@@ -100,6 +101,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     widget.router.routerDelegate.addListener(_syncBack);
     _caption.addListener(_syncBack);
     _paneToggle.addListener(_syncBack);
+    windowFullscreen.addListener(_onFullscreen);
     WindowChrome.listenForDrops((path) async {
       if (!mounted) return;
       final overlay =
@@ -127,6 +129,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     _syncBack();
   }
 
+  void _onFullscreen() {
+    setState(() {});
+    _syncBack();
+  }
+
   void _syncBack() {
     // go_router 更新配置后，等分支 Navigator 完成布局再查询返回栈。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,14 +142,17 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       final enabled =
           widget.router.canPop() || _captionBackTarget(path) != null;
       if (enabled != canPop) setState(() => canPop = enabled);
-      final rects = [
-        if (enabled) back,
-        if (_paneToggle.value != null && _windowWidth <= 640)
-          _hamburgerRect(enabled),
-        if (_settingsButton.currentContext?.findRenderObject()
-            case final RenderBox button when button.hasSize)
-          button.localToGlobal(Offset.zero) & button.size,
-      ];
+      // 全屏时标题栏不显示，整条都当客户区，不能拖动窗口。
+      final rects = windowFullscreen.value
+          ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
+          : [
+              if (enabled) back,
+              if (_paneToggle.value != null && _windowWidth <= 640)
+                _hamburgerRect(enabled),
+              if (_settingsButton.currentContext?.findRenderObject()
+                  case final RenderBox button when button.hasSize)
+                button.localToGlobal(Offset.zero) & button.size,
+            ];
       if (listEquals(_captionRects, rects)) return;
       _captionRects = rects;
       WindowChrome.setCaption(height, rects);
@@ -154,6 +164,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     WindowChrome.listenForDrops(null);
     widget.router.routerDelegate.removeListener(_syncBack);
+    windowFullscreen.removeListener(_onFullscreen);
     _caption.dispose();
     _paneToggle.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
@@ -218,102 +229,104 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         color: showMica ? Colors.transparent : base,
         child: Column(
           children: [
-            SizedBox(
-              height: height,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Stack(
-                  children: [
-                    if (canPop)
-                      Positioned.fromRect(
-                        rect: back,
-                        child: captionElement(
-                          f.IconButton(
-                            onPressed: _goBack,
-                            icon: const Icon(
-                              f.WindowsIcons.back,
-                              size: 16,
-                              semanticLabel: '返回',
+            if (!windowFullscreen.value)
+              SizedBox(
+                height: height,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Stack(
+                    children: [
+                      if (canPop)
+                        Positioned.fromRect(
+                          rect: back,
+                          child: captionElement(
+                            f.IconButton(
+                              onPressed: _goBack,
+                              icon: const Icon(
+                                f.WindowsIcons.back,
+                                size: 16,
+                                semanticLabel: '返回',
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ValueListenableBuilder(
-                      valueListenable: _paneToggle,
-                      builder: (context, toggle, _) {
-                        final minimal =
-                            toggle != null &&
-                            fluentPaneMode(context) ==
-                                f.PaneDisplayMode.minimal;
-                        return Stack(
-                          children: [
-                            if (minimal)
-                              Positioned.fromRect(
-                                rect: _hamburgerRect(canPop),
-                                child: captionElement(
-                                  f.IconButton(
-                                    onPressed: toggle,
-                                    icon: const Icon(
-                                      f.WindowsIcons.global_nav_button,
-                                      size: 16,
-                                      semanticLabel: '导航菜单',
+                      ValueListenableBuilder(
+                        valueListenable: _paneToggle,
+                        builder: (context, toggle, _) {
+                          final minimal =
+                              toggle != null &&
+                              fluentPaneMode(context) ==
+                                  f.PaneDisplayMode.minimal;
+                          return Stack(
+                            children: [
+                              if (minimal)
+                                Positioned.fromRect(
+                                  rect: _hamburgerRect(canPop),
+                                  child: captionElement(
+                                    f.IconButton(
+                                      onPressed: toggle,
+                                      icon: const Icon(
+                                        f.WindowsIcons.global_nav_button,
+                                        size: 16,
+                                        semanticLabel: '导航菜单',
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            Positioned.fill(
-                              left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
-                              right: _systemButtonsWidth,
-                              child: ValueListenableBuilder(
-                                valueListenable: _caption,
-                                builder: (context, caption, _) => Row(
-                                  spacing: 16,
-                                  children: [
-                                    captionElement(
-                                      f.FluentTheme(
-                                        data: fluent,
-                                        child: const FluentAppMark(
-                                          compact: true,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        caption?.title ?? 'Tsumugi',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: fluent.typography.caption
-                                            ?.copyWith(
-                                              color: _windowFocused
-                                                  ? fluent
-                                                        .resources
-                                                        .textFillColorPrimary
-                                                  : fluent
-                                                        .resources
-                                                        .textFillColorTertiary,
-                                            ),
-                                      ),
-                                    ),
-                                    if (caption?.onSettings case final action?)
+                              Positioned.fill(
+                                left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
+                                right: _systemButtonsWidth,
+                                child: ValueListenableBuilder(
+                                  valueListenable: _caption,
+                                  builder: (context, caption, _) => Row(
+                                    spacing: 16,
+                                    children: [
                                       captionElement(
-                                        WindowReadingSettingsButton(
-                                          key: _settingsButton,
-                                          onPressed: action,
-                                          selected: caption!.settingsSelected,
+                                        f.FluentTheme(
+                                          data: fluent,
+                                          child: const FluentAppMark(
+                                            compact: true,
+                                          ),
                                         ),
                                       ),
-                                  ],
+                                      Expanded(
+                                        child: Text(
+                                          caption?.title ?? 'Tsumugi',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: fluent.typography.caption
+                                              ?.copyWith(
+                                                color: _windowFocused
+                                                    ? fluent
+                                                          .resources
+                                                          .textFillColorPrimary
+                                                    : fluent
+                                                          .resources
+                                                          .textFillColorTertiary,
+                                              ),
+                                        ),
+                                      ),
+                                      if (caption?.onSettings
+                                          case final action?)
+                                        captionElement(
+                                          WindowReadingSettingsButton(
+                                            key: _settingsButton,
+                                            onPressed: action,
+                                            selected: caption!.settingsSelected,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             Expanded(
               child: Theme(
                 data: theme.copyWith(

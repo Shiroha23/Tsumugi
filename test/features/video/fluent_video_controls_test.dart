@@ -18,6 +18,7 @@ void main() {
     StreamController<double> volumes, {
     Brightness brightness = Brightness.light,
     List<Widget> options = const [],
+    bool? fullscreen,
   }) async {
     final requested = <double>[];
     final playback = FakePlayback(
@@ -43,6 +44,7 @@ void main() {
             volume: 50,
             volumeChanges: volumes.stream,
             options: options,
+            fullscreen: fullscreen,
           ),
         ),
       ),
@@ -147,6 +149,19 @@ void main() {
       );
       expect(tester.getSize(button), const Size(40, 32));
     }
+  });
+
+  testWidgets('全屏时全屏按钮换成退出全屏（BackToWindow）', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await pumpControls(tester, volumes, fullscreen: true);
+    expect(find.byIcon(f.WindowsIcons.back_to_window), findsOneWidget);
+    expect(find.byIcon(f.WindowsIcons.full_screen), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is AppIconButton && w.label == '退出全屏'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('音量快捷键以最新音量为基准累加', (tester) async {

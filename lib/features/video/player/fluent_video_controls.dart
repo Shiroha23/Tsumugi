@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
 import 'package:flutter/services.dart';
+import 'package:media_kit_video/media_kit_video.dart' show isFullscreen;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -23,6 +24,7 @@ class FluentVideoControls extends StatefulWidget {
     this.onNext,
     this.subtitle,
     required this.options,
+    this.fullscreen,
   });
 
   final VideoPlayback playback;
@@ -35,6 +37,9 @@ class FluentVideoControls extends StatefulWidget {
   final VoidCallback? onNext;
   final Widget? subtitle;
   final List<Widget> options;
+
+  /// 是否全屏；为 null 时读 media_kit 的全屏状态（全屏路由里的控件为 true）。
+  final bool? fullscreen;
 
   @override
   State<FluentVideoControls> createState() => _FluentVideoControlsState();
@@ -315,12 +320,19 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         ),
       ],
     );
+    final fullscreen = widget.fullscreen ?? isFullscreen(context);
     final options = [
       ...widget.options,
       _volume(),
+      // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
       AppIconButton(
-        label: '全屏',
-        icon: const Icon(f.WindowsIcons.full_screen, size: 16),
+        label: fullscreen ? '退出全屏' : '全屏',
+        icon: Icon(
+          fullscreen
+              ? f.WindowsIcons.back_to_window
+              : f.WindowsIcons.full_screen,
+          size: 16,
+        ),
         onPressed: widget.onFullscreen,
       ),
     ];

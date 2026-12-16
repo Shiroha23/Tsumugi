@@ -9,6 +9,7 @@ import 'package:tsumugi/features/settings/fluent_settings_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/ui/window_fullscreen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +71,39 @@ void main() {
     expect(await WindowChrome.backdrop(), 'legacy');
     await WindowChrome.setCaption(0, const []);
   });
+
+  testWidgets('全屏时不显示标题栏，整条标题区都是客户区', (tester) async {
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const SizedBox.expand())],
+    );
+    addTearDown(router.dispose);
+    addTearDown(() => windowFullscreen.value = false);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final content = find.byType(SizedBox).last;
+    expect(tester.getRect(content).top, 32);
+
+    windowFullscreen.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 0);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    expect(calls.lastWhere((c) => c.method == 'setCaption').arguments, {
+      'height': 32.0,
+      'interactiveRects': [
+        [0.0, 0.0, width, 32.0],
+      ],
+    });
+
+    windowFullscreen.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 32);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('小说标题栏按实际按钮尺寸注册点击区域', (tester) async {
     var selected = false;
