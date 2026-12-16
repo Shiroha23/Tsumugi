@@ -114,7 +114,8 @@ abstract final class AppIcons {
         Icons.music_note_rounded => WindowsIcons.music_note,
         Icons.open_in_new ||
         Icons.open_in_new_rounded => WindowsIcons.open_in_new_window,
-        Icons.palette_outlined || Icons.palette_rounded => WindowsIcons.contrast,
+        Icons.palette_outlined ||
+        Icons.palette_rounded => WindowsIcons.contrast,
         Icons.pause || Icons.pause_circle_outline => WindowsIcons.pause,
         Icons.person ||
         Icons.person_outline ||
@@ -148,8 +149,7 @@ abstract final class AppIcons {
         Icons.star_outline ||
         Icons.star_outline_rounded ||
         Icons.star_rounded => WindowsIcons.favorite_star,
-        Icons.subtitles ||
-        Icons.subtitles_off_outlined => WindowsIcons.cc,
+        Icons.subtitles || Icons.subtitles_off_outlined => WindowsIcons.cc,
         Icons.sync || Icons.sync_rounded => WindowsIcons.sync,
         Icons.text_format => WindowsIcons.font,
         Icons.warning_amber => WindowsIcons.warning,
