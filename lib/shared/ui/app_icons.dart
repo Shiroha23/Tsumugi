@@ -35,11 +35,11 @@ abstract final class AppIcons {
         Icons.description_outlined => WindowsIcons.page,
         Icons.block => WindowsIcons.blocked,
         Icons.bookmark ||
-        Icons.bookmark_rounded => WindowsIcons.bookmarks,
+        Icons.bookmark_rounded => WindowsIcons.favorite_star_fill,
         Icons.bookmark_border ||
-        Icons.bookmark_border_rounded => WindowsIcons.bookmarks,
-        Icons.bookmarks_outlined => WindowsIcons.bookmarks,
-        Icons.bookmarks_rounded => WindowsIcons.bookmarks,
+        Icons.bookmark_border_rounded => WindowsIcons.favorite_star,
+        Icons.bookmarks_outlined => WindowsIcons.favorite_star,
+        Icons.bookmarks_rounded => WindowsIcons.favorite_star_fill,
         Icons.broken_image_outlined => WindowsIcons.photo,
         Icons.category ||
         Icons.category_outlined ||
