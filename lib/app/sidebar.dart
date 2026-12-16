@@ -509,7 +509,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   autoSuggestBoxReplacement: const f.Tooltip(
                     message: '搜索（Ctrl+K）',
                     child: Icon(
-                      f.FluentIcons.search,
+                      f.WindowsIcons.search,
                       size: 16,
                       semanticLabel: '搜索',
                     ),
@@ -540,7 +540,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                                 ? const SizedBox.shrink()
                                 : f.IconButton(
                                     icon: const Icon(
-                                      f.FluentIcons.chrome_close,
+                                      f.WindowsIcons.chrome_close,
                                       size: 10,
                                       semanticLabel: '清除搜索',
                                     ),
@@ -554,7 +554,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                             message: '搜索（Ctrl+K）',
                             child: f.IconButton(
                               icon: const Icon(
-                                f.FluentIcons.search,
+                                f.WindowsIcons.search,
                                 size: 16,
                                 semanticLabel: '搜索',
                               ),

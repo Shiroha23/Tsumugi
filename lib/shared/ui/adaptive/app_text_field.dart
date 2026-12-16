@@ -268,7 +268,7 @@ class AppSearchEntry extends StatelessWidget {
               placeholder: hint,
               prefix: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(f.FluentIcons.search, size: 16),
+                child: Icon(f.WindowsIcons.search, size: 16),
               ),
               onTap: onTap,
             )

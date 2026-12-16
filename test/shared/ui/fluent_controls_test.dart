@@ -306,7 +306,7 @@ void main() {
     expect(bar.primaryItems.single, isA<f.CommandBarButton>());
     expect(bar.secondaryItems.single, isA<f.CommandBarButton>());
     expect(find.text('重新加载'), findsNothing);
-    await tester.tap(find.byIcon(f.FluentIcons.more));
+    await tester.tap(find.byIcon(f.WindowsIcons.more));
     await tester.pumpAndSettle();
     await tester.tap(find.text('重新加载'));
     await tester.pumpAndSettle();

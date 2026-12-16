@@ -60,7 +60,7 @@ void main() {
             of: entry,
             matching: find.byIcon(switch (platform) {
               TargetPlatform.android => Icons.smart_display_rounded,
-              TargetPlatform.windows => f.FluentIcons.video,
+              TargetPlatform.windows => f.WindowsIcons.video,
               _ => Icons.smart_display_outlined,
             }),
           ),

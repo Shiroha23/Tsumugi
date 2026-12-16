@@ -487,11 +487,11 @@ void main() {
         tester.getTopLeft(_sidebar(SidebarItem.library)).dy - fieldRect.bottom,
         8,
       );
-      final iconCenter = centerY(find.byIcon(f.FluentIcons.search));
+      final iconCenter = centerY(find.byIcon(f.WindowsIcons.search));
       final placeholder = find.text('搜索收藏和所有源');
       expect(centerY(placeholder), closeTo(iconCenter, 2));
       expect(
-        tester.getCenter(find.byIcon(f.FluentIcons.search)).dx,
+        tester.getCenter(find.byIcon(f.WindowsIcons.search)).dx,
         greaterThan(tester.getCenter(placeholder).dx),
       );
       expect(find.text('Ctrl+K'), findsNothing);

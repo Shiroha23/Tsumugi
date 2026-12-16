@@ -231,7 +231,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                           f.IconButton(
                             onPressed: _goBack,
                             icon: const Icon(
-                              f.FluentIcons.back,
+                              f.WindowsIcons.back,
                               size: 16,
                               semanticLabel: '返回',
                             ),
@@ -254,7 +254,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                   f.IconButton(
                                     onPressed: toggle,
                                     icon: const Icon(
-                                      f.FluentIcons.global_nav_button,
+                                      f.WindowsIcons.global_nav_button,
                                       size: 16,
                                       semanticLabel: '导航菜单',
                                     ),

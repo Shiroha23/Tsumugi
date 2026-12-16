@@ -60,7 +60,7 @@ class AboutPage extends ConsumerWidget {
             height: 60,
             title: const Text('第三方许可证'),
             subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
-            trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
+            trailing: const Icon(f.WindowsIcons.open_in_new_window, size: 12),
             onPressed: () => showLicensePage(
               context: context,
               applicationName: 'Tsumugi',
@@ -165,7 +165,7 @@ class _LinkTile extends StatelessWidget {
         height: 60,
         title: Text(title),
         subtitle: Text(subtitle ?? '复制地址'),
-        trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
+        trailing: const Icon(f.WindowsIcons.open_in_new_window, size: 12),
         onPressed: copy,
       );
     }

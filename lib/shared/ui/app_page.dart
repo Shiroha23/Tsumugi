@@ -224,7 +224,7 @@ class AppPage extends StatelessWidget {
           context,
           'M',
           show,
-          const Icon(f.FluentIcons.more, semanticLabel: '更多'),
+          const Icon(f.WindowsIcons.more, semanticLabel: '更多'),
         ),
         onPressed: show,
       ),

@@ -53,7 +53,7 @@ class AppListTile extends StatelessWidget {
             trailing ??
             (onTap == null
                 ? null
-                : const Icon(f.FluentIcons.chevron_right, size: 13)),
+                : const Icon(f.WindowsIcons.chevron_right, size: 13)),
         onPressed: enabled ? onTap : null,
       );
     }
@@ -395,7 +395,7 @@ class _FluentMessageState extends State<_FluentMessage>
                     children: [
                       f.WindowsIcon(
                         f.WindowsIcons.info_solid,
-                        fallbackIcon: f.FluentIcons.info_solid,
+                        fallbackIcon: f.WindowsIcons.info_solid,
                         size: 16,
                         color: theme.accentColor.defaultBrushFor(
                           theme.brightness,
@@ -424,7 +424,7 @@ class _FluentMessageState extends State<_FluentMessage>
                           child: f.IconButton(
                             onPressed: _close,
                             icon: Icon(
-                              f.FluentIcons.chrome_close,
+                              f.WindowsIcons.chrome_close,
                               size: 12,
                               color: theme.resources.textFillColorSecondary,
                             ),

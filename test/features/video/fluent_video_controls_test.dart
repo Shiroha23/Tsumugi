@@ -133,11 +133,12 @@ void main() {
       10,
     );
 
-    // 图标按钮宽 40、高 32，图标是 Material 字形（实心三角加竖线、四角折线）。
+    // 图标按钮宽 40、高 32，图标是 Segoe Fluent 字形（同 MediaTransportControls）。
     for (final icon in [
-      Icons.skip_previous,
-      Icons.skip_next,
-      Icons.fullscreen,
+      f.WindowsIcons.previous,
+      f.WindowsIcons.next,
+      f.WindowsIcons.volume3,
+      f.WindowsIcons.full_screen,
     ]) {
       final button = find.ancestor(
         of: find.byIcon(icon),

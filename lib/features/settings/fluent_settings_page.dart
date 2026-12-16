@@ -36,7 +36,7 @@ class FluentSettingsPage extends StatelessWidget {
                   child: const Text('设置'),
                 ),
                 Icon(
-                  f.FluentIcons.chevron_right,
+                  f.WindowsIcons.chevron_right,
                   size: 12,
                   color: theme.resources.textFillColorTertiary,
                 ),

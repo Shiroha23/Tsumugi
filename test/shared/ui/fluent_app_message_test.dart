@@ -10,7 +10,7 @@ const _layer = Key('content layer');
 const _page = Key('message origin');
 const _message = '已复制';
 final _surface = find.byType(f.FlyoutContent);
-final _close = find.byIcon(f.FluentIcons.chrome_close);
+final _close = find.byIcon(f.WindowsIcons.chrome_close);
 
 void main() {
   for (final brightness in Brightness.values) {

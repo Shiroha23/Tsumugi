@@ -349,8 +349,8 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                         children: [
                           Icon(
                             _messageIsError
-                                ? f.FluentIcons.error
-                                : f.FluentIcons.check_mark,
+                                ? f.WindowsIcons.error
+                                : f.WindowsIcons.check_mark,
                             color: color,
                             size: 16,
                           ),

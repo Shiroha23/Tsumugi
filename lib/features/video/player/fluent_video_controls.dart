@@ -119,7 +119,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     controller: _volumeFlyout,
     child: AppIconButton(
       label: '音量',
-      icon: _glyph(Icons.volume_up_outlined),
+      icon: const Icon(f.WindowsIcons.volume3, size: 16),
       onPressed: () => _volumeFlyout.showFlyout(
         builder: (context) => f.FlyoutContent(
           child: SizedBox(
@@ -226,11 +226,6 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     ),
   );
 
-  /// 画板的媒体控件：上一集 / 下一集为实心三角加竖线、全屏为四角折线，
-  /// 所以直接用 Material 字形，不经 AppIcons 换成 Segoe 字形。
-  static Widget _glyph(IconData icon) =>
-      SizedBox.square(dimension: 16, child: Icon(icon, size: 16));
-
   /// 卡片里的按钮照 WinUI MediaTransportControls 的 AppBarButton：无底色、无边框，
   /// 悬停和按下用 subtle 填充；高 32，文字按钮左右 10，图标按钮宽 40。
   static Widget _subtleButtons(f.ResourceDictionary resources, Widget child) {
@@ -290,7 +285,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       children: [
         AppIconButton(
           label: '上一集',
-          icon: _glyph(Icons.skip_previous),
+          icon: const Icon(f.WindowsIcons.previous, size: 16),
           onPressed: widget.onPrevious,
         ),
         f.FilledButton(
@@ -302,14 +297,15 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
           child: SizedBox.square(
             dimension: 40,
             child: Icon(
-              state.playing ? Icons.pause : Icons.play_arrow,
+              state.playing ? f.WindowsIcons.pause : f.WindowsIcons.play,
+              size: 16,
               semanticLabel: state.playing ? '暂停' : '播放',
             ),
           ),
         ),
         AppIconButton(
           label: '下一集',
-          icon: _glyph(Icons.skip_next),
+          icon: const Icon(f.WindowsIcons.next, size: 16),
           onPressed: widget.onNext,
         ),
       ],
@@ -319,7 +315,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       _volume(),
       AppIconButton(
         label: '全屏',
-        icon: _glyph(Icons.fullscreen),
+        icon: const Icon(f.WindowsIcons.full_screen, size: 16),
         onPressed: widget.onFullscreen,
       ),
     ];

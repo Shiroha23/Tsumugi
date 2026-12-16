@@ -28,7 +28,7 @@ class AppearancePage extends ConsumerWidget {
             key: const ValueKey('appearance-theme-mode'),
             leading: const SizedBox(
               width: 20,
-              child: Icon(f.FluentIcons.color, size: 16),
+              child: Icon(f.WindowsIcons.color, size: 16),
             ),
             title: const Text('主题'),
             subtitle: const Text('更改应用的浅色或深色外观'),

@@ -143,7 +143,7 @@ void main() {
       expect(rects(), isEmpty);
       router.go('/next');
       await tester.pumpAndSettle();
-      final button = find.widgetWithIcon(f.IconButton, f.FluentIcons.back);
+      final button = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
       final r = tester.getRect(button);
       expect(r.size, const Size(40, 32));
       expect(r.top, 0);
@@ -218,7 +218,7 @@ void main() {
     for (final entry in sections.entries) {
       router.push('/me/${entry.key}');
       await tester.pumpAndSettle();
-      final back = find.widgetWithIcon(f.IconButton, f.FluentIcons.back);
+      final back = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
       expect(back, findsOneWidget);
       expect(
         find.byWidgetPredicate((w) => w is AppIconButton && w.label == '返回'),
@@ -236,7 +236,7 @@ void main() {
       final divider = tester.widget<Icon>(
         find.descendant(
           of: crumb,
-          matching: find.byIcon(f.FluentIcons.chevron_right),
+          matching: find.byIcon(f.WindowsIcons.chevron_right),
         ),
       );
       expect(divider.color, colors.textFillColorTertiary);
