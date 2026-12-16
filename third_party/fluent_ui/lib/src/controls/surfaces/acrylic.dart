@@ -207,20 +207,17 @@ class _AcrylicState extends State<Acrylic> {
       _properties.luminosityAlpha,
       _properties.tintAlpha,
     );
-    // Blend on the sampled backdrop, not on the canvas of a sibling picture.
-    // WinUI's Color/Luminosity enum names are reversed; Flutter's are not.
+    // The luminosity and tint stages blend with the preceding stage's output.
+    // WinUI's Color/Luminosity enum names are reversed relative to Flutter's.
     // Recipe: microsoft-ui-xaml/controls/dev/Materials/Acrylic/AcrylicBrush.cpp.
     // As in WinUI, first back transparent backdrop pixels with opaque fallback.
     _materialFilter = ImageFilter.compose(
-      outer: ColorFilter.mode(_effectiveTintColor, BlendMode.color),
+      outer: ColorFilter.mode(luminosityColor, BlendMode.luminosity),
       inner: ImageFilter.compose(
-        outer: ColorFilter.mode(luminosityColor, BlendMode.luminosity),
-        inner: ImageFilter.compose(
-          outer: blurFilter,
-          inner: ColorFilter.mode(
-            _properties.fallbackColor.withValues(alpha: 1),
-            BlendMode.dstOver,
-          ),
+        outer: blurFilter,
+        inner: ColorFilter.mode(
+          _properties.fallbackColor.withValues(alpha: 1),
+          BlendMode.dstOver,
         ),
       ),
     );
@@ -557,11 +554,25 @@ class _AcrylicGuts extends StatelessWidget {
           Positioned.fill(
             child: tintColor.a >= 1
                 ? ColoredBox(color: tintColor)
-                : BackdropFilter(
-                    filter: inherited.state._materialFilter,
-                    // Tsumugi patch: The Windows GPU renderer turns the composed acrylic filter grey with BlendMode.src. The output is opaque, so srcOver is equivalent.
-                    blendMode: BlendMode.srcOver,
-                    child: const SizedBox.expand(),
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      BackdropFilter(
+                        filter: inherited.state._materialFilter,
+                        // Tsumugi patch: BlendMode.src turns the composed filter
+                        // grey on Windows GPU. Its opaque output makes srcOver equivalent.
+                        blendMode: BlendMode.srcOver,
+                        child: const SizedBox.expand(),
+                      ),
+                      // Tsumugi patch: Windows GPU drops the inner ImageFilter.compose chain when the outer ColorFilter uses BlendMode.color.
+                      // The second BackdropFilter samples the first filter's output to apply the tint.
+                      if (tintColor.a > 0)
+                        BackdropFilter(
+                          filter: ColorFilter.mode(tintColor, BlendMode.color),
+                          blendMode: BlendMode.srcOver,
+                          child: const SizedBox.expand(),
+                        ),
+                    ],
                   ),
           ),
 

@@ -2,13 +2,19 @@
 
 本目录源自 pub.dev 发布的 `fluent_ui` 4.18.1，许可证为 BSD-3-Clause。根 `pubspec.yaml` 通过 `dependency_overrides` 使用此副本。
 
-## 深色 Acrylic
+## Acrylic 滤镜链
 
 [`acrylic.dart`](lib/src/controls/surfaces/acrylic.dart) 中的 `_AcrylicGuts` 将 `BackdropFilter` 的混合模式从 `BlendMode.src` 改为 `BlendMode.srcOver`。Windows GPU 渲染器使用 `src` 合成完整的 Acrylic 滤镜链时，深色材质会变灰。滤镜链先用不透明的回退色通过 `dstOver` 填充背景，因此输出不透明，两种混合模式在正常渲染时视觉等价。
+
+在 Windows GPU 渲染器上，当 `BlendMode.color` 的 `ColorFilter` 位于 `ImageFilter.compose` 的最外层时，除左上角一小块区域外，内层滤镜链的输出会被丢弃，着色层像 `srcOver` 一样直接叠到原始背景上。浅色浮出层接近背景加噪点（约 `#F1F1F1`），深色约为 `#232323`。现在第一个 `BackdropFilter` 依次应用回退色、模糊和明度滤镜，第二个从第一个的输出采样并应用着色。着色不透明度为 0 时直接跳过第二个滤镜。真实 Windows 窗口验证中，拆开后的浅色为 `#FBFBFB`，深色为 `#2C2C2C`，与 WinUI 公式一致。
+
+## 浮出层阴影
+
+[`flyout_content.dart`](lib/src/controls/flyouts/flyout_content.dart) 中的 `FlyoutContent` 用 `CustomPaint` 将阴影裁剪到浮出层形状的外侧。原先 `PhysicalModel` 将透明遮挡体的阴影也绘制在表面下方，Acrylic 的 `BackdropFilter` 会把这部分阴影采样进材质，导致浅色浮出层变灰、深色浮出层略暗。
 
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。
-2. 复查新版的 Acrylic 实现。若仍需要补丁，重新应用标有 `Tsumugi patch` 的改动。更新根 `pubspec.yaml` 中的版本和本页的来源版本，然后运行 `flutter pub get`。
-3. 运行 `flutter analyze` 和 `flutter test`，并在真实 Windows 窗口中验证深色 Acrylic。
+2. 复查新版的 Acrylic 和浮出层阴影实现，逐一重新应用所有标有 `Tsumugi patch` 的改动。更新根 `pubspec.yaml` 中的版本和本页的来源版本，然后运行 `flutter pub get`。
+3. 运行 `flutter analyze` 和 `flutter test`，并在真实 Windows 窗口中验证浅色与深色 Acrylic 浮出层。
 4. 若新版 `fluent_ui` 已修复此问题，或 Flutter 渲染器已修复且项目支持的 Windows 环境已用上修复，先用未打补丁的版本在真实 Windows 窗口中验证。通过后移除本地副本及路径覆盖，同步更新架构文档和回归测试，再运行 `flutter pub get` 和全量检查。
