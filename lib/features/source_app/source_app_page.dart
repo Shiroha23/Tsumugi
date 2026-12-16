@@ -10,6 +10,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart' hide AppPage;
 import '../../sources/registry/providers.dart';
@@ -153,6 +154,42 @@ class SourceAppPage extends ConsumerWidget {
     final topTabs = fluent || WindowClass.of(context) == WindowClass.expanded;
     final showTabs = tabs.length > 1 && selected >= 0;
 
+    Widget tabContent() {
+      final content = IndexedStack(
+        sizing: StackFit.expand,
+        index: selected,
+        children: [
+          for (final key in keys)
+            KeyedSubtree(
+              key: ValueKey(key),
+              // IndexedStack 不停止隐藏子树的动画。
+              child: TickerMode(
+                enabled: !searching && tab == key,
+                child: switch (view.pages[key]) {
+                  final page? => SourceAppContent(
+                    key: ObjectKey(page.contentKey),
+                    page: page,
+                    instance: key,
+                    source: source,
+                    controller: controller,
+                    active: current && !searching && tab == key,
+                    onLink: follow,
+                  ),
+                  null => const SizedBox.shrink(),
+                },
+              ),
+            ),
+        ],
+      );
+      return fluent
+          ? FluentSelectorTransition(
+              index: showTabs && !searching ? selected : null,
+              selection: tab,
+              child: Material(type: MaterialType.transparency, child: content),
+            )
+          : ContentSwitchFade(selection: tab, child: content);
+    }
+
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
@@ -260,44 +297,7 @@ class SourceAppPage extends ConsumerWidget {
                   Column(
                     children: [
                       Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ContentSwitchFade(
-                                selection: tab,
-                                child: IndexedStack(
-                                  sizing: StackFit.expand,
-                                  index: selected,
-                                  children: [
-                                    for (final key in keys)
-                                      KeyedSubtree(
-                                        key: ValueKey(key),
-                                        // IndexedStack 不停止隐藏子树的动画。
-                                        child: TickerMode(
-                                          enabled: !searching && tab == key,
-                                          child: switch (view.pages[key]) {
-                                            final page? => SourceAppContent(
-                                              key: ObjectKey(page.contentKey),
-                                              page: page,
-                                              instance: key,
-                                              source: source,
-                                              controller: controller,
-                                              active:
-                                                  current &&
-                                                  !searching &&
-                                                  tab == key,
-                                              onLink: follow,
-                                            ),
-                                            null => const SizedBox.shrink(),
-                                          },
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: Row(children: [Expanded(child: tabContent())]),
                       ),
                       if (showTabs && !topTabs) ...[
                         const AppDivider(height: 1),

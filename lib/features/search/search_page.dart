@@ -10,6 +10,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
@@ -98,7 +99,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         ),
         body: Padding(
           padding: const EdgeInsets.only(top: 14),
-          child: _Results(state: state),
+          child: FluentSelectorTransition(
+            index: state.type.index,
+            child: _Results(state: state),
+          ),
         ),
       );
     }

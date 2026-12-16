@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
+import 'package:tsumugi/features/common/source_header.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
@@ -190,6 +191,50 @@ bool _selected(WidgetTester tester, String label) => tester
     .selected;
 
 void main() {
+  testWidgets('Fluent 源应用从右滑入分类并保留首页滚动位置', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([]),
+        'browse': _sections([_section('分类条目')]),
+      }, secondTab: true),
+      onData: (request) async => _items(
+        _ruleName(request) == '/feed' ? '首页条目' : '分类作品',
+        count: _ruleName(request) == '/feed' ? 40 : 1,
+      ),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1200, 900),
+    );
+    final homeItem = find.text('首页条目0');
+    final scrollable = Scrollable.of(tester.element(homeItem)).position;
+    scrollable.jumpTo(260);
+    await tester.pumpAndSettle();
+    expect(scrollable.pixels, 260);
+    final visibleHomeItem = find.text(
+      tester
+          .widget<Text>(find.textContaining('首页条目').hitTestable().first)
+          .data!,
+    );
+    final homePosition = tester.getTopLeft(visibleHomeItem);
+
+    final selector = find.text('分类');
+    final title = find.widgetWithText(SourceTitle, '示例应用');
+    final stationary = [title, selector].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final result = find.text('分类作品0');
+    final entering = tester.getTopLeft(result);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(result), const Offset(200, 0));
+    expect([title, selector].map(tester.getTopLeft), stationary);
+
+    await _tap(tester, '首页');
+    expect(scrollable.pixels, 260);
+    expect(tester.getTopLeft(visibleHomeItem), homePosition);
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
     final app = await _open(
       tester,

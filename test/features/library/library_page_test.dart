@@ -152,6 +152,34 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Fluent 收藏切换类型时只滑动网格', (tester) async {
+    await tester.runAsync(() async {
+      await library.add(item('a'));
+      await library.add(item('b', type: MediaType.novel));
+      await history.recordProgress(item('c'), unitId: 'u1', unitTitle: '第 1 话');
+    });
+    await pumpPage(tester, fluentBrightness: Brightness.light);
+    final selector = find.text('小说');
+    final header = find.text('继续');
+    final title = find.text('收藏');
+    final stationary = [
+      title,
+      header,
+      selector,
+    ].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    final novel = find.text('作品 b');
+    expect(novel.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    final entering = tester.getTopLeft(novel);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(novel), const Offset(200, 0));
+    expect([title, header, selector].map(tester.getTopLeft), stationary);
+    expect(find.text('作品 a'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('Fluent 继续卡片保留封面占位，收藏选择栏加粗选中项', (tester) async {
     await tester.runAsync(() async {
       await library.add(item('a'));

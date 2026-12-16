@@ -55,6 +55,25 @@ FakeSource _build(SourceManifest m) => switch (m.id) {
 };
 
 void main() {
+  testWidgets('Fluent 搜索结果切换类型时从右滑入', (tester) async {
+    final app = AppHarness(FakeFactory(_build), style: AppPlatformStyle.fluent);
+    await app.pump(tester, size: const Size(1200, 900));
+    app.router.go(SearchRoutes.location('星'));
+    await tester.pumpAndSettle();
+    final title = find.text('“星”的搜索结果');
+    final selector = find.text('小说');
+    final stationary = [title, selector].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    final result = find.textContaining('没有已启用的小说源');
+    await tester.pump(const Duration(milliseconds: 150));
+    final entering = tester.getTopLeft(result);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(result), const Offset(200, 0));
+    expect([title, selector].map(tester.getTopLeft), stationary);
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 搜索按源撑满 InfoBar，显示原因和对应操作', (tester) async {
     final app = AppHarness(FakeFactory(_build), style: AppPlatformStyle.fluent);
     await app.install(tester, [

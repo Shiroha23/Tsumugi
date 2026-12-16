@@ -9,6 +9,7 @@ import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -141,10 +142,36 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .whereType<SourceUpdateAvailable>()
         .length;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final hasSources = sources.value?.isNotEmpty == true;
+    final showSelector = fluent && !_sorting && hasSources;
+    final content = switch (sources) {
+      AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
+      AsyncValue(:final value?) when fluent && !_sorting => _buildList([
+        for (final source in value)
+          if ((_type == null || source.type == _type) &&
+              source.name.toLowerCase().contains(_filter))
+            source,
+      ]),
+      AsyncValue(:final value?) => _buildList(value),
+      AsyncValue(:final error?) => EmptyState(
+        icon: Icons.error_outline,
+        message: '读取已安装的源失败：$error',
+      ),
+      _ => const SkeletonList(
+        header: Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: SkeletonLine(width: 88),
+        ),
+        tile: SkeletonTile(
+          leading: SkeletonBox(width: 24, height: 24, radius: 6),
+          subtitleLines: 1,
+          trailing: SkeletonBox(width: 52, height: 32, radius: 16),
+        ),
+      ),
+    };
     return AppPage(
       fluentBodyInsets: fluent,
-      fluentTitleSelector:
-          fluent && !_sorting && sources.value?.isNotEmpty == true
+      fluentTitleSelector: showSelector
           ? FluentContentWidth(
               child: FluentSelectorBar<Object>(
                 segments: [
@@ -247,34 +274,12 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               ),
               AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
             ],
-      body: _refreshableState(
-        sources.hasValue && sources.value!.isNotEmpty,
-        switch (sources) {
-          AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
-          AsyncValue(:final value?) when fluent && !_sorting => _buildList([
-            for (final source in value)
-              if ((_type == null || source.type == _type) &&
-                  source.name.toLowerCase().contains(_filter))
-                source,
-          ]),
-          AsyncValue(:final value?) => _buildList(value),
-          AsyncValue(:final error?) => EmptyState(
-            icon: Icons.error_outline,
-            message: '读取已安装的源失败：$error',
-          ),
-          _ => const SkeletonList(
-            header: Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: SkeletonLine(width: 88),
-            ),
-            tile: SkeletonTile(
-              leading: SkeletonBox(width: 24, height: 24, radius: 6),
-              subtitleLines: 1,
-              trailing: SkeletonBox(width: 52, height: 32, radius: 16),
-            ),
-          ),
-        },
-      ),
+      body: fluent
+          ? FluentSelectorTransition(
+              index: showSelector ? (_type?.index ?? -1) + 1 : null,
+              child: content,
+            )
+          : _refreshableState(hasSources, content),
     );
   }
 

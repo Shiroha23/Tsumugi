@@ -150,6 +150,26 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Fluent 源管理切换类型时列表从右滑入', (tester) async {
+    await tester.runAsync(
+      () => registry.importText(fixture('declarative_comic.json')),
+    );
+    await pumpPage(tester, fluent: true);
+    final selector = find.text('漫画');
+    final title = find.text('源管理');
+    final stationary = [title, selector].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    final source = find.text('示例漫画');
+    expect(source.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    final entering = tester.getTopLeft(source);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(source), const Offset(200, 0));
+    expect([title, selector].map(tester.getTopLeft), stationary);
+    await unmount(tester);
+  });
+
   testWidgets('没有源时显示空状态与导入按钮', (tester) async {
     await pumpPage(tester);
     expect(find.text('还没有安装任何源'), findsOneWidget);
