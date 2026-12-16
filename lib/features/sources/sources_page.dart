@@ -258,15 +258,17 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           AsyncValue(:final value?) when fluent && !_sorting => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FluentSelectorBar<Object>(
-                segments: [
-                  const AppSegment(value: '全部', label: Text('全部')),
-                  for (final type in MediaType.values)
-                    AppSegment(value: type, label: Text(type.label)),
-                ],
-                selected: _type ?? '全部',
-                onChanged: (value) =>
-                    setState(() => _type = value is MediaType ? value : null),
+              FluentContentWidth(
+                child: FluentSelectorBar<Object>(
+                  segments: [
+                    const AppSegment(value: '全部', label: Text('全部')),
+                    for (final type in MediaType.values)
+                      AppSegment(value: type, label: Text(type.label)),
+                  ],
+                  selected: _type ?? '全部',
+                  onChanged: (value) =>
+                      setState(() => _type = value is MediaType ? value : null),
+                ),
               ),
               Expanded(
                 child: _buildList([
@@ -310,6 +312,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   }
 
   Widget _buildList(List<InstalledSource> all) {
+    final style = AppPlatformStyle.of(context);
     final groups = {
       for (final type in MediaType.values)
         type: [
@@ -318,21 +321,29 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         ],
     }..removeWhere((_, list) => list.isEmpty);
 
-    if (all.isEmpty &&
-        AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+    if (all.isEmpty && style == AppPlatformStyle.fluent) {
       return const EmptyState(icon: Icons.search, message: '没有符合筛选条件的源');
     }
+    final slivers = <Widget>[
+      for (final MapEntry(key: type, value: raw) in groups.entries) ...[
+        SliverToBoxAdapter(
+          child: _GroupHeader(type: type, count: raw.length),
+        ),
+        _buildGroup(type, _ordered(type, raw)),
+      ],
+    ];
     return CustomScrollView(
-      physics: AppPlatformStyle.of(context) == AppPlatformStyle.material
+      physics: style == AppPlatformStyle.material
           ? const AlwaysScrollableScrollPhysics()
           : null,
       slivers: [
-        for (final MapEntry(key: type, value: raw) in groups.entries) ...[
-          SliverToBoxAdapter(
-            child: _GroupHeader(type: type, count: raw.length),
-          ),
-          _buildGroup(type, _ordered(type, raw)),
-        ],
+        if (style == AppPlatformStyle.fluent)
+          SliverConstrainedCrossAxis(
+            maxExtent: fluentContentMaxWidth,
+            sliver: SliverMainAxisGroup(slivers: slivers),
+          )
+        else
+          ...slivers,
         const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
       ],
     );

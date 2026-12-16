@@ -533,11 +533,14 @@ void main() {
           if (minimal) {
             expect(
               mid.left,
-              closeTo(opened.left - 320 * (1 - curve.transform(.25)), .01),
+              closeTo(opened.left - 280 * (1 - curve.transform(.25)), .01),
             );
           } else {
-            expect(mid.width, closeTo(48 + 272 * curve.transform(.25), .01));
-            expect(opened.width, 320);
+            expect(
+              mid.width,
+              closeTo(48 + (280 - 48) * curve.transform(.25), .01),
+            );
+            expect(opened.width, 280);
           }
           await _frame(tester, 'pane-$width-open-200', crop);
           view.closePane();
@@ -547,12 +550,12 @@ void main() {
           if (minimal) {
             expect(
               closing.left,
-              closeTo(opened.left - 320 * curve.transform(.5), .01),
+              closeTo(opened.left - 280 * curve.transform(.5), .01),
             );
           } else {
             expect(
               closing.width,
-              closeTo(320 - 272 * curve.transform(.5), .01),
+              closeTo(280 - (280 - 48) * curve.transform(.5), .01),
             );
           }
           await _frame(tester, 'pane-$width-close-050', crop);

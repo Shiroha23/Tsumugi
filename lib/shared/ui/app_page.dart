@@ -274,7 +274,7 @@ class AppPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: insets.copyWith(bottom: 16),
+              padding: insets.copyWith(bottom: 20),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final stacked =

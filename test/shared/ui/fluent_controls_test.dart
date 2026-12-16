@@ -144,8 +144,8 @@ void main() {
                     (391.0, 2),
                     (392.0, 3),
                     (592.0, 4),
-                    (780.0, 5),
-                    (888.0, 6),
+                    (804.0, 6),
+                    (928.0, 6),
                     (4080.0, 30),
                   ]) {
                     final grid = fluentCoverGrid(context, width);
@@ -175,8 +175,8 @@ void main() {
           width: 1600,
         ),
       );
-      expect(tester.getSize(find.byKey(key)).width, 1000);
-      expect(tester.getTopLeft(find.byKey(key)).dx, 24);
+      expect(tester.getSize(find.byKey(key)).width, 900);
+      expect(tester.getTopLeft(find.byKey(key)).dx, 36);
     },
   );
 

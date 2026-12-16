@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,7 +32,7 @@ class HistoryPage extends ConsumerWidget {
         if (hasItems && fluent)
           AppPageAction.custom(
             AppButton(
-              variant: AppButtonVariant.dangerText,
+              variant: AppButtonVariant.subtle,
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _confirmClear(context, ref),
               child: const Text('清除全部'),
@@ -113,33 +114,39 @@ class _FluentHistoryList extends StatelessWidget {
     for (final item in items) {
       (groups[day(item.updatedAt)] ??= []).add(item);
     }
+    final slivers = <Widget>[
+      for (final entry in groups.entries) ...[
+        SliverPadding(
+          padding: EdgeInsets.only(
+            top: entry.key == groups.keys.first ? 0 : 16,
+            bottom: 8,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              entry.key == today
+                  ? '今天'
+                  : entry.key == yesterday
+                  ? '昨天'
+                  : '${entry.key.year} 年 ${entry.key.month} 月 ${entry.key.day} 日',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ),
+        SliverList.builder(
+          itemCount: entry.value.length,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: _HistoryTile(progress: entry.value[index]),
+          ),
+        ),
+      ],
+    ];
     return CustomScrollView(
       slivers: [
-        for (final entry in groups.entries) ...[
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: entry.key == groups.keys.first ? 0 : 16,
-              bottom: 8,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                entry.key == today
-                    ? '今天'
-                    : entry.key == yesterday
-                    ? '昨天'
-                    : '${entry.key.year} 年 ${entry.key.month} 月 ${entry.key.day} 日',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ),
-          SliverList.builder(
-            itemCount: entry.value.length,
-            itemBuilder: (context, index) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: _HistoryTile(progress: entry.value[index]),
-            ),
-          ),
-        ],
+        SliverConstrainedCrossAxis(
+          maxExtent: fluentContentMaxWidth,
+          sliver: SliverMainAxisGroup(slivers: slivers),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
@@ -176,6 +183,7 @@ class _HistoryTile extends ConsumerWidget {
       ],
     );
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final theme = f.FluentTheme.of(context);
       final name = findInstalledSource(
         ref.watch(installedSourcesProvider()).value ?? [],
         p.sourceId,
@@ -186,14 +194,12 @@ class _HistoryTile extends ConsumerWidget {
       return AppActionRegion(
         onContextMenu: showActions,
         child: FluentCardRow(
-          height: 60,
-          leading: SizedBox(
-            width: 32,
-            child: CoverImage(
-              sourceId: p.sourceId,
-              url: p.item.cover,
-              headers: p.item.coverHeaders,
-            ),
+          listRow: true,
+          leading: CoverImage(
+            width: 36,
+            sourceId: p.sourceId,
+            url: p.item.cover,
+            headers: p.item.coverHeaders,
           ),
           title: Text(
             p.item.title,
@@ -205,11 +211,20 @@ class _HistoryTile extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: Text(time, style: Theme.of(context).textTheme.bodySmall),
-          trailingAction: AppIconButton(
-            label: '删除记录',
-            icon: const Icon(Icons.close, size: 12),
-            onPressed: remove,
+          trailing: Text(
+            time,
+            style: theme.typography.caption?.copyWith(
+              color: theme.resources.textFillColorSecondary,
+            ),
+          ),
+          trailingActionAlwaysVisible: true,
+          trailingAction: SizedBox.square(
+            dimension: 32,
+            child: AppIconButton(
+              label: '删除记录',
+              icon: const Icon(Icons.close, size: 12),
+              onPressed: remove,
+            ),
           ),
           onPressed: open,
         ),
