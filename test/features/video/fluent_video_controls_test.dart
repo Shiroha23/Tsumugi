@@ -181,6 +181,9 @@ void main() {
       (w) => w is AppSlider && w.semanticLabel == '音量',
     );
     expect(tester.widget<AppSlider>(slider).value, 55);
+    // 照 WinUI MediaTransportControls 的音量浮出层：只包住滑块，不拉满高度。
+    final flyout = tester.getRect(find.byType(f.FlyoutContent));
+    expect(flyout.height, lessThan(80));
 
     await tester.pumpWidget(const SizedBox());
   });

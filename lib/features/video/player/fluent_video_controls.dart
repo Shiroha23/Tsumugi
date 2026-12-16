@@ -122,7 +122,9 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       icon: const Icon(f.WindowsIcons.volume3, size: 16),
       onPressed: () => _volumeFlyout.showFlyout(
         builder: (context) => f.FlyoutContent(
+          // Material Slider 在有界高度里会拉满可用高度；照 WinUI SliderHorizontalHeight 给 32。
           child: SizedBox(
+            height: 32,
             width: 160,
             child: StreamBuilder<double>(
               stream: widget.volumeChanges,
