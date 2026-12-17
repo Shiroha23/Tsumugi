@@ -391,10 +391,10 @@ void main() {
     final row = find
         .ancestor(of: first, matching: find.byType(Scrollable))
         .first;
-    // 悬停时显示的滚动条包着这一行。
+    // 这一行不显示滚动条。
     expect(
       find.ancestor(of: row, matching: find.byType(f.Scrollbar)),
-      findsWidgets,
+      findsNothing,
     );
     final viewport = tester.getRect(row);
     expect(tester.getRect(last).left, greaterThan(viewport.right));
@@ -412,8 +412,10 @@ void main() {
       tester.getCenter(first),
       kind: PointerDeviceKind.mouse,
     );
-    await gesture.moveBy(const Offset(-200, 0));
-    await gesture.moveBy(const Offset(-200, 0));
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     await gesture.up();
     await tester.pumpAndSettle();
     expect(tester.getRect(first).left, lessThan(start - 300));

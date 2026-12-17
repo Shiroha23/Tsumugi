@@ -306,25 +306,12 @@ class _FilterGroup extends StatelessWidget {
   }
 }
 
-/// 放不下的筛选行横向滑动：悬停显示叠在底部的滚动条，鼠标可按住拖动；
+/// 放不下的筛选行横向滑动：不显示滚动条，鼠标可按住拖动；
 /// 竖向滚轮仍交给整页（Windows 设计文档 §5.8）。
-class _FluentFilterScroller extends StatefulWidget {
+class _FluentFilterScroller extends StatelessWidget {
   const _FluentFilterScroller({required this.child});
 
   final Widget child;
-
-  @override
-  State<_FluentFilterScroller> createState() => _FluentFilterScrollerState();
-}
-
-class _FluentFilterScrollerState extends State<_FluentFilterScroller> {
-  final _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -334,13 +321,9 @@ class _FluentFilterScrollerState extends State<_FluentFilterScroller> {
         scrollbars: false,
         dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
       ),
-      child: f.Scrollbar(
-        controller: _controller,
-        child: SingleChildScrollView(
-          controller: _controller,
-          scrollDirection: Axis.horizontal,
-          child: widget.child,
-        ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: child,
       ),
     );
   }
