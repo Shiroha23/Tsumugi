@@ -1011,20 +1011,31 @@ class NavigationViewState extends State<NavigationView> {
             hasTitleBar: hasTitleBar,
             child: () {
               if (_compactOverlayOpen) {
-                return ClipRect(
-                  child: Mica(
-                    key: _overlayKey,
-                    backgroundColor: theme.overlayBackgroundColor,
+                // Tsumugi: WinUI uses NavigationViewDefaultPaneBackground
+                // (AcrylicInAppFillColorDefaultBrush) for the compact overlay,
+                // the same surface as the minimal overlay.
+                return KeyedSubtree(
+                  key: _overlayKey,
+                  child: _wrapWithAcrylic(
                     elevation: 10,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.horizontal(
+                        right: Radius.circular(8),
+                      ),
+                    ),
                     // A foreground border takes no layout space, so the pane
                     // items stay where the compact pane had them.
                     child: Container(
                       foregroundDecoration: BoxDecoration(
                         border: Border.all(
-                          color: const Color(0xFF6c6c6c),
-                          width: 0.15,
+                          color: FluentTheme.of(
+                            context,
+                          ).resources.cardStrokeColorDefault,
+                          width: 0.5,
                         ),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: const BorderRadius.horizontal(
+                          right: Radius.circular(8),
+                        ),
                       ),
                       padding: EdgeInsetsDirectional.only(top: paneTopPadding),
                       child: _OpenNavigationPane(
@@ -1127,10 +1138,10 @@ class NavigationViewState extends State<NavigationView> {
                 borderRadius: const BorderRadius.horizontal(
                   right: Radius.circular(8),
                 ),
-                boxShadow: kElevationToShadow[10],
               ),
               margin: const EdgeInsetsDirectional.symmetric(vertical: 1),
               child: _wrapWithAcrylic(
+                elevation: 10,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.horizontal(
                     right: Radius.circular(8),
@@ -1167,21 +1178,26 @@ class NavigationViewState extends State<NavigationView> {
     double? tintAlpha,
     double? luminosityAlpha,
     double? blurAmount,
+    double elevation = 0,
   }) {
     return Builder(
       builder: (context) {
         final theme = NavigationPaneTheme.of(context);
         final pane = NavigationView.dataOf(context).pane;
 
-        Widget widget = ClipRect(
-          child: Acrylic(
-            tint: tint ?? theme.overlayBackgroundColor,
-            tintAlpha: tintAlpha ?? 0.9,
-            luminosityAlpha: luminosityAlpha,
-            blurAmount: blurAmount ?? 50,
-            shape: shape,
-            child: child,
-          ),
+        // Tsumugi: no ClipRect around Acrylic. Acrylic already clips its
+        // backdrop filter to [shape]; an outer clip would cut off the shadow it
+        // paints outside the shape. Only the pane content is clipped.
+        Widget widget = Acrylic(
+          tint: tint ?? theme.overlayBackgroundColor,
+          tintAlpha: tintAlpha ?? 0.9,
+          luminosityAlpha: luminosityAlpha,
+          blurAmount: blurAmount ?? 50,
+          shape: shape,
+          // Tsumugi: Acrylic paints this shadow outside its shape only, so the
+          // backdrop filter never samples the pane's own shadow.
+          elevation: elevation,
+          child: ClipRect(child: child),
         );
 
         if (pane?.acrylicDisabled ?? false) {

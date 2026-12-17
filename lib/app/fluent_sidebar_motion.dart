@@ -228,24 +228,21 @@ class _ReducedPaneState extends State<_ReducedPane>
                   excluding: !widget.open,
                   child: FadeTransition(
                     opacity: _fade,
-                    child: minimal
-                        ? f.Acrylic(
-                            tint: theme.overlayBackgroundColor,
-                            tintAlpha: .9,
-                            blurAmount: 50,
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  const BorderRadiusDirectional.horizontal(
-                                    end: Radius.circular(8),
-                                  ).resolve(Directionality.of(context)),
-                            ),
-                            child: _items(context, compact: false),
-                          )
-                        : f.Mica(
-                            backgroundColor: theme.overlayBackgroundColor,
-                            elevation: 10,
-                            child: _items(context, compact: false),
-                          ),
+                    // 减少动画时窗格总以覆盖方式展开（LeftMinimal 与 LeftCompact），
+                    // 照 WinUI NavigationViewDefaultPaneBackground 用 Acrylic
+                    // （docs/design/windows.md §1.2）；阴影由 Acrylic 只画在形状外侧。
+                    child: f.Acrylic(
+                      tint: theme.overlayBackgroundColor,
+                      tintAlpha: .9,
+                      blurAmount: 50,
+                      elevation: 10,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: const BorderRadiusDirectional.horizontal(
+                          end: Radius.circular(8),
+                        ).resolve(Directionality.of(context)),
+                      ),
+                      child: _items(context, compact: false),
+                    ),
                   ),
                 ),
               ),
