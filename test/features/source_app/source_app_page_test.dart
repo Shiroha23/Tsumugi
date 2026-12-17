@@ -347,6 +347,8 @@ void main() {
     expect(tester.getRect(adventure).left - tester.getRect(all).right, 6);
     final name = find.text('题材');
     expect(tester.getSize(name).width, 44);
+    // 组名与按钮间距 6（画板）。
+    expect(tester.getRect(all).left - tester.getRect(name).right, 6);
     expect(
       tester.widget<Text>(name).style?.color,
       theme.resources.textFillColorSecondary,
@@ -367,6 +369,35 @@ void main() {
     await tester.tap(adventure);
     await tester.pumpAndSettle();
     expect(tester.widget<f.ToggleButton>(adventure).checked, isTrue);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 分类筛选的组间距 8，与封面网格相距 18', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': {
+          ..._feed([
+            _filter('genre', '题材', [_option('全部题材', ''), _option('冒险', 'a')]),
+            _filter('state', '状态', [_option('全部状态', ''), _option('连载', 'b')]),
+            _filter('sort', '排序', [_option('最新', ''), _option('人气', 'c')]),
+          ]),
+          'layout': 'grid',
+        },
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    Rect rect(String label) =>
+        tester.getRect(find.widgetWithText(f.ToggleButton, label));
+    expect(rect('全部状态').top - rect('全部题材').bottom, 8);
+    expect(rect('最新').top - rect('全部状态').bottom, 8);
+    final card = find.ancestor(
+      of: find.text('列表0'),
+      matching: find.byType(SearchItemCard),
+    );
+    expect(tester.getRect(card.first).top - rect('最新').bottom, 18);
     await app.dispose(tester);
   });
 

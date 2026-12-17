@@ -146,23 +146,32 @@ class SourceAppFilters extends StatelessWidget {
         ? const <AppFilterView>[]
         : page.filters.skip(3).where(_hasRow).toList();
     final changed = hidden.where((filter) => filter.changed).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (index, _) in page.filters.indexed.take(
-          wide ? page.filters.length : 3,
-        ))
-          _group(page, index),
-        if (hidden.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: () => _openSheet(context),
-              child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final shown = [
+      for (final (index, filter) in page.filters.indexed.take(
+        wide ? page.filters.length : 3,
+      ))
+        if (!fluent || _hasRow(filter)) _group(page, index),
+    ];
+    // Fluent 照画板：组间距 8；筛选区与下方封面网格（自带 12 内边距）相距 18。
+    return Padding(
+      padding: EdgeInsets.only(bottom: fluent && shown.isNotEmpty ? 6 : 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: fluent ? 8 : 0,
+        children: [
+          ...shown,
+          if (hidden.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: () => _openSheet(context),
+                child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -197,6 +206,9 @@ class _FilterGroup extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
+        spacing: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+            ? 8
+            : 0,
         children: [
           if (filter.error case final error?)
             _row(
@@ -251,7 +263,9 @@ class _FilterGroup extends StatelessWidget {
                   .toDouble(),
         child: name,
       ),
-      const SizedBox(width: 8),
+      SizedBox(
+        width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent ? 6 : 8,
+      ),
       Expanded(child: choices),
     ],
   );
