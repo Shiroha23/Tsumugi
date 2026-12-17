@@ -180,88 +180,78 @@ class _ReducedPaneState extends State<_ReducedPane>
     final minimal = pane.displayMode == f.PaneDisplayMode.minimal;
     final width = pane.size!.openPaneWidth;
     final compactWidth = pane.size!.compactWidth;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final overlay = minimal || constraints.maxWidth / 2.5 <= width;
-        return Stack(
-          children: [
-            PositionedDirectional(
-              start: minimal
-                  ? 0
-                  : (widget.open && !overlay ? width : compactWidth),
-              end: 0,
-              top: minimal && pane.toggleButton != null ? 38 : 0,
-              bottom: 0,
-              child: widget.data.content,
+    return Stack(
+      children: [
+        PositionedDirectional(
+          start: minimal ? 0 : compactWidth,
+          end: 0,
+          top: minimal && pane.toggleButton != null ? 38 : 0,
+          bottom: 0,
+          child: widget.data.content,
+        ),
+        if (widget.open)
+          Positioned.fill(
+            child: Semantics(
+              label: f.FluentLocalizations.of(context).modalBarrierDismissLabel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: view.closePane,
+              ),
             ),
-            if (widget.open && overlay)
-              Positioned.fill(
-                child: Semantics(
-                  label: f.FluentLocalizations.of(context)
-                      .modalBarrierDismissLabel,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: view.closePane,
+          ),
+        if (!widget.open && _fade.isDismissed)
+          if (minimal)
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              child: pane.toggleButton ?? const SizedBox.shrink(),
+            )
+          else
+            PositionedDirectional(
+              start: 0,
+              width: compactWidth,
+              top: 0,
+              bottom: 0,
+              child: _items(context, compact: true),
+            ),
+        if (!_fade.isDismissed || widget.open)
+          PositionedDirectional(
+            start: 0,
+            width: width,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: !widget.open,
+              child: ExcludeFocus(
+                excluding: !widget.open,
+                child: ExcludeSemantics(
+                  excluding: !widget.open,
+                  child: FadeTransition(
+                    opacity: _fade,
+                    child: minimal
+                        ? f.Acrylic(
+                            tint: theme.overlayBackgroundColor,
+                            tintAlpha: .9,
+                            blurAmount: 50,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  const BorderRadiusDirectional.horizontal(
+                                    end: Radius.circular(8),
+                                  ).resolve(Directionality.of(context)),
+                            ),
+                            child: _items(context, compact: false),
+                          )
+                        : f.Mica(
+                            backgroundColor: theme.overlayBackgroundColor,
+                            elevation: 10,
+                            child: _items(context, compact: false),
+                          ),
                   ),
                 ),
               ),
-            if (!widget.open && _fade.isDismissed)
-              if (minimal)
-                PositionedDirectional(
-                  start: 0,
-                  top: 0,
-                  child: pane.toggleButton ?? const SizedBox.shrink(),
-                )
-              else
-                PositionedDirectional(
-                  start: 0,
-                  width: compactWidth,
-                  top: 0,
-                  bottom: 0,
-                  child: _items(context, compact: true),
-                ),
-            if (!_fade.isDismissed || widget.open)
-              PositionedDirectional(
-                start: 0,
-                width: width,
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !widget.open,
-                  child: ExcludeFocus(
-                    excluding: !widget.open,
-                    child: ExcludeSemantics(
-                      excluding: !widget.open,
-                      child: FadeTransition(
-                        opacity: _fade,
-                        child: minimal
-                            ? f.Acrylic(
-                                tint: theme.overlayBackgroundColor,
-                                tintAlpha: .9,
-                                blurAmount: 50,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      const BorderRadiusDirectional.horizontal(
-                                        end: Radius.circular(8),
-                                      ).resolve(Directionality.of(context)),
-                                ),
-                                child: _items(context, compact: false),
-                              )
-                            : f.Mica(
-                                backgroundColor: overlay
-                                    ? theme.overlayBackgroundColor
-                                    : theme.backgroundColor,
-                                elevation: overlay ? 10 : 0,
-                                child: _items(context, compact: false),
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+            ),
+          ),
+      ],
     );
   }
 }

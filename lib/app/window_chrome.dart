@@ -85,6 +85,10 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   static const height = 32.0;
   static const back = Rect.fromLTWH(4, 0, 40, 32);
   static const _systemButtonsWidth = 138.0;
+  static const _escape = SingleActivator(
+    LogicalKeyboardKey.escape,
+    includeRepeats: false,
+  );
   final _settingsButton = GlobalKey();
   final _caption = WindowCaptionController();
   final _paneToggle = WindowPaneToggleController();
@@ -95,6 +99,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   bool canPop = false;
   bool? dark;
   bool _windowFocused = true;
+
+  bool get _captionHasPaneToggle =>
+      _windowWidth < f.kExpandedModeThresholdWidth;
 
   @override
   void initState() {
@@ -152,7 +159,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
           ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
           : [
               if (enabled) back,
-              if (_paneToggle.value != null && _windowWidth <= 640)
+              if (_paneToggle.value != null && _captionHasPaneToggle)
                 _hamburgerRect(enabled),
               if (_settingsButton.currentContext?.findRenderObject()
                   case final RenderBox button when button.hasSize)
@@ -262,29 +269,39 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                         ),
                       ValueListenableBuilder(
                         valueListenable: _paneToggle,
-                        builder: (context, toggle, _) {
-                          final minimal =
-                              toggle != null &&
-                              fluentPaneMode(context) ==
-                                  f.PaneDisplayMode.minimal;
+                        builder: (context, paneActions, _) {
+                          final showToggle =
+                              paneActions != null && _captionHasPaneToggle;
                           return Stack(
                             children: [
-                              if (minimal)
+                              if (showToggle)
                                 Positioned.fromRect(
                                   rect: _hamburgerRect(canPop),
-                                  child: captionElement(
-                                    f.IconButton(
-                                      onPressed: toggle,
-                                      icon: const Icon(
-                                        f.WindowsIcons.global_nav_button,
-                                        size: 16,
-                                        semanticLabel: '导航菜单',
+                                  child: Focus(
+                                    canRequestFocus: false,
+                                    onKeyEvent: (_, event) =>
+                                        _escape.accepts(
+                                              event,
+                                              HardwareKeyboard.instance,
+                                            ) &&
+                                            paneActions.dismiss()
+                                        ? KeyEventResult.handled
+                                        : KeyEventResult.ignored,
+                                    child: captionElement(
+                                      f.IconButton(
+                                        onPressed: paneActions.toggle,
+                                        icon: const Icon(
+                                          f.WindowsIcons.global_nav_button,
+                                          size: 16,
+                                          semanticLabel: '导航菜单',
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               Positioned.fill(
-                                left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
+                                left:
+                                    (canPop ? 48 : 16) + (showToggle ? 40 : 0),
                                 right: _systemButtonsWidth,
                                 child: ValueListenableBuilder(
                                   valueListenable: _caption,

@@ -16,6 +16,10 @@
 
 导航项间隔为 2，展开窗格搜索框使用上 6、框高 32、下 8 的布局。滚动条默认隐藏拇指，继续使用 Flutter 的悬停、滚动与淡出行为。滑块可用 `showTickMarks` 控制刻度绘制，分段步长照常生效。尺寸及取舍见 [Windows 设计文档](../../docs/design/windows.md)。
 
+## Compact 窗格覆盖展开
+
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中的 `NavigationView` 新增 `compactPaneUsesOverlay`。原版在窗口宽度大于展开窗格宽的 2.5 倍时，会把 Compact 窗格推开内容展开；设为 `true` 时始终覆盖在内容上方展开，与 WinUI `LeftCompact` 及 Windows 设计文档 §2.1 一致。
+
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。

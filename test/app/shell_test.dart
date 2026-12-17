@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
@@ -31,17 +32,42 @@ const _compact = Size(400, 800);
 const _medium = Size(700, 800);
 const _expanded = Size(1200, 800);
 
-Future<AppHarness> _pump(WidgetTester tester, Size size) async {
+Future<AppHarness> _pump(
+  WidgetTester tester,
+  Size size, {
+  List<MethodCall>? captionCalls,
+}) async {
   final app = AppHarness(
     FakeFactory(FakeSource.new),
     style: AppPlatformStyle.fluent,
   );
-  await app.pump(tester, size: size);
+  if (captionCalls == null) {
+    await app.pump(tester, size: size);
+  } else {
+    const channel = MethodChannel('tsumugi/window');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      captionCalls.add(call);
+      return call.method == 'backdrop' ? 'mica' : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await app.pump(
+      tester,
+      size: size,
+      app: f.FluentApp.router(
+        routerConfig: app.router,
+        builder: (_, child) => WindowFrame(router: app.router, child: child!),
+      ),
+    );
+  }
   return app;
 }
 
 Finder _sidebar(SidebarItem item) =>
     find.byKey(ValueKey('sidebar-${item.name}'));
+
+Finder _captionToggle() =>
+    find.widgetWithIcon(f.IconButton, f.WindowsIcons.global_nav_button);
 
 f.NavigationPane _pane(WidgetTester tester) =>
     tester.widget<f.NavigationView>(find.byType(f.NavigationView)).pane!;
@@ -91,9 +117,9 @@ void main() {
   });
 
   testWidgets('最少模式：汉堡菜单切换收藏 / 源管理 / 设置', (tester) async {
-    final app = await _pump(tester, _compact);
+    final app = await _pump(tester, const Size(600, 800), captionCalls: []);
     Future<void> choose(SidebarItem item) async {
-      await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
+      await tester.tap(_captionToggle());
       await tester.pumpAndSettle();
       await tester.tap(_sidebar(item).hitTestable());
     }
@@ -125,7 +151,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('还没有收藏'), findsOneWidget);
     await app.dispose(tester);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'Compact caption toggle and overlay (reduced motion: $reduceMotion)',
+      (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: reduceMotion);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final calls = <MethodCall>[];
+        final app = await _pump(
+          tester,
+          const Size(900, 800),
+          captionCalls: calls,
+        );
+        final toggle = _captionToggle();
+        final stripSearch = find.byIcon(f.WindowsIcons.search);
+        final paneSearch = find.byKey(const ValueKey('sidebar-search'));
+        final libraryLabel = find.descendant(
+          of: _sidebar(SidebarItem.library),
+          matching: find.text('收藏'),
+        );
+        final content = find.text('还没有收藏');
+        final contentPosition = tester.getCenter(content);
+        final view = tester.state<f.NavigationViewState>(
+          find.byType(f.NavigationView),
+        );
+        List<Object?> interactiveRects() =>
+            (calls.lastWhere((call) => call.method == 'setCaption').arguments
+                    as Map)['interactiveRects']
+                as List<Object?>;
+
+        expect(
+          tester
+              .widget<Icon>(find.byIcon(f.WindowsIcons.global_nav_button))
+              .semanticLabel,
+          '导航菜单',
+        );
+        final bounds = tester.getRect(toggle);
+        expect(bounds, const Rect.fromLTWH(4, 0, 40, 32));
+        expect(interactiveRects(), [
+          [bounds.left, bounds.top, bounds.right, bounds.bottom],
+        ]);
+        final mark = find.byType(FluentAppMark);
+        expect(tester.getTopLeft(mark).dx, 56);
+        expect(find.byType(f.PaneToggleButton), findsNothing);
+        expect(tester.getCenter(stripSearch).dy, lessThan(bounds.bottom + 36));
+        expect(libraryLabel, findsNothing);
+
+        for (final dismiss in [
+          () => tester.tap(toggle),
+          () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+          () => tester.tapAt(const Offset(600, 400)),
+        ]) {
+          await tester.tap(toggle);
+          await tester.pumpAndSettle();
+          expect(view.compactOverlayOpen, isTrue);
+          expect(view.isMinimalPaneOpen, isFalse);
+          expect(libraryLabel, findsOneWidget);
+          expect(find.byType(f.PaneToggleButton), findsNothing);
+          expect(
+            tester.getTopLeft(paneSearch).dy,
+            closeTo(bounds.bottom + 6, 1),
+          );
+          expect(tester.getCenter(content), contentPosition);
+
+          await dismiss();
+          await tester.pumpAndSettle();
+          expect(view.compactOverlayOpen, isFalse);
+          expect(libraryLabel, findsNothing);
+        }
+
+        Focus.of(tester.element(find.byIcon(f.WindowsIcons.global_nav_button)))
+            .requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(view.compactOverlayOpen, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(view.compactOverlayOpen, isFalse);
+
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+        expect(toggle, findsNothing);
+        expect(tester.getTopLeft(mark).dx, 16);
+        expect(interactiveRects(), isEmpty);
+        expect(find.byType(f.PaneToggleButton), findsNothing);
+        await app.dispose(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
 
   for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
     testWidgets('$mode 窗格的分隔线和源管理 footer', (tester) async {
