@@ -346,6 +346,72 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
+  testWidgets('Compact pane keeps its vertical layout through the animation', (
+    tester,
+  ) async {
+    // Exercise the pane's own toggle, as used when there is no native caption.
+    final app = await _pump(tester, _medium);
+    try {
+      final library = _sidebar(SidebarItem.library);
+      final toggle = _captionToggle();
+      final toggleRect = tester.getRect(toggle);
+      final magnifier = find.byIcon(f.WindowsIcons.search);
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      final searchCenter = tester.getCenter(magnifier).dy;
+
+      void expectPositions(String frame) {
+        final search = field.evaluate().isEmpty ? magnifier : field;
+        expect(tester.getTopLeft(library).dy, closeTo(86, 0.5), reason: frame);
+        expect(tester.getRect(toggle), toggleRect, reason: frame);
+        expect(
+          tester.getCenter(search).dy,
+          closeTo(searchCenter, 1),
+          reason: frame,
+        );
+      }
+
+      expect(field, findsNothing);
+      expectPositions('settled closed');
+      expect(searchCenter, closeTo(62, 1));
+      for (final phase in ['opening', 'closing']) {
+        await tester.tap(toggle);
+        await tester.pump();
+        for (var ms = 0; ms <= 320; ms += 8) {
+          expectPositions('$phase at $ms ms');
+          if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
+        }
+        await tester.pumpAndSettle();
+        expect(field, phase == 'opening' ? findsOneWidget : findsNothing);
+        if (phase == 'opening') expect(tester.getTopLeft(field).dy, 46);
+        expectPositions('settled after $phase');
+      }
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Expanded and Minimal keep their open search layout', (
+    tester,
+  ) async {
+    for (final (size, searchTop) in [(_expanded, 6.0), (_compact, 47.5)]) {
+      final app = await _pump(tester, size);
+      try {
+        if (size == _compact) {
+          await tester.tap(_captionToggle().hitTestable().first);
+          await tester.pumpAndSettle();
+        }
+        final field = find.byKey(const ValueKey('sidebar-search'));
+        expect(tester.getTopLeft(field).dy, closeTo(searchTop, 0.01));
+        expect(
+          tester.getTopLeft(_sidebar(SidebarItem.library)).dy,
+          closeTo(searchTop + 40, 0.01),
+        );
+      } finally {
+        await app.dispose(tester);
+      }
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('Compact collapse keeps sidebar icons at the rail position', (
     tester,
   ) async {

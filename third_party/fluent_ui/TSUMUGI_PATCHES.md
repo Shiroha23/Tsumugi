@@ -24,6 +24,10 @@
 
 [`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中的 `NavigationView` 新增 `compactPaneUsesOverlay`。原版在窗口宽度大于展开窗格宽的 2.5 倍时，会把 Compact 窗格推开内容展开；设为 `true` 时始终覆盖在内容上方展开，与 WinUI `LeftCompact` 及 Windows 设计文档 §2.1 一致。
 
+## Compact 窗格搜索行对齐
+
+[`pane.dart`](lib/src/controls/navigation/navigation_view/pane.dart) 中，带搜索入口的 Compact 图标条沿用展开窗格的标题行高度和按钮内边距。收起时和展开初期的窄窗格共用 46 px 搜索区，放大镜垂直对准搜索框中心。搜索框仍按上 6、框高 32、下 8 排布，导航项在展开和收起的各帧都保持原来的纵向位置。布局约定见 [Windows 设计文档 §3](../../docs/design/windows.md#3-外壳)。
+
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。
