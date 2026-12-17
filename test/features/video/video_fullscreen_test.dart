@@ -1,8 +1,13 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_fullscreen.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
+import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/sources/model/common.dart';
 
 class FakeSystemUi implements VideoSystemUi {
   final calls = <Object>[];
@@ -134,6 +139,49 @@ void main() {
   });
 
   group('VideoPlayerLayout', () {
+    const playerKey = ValueKey('fluent-player');
+
+    Future<void> pumpFluentLayout(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [f.FluentLocalizations.delegate],
+          home: AppPlatformStyleScope(
+            style: AppPlatformStyle.fluent,
+            child: f.FluentTheme(
+              data: f.FluentThemeData(),
+              child: VideoPlayerLayout(
+                fullscreen: false,
+                appBar: AppBar(title: const Text('标题栏')),
+                player: const SizedBox.expand(key: playerKey),
+                panel: VideoEpisodePanel(
+                  playlist: VideoPlaylist(
+                    const Detail(
+                      id: 'video',
+                      title: '作品',
+                      groups: [
+                        UnitGroup(
+                          name: '线路 1',
+                          units: [Unit(id: 'episode', title: '第 1 集')],
+                        ),
+                      ],
+                    ),
+                  ),
+                  current: (line: 0, index: 0),
+                  readUnitIds: const {},
+                  onOpen: (_) {},
+                  onSwitchLine: (_) {},
+                ),
+                onExitFullscreen: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     testWidgets('全屏时隐藏标题栏与面板并保留播放器状态；返回键先退出全屏再离开页面', (tester) async {
       final ui = FakeSystemUi();
       final controller = VideoFullscreenController(systemUi: ui);
@@ -194,6 +242,41 @@ void main() {
       final player = tester.getTopLeft(find.text('播放器 0'));
       final panel = tester.getTopLeft(find.text('选集面板'));
       expect(panel.dx, greaterThan(player.dx));
+    });
+
+    testWidgets('Fluent 宽 900 时右侧面板宽 300', (tester) async {
+      await pumpFluentLayout(tester, const Size(900, 800));
+      final player = tester.getRect(find.byKey(playerKey));
+      final panel = tester.getRect(find.byType(VideoEpisodePanel));
+
+      expect(panel.left, player.right);
+      expect(panel.top, player.top);
+      expect(panel.width, 300);
+    });
+
+    for (final width in [899.0, 600.0]) {
+      testWidgets('Fluent 宽 ${width.toInt()} 时视频满宽且面板在下方', (tester) async {
+        await pumpFluentLayout(tester, Size(width, 800));
+        final player = tester.getRect(find.byKey(playerKey));
+        final panel = tester.getRect(find.byType(VideoEpisodePanel));
+
+        expect(player.width, width);
+        expect(player.height, closeTo(width * 9 / 16, 0.001));
+        expect(panel.top, greaterThanOrEqualTo(player.bottom));
+        expect(panel.bottom, 800);
+      });
+    }
+
+    testWidgets('Fluent 矮窗口内视频等比缩小且面板不溢出', (tester) async {
+      await pumpFluentLayout(tester, const Size(600, 300));
+      expect(tester.takeException(), isNull);
+
+      final player = tester.getRect(find.byKey(playerKey));
+      final panel = tester.getRect(find.byType(VideoEpisodePanel));
+      expect(player.width, lessThan(600));
+      expect(player.width / player.height, closeTo(16 / 9, 0.001));
+      expect(panel.top, player.bottom);
+      expect(panel.height, greaterThan(0));
     });
   });
 
