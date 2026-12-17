@@ -1305,10 +1305,20 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                     actions: _menus(),
                   ),
                 ),
+              if (_playerError case final message? when fluent)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  right: 0,
+                  child: FluentPlaybackErrorBar(
+                    message: message,
+                    onRetry: _load,
+                  ),
+                ),
             ],
           ),
         ),
-        if (_playerError case final message?)
+        if (_playerError case final message? when !fluent)
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
             child: AppListTile(
