@@ -306,6 +306,57 @@ void main() {
     );
   }
 
+  testWidgets('Compact collapse keeps sidebar icons at the rail position', (
+    tester,
+  ) async {
+    final app = await _pump(tester, _medium, captionCalls: []);
+    try {
+      const sourceId = 'com.example.collapse';
+      await app.install(tester, [fakeManifestJson(sourceId, explore: true)]);
+      await tester.pumpAndSettle();
+
+      Finder iconIn(Finder item, Type type) =>
+          find.descendant(of: item, matching: find.byType(type));
+      final library = iconIn(_sidebar(SidebarItem.library), Icon);
+      final source = iconIn(
+        find.byKey(const ValueKey('sidebar-source-$sourceId')),
+        FluentSourceIcon,
+      );
+      final settings = iconIn(_sidebar(SidebarItem.settings), Icon);
+      final search = find.byIcon(f.WindowsIcons.search);
+      final toggle = _captionToggle();
+      final view = tester.state<f.NavigationViewState>(
+        find.byType(f.NavigationView),
+      );
+      double x(Finder icon) => tester.getTopLeft(icon).dx;
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(view.compactOverlayOpen, isTrue);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(view.compactOverlayOpen, isFalse);
+
+      void expectRailPositions(String frame) {
+        expect(x(library), closeTo(16, 0.5), reason: 'Library $frame');
+        expect(x(source), closeTo(14, 0.5), reason: '20 px source icon $frame');
+        expect(x(settings), closeTo(16, 0.5), reason: 'Settings $frame');
+        expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
+      }
+
+      expectRailPositions('at the first collapse frame');
+      for (var ms = 8; ms <= 320; ms += 8) {
+        await tester.pump(const Duration(milliseconds: 8));
+        expectRailPositions('at $ms ms into collapse');
+      }
+      await tester.pumpAndSettle();
+      expectRailPositions('after settling');
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
     testWidgets('$mode 窗格的分隔线和源管理 footer', (tester) async {
       final app = AppHarness(

@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -333,6 +334,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       int? index;
       Key? selection;
       final anchorKeys = <Key>{};
+      const compactIconColumnWidth = AppSidebar.fluentCompactWidth - 8;
       var count = 0;
       f.PaneItem paneItem(
         String id,
@@ -371,7 +373,21 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             key: key,
             constraints: const BoxConstraints(minHeight: 36),
             child: data.displayMode == f.PaneDisplayMode.compact
-                ? Center(child: data.icon)
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      // Fluent's 6 px item margins leave 36 px inside the rail.
+                      // Center the 40 px icon column across that space so it
+                      // starts 4 px from the pane edge as the row shrinks.
+                      width: AppSidebar.fluentCompactWidth - 12,
+                      child: OverflowBox(
+                        fit: OverflowBoxFit.deferToChild,
+                        minWidth: compactIconColumnWidth,
+                        maxWidth: compactIconColumnWidth,
+                        child: Center(child: data.icon),
+                      ),
+                    ),
+                  )
                 : Row(
                     children: [
                       Padding(
