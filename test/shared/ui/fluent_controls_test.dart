@@ -1,7 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
+import 'dart:ui' as ui show ImageByteFormat;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,52 @@ Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
 );
 
 void main() {
+  testWidgets('Fluent 进度条：底轨是居中的 1 px 细线，进度高 3', (tester) async {
+    final theme = buildFluentTheme(Brightness.light, null, false);
+    tester.view.physicalSize = const Size(100, 3);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      f.FluentTheme(
+        data: theme,
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 100, child: FluentProgressBar(value: .5)),
+          ),
+        ),
+      ),
+    );
+    final rgba = (await tester.runAsync(() async {
+      final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+      final image = await layer.toImage(const Rect.fromLTWH(0, 0, 100, 3));
+      try {
+        return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
+            .buffer
+            .asUint8List();
+      } finally {
+        image.dispose();
+      }
+    }))!;
+    Color pixel(int x, int y) {
+      final i = (y * 100 + x) * 4;
+      return Color.fromARGB(rgba[i + 3], rgba[i], rgba[i + 1], rgba[i + 2]);
+    }
+
+    final accent = theme.accentColor.defaultBrushFor(Brightness.light);
+    for (final y in [0, 1, 2]) {
+      expect(pixel(25, y), isSameColorAs(accent), reason: '进度 y=$y');
+    }
+    // 底轨只占中间一行，颜色为 ControlStrongStrokeColorDefault。
+    expect(pixel(75, 0).a, 0);
+    expect(pixel(75, 2).a, 0);
+    expect(
+      pixel(75, 1).a,
+      closeTo(theme.resources.controlStrongStrokeColorDefault.a, .01),
+    );
+  });
+
   Future<void> pushHeaderPage(WidgetTester tester, {bool? captionBack}) async {
     await tester.pumpWidget(
       _host(
@@ -443,7 +491,9 @@ void main() {
       tester.widget<f.ProgressRing>(find.byType(f.ProgressRing)).value,
       25,
     );
-    expect(tester.widget<f.ProgressBar>(find.byType(f.ProgressBar)).value, 75);
+    final bar = find.byType(FluentProgressBar);
+    expect(tester.widget<FluentProgressBar>(bar).value, .75);
+    expect(tester.getSize(bar).height, FluentProgressBar.height);
     await tester.tap(find.byType(f.ToggleSwitch));
     await tester.pumpAndSettle();
     expect(enabled, isTrue);

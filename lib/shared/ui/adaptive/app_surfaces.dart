@@ -234,11 +234,99 @@ class AppProgressBar extends StatelessWidget {
   final double? minHeight;
   @override
   Widget build(BuildContext context) => _fluent(context)
-      ? f.ProgressBar(
-          value: value == null ? null : value! * 100,
-          strokeWidth: minHeight ?? 4.5,
-        )
+      ? FluentProgressBar(value: value)
       : LinearProgressIndicator(value: value, minHeight: minHeight);
+}
+
+/// WinUI ProgressBar（`ProgressBar_themeresources.xaml`）：进度高 3、圆角 1.5、强调色；
+/// 底轨是居中的 1 px 细线（`ProgressBarTrackHeight`，圆角 0.5），
+/// 颜色 `ControlStrongStrokeColorDefault`。fluent_ui 的底轨与进度同粗，所以自己画。
+class FluentProgressBar extends StatelessWidget {
+  const FluentProgressBar({super.key, this.value});
+
+  /// 0–1；为 null 时是不确定进度（沿用 fluent_ui 的往返动画）。
+  final double? value;
+
+  static const height = 3.0;
+  static const trackHeight = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    final track = theme.resources.controlStrongStrokeColorDefault;
+    final accent = theme.accentColor.defaultBrushFor(theme.brightness);
+    final value = this.value;
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: _FluentProgressPainter(
+              track: track,
+              accent: accent,
+              value: value?.clamp(0.0, 1.0),
+              rtl: Directionality.of(context) == TextDirection.rtl,
+            ),
+          ),
+          if (value == null)
+            f.ProgressBar(
+              strokeWidth: height,
+              backgroundColor: Colors.transparent,
+              activeColor: accent,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FluentProgressPainter extends CustomPainter {
+  const _FluentProgressPainter({
+    required this.track,
+    required this.accent,
+    required this.value,
+    required this.rtl,
+  });
+
+  final Color track;
+  final Color accent;
+  final double? value;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = size.height / 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          0,
+          mid - FluentProgressBar.trackHeight / 2,
+          size.width,
+          FluentProgressBar.trackHeight,
+        ),
+        const Radius.circular(0.5),
+      ),
+      Paint()..color = track,
+    );
+    final value = this.value;
+    if (value == null || value <= 0) return;
+    final width = size.width * value;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(rtl ? size.width - width : 0, 0, width, size.height),
+        const Radius.circular(1.5),
+      ),
+      Paint()..color = accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FluentProgressPainter old) =>
+      old.track != track ||
+      old.accent != accent ||
+      old.value != value ||
+      old.rtl != rtl;
 }
 
 void showAppMessage(
@@ -535,7 +623,12 @@ class _AppRefreshIndicatorState extends State<AppRefreshIndicator> {
           child: widget.child,
         ),
         if (refreshing)
-          const Positioned(left: 0, right: 0, top: 0, child: f.ProgressBar()),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: FluentProgressBar(),
+          ),
       ],
     );
   }

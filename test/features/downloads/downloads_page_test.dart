@@ -1,10 +1,10 @@
-import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -73,7 +73,10 @@ void main() {
         16,
       );
     }
-    final bar = find.byType(f.ProgressBar);
+    final bar = find.descendant(
+      of: find.widgetWithText(FluentCardRow, '下载中作品'),
+      matching: find.byType(FluentProgressBar),
+    );
     expect(tester.getSize(bar).width, 360);
     for (final title in ['正在下载', '已下载']) {
       expect(find.widgetWithText(FluentGroupHeading, title), findsOneWidget);
