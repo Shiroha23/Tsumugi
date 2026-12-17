@@ -44,6 +44,46 @@ void main() {
     expect(tester.renderObject<RenderBox>(infoBar).constraints.maxWidth, 900);
   });
 
+  testWidgets('Fluent InfoBar 在窄列里上下排列，按钮完整可点', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 720);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sourceVerificationProvider.overrideWithValue(verification)],
+        child: AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 260,
+                child: SourceErrorView(
+                  error: const SourceException(SourceErrorCode.challenge),
+                  sourceId: 'com.example.a',
+                  onRetry: () => retries++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final bar = tester.getRect(find.byType(f.InfoBar));
+    final verify = find.text('打开验证页');
+    final retry = find.text('重试');
+    expect(bar.contains(tester.getCenter(verify)), isTrue);
+    expect(bar.contains(tester.getCenter(retry)), isTrue);
+    expect(
+      tester.getTopLeft(verify).dy,
+      greaterThan(tester.getBottomLeft(find.text('需要验证')).dy),
+    );
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retries, 1);
+  });
+
   Future<void> pump(
     WidgetTester tester,
     Object error, {
