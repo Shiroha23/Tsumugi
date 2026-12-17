@@ -15,6 +15,7 @@ import '../../settings/fluent_settings_page.dart';
 import '../labels.dart';
 import '../sources_routes.dart';
 import 'repository_install_dialog.dart';
+import '../source_message_box.dart';
 
 /// 浏览一个仓库的源：按类型 / 语言 / NSFW 过滤，安装或更新。
 class RepositoryBrowsePage extends ConsumerStatefulWidget {
@@ -272,7 +273,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           if (repo.lastError != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: RepositoryMessageBox(
+              child: SourceMessageBox(
                 messages: [
                   '上次检查失败：${repo.lastErrorMessage ?? repo.lastError!.name}',
                   if (repo.index != null) '以下为上次成功取得的列表。',

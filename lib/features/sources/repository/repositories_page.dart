@@ -15,6 +15,7 @@ import '../../settings/fluent_settings_page.dart';
 import '../sources_routes.dart';
 import 'repository_browse_page.dart';
 import 'repository_install_dialog.dart';
+import '../source_message_box.dart';
 
 /// 规则仓库列表：添加、检查更新（下拉刷新 / 按钮）、退订、「全部更新」（architecture §4.4）。
 class RepositoriesPage extends ConsumerStatefulWidget {
@@ -432,7 +433,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
             if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
             if (_error case final e?) ...[
               const SizedBox(height: 12),
-              RepositoryMessageBox(messages: [e], error: true),
+              SourceMessageBox(messages: [e], error: true),
             ],
           ],
         ),

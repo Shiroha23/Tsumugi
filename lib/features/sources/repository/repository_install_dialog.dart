@@ -5,6 +5,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
+import '../source_message_box.dart';
 import '../source_permissions.dart';
 
 /// 从仓库安装 / 更新一个源的结果。
@@ -131,7 +132,7 @@ class _RepositoryInstallDialogState
               ),
             if (_errors case final errors?) ...[
               const SizedBox(height: 12),
-              RepositoryMessageBox(messages: errors, error: true),
+              SourceMessageBox(messages: errors, error: true),
             ],
           ],
         ),
@@ -219,11 +220,11 @@ class _RepositoryInstallDialogState
       ...loginStorageKeyPreview(context, p),
       if (p.needsPermissionConfirmation) ...[
         const SizedBox(height: 12),
-        RepositoryMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
+        SourceMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
       ],
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        RepositoryMessageBox(messages: p.warnings, error: false),
+        SourceMessageBox(messages: p.warnings, error: false),
       ],
     ];
   }
@@ -275,50 +276,6 @@ class RepositoryBadge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(fontSize: 11, color: scheme.onErrorContainer),
-      ),
-    );
-  }
-}
-
-class RepositoryMessageBox extends StatelessWidget {
-  const RepositoryMessageBox({
-    super.key,
-    required this.messages,
-    required this.error,
-  });
-
-  final List<String> messages;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = error ? scheme.errorContainer : scheme.tertiaryContainer;
-    final fg = error ? scheme.onErrorContainer : scheme.onTertiaryContainer;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppIcon(
-            error ? Icons.error_outline : Icons.info_outline,
-            size: 20,
-            color: fg,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final m in messages) Text(m, style: TextStyle(color: fg)),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

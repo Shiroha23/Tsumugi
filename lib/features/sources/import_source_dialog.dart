@@ -9,6 +9,7 @@ import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'manifest_file_picker.dart';
 import 'source_permissions.dart';
+import 'source_message_box.dart';
 
 /// 导入源：粘贴 JSON / 剪贴板 / 选择文件 → 预览（名称、类型、版本、访问的主机）→ 安装。
 ///
@@ -123,7 +124,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             if (preview == null) ..._inputStep() else ..._previewStep(preview),
             if (_errors case final errors?) ...[
               const SizedBox(height: 12),
-              _MessageBox(messages: errors, error: true),
+              SourceMessageBox(messages: errors, error: true),
             ],
           ],
         ),
@@ -250,7 +251,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
       ...loginStorageKeyPreview(context, p),
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        _MessageBox(messages: p.warnings, error: false),
+        SourceMessageBox(messages: p.warnings, error: false),
       ],
     ];
   }
@@ -301,46 +302,6 @@ class _Badge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(fontSize: 11, color: scheme.onErrorContainer),
-      ),
-    );
-  }
-}
-
-class _MessageBox extends StatelessWidget {
-  const _MessageBox({required this.messages, required this.error});
-
-  final List<String> messages;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = error ? scheme.errorContainer : scheme.tertiaryContainer;
-    final fg = error ? scheme.onErrorContainer : scheme.onTertiaryContainer;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppIcon(
-            error ? Icons.error_outline : Icons.info_outline,
-            size: 20,
-            color: fg,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final m in messages) Text(m, style: TextStyle(color: fg)),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
