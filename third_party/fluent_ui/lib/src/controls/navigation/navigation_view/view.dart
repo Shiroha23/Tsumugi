@@ -134,6 +134,7 @@ class NavigationView extends StatefulWidget {
     this.clipBehavior = Clip.antiAlias,
     this.contentShape,
     this.onOpenSearch,
+    this.compactPaneUsesOverlay = false,
     this.transitionBuilder,
     this.paneBodyBuilder,
     this.onDisplayModeChanged,
@@ -184,6 +185,11 @@ class NavigationView extends StatefulWidget {
   /// This callback is invoked when [NavigationPane.autoSuggestBoxReplacement]
   /// is tapped.
   final VoidCallback? onOpenSearch;
+
+  /// Whether the compact pane always opens over the body.
+  ///
+  /// By default, it opens alongside the body when there is enough width.
+  final bool compactPaneUsesOverlay;
 
   /// The transition builder.
   ///
@@ -935,9 +941,8 @@ class NavigationViewState extends State<NavigationView> {
     final openSize = pane.size?.openPaneWidth ?? kOpenNavigationPaneWidth;
     final paneTopPadding = TitleBar.calculateHeight(context, widget.titleBar);
 
-    final noOverlayRequired = constraints.maxWidth / 2.5 > openSize;
-    final openedWithoutOverlay =
-        _compactOverlayOpen && constraints.maxWidth / 2.5 > openSize;
+    final noOverlayRequired =
+        !widget.compactPaneUsesOverlay && constraints.maxWidth / 2.5 > openSize;
 
     if (noOverlayRequired) {
       return Column(
@@ -950,7 +955,7 @@ class NavigationViewState extends State<NavigationView> {
                   controller: paneScrollController,
                   hasTitleBar: widget.titleBar != null,
                   child: () {
-                    if (openedWithoutOverlay) {
+                    if (_compactOverlayOpen) {
                       return Mica(
                         key: _overlayKey,
                         backgroundColor: theme.backgroundColor,
@@ -989,7 +994,7 @@ class NavigationViewState extends State<NavigationView> {
             ),
             child: content,
           ),
-          if (_compactOverlayOpen && !openedWithoutOverlay)
+          if (_compactOverlayOpen)
             Positioned.fill(
               child: GestureDetector(
                 onTap: toggleCompactOpenMode,

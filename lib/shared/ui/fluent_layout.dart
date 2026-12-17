@@ -7,7 +7,7 @@ import 'app_icons.dart';
 f.PaneDisplayMode fluentPaneMode(BuildContext context) =>
     switch (MediaQuery.sizeOf(context).width) {
       <= 640 => f.PaneDisplayMode.minimal,
-      < 1008 => f.PaneDisplayMode.compact,
+      < f.kExpandedModeThresholdWidth => f.PaneDisplayMode.compact,
       _ => f.PaneDisplayMode.expanded,
     };
 

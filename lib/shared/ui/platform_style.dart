@@ -79,7 +79,9 @@ class WindowCaptionScope extends InheritedWidget {
       mica != oldWidget.mica || hasBack != oldWidget.hasBack;
 }
 
-class WindowPaneToggleController extends ValueNotifier<VoidCallback?> {
+typedef WindowPaneActions = ({VoidCallback toggle, bool Function() dismiss});
+
+class WindowPaneToggleController extends ValueNotifier<WindowPaneActions?> {
   WindowPaneToggleController() : super(null);
 
   bool get attached => hasListeners;
