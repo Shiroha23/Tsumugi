@@ -111,7 +111,7 @@
 - **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16。展开窗格与 Compact 图标条用同一个图标列：宽 40、距窗格左缘 4，图标在列中居中（16 的图标左缘在 x = 16，20 的源图标在 x = 14）；文字距窗格左缘 48（图标列后 4）。两种状态图标位置相同，收起时图标不横向移动（照 WinUI，见 §9）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
 - **分隔线**：收藏 / 历史 / 下载与常用源之间，1 px `dividerStrokeColorDefault`，左右各缩进 16、上下各 6（照画板）。不再有「源」分组标题和「管理」链接。
-- **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内，聚焦时显示清除按钮（同 `TextBox`），窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
+- **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内，聚焦时显示清除按钮（同 `TextBox`），窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。Compact 图标条里搜索框收成放大镜项，放在与搜索框同一行：搜索区高 46（上 6、框 32、下 8），放大镜项垂直居中对准搜索框；搜索区上方（标题栏一行）两种状态同高。窗格展开或收起时，搜索与各导航项都不上下移动（照 WinUI：`PaneAutoSuggestButton` 与 `PaneAutoSuggestBoxPresenter` 同在 `AutoSuggestArea` 一行，`NavigationView.xaml`）。
 
 ## 4. 组件
 
