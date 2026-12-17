@@ -287,13 +287,19 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                             paneActions.dismiss()
                                         ? KeyEventResult.handled
                                         : KeyEventResult.ignored,
-                                    child: captionElement(
-                                      f.IconButton(
-                                        onPressed: paneActions.toggle,
-                                        icon: const Icon(
-                                          f.WindowsIcons.global_nav_button,
-                                          size: 16,
-                                          semanticLabel: '导航菜单',
+                                    // 与窗格内的切换按钮相同的访问键 Alt+Z。
+                                    child: KeyTipScope.wrap(
+                                      context,
+                                      'Z',
+                                      paneActions.toggle,
+                                      captionElement(
+                                        f.IconButton(
+                                          onPressed: paneActions.toggle,
+                                          icon: const Icon(
+                                            f.WindowsIcons.global_nav_button,
+                                            size: 16,
+                                            semanticLabel: '导航菜单',
+                                          ),
                                         ),
                                       ),
                                     ),
