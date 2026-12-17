@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,23 +146,32 @@ class SourceAppFilters extends StatelessWidget {
         ? const <AppFilterView>[]
         : page.filters.skip(3).where(_hasRow).toList();
     final changed = hidden.where((filter) => filter.changed).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (index, _) in page.filters.indexed.take(
-          wide ? page.filters.length : 3,
-        ))
-          _group(page, index),
-        if (hidden.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: () => _openSheet(context),
-              child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final shown = [
+      for (final (index, filter) in page.filters.indexed.take(
+        wide ? page.filters.length : 3,
+      ))
+        if (!fluent || _hasRow(filter)) _group(page, index),
+    ];
+    // Fluent 照画板：组间距 8；筛选区与下方封面网格（自带 12 内边距）相距 18。
+    return Padding(
+      padding: EdgeInsets.only(bottom: fluent && shown.isNotEmpty ? 6 : 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: fluent ? 8 : 0,
+        children: [
+          ...shown,
+          if (hidden.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: () => _openSheet(context),
+                child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -195,6 +206,9 @@ class _FilterGroup extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
+        spacing: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+            ? 8
+            : 0,
         children: [
           if (filter.error case final error?)
             _row(
@@ -249,7 +263,9 @@ class _FilterGroup extends StatelessWidget {
                   .toDouble(),
         child: name,
       ),
-      const SizedBox(width: 8),
+      SizedBox(
+        width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent ? 6 : 8,
+      ),
       Expanded(child: choices),
     ],
   );
@@ -264,37 +280,64 @@ class _FilterGroup extends StatelessWidget {
             uncheckedButtonStyle: _smallFilterButton,
           )
         : null;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: fluent ? 6 : 8,
-        children: [
-          for (final option in options)
-            if (toggleStyle != null)
-              SizedBox(
-                height: 28,
-                child: f.ToggleButton(
-                  checked: filter.selected.elementAtOrNull(level) == option,
-                  onChanged: filter.loading
-                      ? null
-                      : (checked) {
-                          if (checked) onSelect(level, option);
-                        },
-                  style: toggleStyle,
-                  child: Text(option.name),
-                ),
-              )
-            else
-              AppChoiceChip(
-                label: Text(option.name),
-                selected: filter.selected[level] == option,
-                onSelected: filter.loading
+    final row = Row(
+      spacing: fluent ? 6 : 8,
+      children: [
+        for (final option in options)
+          if (toggleStyle != null)
+            SizedBox(
+              height: 28,
+              child: f.ToggleButton(
+                checked: filter.selected.elementAtOrNull(level) == option,
+                onChanged: filter.loading
                     ? null
-                    : (selected) {
-                        if (selected) onSelect(level, option);
+                    : (checked) {
+                        if (checked) onSelect(level, option);
                       },
+                style: toggleStyle,
+                child: Text(option.name),
               ),
-        ],
+            )
+          else
+            AppChoiceChip(
+              label: Text(option.name),
+              selected: filter.selected[level] == option,
+              onSelected: filter.loading
+                  ? null
+                  : (selected) {
+                      if (selected) onSelect(level, option);
+                    },
+            ),
+      ],
+    );
+    if (!fluent) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: row,
+      );
+    }
+    return _FluentFilterScroller(child: row);
+  }
+}
+
+/// 放不下的筛选行横向滑动：不显示滚动条，鼠标可按住拖动；
+/// 竖向滚轮仍交给整页（Windows 设计文档 §5.8）。
+class _FluentFilterScroller extends StatelessWidget {
+  const _FluentFilterScroller({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context);
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        scrollbars: false,
+        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: child,
       ),
     );
   }

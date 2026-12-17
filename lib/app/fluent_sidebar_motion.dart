@@ -431,7 +431,8 @@ class _IndicatorPainter extends CustomPainter {
         final phase = _contract.transform(
           (t - _stretchFraction) / (1 - _stretchFraction),
         );
-        draw(old, 1 - phase);
+        // WinUI 的旧竖条与新竖条同位同长、叠在一起淡出，看不出来；
+        // 不能在旧项原位单独画一根正在淡出的竖条。
         draw(Rect.lerp(span, next, phase)!);
       }
     }

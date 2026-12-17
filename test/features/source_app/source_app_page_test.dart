@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -235,6 +236,39 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('Fluent 源首页各分区标题到内容一律 10', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('横排区', type: 'row'),
+          _section('网格区', type: 'grid'),
+          _section('排行区', type: 'ranking'),
+        ]),
+      }),
+      size: const Size(1280, 1600),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async => _items(switch (_ruleName(request)) {
+        '/横排区' => '横',
+        '/网格区' => '网',
+        _ => '排',
+      }, count: 3),
+    );
+    double gap(String title, String item, Type content) =>
+        tester
+            .getRect(
+              find
+                  .ancestor(of: find.text(item), matching: find.byType(content))
+                  .last,
+            )
+            .top -
+        tester.getRect(find.text(title)).bottom;
+    expect(gap('横排区', '横0', SearchItemCard), 10);
+    expect(gap('网格区', '网0', SearchItemCard), 10);
+    expect(gap('排行区', '排0', AppCard), 10);
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
     final app = await _open(
       tester,
@@ -346,6 +380,8 @@ void main() {
     expect(tester.getRect(adventure).left - tester.getRect(all).right, 6);
     final name = find.text('题材');
     expect(tester.getSize(name).width, 44);
+    // 组名与按钮间距 6（画板）。
+    expect(tester.getRect(all).left - tester.getRect(name).right, 6);
     expect(
       tester.widget<Text>(name).style?.color,
       theme.resources.textFillColorSecondary,
@@ -366,6 +402,88 @@ void main() {
     await tester.tap(adventure);
     await tester.pumpAndSettle();
     expect(tester.widget<f.ToggleButton>(adventure).checked, isTrue);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 分类筛选的组间距 8，与封面网格相距 18', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': {
+          ..._feed([
+            _filter('genre', '题材', [_option('全部题材', ''), _option('冒险', 'a')]),
+            _filter('state', '状态', [_option('全部状态', ''), _option('连载', 'b')]),
+            _filter('sort', '排序', [_option('最新', ''), _option('人气', 'c')]),
+          ]),
+          'layout': 'grid',
+        },
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    Rect rect(String label) =>
+        tester.getRect(find.widgetWithText(f.ToggleButton, label));
+    expect(rect('全部状态').top - rect('全部题材').bottom, 8);
+    expect(rect('最新').top - rect('全部状态').bottom, 8);
+    final card = find.ancestor(
+      of: find.text('列表0'),
+      matching: find.byType(SearchItemCard),
+    );
+    expect(tester.getRect(card.first).top - rect('最新').bottom, 18);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 放不下的筛选行可用鼠标横向拖动，竖向滚轮仍交给整页', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([
+          _filter('year', '年份', [
+            _option('全部年份', ''),
+            for (var year = 2026; year > 1990; year--)
+              _option('$year', '$year'),
+          ]),
+        ]),
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    final first = find.widgetWithText(f.ToggleButton, '全部年份');
+    final last = find.widgetWithText(f.ToggleButton, '1991');
+    final row = find
+        .ancestor(of: first, matching: find.byType(Scrollable))
+        .first;
+    // 这一行不显示滚动条。
+    expect(
+      find.ancestor(of: row, matching: find.byType(f.Scrollbar)),
+      findsNothing,
+    );
+    final viewport = tester.getRect(row);
+    expect(tester.getRect(last).left, greaterThan(viewport.right));
+    final start = tester.getRect(first).left;
+
+    // 竖向滚轮不截走：这一行不横向移动。
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(tester.getCenter(first)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(first).left, closeTo(start, .5));
+
+    // 鼠标按住向左拖动，这一行跟着滑动。
+    final gesture = await tester.startGesture(
+      tester.getCenter(first),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(first).left, lessThan(start - 300));
+    expect(tester.widget<f.ToggleButton>(first).checked, isTrue);
     await app.dispose(tester);
   });
 

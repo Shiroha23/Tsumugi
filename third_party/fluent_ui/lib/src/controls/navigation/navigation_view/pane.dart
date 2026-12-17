@@ -1136,6 +1136,37 @@ class _MenuFlyoutPaneItemExpanderState
   }
 }
 
+const _paneHeaderPadding = EdgeInsetsDirectional.only(bottom: 6);
+const _paneSearchPadding = EdgeInsets.only(top: 6, bottom: 8);
+const _paneSearchHeight = 46.0;
+
+Widget _buildPaneSearchReplacement(
+  BuildContext context,
+  NavigationPane pane,
+  VoidCallback? onPressed,
+) {
+  return SizedBox(
+    height: _paneSearchHeight,
+    // PaneItem includes a 2 px bottom gap, so its visible center is 1 px
+    // above the row center, matching the field's 6 / 8 px padding.
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child:
+          PaneItem(
+            title: Text(FluentLocalizations.of(context).clickToSearch),
+            icon: pane.autoSuggestBoxReplacement,
+            body: const SizedBox.shrink(),
+          ).build(
+            context: context,
+            selected: false,
+            onPressed: onPressed,
+            displayMode: PaneDisplayMode.compact,
+            itemIndex: -1,
+          ),
+    ),
+  );
+}
+
 class _CompactNavigationPane extends StatelessWidget {
   _CompactNavigationPane({
     required this.pane,
@@ -1152,7 +1183,6 @@ class _CompactNavigationPane extends StatelessWidget {
     assert(debugCheckHasFluentTheme(context));
     final view = NavigationView.of(context);
     final theme = NavigationPaneTheme.of(context);
-    const EdgeInsetsGeometry topPadding = EdgeInsetsDirectional.only(bottom: 6);
     final showReplacement =
         pane.autoSuggestBox != null && pane.autoSuggestBoxReplacement != null;
 
@@ -1169,27 +1199,17 @@ class _CompactNavigationPane extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (view.toggleButtonPosition == PaneToggleButtonPosition.pane)
-              Padding(padding: topPadding, child: pane.toggleButton),
-            if (showReplacement)
-              Padding(
-                padding: topPadding,
-                child:
-                    PaneItem(
-                      title: Text(
-                        FluentLocalizations.of(context).clickToSearch,
-                      ),
-                      icon: pane.autoSuggestBoxReplacement,
-                      body: const SizedBox.shrink(),
-                    ).build(
-                      context: context,
-                      selected: false,
-                      onPressed: () {
-                        onOpenSearch?.call();
-                      },
-                      displayMode: PaneDisplayMode.compact,
-                      itemIndex: -1,
-                    ),
+              SizedBox(
+                height: showReplacement ? pane.size?.headerHeight : null,
+                child: Padding(
+                  padding: _paneHeaderPadding,
+                  child: pane.toggleButton,
+                ),
               ),
+            if (showReplacement)
+              _buildPaneSearchReplacement(context, pane, () {
+                onOpenSearch?.call();
+              }),
             Expanded(
               child: FocusTraversalGroup(
                 policy: OrderedTraversalPolicy(),
@@ -1225,6 +1245,7 @@ class _OpenNavigationPane extends StatefulWidget {
     required this.theme,
     this.onItemSelected,
     this.initiallyOpen = false,
+    this.closing = false,
     this.onAnimationEnd,
     this.usePanelKey = true,
   }) : super(key: pane.key);
@@ -1233,6 +1254,7 @@ class _OpenNavigationPane extends StatefulWidget {
   final VoidCallback? onItemSelected;
   final NavigationPaneThemeData theme;
   final bool initiallyOpen;
+  final bool closing;
   final VoidCallback? onAnimationEnd;
 
   /// Whether to use the shared [NavigationViewState._panelKey] for the
@@ -1264,14 +1286,16 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
   Widget build(BuildContext context) {
     assert(debugCheckHasFluentTheme(context));
     final view = NavigationView.of(context);
-    const EdgeInsetsGeometry topPadding = EdgeInsetsDirectional.only(bottom: 6);
     final menuButton =
         view.toggleButtonPosition == PaneToggleButtonPosition.pane
-        ? Padding(padding: topPadding, child: widget.pane.toggleButton)
+        ? Padding(padding: _paneHeaderPadding, child: widget.pane.toggleButton)
         : null;
 
-    final paneWidth =
+    final openPaneWidth =
         widget.pane.size?.openPaneWidth ?? kOpenNavigationPaneWidth;
+    final paneWidth = widget.closing
+        ? widget.pane.size?.compactWidth ?? kCompactNavigationPaneWidth
+        : openPaneWidth;
 
     var paneHeaderHeight = widget.pane.size?.headerHeight;
     if (widget.pane.header == null && menuButton == null) {
@@ -1286,8 +1310,11 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
       onEnd: widget.onAnimationEnd,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          return Column(
+          // Tsumugi patch: while the Compact overlay collapses, the content
+          // keeps its expanded width (see the OverflowBox below), so the
+          // search field must not switch to the magnifier mid-collapse.
+          final width = widget.closing ? openPaneWidth : constraints.maxWidth;
+          final content = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
@@ -1296,7 +1323,7 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
                 margin: widget.pane.autoSuggestBox != null
                     ? (menuButton == null ? theme.iconPadding : null)
                     : (menuButton == null && widget.pane.header != null
-                          ? topPadding
+                          ? _paneHeaderPadding
                           : null),
                 height: paneHeaderHeight,
                 child: widget.pane.header != null
@@ -1327,28 +1354,12 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
                   Container(
                     // Tsumugi patch: 32 px search field with 6 / 8 px gaps.
                     padding: (theme.iconPadding ?? EdgeInsetsDirectional.zero)
-                        .add(const EdgeInsets.only(top: 6, bottom: 8)),
-                    height: 46,
+                        .add(_paneSearchPadding),
+                    height: _paneSearchHeight,
                     child: widget.pane.autoSuggestBox,
                   )
                 else
-                  Padding(
-                    padding: topPadding,
-                    child:
-                        PaneItem(
-                          title: Text(
-                            FluentLocalizations.of(context).clickToSearch,
-                          ),
-                          icon: widget.pane.autoSuggestBoxReplacement,
-                          body: const SizedBox.shrink(),
-                        ).build(
-                          context: context,
-                          selected: false,
-                          onPressed: () {},
-                          displayMode: PaneDisplayMode.compact,
-                          itemIndex: -1,
-                        ),
-                  ),
+                  _buildPaneSearchReplacement(context, widget.pane, () {}),
               Expanded(
                 child: FocusTraversalGroup(
                   policy: OrderedTraversalPolicy(),
@@ -1378,6 +1389,15 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
                 ),
               ),
             ],
+          );
+          // The overlay clips its content to the animated width. Keep the
+          // expanded item layout inside that clip for the entire collapse.
+          return OverflowBox(
+            alignment: AlignmentDirectional.topStart,
+            fit: OverflowBoxFit.deferToChild,
+            minWidth: widget.closing ? openPaneWidth : null,
+            maxWidth: widget.closing ? openPaneWidth : null,
+            child: content,
           );
         },
       ),

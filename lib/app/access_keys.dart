@@ -104,7 +104,10 @@ class _TipState extends State<_Tip> {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.owner.visible,
       child: widget.child,
+      // passthrough：提示层不改变被包住控件的布局。默认的 loose 会让
+      // 标题栏 40×32 的按钮缩成 28×28 并贴到顶部。
       builder: (_, visible, child) => Stack(
+        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         children: [
           child!,

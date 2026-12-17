@@ -96,6 +96,19 @@ Future<int> _accentRun(WidgetTester tester, Color accent, Offset origin) async {
   return count;
 }
 
+Future<int> _pixel(WidgetTester tester, Offset point) async {
+  final rgba = await tester.runAsync<Uint8List>(() async {
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(point & const Size(1, 1));
+    try {
+      return (await image.toByteData())!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  });
+  return rgba![0] << 16 | rgba[1] << 8 | rgba[2];
+}
+
 void main() {
   testWidgets('可滚动菜单按可见高度的一半移动', (tester) async {
     await _pumpControl(
@@ -157,8 +170,13 @@ void main() {
           _accentRun(tester, accent, origin + const Offset(7, 0));
       expect(await length(), closeTo(16, 1));
       await _frame(tester, 'indicator-$reduce-000', crop);
+      final library = tester.getRect(
+        find.byKey(const ValueKey('sidebar-library')),
+      );
+      final oldBar = Offset(origin.dx + 7, library.center.dy);
       location.value = '/me';
       await tester.pump();
+      final oldBarFrames = <int>[];
       if (!reduce) {
         await _ms(tester, 100);
         expect(await length(), greaterThan(16));
@@ -166,7 +184,16 @@ void main() {
         await _ms(tester, 100);
         expect(await length(), greaterThan(400));
         await _frame(tester, 'indicator-false-200', crop);
-        await _ms(tester, 400);
+        // 收缩阶段旧项原位不留正在淡出的竖条。
+        for (var i = 0; i < 4; i++) {
+          await _ms(tester, 100);
+          oldBarFrames.add(await _pixel(tester, oldBar));
+          if (i == 1) await _frame(tester, 'indicator-false-400', crop);
+        }
+        for (final argb in oldBarFrames) {
+          // 背景是中性灰；混入强调色（蓝）就说明旧竖条还在。
+          expect((argb & 255) - (argb >> 16 & 255), lessThan(16));
+        }
       }
       expect(await length(), closeTo(16, 1));
       // Inspect the footer itself so the old 16px bar cannot satisfy the test.

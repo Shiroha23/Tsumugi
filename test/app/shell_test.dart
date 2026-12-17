@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/access_keys.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
@@ -58,7 +59,10 @@ Future<AppHarness> _pump(
       size: size,
       app: f.FluentApp.router(
         routerConfig: app.router,
-        builder: (_, child) => WindowFrame(router: app.router, child: child!),
+        // 与 app.dart 一样挂上访问键层：标题栏按钮的布局要经过它。
+        builder: (_, child) => AccessKeys(
+          child: WindowFrame(router: app.router, child: child!),
+        ),
       ),
     );
   }
@@ -252,6 +256,12 @@ void main() {
         );
         final bounds = tester.getRect(toggle);
         expect(bounds, const Rect.fromLTWH(4, 0, 40, 32));
+        // ☰ 与标志、标题同在 32 高标题栏的竖直中线上。
+        expect(
+          tester.getCenter(find.byIcon(f.WindowsIcons.global_nav_button)).dy,
+          16,
+        );
+        expect(tester.getCenter(find.byType(FluentAppMark)).dy, 16);
         expect(interactiveRects(), [
           [bounds.left, bounds.top, bounds.right, bounds.bottom],
         ]);
@@ -305,6 +315,241 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
   }
+
+  for (final (mode, size, reduceMotion) in [
+    ('Expanded', _expanded, false),
+    ('Compact overlay', _medium, false),
+    ('Minimal overlay', _compact, false),
+    ('Compact overlay with reduced motion', _medium, true),
+    ('Minimal overlay with reduced motion', _compact, true),
+  ]) {
+    testWidgets('$mode aligns the sidebar icon and title to the pane start', (
+      tester,
+    ) async {
+      if (reduceMotion) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      final app = await _pump(tester, size, captionCalls: []);
+      try {
+        if (size != _expanded) {
+          await tester.tap(_captionToggle());
+          await tester.pumpAndSettle();
+        }
+        final library = _sidebar(SidebarItem.library);
+        final icon = find.descendant(of: library, matching: find.byType(Icon));
+        final title = find.descendant(of: library, matching: find.text('收藏'));
+        final paneStart = tester.getTopLeft(find.byType(f.NavigationView)).dx;
+        expect(
+          [
+            tester.getTopLeft(icon).dx - paneStart,
+            tester.getTopLeft(title).dx - paneStart,
+          ],
+          [closeTo(16, 0.5), closeTo(48, 0.5)],
+        );
+      } finally {
+        await app.dispose(tester);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  testWidgets('Compact pane keeps its vertical layout through the animation', (
+    tester,
+  ) async {
+    // Exercise the pane's own toggle, as used when there is no native caption.
+    final app = await _pump(tester, _medium);
+    try {
+      final library = _sidebar(SidebarItem.library);
+      final toggle = _captionToggle();
+      final toggleRect = tester.getRect(toggle);
+      final magnifier = find.byIcon(f.WindowsIcons.search);
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      final searchCenter = tester.getCenter(magnifier).dy;
+
+      void expectPositions(String frame) {
+        final search = field.evaluate().isEmpty ? magnifier : field;
+        expect(tester.getTopLeft(library).dy, closeTo(86, 0.5), reason: frame);
+        expect(tester.getRect(toggle), toggleRect, reason: frame);
+        expect(
+          tester.getCenter(search).dy,
+          closeTo(searchCenter, 1),
+          reason: frame,
+        );
+      }
+
+      expect(field, findsNothing);
+      expectPositions('settled closed');
+      expect(searchCenter, closeTo(62, 1));
+      for (final phase in ['opening', 'closing']) {
+        await tester.tap(toggle);
+        await tester.pump();
+        for (var ms = 0; ms <= 320; ms += 8) {
+          expectPositions('$phase at $ms ms');
+          if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
+        }
+        await tester.pumpAndSettle();
+        expect(field, phase == 'opening' ? findsOneWidget : findsNothing);
+        if (phase == 'opening') expect(tester.getTopLeft(field).dy, 46);
+        expectPositions('settled after $phase');
+      }
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Compact overlay stays open-looking while collapsing', (
+    tester,
+  ) async {
+    final app = await _pump(tester, const Size(700, 800), captionCalls: []);
+    try {
+      final library = _sidebar(SidebarItem.library);
+      final pane = find.ancestor(
+        of: library,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is AnimatedContainer && widget.key is GlobalKey,
+        ),
+      );
+      final acrylic = find.ancestor(
+        of: library,
+        matching: find.byType(f.Acrylic),
+      );
+      final label = find.descendant(of: library, matching: find.text('收藏'));
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      final icon = find.descendant(of: library, matching: find.byType(Icon));
+      final toggle = _captionToggle().hitTestable().first;
+      double width() => tester.getSize(pane).width;
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(width(), 280);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(acrylic, findsOneWidget);
+      expect(label, findsOneWidget);
+      expect(field, findsOneWidget);
+
+      var previousWidth = width();
+      const frame = Duration(milliseconds: 8);
+      await tester.pump(frame);
+      expect(width(), allOf(lessThan(280), greaterThan(48)));
+      for (var ms = 8; ms <= 320; ms += 8) {
+        final paneWidth = width();
+        expect(paneWidth, lessThanOrEqualTo(previousWidth), reason: '$ms ms');
+        if (paneWidth > 48) {
+          expect(acrylic, findsOneWidget, reason: '$ms ms');
+          expect(tester.getSize(acrylic).width, paneWidth, reason: '$ms ms');
+          expect(label, findsOneWidget, reason: '$ms ms');
+          expect(field, findsOneWidget, reason: '$ms ms');
+        }
+        previousWidth = paneWidth;
+        if (!tester.binding.hasScheduledFrame) break;
+        await tester.pump(frame);
+      }
+
+      await tester.pumpAndSettle();
+      expect(acrylic, findsNothing);
+      expect(label, findsNothing);
+      expect(width(), 48);
+      expect(tester.getTopLeft(icon).dx, closeTo(16, 0.5));
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Expanded and Minimal keep their open search layout', (
+    tester,
+  ) async {
+    for (final (size, searchTop) in [(_expanded, 6.0), (_compact, 47.5)]) {
+      final app = await _pump(tester, size);
+      try {
+        if (size == _compact) {
+          await tester.tap(_captionToggle().hitTestable().first);
+          await tester.pumpAndSettle();
+        }
+        final field = find.byKey(const ValueKey('sidebar-search'));
+        expect(tester.getTopLeft(field).dy, closeTo(searchTop, 0.01));
+        expect(
+          tester.getTopLeft(_sidebar(SidebarItem.library)).dy,
+          closeTo(searchTop + 40, 0.01),
+        );
+      } finally {
+        await app.dispose(tester);
+      }
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Compact collapse keeps sidebar icons at the rail position', (
+    tester,
+  ) async {
+    final app = await _pump(tester, _medium, captionCalls: []);
+    try {
+      const sourceId = 'com.example.collapse';
+      await app.install(tester, [fakeManifestJson(sourceId, explore: true)]);
+      await tester.pumpAndSettle();
+
+      Finder iconIn(Finder item, Type type) =>
+          find.descendant(of: item, matching: find.byType(type));
+      final library = iconIn(_sidebar(SidebarItem.library), Icon);
+      final source = iconIn(
+        find.byKey(const ValueKey('sidebar-source-$sourceId')),
+        FluentSourceIcon,
+      );
+      final settings = iconIn(_sidebar(SidebarItem.settings), Icon);
+      final search = find.byIcon(f.WindowsIcons.search);
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      final toggle = _captionToggle();
+      final view = tester.state<f.NavigationViewState>(
+        find.byType(f.NavigationView),
+      );
+      final paneStart = tester.getTopLeft(find.byType(f.NavigationView)).dx;
+      double x(Finder icon) => tester.getTopLeft(icon).dx - paneStart;
+
+      void expectIconPositions(String frame) {
+        expect(
+          [x(library), x(source), x(settings)],
+          [closeTo(16, 0.5), closeTo(14, 0.5), closeTo(16, 0.5)],
+          reason: 'Library, 20 px source icon and Settings $frame',
+        );
+      }
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(view.compactOverlayOpen, isTrue);
+      expectIconPositions('in the fully open overlay');
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(view.compactOverlayOpen, isFalse);
+
+      for (var ms = 0; ms <= 320; ms += 8) {
+        final frame = 'at $ms ms into collapse';
+        expectIconPositions(frame);
+        if (field.evaluate().isEmpty) {
+          expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
+        }
+        if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
+      }
+      await tester.pumpAndSettle();
+      expectIconPositions('in the settled rail');
+      expect(x(search), closeTo(18, 0.5));
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(view.compactOverlayOpen, isTrue);
+      for (var ms = 0; ms <= 320; ms += 8) {
+        expectIconPositions('at $ms ms into opening');
+        if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
+      }
+      await tester.pumpAndSettle();
+      expectIconPositions('in the settled open overlay');
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
     testWidgets('$mode 窗格的分隔线和源管理 footer', (tester) async {
