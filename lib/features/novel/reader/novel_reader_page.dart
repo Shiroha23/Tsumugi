@@ -893,14 +893,27 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     );
   }
 
-  Widget _endOfChapter(NovelTextStyles styles, String message) => _EndOfChapter(
-    message: message,
-    color: styles.prefs.theme.muted,
-    chapters: _detail,
-    next: _neighbor(1),
-    onNext: _nextChapter,
-    onRetryChapters: _retryChapters,
-  );
+  Widget _endOfChapter(NovelTextStyles styles, String message) {
+    final end = _EndOfChapter(
+      message: message,
+      color: styles.prefs.theme.muted,
+      chapters: _detail,
+      next: _neighbor(1),
+      onNext: _nextChapter,
+      onRetryChapters: _retryChapters,
+    );
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return end;
+    // 按钮画在阅读背景上，配色跟阅读背景的明暗走，而不是跟应用主题：
+    // 应用为深色、阅读背景为白色时，按钮文字不能是白色。
+    return f.FluentTheme(
+      data: buildFluentTheme(
+        styles.prefs.theme.brightness,
+        null,
+        MediaQuery.highContrastOf(context),
+      ),
+      child: end,
+    );
+  }
 
   Widget _block(
     NovelTextStyles styles,

@@ -59,6 +59,7 @@ Future<_Reader> _open(
   int position = 0,
   AppPlatformStyle? style,
   Size size = const Size(600, 800),
+  Brightness appBrightness = Brightness.light,
 }) async {
   late _Reader reader;
   final app = AppHarness(
@@ -95,6 +96,7 @@ Future<_Reader> _open(
         localizationsDelegates: const [f.FluentLocalizations.delegate],
         home: _withStyle(
           style,
+          appBrightness,
           NovelReaderPage(
             sourceId: _sourceId,
             itemId: _itemId,
@@ -110,11 +112,18 @@ Future<_Reader> _open(
   return reader;
 }
 
-Widget _withStyle(AppPlatformStyle? style, Widget child) => style == null
+Widget _withStyle(
+  AppPlatformStyle? style,
+  Brightness brightness,
+  Widget child,
+) => style == null
     ? child
     : AppPlatformStyleScope(
         style: style,
-        child: f.FluentTheme(data: f.FluentThemeData(), child: child),
+        child: f.FluentTheme(
+          data: f.FluentThemeData(brightness: brightness),
+          child: child,
+        ),
       );
 
 Finder _text(String s) => find.textContaining(s, findRichText: true);
@@ -274,6 +283,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(f.Slider), findsNothing);
     expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('Fluent 深色应用 + 亮色阅读背景：章末按钮按阅读背景配色', (tester) async {
+    final r = await _open(
+      tester,
+      style: AppPlatformStyle.fluent,
+      appBrightness: Brightness.dark,
+    );
+    final next = find.textContaining('下一章：');
+    expect(next, findsOneWidget);
+    final theme = f.FluentTheme.of(tester.element(next));
+    expect(theme.brightness, Brightness.light);
     await _dispose(tester, r.app);
   });
 
