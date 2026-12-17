@@ -324,6 +324,7 @@ class NavigationViewState extends State<NavigationView> {
   }
 
   late bool _compactOverlayOpen;
+  bool _compactOverlayClosing = false;
 
   /// Whether the compact pane is open.
   ///
@@ -348,6 +349,22 @@ class NavigationViewState extends State<NavigationView> {
     ].contains(_displayMode)) {
       setState(() {
         _compactOverlayOpen = value;
+        _compactOverlayClosing = false;
+        if (!value && _displayMode == PaneDisplayMode.compact) {
+          final pane = widget.pane;
+          final panel = _panelKey.currentWidget;
+          final compactWidth =
+              pane?.size?.compactWidth ?? kCompactNavigationPaneWidth;
+          // A close before the open pane builds, or with equal pane widths,
+          // has no width change to trigger AnimatedContainer.onEnd.
+          _compactOverlayClosing =
+              pane?.customPane == null &&
+              panel is AnimatedContainer &&
+              panel.constraints?.maxWidth != compactWidth &&
+              (NavigationPaneTheme.of(context).animationDuration ??
+                      Duration.zero) >
+                  Duration.zero;
+        }
         _isTransitioning = true;
       });
       PageStorage.of(context).writeState(
@@ -647,6 +664,11 @@ class NavigationViewState extends State<NavigationView> {
     if (mounted && notify) setState(() {});
   }
 
+  void _compactOverlayAnimationEnd() {
+    _compactOverlayClosing = false;
+    _animationEndCallback();
+  }
+
   PaneDisplayMode _displayMode = PaneDisplayMode.auto;
 
   /// The current display mode.
@@ -686,6 +708,7 @@ class NavigationViewState extends State<NavigationView> {
   void _resolveDisplayMode(BoxConstraints constraints) {
     final pane = widget.pane;
     final paneDisplayMode = pane?.displayMode ?? PaneDisplayMode.auto;
+    final previousMode = _displayMode;
 
     if (paneDisplayMode == PaneDisplayMode.auto) {
       var width = constraints.biggest.width;
@@ -715,6 +738,7 @@ class NavigationViewState extends State<NavigationView> {
     } else {
       _displayMode = paneDisplayMode;
     }
+    if (_displayMode != previousMode) _compactOverlayClosing = false;
   }
 
   /// Builds the navigation view with adaptive layout based on display mode.
@@ -761,6 +785,7 @@ class NavigationViewState extends State<NavigationView> {
           );
 
           if (pane.customPane != null) {
+            _compactOverlayClosing = false;
             paneResult = Builder(
               builder: (context) {
                 return _NavigationViewPaneScrollConfiguration(
@@ -896,7 +921,7 @@ class NavigationViewState extends State<NavigationView> {
           child: Mica(
             backgroundColor: theme.backgroundColor,
             child: NavigationViewContext(
-              displayMode: compactOverlayOpen
+              displayMode: compactOverlayOpen || _compactOverlayClosing
                   ? PaneDisplayMode.expanded
                   : _displayMode,
               isMinimalPaneOpen: isMinimalPaneOpen,
@@ -945,6 +970,7 @@ class NavigationViewState extends State<NavigationView> {
         !widget.compactPaneUsesOverlay && constraints.maxWidth / 2.5 > openSize;
 
     if (noOverlayRequired) {
+      _compactOverlayClosing = false;
       return Column(
         children: [
           ?widget.titleBar,
@@ -1010,7 +1036,7 @@ class NavigationViewState extends State<NavigationView> {
             controller: paneScrollController,
             hasTitleBar: hasTitleBar,
             child: () {
-              if (_compactOverlayOpen) {
+              if (_compactOverlayOpen || _compactOverlayClosing) {
                 // Tsumugi: WinUI uses NavigationViewDefaultPaneBackground
                 // (AcrylicInAppFillColorDefaultBrush) for the compact overlay,
                 // the same surface as the minimal overlay.
@@ -1041,8 +1067,11 @@ class NavigationViewState extends State<NavigationView> {
                       child: _OpenNavigationPane(
                         theme: theme,
                         pane: pane,
-                        onItemSelected: toggleCompactOpenMode,
-                        onAnimationEnd: _animationEndCallback,
+                        closing: _compactOverlayClosing,
+                        onItemSelected: _compactOverlayOpen
+                            ? toggleCompactOpenMode
+                            : null,
+                        onAnimationEnd: _compactOverlayAnimationEnd,
                       ),
                     ),
                   ),

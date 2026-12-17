@@ -1245,6 +1245,7 @@ class _OpenNavigationPane extends StatefulWidget {
     required this.theme,
     this.onItemSelected,
     this.initiallyOpen = false,
+    this.closing = false,
     this.onAnimationEnd,
     this.usePanelKey = true,
   }) : super(key: pane.key);
@@ -1253,6 +1254,7 @@ class _OpenNavigationPane extends StatefulWidget {
   final VoidCallback? onItemSelected;
   final NavigationPaneThemeData theme;
   final bool initiallyOpen;
+  final bool closing;
   final VoidCallback? onAnimationEnd;
 
   /// Whether to use the shared [NavigationViewState._panelKey] for the
@@ -1289,8 +1291,11 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
         ? Padding(padding: _paneHeaderPadding, child: widget.pane.toggleButton)
         : null;
 
-    final paneWidth =
+    final openPaneWidth =
         widget.pane.size?.openPaneWidth ?? kOpenNavigationPaneWidth;
+    final paneWidth = widget.closing
+        ? widget.pane.size?.compactWidth ?? kCompactNavigationPaneWidth
+        : openPaneWidth;
 
     var paneHeaderHeight = widget.pane.size?.headerHeight;
     if (widget.pane.header == null && menuButton == null) {
@@ -1306,7 +1311,7 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          return Column(
+          final content = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
@@ -1381,6 +1386,15 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
                 ),
               ),
             ],
+          );
+          // The overlay clips its content to the animated width. Keep the
+          // expanded item layout inside that clip for the entire collapse.
+          return OverflowBox(
+            alignment: AlignmentDirectional.topStart,
+            fit: OverflowBoxFit.deferToChild,
+            minWidth: widget.closing ? openPaneWidth : null,
+            maxWidth: widget.closing ? openPaneWidth : null,
+            child: content,
           );
         },
       ),

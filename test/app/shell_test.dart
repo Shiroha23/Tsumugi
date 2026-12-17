@@ -400,6 +400,65 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('Compact overlay stays open-looking while collapsing', (
+    tester,
+  ) async {
+    final app = await _pump(tester, const Size(700, 800), captionCalls: []);
+    try {
+      final library = _sidebar(SidebarItem.library);
+      final pane = find.ancestor(
+        of: library,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is AnimatedContainer && widget.key is GlobalKey,
+        ),
+      );
+      final acrylic = find.ancestor(
+        of: library,
+        matching: find.byType(f.Acrylic),
+      );
+      final label = find.descendant(of: library, matching: find.text('收藏'));
+      final field = find.byKey(const ValueKey('sidebar-search'));
+      final icon = find.descendant(of: library, matching: find.byType(Icon));
+      final toggle = _captionToggle().hitTestable().first;
+      double width() => tester.getSize(pane).width;
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(width(), 280);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(acrylic, findsOneWidget);
+      expect(label, findsOneWidget);
+      expect(field, findsOneWidget);
+
+      var previousWidth = width();
+      const frame = Duration(milliseconds: 8);
+      await tester.pump(frame);
+      expect(width(), allOf(lessThan(280), greaterThan(48)));
+      for (var ms = 8; ms <= 320; ms += 8) {
+        final paneWidth = width();
+        expect(paneWidth, lessThanOrEqualTo(previousWidth), reason: '$ms ms');
+        if (paneWidth > 48) {
+          expect(acrylic, findsOneWidget, reason: '$ms ms');
+          expect(tester.getSize(acrylic).width, paneWidth, reason: '$ms ms');
+          expect(label, findsOneWidget, reason: '$ms ms');
+        }
+        previousWidth = paneWidth;
+        if (!tester.binding.hasScheduledFrame) break;
+        await tester.pump(frame);
+      }
+
+      await tester.pumpAndSettle();
+      expect(acrylic, findsNothing);
+      expect(label, findsNothing);
+      expect(width(), 48);
+      expect(tester.getTopLeft(icon).dx, closeTo(16, 0.5));
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('Expanded and Minimal keep their open search layout', (
     tester,
   ) async {
@@ -440,6 +499,7 @@ void main() {
       );
       final settings = iconIn(_sidebar(SidebarItem.settings), Icon);
       final search = find.byIcon(f.WindowsIcons.search);
+      final field = find.byKey(const ValueKey('sidebar-search'));
       final toggle = _captionToggle();
       final view = tester.state<f.NavigationViewState>(
         find.byType(f.NavigationView),
@@ -467,7 +527,9 @@ void main() {
       for (var ms = 0; ms <= 320; ms += 8) {
         final frame = 'at $ms ms into collapse';
         expectIconPositions(frame);
-        expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
+        if (field.evaluate().isEmpty) {
+          expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
+        }
         if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
       }
       await tester.pumpAndSettle();
