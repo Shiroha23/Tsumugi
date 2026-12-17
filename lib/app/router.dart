@@ -179,8 +179,11 @@ GoRouter router(Ref ref) {
                 ),
                 GoRoute(
                   path: MeRoutes.videoPattern,
+                  // Windows 始终在后台继续播放，没有可设置的内容，不提供这一页
+                  // （docs/design/windows.md §5.7）：旧地址回到设置根页。
+                  redirect: fluent ? (_, _) => MeRoutes.root : null,
                   pageBuilder: (_, state) =>
-                      _page(state, const VideoSettingsPage(), inFrame: fluent),
+                      _page(state, const VideoSettingsPage()),
                 ),
                 GoRoute(
                   path: MeRoutes.syncPattern,

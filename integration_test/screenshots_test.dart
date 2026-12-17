@@ -439,7 +439,6 @@ void registerScreenshots({bool layoutOnly = false}) {
           'appearance': '/me/appearance',
           'about': '/me/about',
           if (fluent) ...{
-            'video-settings': '/me/video',
             'webdav': '/me/sync',
             'source-categories': '/source/com.example.comic?tab=categories',
             'source-challenge': '/source/com.example.challenge',

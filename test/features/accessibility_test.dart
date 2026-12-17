@@ -97,7 +97,8 @@ void main() {
           ('/me', '外观'),
           ('/me/appearance', '外观'),
           ('/me/sync', '保存'),
-          ('/me/video', '视频'),
+          // Windows 没有「视频」设置页（windows.md §5.7）。
+          if (platform != TargetPlatform.windows) ('/me/video', '视频'),
           ('/me/about', '关于'),
           ('/me/history', _item.title),
           ('/me/downloads', '下载'),

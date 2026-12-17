@@ -4,11 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/media_session/media_session.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
-import '../../shared/ui/fluent_layout.dart';
-import '../../shared/ui/platform_style.dart';
-import 'fluent_settings_page.dart';
 import '../../shared/video/video_settings.dart';
 
+/// 「视频」设置（Android / iOS 的后台播放开关）。Windows 不提供这一页
+/// （始终在后台继续播放，docs/design/windows.md §5.7），路由会重定向回设置根页。
 class VideoSettingsPage extends ConsumerStatefulWidget {
   const VideoSettingsPage({super.key});
 
@@ -58,24 +57,6 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      // 桌面播放页不在切到后台时暂停（video_player_page 的
-      // pauseUponEnteringBackgroundMode 只对触屏平台生效），也没有系统媒体控件，
-      // 所以这里只用说明文字写明始终继续播放，不放（禁用的）开关，也不读写保存的设置。
-      return FluentSettingsPage(
-        section: '视频',
-        children: [
-          FluentCardRow(
-            leading: const SizedBox(
-              width: 20,
-              child: AppIcon(Icons.smart_display_outlined, size: 16),
-            ),
-            title: const Text('后台继续播放'),
-            subtitle: const Text('在 Windows 上，窗口最小化或切到其他应用时始终继续播放。'),
-          ),
-        ],
-      );
-    }
     return AppPage(
       title: '视频',
       body: ListView(

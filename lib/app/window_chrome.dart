@@ -188,7 +188,6 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       ? MeRoutes.licenses
       : const {
           '/me/appearance': '/me',
-          '/me/video': '/me',
           '/me/sync': '/me',
           '/me/about': '/me',
           MeRoutes.licenses: MeRoutes.about,

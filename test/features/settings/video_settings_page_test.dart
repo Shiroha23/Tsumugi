@@ -9,7 +9,11 @@ import 'package:tsumugi/features/settings/video_settings_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
+
+import '../../sources/runtime/runtime_support.dart';
+import '../app_harness.dart';
 
 class _Session extends NoopMediaSessionController {
   int permissionRequests = 0;
@@ -52,17 +56,16 @@ void main() {
       );
       final entry = find.widgetWithText(AppListTile, '视频');
       if (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS ||
-          platform == TargetPlatform.windows) {
+          platform == TargetPlatform.iOS) {
         expect(entry, findsOneWidget);
         expect(
           find.descendant(
             of: entry,
-            matching: find.byIcon(switch (platform) {
-              TargetPlatform.android => Icons.smart_display_rounded,
-              TargetPlatform.windows => f.WindowsIcons.video,
-              _ => Icons.smart_display_outlined,
-            }),
+            matching: find.byIcon(
+              platform == TargetPlatform.android
+                  ? Icons.smart_display_rounded
+                  : Icons.smart_display_outlined,
+            ),
           ),
           findsOneWidget,
         );
@@ -70,21 +73,21 @@ void main() {
           tester.getTopLeft(entry).dy,
           lessThan(tester.getTopLeft(find.text('WebDAV 同步')).dy),
         );
-        if (platform == TargetPlatform.windows) {
-          expect(find.text('后台播放'), findsOneWidget);
-          expect(find.text('历史和下载可从左侧导航打开。'), findsNothing);
-          final positions = [
-            for (final title in ['外观', '视频', 'WebDAV 同步', '关于 Tsumugi'])
-              tester.getTopLeft(find.text(title)).dy,
-          ];
-          expect(positions, orderedEquals([...positions]..sort()));
-        }
         await tester.tap(entry);
         await tester.pumpAndSettle();
         expect(find.byType(VideoSettingsPage), findsOneWidget);
         expect(router.state.uri.path, MeRoutes.video);
       } else {
+        // Windows 始终在后台继续播放，设置根页不放「视频」（windows.md §5.7）。
         expect(entry, findsNothing);
+        expect(find.text('视频'), findsNothing);
+        if (platform == TargetPlatform.windows) {
+          final positions = [
+            for (final title in ['外观', 'WebDAV 同步', '关于 Tsumugi'])
+              tester.getTopLeft(find.text(title)).dy,
+          ];
+          expect(positions, orderedEquals([...positions]..sort()));
+        }
       }
     });
   }
@@ -125,29 +128,13 @@ void main() {
     });
   }
 
-  testWidgets('Windows 上后台播放只显示说明，没有开关，也不改保存的设置', (tester) async {
-    final store = MemoryVideoSettingsStore(
-      const VideoSettings(backgroundPlayback: false),
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [videoSettingsStoreProvider.overrideWithValue(store)],
-        child: MaterialApp(
-          theme: ThemeData(platform: TargetPlatform.windows),
-          localizationsDelegates: const [f.FluentLocalizations.delegate],
-          builder: (_, child) =>
-              f.FluentTheme(data: f.FluentThemeData(), child: child!),
-          home: const VideoSettingsPage(),
-        ),
-      ),
-    );
+  testWidgets('Windows 上打开 /me/video 回到设置根页', (tester) async {
+    final app = AppHarness(FakeFactory(), style: AppPlatformStyle.fluent);
+    await app.pump(tester, size: const Size(1200, 800));
+    app.router.go(MeRoutes.video);
     await tester.pumpAndSettle();
-    expect(find.text('后台继续播放'), findsOneWidget);
-    expect(find.text('在 Windows 上，窗口最小化或切到其他应用时始终继续播放。'), findsOneWidget);
-    expect(find.byType(AppSwitch), findsNothing);
-    expect(find.text('开'), findsNothing);
-    await tester.tap(find.text('后台继续播放'));
-    await tester.pumpAndSettle();
-    expect((await store.load()).backgroundPlayback, isFalse);
+    expect(app.router.state.uri.path, MeRoutes.root);
+    expect(find.byType(VideoSettingsPage), findsNothing);
+    await app.dispose(tester);
   });
 }
