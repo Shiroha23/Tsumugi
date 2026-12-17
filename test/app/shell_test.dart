@@ -3,6 +3,8 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/rendering.dart'
+    show RenderClipPath, RenderClipRRect, RenderClipRect, RenderStack;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,6 +117,22 @@ void main() {
         ),
       );
       expect(shadowed, findsNothing);
+
+      // Acrylic 的阴影画在形状外侧，窗格外层不能再裁剪（否则阴影被裁掉）。
+      // 从 Acrylic 往上直到整窗的 Stack，不应有任何裁剪。
+      final clips = <String>[];
+      for (
+        RenderObject? r = tester.renderObject(paneAcrylic()).parent;
+        r != null && r is! RenderStack;
+        r = r.parent
+      ) {
+        if (r is RenderClipRect ||
+            r is RenderClipPath ||
+            r is RenderClipRRect) {
+          clips.add(r.toStringShort());
+        }
+      }
+      expect(clips, isEmpty);
       await app.dispose(tester);
     });
   }

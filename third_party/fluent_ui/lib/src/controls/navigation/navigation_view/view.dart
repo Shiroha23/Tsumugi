@@ -1180,18 +1180,19 @@ class NavigationViewState extends State<NavigationView> {
         final theme = NavigationPaneTheme.of(context);
         final pane = NavigationView.dataOf(context).pane;
 
-        Widget widget = ClipRect(
-          child: Acrylic(
-            tint: tint ?? theme.overlayBackgroundColor,
-            tintAlpha: tintAlpha ?? 0.9,
-            luminosityAlpha: luminosityAlpha,
-            blurAmount: blurAmount ?? 50,
-            shape: shape,
-            // Tsumugi: Acrylic paints this shadow outside its shape only, so the
-            // backdrop filter never samples the pane's own shadow.
-            elevation: elevation,
-            child: child,
-          ),
+        // Tsumugi: no ClipRect around Acrylic. Acrylic already clips its
+        // backdrop filter to [shape]; an outer clip would cut off the shadow it
+        // paints outside the shape. Only the pane content is clipped.
+        Widget widget = Acrylic(
+          tint: tint ?? theme.overlayBackgroundColor,
+          tintAlpha: tintAlpha ?? 0.9,
+          luminosityAlpha: luminosityAlpha,
+          blurAmount: blurAmount ?? 50,
+          shape: shape,
+          // Tsumugi: Acrylic paints this shadow outside its shape only, so the
+          // backdrop filter never samples the pane's own shadow.
+          elevation: elevation,
+          child: ClipRect(child: child),
         );
 
         if (pane?.acrylicDisabled ?? false) {
