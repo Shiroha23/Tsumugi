@@ -102,6 +102,19 @@ void main() {
       await tester.pumpAndSettle();
       // WinUI NavigationViewDefaultPaneBackground = AcrylicInAppFillColorDefaultBrush。
       expect(paneAcrylic(), findsOneWidget);
+      // 阴影由 Acrylic 画在形状外侧；外层不能再画 BoxShadow，
+      // 否则 BackdropFilter 会把窗格自己的阴影采样进材质而发暗。
+      expect(tester.widget<f.Acrylic>(paneAcrylic()).elevation, 10);
+      final shadowed = find.ancestor(
+        of: paneAcrylic(),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              ((w.decoration as BoxDecoration).boxShadow?.isNotEmpty ?? false),
+        ),
+      );
+      expect(shadowed, findsNothing);
       await app.dispose(tester);
     });
   }

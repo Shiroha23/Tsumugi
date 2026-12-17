@@ -14,7 +14,7 @@
 
 ## Compact 覆盖式窗格
 
-[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中 LeftCompact 点汉堡按钮临时展开的窗格，原先是不透明的 `Mica`（`overlayBackgroundColor`）。WinUI 的覆盖式窗格底为 `NavigationViewDefaultPaneBackground` = `AcrylicInAppFillColorDefaultBrush`，与 LeftMinimal 相同，因此改用同一个 `_wrapWithAcrylic`、右侧圆角 8、`cardStrokeColorDefault` 描边和 elevation 10 阴影。
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中 LeftCompact 点汉堡按钮临时展开的窗格，原先是不透明的 `Mica`（`overlayBackgroundColor`）。WinUI 的覆盖式窗格底为 `NavigationViewDefaultPaneBackground` = `AcrylicInAppFillColorDefaultBrush`，与 LeftMinimal 相同，因此改用同一个 `_wrapWithAcrylic`、右侧圆角 8、`cardStrokeColorDefault` 描边和 elevation 10 阴影。两种覆盖式窗格的阴影都交给 `Acrylic` 的 `elevation` 只画在形状外侧，不再用外层 `BoxDecoration.boxShadow`，原因同「浮出层阴影」一节：阴影画在材质下方会被 `BackdropFilter` 采样，使窗格发暗。
 
 ## Windows 控件细节
 

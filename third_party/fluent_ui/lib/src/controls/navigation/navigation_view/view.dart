@@ -1011,42 +1011,33 @@ class NavigationViewState extends State<NavigationView> {
                 // the same surface as the minimal overlay.
                 return KeyedSubtree(
                   key: _overlayKey,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.horizontal(
+                  child: _wrapWithAcrylic(
+                    elevation: 10,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.horizontal(
                         right: Radius.circular(8),
                       ),
-                      boxShadow: kElevationToShadow[10],
                     ),
-                    child: _wrapWithAcrylic(
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.horizontal(
+                    // A foreground border takes no layout space, so the pane
+                    // items stay where the compact pane had them.
+                    child: Container(
+                      foregroundDecoration: BoxDecoration(
+                        border: Border.all(
+                          color: FluentTheme.of(
+                            context,
+                          ).resources.cardStrokeColorDefault,
+                          width: 0.5,
+                        ),
+                        borderRadius: const BorderRadius.horizontal(
                           right: Radius.circular(8),
                         ),
                       ),
-                      // A foreground border takes no layout space, so the pane
-                      // items stay where the compact pane had them.
-                      child: Container(
-                        foregroundDecoration: BoxDecoration(
-                          border: Border.all(
-                            color: FluentTheme.of(
-                              context,
-                            ).resources.cardStrokeColorDefault,
-                            width: 0.5,
-                          ),
-                          borderRadius: const BorderRadius.horizontal(
-                            right: Radius.circular(8),
-                          ),
-                        ),
-                        padding: EdgeInsetsDirectional.only(
-                          top: paneTopPadding,
-                        ),
-                        child: _OpenNavigationPane(
-                          theme: theme,
-                          pane: pane,
-                          onItemSelected: toggleCompactOpenMode,
-                          onAnimationEnd: _animationEndCallback,
-                        ),
+                      padding: EdgeInsetsDirectional.only(top: paneTopPadding),
+                      child: _OpenNavigationPane(
+                        theme: theme,
+                        pane: pane,
+                        onItemSelected: toggleCompactOpenMode,
+                        onAnimationEnd: _animationEndCallback,
                       ),
                     ),
                   ),
@@ -1142,10 +1133,10 @@ class NavigationViewState extends State<NavigationView> {
                 borderRadius: const BorderRadius.horizontal(
                   right: Radius.circular(8),
                 ),
-                boxShadow: kElevationToShadow[10],
               ),
               margin: const EdgeInsetsDirectional.symmetric(vertical: 1),
               child: _wrapWithAcrylic(
+                elevation: 10,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.horizontal(
                     right: Radius.circular(8),
@@ -1182,6 +1173,7 @@ class NavigationViewState extends State<NavigationView> {
     double? tintAlpha,
     double? luminosityAlpha,
     double? blurAmount,
+    double elevation = 0,
   }) {
     return Builder(
       builder: (context) {
@@ -1195,6 +1187,9 @@ class NavigationViewState extends State<NavigationView> {
             luminosityAlpha: luminosityAlpha,
             blurAmount: blurAmount ?? 50,
             shape: shape,
+            // Tsumugi: Acrylic paints this shadow outside its shape only, so the
+            // backdrop filter never samples the pane's own shadow.
+            elevation: elevation,
             child: child,
           ),
         );
