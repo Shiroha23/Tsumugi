@@ -125,7 +125,7 @@ void main() {
     });
   }
 
-  testWidgets('Windows 上后台播放固定为开、不可切换，也不改保存的设置', (tester) async {
+  testWidgets('Windows 上后台播放只显示说明，没有开关，也不改保存的设置', (tester) async {
     final store = MemoryVideoSettingsStore(
       const VideoSettings(backgroundPlayback: false),
     );
@@ -142,11 +142,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final toggle = tester.widget<AppSwitch>(find.byType(AppSwitch));
-    expect(toggle.value, isTrue);
-    expect(toggle.onChanged, isNull);
-    expect(find.text('开'), findsOneWidget);
-    await tester.tap(find.byType(AppSwitch));
+    expect(find.text('后台继续播放'), findsOneWidget);
+    expect(find.text('在 Windows 上，窗口最小化或切到其他应用时始终继续播放。'), findsOneWidget);
+    expect(find.byType(AppSwitch), findsNothing);
+    expect(find.text('开'), findsNothing);
+    await tester.tap(find.text('后台继续播放'));
     await tester.pumpAndSettle();
     expect((await store.load()).backgroundPlayback, isFalse);
   });

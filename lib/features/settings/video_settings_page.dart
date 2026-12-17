@@ -61,7 +61,7 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       // 桌面播放页不在切到后台时暂停（video_player_page 的
       // pauseUponEnteringBackgroundMode 只对触屏平台生效），也没有系统媒体控件，
-      // 所以这里如实显示为始终开启、不可切换，不读写保存的设置。
+      // 所以这里只用说明文字写明始终继续播放，不放（禁用的）开关，也不读写保存的设置。
       return FluentSettingsPage(
         section: '视频',
         children: [
@@ -72,18 +72,6 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
             ),
             title: const Text('后台继续播放'),
             subtitle: const Text('在 Windows 上，窗口最小化或切到其他应用时始终继续播放。'),
-            trailing: const Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 12,
-              children: [
-                Text('开'),
-                AppSwitch(
-                  semanticLabel: '后台继续播放',
-                  value: true,
-                  onChanged: null,
-                ),
-              ],
-            ),
           ),
         ],
       );
