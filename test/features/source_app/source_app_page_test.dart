@@ -236,6 +236,39 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('Fluent 源首页各分区标题到内容一律 10', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('横排区', type: 'row'),
+          _section('网格区', type: 'grid'),
+          _section('排行区', type: 'ranking'),
+        ]),
+      }),
+      size: const Size(1280, 1600),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async => _items(switch (_ruleName(request)) {
+        '/横排区' => '横',
+        '/网格区' => '网',
+        _ => '排',
+      }, count: 3),
+    );
+    double gap(String title, String item, Type content) =>
+        tester
+            .getRect(
+              find
+                  .ancestor(of: find.text(item), matching: find.byType(content))
+                  .last,
+            )
+            .top -
+        tester.getRect(find.text(title)).bottom;
+    expect(gap('横排区', '横0', SearchItemCard), 10);
+    expect(gap('网格区', '网0', SearchItemCard), 10);
+    expect(gap('排行区', '排0', AppCard), 10);
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
     final app = await _open(
       tester,

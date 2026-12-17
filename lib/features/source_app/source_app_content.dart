@@ -264,7 +264,8 @@ class SourceAppContent extends StatelessWidget {
         children: [
           if (section.title != null || section.more != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              // Fluent 照画板：标题到内容一律 10，不分横排、网格、排行。
+              padding: EdgeInsets.fromLTRB(12, 0, 12, fluent ? 10 : 0),
               child: Row(
                 children: [
                   if (section.title case final title?)
@@ -555,7 +556,12 @@ class SourceAppContent extends StatelessWidget {
             primary: false,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(searchItemGridPadding),
+            // 有标题时由标题行留出 10 的间距，网格不再另加顶部内边距。
+            padding: const EdgeInsets.all(searchItemGridPadding).copyWith(
+              top: fluent && (section.title != null || section.more != null)
+                  ? 0
+                  : null,
+            ),
             gridDelegate: searchItemGridDelegate(context, constraints.maxWidth),
             itemCount: count,
             itemBuilder: (_, index) => card(index),
