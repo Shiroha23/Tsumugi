@@ -351,6 +351,9 @@ void registerScreenshots({bool layoutOnly = false}) {
             downloadTotalBytesProvider.overrideWith(
               (_) async => 16 * 1024 * 1024,
             ),
+            downloadFreeBytesProvider.overrideWith(
+              (_) async => 214 * 1024 * 1024 * 1024,
+            ),
             syncStatusProvider.overrideWith(
               (_) => Stream.value(
                 SyncStatus(

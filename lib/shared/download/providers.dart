@@ -15,6 +15,7 @@ import 'background_downloads.dart';
 import 'download_library.dart';
 import 'download_manager.dart';
 import 'download_repository.dart';
+import 'disk_space.dart';
 import 'download_store.dart';
 
 export 'background_downloads.dart';
@@ -121,3 +122,15 @@ Stream<List<DownloadUnit>> allDownloadUnits(Ref ref) =>
 @riverpod
 Future<int> downloadTotalBytes(Ref ref) =>
     ref.watch(downloadStoreProvider).totalBytes();
+
+/// 下载目录所在磁盘的剩余空间（字节）；不支持的平台或查询失败时为 null。
+@riverpod
+Future<int?> downloadFreeBytes(Ref ref) async {
+  final dir = await ref.watch(downloadStoreProvider).root();
+  // 目录可能还没建：从它往上找到第一个存在的祖先查询。
+  var probe = dir;
+  while (!await probe.exists() && probe.parent.path != probe.path) {
+    probe = probe.parent;
+  }
+  return diskFreeBytes(probe.path);
+}

@@ -55,6 +55,7 @@ void main() {
         downloadItemsProvider.overrideWith((ref) => Stream.value(items)),
         allDownloadUnitsProvider.overrideWith((ref) => Stream.value(units)),
         downloadTotalBytesProvider.overrideWith((ref) async => 1024),
+        downloadFreeBytesProvider.overrideWith((ref) async => 3072),
       ],
     );
     await app.pump(tester, size: const Size(1600, 800));
@@ -85,6 +86,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(bar).width, lessThan(360));
     expect(tester.getSize(bar).width, greaterThan(0));
+    final storage = find.byKey(const ValueKey('download-storage-overview'));
+    expect(
+      find.descendant(of: storage, matching: find.text('已占用 1.0 KB · 共 2 部')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: storage, matching: find.text('磁盘剩余 3.0 KB')),
+      findsOneWidget,
+    );
+    final storageBar = find.descendant(
+      of: storage,
+      matching: find.byType(FluentProgressBar),
+    );
+    expect(tester.widget<FluentProgressBar>(storageBar).value, .25);
     await app.dispose(tester);
   });
 }
