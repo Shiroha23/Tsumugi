@@ -103,7 +103,10 @@ abstract final class AppIcons {
         Icons.menu_book ||
         Icons.menu_book_outlined ||
         Icons.menu_book_rounded => WindowsIcons.reading_mode,
-        Icons.more_vert || Icons.more_vert_rounded => WindowsIcons.more,
+        Icons.more_vert ||
+        Icons.more_vert_rounded ||
+        Icons.more_horiz => WindowsIcons.more,
+        Icons.chevron_right => WindowsIcons.chevron_right,
         Icons.movie_outlined ||
         Icons.ondemand_video ||
         Icons.ondemand_video_rounded ||
