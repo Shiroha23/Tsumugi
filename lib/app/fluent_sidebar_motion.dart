@@ -234,7 +234,10 @@ class _ReducedPaneState extends State<_ReducedPane>
                       excluding: !widget.open,
                       child: FadeTransition(
                         opacity: _fade,
-                        child: minimal
+                        // 覆盖式展开（LeftMinimal 与 LeftCompact）照 WinUI
+                        // NavigationViewDefaultPaneBackground 用 Acrylic；
+                        // 推开内容的展开窗格画在 Mica 上（docs/design/windows.md §1.2）。
+                        child: overlay
                             ? f.Acrylic(
                                 tint: theme.overlayBackgroundColor,
                                 tintAlpha: .9,
@@ -248,10 +251,7 @@ class _ReducedPaneState extends State<_ReducedPane>
                                 child: _items(context, compact: false),
                               )
                             : f.Mica(
-                                backgroundColor: overlay
-                                    ? theme.overlayBackgroundColor
-                                    : theme.backgroundColor,
-                                elevation: overlay ? 10 : 0,
+                                backgroundColor: theme.backgroundColor,
                                 child: _items(context, compact: false),
                               ),
                       ),

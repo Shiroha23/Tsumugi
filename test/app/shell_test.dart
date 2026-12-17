@@ -90,6 +90,22 @@ void main() {
     expect(sidebarSelection('/source/a'), isNull);
   });
 
+  for (final (mode, size) in [('Minimal', _compact), ('Compact', _medium)]) {
+    testWidgets('$mode 覆盖式展开的窗格用 Acrylic', (tester) async {
+      final app = await _pump(tester, size);
+      Finder paneAcrylic() => find.ancestor(
+        of: _sidebar(SidebarItem.library).hitTestable(),
+        matching: find.byType(f.Acrylic),
+      );
+      expect(paneAcrylic(), findsNothing);
+      await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
+      await tester.pumpAndSettle();
+      // WinUI NavigationViewDefaultPaneBackground = AcrylicInAppFillColorDefaultBrush。
+      expect(paneAcrylic(), findsOneWidget);
+      await app.dispose(tester);
+    });
+  }
+
   testWidgets('最少模式：汉堡菜单切换收藏 / 源管理 / 设置', (tester) async {
     final app = await _pump(tester, _compact);
     Future<void> choose(SidebarItem item) async {

@@ -1006,27 +1006,47 @@ class NavigationViewState extends State<NavigationView> {
             hasTitleBar: hasTitleBar,
             child: () {
               if (_compactOverlayOpen) {
-                return ClipRect(
-                  child: Mica(
-                    key: _overlayKey,
-                    backgroundColor: theme.overlayBackgroundColor,
-                    elevation: 10,
-                    // A foreground border takes no layout space, so the pane
-                    // items stay where the compact pane had them.
-                    child: Container(
-                      foregroundDecoration: BoxDecoration(
-                        border: Border.all(
-                          color: const Color(0xFF6c6c6c),
-                          width: 0.15,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                // Tsumugi: WinUI uses NavigationViewDefaultPaneBackground
+                // (AcrylicInAppFillColorDefaultBrush) for the compact overlay,
+                // the same surface as the minimal overlay.
+                return KeyedSubtree(
+                  key: _overlayKey,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(8),
                       ),
-                      padding: EdgeInsetsDirectional.only(top: paneTopPadding),
-                      child: _OpenNavigationPane(
-                        theme: theme,
-                        pane: pane,
-                        onItemSelected: toggleCompactOpenMode,
-                        onAnimationEnd: _animationEndCallback,
+                      boxShadow: kElevationToShadow[10],
+                    ),
+                    child: _wrapWithAcrylic(
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.horizontal(
+                          right: Radius.circular(8),
+                        ),
+                      ),
+                      // A foreground border takes no layout space, so the pane
+                      // items stay where the compact pane had them.
+                      child: Container(
+                        foregroundDecoration: BoxDecoration(
+                          border: Border.all(
+                            color: FluentTheme.of(
+                              context,
+                            ).resources.cardStrokeColorDefault,
+                            width: 0.5,
+                          ),
+                          borderRadius: const BorderRadius.horizontal(
+                            right: Radius.circular(8),
+                          ),
+                        ),
+                        padding: EdgeInsetsDirectional.only(
+                          top: paneTopPadding,
+                        ),
+                        child: _OpenNavigationPane(
+                          theme: theme,
+                          pane: pane,
+                          onItemSelected: toggleCompactOpenMode,
+                          onAnimationEnd: _animationEndCallback,
+                        ),
                       ),
                     ),
                   ),

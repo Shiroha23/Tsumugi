@@ -12,6 +12,10 @@
 
 [`flyout_content.dart`](lib/src/controls/flyouts/flyout_content.dart) 中的 `FlyoutContent` 用 `CustomPaint` 将阴影裁剪到浮出层形状的外侧。原先 `PhysicalModel` 将透明遮挡体的阴影也绘制在表面下方，Acrylic 的 `BackdropFilter` 会把这部分阴影采样进材质，导致浅色浮出层变灰、深色浮出层略暗。
 
+## Compact 覆盖式窗格
+
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中 LeftCompact 点汉堡按钮临时展开的窗格，原先是不透明的 `Mica`（`overlayBackgroundColor`）。WinUI 的覆盖式窗格底为 `NavigationViewDefaultPaneBackground` = `AcrylicInAppFillColorDefaultBrush`，与 LeftMinimal 相同，因此改用同一个 `_wrapWithAcrylic`、右侧圆角 8、`cardStrokeColorDefault` 描边和 elevation 10 阴影。
+
 ## Windows 控件细节
 
 导航项间隔为 2，展开窗格搜索框使用上 6、框高 32、下 8 的布局。滚动条默认隐藏拇指，继续使用 Flutter 的悬停、滚动与淡出行为。滑块可用 `showTickMarks` 控制刻度绘制，分段步长照常生效。尺寸及取舍见 [Windows 设计文档](../../docs/design/windows.md)。
