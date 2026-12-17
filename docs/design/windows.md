@@ -51,7 +51,7 @@
 1. **窗口底**：Mica（`DWMSBT_MAINWINDOW`，原生实现见 §4.8.2）；窗口圆角 8，最大化与贴靠时为 0（由系统处理）。标题栏和导航窗格直接画在 Mica 上，不加底色。不支持 Mica 时为 `solidBackgroundFillColorBase`。
 2. **内容 Layer**：导航窗格右侧整块，`layerFillColorDefault`，左上角圆角 8，左边与上边 1 epx `cardStrokeColorDefault` 描边。LeftMinimal 时不画圆角和左描边。
 3. **卡片**：在 Layer 上，`cardBackgroundFillColorDefault` + 1 epx `cardStrokeColorDefault`。设置卡片行照 `SettingsCard` 只有描边、没有阴影；内容卡片（「继续」「收藏中」）在浅色和深色均使用相同的描边规则，圆角 8，无阴影（照画板，见 §9）。
-4. **轻触即关的弹出层**（`Flyout`、`MenuFlyout`、`ComboBox` 下拉）：Acrylic，圆角 8（Learn「Materials」：Acrylic 只用于轻触即关的临时表面）。`ToolTip` 圆角 4。
+4. **轻触即关的弹出层**（`Flyout`、`MenuFlyout`、`ComboBox` 下拉，以及 LeftCompact / LeftMinimal 时覆盖式展开的导航窗格）：Acrylic，圆角 8（Learn「Materials」：Acrylic 只用于轻触即关的临时表面；WinUI 覆盖式窗格底为 `NavigationViewDefaultPaneBackground` = `AcrylicInAppFillColorDefaultBrush`，常驻展开的窗格为透明，直接透出 Mica）。`ToolTip` 圆角 4。
 5. **`ContentDialog`**：不用 Acrylic。底 `solidBackgroundFillColorBase`、1 epx `surfaceStrokeColorDefault`、圆角 8，背后为 Smoke 遮罩（`smokeFillColorDefault`）。标题与正文区叠一层 `layerFillColorAlt`（浅色为白），底部按钮区保持底色，两区之间 1 epx `cardStrokeColorDefault` 分隔线（照 WinUI `ContentDialog` 的 TopOverlay 与画板「状态与弹出层」第 7 个窗口）；标题用 Subtitle（20 / 28 粗体）。
 
 ### 1.3 字阶
@@ -87,8 +87,8 @@
 | 窗口宽度 | 模式 | 窗格 |
 |---|---|---|
 | ≥ 1008 | LeftExpanded | 展开宽 **280**（照画板；WinUI `OpenPaneLength` 默认 320，见 §9） |
-| 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；点汉堡按钮以覆盖方式临时展开 |
-| ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格 |
+| 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；点汉堡按钮以覆盖方式临时展开，浮出的窗格为 Acrylic（同 LeftMinimal） |
+| ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格（Acrylic） |
 
 窗格内容自上而下：搜索框 `TextBox` → 收藏 / 历史 / 下载 → 分隔线（`NavigationViewItemSeparator`）→ 源（按用户排序，最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。窗格里的源由用户排序：顺序与源管理页相同（在源管理页拖动调整），取前 8 个；不按最近打开排序，点击某个源不会改变它的位置（照画板评论：源列表的排序由用户决定）。Compact 模式：源图标块接在分隔线后，「源管理」图标在底部「设置」上方。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
 
@@ -364,7 +364,7 @@
 |---|---|
 | 三档断点 640 / 641–1007 / ≥ 1008、内容边距 24 / 12、搜索框放在窗格 | Learn「NavigationView」 |
 | 窗格展开 320、收起 48、断点阈值 641 / 1008 | WinUI `NavigationView/NavigationView.idl` |
-| 导航项最小高 36、外边距 4,2、选中竖条 3×16 圆角 2、颜色 `AccentFillColorDefault` | WinUI `NavigationView/NavigationView_themeresources.xaml` |
+| 导航项最小高 36、外边距 4,2、选中竖条 3×16 圆角 2、颜色 `AccentFillColorDefault`；覆盖式窗格为 Acrylic、常驻展开窗格透明 | WinUI `NavigationView/NavigationView_themeresources.xaml`（`NavigationViewDefaultPaneBackground`、`NavigationViewExpandedPaneBackground`） |
 | 标题栏高 32、返回与图标的位置和间距、失焦半透明、标题用 Caption | Learn「Title bar」 |
 | 返回按钮放在标题栏 | Learn「Navigation history and backwards navigation」 |
 | 选择栏的用途与外观 | Learn「Selector bar」；WinUI `SelectorBar/SelectorBar_themeresources.xaml`、`SelectorBar.xaml` |
