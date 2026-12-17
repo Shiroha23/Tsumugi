@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -366,6 +367,57 @@ void main() {
     await tester.tap(adventure);
     await tester.pumpAndSettle();
     expect(tester.widget<f.ToggleButton>(adventure).checked, isTrue);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 放不下的筛选行可用鼠标横向拖动，竖向滚轮仍交给整页', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([
+          _filter('year', '年份', [
+            _option('全部年份', ''),
+            for (var year = 2026; year > 1990; year--)
+              _option('$year', '$year'),
+          ]),
+        ]),
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    final first = find.widgetWithText(f.ToggleButton, '全部年份');
+    final last = find.widgetWithText(f.ToggleButton, '1991');
+    final row = find
+        .ancestor(of: first, matching: find.byType(Scrollable))
+        .first;
+    // 悬停时显示的滚动条包着这一行。
+    expect(
+      find.ancestor(of: row, matching: find.byType(f.Scrollbar)),
+      findsWidgets,
+    );
+    final viewport = tester.getRect(row);
+    expect(tester.getRect(last).left, greaterThan(viewport.right));
+    final start = tester.getRect(first).left;
+
+    // 竖向滚轮不截走：这一行不横向移动。
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(tester.getCenter(first)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(first).left, closeTo(start, .5));
+
+    // 鼠标按住向左拖动，这一行跟着滑动。
+    final gesture = await tester.startGesture(
+      tester.getCenter(first),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(-200, 0));
+    await gesture.moveBy(const Offset(-200, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(first).left, lessThan(start - 300));
+    expect(tester.widget<f.ToggleButton>(first).checked, isTrue);
     await app.dispose(tester);
   });
 

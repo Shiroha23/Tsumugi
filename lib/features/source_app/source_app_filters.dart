@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -264,37 +266,81 @@ class _FilterGroup extends StatelessWidget {
             uncheckedButtonStyle: _smallFilterButton,
           )
         : null;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: fluent ? 6 : 8,
-        children: [
-          for (final option in options)
-            if (toggleStyle != null)
-              SizedBox(
-                height: 28,
-                child: f.ToggleButton(
-                  checked: filter.selected.elementAtOrNull(level) == option,
-                  onChanged: filter.loading
-                      ? null
-                      : (checked) {
-                          if (checked) onSelect(level, option);
-                        },
-                  style: toggleStyle,
-                  child: Text(option.name),
-                ),
-              )
-            else
-              AppChoiceChip(
-                label: Text(option.name),
-                selected: filter.selected[level] == option,
-                onSelected: filter.loading
+    final row = Row(
+      spacing: fluent ? 6 : 8,
+      children: [
+        for (final option in options)
+          if (toggleStyle != null)
+            SizedBox(
+              height: 28,
+              child: f.ToggleButton(
+                checked: filter.selected.elementAtOrNull(level) == option,
+                onChanged: filter.loading
                     ? null
-                    : (selected) {
-                        if (selected) onSelect(level, option);
+                    : (checked) {
+                        if (checked) onSelect(level, option);
                       },
+                style: toggleStyle,
+                child: Text(option.name),
               ),
-        ],
+            )
+          else
+            AppChoiceChip(
+              label: Text(option.name),
+              selected: filter.selected[level] == option,
+              onSelected: filter.loading
+                  ? null
+                  : (selected) {
+                      if (selected) onSelect(level, option);
+                    },
+            ),
+      ],
+    );
+    if (!fluent) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: row,
+      );
+    }
+    return _FluentFilterScroller(child: row);
+  }
+}
+
+/// 放不下的筛选行横向滑动：悬停显示叠在底部的滚动条，鼠标可按住拖动；
+/// 竖向滚轮仍交给整页（Windows 设计文档 §5.8）。
+class _FluentFilterScroller extends StatefulWidget {
+  const _FluentFilterScroller({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FluentFilterScroller> createState() => _FluentFilterScrollerState();
+}
+
+class _FluentFilterScrollerState extends State<_FluentFilterScroller> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context);
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        scrollbars: false,
+        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+      ),
+      child: f.Scrollbar(
+        controller: _controller,
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          child: widget.child,
+        ),
       ),
     );
   }
