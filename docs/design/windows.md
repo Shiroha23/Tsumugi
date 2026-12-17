@@ -108,7 +108,7 @@
 
 - **标题栏**（Learn「Title bar」）：高 32，延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。左起：返回按钮（需要时才出现；图标 16，距左边 16、距下一元素 16）、LeftCompact 与 LeftMinimal 时的汉堡按钮（照画板；WinUI 默认在窗格顶部，见 §9）、应用标志 16×16（圆角 4、字号 10 粗体；无返回时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是系统的最小化 / 最大化 / 关闭按钮，尺寸由系统决定。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
 - **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。
-- **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16，图标与文字间距 14、左内边距 12（本文决定，照画板）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
+- **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16。展开窗格与 Compact 图标条用同一个图标列：宽 40、距窗格左缘 4，图标在列中居中（16 的图标左缘在 x = 16，20 的源图标在 x = 14）；文字距窗格左缘 48（图标列后 4）。两种状态图标位置相同，收起时图标不横向移动（照 WinUI，见 §9）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
 - **分隔线**：收藏 / 历史 / 下载与常用源之间，1 px `dividerStrokeColorDefault`，左右各缩进 16、上下各 6（照画板）。不再有「源」分组标题和「管理」链接。
 - **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内，聚焦时显示清除按钮（同 `TextBox`），窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
@@ -290,6 +290,7 @@
 |---|---|---|---|---|
 | 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320（源码） | 280 | 320 | **280**（照画板） |
 | Compact 图标条宽度 | WinUI `CompactPaneLength` 默认 48（源码） | 48 | 50 | 48（覆盖 `fluent_ui` 默认） |
+| 导航项图标与文字位置 | WinUI 图标列宽 `CompactPaneLength` − 8 = 40、项外边距 4、文字前 4（源码），展开与 Compact 相同 | 展开时图标 22、文字 52；Compact 图标 16 | — | **照 WinUI**：图标 16、文字 48，展开与 Compact 一致，避免收起时图标跳动（用户确认，2026-12-18） |
 | Compact 汉堡按钮位置 | WinUI `NavigationView` 的 `PaneToggleButton` 在窗格顶部（源码） | 标题栏，与 Minimal 相同 | 窗格顶部 | 标题栏（照画板评论，2026-12-18） |
 | Caption 字重 | Learn 字阶表为「Small」字形；最小字号规则写「12px Regular」 | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
 | 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
@@ -365,7 +366,7 @@
 |---|---|
 | 三档断点 640 / 641–1007 / ≥ 1008、内容边距 24 / 12、搜索框放在窗格 | Learn「NavigationView」 |
 | 窗格展开 320、收起 48、断点阈值 641 / 1008 | WinUI `NavigationView/NavigationView.idl` |
-| 导航项最小高 36、外边距 4,2、选中竖条 3×16 圆角 2、颜色 `AccentFillColorDefault`；覆盖式窗格为 Acrylic、常驻展开窗格透明 | WinUI `NavigationView/NavigationView_themeresources.xaml`（`NavigationViewDefaultPaneBackground`、`NavigationViewExpandedPaneBackground`） |
+| 导航项最小高 36、外边距 4,2、图标列宽 40（`SmallerIconWidth`）、文字外边距 4,-1,8,-1（`NavigationViewItemContentPresenterMargin`）、选中竖条 3×16 圆角 2、颜色 `AccentFillColorDefault`；覆盖式窗格为 Acrylic、常驻展开窗格透明 | WinUI `NavigationView/NavigationView_themeresources.xaml`（`NavigationViewDefaultPaneBackground`、`NavigationViewExpandedPaneBackground`） |
 | 标题栏高 32、返回与图标的位置和间距、失焦半透明、标题用 Caption | Learn「Title bar」 |
 | 返回按钮放在标题栏 | Learn「Navigation history and backwards navigation」 |
 | 选择栏的用途与外观 | Learn「Selector bar」；WinUI `SelectorBar/SelectorBar_themeresources.xaml`、`SelectorBar.xaml` |
