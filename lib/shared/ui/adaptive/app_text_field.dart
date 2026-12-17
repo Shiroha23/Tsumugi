@@ -162,21 +162,32 @@ class AppTextField extends StatelessWidget {
         : null;
     if (labelText == null && supportingText == null) return field;
 
+    final labelled = labelText == null
+        ? field
+        : _fluent(context)
+        ? AppFieldHeader(label: labelText!, child: field)
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              ExcludeSemantics(child: Text(labelText!, style: caption)),
+              Semantics(label: labelText, child: field),
+            ],
+          );
+    if (supportingText == null) return labelled;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        if (labelText != null)
-          ExcludeSemantics(child: Text(labelText!, style: caption)),
-        Semantics(label: labelText, child: field),
-        if (supportingText != null)
-          Text(
-            supportingText,
-            style: errorText == null
-                ? caption
-                : caption.copyWith(color: Theme.of(context).colorScheme.error),
-          ),
+        labelled,
+        Text(
+          supportingText,
+          style: errorText == null
+              ? caption
+              : caption.copyWith(color: Theme.of(context).colorScheme.error),
+        ),
       ],
     );
   }

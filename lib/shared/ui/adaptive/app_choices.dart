@@ -52,7 +52,7 @@ class AppDropdown<T> extends StatelessWidget {
       );
       return decoration?.labelText == null
           ? combo
-          : f.InfoLabel(label: decoration!.labelText!, child: combo);
+          : AppFieldHeader(label: decoration!.labelText!, child: combo);
     }
     if (_material(context)) {
       final menu = DropdownMenu<T>(

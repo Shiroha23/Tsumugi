@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/providers.dart';
@@ -119,6 +120,27 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
         onChanged: _saving ? null : (v) => setState(() => _values[s.key] = v),
       ),
     ),
+    // Windows 照 WinUI ToggleSwitch：标题在上，开关右侧写「开」/「关」，与上下字段同一种标题。
+    SourceSettingType.switchType
+        when AppPlatformStyle.of(context) == AppPlatformStyle.fluent =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: AppFieldHeader(
+          label: s.label,
+          child: Row(
+            spacing: 12,
+            children: [
+              AppSwitch(
+                value: _values[s.key] == true,
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _values[s.key] = v),
+              ),
+              ExcludeSemantics(child: Text(_values[s.key] == true ? '开' : '关')),
+            ],
+          ),
+        ),
+      ),
     SourceSettingType.switchType => AppSwitchTile(
       contentPadding: EdgeInsets.zero,
       title: Text(s.label),

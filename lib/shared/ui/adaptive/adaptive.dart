@@ -58,3 +58,25 @@ void _selectionFeedback(BuildContext context) {
 
 bool _fluent(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+
+/// WinUI 表单控件的 `Header`：正文字号、主文字色，在控件上方，间距 8
+/// （TextBoxTopHeaderMargin / ComboBoxTopHeaderMargin / ToggleSwitchTopHeaderMargin 均为 0,0,0,8）。
+class AppFieldHeader extends StatelessWidget {
+  const AppFieldHeader({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExcludeSemantics(
+        child: Text(label, style: f.FluentTheme.of(context).typography.body),
+      ),
+      const SizedBox(height: 8),
+      Semantics(label: label, child: child),
+    ],
+  );
+}
