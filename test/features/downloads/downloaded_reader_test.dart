@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/comic/reader/reader_providers.dart';
 import 'package:tsumugi/features/downloads/download_dialog.dart';
@@ -275,6 +276,68 @@ void main() {
       ['线路 B:1:b2', '线路 B:2:b3'],
     ]);
   });
+
+  testWidgets(
+    '下载对话框：后台说明只在手机上出现，桌面不提 Android / iOS',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            downloadManagerProvider.overrideWithValue(_RecordingManager([])),
+          ],
+          // 只看文字；Windows 上也用 Material 外观，免得要搭 FluentApp。
+          child: AppPlatformStyleScope(
+            style: AppPlatformStyle.material,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDownloadDialog(
+                    context,
+                    item: const LibraryItem(
+                      sourceId: _sourceId,
+                      itemId: _itemId,
+                      title: '虚构作品',
+                      mediaType: MediaType.comic,
+                    ),
+                    detail: const Detail(
+                      id: _itemId,
+                      title: '虚构作品',
+                      groups: [
+                        UnitGroup(
+                          name: '线路 A',
+                          units: [Unit(id: 'a1', title: 'A1')],
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: const Text('打开'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final note = find.textContaining('下载遵守该源的限速');
+      final text = tester.widget<Text>(note).data!;
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          expect(text, endsWith('下载遵守该源的限速；切到后台后继续。'));
+        case TargetPlatform.iOS:
+          expect(text, endsWith('下载遵守该源的限速；切到后台后只能继续约 30 秒。'));
+        default:
+          expect(text, endsWith('下载遵守该源的限速。'));
+      }
+      expect(text, isNot(contains('Android')));
+      expect(text, isNot(contains('iOS')));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 }
 
 class _RecordingManager implements DownloadManager {

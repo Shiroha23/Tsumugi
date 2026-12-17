@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -185,9 +186,9 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
             Text(
               _video
                   ? '将下载 $count 集（已下载的剧集跳过），用于应用内离线播放。'
-                        '直播与不支持的加密方式不能下载。下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。'
+                        '直播与不支持的加密方式不能下载。下载遵守该源的限速$_backgroundNote。'
                   : '将下载 $count 章（已下载的章节跳过），用于应用内离线阅读。'
-                        '下载遵守该源的限速；Android 上切到后台后继续，iOS 上只能在后台继续约 30 秒。',
+                        '下载遵守该源的限速$_backgroundNote。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -259,3 +260,10 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         ],
       );
 }
+
+/// 切到后台后的下载行为只在手机上说明（architecture §4.5.1）；桌面没有这个限制。
+String get _backgroundNote => switch (defaultTargetPlatform) {
+  TargetPlatform.android => '；切到后台后继续',
+  TargetPlatform.iOS => '；切到后台后只能继续约 30 秒',
+  _ => '',
+};
