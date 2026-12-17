@@ -176,9 +176,12 @@ class AppDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_fluent(context)) {
+      // 照 WinUI ContentDialog：主按钮（强调色）在最左，其次是其他按钮，关闭按钮「取消」在最右。
+      bool primary(AppDialogAction<T> a) => a.isDefault || a.isDestructive;
       final defaultFirst = [
-        ...actions.where((action) => action.label != '取消'),
-        ...actions.where((action) => action.label == '取消'),
+        ...actions.where(primary),
+        ...actions.where((a) => !primary(a) && a.label != '取消'),
+        ...actions.where((a) => !primary(a) && a.label == '取消'),
       ];
       // 宽度随内容（同 WinUI ContentDialog），最小 420 照画板、最大 548 照 WinUI；
       // fluent_ui 的按钮行用 Expanded，会把对话框撑到最大宽，所以先按内容的固有宽度定宽。

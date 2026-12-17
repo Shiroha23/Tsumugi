@@ -91,6 +91,43 @@ void main() {
     expect(await widthFor('很长的说明' * 40), 548);
   });
 
+  testWidgets('Fluent 对话框按钮：主按钮最左，其他居中，取消最右', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AppPlatformStyleScope(
+        style: AppPlatformStyle.fluent,
+        child: f.FluentApp(
+          home: Builder(
+            builder: (context) => f.Button(
+              onPressed: () => showAppDialog<void>(
+                context: context,
+                title: const Text('源设置'),
+                content: const Text('示例'),
+                actions: [
+                  AppDialogAction(label: '恢复默认', onPressed: () {}),
+                  AppDialogAction(
+                    label: '保存',
+                    isDefault: true,
+                    onPressed: () {},
+                  ),
+                  AppDialogAction(label: '取消', onPressed: () {}),
+                ],
+              ),
+              child: const Text('打开'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    double x(String label) => tester.getCenter(find.text(label)).dx;
+    expect(x('保存'), lessThan(x('恢复默认')));
+    expect(x('恢复默认'), lessThan(x('取消')));
+  });
+
   testWidgets('旧版标题栏下，Fluent 页头在可返回时补返回按钮', (tester) async {
     await pushHeaderPage(tester);
     final back = find.bySemanticsLabel('返回');
