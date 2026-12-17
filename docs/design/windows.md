@@ -72,7 +72,7 @@
 
 ### 1.4 圆角、间距、尺寸
 
-- **圆角**：控件、`ToolTip`、设置卡片行、进度条与滑块 4（`ControlCornerRadius`）；弹出层、对话框、窗口 8（`OverlayCornerRadius`）；内容卡片、内容 Layer、横幅 8（本文决定）；封面 4。不使用其他值（源应用头部 32×32 的源图标块为 6，是放大的源图标，按比例取值）。
+- **圆角**：控件、`ToolTip`、设置卡片行与滑块 4（`ControlCornerRadius`）；进度条照 WinUI 为 1.5（底轨 0.5）；弹出层、对话框、窗口 8（`OverlayCornerRadius`）；内容卡片、内容 Layer、横幅 8（本文决定）；封面 4。不使用其他值（源应用头部 32×32 的源图标块为 6，是放大的源图标，按比例取值）。
 - **间距**（Learn「Content layout and spacing」）：按钮之间 8，控件与上方标题 8，控件与旁边标签 12，内容区块（卡片、表面）之间 12，表面到边缘 16。同一组设置卡片行之间 4、组与组之间 28（本文决定，照 Windows 11 设置）。
 - **控件高度**：按钮内边距 11,5,11,6、描边 1，高度由内容决定（Body 文字时约 32）；`TextBox` 内边距 10,5,6,6；导航项高 36、相邻项间隔 2（行距 38，照画板）；设置卡片行与列表行最小 68。
 - **点击区域**：鼠标最小 32×32；可能用触摸的控件（阅读器、播放控件）最小 40×40。
@@ -159,6 +159,7 @@
 - **临时提示**（复制成功等直接回应用户操作的一句话反馈，照定稿画板「状态与弹出层」第 9 个窗口）：不用 InfoBar（上一条：InfoBar 内嵌、不回应用户操作；其信息底色 `systemFillColorAttentionBackground` 半透明，浮在内容上会透出阴影而发灰）。改用与 `MenuFlyout` 相同的浮出层表面：Acrylic、圆角 8、1 px 浮出层描边与浮出层阴影，深色同样沿用 `MenuFlyout` 的深色表面。位置在内容区底部水平居中、距底 24；高 48，左 16 右 8，内容依次为 16 的强调色信息图标、Body Strong 文字、32×32 的关闭按钮（✕）。显示 3 秒后自动消失，也可点 ✕ 关闭；出现与消失用 §7「浮出层」的动画。同一时刻只显示一条，新的替换旧的。
 - **骨架**：与成品同尺寸、同圆角，底 `subtleFillColorSecondary`，透明度 1.2 s 呼吸；「减弱动态效果」开启时静止。
 - **ProgressRing**：页面级刷新放在页面标题右侧，16；按钮内的等待替换按钮图标，16。
+- **ProgressBar**（WinUI 源码 `ProgressBar_themeresources.xaml`）：进度条高 3（`ProgressBarMinHeight`）、圆角 1.5，强调色；底轨是一条居中的 1 px 细线（`ProgressBarTrackHeight`，圆角 0.5），颜色 `ControlStrongStrokeColorDefault`（浅色 #72000000、深色 #8BFFFFFF）。底轨不与进度条同粗。
 - **空状态**：内容区水平居中、图标顶部距内容 Layer 顶部约 236（照画板）：48 线性图标（`textFillColorSecondary`）、Subtitle 标题、Body 次要色说明、主按钮。
 - **ContentDialog**（Learn「Dialogs」与 WinUI 源码）：用于确认用户操作。宽度随内容，最小 420（照画板「状态与弹出层」第 7 个窗口；WinUI 默认最小 320）、最大 548，内边距 24、按钮间距 8。按钮顺序照 WinUI：主按钮（强调色）在左、文字写明动作（如「删除配置」），次按钮（如「恢复默认」）在中，关闭按钮「取消」在右；危险操作不设 `DefaultButton`，回车不会触发删除。
 - **表单字段的标题**（WinUI TextBox / ComboBox / ToggleSwitch 的 `Header`）：三种控件用同一种标题，正文字号、主文字色、标题在控件上方、间距 8；ToggleSwitch 在开关右侧显示状态文字「开」/「关」。对话框里的设置项（如源设置）按此排列；设置页的卡片行仍用 SettingsCard。
@@ -317,6 +318,7 @@
 | 内容卡片 | [Learn「Layering」](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) 的 Card elevation 8 | 1 epx 描边、圆角 8、无阴影 | — | 无阴影（照画板） |
 | 列表分组标题 | Learn「App settings」推荐 Body Strong | 各列表统一 14 / 600 主文字色 | — | 复用分组标题（照画板） |
 | 下载行进度条 | 规范未指定应用内进度条长度 | 最大宽 360 | — | 最大宽 360（照画板） |
+| 进度条底轨 | WinUI 源码：`ProgressBarTrackHeight` 1、`ProgressBarMinHeight` 3、底轨色 `ControlStrongStrokeColorDefault` | 1 px 细线，进度 3 | 底轨与进度同粗，底色 `inactiveBackgroundColor` | 按 WinUI（覆盖 `fluent_ui` 默认） |
 | 设置根页 | 规范由应用决定入口及顺序 | 外观、视频、WebDAV 同步、关于 Tsumugi | — | 四项依画板顺序排列（照画板） |
 | 设置子页面包屑 | WinUI 提供 BreadcrumbBar；应用决定文字层级 | 父级次要色、分隔符三级色、当前页主色，Title 28/600 | — | Title 与三段颜色（照画板） |
 | InfoBar | [Learn「InfoBar」](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/infobar) 提供内嵌标题、说明及操作 | 撑满最大 900，按状态显示说明与操作 | — | 撑满并限制为 900（照画板） |
