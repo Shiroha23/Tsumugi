@@ -87,7 +87,7 @@
 | 窗口宽度 | 模式 | 窗格 |
 |---|---|---|
 | ≥ 1008 | LeftExpanded | 展开宽 **280**（照画板；WinUI `OpenPaneLength` 默认 320，见 §9） |
-| 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；点汉堡按钮以覆盖方式临时展开，浮出的窗格为 Acrylic（同 LeftMinimal） |
+| 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；汉堡按钮在标题栏（照画板，同 LeftMinimal），点开以覆盖方式临时展开，浮出的窗格为 Acrylic（同 LeftMinimal） |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格（Acrylic） |
 
 窗格内容自上而下：搜索框 `TextBox` → 收藏 / 历史 / 下载 → 分隔线（`NavigationViewItemSeparator`）→ 源（按用户排序，最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。窗格里的源由用户排序：顺序与源管理页相同（在源管理页拖动调整），取前 8 个；不按最近打开排序，点击某个源不会改变它的位置（照画板评论：源列表的排序由用户决定）。Compact 模式：源图标块接在分隔线后，「源管理」图标在底部「设置」上方。Compact 模式下搜索框收成放大镜图标，点击后展开窗格并聚焦搜索框。
@@ -106,7 +106,7 @@
 
 ## 3. 外壳
 
-- **标题栏**（Learn「Title bar」）：高 32，延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。左起：返回按钮（需要时才出现；图标 16，距左边 16、距下一元素 16）、LeftMinimal 时的汉堡按钮、应用标志 16×16（圆角 4、字号 10 粗体；无返回时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是系统的最小化 / 最大化 / 关闭按钮，尺寸由系统决定。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
+- **标题栏**（Learn「Title bar」）：高 32，延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。左起：返回按钮（需要时才出现；图标 16，距左边 16、距下一元素 16）、LeftCompact 与 LeftMinimal 时的汉堡按钮（照画板；WinUI 默认在窗格顶部，见 §9）、应用标志 16×16（圆角 4、字号 10 粗体；无返回时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是系统的最小化 / 最大化 / 关闭按钮，尺寸由系统决定。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
 - **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。
 - **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16，图标与文字间距 14、左内边距 12（本文决定，照画板）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
@@ -290,6 +290,7 @@
 |---|---|---|---|---|
 | 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320（源码） | 280 | 320 | **280**（照画板） |
 | Compact 图标条宽度 | WinUI `CompactPaneLength` 默认 48（源码） | 48 | 50 | 48（覆盖 `fluent_ui` 默认） |
+| Compact 汉堡按钮位置 | WinUI `NavigationView` 的 `PaneToggleButton` 在窗格顶部（源码） | 标题栏，与 Minimal 相同 | 窗格顶部 | 标题栏（照画板评论，2026-12-18） |
 | Caption 字重 | Learn 字阶表为「Small」字形；最小字号规则写「12px Regular」 | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
 | 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
 | 设置与列表页内容最大宽 | Learn「App settings」约 1000–1100 | 900 | — | 900（照画板） |

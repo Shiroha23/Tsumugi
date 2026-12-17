@@ -160,6 +160,26 @@ void main() {
     await app.dispose(tester);
   });
 
+  for (final width in [600.0, 900.0]) {
+    testWidgets('宽度 $width 时 Alt+Z 切换窗格', variant: windows, (tester) async {
+      final app = makeApp();
+      await app.pump(tester, size: Size(width, 800), app: const TsumugiApp());
+      final view = tester.state<f.NavigationViewState>(
+        find.byType(f.NavigationView),
+      );
+      bool open() => view.isMinimalPaneOpen || view.compactOverlayOpen;
+      expect(open(), isFalse);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+      expect(find.text('Z'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(open(), isTrue);
+      await app.dispose(tester);
+    });
+  }
+
   for (final width in [440.0, 740.0, 1200.0]) {
     testWidgets('Ctrl+K 在宽度 $width 聚焦窗格搜索', variant: windows, (tester) async {
       final app = makeApp();

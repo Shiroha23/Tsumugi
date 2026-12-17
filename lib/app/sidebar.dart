@@ -96,6 +96,14 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   final _paneScroll = ScrollController();
   final _indicatorAnchors = <Key, GlobalKey>{};
   void _togglePane() => _view.currentState?.togglePane();
+  bool _dismissPane() {
+    final view = _view.currentState;
+    if (view == null || !view.isPaneOpen) return false;
+    view.closePane();
+    return true;
+  }
+
+  late final _captionActions = (toggle: _togglePane, dismiss: _dismissPane);
   WindowPaneToggleController? _captionToggle;
   late final _search = TextEditingController(
     text:
@@ -114,7 +122,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final captionToggle = _captionToggle;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (captionToggle?.attached == true &&
-          captionToggle!.value == _togglePane) {
+          captionToggle!.value == _captionActions) {
         captionToggle.value = null;
       }
     });
@@ -307,16 +315,16 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         fluent.brightness,
       );
       final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
-      final minimalCaption =
-          captionToggle != null && mode == f.PaneDisplayMode.minimal;
+      final toggleInCaption =
+          captionToggle != null && mode != f.PaneDisplayMode.expanded;
       final current = ModalRoute.isCurrentOf(context) ?? true;
       if (captionToggle != null) {
         _captionToggle = captionToggle;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !captionToggle.attached) return;
-          if (current && minimalCaption) {
-            captionToggle.value = _togglePane;
-          } else if (captionToggle.value == _togglePane) {
+          if (current && toggleInCaption) {
+            captionToggle.value = _captionActions;
+          } else if (captionToggle.value == _captionActions) {
             captionToggle.value = null;
           }
         });
@@ -462,6 +470,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
               color: indicatorColor,
               child: f.NavigationView(
                 key: _view,
+                compactPaneUsesOverlay: true,
                 contentShape: const RoundedRectangleBorder(),
                 onOpenSearch: _openSearch,
                 paneBodyBuilder: (_, _) => Focus(
@@ -494,7 +503,8 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   items: items,
                   footerItems: footer,
                   toggleable: mode != f.PaneDisplayMode.expanded,
-                  toggleButton: minimalCaption
+                  toggleButton:
+                      toggleInCaption || mode == f.PaneDisplayMode.expanded
                       ? null
                       : KeyTipScope.wrap(
                           context,

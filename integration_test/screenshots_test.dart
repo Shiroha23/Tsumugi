@@ -534,16 +534,16 @@ void registerScreenshots({bool layoutOnly = false}) {
                 size,
               );
               if (fluent && page.key == 'sources' && size.width < 1008) {
-                final toggle = find.byType(f.PaneToggleButton).hitTestable();
-                await tester.tap(toggle.first);
+                final view = tester.state<f.NavigationViewState>(
+                  find.byType(f.NavigationView),
+                );
+                view.togglePane();
                 await _shot(
                   tester,
                   'fluent-${brightness.name}-${size.width.toInt()}-sources-pane-open',
                   size,
                 );
-                tester
-                    .state<f.NavigationViewState>(find.byType(f.NavigationView))
-                    .closePane();
+                view.closePane();
                 await tester.pumpAndSettle();
               }
             }
