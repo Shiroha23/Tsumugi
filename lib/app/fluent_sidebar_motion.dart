@@ -242,6 +242,8 @@ class _ReducedPaneState extends State<_ReducedPane>
                                 tint: theme.overlayBackgroundColor,
                                 tintAlpha: .9,
                                 blurAmount: 50,
+                                // 阴影由 Acrylic 只画在形状外侧，同常规的覆盖式窗格。
+                                elevation: 10,
                                 shape: RoundedRectangleBorder(
                                   borderRadius:
                                       const BorderRadiusDirectional.horizontal(

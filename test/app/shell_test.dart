@@ -92,49 +92,61 @@ void main() {
     expect(sidebarSelection('/source/a'), isNull);
   });
 
-  for (final (mode, size) in [('Minimal', _compact), ('Compact', _medium)]) {
-    testWidgets('$mode 覆盖式展开的窗格用 Acrylic', (tester) async {
-      final app = await _pump(tester, size);
-      Finder paneAcrylic() => find.ancestor(
-        of: _sidebar(SidebarItem.library).hitTestable(),
-        matching: find.byType(f.Acrylic),
-      );
-      expect(paneAcrylic(), findsNothing);
-      await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
-      await tester.pumpAndSettle();
-      // WinUI NavigationViewDefaultPaneBackground = AcrylicInAppFillColorDefaultBrush。
-      expect(paneAcrylic(), findsOneWidget);
-      // 阴影由 Acrylic 画在形状外侧；外层不能再画 BoxShadow，
-      // 否则 BackdropFilter 会把窗格自己的阴影采样进材质而发暗。
-      expect(tester.widget<f.Acrylic>(paneAcrylic()).elevation, 10);
-      final shadowed = find.ancestor(
-        of: paneAcrylic(),
-        matching: find.byWidgetPredicate(
-          (w) =>
-              w is DecoratedBox &&
-              w.decoration is BoxDecoration &&
-              ((w.decoration as BoxDecoration).boxShadow?.isNotEmpty ?? false),
-        ),
-      );
-      expect(shadowed, findsNothing);
-
-      // Acrylic 的阴影画在形状外侧，窗格外层不能再裁剪（否则阴影被裁掉）。
-      // 从 Acrylic 往上直到整窗的 Stack，不应有任何裁剪。
-      final clips = <String>[];
-      for (
-        RenderObject? r = tester.renderObject(paneAcrylic()).parent;
-        r != null && r is! RenderStack;
-        r = r.parent
-      ) {
-        if (r is RenderClipRect ||
-            r is RenderClipPath ||
-            r is RenderClipRRect) {
-          clips.add(r.toStringShort());
+  for (final reduce in [false, true]) {
+    for (final (mode, size) in [('Minimal', _compact), ('Compact', _medium)]) {
+      testWidgets('$mode 覆盖式展开的窗格用 Acrylic${reduce ? '（减少动画）' : ''}', (
+        tester,
+      ) async {
+        if (reduce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
         }
-      }
-      expect(clips, isEmpty);
-      await app.dispose(tester);
-    });
+        final app = await _pump(tester, size);
+        Finder paneAcrylic() => find.ancestor(
+          of: _sidebar(SidebarItem.library).hitTestable(),
+          matching: find.byType(f.Acrylic),
+        );
+        expect(paneAcrylic(), findsNothing);
+        await tester.tap(find.byType(f.PaneToggleButton).hitTestable().first);
+        await tester.pumpAndSettle();
+        // WinUI NavigationViewDefaultPaneBackground = AcrylicInAppFillColorDefaultBrush。
+        expect(paneAcrylic(), findsOneWidget);
+        // 阴影由 Acrylic 画在形状外侧；外层不能再画 BoxShadow，
+        // 否则 BackdropFilter 会把窗格自己的阴影采样进材质而发暗。
+        expect(tester.widget<f.Acrylic>(paneAcrylic()).elevation, 10);
+        final shadowed = find.ancestor(
+          of: paneAcrylic(),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                ((w.decoration as BoxDecoration).boxShadow?.isNotEmpty ??
+                    false),
+          ),
+        );
+        expect(shadowed, findsNothing);
+
+        // Acrylic 的阴影画在形状外侧，窗格外层不能再裁剪（否则阴影被裁掉）。
+        // 从 Acrylic 往上直到整窗的 Stack，不应有任何裁剪。
+        final clips = <String>[];
+        for (
+          RenderObject? r = tester.renderObject(paneAcrylic()).parent;
+          r != null && r is! RenderStack;
+          r = r.parent
+        ) {
+          if (r is RenderClipRect ||
+              r is RenderClipPath ||
+              r is RenderClipRRect) {
+            clips.add(r.toStringShort());
+          }
+        }
+        expect(clips, isEmpty);
+        await app.dispose(tester);
+      });
+    }
   }
 
   testWidgets('最少模式：汉堡菜单切换收藏 / 源管理 / 设置', (tester) async {
