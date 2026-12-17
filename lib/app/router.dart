@@ -39,6 +39,7 @@ import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'framed_page.dart';
 import 'shell.dart';
+import 'single_shell_host.dart';
 import 'window_chrome.dart';
 
 part 'router.g.dart';
@@ -71,7 +72,10 @@ GoRouter router(Ref ref) {
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
       pageBuilder: (_, state, shell) => fluent
-          ? AppRoutePage<void>(key: state.pageKey, child: shell)
+          ? AppRoutePage<void>(
+              key: state.pageKey,
+              child: SingleShellHost(shell: shell),
+            )
           : NoTransitionPage<void>(
               key: state.pageKey,
               child: AppShell(shell: shell, location: state.uri.path),
