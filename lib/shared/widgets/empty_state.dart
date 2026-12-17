@@ -10,11 +10,13 @@ class EmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
+    this.description,
     this.action,
   });
 
   final IconData icon;
   final String message;
+  final String? description;
   final Widget? action;
 
   @override
@@ -43,6 +45,14 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: theme.typography.subtitle,
               ),
+              if (description case final details?)
+                Text(
+                  details,
+                  textAlign: TextAlign.center,
+                  style: theme.typography.body?.copyWith(
+                    color: theme.resources.textFillColorSecondary,
+                  ),
+                ),
               ?action,
             ],
           ),
@@ -59,7 +69,7 @@ class EmptyState extends StatelessWidget {
             AppIcon(icon, size: 56, color: color),
             const SizedBox(height: 12),
             Text(
-              message,
+              description == null ? message : '$message\n$description',
               textAlign: TextAlign.center,
               style: TextStyle(color: color),
             ),

@@ -1,14 +1,19 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/fluent_layout.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
+import '../../settings/fluent_settings_page.dart';
 import '../labels.dart';
+import '../sources_routes.dart';
 import 'repository_install_dialog.dart';
 
 /// 浏览一个仓库的源：按类型 / 语言 / NSFW 过滤，安装或更新。
@@ -24,9 +29,15 @@ class RepositoryBrowsePage extends ConsumerStatefulWidget {
 }
 
 class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
+  static const _parents = [
+    ('源管理', SourcesRoutes.manage),
+    ('规则仓库', SourcesRoutes.repositories),
+  ];
+
   MediaType? _type;
   String? _lang;
   bool _hideNsfw = false;
+  String _query = '';
 
   Future<void> _install(
     SubscribedRepository repo,
@@ -46,9 +57,142 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     }
   }
 
+  Widget _entryTile(
+    SubscribedRepository repo,
+    RepositoryEntry entry,
+    InstalledSource? installed,
+  ) => _EntryTile(
+    entry: entry,
+    state: entryState(repo.url, entry, installed),
+    installedVersion: installed?.version,
+    onInstall: () => _install(repo, entry),
+  );
+
+  Widget _buildFluent(
+    SubscribedRepository repo,
+    Map<String, InstalledSource> installed,
+  ) {
+    final types = {for (final entry in repo.entries) entry.type};
+    final langs = {for (final entry in repo.entries) ?entry.lang}.toList()
+      ..sort();
+    final type = types.contains(_type) ? _type : null;
+    final lang = langs.contains(_lang) ? _lang : null;
+    final visible = [
+      for (final entry in repo.entries)
+        if ((type == null || entry.type == type) &&
+            (lang == null || entry.lang == lang) &&
+            !(_hideNsfw && entry.nsfw) &&
+            entry.name.toLowerCase().contains(_query))
+          entry,
+    ];
+    return FluentSettingsPage(
+      parents: _parents,
+      section: repo.name,
+      actions: [
+        AppPageAction.custom(
+          SizedBox(
+            width: 200,
+            child: f.TextBox(
+              placeholder: '筛选源',
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            ),
+          ),
+        ),
+      ],
+      selector: FluentContentWidth(
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              FluentSelectorBar<Object>(
+                segments: [
+                  const AppSegment(value: '全部', label: Text('全部')),
+                  for (final type in MediaType.values)
+                    if (types.contains(type))
+                      AppSegment(value: type, label: Text(type.label)),
+                ],
+                selected: type ?? '全部',
+                onChanged: (value) =>
+                    setState(() => _type = value is MediaType ? value : null),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (langs.isNotEmpty)
+                    SizedBox(
+                      width: 160,
+                      // 「全部语言」用空串而不是 null：ComboBox 把 null 当作没有选中，
+                      // 会显示居中的占位文字，而 WinUI 的选中项靠左。
+                      child: AppDropdown<String>(
+                        value: lang ?? '',
+                        semanticLabel: '语言',
+                        isExpanded: true,
+                        overflow: TextOverflow.ellipsis,
+                        onChanged: (value) => setState(
+                          () => _lang = value == null || value.isEmpty
+                              ? null
+                              : value,
+                        ),
+                        items: [
+                          const AppDropdownItem(value: '', label: '全部语言'),
+                          for (final language in langs)
+                            AppDropdownItem(value: language, label: language),
+                        ],
+                      ),
+                    ),
+                  f.Checkbox(
+                    content: const Text('隐藏 NSFW'),
+                    checked: _hideNsfw,
+                    onChanged: (value) =>
+                        setState(() => _hideNsfw = value ?? false),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      fill: visible.isEmpty
+          ? EmptyState(
+              icon: Icons.extension_outlined,
+              message: repo.index == null ? '无法读取该仓库的索引，请刷新' : '没有符合条件的源',
+            )
+          : null,
+      children: [
+        if (repo.lastError case final error?)
+          f.InfoBar(
+            severity: f.InfoBarSeverity.error,
+            title: const Text('上次检查失败'),
+            content: Text(
+              [
+                repo.lastErrorMessage ?? error.name,
+                if (repo.index != null) '以下为上次成功取得的列表。',
+              ].join('\n'),
+            ),
+          ),
+        for (final entry in visible)
+          _entryTile(repo, entry, installed[entry.id]),
+      ],
+    );
+  }
+
+  static const _skeleton = SkeletonTile(
+    leading: SkeletonBox(width: 24, height: 24, radius: 6),
+    subtitleLines: 1,
+    trailing: SkeletonBox(width: 56, height: 36, radius: 10),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final repos = ref.watch(subscribedRepositoriesProvider).value;
+    final repositories = ref.watch(subscribedRepositoriesProvider);
+    final repos = repositories.value;
     final installed = {
       for (final s
           in ref.watch(installedSourcesProvider()).value ??
@@ -56,6 +200,21 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
         s.id: s,
     };
     final repo = repos?.where((r) => r.url == widget.url).firstOrNull;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      if (repo != null) return _buildFluent(repo, installed);
+      return FluentSettingsPage(
+        parents: _parents,
+        section: '仓库详情',
+        children: [
+          if (repositories.error case final error?)
+            EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error')
+          else if (repos == null)
+            for (var i = 0; i < 4; i++) _skeleton
+          else
+            const EmptyState(icon: f.WindowsIcons.package, message: '仓库已退订'),
+        ],
+      );
+    }
     if (repos == null) {
       return AppPage(
         body: Column(
@@ -80,15 +239,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
               ),
             ),
             const AppDivider(),
-            const Expanded(
-              child: SkeletonList(
-                tile: SkeletonTile(
-                  leading: SkeletonBox(width: 24, height: 24, radius: 6),
-                  subtitleLines: 1,
-                  trailing: SkeletonBox(width: 56, height: 36, radius: 10),
-                ),
-              ),
-            ),
+            const Expanded(child: SkeletonList(tile: _skeleton)),
           ],
         ),
       );
@@ -178,12 +329,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     itemCount: visible.length,
                     itemBuilder: (context, i) {
                       final e = visible[i];
-                      return _EntryTile(
-                        entry: e,
-                        state: entryState(repo.url, e, installed[e.id]),
-                        installedVersion: installed[e.id]?.version,
-                        onInstall: () => _install(repo, e),
-                      );
+                      return _entryTile(repo, e, installed[e.id]);
                     },
                   ),
           ),
@@ -241,11 +387,28 @@ class _EntryTile extends StatelessWidget {
         child: Text('不可用'),
       ),
     };
+    final key = ValueKey('repo-entry-${e.id}');
+    final title = Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final description = Text(
+      subtitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return FluentCardRow(
+        key: key,
+        height: 60,
+        leading: FluentSourceIcon(e.name, size: 20),
+        title: title,
+        subtitle: description,
+        trailing: trailing,
+      );
+    }
     return AppListTile(
-      key: ValueKey('repo-entry-${e.id}'),
+      key: key,
       leading: Icon(e.type.icon),
-      title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: title,
+      subtitle: description,
       trailing: trailing,
     );
   }

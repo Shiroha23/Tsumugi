@@ -21,6 +21,7 @@ import 'labels.dart';
 import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
 import 'source_actions.dart';
+import 'sources_routes.dart';
 
 /// 源管理（`/sources/manage`，architecture §4.7）：导入、规则仓库、启用、排序、更新与源操作。
 class SourcesPage extends ConsumerStatefulWidget {
@@ -93,9 +94,15 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     sessions.remove(source.id);
   }
 
-  void _openRepositories() => Navigator.of(context).push(
-    AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
-  );
+  void _openRepositories() {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      context.go(SourcesRoutes.repositories);
+    } else {
+      Navigator.of(context).push(
+        AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
+      );
+    }
+  }
 
   Future<void> _update(SourceUpdateAvailable update) async {
     final result = await showRepositoryInstallDialog(

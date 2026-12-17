@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/me/me_routes.dart';
 import '../features/sources/import_source_dialog.dart';
+import '../features/sources/sources_routes.dart';
 import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/platform_style.dart';
@@ -188,6 +189,8 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
           '/me/sync': '/me',
           '/me/about': '/me',
           MeRoutes.licenses: MeRoutes.about,
+          SourcesRoutes.repositories: SourcesRoutes.manage,
+          SourcesRoutes.repositoryBrowse: SourcesRoutes.repositories,
         }[path];
 
   void _goBack() {

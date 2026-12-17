@@ -24,6 +24,8 @@ import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
+import '../features/sources/repository/repositories_page.dart';
+import '../features/sources/repository/repository_browse_page.dart';
 import '../features/sources/sources_launcher_page.dart';
 import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
@@ -122,7 +124,26 @@ GoRouter router(Ref ref) {
                 inFrame: fluent,
               ),
               routes: [
-                if (!fluent)
+                if (fluent)
+                  GoRoute(
+                    path: SourcesRoutes.repositoriesPattern,
+                    pageBuilder: (_, state) =>
+                        _page(state, const RepositoriesPage(), inFrame: true),
+                    routes: [
+                      GoRoute(
+                        path: SourcesRoutes.repositoryBrowsePattern,
+                        pageBuilder: (_, state) {
+                          final url = state.uri.queryParameters['url'] ?? '';
+                          return _page(
+                            state,
+                            RepositoryBrowsePage(key: ValueKey(url), url: url),
+                            inFrame: true,
+                          );
+                        },
+                      ),
+                    ],
+                  )
+                else
                   GoRoute(
                     path: SourcesRoutes.managePattern,
                     pageBuilder: (_, state) =>

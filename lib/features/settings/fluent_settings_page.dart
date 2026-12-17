@@ -12,6 +12,8 @@ class FluentSettingsPage extends StatelessWidget {
     this.section,
     this.parents = const [('设置', MeRoutes.root)],
     this.actions = const [],
+    this.selector,
+    this.fill,
     required this.children,
   });
 
@@ -22,11 +24,22 @@ class FluentSettingsPage extends StatelessWidget {
 
   /// 标题行右侧的控件（如筛选框）。
   final List<AppPageAction> actions;
+  final Widget? selector;
   final List<Widget> children;
+
+  /// 内容末尾需要占满可见区域的控件，例如空状态。
+  final Widget? fill;
 
   @override
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
+    final content = FluentContentWidth(
+      child: Column(
+        spacing: 4,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
     return AppPage(
       title: section == null ? '设置' : null,
       titleWidget: section == null
@@ -65,18 +78,21 @@ class FluentSettingsPage extends StatelessWidget {
       actions: actions,
       fluentCaptionBackOnly: true,
       fluentBodyInsets: true,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          FluentContentWidth(
-            child: Column(
-              spacing: 4,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+      fluentTitleSelector: selector,
+      body: fill == null
+          ? ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [content],
+            )
+          : CustomScrollView(
+              slivers: [
+                if (children.isNotEmpty) SliverToBoxAdapter(child: content),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: FluentContentWidth(child: fill!),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

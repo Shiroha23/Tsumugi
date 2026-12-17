@@ -256,6 +256,8 @@ class _FluentCardRowState extends State<FluentCardRow> {
     final revealTrailingAction =
         trailingAction != null && !trailingActionAlwaysVisible;
     final actionVisible = _hovered || _focused;
+    final navigationChevron =
+        trailing is Icon && trailing.icon == f.WindowsIcons.chevron_right;
     final content = ConstrainedBox(
       // f.Card 在外面再加 1px 描边；WinUI 的最小高度含描边，这里先减掉。
       constraints: BoxConstraints(minHeight: contentCard ? height : height - 2),
@@ -297,7 +299,7 @@ class _FluentCardRowState extends State<FluentCardRow> {
                 ],
               ),
             ),
-            if (trailing case final action?)
+            if (trailing case final action? when !navigationChevron)
               if (settingsRow && action is! Icon)
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 120),
@@ -322,6 +324,7 @@ class _FluentCardRowState extends State<FluentCardRow> {
               )
             else
               ?trailingAction,
+            if (navigationChevron) trailing,
           ],
         ),
       ),

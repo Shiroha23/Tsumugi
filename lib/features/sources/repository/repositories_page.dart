@@ -1,12 +1,18 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/fluent_layout.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/app_route_page.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../sources/repository/providers.dart';
+import '../../settings/fluent_settings_page.dart';
+import '../sources_routes.dart';
 import 'repository_browse_page.dart';
 import 'repository_install_dialog.dart';
 
@@ -87,6 +93,99 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
     if (mounted) _showSnack('已更新 $done 个源');
   }
 
+  Widget _buildFluent(
+    BuildContext context,
+    AsyncValue<List<SubscribedRepository>> repos,
+    List<SourceUpdateAvailable> updates,
+  ) {
+    final theme = f.FluentTheme.of(context);
+    final add = AppButton(
+      onPressed: _add,
+      icon: const Icon(f.WindowsIcons.add),
+      child: const Text('添加仓库'),
+    );
+    return FluentSettingsPage(
+      parents: const [('源管理', SourcesRoutes.manage)],
+      section: '规则仓库',
+      actions: [
+        AppPageAction.custom(
+          AppButton(
+            variant: AppButtonVariant.secondary,
+            onPressed: _refresh,
+            icon: const Icon(f.WindowsIcons.refresh),
+            child: const Text('检查更新'),
+          ),
+        ),
+        AppPageAction.custom(add),
+      ],
+      fill: repos.value?.isEmpty == true
+          ? EmptyState(
+              icon: f.WindowsIcons.package,
+              message: '还没有订阅任何仓库',
+              description: '仓库只是分发渠道，只订阅你信任的仓库。',
+              action: add,
+            )
+          : null,
+      children: switch (repos) {
+        AsyncValue(:final value?) when value.isEmpty => const [],
+        AsyncValue(:final value?) => [
+          if (updates.isNotEmpty)
+            f.InfoBar(
+              severity: f.InfoBarSeverity.info,
+              title: LayoutBuilder(
+                builder: (context, constraints) => SizedBox(
+                  width: constraints.maxWidth,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      const Text('有更新'),
+                      Expanded(
+                        child: Text(
+                          '${updates.length} 个源可更新。',
+                          style: const TextStyle(fontWeight: FontWeight.w400),
+                        ),
+                      ),
+                      AppButton(
+                        variant: AppButtonVariant.secondary,
+                        onPressed: _updating ? null : () => _updateAll(updates),
+                        child: const Text('全部更新'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          for (final repo in value)
+            _RepositoryTile(
+              key: ValueKey(repo.url),
+              repository: repo,
+              onTap: () => context.go(SourcesRoutes.repository(repo.url)),
+              onUnsubscribe: () => _confirmUnsubscribe(repo),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '点击仓库查看并安装其中的源；「···」菜单里可退订（已安装的源保留）。',
+              style: theme.typography.caption?.copyWith(
+                color: theme.resources.textFillColorSecondary,
+              ),
+            ),
+          ),
+        ],
+        AsyncValue(:final error?) => [
+          EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error'),
+        ],
+        _ => [for (var i = 0; i < 4; i++) _skeleton],
+      },
+    );
+  }
+
+  static const _skeleton = SkeletonTile(
+    leading: SkeletonBox(width: 24, height: 24, radius: 6),
+    subtitleLines: 2,
+    trailing: SkeletonBox(width: 36, height: 36, radius: 10),
+  );
+
   @override
   Widget build(BuildContext context) {
     final repos = ref.watch(subscribedRepositoriesProvider);
@@ -94,6 +193,9 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
       for (final s in ref.watch(sourceRepositoryStatusProvider).values)
         if (s is SourceUpdateAvailable) s,
     ];
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return _buildFluent(context, repos, updates);
+    }
     return AppPage(
       title: '规则仓库',
       actions: [
@@ -155,13 +257,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
               EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error'),
             ],
           ),
-          _ => const SkeletonList(
-            tile: SkeletonTile(
-              leading: SkeletonBox(width: 24, height: 24, radius: 6),
-              subtitleLines: 2,
-              trailing: SkeletonBox(width: 36, height: 36, radius: 10),
-            ),
-          ),
+          _ => const SkeletonList(tile: _skeleton),
         },
       ),
     );
@@ -170,6 +266,7 @@ class _RepositoriesPageState extends ConsumerState<RepositoriesPage> {
 
 class _RepositoryTile extends StatelessWidget {
   const _RepositoryTile({
+    super.key,
     required this.repository,
     required this.onTap,
     required this.onUnsubscribe,
@@ -189,12 +286,46 @@ class _RepositoryTile extends StatelessWidget {
         : checked == null
         ? '尚未检查'
         : '上次检查 ${_formatTime(checked.toLocal())}';
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final title = Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final menu = AppMenuButton<VoidCallback>(
+      tooltip: '仓库菜单',
+      icon: fluent ? const Icon(f.WindowsIcons.more) : null,
+      onSelected: (action) => action(),
+      items: [
+        AppMenuItem(
+          value: onUnsubscribe,
+          label: '退订',
+          icon: Icons.delete_outline,
+          isDestructive: true,
+        ),
+      ],
+    );
+    if (fluent) {
+      return FluentCardRow(
+        height: 68,
+        listRow: true,
+        leading: const Icon(f.WindowsIcons.package),
+        title: title,
+        subtitle: Text(
+          r.lastError == null
+              ? '${r.url} · ${r.entries.length} 个源 · $status'
+              : status,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onPressed: onTap,
+        trailingAction: menu,
+        trailingActionAlwaysVisible: true,
+        trailing: const Icon(f.WindowsIcons.chevron_right, size: 12),
+      );
+    }
     return AppListTile(
       leading: Icon(
         r.lastError == null ? Icons.inventory_2_outlined : Icons.error_outline,
         color: r.lastError == null ? null : theme.colorScheme.error,
       ),
-      title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: title,
       subtitle: Text(
         '${r.url}\n${r.entries.length} 个源 · $status',
         maxLines: 3,
@@ -202,18 +333,7 @@ class _RepositoryTile extends StatelessWidget {
       ),
       isThreeLine: true,
       onTap: onTap,
-      trailing: AppMenuButton<VoidCallback>(
-        tooltip: '仓库菜单',
-        onSelected: (action) => action(),
-        items: [
-          AppMenuItem(
-            value: onUnsubscribe,
-            label: '退订',
-            icon: Icons.delete_outline,
-            isDestructive: true,
-          ),
-        ],
-      ),
+      trailing: menu,
     );
   }
 }
