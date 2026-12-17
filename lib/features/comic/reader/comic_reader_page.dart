@@ -11,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
-import '../../../app/window_chrome.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/image/image_providers.dart';
 import '../../../shared/image/source_image_loader.dart';

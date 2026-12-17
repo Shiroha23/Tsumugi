@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../../../app/window_chrome.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/window_fullscreen.dart';
