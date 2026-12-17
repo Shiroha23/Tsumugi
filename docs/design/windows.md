@@ -111,7 +111,7 @@
 - **导航项**：高 36、相邻项间隔 2（行距 38），Compact 图标项使用相同行距，图标 16，图标与文字间距 14、左内边距 12（本文决定，照画板）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
 - **分隔线**：收藏 / 历史 / 下载与常用源之间，1 px `dividerStrokeColorDefault`，左右各缩进 16、上下各 6（照画板）。不再有「源」分组标题和「管理」链接。
-- **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内并显示清除按钮，窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
+- **搜索框**：高 32、距标题栏底 6、距首个导航项 8、圆角 4，占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内，聚焦时显示清除按钮（同 `TextBox`），窗格不选中任何项。`Ctrl+K` 聚焦，快捷键写在 `ToolTip` 里，不写在框内。
 
 ## 4. 组件
 
@@ -146,7 +146,7 @@
 
 ### 4.4 输入与选择
 
-- `TextBox` / `AutoSuggestBox`：高 32、圆角 4；静止时底边 1 epx `controlStrongStrokeColorDefault`，聚焦时 2 epx 强调色；有内容时显示清除按钮。
+- `TextBox` / `AutoSuggestBox`：高 32、圆角 4；静止时底边 1 epx `controlStrongStrokeColorDefault`，聚焦时 2 epx 强调色；清除按钮只在聚焦且有内容时显示，失焦后即使有内容也隐藏（WinUI `TextBox` 的 `CanInvokeDeleteButton`）。
 - `ComboBox`：最小宽 160、高 32；下拉为 Acrylic 弹出层。
 - `ToggleSwitch`：轨道 40×20，拇指 12（悬停 14）；显示「开 / 关」文字（Learn「Toggle switches」：尽量用默认的 On / Off 文字）。WinUI 默认文字在开关右侧；放在设置卡片行右端时文字在开关左侧（本文决定，照 Windows 11 设置）。
 - `Slider`：轨道 4、拇指 20（内圈强调色）；数值显示在标签行右侧，不用悬停气泡。
@@ -374,6 +374,7 @@
 | 焦点框 2 + 1 | Learn「Reveal Focus」 |
 | Mica、Acrylic、Smoke 的用途；Card elevation 8 | Learn「Materials」「Layering」 |
 | 按钮与输入框内边距 | WinUI `CommonStyles/Button_themeresources.xaml`、`TextBox_themeresources.xaml`、`Common_themeresources.xaml` |
+| `TextBox` 清除按钮只在聚焦且有内容时显示 | WinUI `dxaml/xcp/core/native/text/Controls/TextBox.cpp`（`CanInvokeDeleteButton`） |
 | `ToggleSwitch` 尺寸与默认文字位置 | Learn「Toggle switches」；WinUI `CommonStyles/ToggleSwitch_themeresources.xaml` |
 | 设置卡片行 | Windows Community Toolkit `SettingsControls/src/SettingsCard/SettingsCard.xaml` |
 | 设置页最大宽、单列、分组标题 Body Strong、开关优先 | Learn「Guidelines for app settings」 |
