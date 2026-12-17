@@ -443,6 +443,7 @@ void main() {
           expect(acrylic, findsOneWidget, reason: '$ms ms');
           expect(tester.getSize(acrylic).width, paneWidth, reason: '$ms ms');
           expect(label, findsOneWidget, reason: '$ms ms');
+          expect(field, findsOneWidget, reason: '$ms ms');
         }
         previousWidth = paneWidth;
         if (!tester.binding.hasScheduledFrame) break;

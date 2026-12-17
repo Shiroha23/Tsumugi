@@ -30,7 +30,7 @@
 
 ## Compact 覆盖式窗格收起动画
 
-[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 和 [`pane.dart`](lib/src/controls/navigation/navigation_view/pane.dart) 在 Compact 浮层收起时保留 Acrylic、阴影、描边和展开的导航项布局。浮层宽度逐帧缩到 48 px，超出当前宽度的内容由浮层裁剪，搜索行沿用展开动画的窄窗格放大镜。宽度动画结束后切换到同宽的 Mica 图标条。零时长时立即切换。对应 [Windows 设计文档 §7](../../docs/design/windows.md#7-动效) 的 `OpenCompactOverlayLeft` → `ClosedCompactLeft`。
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 和 [`pane.dart`](lib/src/controls/navigation/navigation_view/pane.dart) 在 Compact 浮层收起时保留 Acrylic、阴影、描边和展开的导航项布局。浮层宽度逐帧缩到 48 px，超出当前宽度的内容由浮层裁剪，搜索行按展开宽度布局、保持搜索框，不在收起中途换成放大镜。宽度动画结束后切换到同宽的 Mica 图标条。零时长时立即切换。对应 [Windows 设计文档 §7](../../docs/design/windows.md#7-动效) 的 `OpenCompactOverlayLeft` → `ClosedCompactLeft`。
 
 ## 升级步骤
 

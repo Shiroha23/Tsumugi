@@ -1310,7 +1310,10 @@ class _OpenNavigationPaneState extends State<_OpenNavigationPane> {
       onEnd: widget.onAnimationEnd,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
+          // Tsumugi patch: while the Compact overlay collapses, the content
+          // keeps its expanded width (see the OverflowBox below), so the
+          // search field must not switch to the magnifier mid-collapse.
+          final width = widget.closing ? openPaneWidth : constraints.maxWidth;
           final content = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
