@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/access_keys.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/theme.dart';
@@ -58,7 +59,10 @@ Future<AppHarness> _pump(
       size: size,
       app: f.FluentApp.router(
         routerConfig: app.router,
-        builder: (_, child) => WindowFrame(router: app.router, child: child!),
+        // 与 app.dart 一样挂上访问键层：标题栏按钮的布局要经过它。
+        builder: (_, child) => AccessKeys(
+          child: WindowFrame(router: app.router, child: child!),
+        ),
       ),
     );
   }
@@ -252,6 +256,12 @@ void main() {
         );
         final bounds = tester.getRect(toggle);
         expect(bounds, const Rect.fromLTWH(4, 0, 40, 32));
+        // ☰ 与标志、标题同在 32 高标题栏的竖直中线上。
+        expect(
+          tester.getCenter(find.byIcon(f.WindowsIcons.global_nav_button)).dy,
+          16,
+        );
+        expect(tester.getCenter(find.byType(FluentAppMark)).dy, 16);
         expect(interactiveRects(), [
           [bounds.left, bounds.top, bounds.right, bounds.bottom],
         ]);
