@@ -187,7 +187,9 @@ class _FilterGroup extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-          ? TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)
+          ? f.FluentTheme.of(context).typography.body?.copyWith(
+              color: f.FluentTheme.of(context).resources.textFillColorSecondary,
+            )
           : null,
     );
     return Padding(
@@ -241,7 +243,7 @@ class _FilterGroup extends StatelessWidget {
     children: [
       SizedBox(
         width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-            ? 56
+            ? 44
             : (MediaQuery.sizeOf(context).width * 0.23)
                   .clamp(56.0, 112.0)
                   .toDouble(),
@@ -252,49 +254,52 @@ class _FilterGroup extends StatelessWidget {
     ],
   );
 
-  Widget _choices(
-    BuildContext context,
-    int level,
-    List<FilterOption> options,
-  ) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      spacing: 8,
-      children: [
-        for (final option in options)
-          if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent)
-            f.ToggleButton(
-              checked: filter.selected.elementAtOrNull(level) == option,
-              onChanged: filter.loading
-                  ? null
-                  : (checked) {
-                      if (checked) onSelect(level, option);
-                    },
-              style: _smallToggle,
-              child: Text(option.name),
-            )
-          else
-            AppChoiceChip(
-              label: Text(option.name),
-              selected: filter.selected[level] == option,
-              onSelected: filter.loading
-                  ? null
-                  : (selected) {
-                      if (selected) onSelect(level, option);
-                    },
-            ),
-      ],
-    ),
-  );
+  Widget _choices(BuildContext context, int level, List<FilterOption> options) {
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final toggleStyle = fluent
+        ? f.ToggleButtonThemeData(
+            checkedButtonStyle: f.ToggleButtonThemeData.standard(
+              f.FluentTheme.of(context),
+            ).checkedButtonStyle!.copyWith(padding: _smallFilterButton.padding),
+            uncheckedButtonStyle: _smallFilterButton,
+          )
+        : null;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: fluent ? 6 : 8,
+        children: [
+          for (final option in options)
+            if (toggleStyle != null)
+              SizedBox(
+                height: 28,
+                child: f.ToggleButton(
+                  checked: filter.selected.elementAtOrNull(level) == option,
+                  onChanged: filter.loading
+                      ? null
+                      : (checked) {
+                          if (checked) onSelect(level, option);
+                        },
+                  style: toggleStyle,
+                  child: Text(option.name),
+                ),
+              )
+            else
+              AppChoiceChip(
+                label: Text(option.name),
+                selected: filter.selected[level] == option,
+                onSelected: filter.loading
+                    ? null
+                    : (selected) {
+                        if (selected) onSelect(level, option);
+                      },
+              ),
+        ],
+      ),
+    );
+  }
 }
 
 const _smallFilterButton = f.ButtonStyle(
-  padding: WidgetStatePropertyAll(
-    EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-  ),
-);
-
-const _smallToggle = f.ToggleButtonThemeData(
-  checkedButtonStyle: _smallFilterButton,
-  uncheckedButtonStyle: _smallFilterButton,
+  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
 );

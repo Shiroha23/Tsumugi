@@ -159,14 +159,12 @@ class DownloadsList extends ConsumerWidget {
       final row = Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: FluentCardRow(
-          height: 60,
-          leading: SizedBox(
-            width: 32,
-            child: CoverImage(
-              sourceId: item.sourceId,
-              url: item.item.cover,
-              headers: item.item.coverHeaders,
-            ),
+          listRow: true,
+          leading: CoverImage(
+            width: 36,
+            sourceId: item.sourceId,
+            url: item.item.cover,
+            headers: item.item.coverHeaders,
           ),
           title: Text(
             item.item.title,
@@ -176,18 +174,27 @@ class DownloadsList extends ConsumerWidget {
           subtitle: running.isEmpty
               ? Text(
                   '$completed · ${formatBytes(done.fold(0, (sum, unit) => sum + unit.bytes))}${_summary(mine)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 4,
                   children: [
-                    Text('$completed${_summary(mine)}'),
+                    Text(
+                      '$completed${_summary(mine)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (mine.isNotEmpty)
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 360),
-                        child: AppProgressBar(
-                          value: (done.length + partial) / mine.length,
-                          minHeight: 3,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: AppProgressBar(
+                            value: (done.length + partial) / mine.length,
+                            minHeight: 3,
+                          ),
                         ),
                       ),
                   ],
@@ -223,7 +230,7 @@ class DownloadsList extends ConsumerWidget {
         if (rows.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 8),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+            child: FluentGroupHeading(title),
           ),
           ...rows,
         ],

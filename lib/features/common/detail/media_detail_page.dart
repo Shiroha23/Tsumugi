@@ -559,7 +559,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
-class _Header extends StatefulWidget {
+class _Header extends ConsumerStatefulWidget {
   static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
   static const coverWidth = 112.0;
   static const coverAspectRatio = coverWidth / 156;
@@ -579,10 +579,10 @@ class _Header extends StatefulWidget {
   final Widget actions;
 
   @override
-  State<_Header> createState() => _HeaderState();
+  ConsumerState<_Header> createState() => _HeaderState();
 }
 
-class _HeaderState extends State<_Header> {
+class _HeaderState extends ConsumerState<_Header> {
   bool _expanded = false;
 
   @override
@@ -601,75 +601,85 @@ class _HeaderState extends State<_Header> {
       final metadata = fluent.typography.caption?.copyWith(
         color: fluent.resources.textFillColorSecondary,
       );
+      final sourceName = ref.watch(
+        installedSourcesProvider().select(
+          (sources) => findInstalledSource(
+            sources.value ?? const [],
+            widget.sourceId,
+          )?.name,
+        ),
+      );
       return LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 490;
-          final sourceName = findInstalledSource(
-            ProviderScope.containerOf(
-                  context,
-                  listen: false,
-                ).read(installedSourcesProvider()).value ??
-                [],
-            widget.sourceId,
-          )?.name;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: compact ? 16 : 24,
-                children: [
-                  ClipRRect(
+          final coverWidth = constraints.maxWidth < 360 ? 92.0 : 160.0;
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: compact ? 16 : 24,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.bottomStart,
+                  widthFactor: 1,
+                  child: CoverImage(
+                    sourceId: widget.sourceId,
+                    url: detail.cover,
+                    headers: widget.coverHeaders,
+                    width: coverWidth,
+                    aspectRatio: 160 / 213,
                     borderRadius: BorderRadius.circular(8),
-                    child: CoverImage(
-                      sourceId: widget.sourceId,
-                      url: detail.cover,
-                      headers: widget.coverHeaders,
-                      width: constraints.maxWidth < 360 ? 92 : 160,
-                      aspectRatio: _Header.coverAspectRatio,
-                    ),
                   ),
-                  Expanded(
-                    child: Column(
-                      spacing: 8,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppSelectableText(
-                          detail.title,
-                          style: f.FluentTheme.of(context).typography.title,
-                        ),
-                        if (detail.author != null ||
-                            sourceName != null ||
-                            status != null)
-                          Text(
-                            [?detail.author, ?sourceName, ?status].join(' · '),
-                            style: metadata,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          AppSelectableText(
+                            detail.title,
+                            style: fluent.typography.title,
                           ),
-                        if (detail.updatedAt case final updated?)
-                          Text('更新于 $updated', style: metadata),
-                        if (detail.tags.isNotEmpty)
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              for (final tag in detail.tags)
-                                AppChip(
-                                  label: Text(
-                                    tag,
-                                    style: fluent.typography.caption,
+                          if (detail.author != null ||
+                              sourceName != null ||
+                              status != null)
+                            Text(
+                              [
+                                ?detail.author,
+                                ?sourceName,
+                                ?status,
+                              ].join(' · '),
+                              style: metadata,
+                            ),
+                          if (detail.updatedAt case final updated?)
+                            Text('更新于 $updated', style: metadata),
+                          if (detail.tags.isNotEmpty)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final tag in detail.tags)
+                                  AppChip(
+                                    label: Text(
+                                      tag,
+                                      style: fluent.typography.caption,
+                                    ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        if (!compact) ..._fluentDescription(description),
-                      ],
-                    ),
+                              ],
+                            ),
+                          ..._fluentDescription(description),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Spacer(),
+                      widget.actions,
+                    ],
                   ),
-                ],
-              ),
-              if (compact) ..._fluentDescription(description),
-            ],
+                ),
+              ],
+            ),
           );
         },
       );
@@ -760,7 +770,6 @@ class _HeaderState extends State<_Header> {
         ),
       ),
     if (widget.detail.links.isNotEmpty) _links(),
-    widget.actions,
   ];
 
   Widget _links() {

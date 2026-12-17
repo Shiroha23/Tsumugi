@@ -122,13 +122,12 @@ class _FluentHistoryList extends StatelessWidget {
             bottom: 8,
           ),
           sliver: SliverToBoxAdapter(
-            child: Text(
+            child: FluentGroupHeading(
               entry.key == today
                   ? '今天'
                   : entry.key == yesterday
                   ? '昨天'
                   : '${entry.key.year} 年 ${entry.key.month} 月 ${entry.key.day} 日',
-              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
         ),

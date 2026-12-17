@@ -1,12 +1,18 @@
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/about/about_page.dart';
+import 'package:tsumugi/features/settings/about/fluent_licenses_page.dart';
 import 'package:tsumugi/features/settings/about/native_licenses.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../../tooltip_finder.dart';
 
@@ -135,14 +141,47 @@ void main() {
     });
   });
 
+  testWidgets('Fluent 关于页使用 40px 共用应用标志', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appVersionProvider.overrideWith((ref) async => '1.2.3')],
+        child: const AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(home: AboutPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mark = find.byType(FluentAppMark);
+    expect(tester.getSize(mark), const Size.square(40));
+    final text = tester.widget<Text>(find.text('T'));
+    expect(text.style?.color, Colors.white);
+    expect(text.style?.fontWeight, FontWeight.bold);
+    final box =
+        tester
+                .widget<Container>(
+                  find.descendant(of: mark, matching: find.byType(Container)),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(box.borderRadius, BorderRadius.circular(8));
+    final theme = f.FluentTheme.of(tester.element(mark));
+    expect(box.color, theme.accentColor.defaultBrushFor(theme.brightness));
+  });
+
   group('AboutPage', () {
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester, {bool fluent = false}) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
           ],
-          child: const MaterialApp(home: AboutPage()),
+          child: fluent
+              ? const AppPlatformStyleScope(
+                  style: AppPlatformStyle.fluent,
+                  child: f.FluentApp(home: AboutPage()),
+                )
+              : const MaterialApp(home: AboutPage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -156,29 +195,44 @@ void main() {
       expect(find.text(releasesUrl), findsOneWidget);
     });
 
-    testWidgets('复制源码地址', (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    for (final fluent in [false, true]) {
+      testWidgets(fluent ? 'Fluent 复制源码地址并显示浮动提示' : '复制源码地址', (tester) async {
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
-          null,
-        ),
-      );
-      await pump(tester);
-      await tester.tap(findTooltip('复制地址').first);
-      await tester.pump();
-      expect(copied, sourceRepositoryUrl);
-      expect(find.text('已复制'), findsOneWidget);
-    });
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await pump(tester, fluent: fluent);
+        await tester.tap(
+          fluent ? find.text('源码仓库') : findTooltip('复制地址').first,
+        );
+        if (fluent) {
+          await tester.pumpAndSettle();
+        } else {
+          await tester.pump();
+        }
+        expect(copied, sourceRepositoryUrl);
+        final message = find.text('已复制');
+        expect(message, findsOneWidget);
+        if (fluent) {
+          expect(
+            find.ancestor(of: message, matching: find.byType(f.FlyoutContent)),
+            findsOneWidget,
+          );
+        }
+      });
+    }
 
     testWidgets('打开第三方许可证页', (tester) async {
       LicenseRegistry.reset();
@@ -192,6 +246,100 @@ void main() {
       await tester.tap(find.text('第三方许可证'));
       await tester.pumpAndSettle();
       expect(find.text('FFmpeg'), findsOneWidget);
+    });
+
+    testWidgets('Fluent 第三方许可证是应用内页面：列表、筛选与全文', (tester) async {
+      LicenseRegistry.reset();
+      addTearDown(LicenseRegistry.reset);
+      LicenseRegistry.addLicense(
+        () => Stream.fromIterable(const [
+          LicenseEntryWithLineBreaks([
+            'example_widgets',
+          ], 'Copyright A\n\nbody one'),
+          LicenseEntryWithLineBreaks([
+            'example_widgets',
+            'example_http',
+          ], 'Copyright B'),
+        ]),
+      );
+      final router = GoRouter(
+        initialLocation: MeRoutes.about,
+        routes: [
+          GoRoute(
+            path: '/me',
+            builder: (_, _) => const SizedBox(),
+            routes: [
+              GoRoute(
+                path: MeRoutes.aboutPattern,
+                builder: (_, _) => const AboutPage(),
+                routes: [
+                  GoRoute(
+                    path: MeRoutes.licensesPattern,
+                    builder: (_, _) => const FluentLicensesPage(),
+                    routes: [
+                      GoRoute(
+                        path: MeRoutes.licensePattern,
+                        builder: (_, state) => FluentLicenseDetailPage(
+                          package: state.pathParameters['package']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
+          ],
+          child: AppPlatformStyleScope(
+            style: AppPlatformStyle.fluent,
+            child: f.FluentApp.router(routerConfig: router),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.text('第三方许可证'),
+        matching: find.byType(FluentCardRow),
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.byIcon(f.WindowsIcons.chevron_right),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('第三方许可证'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, MeRoutes.licenses);
+      expect(find.byType(LicensePage), findsNothing);
+      expect(find.text('2 条'), findsOneWidget);
+      expect(find.text('1 条'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('licenses-filter')),
+        'HTTP',
+      );
+      await tester.pump();
+      expect(find.text('example_widgets'), findsNothing);
+      expect(find.text('example_http'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('licenses-filter')), '');
+      await tester.pump();
+
+      await tester.tap(find.text('example_widgets'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, MeRoutes.license('example_widgets'));
+      expect(find.text('2 条许可证'), findsOneWidget);
+      expect(find.text('body one'), findsOneWidget);
+      expect(find.text('Copyright B'), findsOneWidget);
+      expect(find.byType(SelectionArea), findsOneWidget);
     });
   });
 }

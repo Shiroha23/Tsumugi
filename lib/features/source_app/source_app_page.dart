@@ -7,10 +7,10 @@ import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
-import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart' hide AppPage;
 import '../../sources/registry/providers.dart';
@@ -154,6 +154,42 @@ class SourceAppPage extends ConsumerWidget {
     final topTabs = fluent || WindowClass.of(context) == WindowClass.expanded;
     final showTabs = tabs.length > 1 && selected >= 0;
 
+    Widget tabContent() {
+      final content = IndexedStack(
+        sizing: StackFit.expand,
+        index: selected,
+        children: [
+          for (final key in keys)
+            KeyedSubtree(
+              key: ValueKey(key),
+              // IndexedStack 不停止隐藏子树的动画。
+              child: TickerMode(
+                enabled: !searching && tab == key,
+                child: switch (view.pages[key]) {
+                  final page? => SourceAppContent(
+                    key: ObjectKey(page.contentKey),
+                    page: page,
+                    instance: key,
+                    source: source,
+                    controller: controller,
+                    active: current && !searching && tab == key,
+                    onLink: follow,
+                  ),
+                  null => const SizedBox.shrink(),
+                },
+              ),
+            ),
+        ],
+      );
+      return fluent
+          ? FluentSelectorTransition(
+              index: showTabs && !searching ? selected : null,
+              selection: tab,
+              child: Material(type: MaterialType.transparency, child: content),
+            )
+          : ContentSwitchFade(selection: tab, child: content);
+    }
+
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
@@ -231,36 +267,26 @@ class SourceAppPage extends ConsumerWidget {
             ),
           if (!fluent) AppPageAction.custom(SourceMenu(source: source)),
         ],
-        bottom: showTabs && topTabs && !searching
-            ? fluent
-                  ? PreferredSize(
-                      preferredSize: const Size.fromHeight(48),
-                      child: Padding(
-                        padding: fluentPageInsets(context)
-                            .copyWith(top: 0, bottom: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: FluentSelectorBar<int>(
-                            segments: [
-                              for (final (index, entry) in tabs.indexed)
-                                AppSegment(
-                                  value: index,
-                                  label: Text(entry.title),
-                                ),
-                            ],
-                            selected: selected,
-                            onChanged: (index) =>
-                                controller.selectTab(keys[index]),
-                          ),
-                        ),
-                      ),
-                    )
-                  : _TopTabs(
-                      titles: [for (final entry in tabs) entry.title],
-                      icons: [for (final entry in tabs) entry.icon],
-                      selected: selected,
-                      onSelect: (index) => controller.selectTab(keys[index]),
-                    )
+        fluentTitleSelector: fluent && showTabs && !searching
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FluentSelectorBar<int>(
+                  segments: [
+                    for (final (index, entry) in tabs.indexed)
+                      AppSegment(value: index, label: Text(entry.title)),
+                  ],
+                  selected: selected,
+                  onChanged: (index) => controller.selectTab(keys[index]),
+                ),
+              )
+            : null,
+        bottom: !fluent && showTabs && topTabs && !searching
+            ? _TopTabs(
+                titles: [for (final entry in tabs) entry.title],
+                icons: [for (final entry in tabs) entry.icon],
+                selected: selected,
+                onSelect: (index) => controller.selectTab(keys[index]),
+              )
             : null,
         body: selected < 0
             ? const SearchItemGridSkeleton()
@@ -271,44 +297,7 @@ class SourceAppPage extends ConsumerWidget {
                   Column(
                     children: [
                       Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ContentSwitchFade(
-                                selection: tab,
-                                child: IndexedStack(
-                                  sizing: StackFit.expand,
-                                  index: selected,
-                                  children: [
-                                    for (final key in keys)
-                                      KeyedSubtree(
-                                        key: ValueKey(key),
-                                        // IndexedStack 不停止隐藏子树的动画。
-                                        child: TickerMode(
-                                          enabled: !searching && tab == key,
-                                          child: switch (view.pages[key]) {
-                                            final page? => SourceAppContent(
-                                              key: ObjectKey(page.contentKey),
-                                              page: page,
-                                              instance: key,
-                                              source: source,
-                                              controller: controller,
-                                              active:
-                                                  current &&
-                                                  !searching &&
-                                                  tab == key,
-                                              onLink: follow,
-                                            ),
-                                            null => const SizedBox.shrink(),
-                                          },
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: Row(children: [Expanded(child: tabContent())]),
                       ),
                       if (showTabs && !topTabs) ...[
                         const AppDivider(height: 1),

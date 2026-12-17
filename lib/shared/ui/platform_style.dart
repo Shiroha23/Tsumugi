@@ -95,6 +95,7 @@ typedef WindowCaptionData = ({
   Object owner,
   String title,
   VoidCallback? onSettings,
+  bool settingsSelected,
 });
 
 class AppPlatformStyleScope extends InheritedWidget {
@@ -108,4 +109,67 @@ class AppPlatformStyleScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppPlatformStyleScope oldWidget) =>
       style != oldWidget.style;
+}
+
+/// Supplies caption content while the surrounding route is visible.
+class WindowCaptionContent extends StatefulWidget {
+  const WindowCaptionContent({
+    super.key,
+    required this.title,
+    this.onSettings,
+    this.settingsSelected = false,
+    required this.child,
+  });
+
+  final String title;
+  final VoidCallback? onSettings;
+  final bool settingsSelected;
+  final Widget child;
+
+  @override
+  State<WindowCaptionContent> createState() => _WindowCaptionContentState();
+}
+
+class _WindowCaptionContentState extends State<WindowCaptionContent> {
+  final _owner = Object();
+  WindowCaptionController? _caption;
+  VoidCallback? _settingsAction;
+
+  @override
+  void dispose() {
+    final caption = _caption;
+    final owner = _owner;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (caption?.attached == true && caption?.value?.owner == owner) {
+        caption!.value = null;
+      }
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = WindowCaptionScope.maybeOf(context)?.caption;
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (caption != null) {
+      _caption = caption;
+      final settings = widget.onSettings == null
+          ? null
+          : _settingsAction ??= () => widget.onSettings?.call();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !caption.attached) return;
+        if (current) {
+          caption.value = (
+            owner: _owner,
+            title: widget.title,
+            onSettings: settings,
+            settingsSelected: widget.settingsSelected,
+          );
+        } else if (caption.value?.owner == _owner) {
+          caption.value = null;
+        }
+      });
+    }
+    return widget.child;
+  }
 }

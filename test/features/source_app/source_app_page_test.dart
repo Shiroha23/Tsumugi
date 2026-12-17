@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
+import 'package:tsumugi/features/common/source_header.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
@@ -15,6 +17,7 @@ import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/model/app_structure.dart';
@@ -114,6 +117,7 @@ Future<AppHarness> _open(
   String? location,
   List<Override> overrides = const [],
   ExplorePreferences? preferences,
+  AppPlatformStyle? style,
 }) async {
   final app = AppHarness(
     FakeFactory(
@@ -125,6 +129,7 @@ Future<AppHarness> _open(
           ),
     ),
     overrides: overrides,
+    style: style,
     explorePreferences: preferences == null
         ? null
         : MemoryExplorePreferencesStore(preferences),
@@ -186,6 +191,184 @@ bool _selected(WidgetTester tester, String label) => tester
     .selected;
 
 void main() {
+  testWidgets('Fluent 源应用从右滑入分类并保留首页滚动位置', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([]),
+        'browse': _sections([_section('分类条目')]),
+      }, secondTab: true),
+      onData: (request) async => _items(
+        _ruleName(request) == '/feed' ? '首页条目' : '分类作品',
+        count: _ruleName(request) == '/feed' ? 40 : 1,
+      ),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1200, 900),
+    );
+    final homeItem = find.text('首页条目0');
+    final scrollable = Scrollable.of(tester.element(homeItem)).position;
+    scrollable.jumpTo(260);
+    await tester.pumpAndSettle();
+    expect(scrollable.pixels, 260);
+    final visibleHomeItem = find.text(
+      tester
+          .widget<Text>(find.textContaining('首页条目').hitTestable().first)
+          .data!,
+    );
+    final homePosition = tester.getTopLeft(visibleHomeItem);
+
+    final selector = find.text('分类');
+    final title = find.widgetWithText(SourceTitle, '示例应用');
+    final stationary = [title, selector].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final result = find.text('分类作品0');
+    final entering = tester.getTopLeft(result);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(result), const Offset(200, 0));
+    expect([title, selector].map(tester.getTopLeft), stationary);
+
+    await _tap(tester, '首页');
+    expect(scrollable.pixels, 260);
+    expect(tester.getTopLeft(visibleHomeItem), homePosition);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('本周热门', type: 'row', extra: {'limit': 4}),
+          _section('人气排行', type: 'ranking'),
+        ]),
+        'browse': _sections([]),
+      }, secondTab: true),
+      size: const Size(1280, 800),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async => _ruleName(request) == '/本周热门'
+          ? _items('热门', count: 4)
+          : AppSearchItemsResult([
+              for (var i = 0; i < 4; i++)
+                SearchItem(
+                  id: '/rank/$i',
+                  title: '排行 $i',
+                  subtitle: i == 0 ? '作者 · 连载中' : null,
+                ),
+            ], false),
+    );
+    final home = find.text('首页');
+    final title = find.descendant(
+      of: find.byType(SourceAppPage),
+      matching: find.text('示例应用'),
+    );
+    expect(
+      tester.getCenter(home).dy - tester.getCenter(title).dy,
+      closeTo(43, 0.5),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(home)).style.fontWeight,
+      FontWeight.w600,
+    );
+
+    final covers = find.descendant(
+      of: find.byType(SearchItemCard),
+      matching: find.byType(CoverImage),
+    );
+    expect(covers, findsNWidgets(4));
+    final first = tester.getRect(covers.first);
+    expect(first.width, 110);
+    expect(first.width / first.height, closeTo(3 / 4, 0.001));
+    for (var i = 1; i < 4; i++) {
+      final rect = tester.getRect(covers.at(i));
+      expect(rect.top, first.top);
+      expect(rect.left - tester.getRect(covers.at(i - 1)).right, 16);
+    }
+    expect(find.text('查看全部'), findsNothing);
+
+    final firstRow = find.widgetWithText(f.ListTile, '排行 0');
+    final nextRow = find.widgetWithText(f.ListTile, '排行 1');
+    expect(tester.getTopLeft(nextRow).dy - tester.getTopLeft(firstRow).dy, 56);
+    final rankCover = find.descendant(
+      of: firstRow,
+      matching: find.byType(CoverImage),
+    );
+    expect(tester.getSize(rankCover), const Size(33, 44));
+    final clip = find.descendant(
+      of: rankCover,
+      matching: find.byType(ClipRRect),
+    );
+    expect(
+      tester.widget<ClipRRect>(clip).borderRadius,
+      BorderRadius.circular(4),
+    );
+    final theme = f.FluentTheme.of(tester.element(firstRow));
+    TextStyle? style(String label) =>
+        tester.widget<Text>(find.text(label)).style;
+    expect(style('排行 0')?.fontSize, 14);
+    expect(style('作者 · 连载中')?.fontSize, 12);
+    expect(style('作者 · 连载中')?.color, theme.resources.textFillColorSecondary);
+    for (final number in ['1', '2', '3']) {
+      expect(style(number)?.fontSize, 16);
+      expect(style(number)?.fontWeight, FontWeight.w700);
+      expect(
+        style(number)?.color,
+        theme.accentColor.defaultBrushFor(theme.brightness),
+      );
+    }
+    expect(style('4')?.color, theme.resources.textFillColorSecondary);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 分类筛选使用紧凑切换按钮和强调色选中态', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _feed([
+          _filter('genre', '题材', [
+            _option('全部题材', ''),
+            _option('冒险', 'adventure'),
+          ]),
+        ]),
+      }),
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 760),
+      onData: (_) async => _items('列表'),
+    );
+    final all = find.widgetWithText(f.ToggleButton, '全部题材');
+    final adventure = find.widgetWithText(f.ToggleButton, '冒险');
+    final selectedButton = tester.widget<f.Button>(
+      find.descendant(of: all, matching: find.byType(f.Button)),
+    );
+    final theme = f.FluentTheme.of(tester.element(all));
+    expect(tester.getSize(all).height, 28);
+    expect(tester.getRect(adventure).left - tester.getRect(all).right, 6);
+    final name = find.text('题材');
+    expect(tester.getSize(name).width, 44);
+    expect(
+      tester.widget<Text>(name).style?.color,
+      theme.resources.textFillColorSecondary,
+    );
+    expect(
+      selectedButton.style?.padding?.resolve({}),
+      const EdgeInsets.symmetric(horizontal: 10),
+    );
+    expect(
+      selectedButton.style?.backgroundColor?.resolve({}),
+      theme.accentColor.defaultBrushFor(theme.brightness),
+    );
+    expect(
+      selectedButton.style?.foregroundColor?.resolve({}),
+      theme.resources.textOnAccentFillColorPrimary,
+    );
+    expect(tester.widget<f.ToggleButton>(adventure).checked, isFalse);
+    await tester.tap(adventure);
+    await tester.pumpAndSettle();
+    expect(tester.widget<f.ToggleButton>(adventure).checked, isTrue);
+    await app.dispose(tester);
+  });
+
   for (final wide in [false, true]) {
     testWidgets('${wide ? '宽屏' : '窄屏'}组合筛选、展开三层并立即重新请求', (tester) async {
       final requests = <AppDataRequest>[];

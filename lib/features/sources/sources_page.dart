@@ -9,6 +9,7 @@ import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -20,6 +21,7 @@ import 'labels.dart';
 import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
 import 'source_actions.dart';
+import 'sources_routes.dart';
 
 /// 源管理（`/sources/manage`，architecture §4.7）：导入、规则仓库、启用、排序、更新与源操作。
 class SourcesPage extends ConsumerStatefulWidget {
@@ -92,9 +94,15 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     sessions.remove(source.id);
   }
 
-  void _openRepositories() => Navigator.of(context).push(
-    AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
-  );
+  void _openRepositories() {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      context.go(SourcesRoutes.repositories);
+    } else {
+      Navigator.of(context).push(
+        AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
+      );
+    }
+  }
 
   Future<void> _update(SourceUpdateAvailable update) async {
     final result = await showRepositoryInstallDialog(
@@ -141,19 +149,56 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .whereType<SourceUpdateAvailable>()
         .length;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final hasSources = sources.value?.isNotEmpty == true;
+    final showSelector = fluent && !_sorting && hasSources;
+    final content = switch (sources) {
+      AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
+      AsyncValue(:final value?) when fluent && !_sorting => _buildList([
+        for (final source in value)
+          if ((_type == null || source.type == _type) &&
+              source.name.toLowerCase().contains(_filter))
+            source,
+      ]),
+      AsyncValue(:final value?) => _buildList(value),
+      AsyncValue(:final error?) => EmptyState(
+        icon: Icons.error_outline,
+        message: '读取已安装的源失败：$error',
+      ),
+      _ => const SkeletonList(
+        header: Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: SkeletonLine(width: 88),
+        ),
+        tile: SkeletonTile(
+          leading: SkeletonBox(width: 24, height: 24, radius: 6),
+          subtitleLines: 1,
+          trailing: SkeletonBox(width: 52, height: 32, radius: 16),
+        ),
+      ),
+    };
     return AppPage(
       fluentBodyInsets: fluent,
+      fluentTitleSelector: showSelector
+          ? FluentContentWidth(
+              child: FluentSelectorBar<Object>(
+                segments: [
+                  const AppSegment(value: '全部', label: Text('全部')),
+                  for (final type in MediaType.values)
+                    AppSegment(value: type, label: Text(type.label)),
+                ],
+                selected: _type ?? '全部',
+                onChanged: (value) =>
+                    setState(() => _type = value is MediaType ? value : null),
+              ),
+            )
+          : null,
       onRefresh: _sorting
           ? null
           : () async {
               ref.invalidate(installedSourcesProvider());
               await ref.read(installedSourcesProvider().future);
             },
-      title: _sorting
-          ? '拖动调整顺序'
-          : fluent
-          ? '全部源'
-          : '源管理',
+      title: _sorting ? '拖动调整顺序' : '源管理',
       actions: _sorting
           ? [
               AppPageAction.custom(
@@ -174,7 +219,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SizedBox(
-                      width: 220,
+                      width: 200,
                       child: AppTextField(
                         key: const ValueKey('manage-source-filter'),
                         hintText: '筛选源',
@@ -193,7 +238,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
                     CommandKey(
                       letter: 'B',
                       child: AppButton(
-                        variant: AppButtonVariant.text,
+                        variant: AppButtonVariant.secondary,
                         onPressed: _openRepositories,
                         child: Text(updates == 0 ? '规则仓库' : '规则仓库（$updates）'),
                       ),
@@ -236,69 +281,34 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               ),
               AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
             ],
-      body: _refreshableState(
-        sources.hasValue && sources.value!.isNotEmpty,
-        switch (sources) {
-          AsyncValue(:final value?) when value.isEmpty => Center(
+      body: fluent
+          ? FluentSelectorTransition(
+              index: showSelector ? (_type?.index ?? -1) + 1 : null,
+              child: content,
+            )
+          : _refreshableState(hasSources, content),
+    );
+  }
+
+  Widget _emptySources(bool fluent) {
+    final import = AppButton(
+      onPressed: _import,
+      icon: const Icon(Icons.add),
+      child: const Text('导入源'),
+    );
+    final empty = EmptyState(
+      icon: Icons.extension_outlined,
+      message: '还没有安装任何源',
+      action: fluent ? import : null,
+    );
+    return fluent
+        ? empty
+        : Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                const EmptyState(
-                  icon: Icons.extension_outlined,
-                  message: '还没有安装任何源',
-                ),
-                AppButton(
-                  onPressed: _import,
-                  icon: const Icon(Icons.add),
-                  child: const Text('导入源'),
-                ),
-              ],
+              children: [empty, import],
             ),
-          ),
-          AsyncValue(:final value?) when fluent && !_sorting => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FluentContentWidth(
-                child: FluentSelectorBar<Object>(
-                  segments: [
-                    const AppSegment(value: '全部', label: Text('全部')),
-                    for (final type in MediaType.values)
-                      AppSegment(value: type, label: Text(type.label)),
-                  ],
-                  selected: _type ?? '全部',
-                  onChanged: (value) =>
-                      setState(() => _type = value is MediaType ? value : null),
-                ),
-              ),
-              Expanded(
-                child: _buildList([
-                  for (final source in value)
-                    if ((_type == null || source.type == _type) &&
-                        source.name.toLowerCase().contains(_filter))
-                      source,
-                ]),
-              ),
-            ],
-          ),
-          AsyncValue(:final value?) => _buildList(value),
-          AsyncValue(:final error?) => EmptyState(
-            icon: Icons.error_outline,
-            message: '读取已安装的源失败：$error',
-          ),
-          _ => const SkeletonList(
-            header: Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: SkeletonLine(width: 88),
-            ),
-            tile: SkeletonTile(
-              leading: SkeletonBox(width: 24, height: 24, radius: 6),
-              subtitleLines: 1,
-              trailing: SkeletonBox(width: 52, height: 32, radius: 16),
-            ),
-          ),
-        },
-      ),
-    );
+          );
   }
 
   Widget _refreshableState(bool hasList, Widget child) {
@@ -449,10 +459,14 @@ class _GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: FluentGroupHeading('${type.label}（$count）'),
+      );
+    }
     return Padding(
-      padding: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-          ? const EdgeInsets.only(top: 16, bottom: 8)
-          : const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         '${type.label}（$count）',
         style: theme.textTheme.titleSmall?.copyWith(
@@ -510,39 +524,45 @@ class _SourceTile extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: AppActionRegion(
           onContextMenu: onActions,
-          child: FluentCardRow(
-            leading: FluentSourceIcon(source.name, size: 20),
-            title: Text(
-              source.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          // 点行或「···」都从按钮下方弹出 MenuFlyout（画板「状态与弹出层」第 8 个窗口），
+          // 不传位置时会退回到手机的底部面板。
+          child: Builder(
+            builder: (row) => FluentCardRow(
+              leading: FluentSourceIcon(source.name, size: 20),
+              title: Text(
+                source.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  Text(
+                    source.enabled ? '开' : '关',
+                    style: TextStyle(color: muted),
+                  ),
+                  AppSwitch(
+                    value: source.enabled,
+                    semanticLabel: '启用 ${source.name}',
+                    onChanged: m == null ? null : onEnabledChanged,
+                  ),
+                  Builder(
+                    builder: (button) => AppIconButton(
+                      label: '源操作',
+                      icon: const Icon(Icons.more_horiz, size: 14),
+                      onPressed: () => onActions(_bottomEnd(button)),
+                    ),
+                  ),
+                ],
+              ),
+              onPressed: () => onActions(_bottomEnd(row)),
             ),
-            subtitle: Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                Text(
-                  source.enabled ? '开' : '关',
-                  style: TextStyle(color: muted),
-                ),
-                AppSwitch(
-                  value: source.enabled,
-                  semanticLabel: '启用 ${source.name}',
-                  onChanged: m == null ? null : onEnabledChanged,
-                ),
-                AppIconButton(
-                  label: '源操作',
-                  icon: const Icon(Icons.more_horiz, size: 14),
-                  onPressed: onActions,
-                ),
-              ],
-            ),
-            onPressed: onActions,
           ),
         ),
       );
@@ -595,3 +615,10 @@ class _SourceTile extends StatelessWidget {
 }
 
 enum _SourceAction { open, update, settings, login, clearSession, remove }
+
+/// [context] 所在控件右下角的全局坐标，用作 MenuFlyout 的锚点。
+Offset? _bottomEnd(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize) return null;
+  return box.localToGlobal(box.size.bottomRight(Offset.zero));
+}

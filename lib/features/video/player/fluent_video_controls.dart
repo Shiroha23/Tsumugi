@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
 import 'package:flutter/services.dart';
+import 'package:media_kit_video/media_kit_video.dart' show isFullscreen;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -22,6 +24,7 @@ class FluentVideoControls extends StatefulWidget {
     this.onNext,
     this.subtitle,
     required this.options,
+    this.fullscreen,
   });
 
   final VideoPlayback playback;
@@ -34,6 +37,9 @@ class FluentVideoControls extends StatefulWidget {
   final VoidCallback? onNext;
   final Widget? subtitle;
   final List<Widget> options;
+
+  /// 是否全屏；为 null 时读 media_kit 的全屏状态（全屏路由里的控件为 true）。
+  final bool? fullscreen;
 
   @override
   State<FluentVideoControls> createState() => _FluentVideoControlsState();
@@ -119,10 +125,12 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     controller: _volumeFlyout,
     child: AppIconButton(
       label: '音量',
-      icon: const Icon(Icons.volume_up_outlined),
+      icon: const Icon(f.WindowsIcons.volume3, size: 16),
       onPressed: () => _volumeFlyout.showFlyout(
         builder: (context) => f.FlyoutContent(
+          // Material Slider 在有界高度里会拉满可用高度；照 WinUI SliderHorizontalHeight 给 32。
           child: SizedBox(
+            height: 32,
             width: 160,
             child: StreamBuilder<double>(
               stream: widget.volumeChanges,
@@ -226,6 +234,52 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     ),
   );
 
+  /// 卡片里的按钮照 WinUI MediaTransportControls 的 AppBarButton：无底色、无边框，
+  /// 悬停和按下用 subtle 填充；高 32，文字按钮左右 10，图标按钮宽 40。
+  static Widget _subtleButtons(f.ResourceDictionary resources, Widget child) {
+    final background = WidgetStateProperty.resolveWith<Color>(
+      (states) => states.isDisabled
+          ? resources.subtleFillColorDisabled
+          : states.isPressed
+          ? resources.subtleFillColorTertiary
+          : states.isHovered
+          ? resources.subtleFillColorSecondary
+          : resources.subtleFillColorTransparent,
+    );
+    final foreground = WidgetStateProperty.resolveWith<Color>(
+      (states) => states.isDisabled
+          ? resources.textFillColorDisabled
+          : resources.textFillColorPrimary,
+    );
+    const shape = WidgetStatePropertyAll<ShapeBorder>(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(4)),
+      ),
+    );
+    return f.ButtonTheme.merge(
+      data: f.ButtonThemeData(
+        defaultButtonStyle: f.ButtonStyle(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          shape: shape,
+          padding: const WidgetStatePropertyAll(
+            EdgeInsetsDirectional.fromSTEB(10, 5, 10, 6),
+          ),
+        ),
+        iconButtonStyle: f.ButtonStyle(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          shape: shape,
+          iconSize: const WidgetStatePropertyAll(16),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+
   Widget _bar(BuildContext context, VideoPlaybackState state) {
     final theme = f.FluentTheme.of(context);
     final duration = state.duration.inMilliseconds.toDouble();
@@ -239,7 +293,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       children: [
         AppIconButton(
           label: '上一集',
-          icon: const Icon(Icons.skip_previous),
+          icon: const Icon(fsi.FluentIcons.previous_16_filled, size: 16),
           onPressed: widget.onPrevious,
         ),
         f.FilledButton(
@@ -251,118 +305,154 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
           child: SizedBox.square(
             dimension: 40,
             child: Icon(
-              state.playing ? Icons.pause : Icons.play_arrow,
+              state.playing
+                  ? fsi.FluentIcons.pause_16_filled
+                  : fsi.FluentIcons.play_16_filled,
+              size: 16,
               semanticLabel: state.playing ? '暂停' : '播放',
             ),
           ),
         ),
         AppIconButton(
           label: '下一集',
-          icon: const Icon(Icons.skip_next),
+          icon: const Icon(fsi.FluentIcons.next_16_filled, size: 16),
           onPressed: widget.onNext,
         ),
       ],
     );
+    final fullscreen = widget.fullscreen ?? isFullscreen(context);
     final options = [
       ...widget.options,
       _volume(),
+      // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
       AppIconButton(
-        label: '全屏',
-        icon: const Icon(Icons.fullscreen),
+        label: fullscreen ? '退出全屏' : '全屏',
+        icon: Icon(
+          fullscreen
+              ? f.WindowsIcons.back_to_window
+              : f.WindowsIcons.full_screen,
+          size: 16,
+        ),
         onPressed: widget.onFullscreen,
       ),
     ];
     final isContrast = MediaQuery.highContrastOf(context);
-    final darkResources = isContrast
+    final light = theme.brightness == Brightness.light && !isContrast;
+    final resources = light || isContrast
         ? theme.resources
         : const f.ResourceDictionary.dark();
+    final content = Padding(
+      key: const ValueKey('fluent-video-controls-surface'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: resources.textFillColorPrimary),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  Text(
+                    formatVideoTime(Duration(milliseconds: position.round())),
+                    style: theme.typography.caption?.copyWith(
+                      color: resources.textFillColorPrimary,
+                    ),
+                  ),
+                  Expanded(
+                    child: AppSlider(
+                      semanticLabel: '播放进度',
+                      max: duration > 0 ? duration : 1,
+                      value: position,
+                      onChanged: duration <= 0
+                          ? null
+                          : (value) => setState(() => _scrub = value),
+                      onChangeEnd: duration <= 0
+                          ? null
+                          : (value) {
+                              widget.playback.seek(
+                                Duration(milliseconds: value.round()),
+                              );
+                              setState(() => _scrub = null);
+                            },
+                    ),
+                  ),
+                  Text(
+                    formatVideoTime(state.duration),
+                    style: theme.typography.caption?.copyWith(
+                      color: resources.textFillColorPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (constraints.maxWidth < 580)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  children: [transport, ?widget.subtitle, ...options],
+                )
+              else
+                SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: widget.subtitle,
+                        ),
+                      ),
+                      transport,
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          spacing: 4,
+                          children: options,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final corners = BorderRadius.circular(8);
+    if (light) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color.fromRGBO(249, 249, 249, .92),
+          borderRadius: corners,
+          boxShadow: const [
+            BoxShadow(
+              color: Color.fromRGBO(0, 0, 0, .25),
+              offset: Offset(0, 8),
+              blurRadius: 24,
+            ),
+          ],
+        ),
+        child: IconTheme.merge(
+          data: IconThemeData(color: resources.textFillColorPrimary),
+          child: _subtleButtons(resources, content),
+        ),
+      );
+    }
     return f.FluentTheme(
       data: isContrast
           ? theme
           : f.FluentThemeData(
               brightness: Brightness.dark,
-              resources: darkResources,
+              resources: resources,
               accentColor: theme.accentColor,
             ),
       child: f.Acrylic(
-        tint: darkResources.solidBackgroundFillColorBase,
-        fallbackColor: darkResources.solidBackgroundFillColorBase,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: darkResources.textFillColorPrimary),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    spacing: 6,
-                    children: [
-                      Text(
-                        formatVideoTime(
-                          Duration(milliseconds: position.round()),
-                        ),
-                        style: theme.typography.caption?.copyWith(
-                          color: darkResources.textFillColorPrimary,
-                        ),
-                      ),
-                      Expanded(
-                        child: AppSlider(
-                          semanticLabel: '播放进度',
-                          max: duration > 0 ? duration : 1,
-                          value: position,
-                          onChanged: duration <= 0
-                              ? null
-                              : (value) => setState(() => _scrub = value),
-                          onChangeEnd: duration <= 0
-                              ? null
-                              : (value) {
-                                  widget.playback.seek(
-                                    Duration(milliseconds: value.round()),
-                                  );
-                                  setState(() => _scrub = null);
-                                },
-                        ),
-                      ),
-                      Text(
-                        formatVideoTime(state.duration),
-                        style: theme.typography.caption?.copyWith(
-                          color: darkResources.textFillColorPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (constraints.maxWidth < 580)
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [transport, ?widget.subtitle, ...options],
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: widget.subtitle,
-                          ),
-                        ),
-                        transport,
-                        Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: options,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        tint: resources.solidBackgroundFillColorBase,
+        fallbackColor: resources.solidBackgroundFillColorBase,
+        shape: RoundedRectangleBorder(borderRadius: corners),
+        child: _subtleButtons(resources, content),
       ),
     );
   }

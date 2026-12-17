@@ -663,7 +663,7 @@ docs/
 
 - **库**：[`fluent_ui`](https://pub.dev/packages/fluent_ui) 4.18.1（BSD-3-Clause），按 WinUI 3 的控件与度量实现；Windows 上整个应用用 `FluentApp` / `FluentTheme`，不混用 Material 控件。
   通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版，见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)。
-  图标用 Segoe Fluent Icons（`fluent_ui` 自带的 `FluentIcons`），缺的用微软官方 [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons)（MIT）。
+  图标用 Segoe Fluent Icons（`fluent_ui` 自带的 `WindowsIcons`；同包的 `FluentIcons` 是 Fabric MDL2 Assets，不用），缺的用微软官方 [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons)（MIT）。
 - **配色**：Fluent 2 的中性色层级（窗口底、Layer、Card、描边、Subtle 填充）与系统强调色（一律跟随 Windows 强调色，不提供应用内选色，与 Windows 自带应用一致）；深浅色跟随系统；高对比度用系统高对比度主题。
 - **字体**：Segoe UI Variable + 微软雅黑 UI，字阶用 Fluent 2 的 Caption / Body / Body Strong / Subtitle / Title / Display。
 - **窗口材质与标题栏**（2026-12-13 用户决定改用 Mica，取代「第一阶段保留系统标题栏、不用 Mica」）：窗口底、标题栏与导航窗格用 Mica（随桌面壁纸淡淡着色），

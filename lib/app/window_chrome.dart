@@ -6,10 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/me/me_routes.dart';
 import '../features/sources/import_source_dialog.dart';
+import '../features/sources/sources_routes.dart';
 import '../shared/ui/fluent_layout.dart';
+import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/platform_style.dart';
 import 'theme.dart' show buildFluentTheme;
+
+// 标题栏内容由页面提供；shared 层的页面（如验证页）也要用，所以定义在 shared/ui。
+export '../shared/ui/platform_style.dart' show WindowCaptionContent;
 
 abstract final class WindowChrome {
   static const _channel = OptionalMethodChannel('tsumugi/window');
@@ -79,7 +85,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   static const height = 32.0;
   static const back = Rect.fromLTWH(4, 0, 40, 32);
   static const _systemButtonsWidth = 138.0;
-  static const _settingsWidth = 92.0;
+  final _settingsButton = GlobalKey();
   final _caption = WindowCaptionController();
   final _paneToggle = WindowPaneToggleController();
   double _windowWidth = 0;
@@ -100,6 +106,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     widget.router.routerDelegate.addListener(_syncBack);
     _caption.addListener(_syncBack);
     _paneToggle.addListener(_syncBack);
+    windowFullscreen.addListener(_onFullscreen);
     WindowChrome.listenForDrops((path) async {
       if (!mounted) return;
       final overlay =
@@ -127,6 +134,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     _syncBack();
   }
 
+  void _onFullscreen() {
+    setState(() {});
+    _syncBack();
+  }
+
   void _syncBack() {
     // go_router 更新配置后，等分支 Navigator 完成布局再查询返回栈。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,19 +147,17 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       final enabled =
           widget.router.canPop() || _captionBackTarget(path) != null;
       if (enabled != canPop) setState(() => canPop = enabled);
-      final rects = [
-        if (enabled) back,
-        if (_paneToggle.value != null && _windowWidth <= 640)
-          _hamburgerRect(enabled),
-        if (_caption.value?.onSettings != null &&
-            _windowWidth > _systemButtonsWidth + _settingsWidth)
-          Rect.fromLTWH(
-            _windowWidth - _systemButtonsWidth - _settingsWidth,
-            0,
-            _settingsWidth,
-            height,
-          ),
-      ];
+      // 全屏时标题栏不显示，整条都当客户区，不能拖动窗口。
+      final rects = windowFullscreen.value
+          ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
+          : [
+              if (enabled) back,
+              if (_paneToggle.value != null && _windowWidth <= 640)
+                _hamburgerRect(enabled),
+              if (_settingsButton.currentContext?.findRenderObject()
+                  case final RenderBox button when button.hasSize)
+                button.localToGlobal(Offset.zero) & button.size,
+            ];
       if (listEquals(_captionRects, rects)) return;
       _captionRects = rects;
       WindowChrome.setCaption(height, rects);
@@ -159,6 +169,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     WindowChrome.listenForDrops(null);
     widget.router.routerDelegate.removeListener(_syncBack);
+    windowFullscreen.removeListener(_onFullscreen);
     _caption.dispose();
     _paneToggle.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
@@ -172,12 +183,17 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     if (_windowFocused != focused) setState(() => _windowFocused = focused);
   }
 
-  String? _captionBackTarget(String path) => const {
-    '/me/appearance': '/me',
-    '/me/video': '/me',
-    '/me/sync': '/me',
-    '/me/about': '/me',
-  }[path];
+  String? _captionBackTarget(String path) =>
+      path.startsWith('${MeRoutes.licenses}/')
+      ? MeRoutes.licenses
+      : const {
+          '/me/appearance': '/me',
+          '/me/sync': '/me',
+          '/me/about': '/me',
+          MeRoutes.licenses: MeRoutes.about,
+          SourcesRoutes.repositories: SourcesRoutes.manage,
+          SourcesRoutes.repositoryBrowse: SourcesRoutes.repositories,
+        }[path];
 
   void _goBack() {
     if (_captionBackTarget(widget.router.state.uri.path) case final target?) {
@@ -223,106 +239,104 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         color: showMica ? Colors.transparent : base,
         child: Column(
           children: [
-            SizedBox(
-              height: height,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Stack(
-                  children: [
-                    if (canPop)
-                      Positioned.fromRect(
-                        rect: back,
-                        child: captionElement(
-                          f.IconButton(
-                            onPressed: _goBack,
-                            icon: const Icon(
-                              f.FluentIcons.back,
-                              size: 16,
-                              semanticLabel: '返回',
+            if (!windowFullscreen.value)
+              SizedBox(
+                height: height,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Stack(
+                    children: [
+                      if (canPop)
+                        Positioned.fromRect(
+                          rect: back,
+                          child: captionElement(
+                            f.IconButton(
+                              onPressed: _goBack,
+                              icon: const Icon(
+                                f.WindowsIcons.back,
+                                size: 16,
+                                semanticLabel: '返回',
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ValueListenableBuilder(
-                      valueListenable: _paneToggle,
-                      builder: (context, toggle, _) {
-                        final minimal =
-                            toggle != null &&
-                            fluentPaneMode(context) ==
-                                f.PaneDisplayMode.minimal;
-                        return Stack(
-                          children: [
-                            if (minimal)
-                              Positioned.fromRect(
-                                rect: _hamburgerRect(canPop),
-                                child: captionElement(
-                                  f.IconButton(
-                                    onPressed: toggle,
-                                    icon: const Icon(
-                                      f.FluentIcons.global_nav_button,
-                                      size: 16,
-                                      semanticLabel: '导航菜单',
+                      ValueListenableBuilder(
+                        valueListenable: _paneToggle,
+                        builder: (context, toggle, _) {
+                          final minimal =
+                              toggle != null &&
+                              fluentPaneMode(context) ==
+                                  f.PaneDisplayMode.minimal;
+                          return Stack(
+                            children: [
+                              if (minimal)
+                                Positioned.fromRect(
+                                  rect: _hamburgerRect(canPop),
+                                  child: captionElement(
+                                    f.IconButton(
+                                      onPressed: toggle,
+                                      icon: const Icon(
+                                        f.WindowsIcons.global_nav_button,
+                                        size: 16,
+                                        semanticLabel: '导航菜单',
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            Positioned.fill(
-                              left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
-                              right: _systemButtonsWidth,
-                              child: ValueListenableBuilder(
-                                valueListenable: _caption,
-                                builder: (context, caption, _) => Row(
-                                  spacing: 16,
-                                  children: [
-                                    captionElement(
-                                      const Icon(
-                                        f.FluentIcons.library,
-                                        size: 16,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        caption?.title ?? 'Tsumugi',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: fluent.typography.caption
-                                            ?.copyWith(
-                                              color: _windowFocused
-                                                  ? fluent
-                                                        .resources
-                                                        .textFillColorPrimary
-                                                  : fluent
-                                                        .resources
-                                                        .textFillColorTertiary,
-                                            ),
-                                      ),
-                                    ),
-                                    if (caption?.onSettings case final action?)
-                                      SizedBox(
-                                        width: _settingsWidth,
-                                        child: captionElement(
-                                          f.HyperlinkButton(
-                                            onPressed: action,
-                                            child: const Text(
-                                              'Aa 阅读设置',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                              Positioned.fill(
+                                left: (canPop ? 48 : 16) + (minimal ? 40 : 0),
+                                right: _systemButtonsWidth,
+                                child: ValueListenableBuilder(
+                                  valueListenable: _caption,
+                                  builder: (context, caption, _) => Row(
+                                    spacing: 16,
+                                    children: [
+                                      captionElement(
+                                        f.FluentTheme(
+                                          data: fluent,
+                                          child: const FluentAppMark(
+                                            compact: true,
                                           ),
                                         ),
                                       ),
-                                  ],
+                                      Expanded(
+                                        child: Text(
+                                          caption?.title ?? 'Tsumugi',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: fluent.typography.caption
+                                              ?.copyWith(
+                                                color: _windowFocused
+                                                    ? fluent
+                                                          .resources
+                                                          .textFillColorPrimary
+                                                    : fluent
+                                                          .resources
+                                                          .textFillColorTertiary,
+                                              ),
+                                        ),
+                                      ),
+                                      if (caption?.onSettings
+                                          case final action?)
+                                        captionElement(
+                                          WindowReadingSettingsButton(
+                                            key: _settingsButton,
+                                            onPressed: action,
+                                            selected: caption!.settingsSelected,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             Expanded(
               child: Theme(
                 data: theme.copyWith(
@@ -341,63 +355,41 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   }
 }
 
-/// Supplies caption content while the surrounding route is visible.
-class WindowCaptionContent extends StatefulWidget {
-  const WindowCaptionContent({
+class WindowReadingSettingsButton extends StatelessWidget {
+  const WindowReadingSettingsButton({
     super.key,
-    required this.title,
-    this.onSettings,
-    required this.child,
+    required this.onPressed,
+    required this.selected,
   });
 
-  final String title;
-  final VoidCallback? onSettings;
-  final Widget child;
-
-  @override
-  State<WindowCaptionContent> createState() => _WindowCaptionContentState();
-}
-
-class _WindowCaptionContentState extends State<WindowCaptionContent> {
-  final _owner = Object();
-  WindowCaptionController? _caption;
-  VoidCallback? _settingsAction;
-
-  @override
-  void dispose() {
-    final caption = _caption;
-    final owner = _owner;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (caption?.attached == true && caption?.value?.owner == owner) {
-        caption!.value = null;
-      }
-    });
-    super.dispose();
-  }
+  final VoidCallback onPressed;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final caption = WindowCaptionScope.maybeOf(context)?.caption;
-    final current = ModalRoute.isCurrentOf(context) ?? true;
-    if (caption != null) {
-      _caption = caption;
-      final settings = widget.onSettings == null
-          ? null
-          : _settingsAction ??= () => widget.onSettings?.call();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !caption.attached) return;
-        if (current) {
-          caption.value = (
-            owner: _owner,
-            title: widget.title,
-            onSettings: settings,
-          );
-        } else if (caption.value?.owner == _owner) {
-          caption.value = null;
-        }
-      });
-    }
-    return widget.child;
+    final colors = f.FluentTheme.of(context).resources;
+    return Semantics(
+      selected: selected,
+      child: SizedBox(
+        height: 32,
+        child: f.HyperlinkButton(
+          onPressed: onPressed,
+          style: f.ButtonStyle(
+            foregroundColor: WidgetStatePropertyAll(
+              colors.textFillColorPrimary,
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.isPressed
+                  ? colors.subtleFillColorTertiary
+                  : selected || states.isHovered
+                  ? colors.subtleFillColorSecondary
+                  : Colors.transparent,
+            ),
+          ),
+          child: const Text('Aa 阅读设置', softWrap: false),
+        ),
+      ),
+    );
   }
 }
 

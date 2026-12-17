@@ -1,4 +1,4 @@
-import 'package:fluent_ui/fluent_ui.dart' show FluentIcons;
+import 'package:fluent_ui/fluent_ui.dart' show WindowsIcons;
 import 'package:material_ui/material_ui.dart';
 
 import 'platform_style.dart';
@@ -24,135 +24,138 @@ abstract final class AppIcons {
   static IconData? of(BuildContext context, IconData? icon) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return switch (icon) {
-        Icons.add || Icons.add_rounded => FluentIcons.add,
-        Icons.add_circle => FluentIcons.circle_addition,
+        Icons.add || Icons.add_rounded => WindowsIcons.add,
+        Icons.add_circle => WindowsIcons.add_to,
         Icons.apps ||
         Icons.apps_outlined ||
-        Icons.apps_rounded => FluentIcons.all_apps,
-        Icons.arrow_back || Icons.arrow_back_rounded => FluentIcons.back,
-        Icons.arrow_forward => FluentIcons.forward,
+        Icons.apps_rounded => WindowsIcons.all_apps,
+        Icons.arrow_back || Icons.arrow_back_rounded => WindowsIcons.back,
+        Icons.arrow_forward => WindowsIcons.forward,
         Icons.article_outlined ||
-        Icons.description_outlined => FluentIcons.page,
-        Icons.block => FluentIcons.blocked,
+        Icons.description_outlined => WindowsIcons.page,
+        Icons.block => WindowsIcons.blocked,
         Icons.bookmark ||
-        Icons.bookmark_rounded => FluentIcons.single_bookmark_solid,
+        Icons.bookmark_rounded => WindowsIcons.favorite_star_fill,
         Icons.bookmark_border ||
-        Icons.bookmark_border_rounded => FluentIcons.single_bookmark,
-        Icons.bookmarks_outlined => FluentIcons.single_bookmark,
-        Icons.bookmarks_rounded => FluentIcons.single_bookmark_solid,
-        Icons.broken_image_outlined => FluentIcons.photo_error,
+        Icons.bookmark_border_rounded => WindowsIcons.favorite_star,
+        Icons.bookmarks_outlined => WindowsIcons.favorite_star,
+        Icons.bookmarks_rounded => WindowsIcons.favorite_star_fill,
+        Icons.broken_image_outlined => WindowsIcons.photo,
         Icons.category ||
         Icons.category_outlined ||
-        Icons.category_rounded => FluentIcons.category_classification,
-        Icons.check || Icons.check_rounded => FluentIcons.accept,
-        Icons.clear || Icons.clear_rounded => FluentIcons.clear,
-        Icons.close || Icons.close_rounded => FluentIcons.cancel,
-        Icons.code => FluentIcons.code,
-        Icons.content_paste => FluentIcons.paste,
-        Icons.login => FluentIcons.contact,
-        Icons.public || Icons.cookie_outlined => FluentIcons.globe,
-        Icons.copy => FluentIcons.copy,
+        Icons.category_rounded => WindowsIcons.tiles,
+        Icons.check || Icons.check_rounded => WindowsIcons.accept,
+        Icons.clear || Icons.clear_rounded => WindowsIcons.clear,
+        Icons.close || Icons.close_rounded => WindowsIcons.cancel,
+        Icons.code => WindowsIcons.code,
+        Icons.content_paste => WindowsIcons.paste,
+        Icons.login => WindowsIcons.contact,
+        Icons.public || Icons.cookie_outlined => WindowsIcons.globe,
+        Icons.copy => WindowsIcons.copy,
         Icons.delete ||
         Icons.delete_outline ||
         Icons.delete_rounded ||
         Icons.delete_sweep ||
         Icons.delete_sweep_outlined ||
-        Icons.delete_sweep_rounded => FluentIcons.delete,
+        Icons.delete_sweep_rounded => WindowsIcons.delete,
         Icons.download ||
         Icons.download_outlined ||
         Icons.download_rounded ||
         Icons.downloading ||
         Icons.file_download_outlined ||
-        Icons.system_update_alt => FluentIcons.download,
+        Icons.system_update_alt => WindowsIcons.download,
         Icons.download_done ||
-        Icons.download_done_rounded => FluentIcons.completed,
-        Icons.drag_handle => FluentIcons.gripper_bar_horizontal,
-        Icons.edit || Icons.edit_rounded => FluentIcons.edit,
-        Icons.error_outline => FluentIcons.error_badge,
+        Icons.download_done_rounded => WindowsIcons.completed,
+        Icons.drag_handle => WindowsIcons.gripper_bar_horizontal,
+        Icons.edit || Icons.edit_rounded => WindowsIcons.edit,
+        Icons.error_outline => WindowsIcons.error_badge,
         Icons.extension ||
         Icons.extension_outlined ||
-        Icons.extension_rounded => FluentIcons.puzzle,
-        Icons.extension_off_outlined => FluentIcons.plug_disconnected,
-        Icons.file_open_outlined => FluentIcons.open_file,
-        Icons.filter_list || Icons.filter_list_rounded => FluentIcons.filter,
-        Icons.filter_list_off => FluentIcons.clear_filter,
-        Icons.fullscreen => FluentIcons.full_screen,
-        Icons.fullscreen_exit => FluentIcons.back_to_window,
+        Icons.extension_rounded => WindowsIcons.puzzle,
+        Icons.extension_off_outlined => WindowsIcons.puzzle,
+        Icons.file_open_outlined => WindowsIcons.open_file,
+        Icons.filter_list || Icons.filter_list_rounded => WindowsIcons.filter,
+        Icons.filter_list_off => WindowsIcons.filter,
+        Icons.fullscreen => WindowsIcons.full_screen,
+        Icons.fullscreen_exit => WindowsIcons.back_to_window,
         Icons.gpp_maybe_outlined ||
-        Icons.verified_user_outlined => FluentIcons.shield,
+        Icons.verified_user_outlined => WindowsIcons.shield,
         Icons.history ||
         Icons.history_rounded ||
         Icons.update ||
-        Icons.update_rounded => FluentIcons.history,
+        Icons.update_rounded => WindowsIcons.history,
         Icons.home ||
         Icons.home_outlined ||
-        Icons.home_rounded => FluentIcons.home,
-        Icons.image_outlined => FluentIcons.photo2,
-        Icons.inbox_outlined => FluentIcons.inbox,
+        Icons.home_rounded => WindowsIcons.home,
+        Icons.image_outlined => WindowsIcons.photo2,
+        Icons.inbox_outlined => WindowsIcons.search,
         Icons.info_outline ||
         Icons.info_outline_rounded ||
-        Icons.new_releases => FluentIcons.info,
+        Icons.new_releases => WindowsIcons.info,
         Icons.inventory_2 ||
         Icons.inventory_2_outlined ||
-        Icons.inventory_2_rounded => FluentIcons.package,
+        Icons.inventory_2_rounded => WindowsIcons.package,
         Icons.leaderboard ||
         Icons.leaderboard_outlined ||
-        Icons.leaderboard_rounded => FluentIcons.chart,
-        Icons.list || Icons.list_rounded => FluentIcons.list,
-        Icons.menu || Icons.menu_rounded => FluentIcons.global_nav_button,
+        Icons.leaderboard_rounded => WindowsIcons.area_chart,
+        Icons.list || Icons.list_rounded => WindowsIcons.list,
+        Icons.menu || Icons.menu_rounded => WindowsIcons.global_nav_button,
         Icons.menu_book ||
         Icons.menu_book_outlined ||
-        Icons.menu_book_rounded => FluentIcons.reading_mode,
-        Icons.more_vert || Icons.more_vert_rounded => FluentIcons.more,
+        Icons.menu_book_rounded => WindowsIcons.reading_mode,
+        Icons.more_vert ||
+        Icons.more_vert_rounded ||
+        Icons.more_horiz => WindowsIcons.more,
+        Icons.chevron_right => WindowsIcons.chevron_right,
         Icons.movie_outlined ||
         Icons.ondemand_video ||
         Icons.ondemand_video_rounded ||
         Icons.smart_display_outlined ||
-        Icons.smart_display_rounded => FluentIcons.video,
+        Icons.smart_display_rounded => WindowsIcons.video,
         Icons.music_note ||
         Icons.music_note_outlined ||
-        Icons.music_note_rounded => FluentIcons.music_note,
+        Icons.music_note_rounded => WindowsIcons.music_note,
         Icons.open_in_new ||
-        Icons.open_in_new_rounded => FluentIcons.open_in_new_window,
-        Icons.palette_outlined || Icons.palette_rounded => FluentIcons.color,
-        Icons.pause || Icons.pause_circle_outline => FluentIcons.pause,
+        Icons.open_in_new_rounded => WindowsIcons.open_in_new_window,
+        Icons.palette_outlined ||
+        Icons.palette_rounded => WindowsIcons.contrast,
+        Icons.pause || Icons.pause_circle_outline => WindowsIcons.pause,
         Icons.person ||
         Icons.person_outline ||
         Icons.person_outline_rounded ||
-        Icons.person_rounded => FluentIcons.contact,
-        Icons.photo_library_outlined => FluentIcons.picture_library,
-        Icons.play_arrow || Icons.play_arrow_rounded => FluentIcons.play,
-        Icons.refresh || Icons.refresh_rounded => FluentIcons.refresh,
-        Icons.save_alt => FluentIcons.save,
-        Icons.sd_storage_outlined => FluentIcons.hard_drive,
+        Icons.person_rounded => WindowsIcons.contact,
+        Icons.photo_library_outlined => WindowsIcons.photo_collection,
+        Icons.play_arrow || Icons.play_arrow_rounded => WindowsIcons.play,
+        Icons.refresh || Icons.refresh_rounded => WindowsIcons.refresh,
+        Icons.save_alt => WindowsIcons.save,
+        Icons.sd_storage_outlined => WindowsIcons.hard_drive,
         Icons.search ||
         Icons.search_outlined ||
-        Icons.search_rounded => FluentIcons.search,
+        Icons.search_rounded => WindowsIcons.search,
         Icons.sell ||
         Icons.sell_outlined ||
         Icons.sell_rounded ||
         Icons.tag ||
-        Icons.tag_rounded => FluentIcons.tag,
+        Icons.tag_rounded => WindowsIcons.tag,
         Icons.settings ||
         Icons.settings_outlined ||
         Icons.settings_rounded ||
-        Icons.tune => FluentIcons.settings,
-        Icons.share || Icons.share_rounded => FluentIcons.share,
-        Icons.skip_next => FluentIcons.next,
-        Icons.skip_previous => FluentIcons.previous,
+        Icons.tune => WindowsIcons.settings,
+        Icons.share || Icons.share_rounded => WindowsIcons.share,
+        Icons.skip_next => WindowsIcons.next,
+        Icons.skip_previous => WindowsIcons.previous,
         Icons.sort ||
         Icons.sort_rounded ||
         Icons.swap_vert ||
-        Icons.swap_vert_rounded => FluentIcons.sort,
+        Icons.swap_vert_rounded => WindowsIcons.sort,
         Icons.star ||
         Icons.star_outline ||
         Icons.star_outline_rounded ||
-        Icons.star_rounded => FluentIcons.favorite_star,
-        Icons.subtitles ||
-        Icons.subtitles_off_outlined => FluentIcons.closed_caption,
-        Icons.sync || Icons.sync_rounded => FluentIcons.sync,
-        Icons.text_format => FluentIcons.font,
-        Icons.warning_amber => FluentIcons.warning,
+        Icons.star_rounded => WindowsIcons.favorite_star,
+        Icons.subtitles || Icons.subtitles_off_outlined => WindowsIcons.cc,
+        Icons.sync || Icons.sync_rounded => WindowsIcons.sync,
+        Icons.text_format => WindowsIcons.font,
+        Icons.warning_amber => WindowsIcons.warning,
         _ => icon,
       };
     }

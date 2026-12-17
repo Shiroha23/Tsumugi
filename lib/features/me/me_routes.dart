@@ -12,7 +12,7 @@ abstract final class MeRoutes {
   static const appearance = '/me/appearance';
   static const appearancePattern = 'appearance';
 
-  /// 「播放」设置（视频后台播放与锁屏控制，仅 Android / iOS）。
+  /// 「视频」设置（后台播放与锁屏控制）。
   static const video = '/me/video';
   static const videoPattern = 'video';
 
@@ -23,4 +23,11 @@ abstract final class MeRoutes {
   /// 「关于」页。
   static const about = '/me/about';
   static const aboutPattern = 'about';
+
+  /// Windows 的应用内「第三方许可证」列表与单个包的全文。
+  static const licenses = '/me/about/licenses';
+  static const licensesPattern = 'licenses';
+  static const licensePattern = ':package';
+  static String license(String package) =>
+      '$licenses/${Uri.encodeComponent(package)}';
 }

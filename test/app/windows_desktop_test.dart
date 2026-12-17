@@ -140,7 +140,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(app.router.state.uri.path, SourcesRoutes.manage);
     expect(find.text('S'), findsNothing);
     expect(find.byKey(const ValueKey('manage-source-filter')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -149,7 +149,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.text('C'), findsNothing);
-    expect(app.router.state.uri.path, SourcesRoutes.launcher);
+    expect(app.router.state.uri.path, SourcesRoutes.manage);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();

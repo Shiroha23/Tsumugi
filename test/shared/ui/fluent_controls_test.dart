@@ -1,7 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
+import 'dart:ui' as ui show ImageByteFormat;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,53 @@ Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
 );
 
 void main() {
+  _clearButtonTests();
+  testWidgets('Fluent 进度条：底轨是居中的 1 px 细线，进度高 3', (tester) async {
+    final theme = buildFluentTheme(Brightness.light, null, false);
+    tester.view.physicalSize = const Size(100, 3);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      f.FluentTheme(
+        data: theme,
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 100, child: FluentProgressBar(value: .5)),
+          ),
+        ),
+      ),
+    );
+    final rgba = (await tester.runAsync(() async {
+      final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+      final image = await layer.toImage(const Rect.fromLTWH(0, 0, 100, 3));
+      try {
+        return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
+            .buffer
+            .asUint8List();
+      } finally {
+        image.dispose();
+      }
+    }))!;
+    Color pixel(int x, int y) {
+      final i = (y * 100 + x) * 4;
+      return Color.fromARGB(rgba[i + 3], rgba[i], rgba[i + 1], rgba[i + 2]);
+    }
+
+    final accent = theme.accentColor.defaultBrushFor(Brightness.light);
+    for (final y in [0, 1, 2]) {
+      expect(pixel(25, y), isSameColorAs(accent), reason: '进度 y=$y');
+    }
+    // 底轨只占中间一行，颜色为 ControlStrongStrokeColorDefault。
+    expect(pixel(75, 0).a, 0);
+    expect(pixel(75, 2).a, 0);
+    expect(
+      pixel(75, 1).a,
+      closeTo(theme.resources.controlStrongStrokeColorDefault.a, .01),
+    );
+  });
+
   Future<void> pushHeaderPage(WidgetTester tester, {bool? captionBack}) async {
     await tester.pumpWidget(
       _host(
@@ -52,6 +101,81 @@ void main() {
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Fluent 对话框宽度随内容：短文字为最小 420，长文字到最大 548', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    Future<double> widthFor(String text) async {
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(
+            home: Builder(
+              builder: (context) => f.Button(
+                onPressed: () => showAppDialog<void>(
+                  context: context,
+                  title: const Text('删除源'),
+                  content: Text(text),
+                  actions: [
+                    AppDialogAction(label: '删除', onPressed: () {}),
+                    AppDialogAction(label: '取消', onPressed: () {}),
+                  ],
+                ),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final width = tester.getSize(find.byType(f.ContentDialog)).width;
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      return width;
+    }
+
+    expect(await widthFor('确定删除吗？'), 420);
+    expect(await widthFor('很长的说明' * 40), 548);
+  });
+
+  testWidgets('Fluent 对话框按钮：主按钮最左，其他居中，取消最右', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AppPlatformStyleScope(
+        style: AppPlatformStyle.fluent,
+        child: f.FluentApp(
+          home: Builder(
+            builder: (context) => f.Button(
+              onPressed: () => showAppDialog<void>(
+                context: context,
+                title: const Text('源设置'),
+                content: const Text('示例'),
+                actions: [
+                  AppDialogAction(label: '恢复默认', onPressed: () {}),
+                  AppDialogAction(
+                    label: '保存',
+                    isDefault: true,
+                    onPressed: () {},
+                  ),
+                  AppDialogAction(label: '取消', onPressed: () {}),
+                ],
+              ),
+              child: const Text('打开'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    double x(String label) => tester.getCenter(find.text(label)).dx;
+    expect(x('保存'), lessThan(x('恢复默认')));
+    expect(x('恢复默认'), lessThan(x('取消')));
+  });
 
   testWidgets('旧版标题栏下，Fluent 页头在可返回时补返回按钮', (tester) async {
     await pushHeaderPage(tester);
@@ -306,7 +430,7 @@ void main() {
     expect(bar.primaryItems.single, isA<f.CommandBarButton>());
     expect(bar.secondaryItems.single, isA<f.CommandBarButton>());
     expect(find.text('重新加载'), findsNothing);
-    await tester.tap(find.byIcon(f.FluentIcons.more));
+    await tester.tap(find.byIcon(f.WindowsIcons.more));
     await tester.pumpAndSettle();
     await tester.tap(find.text('重新加载'));
     await tester.pumpAndSettle();
@@ -368,7 +492,9 @@ void main() {
       tester.widget<f.ProgressRing>(find.byType(f.ProgressRing)).value,
       25,
     );
-    expect(tester.widget<f.ProgressBar>(find.byType(f.ProgressBar)).value, 75);
+    final bar = find.byType(FluentProgressBar);
+    expect(tester.widget<FluentProgressBar>(bar).value, .75);
+    expect(tester.getSize(bar).height, FluentProgressBar.height);
     await tester.tap(find.byType(f.ToggleSwitch));
     await tester.pumpAndSettle();
     expect(enabled, isTrue);
@@ -426,5 +552,52 @@ void main() {
     await tester.tap(find.text('选择'));
     await tester.pumpAndSettle();
     expect(result, 2);
+  });
+}
+
+void _clearButtonTests() {
+  testWidgets('Fluent 输入框：清除按钮只在聚焦且有内容时显示，点击后清空且不失焦', (tester) async {
+    final controller = TextEditingController(text: 'https://dav.example.com/');
+    final other = TextEditingController();
+    addTearDown(controller.dispose);
+    addTearDown(other.dispose);
+    final changes = <String>[];
+    await tester.pumpWidget(
+      _host(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(controller: controller, onChanged: changes.add),
+            AppTextField(controller: other),
+          ],
+        ),
+      ),
+    );
+    final clear = find.bySemanticsLabel('清除文本');
+    // 有内容但没聚焦：不显示（WinUI CanInvokeDeleteButton 要求 IsFocused）。
+    expect(clear, findsNothing);
+
+    await tester.tap(find.byType(f.TextBox).first);
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    expect(changes, ['']);
+    final first = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(first.focusNode.hasFocus, isTrue);
+    // 内容空了：不显示。
+    expect(clear, findsNothing);
+
+    await tester.enterText(find.byType(f.TextBox).first, 'abc');
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+
+    // 焦点移到另一个框：前一个框的清除按钮隐藏，另一个框没内容也不显示。
+    await tester.tap(find.byType(f.TextBox).last);
+    await tester.pumpAndSettle();
+    expect(controller.text, 'abc');
+    expect(clear, findsNothing);
   });
 }

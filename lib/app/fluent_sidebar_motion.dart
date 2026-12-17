@@ -150,9 +150,9 @@ class _ReducedPaneState extends State<_ReducedPane>
                 ),
               if (!compact && pane.autoSuggestBox != null)
                 Container(
-                  height: 41,
-                  padding: theme.iconPadding,
-                  margin: const EdgeInsets.only(bottom: 6),
+                  height: 46,
+                  padding: (theme.iconPadding ?? EdgeInsetsDirectional.zero)
+                      .add(const EdgeInsets.only(top: 6, bottom: 8)),
                   child: pane.autoSuggestBox!,
                 ),
               Expanded(

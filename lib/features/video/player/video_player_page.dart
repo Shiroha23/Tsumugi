@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../../../app/window_chrome.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
+import '../../../shared/ui/window_fullscreen.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -27,6 +27,7 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import 'fluent_player_error.dart';
 import 'fluent_video_controls.dart';
 import 'video_audio_session.dart';
 import 'video_background_playback.dart';
@@ -1051,6 +1052,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   @override
   void dispose() {
+    windowFullscreen.value = false;
     _report(immediate: true);
     _generation++; // 进行中的加载不再操作播放器
     _background.detach();
@@ -1139,9 +1141,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       onSelected: _player.setRate,
       items: [
         for (final s in _speeds)
-          AppMenuItem(value: s, selected: s == _rate, label: '${s}x'),
+          AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
       ],
-      child: Text('${_rate}x'),
+      child: Text('$_rate×'),
     ),
   ];
 
@@ -1207,6 +1209,18 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   // 方法引用而不是闭包：Video 按 == 比较 controls，每次 build 新建闭包会让它反复更新。
+  // 桌面窗口全屏：先隐藏自绘标题栏再让窗口全屏；退出时反过来。
+  // 方法引用而不是闭包，理由同 controls。
+  Future<void> _enterWindowFullscreen() async {
+    windowFullscreen.value = true;
+    await defaultEnterNativeFullscreen();
+  }
+
+  Future<void> _exitWindowFullscreen() async {
+    await defaultExitNativeFullscreen();
+    windowFullscreen.value = false;
+  }
+
   Widget _subtitlesOnly(VideoState state) =>
       VideoSubtitleOverlay(cues: _subtitles);
 
@@ -1219,6 +1233,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   Widget _buildPlayer(BuildContext context) {
     if (_error case final error?) {
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+        return FluentPlayerError(
+          error: error,
+          sourceId: widget.sourceId,
+          onRetry: _load,
+        );
+      }
       return ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: Center(
@@ -1256,6 +1277,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                 ),
                 // 移动端由 _background 处理（含加载期间切到后台）；桌面沿用 media_kit 的默认行为。
                 pauseUponEnteringBackgroundMode: !touch,
+                onEnterFullscreen: touch
+                    ? defaultEnterNativeFullscreen
+                    : _enterWindowFullscreen,
+                onExitFullscreen: touch
+                    ? defaultExitNativeFullscreen
+                    : _exitWindowFullscreen,
               ),
               if (_loading)
                 const Positioned.fill(
@@ -1277,10 +1304,20 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                     actions: _menus(),
                   ),
                 ),
+              if (_playerError case final message? when fluent)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  right: 0,
+                  child: FluentPlaybackErrorBar(
+                    message: message,
+                    onRetry: _load,
+                  ),
+                ),
             ],
           ),
         ),
-        if (_playerError case final message?)
+        if (_playerError case final message? when !fluent)
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
             child: AppListTile(

@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/window_chrome.dart';
+import 'package:tsumugi/features/settings/fluent_settings_page.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/ui/window_fullscreen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,6 +72,82 @@ void main() {
     await WindowChrome.setCaption(0, const []);
   });
 
+  testWidgets('全屏时不显示标题栏，整条标题区都是客户区', (tester) async {
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const SizedBox.expand())],
+    );
+    addTearDown(router.dispose);
+    addTearDown(() => windowFullscreen.value = false);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final content = find.byType(SizedBox).last;
+    expect(tester.getRect(content).top, 32);
+
+    windowFullscreen.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 0);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    expect(calls.lastWhere((c) => c.method == 'setCaption').arguments, {
+      'height': 32.0,
+      'interactiveRects': [
+        [0.0, 0.0, width, 32.0],
+      ],
+    });
+
+    windowFullscreen.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 32);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('小说标题栏按实际按钮尺寸注册点击区域', (tester) async {
+    var selected = false;
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => StatefulBuilder(
+            builder: (context, setState) {
+              return WindowCaptionContent(
+                title: '小说 · 第一章',
+                settingsSelected: selected,
+                onSettings: () => setState(() => selected = !selected),
+                child: const SizedBox(),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.byType(WindowReadingSettingsButton);
+    final bounds = tester.getRect(button);
+    expect(bounds.height, 32);
+    expect(bounds.top, 0);
+    expect(calls.lastWhere((call) => call.method == 'setCaption').arguments, {
+      'height': 32.0,
+      'interactiveRects': [
+        [bounds.left, bounds.top, bounds.right, bounds.bottom],
+      ],
+    });
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.widget<WindowReadingSettingsButton>(button).selected, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets(
     'caption registers the visible back button and clears it on pop',
     (tester) async {
@@ -97,7 +177,7 @@ void main() {
       expect(rects(), isEmpty);
       router.go('/next');
       await tester.pumpAndSettle();
-      final button = find.widgetWithIcon(f.IconButton, f.FluentIcons.back);
+      final button = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
       final r = tester.getRect(button);
       expect(r.size, const Size(40, 32));
       expect(r.top, 0);
@@ -112,6 +192,100 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets('设置四个子页由标题栏返回，面包屑使用三个文字层级', (tester) async {
+    const sections = {
+      'appearance': '外观',
+      'video': '视频',
+      'sync': 'WebDAV 同步',
+      'about': '关于',
+    };
+    final router = GoRouter(
+      initialLocation: '/me',
+      routes: [
+        GoRoute(
+          path: '/me',
+          builder: (_, _) => const FluentSettingsPage(children: []),
+          routes: [
+            for (final entry in sections.entries)
+              GoRoute(
+                path: entry.key,
+                builder: (_, _) => FluentSettingsPage(
+                  section: entry.value,
+                  children: const [],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: WindowFrame(router: router, child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mark = find.byType(FluentAppMark);
+    expect(tester.getSize(mark), const Size.square(16));
+    final markText = tester.widget<Text>(find.text('T'));
+    expect(markText.style?.fontSize, 10);
+    expect(markText.style?.fontWeight, FontWeight.bold);
+    final decoration =
+        tester
+                .widget<Container>(
+                  find.descendant(of: mark, matching: find.byType(Container)),
+                )
+                .decoration!
+            as BoxDecoration;
+    final theme = f.FluentTheme.of(tester.element(mark));
+    expect(decoration.borderRadius, BorderRadius.circular(4));
+    expect(
+      decoration.color,
+      theme.accentColor.defaultBrushFor(theme.brightness),
+    );
+
+    for (final entry in sections.entries) {
+      router.push('/me/${entry.key}');
+      await tester.pumpAndSettle();
+      final back = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
+      expect(back, findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is AppIconButton && w.label == '返回'),
+        findsNothing,
+      );
+      final crumb = find.byKey(const ValueKey('settings-breadcrumb'));
+      final colors = f.FluentTheme.of(tester.element(crumb)).resources;
+      final parent = tester.widget<f.HyperlinkButton>(
+        find.descendant(of: crumb, matching: find.byType(f.HyperlinkButton)),
+      );
+      expect(
+        parent.style?.foregroundColor?.resolve({}),
+        colors.textFillColorSecondary,
+      );
+      final divider = tester.widget<Icon>(
+        find.descendant(
+          of: crumb,
+          matching: find.byIcon(f.WindowsIcons.chevron_right),
+        ),
+      );
+      expect(divider.color, colors.textFillColorTertiary);
+      final title = tester.widget<Text>(find.text(entry.value));
+      expect(title.style?.color, colors.textFillColorPrimary);
+      expect(title.style?.fontSize, 28);
+      expect(title.style?.fontWeight, FontWeight.w600);
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/me');
+      expect(back, findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final mode in ['mica', 'legacy']) {
     testWidgets(

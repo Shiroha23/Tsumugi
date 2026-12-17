@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -8,6 +9,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/platform_style.dart';
+import '../../me/me_routes.dart';
 import '../fluent_settings_page.dart';
 
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
@@ -41,23 +43,7 @@ class AboutPage extends ConsumerWidget {
         children: [
           FluentCardRow(
             height: 84,
-            leading: Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'T',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              ),
-            ),
+            leading: const FluentAppMark(),
             title: Text(
               'Tsumugi',
               style: f.FluentTheme.of(context).typography.subtitle,
@@ -76,13 +62,9 @@ class AboutPage extends ConsumerWidget {
             height: 60,
             title: const Text('第三方许可证'),
             subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
-            trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'Tsumugi',
-              applicationVersion: version,
-              applicationLegalese: _legalese,
-            ),
+            // 应用内页面（画板 17），不是外部链接。
+            trailing: const Icon(f.WindowsIcons.chevron_right, size: 12),
+            onPressed: () => context.go(MeRoutes.licenses),
           ),
           const _LinkTile(
             icon: Icons.inventory_2_outlined,
@@ -181,7 +163,7 @@ class _LinkTile extends StatelessWidget {
         height: 60,
         title: Text(title),
         subtitle: Text(subtitle ?? '复制地址'),
-        trailing: const Icon(f.FluentIcons.open_in_new_window, size: 12),
+        trailing: const Icon(f.WindowsIcons.open_in_new_window, size: 12),
         onPressed: copy,
       );
     }

@@ -534,7 +534,8 @@ class PaneItem extends NavigationPaneItem {
       isSelected: selected,
       depth: depth,
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: 4),
+        // Tsumugi patch: the final board uses a 2 px gap between items.
+        padding: const EdgeInsetsDirectional.only(bottom: 2),
         child: () {
           if (maybeView.pane?.indicator != null) {
             return Stack(

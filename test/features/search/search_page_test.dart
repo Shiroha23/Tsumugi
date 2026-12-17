@@ -1,12 +1,17 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/library/open_item.dart';
+import 'package:tsumugi/features/search/search_routes.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/fluent_layout.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
@@ -50,6 +55,91 @@ FakeSource _build(SourceManifest m) => switch (m.id) {
 };
 
 void main() {
+  testWidgets('Fluent 搜索结果切换类型时从右滑入', (tester) async {
+    final app = AppHarness(FakeFactory(_build), style: AppPlatformStyle.fluent);
+    await app.pump(tester, size: const Size(1200, 900));
+    app.router.go(SearchRoutes.location('星'));
+    await tester.pumpAndSettle();
+    final title = find.text('“星”的搜索结果');
+    final selector = find.text('小说');
+    final stationary = [title, selector].map(tester.getTopLeft).toList();
+    await tester.tap(selector);
+    await tester.pump();
+    final result = find.textContaining('没有已启用的小说源');
+    await tester.pump(const Duration(milliseconds: 150));
+    final entering = tester.getTopLeft(result);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(entering - tester.getTopLeft(result), const Offset(200, 0));
+    expect([title, selector].map(tester.getTopLeft), stationary);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 搜索按源撑满 InfoBar，显示原因和对应操作', (tester) async {
+    final app = AppHarness(FakeFactory(_build), style: AppPlatformStyle.fluent);
+    await app.install(tester, [
+      fakeManifestJson('com.example.b', name: '源乙'),
+      fakeManifestJson('com.example.c', name: '源丙'),
+    ]);
+    await tester.runAsync(
+      () => app.container
+          .read(libraryRepositoryProvider)
+          .add(
+            const LibraryItem(
+              sourceId: 'com.example.b',
+              itemId: 'book',
+              title: '星海',
+              mediaType: MediaType.comic,
+            ),
+          ),
+    );
+    await app.pump(tester, size: const Size(1600, 900));
+    app.router.go(SearchRoutes.location('星'));
+    await tester.pumpAndSettle();
+
+    final selector = find.descendant(
+      of: find.byWidgetPredicate((widget) => widget is FluentSelectorBar),
+      matching: find.text('漫画'),
+    );
+    final title = find.text('“星”的搜索结果');
+    expect(
+      tester.getCenter(selector).dy - tester.getCenter(title).dy,
+      closeTo(43, 0.5),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(selector)).style.fontWeight,
+      FontWeight.w600,
+    );
+
+    final contentCard = find.byType(FluentContentCard);
+    final card = tester.widget<f.Card>(
+      find.descendant(of: contentCard, matching: find.byType(f.Card)),
+    );
+    expect(card.borderRadius, BorderRadius.circular(8));
+    expect(
+      find.descendant(of: contentCard, matching: find.byType(CustomPaint)),
+      findsNothing,
+    );
+    final warning = find.widgetWithText(f.InfoBar, '需要验证');
+    final error = find.widgetWithText(f.InfoBar, '加载失败');
+    expect(tester.getSize(warning).width, 900);
+    expect(tester.getSize(error).width, 900);
+    expect(find.text('站点要求人机验证，请打开验证页手动完成后重试。'), findsOneWidget);
+    expect(find.text('服务器返回错误（HTTP 502）'), findsOneWidget);
+    expect(find.widgetWithText(f.Button, '打开验证页'), findsOneWidget);
+    expect(find.text('去验证'), findsNothing);
+    for (final (bar, variant) in [
+      (warning, AppButtonVariant.subtle),
+      (error, AppButtonVariant.secondary),
+    ]) {
+      final retry = find.descendant(
+        of: bar,
+        matching: find.widgetWithText(AppButton, '重试'),
+      );
+      expect(tester.widget<AppButton>(retry).variant, variant);
+    }
+    await app.dispose(tester);
+  });
+
   testWidgets('结果按源分组；失败只显示在该分组；无结果的源折叠；「全部」进入源内搜索；点击进入详情', (tester) async {
     final app = AppHarness(FakeFactory(_build));
     await app.install(tester, [

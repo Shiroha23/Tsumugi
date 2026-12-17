@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'package:tsumugi/features/comic/reader/reader_route.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
 import 'package:tsumugi/shared/image/source_image_loader.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
@@ -105,6 +107,7 @@ void main() {
     bool autoNext = false,
     String unitId = 'c1',
     int initialPage = 0,
+    bool fluent = false,
   }) async {
     prefs.value = ReaderPreferences(mode: mode, autoNextChapter: autoNext);
     await tester.pumpWidget(
@@ -120,6 +123,16 @@ void main() {
           comicReaderProgressSinkProvider.overrideWithValue(progress.add),
         ],
         child: MaterialApp(
+          localizationsDelegates: const [f.FluentLocalizations.delegate],
+          builder: (_, child) => fluent
+              ? AppPlatformStyleScope(
+                  style: AppPlatformStyle.fluent,
+                  child: f.FluentTheme(
+                    data: f.FluentThemeData(),
+                    child: child!,
+                  ),
+                )
+              : child!,
           home: ComicReaderPage(
             sourceId: _sourceId,
             itemId: _itemId,
@@ -148,6 +161,34 @@ void main() {
       tester.view.physicalSize / tester.view.devicePixelRatio;
 
   ComicReadingProgress last() => progress.last;
+
+  testWidgets('Fluent 漫画阅读器底色与控制条顺序', (tester) async {
+    await open(tester, unitId: 'c2', fluent: true);
+    await tapAt(tester, screen(tester).center(Offset.zero));
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      const Color(0xFF1C1C1C),
+    );
+    final controls = [
+      find.widgetWithText(AppButton, '上一章'),
+      find.text('1 / 2'),
+      find.byType(AppSlider),
+      find.widgetWithText(AppButton, '下一章'),
+      find.byType(VerticalDivider),
+      find.text(ReaderMode.leftToRight.label),
+    ];
+    final positions = [
+      for (final control in controls) tester.getRect(control).left,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+    for (final label in ['上一章', '下一章']) {
+      final button = tester.widget<f.HyperlinkButton>(
+        find.widgetWithText(f.HyperlinkButton, label),
+      );
+      expect(button.style?.foregroundColor?.resolve({}), Colors.white);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
 
   group('paged (left to right)', () {
     testWidgets('loads the chapter and reports progress with title', (

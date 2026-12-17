@@ -17,7 +17,8 @@ class Scrollbar extends RawScrollbar {
     required super.child,
     super.key,
     super.controller,
-    super.thumbVisibility = true,
+    // Tsumugi patch: reveal the indicator on scroll or mouse hover.
+    super.thumbVisibility = false,
     this.style,
     super.fadeDuration = const Duration(milliseconds: 300),
     super.timeToFade = const Duration(milliseconds: 600),

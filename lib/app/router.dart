@@ -18,11 +18,14 @@ import '../features/novel/novel_routes.dart';
 import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
+import '../features/settings/about/fluent_licenses_page.dart';
 import '../features/settings/appearance_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
 import '../features/source_home/source_home_routes.dart';
+import '../features/sources/repository/repositories_page.dart';
+import '../features/sources/repository/repository_browse_page.dart';
 import '../features/sources/sources_launcher_page.dart';
 import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
@@ -36,6 +39,7 @@ import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'framed_page.dart';
 import 'shell.dart';
+import 'single_shell_host.dart';
 import 'window_chrome.dart';
 
 part 'router.g.dart';
@@ -68,7 +72,10 @@ GoRouter router(Ref ref) {
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
       pageBuilder: (_, state, shell) => fluent
-          ? AppRoutePage<void>(key: state.pageKey, child: shell)
+          ? AppRoutePage<void>(
+              key: state.pageKey,
+              child: SingleShellHost(shell: shell),
+            )
           : NoTransitionPage<void>(
               key: state.pageKey,
               child: AppShell(shell: shell, location: state.uri.path),
@@ -114,25 +121,38 @@ GoRouter router(Ref ref) {
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: Routes.sources,
-              pageBuilder: (context, state) => _page(
+              path: fluent ? SourcesRoutes.manage : Routes.sources,
+              pageBuilder: (_, state) => _page(
                 state,
-                AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                    ? const SourcesPage()
-                    : const SourcesLauncherPage(),
+                fluent ? const SourcesPage() : const SourcesLauncherPage(),
                 inFrame: fluent,
               ),
               routes: [
-                GoRoute(
-                  path: SourcesRoutes.managePattern,
-                  redirect: (context, state) =>
-                      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                      ? state.uri
-                            .replace(path: SourcesRoutes.launcher)
-                            .toString()
-                      : null,
-                  pageBuilder: (_, state) => _page(state, const SourcesPage()),
-                ),
+                if (fluent)
+                  GoRoute(
+                    path: SourcesRoutes.repositoriesPattern,
+                    pageBuilder: (_, state) =>
+                        _page(state, const RepositoriesPage(), inFrame: true),
+                    routes: [
+                      GoRoute(
+                        path: SourcesRoutes.repositoryBrowsePattern,
+                        pageBuilder: (_, state) {
+                          final url = state.uri.queryParameters['url'] ?? '';
+                          return _page(
+                            state,
+                            RepositoryBrowsePage(key: ValueKey(url), url: url),
+                            inFrame: true,
+                          );
+                        },
+                      ),
+                    ],
+                  )
+                else
+                  GoRoute(
+                    path: SourcesRoutes.managePattern,
+                    pageBuilder: (_, state) =>
+                        _page(state, const SourcesPage()),
+                  ),
               ],
             ),
           ],
@@ -163,8 +183,11 @@ GoRouter router(Ref ref) {
                 ),
                 GoRoute(
                   path: MeRoutes.videoPattern,
+                  // Windows 始终在后台继续播放，没有可设置的内容，不提供这一页
+                  // （docs/design/windows.md §5.7）：旧地址回到设置根页。
+                  redirect: fluent ? (_, _) => MeRoutes.root : null,
                   pageBuilder: (_, state) =>
-                      _page(state, const VideoSettingsPage(), inFrame: fluent),
+                      _page(state, const VideoSettingsPage()),
                 ),
                 GoRoute(
                   path: MeRoutes.syncPattern,
@@ -175,6 +198,29 @@ GoRouter router(Ref ref) {
                   path: MeRoutes.aboutPattern,
                   pageBuilder: (_, state) =>
                       _page(state, const AboutPage(), inFrame: fluent),
+                  routes: [
+                    if (fluent)
+                      GoRoute(
+                        path: MeRoutes.licensesPattern,
+                        pageBuilder: (_, state) => _page(
+                          state,
+                          const FluentLicensesPage(),
+                          inFrame: true,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: MeRoutes.licensePattern,
+                            pageBuilder: (_, state) => _page(
+                              state,
+                              FluentLicenseDetailPage(
+                                package: state.pathParameters['package']!,
+                              ),
+                              inFrame: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -315,10 +361,11 @@ GoRouter router(Ref ref) {
     navigatorKey: rootKey,
     initialLocation: Routes.library,
     observers: [BackRouteObserver()],
-    redirect: (_, state) => legacyRedirect(state.uri),
+    redirect: (_, state) => legacyRedirect(state.uri, fluent: fluent),
     routes: fluent
         ? [
             ShellRoute(
+              navigatorKey: ref.watch(fluentContentNavigatorKeyProvider),
               pageBuilder: (_, state, navigator) => AppRoutePage<void>(
                 key: state.pageKey,
                 child: navigator,
@@ -342,13 +389,13 @@ final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
 );
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
-/// `/explore` → `/sources`，`/settings[/…]` → `/me[/…]`；查询串保留。其他地址返回 null。
-String? legacyRedirect(Uri uri) {
+/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 的 `/sources` 也指向源管理。
+String? legacyRedirect(Uri uri, {bool fluent = false}) {
   const settings = '/settings';
   final path = uri.path;
   final String target;
-  if (path == '/explore') {
-    target = SourcesRoutes.launcher;
+  if (path == '/explore' || (fluent && path == SourcesRoutes.launcher)) {
+    target = fluent ? SourcesRoutes.manage : SourcesRoutes.launcher;
   } else if (path == settings || path.startsWith('$settings/')) {
     target = '${MeRoutes.root}${path.substring(settings.length)}';
   } else {

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +16,7 @@ import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/platform_style.dart';
 import '../widgets/app_route_page.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
@@ -470,6 +473,72 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final host = (_current ?? _req.url).host;
+    final Widget webView = Stack(
+      children: [
+        iaw.InAppWebView(
+          webViewEnvironment: widget.environment,
+          initialUrlRequest: iaw.URLRequest(
+            url: Platform.isWindows
+                ? iaw.WebUri('about:blank')
+                : iaw.WebUri.uri(_req.url),
+          ),
+          initialSettings: iaw.InAppWebViewSettings(
+            userAgent: _req.userAgent ?? '',
+            useShouldOverrideUrlLoading: true,
+            javaScriptCanOpenWindowsAutomatically: false,
+            supportMultipleWindows: false,
+            thirdPartyCookiesEnabled: true,
+          ),
+          onWebViewCreated: _created,
+          shouldOverrideUrlLoading: (c, action) async {
+            if (!action.isForMainFrame) {
+              return iaw.NavigationActionPolicy.ALLOW;
+            }
+            final url = action.request.url;
+            if (mounted && _ready && !_closing && !_allowed(url)) {
+              _block(url);
+            }
+            return await _allowMainFrameNavigation(url)
+                ? iaw.NavigationActionPolicy.ALLOW
+                : iaw.NavigationActionPolicy.CANCEL;
+          },
+          onLoadStart: (c, url) => _onMainFrameUrl(url),
+          onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),
+          onUpdateVisitedHistory: (c, url, _) => _onMainFrameUrl(url),
+          onTitleChanged: (c, title) {
+            if (mounted) setState(() => _pageTitle = title);
+          },
+          onProgressChanged: (c, p) {
+            if (mounted) setState(() => _progress = p);
+          },
+        ),
+        if (_offList)
+          Positioned.fill(
+            child: ColoredBox(
+              color: theme.colorScheme.surface,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.block, size: 48, color: theme.colorScheme.error),
+                    const SizedBox(height: 12),
+                    const Text('该页面不在源的白名单内，已停止加载'),
+                    const SizedBox(height: 12),
+                    AppButton(
+                      variant: AppButtonVariant.secondary,
+                      onPressed: _backToStart,
+                      child: const Text('返回起始页'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      return _buildFluent(context, host, webView);
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -558,76 +627,177 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   ),
                 ],
               ),
-            Expanded(
-              child: Stack(
+            Expanded(child: webView),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Windows（docs/design/windows.md「验证 / 登录」，画板 23）：没有窗格的任务页，
+  /// 标题栏显示「验证 / 登录 · 域名」并提供返回（等于取消）；命令栏 + 信息 InfoBar + WebView。
+  Widget _buildFluent(BuildContext context, String host, Widget webView) {
+    final theme = f.FluentTheme.of(context);
+    final title = _req.title ?? _pageTitle ?? '验证 / 登录';
+    final busy = !_ready || _finishing || _closing;
+    final loading = _progress > 0 && _progress < 100;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (!_saving && !_closing) _cancel();
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: WindowCaptionContent(
+            title: '验证 / 登录 · $host',
+            // 窗口有 Mica 时透出窗口底色（同其他页面），否则用不透明的底色。
+            child: ColoredBox(
+              color: WindowCaptionScope.maybeOf(context)?.mica == true
+                  ? Colors.transparent
+                  : theme.resources.solidBackgroundFillColorBase,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  iaw.InAppWebView(
-                    webViewEnvironment: widget.environment,
-                    initialUrlRequest: iaw.URLRequest(
-                      url: Platform.isWindows
-                          ? iaw.WebUri('about:blank')
-                          : iaw.WebUri.uri(_req.url),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.resources.layerFillColorDefault,
+                      border: Border(
+                        bottom: BorderSide(
+                          color: theme.resources.dividerStrokeColorDefault,
+                        ),
+                      ),
                     ),
-                    initialSettings: iaw.InAppWebViewSettings(
-                      userAgent: _req.userAgent ?? '',
-                      useShouldOverrideUrlLoading: true,
-                      javaScriptCanOpenWindowsAutomatically: false,
-                      supportMultipleWindows: false,
-                      thirdPartyCookiesEnabled: true,
+                    child: Stack(
+                      children: [
+                        SizedBox(
+                          height: 56,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.bodyStrong,
+                                      ),
+                                      Text(
+                                        host,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.caption
+                                            ?.copyWith(
+                                              color: theme
+                                                  .resources
+                                                  .textFillColorSecondary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                AppButton(
+                                  variant: AppButtonVariant.secondary,
+                                  icon: const Icon(f.WindowsIcons.refresh),
+                                  onPressed: busy
+                                      ? null
+                                      : () => _controller?.reload(),
+                                  child: const Text('刷新'),
+                                ),
+                                AppButton(
+                                  icon: const Icon(f.WindowsIcons.accept),
+                                  onPressed: busy ? null : _finish,
+                                  child: Text(_finishing ? '同步中…' : '完成'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (loading)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: AppProgressBar(
+                              value: _progress / 100,
+                              minHeight: 3,
+                            ),
+                          ),
+                      ],
                     ),
-                    onWebViewCreated: _created,
-                    shouldOverrideUrlLoading: (c, action) async {
-                      if (!action.isForMainFrame) {
-                        return iaw.NavigationActionPolicy.ALLOW;
-                      }
-                      final url = action.request.url;
-                      if (mounted && _ready && !_closing && !_allowed(url)) {
-                        _block(url);
-                      }
-                      return await _allowMainFrameNavigation(url)
-                          ? iaw.NavigationActionPolicy.ALLOW
-                          : iaw.NavigationActionPolicy.CANCEL;
-                    },
-                    onLoadStart: (c, url) => _onMainFrameUrl(url),
-                    onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),
-                    onUpdateVisitedHistory: (c, url, _) => _onMainFrameUrl(url),
-                    onTitleChanged: (c, title) {
-                      if (mounted) setState(() => _pageTitle = title);
-                    },
-                    onProgressChanged: (c, p) {
-                      if (mounted) setState(() => _progress = p);
-                    },
                   ),
-                  if (_offList)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: theme.colorScheme.surface,
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.block,
-                                size: 48,
-                                color: theme.colorScheme.error,
-                              ),
-                              const SizedBox(height: 12),
-                              const Text('该页面不在源的白名单内，已停止加载'),
-                              const SizedBox(height: 12),
-                              AppButton(
-                                variant: AppButtonVariant.secondary,
-                                onPressed: _backToStart,
-                                child: const Text('返回起始页'),
-                              ),
-                            ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 900),
+                        child: f.InfoBar(
+                          title: Text(
+                            _req.doneWhenUrlMatches == null
+                                ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
+                                : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                            style: const TextStyle(fontWeight: FontWeight.w400),
                           ),
                         ),
                       ),
                     ),
+                  ),
+                  if (_storageWarning case final warning?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(warning, style: theme.typography.caption),
+                    ),
+                  if (_blockedHost case final blocked?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 900),
+                          child: f.InfoBar(
+                            severity: f.InfoBarSeverity.warning,
+                            title: const Text('已阻止跳转'),
+                            content: Text('白名单外的地址：$blocked'),
+                            onClose: () => setState(() => _blockedHost = null),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: theme.resources.cardStrokeColorDefault,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: webView,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

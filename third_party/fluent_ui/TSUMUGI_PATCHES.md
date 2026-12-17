@@ -12,9 +12,13 @@
 
 [`flyout_content.dart`](lib/src/controls/flyouts/flyout_content.dart) 中的 `FlyoutContent` 用 `CustomPaint` 将阴影裁剪到浮出层形状的外侧。原先 `PhysicalModel` 将透明遮挡体的阴影也绘制在表面下方，Acrylic 的 `BackdropFilter` 会把这部分阴影采样进材质，导致浅色浮出层变灰、深色浮出层略暗。
 
+## Windows 控件细节
+
+导航项间隔为 2，展开窗格搜索框使用上 6、框高 32、下 8 的布局。滚动条默认隐藏拇指，继续使用 Flutter 的悬停、滚动与淡出行为。滑块可用 `showTickMarks` 控制刻度绘制，分段步长照常生效。尺寸及取舍见 [Windows 设计文档](../../docs/design/windows.md)。
+
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。
-2. 复查新版的 Acrylic 和浮出层阴影实现，逐一重新应用所有标有 `Tsumugi patch` 的改动。更新根 `pubspec.yaml` 中的版本和本页的来源版本，然后运行 `flutter pub get`。
+2. 复查本页列出的控件和材质实现，重新应用新版仍需要的改动。更新根 `pubspec.yaml` 中的版本和本页的来源版本，然后运行 `flutter pub get`。
 3. 运行 `flutter analyze` 和 `flutter test`，并在真实 Windows 窗口中验证浅色与深色 Acrylic 浮出层。
 4. 若新版 `fluent_ui` 已修复此问题，或 Flutter 渲染器已修复且项目支持的 Windows 环境已用上修复，先用未打补丁的版本在真实 Windows 窗口中验证。通过后移除本地副本及路径覆盖，同步更新架构文档和回归测试，再运行 `flutter pub get` 和全量检查。

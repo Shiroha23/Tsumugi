@@ -492,16 +492,29 @@ f.FluentThemeData buildFluentTheme(
         ),
       ),
     ),
+    // WinUI ContentDialog：标题与正文区叠 LayerFillColorAlt（TopOverlay），
+    // 按钮区保持 SolidBackgroundFillColorBase，中间 CardStrokeColorDefault 分隔线。
     dialogTheme: f.ContentDialogThemeData(
       decoration: BoxDecoration(
-        color: resources.solidBackgroundFillColorBase,
+        color: Color.alphaBlend(
+          resources.layerFillColorAlt,
+          resources.solidBackgroundFillColorBase,
+        ),
         border: Border.all(color: resources.surfaceStrokeColorDefault),
         borderRadius: BorderRadius.circular(8),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+      // 内边距 24、标题下 12（WinUI ContentDialogPadding / ContentDialogTitleMargin）。
+      padding: const EdgeInsets.all(24),
       bodyPadding: EdgeInsets.zero,
-      titlePadding: const EdgeInsets.only(bottom: 8),
-      actionsDecoration: const BoxDecoration(),
+      titlePadding: const EdgeInsets.only(bottom: 12),
+      actionsDecoration: BoxDecoration(
+        color: resources.solidBackgroundFillColorBase,
+        border: Border(
+          top: BorderSide(color: resources.cardStrokeColorDefault),
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
+      ),
+      titleStyle: style(20, 28, strong: true),
       actionsPadding: const EdgeInsets.all(24),
       actionsSpacing: 8,
     ),

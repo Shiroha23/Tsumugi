@@ -143,6 +143,9 @@ class _FluentSelectorBarState<T extends Object>
                                     ),
                                     child: DefaultTextStyle.merge(
                                       style: theme.typography.body?.copyWith(
+                                        fontWeight: active
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
                                         color: widget.onChanged == null
                                             ? colors.textFillColorDisabled
                                             : active

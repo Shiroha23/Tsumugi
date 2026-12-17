@@ -633,6 +633,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       return WindowCaptionContent(
         title: title.isEmpty ? '小说阅读' : title,
         onSettings: toggleSettings,
+        settingsSelected: _readerPane != null,
         child: Scaffold(
           backgroundColor: theme.background,
           body: Focus(
@@ -656,10 +657,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                           style: TextStyle(color: theme.foreground),
                         ),
                       ),
-                      AppButton(
-                        variant: AppButtonVariant.secondary,
+                      WindowReadingSettingsButton(
                         onPressed: toggleSettings,
-                        child: const Text('Aa 阅读设置'),
+                        selected: _readerPane != null,
                       ),
                     ],
                   ),
@@ -893,14 +893,27 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     );
   }
 
-  Widget _endOfChapter(NovelTextStyles styles, String message) => _EndOfChapter(
-    message: message,
-    color: styles.prefs.theme.muted,
-    chapters: _detail,
-    next: _neighbor(1),
-    onNext: _nextChapter,
-    onRetryChapters: _retryChapters,
-  );
+  Widget _endOfChapter(NovelTextStyles styles, String message) {
+    final end = _EndOfChapter(
+      message: message,
+      color: styles.prefs.theme.muted,
+      chapters: _detail,
+      next: _neighbor(1),
+      onNext: _nextChapter,
+      onRetryChapters: _retryChapters,
+    );
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return end;
+    // 按钮画在阅读背景上，配色跟阅读背景的明暗走，而不是跟应用主题：
+    // 应用为深色、阅读背景为白色时，按钮文字不能是白色。
+    return f.FluentTheme(
+      data: buildFluentTheme(
+        styles.prefs.theme.brightness,
+        null,
+        MediaQuery.highContrastOf(context),
+      ),
+      child: end,
+    );
+  }
 
   Widget _block(
     NovelTextStyles styles,
@@ -1522,6 +1535,7 @@ class _SettingsSheet extends ConsumerWidget {
         min: min,
         max: max,
         divisions: divisions,
+        showFluentTickMarks: false,
         semanticFormatterCallback: format,
         onChanged: (v) => notifier.change((_) => apply(v)),
       );

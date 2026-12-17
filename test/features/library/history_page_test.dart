@@ -62,6 +62,13 @@ void main() {
       final time = find.text('09:05');
       final theme = f.FluentTheme.of(tester.element(time));
       final timeStyle = _renderedTextStyle(tester, time);
+      final heading = tester.widget<FluentGroupHeading>(
+        find.byType(FluentGroupHeading),
+      );
+      final headingStyle = _renderedTextStyle(tester, find.text(heading.title));
+      expect(headingStyle?.fontSize, 14);
+      expect(headingStyle?.fontWeight, FontWeight.w600);
+      expect(headingStyle?.color, theme.resources.textFillColorPrimary);
       expect(tester.getSize(row).height, 68);
       expect(tester.getSize(cover), const Size(36, 48));
       final clip = find.descendant(of: cover, matching: find.byType(ClipRRect));

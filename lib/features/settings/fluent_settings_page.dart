@@ -7,14 +7,39 @@ import '../../shared/ui/fluent_layout.dart';
 import '../me/me_routes.dart';
 
 class FluentSettingsPage extends StatelessWidget {
-  const FluentSettingsPage({super.key, this.section, required this.children});
+  const FluentSettingsPage({
+    super.key,
+    this.section,
+    this.parents = const [('设置', MeRoutes.root)],
+    this.actions = const [],
+    this.selector,
+    this.fill,
+    required this.children,
+  });
 
   final String? section;
+
+  /// 面包屑里 [section] 前面的层级：显示文字与点击后去的路由。
+  final List<(String, String)> parents;
+
+  /// 标题行右侧的控件（如筛选框）。
+  final List<AppPageAction> actions;
+  final Widget? selector;
   final List<Widget> children;
+
+  /// 内容末尾需要占满可见区域的控件，例如空状态。
+  final Widget? fill;
 
   @override
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
+    final content = FluentContentWidth(
+      child: Column(
+        spacing: 4,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
     return AppPage(
       title: section == null ? '设置' : null,
       titleWidget: section == null
@@ -24,38 +49,50 @@ class FluentSettingsPage extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                f.HyperlinkButton(
-                  style: f.ButtonStyle(
-                    foregroundColor: WidgetStatePropertyAll(
-                      theme.resources.textFillColorSecondary,
+                for (final (label, route) in parents) ...[
+                  f.HyperlinkButton(
+                    style: f.ButtonStyle(
+                      foregroundColor: WidgetStatePropertyAll(
+                        theme.resources.textFillColorSecondary,
+                      ),
+                      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                      textStyle: WidgetStatePropertyAll(theme.typography.title),
                     ),
-                    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-                    textStyle: WidgetStatePropertyAll(theme.typography.title),
+                    onPressed: () => context.go(route),
+                    child: Text(label),
                   ),
-                  onPressed: () => context.go(MeRoutes.root),
-                  child: const Text('设置'),
+                  Icon(
+                    f.WindowsIcons.chevron_right,
+                    size: 12,
+                    color: theme.resources.textFillColorTertiary,
+                  ),
+                ],
+                Text(
+                  section!,
+                  style: theme.typography.title?.copyWith(
+                    color: theme.resources.textFillColorPrimary,
+                  ),
                 ),
-                Icon(
-                  f.FluentIcons.chevron_right,
-                  size: 12,
-                  color: theme.resources.textFillColorSecondary,
-                ),
-                Text(section!),
               ],
             ),
+      actions: actions,
+      fluentCaptionBackOnly: true,
       fluentBodyInsets: true,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          FluentContentWidth(
-            child: Column(
-              spacing: 4,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+      fluentTitleSelector: selector,
+      body: fill == null
+          ? ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [content],
+            )
+          : CustomScrollView(
+              slivers: [
+                if (children.isNotEmpty) SliverToBoxAdapter(child: content),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: FluentContentWidth(child: fill!),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

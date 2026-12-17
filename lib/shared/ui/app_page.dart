@@ -43,7 +43,9 @@ class AppPage extends StatelessWidget {
     this.refreshEnabled = true,
     this.inlineBar = false,
     this.autoSizeFluentHeader = false,
+    this.fluentCaptionBackOnly = false,
     this.fluentBodyInsets = false,
+    this.fluentTitleSelector,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -61,7 +63,9 @@ class AppPage extends StatelessWidget {
        body = null,
        inlineBar = false,
        autoSizeFluentHeader = false,
-       fluentBodyInsets = false;
+       fluentCaptionBackOnly = false,
+       fluentBodyInsets = false,
+       fluentTitleSelector = null;
 
   final String? title;
 
@@ -79,7 +83,11 @@ class AppPage extends StatelessWidget {
   /// 详情页宽屏和错误态原本将标题栏放在正文列中。
   final bool inlineBar;
   final bool autoSizeFluentHeader;
+  final bool fluentCaptionBackOnly;
   final bool fluentBodyInsets;
+
+  /// Places the selector inside the title's trailing space.
+  final Widget? fluentTitleSelector;
   final RefreshCallback? onRefresh;
   final bool refreshEnabled;
 
@@ -216,7 +224,7 @@ class AppPage extends StatelessWidget {
           context,
           'M',
           show,
-          const Icon(f.FluentIcons.more, semanticLabel: '更多'),
+          const Icon(f.WindowsIcons.more, semanticLabel: '更多'),
         ),
         onPressed: show,
       ),
@@ -242,7 +250,7 @@ class AppPage extends StatelessWidget {
       // 旧版标题栏没有返回按钮：可返回时在页头补一个，与 AppBar 的默认行为一致。
       final headerLeading =
           pageLeading ??
-          (!captionBack && Navigator.canPop(context)
+          (!fluentCaptionBackOnly && !captionBack && Navigator.canPop(context)
               ? AppIconButton(
                   label: '返回',
                   icon: const Icon(Icons.arrow_back),
@@ -268,13 +276,21 @@ class AppPage extends StatelessWidget {
               ),
             ]
           : buttons ?? const <Widget>[];
+      const headerGap = 20.0;
+      const selectorTopGap = 1.0;
+      // The canvas puts the first section right under the SelectorBar; the
+      // section itself brings its own top spacing.
+      const selectorBottomGap = 2.0;
+      final selector = fluentTitleSelector;
       return Scaffold(
         floatingActionButton: floatingActionButton,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: insets.copyWith(bottom: 20),
+              padding: insets.copyWith(
+                bottom: selector != null ? selectorTopGap : headerGap,
+              ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final stacked =
@@ -313,6 +329,16 @@ class AppPage extends StatelessWidget {
                 },
               ),
             ),
+            if (selector != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  insets.left,
+                  0,
+                  insets.right,
+                  selectorBottomGap,
+                ),
+                child: selector,
+              ),
             ?bottom,
             Expanded(
               child: fluentBodyInsets

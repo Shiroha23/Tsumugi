@@ -351,6 +351,9 @@ void registerScreenshots({bool layoutOnly = false}) {
             downloadTotalBytesProvider.overrideWith(
               (_) async => 16 * 1024 * 1024,
             ),
+            downloadFreeBytesProvider.overrideWith(
+              (_) async => 214 * 1024 * 1024 * 1024,
+            ),
             syncStatusProvider.overrideWith(
               (_) => Stream.value(
                 SyncStatus(
@@ -436,7 +439,6 @@ void registerScreenshots({bool layoutOnly = false}) {
           'appearance': '/me/appearance',
           'about': '/me/about',
           if (fluent) ...{
-            'video-settings': '/me/video',
             'webdav': '/me/sync',
             'source-categories': '/source/com.example.comic?tab=categories',
             'source-challenge': '/source/com.example.challenge',

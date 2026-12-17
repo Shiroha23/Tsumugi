@@ -9,7 +9,11 @@ import 'package:tsumugi/features/settings/video_settings_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
+
+import '../../sources/runtime/runtime_support.dart';
+import '../app_harness.dart';
 
 class _Session extends NoopMediaSessionController {
   int permissionRequests = 0;
@@ -72,8 +76,18 @@ void main() {
         await tester.tap(entry);
         await tester.pumpAndSettle();
         expect(find.byType(VideoSettingsPage), findsOneWidget);
+        expect(router.state.uri.path, MeRoutes.video);
       } else {
+        // Windows 始终在后台继续播放，设置根页不放「视频」（windows.md §5.7）。
         expect(entry, findsNothing);
+        expect(find.text('视频'), findsNothing);
+        if (platform == TargetPlatform.windows) {
+          final positions = [
+            for (final title in ['外观', 'WebDAV 同步', '关于 Tsumugi'])
+              tester.getTopLeft(find.text(title)).dy,
+          ];
+          expect(positions, orderedEquals([...positions]..sort()));
+        }
       }
     });
   }
@@ -113,4 +127,14 @@ void main() {
       );
     });
   }
+
+  testWidgets('Windows 上打开 /me/video 回到设置根页', (tester) async {
+    final app = AppHarness(FakeFactory(), style: AppPlatformStyle.fluent);
+    await app.pump(tester, size: const Size(1200, 800));
+    app.router.go(MeRoutes.video);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
+    expect(find.byType(VideoSettingsPage), findsNothing);
+    await app.dispose(tester);
+  });
 }

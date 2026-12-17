@@ -22,16 +22,31 @@ import 'fluent_sidebar_motion.dart';
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
 
-/// 侧栏「源」分组最多列出的源数（architecture §4.7）。
+/// 侧栏最多列出的源数（architecture §4.7）。
 const sidebarSourceLimit = 8;
 
+/// 按注册表的用户排序取出 Fluent 窗格中显示的可浏览源。
+List<InstalledSource> fluentSidebarSources(
+  Iterable<InstalledSource> sources,
+  int limit,
+) {
+  final ordered = sources.toList()
+    ..sort((a, b) {
+      final byOrder = a.sortOrder.compareTo(b.sortOrder);
+      return byOrder == 0 ? a.id.compareTo(b.id) : byOrder;
+    });
+  return ordered.take(limit).toList();
+}
+
 /// 侧栏按地址选中的固定项；不对应任何固定项时为 null。
-SidebarItem? sidebarSelection(String path) {
+SidebarItem? sidebarSelection(String path, {bool fluent = false}) {
   bool under(String root) => path == root || path.startsWith('$root/');
   if (under('/library')) return SidebarItem.library;
   if (under(MeRoutes.history)) return SidebarItem.history;
   if (under(MeRoutes.downloads)) return SidebarItem.downloads;
-  if (under(SourcesRoutes.launcher)) return SidebarItem.sources;
+  if (under(fluent ? SourcesRoutes.manage : SourcesRoutes.launcher)) {
+    return SidebarItem.sources;
+  }
   if (under(MeRoutes.root)) return SidebarItem.settings;
   return null;
 }
@@ -43,8 +58,7 @@ String? sidebarSourceOf(String path) {
   return segments[1];
 }
 
-/// 宽屏（≥ 840）的展开侧栏（architecture §4.7）：搜索框（回车进入搜索、`Esc` 清空）、
-/// 书架、历史、下载；「源」分组列出源启动台中最近打开的前 [sidebarSourceLimit] 个源；底部为设置。
+/// 显示搜索、应用导航与最多 [sidebarSourceLimit] 个常用源的平台侧栏。
 ///
 /// [onSelect] 处理固定项的跳转（导航外壳内用 `goBranch` 保留分支状态），缺省时用 `go`。
 class AppSidebar extends ConsumerStatefulWidget {
@@ -113,7 +127,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   void _select(SidebarItem item) {
     if (item == SidebarItem.sources &&
         AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      context.go(SourcesRoutes.launcher);
+      context.go(SourcesRoutes.manage);
       return;
     }
     final onSelect = widget.onSelect;
@@ -194,11 +208,13 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final scheme = theme.colorScheme;
     final isFluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final location = isFluent ? _fluentSelectionLocation() : widget.location;
-    final selected = sidebarSelection(location);
+    final selected = sidebarSelection(location, fluent: isFluent);
     final selectedSource = sidebarSourceOf(location);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
-    final recent = ref.watch(exploreSettingsProvider).value?.recent ?? const [];
-    final ordered = orderExploreSources(sources, recent);
+    List<InstalledSource> recentlyOpenedSources() => orderExploreSources(
+      sources,
+      ref.watch(exploreSettingsProvider).value?.recent ?? const [],
+    );
 
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       const entries = [
@@ -221,7 +237,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           label: '下载',
         ),
       ];
-      final recentSources = ordered.take(sidebarSourceLimit).toList();
+      final recentSources = recentlyOpenedSources().take(sidebarSourceLimit);
       return SizedBox(
         width: AppSidebar.width,
         child: NavigationDrawer(
@@ -282,7 +298,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
       );
     }
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+    if (isFluent) {
       final mode = fluentPaneMode(context);
       final fluent = f.FluentTheme.of(context);
       final reduce = MediaQuery.disableAnimationsOf(context);
@@ -305,9 +321,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           }
         });
       }
-      final entries = ordered.take(sidebarSourceLimit).toList();
-      final installed =
-          ref.watch(installedSourcesProvider()).value?.length ?? 0;
+      final entries = fluentSidebarSources(sources, sidebarSourceLimit);
       int? index;
       Key? selection;
       final anchorKeys = <Key>{};
@@ -389,36 +403,18 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         fixed(SidebarItem.downloads, 'D', '下载', Icons.download_outlined),
         f.PaneItemWidgetAdapter(
           applyPadding: false,
-          child: Builder(
-            builder: (context) {
-              if (f.NavigationView.dataOf(context).displayMode ==
-                  f.PaneDisplayMode.compact) {
-                return const SizedBox.shrink();
-              }
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(52, 16, 8, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('源', style: fluent.typography.bodyStrong),
-                    ),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: f.HyperlinkButton(
-                          key: const ValueKey('sidebar-manage'),
-                          onPressed: () {
-                            _view.currentState?.closePane();
-                            _select(SidebarItem.sources);
-                          },
-                          child: const Text('管理'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+          child: f.Divider(
+            key: const ValueKey('sidebar-source-separator'),
+            style: f.DividerThemeData(
+              thickness: 1,
+              horizontalMargin: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: fluent.resources.dividerStrokeColorDefault,
+              ),
+            ),
           ),
         ),
         for (final (i, source) in entries.indexed)
@@ -434,14 +430,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             selectedSource == source.id,
             () => _openSource(source.id),
           ),
-        fixed(
-          SidebarItem.sources,
-          'S',
-          installed == 0 ? '全部源' : '全部源（$installed）',
-          Icons.apps_outlined,
-        ),
       ];
       final footer = [
+        fixed(SidebarItem.sources, 'S', '源管理', Icons.apps_outlined),
         fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
       ];
       _indicatorAnchors.removeWhere((key, _) => !anchorKeys.contains(key));
@@ -518,7 +509,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   autoSuggestBoxReplacement: const f.Tooltip(
                     message: '搜索（Ctrl+K）',
                     child: Icon(
-                      f.FluentIcons.search,
+                      f.WindowsIcons.search,
                       size: 16,
                       semanticLabel: '搜索',
                     ),
@@ -549,7 +540,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                                 ? const SizedBox.shrink()
                                 : f.IconButton(
                                     icon: const Icon(
-                                      f.FluentIcons.chrome_close,
+                                      f.WindowsIcons.chrome_close,
                                       size: 10,
                                       semanticLabel: '清除搜索',
                                     ),
@@ -563,7 +554,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                             message: '搜索（Ctrl+K）',
                             child: f.IconButton(
                               icon: const Icon(
-                                f.FluentIcons.search,
+                                f.WindowsIcons.search,
                                 size: 16,
                                 semanticLabel: '搜索',
                               ),
@@ -581,6 +572,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
       );
     }
+    final ordered = recentlyOpenedSources();
     Widget item(
       SidebarItem value,
       IconData icon,
