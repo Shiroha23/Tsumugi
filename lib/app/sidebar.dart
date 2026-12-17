@@ -1,5 +1,4 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -334,7 +333,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       int? index;
       Key? selection;
       final anchorKeys = <Key>{};
-      const compactIconColumnWidth = AppSidebar.fluentCompactWidth - 8;
+      const iconColumnInset = 4.0;
+      const iconColumnWidth =
+          AppSidebar.fluentCompactWidth - 2 * iconColumnInset;
+      const titleStart = iconColumnInset + iconColumnWidth + 4;
+      // Fluent's 6 px item margins leave a 36 px slot with the same center
+      // as the 40 px icon column. Use that slot in both pane states.
+      const itemMargin = 6.0;
+      const iconSlotWidth =
+          iconColumnWidth - 2 * (itemMargin - iconColumnInset);
       var count = 0;
       f.PaneItem paneItem(
         String id,
@@ -372,37 +379,23 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           contentBuilder: (_, data) => ConstrainedBox(
             key: key,
             constraints: const BoxConstraints(minHeight: 36),
-            child: data.displayMode == f.PaneDisplayMode.compact
-                ? Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(
-                      // Fluent's 6 px item margins leave 36 px inside the rail.
-                      // Center the 40 px icon column across that space so it
-                      // starts 4 px from the pane edge as the row shrinks.
-                      width: AppSidebar.fluentCompactWidth - 12,
-                      child: OverflowBox(
-                        fit: OverflowBoxFit.deferToChild,
-                        minWidth: compactIconColumnWidth,
-                        maxWidth: compactIconColumnWidth,
-                        child: Center(child: data.icon),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: iconSlotWidth,
+                  child: Center(child: data.icon),
+                ),
+                if (data.displayMode != f.PaneDisplayMode.compact)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: titleStart - itemMargin - iconSlotWidth,
                       ),
+                      child: data.title!,
                     ),
-                  )
-                : Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: 12,
-                          end: 14,
-                        ),
-                        child: SizedBox(
-                          width: 20,
-                          child: Center(child: data.icon),
-                        ),
-                      ),
-                      Expanded(child: data.title!),
-                    ],
                   ),
+              ],
+            ),
           ),
           onTap: activate,
         );

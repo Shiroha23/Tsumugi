@@ -306,6 +306,46 @@ void main() {
     );
   }
 
+  for (final (mode, size, reduceMotion) in [
+    ('Expanded', _expanded, false),
+    ('Compact overlay', _medium, false),
+    ('Minimal overlay', _compact, false),
+    ('Compact overlay with reduced motion', _medium, true),
+    ('Minimal overlay with reduced motion', _compact, true),
+  ]) {
+    testWidgets('$mode aligns the sidebar icon and title to the pane start', (
+      tester,
+    ) async {
+      if (reduceMotion) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      final app = await _pump(tester, size, captionCalls: []);
+      try {
+        if (size != _expanded) {
+          await tester.tap(_captionToggle());
+          await tester.pumpAndSettle();
+        }
+        final library = _sidebar(SidebarItem.library);
+        final icon = find.descendant(of: library, matching: find.byType(Icon));
+        final title = find.descendant(of: library, matching: find.text('收藏'));
+        final paneStart = tester.getTopLeft(find.byType(f.NavigationView)).dx;
+        expect(
+          [
+            tester.getTopLeft(icon).dx - paneStart,
+            tester.getTopLeft(title).dx - paneStart,
+          ],
+          [closeTo(16, 0.5), closeTo(48, 0.5)],
+        );
+      } finally {
+        await app.dispose(tester);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
   testWidgets('Compact collapse keeps sidebar icons at the rail position', (
     tester,
   ) async {
@@ -328,30 +368,45 @@ void main() {
       final view = tester.state<f.NavigationViewState>(
         find.byType(f.NavigationView),
       );
-      double x(Finder icon) => tester.getTopLeft(icon).dx;
+      final paneStart = tester.getTopLeft(find.byType(f.NavigationView)).dx;
+      double x(Finder icon) => tester.getTopLeft(icon).dx - paneStart;
+
+      void expectIconPositions(String frame) {
+        expect(
+          [x(library), x(source), x(settings)],
+          [closeTo(16, 0.5), closeTo(14, 0.5), closeTo(16, 0.5)],
+          reason: 'Library, 20 px source icon and Settings $frame',
+        );
+      }
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(view.compactOverlayOpen, isTrue);
+      expectIconPositions('in the fully open overlay');
 
       await tester.tap(toggle);
       await tester.pump();
       expect(view.compactOverlayOpen, isFalse);
 
-      void expectRailPositions(String frame) {
-        expect(x(library), closeTo(16, 0.5), reason: 'Library $frame');
-        expect(x(source), closeTo(14, 0.5), reason: '20 px source icon $frame');
-        expect(x(settings), closeTo(16, 0.5), reason: 'Settings $frame');
+      for (var ms = 0; ms <= 320; ms += 8) {
+        final frame = 'at $ms ms into collapse';
+        expectIconPositions(frame);
         expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
-      }
-
-      expectRailPositions('at the first collapse frame');
-      for (var ms = 8; ms <= 320; ms += 8) {
-        await tester.pump(const Duration(milliseconds: 8));
-        expectRailPositions('at $ms ms into collapse');
+        if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
       }
       await tester.pumpAndSettle();
-      expectRailPositions('after settling');
+      expectIconPositions('in the settled rail');
+      expect(x(search), closeTo(18, 0.5));
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(view.compactOverlayOpen, isTrue);
+      for (var ms = 0; ms <= 320; ms += 8) {
+        expectIconPositions('at $ms ms into opening');
+        if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
+      }
+      await tester.pumpAndSettle();
+      expectIconPositions('in the settled open overlay');
     } finally {
       await app.dispose(tester);
     }
