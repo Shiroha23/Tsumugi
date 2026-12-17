@@ -160,7 +160,8 @@
 - **骨架**：与成品同尺寸、同圆角，底 `subtleFillColorSecondary`，透明度 1.2 s 呼吸；「减弱动态效果」开启时静止。
 - **ProgressRing**：页面级刷新放在页面标题右侧，16；按钮内的等待替换按钮图标，16。
 - **空状态**：内容区水平居中、图标顶部距内容 Layer 顶部约 236（照画板）：48 线性图标（`textFillColorSecondary`）、Subtitle 标题、Body 次要色说明、主按钮。
-- **ContentDialog**（Learn「Dialogs」与 WinUI 源码）：用于确认用户操作。宽度随内容，最小 420（照画板「状态与弹出层」第 7 个窗口；WinUI 默认最小 320）、最大 548，内边距 24、按钮间距 8。主按钮在左、文字写明动作（如「删除配置」），关闭按钮「取消」在右；危险操作不设 `DefaultButton`，回车不会触发删除。
+- **ContentDialog**（Learn「Dialogs」与 WinUI 源码）：用于确认用户操作。宽度随内容，最小 420（照画板「状态与弹出层」第 7 个窗口；WinUI 默认最小 320）、最大 548，内边距 24、按钮间距 8。按钮顺序照 WinUI：主按钮（强调色）在左、文字写明动作（如「删除配置」），次按钮（如「恢复默认」）在中，关闭按钮「取消」在右；危险操作不设 `DefaultButton`，回车不会触发删除。
+- **表单字段的标题**（WinUI TextBox / ComboBox / ToggleSwitch 的 `Header`）：三种控件用同一种标题，正文字号、主文字色、标题在控件上方、间距 8；ToggleSwitch 在开关右侧显示状态文字「开」/「关」。对话框里的设置项（如源设置）按此排列；设置页的卡片行仍用 SettingsCard。
 
 ## 5. 页面
 
