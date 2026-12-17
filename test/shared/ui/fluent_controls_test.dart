@@ -53,6 +53,44 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Fluent 对话框宽度随内容：短文字为最小 420，长文字到最大 548', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    Future<double> widthFor(String text) async {
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: AppPlatformStyle.fluent,
+          child: f.FluentApp(
+            home: Builder(
+              builder: (context) => f.Button(
+                onPressed: () => showAppDialog<void>(
+                  context: context,
+                  title: const Text('删除源'),
+                  content: Text(text),
+                  actions: [
+                    AppDialogAction(label: '删除', onPressed: () {}),
+                    AppDialogAction(label: '取消', onPressed: () {}),
+                  ],
+                ),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final width = tester.getSize(find.byType(f.ContentDialog)).width;
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      return width;
+    }
+
+    expect(await widthFor('确定删除吗？'), 420);
+    expect(await widthFor('很长的说明' * 40), 548);
+  });
+
   testWidgets('旧版标题栏下，Fluent 页头在可返回时补返回按钮', (tester) async {
     await pushHeaderPage(tester);
     final back = find.bySemanticsLabel('返回');
