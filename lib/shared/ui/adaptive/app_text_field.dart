@@ -55,9 +55,8 @@ class AppTextField extends StatelessWidget {
       borderSide: BorderSide.none,
     );
     final field = _fluent(context)
-        ? f.TextBox(
+        ? _FluentTextBox(
             controller: controller,
-            textAlignVertical: TextAlignVertical.center,
             focusNode: focusNode,
             enabled: enabled,
             autofocus: autofocus,
@@ -72,27 +71,7 @@ class AppTextField extends StatelessWidget {
             inputFormatters: inputFormatters,
             placeholder: hintText,
             prefix: prefix == null ? null : AppIcons.widget(context, prefix!),
-            suffix: controller == null || !enabled
-                ? suffix
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ValueListenableBuilder(
-                        valueListenable: controller!,
-                        builder: (context, value, _) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            : AppIconButton(
-                                label: '清除文本',
-                                icon: const Icon(Icons.close, size: 12),
-                                onPressed: () {
-                                  controller!.clear();
-                                  onChanged?.call('');
-                                },
-                              ),
-                      ),
-                      ?suffix,
-                    ],
-                  ),
+            suffix: suffix,
           )
         : TextField(
             controller: controller,
@@ -189,6 +168,120 @@ class AppTextField extends StatelessWidget {
               : caption.copyWith(color: Theme.of(context).colorScheme.error),
         ),
       ],
+    );
+  }
+}
+
+/// Fluent 的 `TextBox`。清除按钮照 WinUI `TextBox` 的 `CanInvokeDeleteButton`：
+/// 只在聚焦且有内容时显示，失焦后即使有内容也隐藏（docs/design/windows.md §4）。
+class _FluentTextBox extends StatefulWidget {
+  const _FluentTextBox({
+    required this.controller,
+    required this.focusNode,
+    required this.enabled,
+    required this.autofocus,
+    required this.obscureText,
+    required this.keyboardType,
+    required this.textInputAction,
+    required this.onSubmitted,
+    required this.onChanged,
+    required this.minLines,
+    required this.maxLines,
+    required this.style,
+    required this.inputFormatters,
+    required this.placeholder,
+    required this.prefix,
+    required this.suffix,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final bool enabled;
+  final bool autofocus;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final int? minLines;
+  final int? maxLines;
+  final TextStyle? style;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? placeholder;
+  final Widget? prefix;
+  final Widget? suffix;
+
+  @override
+  State<_FluentTextBox> createState() => _FluentTextBoxState();
+}
+
+class _FluentTextBoxState extends State<_FluentTextBox> {
+  FocusNode? _ownFocus;
+
+  FocusNode get _focus =>
+      widget.focusNode ?? (_ownFocus ??= FocusNode(debugLabel: 'AppTextField'));
+
+  @override
+  void didUpdateWidget(_FluentTextBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode != null && _ownFocus != null) {
+      _ownFocus!.dispose();
+      _ownFocus = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownFocus?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final focus = _focus;
+    return f.TextBox(
+      controller: controller,
+      textAlignVertical: TextAlignVertical.center,
+      focusNode: focus,
+      enabled: widget.enabled,
+      autofocus: widget.autofocus,
+      obscureText: widget.obscureText,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      onSubmitted: widget.onSubmitted,
+      onChanged: widget.onChanged,
+      minLines: widget.minLines,
+      maxLines: widget.maxLines,
+      style: widget.style,
+      inputFormatters: widget.inputFormatters,
+      placeholder: widget.placeholder,
+      prefix: widget.prefix,
+      suffix: controller == null || !widget.enabled
+          ? widget.suffix
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListenableBuilder(
+                  listenable: Listenable.merge([controller, focus]),
+                  builder: (context, _) =>
+                      controller.text.isEmpty || !focus.hasFocus
+                      ? const SizedBox.shrink()
+                      // WinUI 的清除按钮不是 Tab 停靠点，点击也不夺走输入框的焦点。
+                      : ExcludeFocus(
+                          child: AppIconButton(
+                            label: '清除文本',
+                            icon: const Icon(Icons.close, size: 12),
+                            onPressed: () {
+                              controller.clear();
+                              widget.onChanged?.call('');
+                            },
+                          ),
+                        ),
+                ),
+                ?widget.suffix,
+              ],
+            ),
     );
   }
 }

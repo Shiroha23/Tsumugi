@@ -30,6 +30,7 @@ Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
 );
 
 void main() {
+  _clearButtonTests();
   testWidgets('Fluent 进度条：底轨是居中的 1 px 细线，进度高 3', (tester) async {
     final theme = buildFluentTheme(Brightness.light, null, false);
     tester.view.physicalSize = const Size(100, 3);
@@ -551,5 +552,52 @@ void main() {
     await tester.tap(find.text('选择'));
     await tester.pumpAndSettle();
     expect(result, 2);
+  });
+}
+
+void _clearButtonTests() {
+  testWidgets('Fluent 输入框：清除按钮只在聚焦且有内容时显示，点击后清空且不失焦', (tester) async {
+    final controller = TextEditingController(text: 'https://dav.example.com/');
+    final other = TextEditingController();
+    addTearDown(controller.dispose);
+    addTearDown(other.dispose);
+    final changes = <String>[];
+    await tester.pumpWidget(
+      _host(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(controller: controller, onChanged: changes.add),
+            AppTextField(controller: other),
+          ],
+        ),
+      ),
+    );
+    final clear = find.bySemanticsLabel('清除文本');
+    // 有内容但没聚焦：不显示（WinUI CanInvokeDeleteButton 要求 IsFocused）。
+    expect(clear, findsNothing);
+
+    await tester.tap(find.byType(f.TextBox).first);
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    expect(changes, ['']);
+    final first = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(first.focusNode.hasFocus, isTrue);
+    // 内容空了：不显示。
+    expect(clear, findsNothing);
+
+    await tester.enterText(find.byType(f.TextBox).first, 'abc');
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+
+    // 焦点移到另一个框：前一个框的清除按钮隐藏，另一个框没内容也不显示。
+    await tester.tap(find.byType(f.TextBox).last);
+    await tester.pumpAndSettle();
+    expect(controller.text, 'abc');
+    expect(clear, findsNothing);
   });
 }
