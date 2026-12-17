@@ -1,8 +1,18 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_fullscreen.dart';
+import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
+import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/sources/model/common.dart';
+
+import 'video_touch_controls_test.dart' show FakePlayback;
 
 class FakeSystemUi implements VideoSystemUi {
   final calls = <Object>[];
@@ -134,6 +144,58 @@ void main() {
   });
 
   group('VideoPlayerLayout', () {
+    const playerKey = ValueKey('fluent-player');
+
+    Future<void> pumpFluentLayout(
+      WidgetTester tester,
+      Size size, {
+      Widget player = const SizedBox.expand(key: playerKey),
+      PreferredSizeWidget appBar = const PreferredSize(
+        preferredSize: Size.zero,
+        child: SizedBox.shrink(),
+      ),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [f.FluentLocalizations.delegate],
+          home: AppPlatformStyleScope(
+            style: AppPlatformStyle.fluent,
+            child: f.FluentTheme(
+              data: f.FluentThemeData(),
+              child: VideoPlayerLayout(
+                fullscreen: false,
+                // 测试尺寸对应 Windows 自绘标题栏下方的内容区。
+                appBar: appBar,
+                player: player,
+                panel: VideoEpisodePanel(
+                  playlist: VideoPlaylist(
+                    const Detail(
+                      id: 'video',
+                      title: '作品',
+                      groups: [
+                        UnitGroup(
+                          name: '线路 1',
+                          units: [Unit(id: 'episode', title: '第 1 集')],
+                        ),
+                      ],
+                    ),
+                  ),
+                  current: (line: 0, index: 0),
+                  readUnitIds: const {},
+                  onOpen: (_) {},
+                  onSwitchLine: (_) {},
+                ),
+                onExitFullscreen: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     testWidgets('全屏时隐藏标题栏与面板并保留播放器状态；返回键先退出全屏再离开页面', (tester) async {
       final ui = FakeSystemUi();
       final controller = VideoFullscreenController(systemUi: ui);
@@ -194,6 +256,112 @@ void main() {
       final player = tester.getTopLeft(find.text('播放器 0'));
       final panel = tester.getTopLeft(find.text('选集面板'));
       expect(panel.dx, greaterThan(player.dx));
+    });
+
+    testWidgets('Fluent 宽 900 时右侧面板宽 300', (tester) async {
+      await pumpFluentLayout(tester, const Size(900, 800));
+      final player = tester.getRect(find.byKey(playerKey));
+      final panel = tester.getRect(find.byType(VideoEpisodePanel));
+
+      expect(panel.left, player.right);
+      expect(panel.top, player.top);
+      expect(panel.width, 300);
+    });
+
+    for (final width in [899.0, 600.0]) {
+      testWidgets('Fluent 宽 ${width.toInt()} 时视频满宽且面板在下方', (tester) async {
+        await pumpFluentLayout(tester, Size(width, 800));
+        final player = tester.getRect(find.byKey(playerKey));
+        final panel = tester.getRect(find.byType(VideoEpisodePanel));
+
+        expect(player.width, width);
+        expect(player.height, closeTo(width * 9 / 16, 0.001));
+        expect(panel.top, greaterThanOrEqualTo(player.bottom));
+        expect(panel.bottom, 800);
+      });
+    }
+
+    testWidgets('Fluent 600×300 时视频占满高度，右侧面板宽 300', (tester) async {
+      await pumpFluentLayout(tester, const Size(600, 300));
+      expect(tester.takeException(), isNull);
+
+      final player = tester.getRect(find.byKey(playerKey));
+      final panel = tester.getRect(find.byType(VideoEpisodePanel));
+      expect(player.size, const Size(300, 300));
+      expect(panel.left, player.right);
+      expect(panel.top, player.top);
+      expect(panel.width, 300);
+    });
+
+    testWidgets('Fluent 满宽视频下方至少留 144 时才上下排列', (tester) async {
+      await pumpFluentLayout(tester, const Size(600, 600 * 9 / 16 + 144));
+      final playerFinder = find.byKey(playerKey);
+      final panelFinder = find.byType(VideoEpisodePanel);
+      final player = tester.getRect(playerFinder);
+      final panel = tester.getRect(panelFinder);
+      expect(player.size, const Size(600, 600 * 9 / 16));
+      expect(panel.top, player.bottom);
+      expect(panel.height, 144);
+
+      await pumpFluentLayout(tester, const Size(600, 481));
+      expect(tester.getSize(playerFinder), const Size(300, 481));
+      expect(tester.getTopLeft(panelFinder), tester.getTopRight(playerFinder));
+      expect(tester.getSize(panelFinder).width, 300);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Fluent 600×300 和 600×800 的播放进度条完整显示', (tester) async {
+      final playback = FakePlayback(
+        const VideoPlaybackState(
+          position: Duration(minutes: 12, seconds: 4),
+          duration: Duration(minutes: 24, seconds: 10),
+        ),
+      );
+      addTearDown(playback.dispose);
+      final controls = FluentVideoControls(
+        playback: playback,
+        fullscreen: false,
+        onPlayPause: () {},
+        onFullscreen: () {},
+        onVolume: (_) {},
+        volume: 70,
+        volumeChanges: const Stream.empty(),
+        onPrevious: () {},
+        onNext: () {},
+        subtitle: AppButton(
+          variant: AppButtonVariant.secondary,
+          onPressed: () {},
+          child: const Text('字幕'),
+        ),
+        options: [
+          for (final (tooltip, label) in [('清晰度', '1080P'), ('倍速', '1.0×')])
+            AppMenuButton<String>(
+              tooltip: tooltip,
+              onSelected: (_) {},
+              items: [AppMenuItem(value: label, label: label)],
+              child: Text(label),
+            ),
+        ],
+      );
+
+      for (final size in [const Size(600, 300), const Size(600, 800)]) {
+        await pumpFluentLayout(
+          tester,
+          size,
+          player: controls,
+          appBar: AppBar(title: const Text('标题栏')),
+        );
+        expect(tester.takeException(), isNull, reason: '$size');
+        final playerFinder = find.byType(FluentVideoControls);
+        final seekBarFinder = find.descendant(
+          of: playerFinder,
+          matching: find.byType(f.Slider),
+        );
+        expect(seekBarFinder.hitTestable(), findsOneWidget, reason: '$size');
+        final player = tester.getRect(playerFinder);
+        final seekBar = tester.getRect(seekBarFinder);
+        expect(player.expandToInclude(seekBar), player, reason: '$size');
+      }
     });
   });
 

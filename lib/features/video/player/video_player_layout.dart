@@ -2,9 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/platform_style.dart';
 
+// 为选集标题、线路和一行剧集留出空间。
+const _fluentMinStackedPanelHeight = 144.0;
+
 /// 播放页的布局（architecture §5.2「移动端全屏」）。
 ///
-/// 非全屏：标题栏 + 播放器 + 选集面板（宽 ≥ 900 时面板在右侧，否则在下方、播放器 16:9）。
+/// 非全屏：宽 < 900 时，满宽 16:9 的播放器在上方，选集面板占据剩余高度。
+/// Fluent 仅在剩余高度 ≥ 144 时采用上下布局。其余情况面板在右侧（Fluent 宽 300，
+/// 其他样式宽 320）。
 /// 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
 /// [player] 应带 `GlobalKey`，切换时保留状态。
 class VideoPlayerLayout extends StatelessWidget {
@@ -40,7 +45,11 @@ class VideoPlayerLayout extends StatelessWidget {
                   : appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  if (constraints.maxWidth >= (fluent ? 600 : 900)) {
+                  final remainingHeight =
+                      constraints.maxHeight - constraints.maxWidth * 9 / 16;
+                  if (constraints.maxWidth >= 900 ||
+                      (fluent &&
+                          remainingHeight < _fluentMinStackedPanelHeight)) {
                     return Row(
                       children: [
                         Expanded(child: player),
@@ -50,15 +59,7 @@ class VideoPlayerLayout extends StatelessWidget {
                   }
                   return Column(
                     children: [
-                      if (fluent)
-                        Flexible(
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: player,
-                          ),
-                        )
-                      else
-                        AspectRatio(aspectRatio: 16 / 9, child: player),
+                      AspectRatio(aspectRatio: 16 / 9, child: player),
                       Expanded(child: panel),
                     ],
                   );
