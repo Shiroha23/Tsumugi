@@ -255,7 +255,7 @@
 
 时长按 Learn「Timing and easing」：`ControlFasterAnimationDuration` 83 ms、`ControlFastAnimationDuration` 167 ms、`ControlNormalAnimationDuration` 250 ms（Learn「Motion」的表中另有 333 ms，无名称）。曲线：进入 `Cubic(0, 0, 0, 1)`；退出 `Cubic(1, 0, 1, 1)`；已有元素点到点移动 `Cubic(0.55, 0.55, 0, 1)`；纯淡入淡出为线性 83 ms。
 
-- 窗格一级目标之间切换：页面刷新（Entrance）转场；进入详情与下级页：钻取（Drill In）转场，返回用钻出（Learn「Page transitions」）。
+- 窗格一级目标之间切换（包括侧栏里从一个源切到另一个源）：页面刷新（Entrance）转场；进入详情与下级页：钻取（Drill In）转场，返回用钻出（Learn「Page transitions」）。
 - 两种转场的数值照 WinUI `NavigationThemeTransition` 的实现（`dxaml/phone/lib/ThemeTransitions.cpp`），不用 `fluent_ui` 的 `EntrancePageTransition` / `DrillInPageTransition`（它们的距离、缩放、曲线都与 WinUI 不同，且没有旧页面的退出动画）。表中曲线为三次贝塞尔控制点 (x1, y1, x2, y2)，时间从导航开始算：
 
 | 转场 | 页面 | 透明度 | 位移 / 缩放 |
