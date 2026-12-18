@@ -35,6 +35,10 @@ class DownloadsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final insets = fluent
+        ? fluentPageInsets(context).copyWith(top: 0)
+        : EdgeInsets.zero;
     final items = ref.watch(downloadItemsProvider);
     final units = ref.watch(allDownloadUnitsProvider).value ?? const [];
     final sources = {
@@ -42,13 +46,20 @@ class DownloadsList extends ConsumerWidget {
         s.id: s,
     };
     return switch (items) {
-      AsyncData(:final value) when value.isEmpty => const EmptyState(
-        icon: Icons.download_outlined,
-        message: '还没有下载的内容',
+      AsyncData(:final value) when value.isEmpty => Padding(
+        padding: insets,
+        child: const EmptyState(
+          icon: Icons.download_outlined,
+          message: '还没有下载的内容',
+        ),
       ),
-      AsyncData(:final value)
-          when AppPlatformStyle.of(context) == AppPlatformStyle.fluent =>
-        _fluentList(context, ref, value, units),
+      AsyncData(:final value) when fluent => _fluentList(
+        context,
+        ref,
+        value,
+        units,
+        insets,
+      ),
       AsyncData(:final value) => ListView.builder(
         padding: _padding,
         itemCount: value.length + (_iosHint ? 1 : 0),
@@ -108,13 +119,16 @@ class DownloadsList extends ConsumerWidget {
           );
         },
       ),
-      AsyncError(:final error) => EmptyState(
-        icon: Icons.error_outline,
-        message: '下载列表加载失败：$error',
+      AsyncError(:final error) => Padding(
+        padding: insets,
+        child: EmptyState(
+          icon: Icons.error_outline,
+          message: '下载列表加载失败：$error',
+        ),
       ),
       _ => SkeletonList(
         header: _iosHint ? _backgroundHint(context) : null,
-        padding: _padding,
+        padding: insets + _padding,
         tile: const SkeletonTile(
           leading: SkeletonCover(width: _coverWidth),
           subtitleLines: 1,
@@ -128,6 +142,7 @@ class DownloadsList extends ConsumerWidget {
     WidgetRef ref,
     List<DownloadItem> items,
     List<DownloadUnit> units,
+    EdgeInsets insets,
   ) {
     final grouped = <(String, String), List<DownloadUnit>>{};
     for (final unit in units) {
@@ -241,11 +256,13 @@ class DownloadsList extends ConsumerWidget {
     ];
     return CustomScrollView(
       slivers: [
-        SliverConstrainedCrossAxis(
-          maxExtent: fluentContentMaxWidth,
-          sliver: SliverList.list(children: rows),
+        SliverPadding(
+          padding: insets.copyWith(bottom: 24),
+          sliver: SliverConstrainedCrossAxis(
+            maxExtent: fluentContentMaxWidth,
+            sliver: SliverList.list(children: rows),
+          ),
         ),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
       ],
     );
   }

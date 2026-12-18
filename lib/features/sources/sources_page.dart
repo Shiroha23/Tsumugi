@@ -151,8 +151,14 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final hasSources = sources.value?.isNotEmpty == true;
     final showSelector = fluent && !_sorting && hasSources;
+    final insets = fluent
+        ? fluentPageInsets(context).copyWith(top: 0)
+        : EdgeInsets.zero;
     final content = switch (sources) {
-      AsyncValue(:final value?) when value.isEmpty => _emptySources(fluent),
+      AsyncValue(:final value?) when value.isEmpty => Padding(
+        padding: insets,
+        child: _emptySources(fluent),
+      ),
       AsyncValue(:final value?) when fluent && !_sorting => _buildList([
         for (final source in value)
           if ((_type == null || source.type == _type) &&
@@ -160,16 +166,20 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
             source,
       ]),
       AsyncValue(:final value?) => _buildList(value),
-      AsyncValue(:final error?) => EmptyState(
-        icon: Icons.error_outline,
-        message: '读取已安装的源失败：$error',
+      AsyncValue(:final error?) => Padding(
+        padding: insets,
+        child: EmptyState(
+          icon: Icons.error_outline,
+          message: '读取已安装的源失败：$error',
+        ),
       ),
-      _ => const SkeletonList(
-        header: Padding(
+      _ => SkeletonList(
+        padding: fluent ? MediaQuery.paddingOf(context) + insets : null,
+        header: const Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: SkeletonLine(width: 88),
         ),
-        tile: SkeletonTile(
+        tile: const SkeletonTile(
           leading: SkeletonBox(width: 24, height: 24, radius: 6),
           subtitleLines: 1,
           trailing: SkeletonBox(width: 52, height: 32, radius: 16),
@@ -177,7 +187,6 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       ),
     };
     return AppPage(
-      fluentBodyInsets: fluent,
       fluentTitleSelector: showSelector
           ? FluentContentWidth(
               child: FluentSelectorBar<Object>(
@@ -332,7 +341,10 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     }..removeWhere((_, list) => list.isEmpty);
 
     if (all.isEmpty && style == AppPlatformStyle.fluent) {
-      return const EmptyState(icon: Icons.search, message: '没有符合筛选条件的源');
+      return Padding(
+        padding: fluentPageInsets(context).copyWith(top: 0),
+        child: const EmptyState(icon: Icons.search, message: '没有符合筛选条件的源'),
+      );
     }
     final slivers = <Widget>[
       for (final MapEntry(key: type, value: raw) in groups.entries) ...[
@@ -348,13 +360,17 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
           : null,
       slivers: [
         if (style == AppPlatformStyle.fluent)
-          SliverConstrainedCrossAxis(
-            maxExtent: fluentContentMaxWidth,
-            sliver: SliverMainAxisGroup(slivers: slivers),
+          SliverPadding(
+            padding: fluentPageInsets(context).copyWith(top: 0, bottom: 24),
+            sliver: SliverConstrainedCrossAxis(
+              maxExtent: fluentContentMaxWidth,
+              sliver: SliverMainAxisGroup(slivers: slivers),
+            ),
           )
-        else
+        else ...[
           ...slivers,
-        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+        ],
       ],
     );
   }

@@ -35,6 +35,7 @@ class FluentSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     final content = FluentContentWidth(
       child: Column(
         spacing: 4,
@@ -83,19 +84,22 @@ class FluentSettingsPage extends StatelessWidget {
             ),
       actions: actions,
       fluentCaptionBackOnly: true,
-      fluentBodyInsets: true,
       fluentTitleSelector: selector,
       body: fill == null
-          ? ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [content],
-            )
+          ? ListView(padding: insets.copyWith(bottom: 24), children: [content])
           : CustomScrollView(
               slivers: [
-                if (children.isNotEmpty) SliverToBoxAdapter(child: content),
+                if (children.isNotEmpty)
+                  SliverPadding(
+                    padding: insets,
+                    sliver: SliverToBoxAdapter(child: content),
+                  ),
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: FluentContentWidth(child: fill!),
+                  child: Padding(
+                    padding: insets,
+                    child: FluentContentWidth(child: fill!),
+                  ),
                 ),
               ],
             ),

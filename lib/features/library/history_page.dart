@@ -25,8 +25,10 @@ class HistoryPage extends ConsumerWidget {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final insets = fluent
+        ? fluentPageInsets(context).copyWith(top: 0)
+        : EdgeInsets.zero;
     return AppPage(
-      fluentBodyInsets: fluent,
       title: '历史',
       actions: [
         if (hasItems && fluent)
@@ -46,9 +48,9 @@ class HistoryPage extends ConsumerWidget {
           ),
       ],
       body: switch (history) {
-        AsyncData(:final value) when value.isEmpty => const EmptyState(
-          icon: Icons.history,
-          message: '还没有阅读记录',
+        AsyncData(:final value) when value.isEmpty => Padding(
+          padding: insets,
+          child: const EmptyState(icon: Icons.history, message: '还没有阅读记录'),
         ),
         AsyncData(:final value) when fluent => _FluentHistoryList(value),
         AsyncData(:final value) => ListView.builder(
@@ -56,13 +58,16 @@ class HistoryPage extends ConsumerWidget {
           itemCount: value.length,
           itemBuilder: (context, i) => _HistoryTile(progress: value[i]),
         ),
-        AsyncError(:final error) => EmptyState(
-          icon: Icons.error_outline,
-          message: '历史加载失败：$error',
+        AsyncError(:final error) => Padding(
+          padding: insets,
+          child: EmptyState(
+            icon: Icons.error_outline,
+            message: '历史加载失败：$error',
+          ),
         ),
-        _ => const SkeletonList(
-          padding: _historyPadding,
-          tile: SkeletonTile(
+        _ => SkeletonList(
+          padding: insets + _historyPadding,
+          tile: const SkeletonTile(
             leading: SkeletonCover(width: _historyCoverWidth),
             subtitleLines: 1,
             trailing: SkeletonBox(width: 36, height: 36, radius: 10),
@@ -142,11 +147,13 @@ class _FluentHistoryList extends StatelessWidget {
     ];
     return CustomScrollView(
       slivers: [
-        SliverConstrainedCrossAxis(
-          maxExtent: fluentContentMaxWidth,
-          sliver: SliverMainAxisGroup(slivers: slivers),
+        SliverPadding(
+          padding: fluentPageInsets(context).copyWith(top: 0, bottom: 24),
+          sliver: SliverConstrainedCrossAxis(
+            maxExtent: fluentContentMaxWidth,
+            sliver: SliverMainAxisGroup(slivers: slivers),
+          ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
   }

@@ -44,7 +44,6 @@ class AppPage extends StatelessWidget {
     this.inlineBar = false,
     this.autoSizeFluentHeader = false,
     this.fluentCaptionBackOnly = false,
-    this.fluentBodyInsets = false,
     this.fluentTitleSelector,
   }) : slivers = null;
   const AppPage.sliver({
@@ -64,7 +63,6 @@ class AppPage extends StatelessWidget {
        inlineBar = false,
        autoSizeFluentHeader = false,
        fluentCaptionBackOnly = false,
-       fluentBodyInsets = false,
        fluentTitleSelector = null;
 
   final String? title;
@@ -84,7 +82,6 @@ class AppPage extends StatelessWidget {
   final bool inlineBar;
   final bool autoSizeFluentHeader;
   final bool fluentCaptionBackOnly;
-  final bool fluentBodyInsets;
 
   /// Places the selector inside the title's trailing space.
   final Widget? fluentTitleSelector;
@@ -340,14 +337,7 @@ class AppPage extends StatelessWidget {
                 child: selector,
               ),
             ?bottom,
-            Expanded(
-              child: fluentBodyInsets
-                  ? Padding(
-                      padding: EdgeInsets.symmetric(horizontal: insets.left),
-                      child: body!,
-                    )
-                  : body!,
-            ),
+            Expanded(child: body!),
           ],
         ),
       );
