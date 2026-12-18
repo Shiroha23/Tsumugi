@@ -269,7 +269,10 @@ GoRouter router(Ref ref) {
         final root = state.uri.pathSegments.length == 2;
         final session = root && state.uri.hasQuery ? state.pageKey : null;
         return FramedPage<void>(
-          key: state.pageKey,
+          // go_router 的 pageKey 只取路由模板（`/source/:sourceId`），各源相同；
+          // 带上 sourceId，侧栏里换源时导航器才换页并播放页面刷新转场
+          // （docs/design/windows.md §7）。
+          key: ValueKey('${state.pageKey.value}#$sourceId'),
           name: SourceHomeRoutes.name,
           location: state.uri.path,
           child: SourceEntryPage(
