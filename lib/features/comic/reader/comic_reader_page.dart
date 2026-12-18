@@ -57,6 +57,10 @@ enum _Step { previous, next }
 const _defaultAspect = 0.7;
 const _trailerExtent = 220.0;
 const _pageAnimation = Duration(milliseconds: 220);
+const _maxReaderScale = 4.0;
+// InteractiveViewer also handles wheel signals directly in some Flutter versions.
+// A factor of infinity makes its wheel scale change 1 and preserves pinch and pan.
+const _disabledWheelScaleFactor = double.infinity;
 
 class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   late String _unitId = widget.unitId;
@@ -577,10 +581,16 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   void _onVerticalWheel(PointerSignalEvent e) {
     final c = _scrollController;
     if (e is! PointerScrollEvent || c == null || !c.hasClients) return;
+    if (e.kind == PointerDeviceKind.mouse &&
+        HardwareKeyboard.instance.isControlPressed) {
+      return;
+    }
     if (e.scrollDelta.dy > 0 && c.position.extentAfter < 1) {
       _nextChapterIntent();
     }
   }
+
+  void _onPagedWheel(double dy) => _step(dy > 0 ? _Step.next : _Step.previous);
 
   // ---------------------------------------------------------------------------
   // 构建
@@ -916,15 +926,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         if (i >= count) {
           // 章末页同样用滚轮前后翻页。
           return _WheelCatcher(
-            onWheel: (dy) => _step(dy > 0 ? _Step.next : _Step.previous),
+            onWheel: _onPagedWheel,
             child: _endOfChapter('本章完'),
           );
         }
+        final zoom = _zoomFor(i);
         return _WheelCatcher(
-          onWheel: (dy) => _step(dy > 0 ? _Step.next : _Step.previous),
+          onWheel: _onPagedWheel,
+          zoom: zoom,
           child: InteractiveViewer(
-            transformationController: _zoomFor(i),
-            maxScale: 4,
+            transformationController: zoom,
+            maxScale: _maxReaderScale,
+            scaleFactor: _disabledWheelScaleFactor,
             child: ReaderPageImage(
               key: ValueKey('page-$_unitId-$i'),
               image: _provider(chapter, i),
@@ -949,11 +962,14 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
           onPointerSignal: _onVerticalWheel,
           child: InteractiveViewer(
             transformationController: _verticalZoom,
-            maxScale: 4,
+            maxScale: _maxReaderScale,
+            scaleFactor: _disabledWheelScaleFactor,
             child: NotificationListener<ScrollNotification>(
               onNotification: (n) => _onVerticalScroll(n, count),
-              child: ListView.builder(
+              child: _VerticalReaderList(
                 key: ValueKey('vertical-$_unitId'),
+                zoom: _verticalZoom,
+                zoomViewport: context,
                 controller: _scrollController,
                 physics: const ClampingScrollPhysics(),
                 scrollCacheExtent: const ScrollCacheExtent.viewport(1),
@@ -983,23 +999,88 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   }
 }
 
-/// 抢先认领鼠标滚轮事件（比外层 [InteractiveViewer] 先注册到 pointerSignalResolver），
-/// 使横向模式下滚轮用于翻页而不是缩放。
-class _WheelCatcher extends StatelessWidget {
-  const _WheelCatcher({required this.onWheel, required this.child});
+// Put the Ctrl+wheel listener inside the Scrollable, across the whole viewport.
+class _VerticalReaderList extends ListView {
+  _VerticalReaderList({
+    super.key,
+    super.controller,
+    super.physics,
+    super.scrollCacheExtent,
+    required super.itemCount,
+    required super.itemExtentBuilder,
+    required super.itemBuilder,
+    required this.zoom,
+    required this.zoomViewport,
+  }) : super.builder();
 
-  final ValueChanged<double> onWheel;
+  final TransformationController zoom;
+  final BuildContext zoomViewport;
+
+  @override
+  Widget buildViewport(
+    BuildContext context,
+    ViewportOffset offset,
+    AxisDirection axisDirection,
+    List<Widget> slivers,
+  ) => _WheelCatcher(
+    zoom: zoom,
+    zoomViewport: zoomViewport,
+    child: super.buildViewport(context, offset, axisDirection, slivers),
+  );
+}
+
+class _WheelCatcher extends StatelessWidget {
+  const _WheelCatcher({
+    this.onWheel,
+    this.zoom,
+    this.zoomViewport,
+    required this.child,
+  });
+
+  final ValueChanged<double>? onWheel;
+  final TransformationController? zoom;
+  final BuildContext? zoomViewport;
   final Widget child;
+
+  void _zoomAt(BuildContext context, PointerScrollEvent event) {
+    final controller = zoom;
+    if (controller == null || event.scrollDelta.dy == 0) return;
+    final current = controller.value.getMaxScaleOnAxis();
+    final factor = math.exp(
+      -event.scrollDelta.dy / kDefaultMouseScrollToScaleFactor,
+    );
+    final scale = (current * factor).clamp(1.0, _maxReaderScale);
+    if (scale == current) return;
+
+    final viewport = (zoomViewport ?? context).findRenderObject()! as RenderBox;
+    final focalPoint = viewport.globalToLocal(event.position);
+    final scenePoint = controller.toScene(focalPoint);
+    // Keep the point under the cursor fixed as far as the viewport bounds allow.
+    final translation = focalPoint - scenePoint * scale;
+    controller.value = Matrix4.identity()
+      ..translateByDouble(
+        translation.dx.clamp(viewport.size.width * (1 - scale), 0.0),
+        translation.dy.clamp(viewport.size.height * (1 - scale), 0.0),
+        0,
+        1,
+      )
+      ..scaleByDouble(scale, scale, scale, 1);
+  }
 
   @override
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerSignal: (event) {
-      if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-      GestureBinding.instance.pointerSignalResolver.register(
-        event,
-        (e) => onWheel((e as PointerScrollEvent).scrollDelta.dy),
-      );
+      if (event is! PointerScrollEvent ||
+          event.kind != PointerDeviceKind.mouse) {
+        return;
+      }
+      final resolver = GestureBinding.instance.pointerSignalResolver;
+      if (HardwareKeyboard.instance.isControlPressed) {
+        resolver.register(event, (_) => _zoomAt(context, event));
+      } else if (onWheel case final onWheel? when event.scrollDelta.dy != 0) {
+        resolver.register(event, (_) => onWheel(event.scrollDelta.dy));
+      }
     },
     child: child,
   );
