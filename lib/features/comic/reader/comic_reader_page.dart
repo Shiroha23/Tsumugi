@@ -691,18 +691,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                       },
                       child: Stack(
                         children: [
-                          Positioned.fill(
-                            child: prefs.mode.isPaged
-                                ? body
-                                : Center(
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 520,
-                                      ),
-                                      child: body,
-                                    ),
-                                  ),
-                          ),
+                          Positioned.fill(child: body),
                           if (_showToolbar || chapter.hasError)
                             Positioned(
                               left: 12,
@@ -955,43 +944,70 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   Widget _buildVertical(ComicReaderChapter chapter) {
     final count = chapter.images.length;
     final unitId = _unitId;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _viewportWidth = constraints.maxWidth;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    return Builder(
+      builder: (viewportContext) {
+        final column = Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: fluent ? 520 : double.infinity,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _viewportWidth = constraints.maxWidth;
+                return NotificationListener<ScrollNotification>(
+                  onNotification: (n) => _onVerticalScroll(n, count),
+                  child: _VerticalReaderList(
+                    key: ValueKey('vertical-$_unitId'),
+                    zoom: _verticalZoom,
+                    zoomViewport: viewportContext,
+                    controller: _scrollController,
+                    physics: const ClampingScrollPhysics(),
+                    scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+                    itemCount: count + 1,
+                    itemExtentBuilder: (i, _) => _extentOf(i, count),
+                    itemBuilder: (context, i) {
+                      if (i >= count) {
+                        return _endOfChapter('本章完');
+                      }
+                      return ReaderPageImage(
+                        key: ValueKey('page-$_unitId-$i'),
+                        image: _provider(chapter, i),
+                        pageNumber: i + 1,
+                        onError: chapter.localFiles == null
+                            ? null
+                            : () => _onLocalPageError(unitId),
+                        fit: BoxFit.fitWidth,
+                        onAspectRatio: (a) => _onAspect(unitId, i, a, count),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        );
         return Listener(
           onPointerSignal: _onVerticalWheel,
           child: InteractiveViewer(
             transformationController: _verticalZoom,
             maxScale: _maxReaderScale,
             scaleFactor: _disabledWheelScaleFactor,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) => _onVerticalScroll(n, count),
-              child: _VerticalReaderList(
-                key: ValueKey('vertical-$_unitId'),
-                zoom: _verticalZoom,
-                zoomViewport: context,
-                controller: _scrollController,
-                physics: const ClampingScrollPhysics(),
-                scrollCacheExtent: const ScrollCacheExtent.viewport(1),
-                itemCount: count + 1,
-                itemExtentBuilder: (i, _) => _extentOf(i, count),
-                itemBuilder: (context, i) {
-                  if (i >= count) {
-                    return _endOfChapter('本章完');
-                  }
-                  return ReaderPageImage(
-                    key: ValueKey('page-$_unitId-$i'),
-                    image: _provider(chapter, i),
-                    pageNumber: i + 1,
-                    onError: chapter.localFiles == null
-                        ? null
-                        : () => _onLocalPageError(unitId),
-                    fit: BoxFit.fitWidth,
-                    onAspectRatio: (a) => _onAspect(unitId, i, a, count),
-                  );
-                },
-              ),
-            ),
+            // The list handles wheel events over the column first. This
+            // catcher also handles wheel events in the side margins.
+            child: fluent
+                ? _WheelCatcher(
+                    zoom: _verticalZoom,
+                    zoomViewport: viewportContext,
+                    onWheel: (dy) {
+                      final controller = _scrollController;
+                      if (controller != null && controller.hasClients) {
+                        controller.position.pointerScroll(dy);
+                      }
+                    },
+                    child: column,
+                  )
+                : column,
           ),
         );
       },
