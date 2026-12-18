@@ -356,29 +356,23 @@ class DownloadItemPage extends ConsumerWidget {
     final groups = <String>{for (final u in units) u.groupName};
     final loading = unitsState.isLoading && !unitsState.hasValue;
 
+    Widget unitRow(DownloadUnit u) => _UnitTile(
+      unit: u,
+      showGroup: groups.length > 1,
+      onOpen: item == null || u.status != DownloadStatus.done
+          ? null
+          : () => context.push(switch (item.item.mediaType) {
+              MediaType.novel => NovelRoutes.reader(sourceId, itemId, u.unitId),
+              MediaType.video => VideoRoutes.player(sourceId, itemId, u.unitId),
+              _ => comicReaderLocation(sourceId, itemId, u.unitId),
+            }),
+      onDelete: () => _confirmDelete(context, ref, title, unit: u),
+    );
+
     Iterable<Widget> rows() sync* {
       if (pausing != null) yield _SourcePausedBanner(unit: pausing);
       for (final u in units) {
-        yield _UnitTile(
-          unit: u,
-          showGroup: groups.length > 1,
-          onOpen: item == null || u.status != DownloadStatus.done
-              ? null
-              : () => context.push(switch (item.item.mediaType) {
-                  MediaType.novel => NovelRoutes.reader(
-                    sourceId,
-                    itemId,
-                    u.unitId,
-                  ),
-                  MediaType.video => VideoRoutes.player(
-                    sourceId,
-                    itemId,
-                    u.unitId,
-                  ),
-                  _ => comicReaderLocation(sourceId, itemId, u.unitId),
-                }),
-          onDelete: () => _confirmDelete(context, ref, title, unit: u),
-        );
+        yield unitRow(u);
       }
     }
 
@@ -401,11 +395,14 @@ class DownloadItemPage extends ConsumerWidget {
             action('全部继续', () => manager.resumeItem(sourceId, itemId)),
           action('删除全部', () => _confirmDelete(context, ref, title)),
         ],
+        // 一部作品可能有成百上千个章节，只构建可见的行。
+        itemCount: loading ? 0 : units.length,
+        itemBuilder: (context, i) => unitRow(units[i]),
         children: [
           if (loading)
             for (var i = 0; i < 8; i++) const SkeletonTile(subtitleLines: 1)
-          else
-            ...rows(),
+          else if (pausing != null)
+            _SourcePausedBanner(unit: pausing),
         ],
       );
     }

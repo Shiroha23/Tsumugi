@@ -15,8 +15,10 @@ class FluentSettingsPage extends StatelessWidget {
     this.actions = const [],
     this.selector,
     this.fill,
-    required this.children,
-  });
+    this.children = const [],
+    this.itemCount = 0,
+    this.itemBuilder,
+  }) : assert(itemBuilder == null || fill == null);
 
   final String? section;
   final int? sectionMaxLines;
@@ -31,6 +33,10 @@ class FluentSettingsPage extends StatelessWidget {
 
   /// 内容末尾需要占满可见区域的控件，例如空状态。
   final Widget? fill;
+
+  /// 跟在 [children] 后面、按需构建的长列表项：只构建可见的行。
+  final int itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +91,27 @@ class FluentSettingsPage extends StatelessWidget {
       actions: actions,
       fluentCaptionBackOnly: true,
       fluentTitleSelector: selector,
-      body: fill == null
+      body: itemBuilder != null
+          ? ListView.builder(
+              padding: insets.copyWith(bottom: 24),
+              itemCount: itemCount + (children.isEmpty ? 0 : 1),
+              itemBuilder: (context, index) {
+                if (children.isNotEmpty) {
+                  if (index == 0) return content;
+                  index--;
+                }
+                // 与 [content] 里 Column 的行距 4 一致。
+                return FluentContentWidth(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: index == 0 && children.isEmpty ? 0 : 4,
+                    ),
+                    child: itemBuilder!(context, index),
+                  ),
+                );
+              },
+            )
+          : fill == null
           ? ListView(padding: insets.copyWith(bottom: 24), children: [content])
           : CustomScrollView(
               slivers: [

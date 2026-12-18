@@ -195,6 +195,32 @@ void main() {
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('Fluent 下载章节很多时只构建可见的行', (tester) async {
+    final app = _itemApp(AppPlatformStyle.fluent, chapters: 500);
+    await app.pump(tester, size: const Size(1280, 800));
+    app.router.go(DownloadRoutes.item(_source, _itemId, fluent: true));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FluentCardRow, '第一话'), findsOneWidget);
+    // 视口高 800、行高 68：只应构建可见行与少量缓存行，而不是全部 500 行。
+    expect(find.byType(FluentCardRow).evaluate().length, lessThan(40));
+    expect(find.widgetWithText(FluentCardRow, '第 400 话'), findsNothing);
+    final list = tester.element(
+      find
+          .ancestor(
+            of: find.widgetWithText(FluentCardRow, '第一话'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    // 每行 68 加行距 4：跳到第 400 行附近，它才被构建出来。
+    ((list as StatefulElement).state as ScrollableState).position.jumpTo(
+      399 * 72.0,
+    );
+    await tester.pump();
+    expect(find.widgetWithText(FluentCardRow, '第 400 话'), findsOneWidget);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('Android 下载章节继续使用 AppListTile', (tester) async {
     final app = _itemApp(AppPlatformStyle.material);
     await app.pump(tester, size: const Size(400, 800));
@@ -209,7 +235,7 @@ const _source = 'com.example.download';
 const _itemId = 'https://example.com/comics/1';
 const _workTitle = '测试作品';
 
-AppHarness _itemApp(AppPlatformStyle style) {
+AppHarness _itemApp(AppPlatformStyle style, {int chapters = 2}) {
   final now = DateTime(2026, 12, 17);
   final item = DownloadItem(
     item: const LibraryItem(
@@ -223,7 +249,11 @@ AppHarness _itemApp(AppPlatformStyle style) {
     updatedAt: now,
   );
   final units = [
-    for (final (index, title) in ['第一话', '第二话'].indexed)
+    for (final (index, title) in [
+      '第一话',
+      '第二话',
+      for (var i = 3; i <= chapters; i++) '第 $i 话',
+    ].indexed)
       DownloadUnit(
         sourceId: _source,
         itemId: _itemId,
