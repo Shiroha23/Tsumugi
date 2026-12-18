@@ -21,7 +21,6 @@ class DownloadsPage extends ConsumerWidget {
       final total = ref.watch(downloadTotalBytesProvider);
       return AppPage(
         title: '下载',
-        fluentBodyInsets: true,
         actions: [
           AppPageAction.custom(
             AppButton(
@@ -42,12 +41,15 @@ class DownloadsPage extends ConsumerWidget {
             ),
           ),
         ],
-        body: const Column(
+        body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
           children: [
-            FluentContentWidth(child: DownloadUsageTile()),
-            Expanded(child: DownloadsList()),
+            Padding(
+              padding: fluentPageInsets(context).copyWith(top: 0),
+              child: const FluentContentWidth(child: DownloadUsageTile()),
+            ),
+            const Expanded(child: DownloadsList()),
           ],
         ),
       );

@@ -88,7 +88,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       final query = widget.initialQuery?.trim() ?? '';
       return AppPage(
         title: query.isEmpty ? '搜索' : '“$query”的搜索结果',
-        fluentBodyInsets: true,
         fluentTitleSelector: FluentSelectorBar(
           segments: [
             for (final type in MediaType.values)
@@ -171,10 +170,16 @@ class _Results extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final insets = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? fluentPageInsets(context).copyWith(top: 0)
+        : EdgeInsets.zero;
     if (!state.started) {
-      return const EmptyState(
-        icon: Icons.search_outlined,
-        message: '输入关键词，搜索收藏和所有已启用的源',
+      return Padding(
+        padding: insets,
+        child: const EmptyState(
+          icon: Icons.search_outlined,
+          message: '输入关键词，搜索收藏和所有已启用的源',
+        ),
       );
     }
     // 有结果、出错或仍在加载的源在前；已加载完且没有结果的源折叠到末尾一行。
@@ -189,7 +194,7 @@ class _Results extends StatelessWidget {
         if (empty(g)) g,
     ];
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: insets.copyWith(bottom: 24),
       children: [
         _ShelfMatches(keyword: state.keyword, type: state.type),
         if (state.groups.isEmpty)

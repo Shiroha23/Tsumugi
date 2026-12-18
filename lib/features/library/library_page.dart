@@ -201,6 +201,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     Set<MediaType> types,
     MediaType? type,
   ) {
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     final empty = all.value?.isEmpty == true;
     if (empty) {
       final colors = AppColors.of(context);
@@ -209,9 +210,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         children: [
           const AppPage(title: '收藏', body: SizedBox.shrink()),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: fluentPageInsets(context).left,
-            ),
+            padding: insets,
             child: FluentEmptyPosition(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -248,13 +247,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final selected = _downloaded ? '已下载' : type ?? '全部';
     return AppPage(
       title: '收藏',
-      fluentBodyInsets: true,
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           slivers: [
-            const SliverToBoxAdapter(child: _ContinueSection()),
             SliverPadding(
-              padding: const EdgeInsets.only(top: 16, bottom: 16),
+              padding: insets,
+              sliver: const SliverToBoxAdapter(child: _ContinueSection()),
+            ),
+            SliverPadding(
+              padding: insets.copyWith(top: 16, bottom: 16),
               sliver: SliverToBoxAdapter(
                 child: FluentSelectorBar<Object>(
                   segments: [
@@ -276,41 +277,44 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 ),
               ),
             ),
-            FluentSelectorTransition.sliver(
-              index: filters.indexOf(selected),
-              selection: selected,
-              sliver: entries.hasError || entries.value?.isEmpty == true
-                  ? SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: EmptyState(
-                        icon: entries.hasError
-                            ? Icons.error_outline
-                            : Icons.bookmark_border,
-                        message: entries.hasError
-                            ? '收藏加载失败：${entries.error}'
-                            : _downloaded
-                            ? '收藏里还没有已下载的条目'
-                            : '收藏里还没有${type?.label ?? '条目'}',
+            SliverPadding(
+              padding: insets,
+              sliver: FluentSelectorTransition.sliver(
+                index: filters.indexOf(selected),
+                selection: selected,
+                sliver: entries.hasError || entries.value?.isEmpty == true
+                    ? SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: EmptyState(
+                          icon: entries.hasError
+                              ? Icons.error_outline
+                              : Icons.bookmark_border,
+                          message: entries.hasError
+                              ? '收藏加载失败：${entries.error}'
+                              : _downloaded
+                              ? '收藏里还没有已下载的条目'
+                              : '收藏里还没有${type?.label ?? '条目'}',
+                        ),
+                      )
+                    : SliverGrid.builder(
+                        gridDelegate: fluentCoverGrid(
+                          context,
+                          constraints.maxWidth - insets.horizontal,
+                        ),
+                        itemCount: entries.value?.length ?? 18,
+                        itemBuilder: (context, i) {
+                          final entry = entries.value?[i];
+                          return entry == null
+                              ? const SearchItemCardSkeleton()
+                              : _ShelfTile(
+                                  entry: entry,
+                                  onTap: () =>
+                                      openFromLibrary(context, ref, entry.item),
+                                  onRemove: () => _confirmRemove(entry),
+                                );
+                        },
                       ),
-                    )
-                  : SliverGrid.builder(
-                      gridDelegate: fluentCoverGrid(
-                        context,
-                        constraints.maxWidth,
-                      ),
-                      itemCount: entries.value?.length ?? 18,
-                      itemBuilder: (context, i) {
-                        final entry = entries.value?[i];
-                        return entry == null
-                            ? const SearchItemCardSkeleton()
-                            : _ShelfTile(
-                                entry: entry,
-                                onTap: () =>
-                                    openFromLibrary(context, ref, entry.item),
-                                onRemove: () => _confirmRemove(entry),
-                              );
-                      },
-                    ),
+              ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],

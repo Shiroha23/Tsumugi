@@ -63,11 +63,6 @@ GoRouter router(Ref ref) {
   final fluent =
       ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.fluent;
   final fullWindowKey = fluent ? rootKey : null;
-  final downloadItem = GoRoute(
-    path: DownloadRoutes.itemPattern,
-    pageBuilder: (_, state) =>
-        _page(state, downloadItemPage(state.pathParameters)),
-  );
   final contentRoutes = <RouteBase>[
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
@@ -226,19 +221,36 @@ GoRouter router(Ref ref) {
             ),
           ],
         ),
-        if (fluent)
-          for (final (path, page) in [
-            (MeRoutes.history, const HistoryPage()),
-            (MeRoutes.downloads, const DownloadsPage()),
-          ])
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: path,
-                  pageBuilder: (_, state) => _page(state, page, inFrame: true),
-                ),
-              ],
-            ),
+        if (fluent) ...[
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: MeRoutes.history,
+                pageBuilder: (_, state) =>
+                    _page(state, const HistoryPage(), inFrame: true),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: MeRoutes.downloads,
+                pageBuilder: (_, state) =>
+                    _page(state, const DownloadsPage(), inFrame: true),
+                routes: [
+                  GoRoute(
+                    path: DownloadRoutes.itemChildPattern,
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      downloadItemPage(state.pathParameters),
+                      inFrame: true,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ],
     ),
     // 全局搜索：外壳之外，从各处搜索入口进入（`?q=` 为带入的关键词）。
@@ -257,7 +269,10 @@ GoRouter router(Ref ref) {
         final root = state.uri.pathSegments.length == 2;
         final session = root && state.uri.hasQuery ? state.pageKey : null;
         return FramedPage<void>(
-          key: state.pageKey,
+          // go_router 的 pageKey 只取路由模板（`/source/:sourceId`），各源相同；
+          // 带上 sourceId，侧栏里换源时导航器才换页并播放页面刷新转场
+          // （docs/design/windows.md §7）。
+          key: ValueKey('${state.pageKey.value}#$sourceId'),
           name: SourceHomeRoutes.name,
           location: state.uri.path,
           child: SourceEntryPage(
@@ -288,7 +303,12 @@ GoRouter router(Ref ref) {
       ],
     ),
     // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
-    if (!fluent) downloadItem,
+    if (!fluent)
+      GoRoute(
+        path: DownloadRoutes.itemPattern,
+        pageBuilder: (_, state) =>
+            _page(state, downloadItemPage(state.pathParameters)),
+      ),
     // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
     GoRoute(
       path: ComicRoutes.detailPattern,
@@ -376,7 +396,6 @@ GoRouter router(Ref ref) {
               ),
               routes: contentRoutes,
             ),
-            downloadItem,
           ]
         : contentRoutes,
   );
@@ -389,7 +408,7 @@ final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
 );
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
-/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 的 `/sources` 也指向源管理。
+/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口和下载章节地址。
 String? legacyRedirect(Uri uri, {bool fluent = false}) {
   const settings = '/settings';
   final path = uri.path;
@@ -398,6 +417,10 @@ String? legacyRedirect(Uri uri, {bool fluent = false}) {
     target = fluent ? SourcesRoutes.manage : SourcesRoutes.launcher;
   } else if (path == settings || path.startsWith('$settings/')) {
     target = '${MeRoutes.root}${path.substring(settings.length)}';
+  } else if (fluent &&
+      path.startsWith('/downloads/') &&
+      uri.pathSegments.length == 3) {
+    target = '${MeRoutes.root}$path';
   } else {
     return null;
   }

@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/features/search/search_page.dart';
+import 'package:tsumugi/features/source_app/source_app_page.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
@@ -19,6 +22,9 @@ import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
+
+const _sourceA = 'com.example.a';
+const _sourceB = 'com.example.b';
 
 Future<AppHarness> _pumpApp(
   WidgetTester tester, {
@@ -46,6 +52,17 @@ Finder _inFlightFade(Finder content) => find.ancestor(
         widget.opacity.value < 1,
   ),
 );
+
+double _renderOpacity(WidgetTester tester, Finder finder) {
+  RenderObject? node = tester.renderObject(finder);
+  var opacity = 1.0;
+  while (node != null) {
+    if (node is RenderOpacity) opacity *= node.opacity;
+    if (node is RenderAnimatedOpacity) opacity *= node.opacity.value;
+    node = node.parent;
+  }
+  return opacity;
+}
 
 void main() {
   testWidgets('搜索推入使用页面刷新，返回使用钻出，窗格和 Layer 保持原位', (tester) async {
@@ -80,6 +97,56 @@ void main() {
     expectStationaryFrame();
     await tester.pumpAndSettle();
     expect(search, findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('侧栏里从一个源切到另一个源使用页面刷新转场', (tester) async {
+    final app = AppHarness(
+      FakeFactory(
+        (manifest) => FakeSource(manifest, onExplore: () async => const []),
+      ),
+      style: AppPlatformStyle.fluent,
+      overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
+    );
+    await app.install(tester, [
+      fakeManifestJson(_sourceA, name: '源甲', explore: true),
+      fakeManifestJson(_sourceB, name: '源乙', explore: true),
+    ]);
+    app.router.go(SourceHomeRoutes.path(_sourceA));
+    await app.pump(
+      tester,
+      size: const Size(1280, 800),
+      app: const TsumugiApp(),
+    );
+    await tester.pumpAndSettle();
+    Finder entry(String id) =>
+        find.byWidgetPredicate((w) => w is SourceEntryPage && w.sourceId == id);
+    final pageA = entry(_sourceA);
+    final pageB = entry(_sourceB);
+    expect(pageA, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('sidebar-source-$_sourceB')));
+    await tester.pump();
+    // 75 ms：旧页面淡出中，新页面尚未显示（docs/design/windows.md §7）。
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(_renderOpacity(tester, pageA), inExclusiveRange(0, 1));
+    expect(_renderOpacity(tester, pageB), 0);
+    expect(
+      ModalRoute.of(tester.element(pageB))!.transitionDuration.inMilliseconds,
+      450,
+    );
+    // 225 ms：旧页面已透明，新页面不透明、正从下方上移。
+    await tester.pump(const Duration(milliseconds: 150));
+    if (pageA.evaluate().isNotEmpty) {
+      expect(_renderOpacity(tester, pageA), 0);
+    }
+    expect(_renderOpacity(tester, pageB), 1);
+    final midTop = tester.getTopLeft(pageB).dy;
+    await tester.pumpAndSettle();
+    final settledTop = tester.getTopLeft(pageB).dy;
+    expect(midTop - settledTop, inExclusiveRange(0, 140));
+    expect(pageA, findsNothing);
+    expect(app.router.state.uri.path, SourceHomeRoutes.path(_sourceB));
     await app.dispose(tester);
   });
 

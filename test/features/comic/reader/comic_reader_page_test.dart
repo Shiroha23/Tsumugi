@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -162,6 +164,17 @@ void main() {
 
   ComicReadingProgress last() => progress.last;
 
+  Future<void> wheel(WidgetTester tester, Offset at, double dy) async {
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        kind: PointerDeviceKind.mouse,
+        position: at,
+        scrollDelta: Offset(0, dy),
+      ),
+    );
+    await settle(tester);
+  }
+
   testWidgets('Fluent 漫画阅读器底色与控制条顺序', (tester) async {
     await open(tester, unitId: 'c2', fluent: true);
     await tapAt(tester, screen(tester).center(Offset.zero));
@@ -231,17 +244,35 @@ void main() {
       expect(progress.map((p) => p.pageIndex), [0, 1, 0, 1, 2, 1, 2]);
     });
 
-    testWidgets('mouse wheel turns pages', (tester) async {
+    testWidgets('mouse wheel turns pages and Ctrl+wheel zooms', (tester) async {
       await open(tester);
       final center = tester.getCenter(find.byType(ComicReaderPage));
-      final pointer = TestPointer(1, PointerDeviceKind.mouse);
-      await tester.sendEventToBinding(pointer.hover(center));
-      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
-      await settle(tester);
+      final pageView = find.byType(PageView);
+      final viewer = find.byType(InteractiveViewer).hitTestable();
+      await wheel(tester, center, 120);
       expect(find.text('2 / 3'), findsOneWidget);
-      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
-      await settle(tester);
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      expect(zoom.value.isIdentity(), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      try {
+        await wheel(tester, center, -120);
+        expect(zoom.value.getMaxScaleOnAxis(), closeTo(math.exp(0.6), 1e-6));
+        final pages = tester.widget<PageView>(pageView);
+        expect(pages.controller!.page, 1);
+        expect(pages.physics, isA<NeverScrollableScrollPhysics>());
+      } finally {
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+
+      await wheel(tester, center, -120);
       expect(find.text('1 / 3'), findsOneWidget);
+      expect(
+        tester.widget<PageView>(pageView).physics,
+        isA<PageScrollPhysics>(),
+      );
     });
 
     testWidgets('manual next chapter at the end', (tester) async {
@@ -402,11 +433,166 @@ void main() {
   });
 
   group('vertical', () {
+    final listView = find.bySubtype<ListView>();
+    final viewer = find.byType(InteractiveViewer);
+    const windows = TargetPlatformVariant({TargetPlatform.windows});
+
+    Future<void> openWideFluent(WidgetTester tester, {bool autoNext = false}) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      return open(
+        tester,
+        mode: ReaderMode.vertical,
+        fluent: true,
+        autoNext: autoNext,
+      );
+    }
+
+    testWidgets('mouse wheel at the top leaves the view unchanged', (
+      tester,
+    ) async {
+      await open(tester, mode: ReaderMode.vertical);
+      final list = tester.widget<ListView>(listView).controller!;
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+
+      await wheel(tester, tester.getCenter(viewer), -120);
+      expect(list.offset, 0);
+      expect(zoom.value.isIdentity(), isTrue);
+    });
+
+    testWidgets('mouse wheel scrolls and Ctrl+wheel zooms around the cursor', (
+      tester,
+    ) async {
+      await openWideFluent(tester);
+      final list = tester.widget<ListView>(listView).controller!;
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final page = find.byKey(const ValueKey('page-c1-0'));
+      final columnRect = tester.getRect(page);
+      final readingWidth = screen(tester).width;
+      expect(columnRect.width, 520);
+      expect(columnRect.center.dx, readingWidth / 2);
+      final cursor = tester.getCenter(viewer) + const Offset(-90, -80);
+      final focalPoint = cursor - tester.getTopLeft(viewer);
+
+      await wheel(tester, cursor, 120);
+      final offset = list.offset;
+      expect(offset, greaterThan(0));
+      expect(zoom.value.isIdentity(), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      try {
+        await wheel(tester, cursor, -120);
+        expect(zoom.value.getMaxScaleOnAxis(), closeTo(math.exp(0.6), 1e-6));
+        final viewerRect = tester.getRect(viewer);
+        expect(viewerRect.width, readingWidth);
+        // getRect ignores clipping. Measure the page within the viewer's clip.
+        final visiblePage = tester.getRect(page).intersect(viewerRect);
+        expect(visiblePage.left, lessThan(columnRect.left));
+        expect(visiblePage.right, greaterThan(columnRect.right));
+        expect(
+          (zoom.toScene(focalPoint) - focalPoint).distance,
+          lessThan(1e-6),
+        );
+        expect(list.offset, offset);
+
+        await wheel(tester, cursor, -1000);
+        expect(zoom.value.getMaxScaleOnAxis(), 4);
+        await wheel(tester, cursor, 1000);
+        expect(zoom.value.isIdentity(), isTrue);
+        expect(list.offset, offset);
+      } finally {
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+    }, variant: windows);
+
+    testWidgets('Fluent vertical margins accept both wheel actions', (
+      tester,
+    ) async {
+      await openWideFluent(tester, autoNext: true);
+      final list = tester.widget<ListView>(listView).controller!;
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final margin = Offset(100, tester.getCenter(viewer).dy);
+      expect(margin.dx, lessThan(tester.getTopLeft(listView).dx));
+      final focalPoint = margin - tester.getTopLeft(viewer);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      try {
+        await wheel(tester, margin, -120);
+        expect(zoom.value.getMaxScaleOnAxis(), closeTo(math.exp(0.6), 1e-6));
+        expect(
+          (zoom.toScene(focalPoint) - focalPoint).distance,
+          lessThan(1e-6),
+        );
+        expect(list.offset, 0);
+        await wheel(tester, margin, 1000);
+      } finally {
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+
+      await wheel(tester, margin, 120);
+      expect(list.offset, closeTo(120, 1e-6));
+      expect(zoom.value.isIdentity(), isTrue);
+
+      list.jumpTo(list.position.maxScrollExtent);
+      await settle(tester);
+      await wheel(tester, margin, 120);
+      expect(source.contentCalls, ['c1', 'c2']);
+    }, variant: windows);
+
+    testWidgets('Fluent vertical double tap zooms around the tapped point', (
+      tester,
+    ) async {
+      await openWideFluent(tester);
+      final at = tester.getCenter(viewer) + const Offset(140, -100);
+      final focalPoint = at - tester.getTopLeft(viewer);
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(at);
+      await settle(tester);
+
+      expect(zoom.value.getMaxScaleOnAxis(), 2.5);
+      expect((zoom.toScene(focalPoint) - focalPoint).distance, lessThan(1e-6));
+    }, variant: windows);
+
+    testWidgets('mouse wheel at the bottom keeps the next chapter intent', (
+      tester,
+    ) async {
+      await open(tester, mode: ReaderMode.vertical, autoNext: true);
+      final list = tester.widget<ListView>(listView).controller!;
+      list.jumpTo(list.position.maxScrollExtent);
+      await settle(tester);
+      final center = tester.getCenter(viewer);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      try {
+        await wheel(tester, center, 120);
+      } finally {
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+      expect(source.contentCalls, ['c1']);
+
+      await wheel(tester, center, 120);
+      expect(source.contentCalls, ['c1', 'c2']);
+      expect(last().unitId, 'c2');
+    });
+
     testWidgets('scrolls with keys and tracks the current page', (
       tester,
     ) async {
       await open(tester, mode: ReaderMode.vertical);
-      expect(find.byType(ListView), findsOneWidget);
+      expect(listView, findsOneWidget);
       expect(find.text('1 / 3'), findsOneWidget);
       // 默认宽高比 0.7 → 每页高约 1143，视口 600；两次下翻进入第 2 页。
       await key(tester, LogicalKeyboardKey.pageDown);
@@ -419,7 +605,7 @@ void main() {
       await open(tester, mode: ReaderMode.vertical, initialPage: 2);
       await settle(tester);
       expect(find.text('3 / 3'), findsOneWidget);
-      final list = tester.widget<ListView>(find.byType(ListView));
+      final list = tester.widget<ListView>(listView);
       expect(list.controller!.offset, greaterThan(2000));
     });
 

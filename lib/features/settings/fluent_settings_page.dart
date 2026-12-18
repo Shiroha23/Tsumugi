@@ -10,14 +10,18 @@ class FluentSettingsPage extends StatelessWidget {
   const FluentSettingsPage({
     super.key,
     this.section,
+    this.sectionMaxLines,
     this.parents = const [('设置', MeRoutes.root)],
     this.actions = const [],
     this.selector,
     this.fill,
-    required this.children,
-  });
+    this.children = const [],
+    this.itemCount = 0,
+    this.itemBuilder,
+  }) : assert(itemBuilder == null || fill == null);
 
   final String? section;
+  final int? sectionMaxLines;
 
   /// 面包屑里 [section] 前面的层级：显示文字与点击后去的路由。
   final List<(String, String)> parents;
@@ -30,9 +34,14 @@ class FluentSettingsPage extends StatelessWidget {
   /// 内容末尾需要占满可见区域的控件，例如空状态。
   final Widget? fill;
 
+  /// 跟在 [children] 后面、按需构建的长列表项：只构建可见的行。
+  final int itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
+
   @override
   Widget build(BuildContext context) {
     final theme = f.FluentTheme.of(context);
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     final content = FluentContentWidth(
       child: Column(
         spacing: 4,
@@ -69,6 +78,10 @@ class FluentSettingsPage extends StatelessWidget {
                 ],
                 Text(
                   section!,
+                  maxLines: sectionMaxLines,
+                  overflow: sectionMaxLines == null
+                      ? null
+                      : TextOverflow.ellipsis,
                   style: theme.typography.title?.copyWith(
                     color: theme.resources.textFillColorPrimary,
                   ),
@@ -77,19 +90,42 @@ class FluentSettingsPage extends StatelessWidget {
             ),
       actions: actions,
       fluentCaptionBackOnly: true,
-      fluentBodyInsets: true,
       fluentTitleSelector: selector,
-      body: fill == null
-          ? ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [content],
+      body: itemBuilder != null
+          ? ListView.builder(
+              padding: insets.copyWith(bottom: 24),
+              itemCount: itemCount + (children.isEmpty ? 0 : 1),
+              itemBuilder: (context, index) {
+                if (children.isNotEmpty) {
+                  if (index == 0) return content;
+                  index--;
+                }
+                // 与 [content] 里 Column 的行距 4 一致。
+                return FluentContentWidth(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: index == 0 && children.isEmpty ? 0 : 4,
+                    ),
+                    child: itemBuilder!(context, index),
+                  ),
+                );
+              },
             )
+          : fill == null
+          ? ListView(padding: insets.copyWith(bottom: 24), children: [content])
           : CustomScrollView(
               slivers: [
-                if (children.isNotEmpty) SliverToBoxAdapter(child: content),
+                if (children.isNotEmpty)
+                  SliverPadding(
+                    padding: insets,
+                    sliver: SliverToBoxAdapter(child: content),
+                  ),
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: FluentContentWidth(child: fill!),
+                  child: Padding(
+                    padding: insets,
+                    child: FluentContentWidth(child: fill!),
+                  ),
                 ),
               ],
             ),

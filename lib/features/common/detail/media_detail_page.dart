@@ -106,13 +106,17 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       AsyncData(:final value) => _buildDetail(context, value),
       AsyncError(:final error) => AppPage(
         inlineBar: !fluent,
-        fluentBodyInsets: fluent,
         leading: _fallbackBack(context),
         title: title.isEmpty && fluent ? '详情' : title,
-        body: SourceErrorView(
-          error: error,
-          sourceId: widget.sourceId,
-          onRetry: _retry,
+        body: Padding(
+          padding: fluent
+              ? fluentPageInsets(context).copyWith(top: 0)
+              : EdgeInsets.zero,
+          child: SourceErrorView(
+            error: error,
+            sourceId: widget.sourceId,
+            onRetry: _retry,
+          ),
         ),
       ),
       _ => _layout(
