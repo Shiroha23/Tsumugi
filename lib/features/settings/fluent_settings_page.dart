@@ -10,6 +10,7 @@ class FluentSettingsPage extends StatelessWidget {
   const FluentSettingsPage({
     super.key,
     this.section,
+    this.sectionMaxLines,
     this.parents = const [('设置', MeRoutes.root)],
     this.actions = const [],
     this.selector,
@@ -18,6 +19,7 @@ class FluentSettingsPage extends StatelessWidget {
   });
 
   final String? section;
+  final int? sectionMaxLines;
 
   /// 面包屑里 [section] 前面的层级：显示文字与点击后去的路由。
   final List<(String, String)> parents;
@@ -69,6 +71,10 @@ class FluentSettingsPage extends StatelessWidget {
                 ],
                 Text(
                   section!,
+                  maxLines: sectionMaxLines,
+                  overflow: sectionMaxLines == null
+                      ? null
+                      : TextOverflow.ellipsis,
                   style: theme.typography.title?.copyWith(
                     color: theme.resources.textFillColorPrimary,
                   ),
