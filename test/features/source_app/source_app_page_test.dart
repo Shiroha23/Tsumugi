@@ -7,6 +7,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
@@ -34,6 +35,7 @@ import '../app_harness.dart';
 const _id = 'com.example.source-app';
 const _search = ValueKey('source-home-search');
 const _indicators = ValueKey('source-app-banner-indicators');
+const _fluentWindowSize = Size(1280, 800);
 
 typedef _Json = Map<String, Object?>;
 
@@ -191,7 +193,117 @@ bool _selected(WidgetTester tester, String label) => tester
     .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, label))
     .selected;
 
+void _expectFluentScrollEdge(
+  WidgetTester tester,
+  Finder firstItem, {
+  required double firstItemX,
+}) {
+  final layer = tester
+      .element(find.byType(SourceAppPage))
+      .findAncestorWidgetOfExactType<WindowLayer>()!;
+  final bounds = tester.getRect(find.byWidget(layer));
+  final viewport = find.ancestor(
+    of: firstItem,
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
+  expect(viewport, findsOneWidget);
+  expect(tester.getTopLeft(firstItem).dx, firstItemX);
+  expect(tester.getRect(viewport).right, bounds.right);
+  expect(
+    tester.state<ScrollableState>(viewport).position.maxScrollExtent,
+    greaterThan(0),
+  );
+}
+
 void main() {
+  testWidgets('Fluent sections scroll to the Layer edge', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('Row', type: 'row'),
+          _section('Grid', type: 'grid', extra: {'limit': 30}),
+        ]),
+      }),
+      onData: (request) async => switch (_ruleName(request)) {
+        '/Row' => _items('Row item ', count: 8),
+        _ => _items('Grid item ', count: 30),
+      },
+      size: _fluentWindowSize,
+      style: AppPlatformStyle.fluent,
+    );
+    final rowCard = find.widgetWithText(SearchItemCard, 'Row item 0');
+    final gridCard = find.widgetWithText(SearchItemCard, 'Grid item 0');
+    _expectFluentScrollEdge(tester, rowCard, firstItemX: 316);
+    expect(tester.getTopLeft(gridCard).dx, 316);
+    await app.dispose(tester);
+  });
+
+  for (final layout in ['grid', 'list']) {
+    testWidgets('Fluent $layout feed scrolls to the Layer edge', (
+      tester,
+    ) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': {
+            ..._feed([
+              _filter('sort', 'Sort', [_option('Latest', 'latest')]),
+            ]),
+            'layout': layout,
+          },
+        }),
+        onData: (_) async => _items('Feed item ', count: 42),
+        size: _fluentWindowSize,
+        style: AppPlatformStyle.fluent,
+      );
+      final firstItem = find.widgetWithText(
+        layout == 'grid' ? SearchItemCard : SearchItemTile,
+        'Feed item 0',
+      );
+      _expectFluentScrollEdge(
+        tester,
+        firstItem,
+        firstItemX: layout == 'grid' ? 316 : 304,
+      );
+      expect(tester.getTopLeft(find.text('Sort')).dx, 316);
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('Fluent in-source search scrolls to the Layer edge', (
+    tester,
+  ) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([_section('Links', type: 'links')]),
+      }),
+      source: (manifest) => FakeSource(
+        manifest,
+        onAppData: (_) async => const AppLinksResult([
+          LinkItem(title: 'Search books', link: SearchLink('book')),
+        ]),
+        onSearch: (_, _) async => PageResult(
+          items: _items('Search result ', count: 42).items,
+          hasMore: false,
+        ),
+      ),
+      size: _fluentWindowSize,
+      style: AppPlatformStyle.fluent,
+    );
+    await _tap(tester, 'Search books');
+    _expectFluentScrollEdge(
+      tester,
+      find.widgetWithText(SearchItemCard, 'Search result 0'),
+      firstItemX: 292,
+    );
+    await app.dispose(tester);
+  });
+
   testWidgets('Fluent 源应用从右滑入分类并保留首页滚动位置', (tester) async {
     final app = await _open(
       tester,

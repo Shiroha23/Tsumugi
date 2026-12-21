@@ -58,19 +58,17 @@ class SourceAppContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = _content(context);
-    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return content;
-    // Sections and feeds already provide 12 px of the 24 px page inset.
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: fluentPageInsets(context).left - 12,
-      ),
-      child: content,
-    );
-  }
-
-  Widget _content(BuildContext context) {
-    if (page.definition.kind == AppPageKind.feed) return _feed(context);
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final pageInsets = fluent
+        ? fluentPageInsets(context).copyWith(top: 0)
+        : EdgeInsets.zero;
+    // Section and filter layouts already include their own 12 px gutters.
+    final contentInsets = fluent
+        ? EdgeInsets.symmetric(horizontal: pageInsets.left - 12)
+        : EdgeInsets.zero;
+    if (page.definition.kind == AppPageKind.feed) {
+      return _feed(context, contentInsets);
+    }
 
     final error = _commonVerificationError(page.sections);
     if (error != null) {
@@ -79,12 +77,7 @@ class SourceAppContent extends StatelessWidget {
         sourceId: source.id,
         onRetry: () => controller.retryErrors(instance),
       );
-      return AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-          ? Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: message,
-            )
-          : message;
+      return fluent ? Padding(padding: pageInsets, child: message) : message;
     }
 
     return AppRefreshIndicator(
@@ -92,8 +85,7 @@ class SourceAppContent extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, _) {
           final paired =
-              AppPlatformStyle.of(context) == AppPlatformStyle.fluent &&
-              fluentPaneMode(context) == f.PaneDisplayMode.expanded;
+              fluent && fluentPaneMode(context) == f.PaneDisplayMode.expanded;
           final sections = <Widget>[];
           for (var index = 0; index < page.sections.length; index++) {
             final next = index + 1;
@@ -104,7 +96,12 @@ class SourceAppContent extends StatelessWidget {
                 page.definition.sections[next].type == AppSectionType.ranking &&
                 !_sectionEmpty(index) &&
                 !_sectionEmpty(next);
-            sections.add(_sectionSliver(context, index, pair ? next : null));
+            final sliver = _sectionSliver(context, index, pair ? next : null);
+            sections.add(
+              fluent
+                  ? SliverPadding(padding: contentInsets, sliver: sliver)
+                  : sliver,
+            );
             if (pair) index++;
           }
           return CustomScrollView(
@@ -118,7 +115,7 @@ class SourceAppContent extends StatelessWidget {
     );
   }
 
-  Widget _feed(BuildContext context) {
+  Widget _feed(BuildContext context, EdgeInsets contentInsets) {
     if (active &&
         page.feed.page == 0 &&
         page.feed.error == null &&
@@ -154,6 +151,7 @@ class SourceAppContent extends StatelessWidget {
         onItemTap: tap,
         header: header,
         waiting: waiting,
+        contentInsets: contentInsets,
       ),
       _ => SearchItemGrid(
         sourceId: source.id,
@@ -165,6 +163,7 @@ class SourceAppContent extends StatelessWidget {
         onItemTap: tap,
         header: header,
         waiting: waiting,
+        contentInsets: contentInsets,
       ),
     };
     return AppRefreshIndicator(
