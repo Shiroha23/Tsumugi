@@ -13,7 +13,16 @@ class MockSourceConnector implements SourceConnector {
     required String caPem,
     this.tlsH1Port,
   }) : _context = SecurityContext()
-         ..setTrustedCertificatesBytes(ascii.encode(caPem));
+         ..setTrustedCertificatesBytes(
+           Platform.isIOS
+               ? base64.decode(
+                   const LineSplitter()
+                       .convert(caPem)
+                       .where((line) => !line.startsWith('-----'))
+                       .join(),
+                 )
+               : ascii.encode(caPem),
+         );
 
   final InternetAddress address;
   final int port;
