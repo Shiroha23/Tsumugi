@@ -1,5 +1,5 @@
 /// 本地 mock HTTP 服务器：用 `test/fixtures/mock_site/` 中的虚构页面模拟漫画 / 小说站点，
-/// 供单元测试与手动调试规则使用。纯 Dart（只依赖 dart:io），不访问任何外部网络。
+/// 供单元测试与手动调试规则使用，不访问任何外部网络。
 ///
 /// 服务器不区分 Host（任何虚构主机名都映射到同一套路由），请求的 Host 会记录在
 /// [MockServer.requests] 中，并在 `/echo` 中返回。
@@ -72,6 +72,13 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:http2/http2.dart';
+import 'package:http2/multiprotocol_server.dart';
+// 测试对端用内部队列发出公开 API 无法指定的 RST_STREAM / GOAWAY。
+// ignore: implementation_imports
+import 'package:http2/src/flowcontrol/queue_messages.dart';
+// ignore: implementation_imports
+import 'package:http2/src/streams/stream_handler.dart';
 import 'package:pointycastle/export.dart'
     show
         AESEngine,
@@ -81,6 +88,8 @@ import 'package:pointycastle/export.dart'
         PaddedBlockCipherImpl,
         PaddedBlockCipherParameters,
         ParametersWithIV;
+
+part 'mock_http2.dart';
 
 /// 仅用于回环地址上的网页存储测试。
 const mockLoginToken = 'example-local-storage-token';
@@ -114,6 +123,14 @@ class MockServer {
   final _rewriteTo = Expando<String>();
 
   final HttpServer _server;
+  _CleartextProtocols? _cleartext;
+  MultiProtocolHttpServer? _tls;
+  HttpServer? _tlsH1;
+  final _h2ConnectionIds = Expando<int>();
+  final _h2Faults = <String>{};
+  final h2Cancellations = <String, int>{};
+  int h2Connections = 0;
+  int activeH2Connections = 0;
 
   /// `test/fixtures/mock_site` 目录。
   final Directory fixturesDir;
@@ -138,6 +155,14 @@ class MockServer {
   final Map<String, int> chunkedSent = {};
 
   int get port => _server.port;
+  int? get tlsPort => _tls?.port;
+  int? get tlsH1Port => _tlsH1?.port;
+
+  static SecurityContext testTlsContext([
+    String directory = 'test/fixtures/tls',
+  ]) => SecurityContext()
+    ..useCertificateChain('$directory/server.pem')
+    ..usePrivateKey('$directory/server.key');
 
   /// 例如 `http://127.0.0.1:54321`。
   Uri get origin => Uri(scheme: 'http', host: _server.address.host, port: port);
@@ -149,21 +174,61 @@ class MockServer {
     String? fixturesDir,
     bool rewriteFictionalHosts = false,
     bool testControl = false,
+    SecurityContext Function()? tlsContext,
+    int? tlsPort,
+    int? tlsH1Port,
+    ServerSettings? h2Settings,
   }) async {
     final dir = Directory(fixturesDir ?? 'test/fixtures/mock_site');
     if (!dir.existsSync()) {
       throw StateError('fixtures directory not found: ${dir.absolute.path}');
     }
-    final server = await HttpServer.bind(
-      address ?? InternetAddress.loopbackIPv4,
-      port,
-    );
+    final bindAddress = address ?? InternetAddress.loopbackIPv4;
+    final enableTls =
+        tlsContext != null || tlsPort != null || tlsH1Port != null;
+    final cleartext = enableTls
+        ? await _CleartextProtocols.bind(bindAddress, port, h2Settings)
+        : null;
+    final server = cleartext?.http ?? await HttpServer.bind(bindAddress, port);
     final mock = MockServer._(server, dir, rewriteFictionalHosts, testControl);
+    mock._cleartext = cleartext;
     server.listen(mock._handle);
-    return mock;
+    cleartext?.serve((stream) => mock._handleH2(stream, 'h2c'));
+    try {
+      final context = tlsContext ?? testTlsContext;
+      if (tlsPort != null || (tlsContext != null && tlsH1Port == null)) {
+        final tls = mock._tls = await MultiProtocolHttpServer.bind(
+          bindAddress,
+          tlsPort ?? 0,
+          context(),
+          settings: h2Settings,
+        );
+        tls.startServing(
+          mock._handle,
+          (stream) => mock._handleH2(stream, 'h2'),
+          onError: (dynamic _, StackTrace _) {},
+        );
+      }
+      if (tlsH1Port != null) {
+        mock._tlsH1 =
+            await HttpServer.bindSecure(bindAddress, tlsH1Port, context())
+              ..listen(mock._handle);
+      }
+      return mock;
+    } catch (_) {
+      await mock.close();
+      rethrow;
+    }
   }
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() async {
+    await Future.wait([
+      _server.close(force: true),
+      if (_cleartext case final cleartext?) cleartext.close(),
+      if (_tls case final tls?) tls.close(force: true),
+      if (_tlsH1 case final tlsH1?) tlsH1.close(force: true),
+    ]);
+  }
 
   /// 路径等于 [path] 的请求次数。
   int hits(String path) => requests.where((r) => r.path == path).length;
@@ -188,6 +253,7 @@ class MockServer {
     }
     requests.add(
       RecordedRequest(
+        protocol: 'http/${req.protocolVersion}',
         method: req.method,
         host: req.headers.host ?? '',
         path: req.uri.path,
@@ -219,6 +285,7 @@ class MockServer {
           for (final r in requests)
             {
               'method': r.method,
+              'protocol': r.protocol,
               'host': r.host,
               'path': r.path,
               'query': r.query,
@@ -230,6 +297,8 @@ class MockServer {
         requests.clear();
         videoRevision = 0;
         _flakyCounters.clear();
+        _h2Faults.clear();
+        h2Cancellations.clear();
         liveRepository = defaultLiveRepository;
         offline = false;
         dav.reset();
@@ -493,6 +562,18 @@ class MockServer {
         return _encoded(res, 'big5/book_1.html', 'text/html; charset=Big5');
       case '/big5/book/1/meta-only':
         return _encoded(res, 'big5/book_1.html', 'text/html');
+      case '/h2/info':
+        return _json(res, {
+          'protocol': 'http/${req.protocolVersion}',
+          'method': req.method,
+          'headers': _headerMap(req.headers),
+        });
+      case '/gzip':
+        final bytes = gzip.encode(utf8.encode('gzip response'));
+        res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+        res.contentLength = bytes.length;
+        res.add(bytes);
+        return res.close();
       case '/echo':
         return _json(res, {
           'method': req.method,
@@ -553,6 +634,9 @@ class MockServer {
         res.cookies.add(
           Cookie(q['name'] ?? 'c', q['value'] ?? '1')..path = '/',
         );
+        if (q['second'] case final second?) {
+          res.cookies.add(Cookie(second, '2')..path = '/');
+        }
         return _json(res, {'ok': true});
       case '/challenge':
         res.statusCode = HttpStatus.forbidden;
@@ -1008,6 +1092,7 @@ class MockServer {
 
 class RecordedRequest {
   RecordedRequest({
+    this.protocol = 'http/1.1',
     required this.method,
     required this.host,
     required this.path,
@@ -1017,6 +1102,7 @@ class RecordedRequest {
   });
 
   final String method;
+  final String protocol;
 
   /// 不含端口的 Host。
   final String host;
