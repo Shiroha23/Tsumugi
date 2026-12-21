@@ -33,24 +33,14 @@ class DefaultSourceConnector implements SourceConnector {
       connected?.destroy();
     }
 
-    final socket = pending
-        .then((result) {
-          task = result;
-          if (cancelled) task!.cancel();
-          return result.socket;
-        })
-        .then((socket) {
-          connected = socket;
-          if (cancelled) socket.destroy();
-          return socket;
-        })
-        .timeout(
-          const Duration(seconds: 30),
-          onTimeout: () {
-            cancel();
-            throw SocketException('Connection exceeded 30 seconds', port: port);
-          },
-        );
+    final socket = pending.then((result) async {
+      task = result;
+      if (cancelled) result.cancel();
+      final socket = await result.socket;
+      connected = socket;
+      if (cancelled) socket.destroy();
+      return socket;
+    });
     return ConnectionTask.fromSocket(socket, cancel);
   }
 }
