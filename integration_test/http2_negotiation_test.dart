@@ -14,11 +14,15 @@ void main() {
   testWidgets('源的 TLS 请求协商 HTTP/2 并回退到 HTTP/1.1', (_) async {
     final mock = await TestMock.start(tls: true);
     addTearDown(mock.close);
+    final port = mock.tlsH1Port;
+    if (port == null) {
+      fail('缺少 HTTP/1.1 专用 TLS 端口（TSUMUGI_MOCK_TLS_H1_PORT）');
+    }
     final connector = MockSourceConnector(
       InternetAddress(mock.origin.host),
       mock.origin.port,
       tlsPort: mock.tlsPort!,
-      tlsH1Port: mock.tlsH1Port,
+      tlsH1Port: port,
       caPem: await mock.fixture('tls/ca.pem'),
     );
     final client = DioSourceHttpClient(
@@ -34,12 +38,10 @@ void main() {
     expect(h2.status, 200);
     expect((await mock.requests()).last.protocol, 'h2');
 
-    if (mock.tlsH1Port case final port?) {
-      final h1 = await client.request(
-        NetRequest('https://h2.example.com:$port/h2/info'),
-      );
-      expect(h1.status, 200);
-      expect((await mock.requests()).last.protocol, 'http/1.1');
-    }
+    final h1 = await client.request(
+      NetRequest('https://h2.example.com:$port/h2/info'),
+    );
+    expect(h1.status, 200);
+    expect((await mock.requests()).last.protocol, 'http/1.1');
   });
 }
