@@ -2273,7 +2273,7 @@ HTTP/1.1 仍用 `IOHttpClientAdapter`。** TLS 与 ALPN 由 dart:io `SecureSocke
 
 | 方案 | Windows / Android / iOS | 许可证（含原生库） | 最新稳定版（2026-12-22） | 对现有行为的影响 | 结论 |
 |---|---|---|---|---|---|
-| **自写适配器 + `http2`** ✅ | ✓ / ✓ / ✓（纯 Dart） | BSD-3；新增传递依赖 `http`、`pool`（BSD-3） | `http2` 3.2.1 | Cookie（`CookieManager` 拦截器）、自定义 headers / UA、逐跳重定向、超时与取消、20 MB 上限、编码识别都在适配器之上，不变；代理沿用 dart:io 的环境变量规则，经代理的请求只用 HTTP/1.1 | 选用 |
+| **自写适配器 + `http2`** ✅ | ✓ / ✓ / ✓（纯 Dart） | BSD-3。传递依赖 `http`、`pool`（main 已有，BSD-3） | `http2` 3.2.1 | Cookie（`CookieManager` 拦截器）、自定义 headers / UA、逐跳重定向、超时与取消、20 MB 上限、编码识别都在适配器之上，不变；代理沿用 dart:io 的环境变量规则，经代理的请求只用 HTTP/1.1 | 选用 |
 | [`dio_http2_adapter`](https://pub.dev/packages/dio_http2_adapter) | ✓ / ✓ / ✓ | MIT（依赖 `http2`，BSD-3） | 2.9.0 | 依赖锁在 `http2` ^2.1.0，拿不到 3.x 的流控背压与 CVE 修复（Rapid Reset、Ping / Settings Flood 等）；`http` 地址直接按先验知识发 h2c，HTTP/1.1 明文站点全部失败；HTTP/1.1 站点每个请求都先做一次失败的 h2 握手（没有协商结果缓存）；没有建连钩子，测试无法把虚构主机名接到 mock 服务器；无请求体的请求取消时不重置流 | 不选：要改的部分比自写还多 |
 | 各平台原生：[`cupertino_http`](https://pub.dev/packages/cupertino_http)（NSURLSession）+ [`cronet_http`](https://pub.dev/packages/cronet_http)（Cronet），经 [`native_dio_adapter`](https://pub.dev/packages/native_dio_adapter) 接入 | ✗（Windows 没有对应实现，WinHTTP 没有 Dart 绑定）/ ✓ / ✓ | BSD-3（Cronet 为 BSD-3 的 Chromium 代码，内嵌版约增加数 MB；Play 服务版依赖 Google Play 服务）；`native_dio_adapter` MIT | `cupertino_http` 3.3.0、`cronet_http` 1.10.3、`native_dio_adapter` 1.8.0 | 三个平台三种栈；`package:http` 的响应头是 `Map<String, String>`，多个 `Set-Cookie` 被合并成一行，Cookie 解析不可靠；系统栈自带 Cookie 存储、缓存与自动解压，要逐一关掉；无法接管建连，测试不能用虚构主机名；单元测试（主机上的 VM）跑不到原生实现 | 不选；能带来 HTTP/3，但行为不一致、Windows 缺位 |
 | [`rhttp`](https://pub.dev/packages/rhttp)（Rust reqwest，经 flutter_rust_bridge） | ✓ / ✓ / ✓ | MIT（含 Rust 依赖树，需逐一核对） | 0.18.0（0.x） | 原生库经 cargokit 构建（没有可用的预编译产物时需要 Rust 工具链），引入 FFI 层与 Rust 依赖树；接口同样是 `package:http` | 不选：依赖与构建成本过高 |
@@ -2290,11 +2290,12 @@ HTTP/1.1 仍用 `IOHttpClientAdapter`。** TLS 与 ALPN 由 dart:io `SecureSocke
    - TCP / TLS 错误照常作为连接错误返回，不记为“只支持 HTTP/1.1”。
 3. 连接管理：每个 `DioSourceHttpClient` 一个连接池（与现在每个客户端一个 `HttpClient` 相同），不同源不共用连接；
    连接上的流达到对方的 `SETTINGS_MAX_CONCURRENT_STREAMS` 时另开连接；空闲 15 s 关闭；`close()` 时全部关闭。
-   连接在收到 `GOAWAY` 后不再接新请求；对方以 `REFUSED_STREAM` 拒绝或 `GOAWAY` 表明未处理的请求在新连接上透明重发一次（与方法无关，RFC 9113 §8.7）。
+   连接在收到 `GOAWAY` 后不再接新请求。对方以 `REFUSED_STREAM` 或 `GOAWAY` 明确表示未处理该请求时，适配器在新连接上最多透明重发一次（包括 POST），不额外计入 `rateLimit`（RFC 9113 §8.7）。
 4. 请求：伪头 `:method` / `:scheme` / `:authority` / `:path`；header 名称转小写；连接专用头不发送（source-spec §5）；
    与 dart:io 一致地补上 `accept-encoding: gzip` 与默认 UA（`Dart/<版本> (dart:io)`，会话 UA 或源 headers 优先），
    响应为 gzip 时解压，`contentLength` 按 dart:io 的约定置为 -1。
 5. 响应：多值头（`Set-Cookie` 等）按列表保留；响应体以背压方式交给调用方（暂停读取即停止发送窗口更新），
+   流窗口为 1 MiB，连接窗口为 32 MiB（流窗口的 32 倍），避免少数暂停或未读取的流耗尽连接窗口、阻塞其他请求。
    取消订阅或 `CancelToken` 取消时以 `RST_STREAM(CANCEL)` 中止该流，连接继续复用。`ResponseBody.extra['httpVersion']` 为 `2.0` / `1.1`。
 6. 代理：与现状相同，沿用 dart:io `HttpClient` 的默认规则（`HttpClient.findProxyFromEnvironment`：`http_proxy` / `https_proxy` /
    `no_proxy` 等环境变量，主要在桌面上存在），不读取系统代理设置。某个地址按该规则要经代理时，这个请求交给
@@ -2310,6 +2311,7 @@ HTTP/1.1 仍用 `IOHttpClientAdapter`。** TLS 与 ALPN 由 dart:io `SecureSocke
 经源的网络层请求 mock 服务器的 TLS 端口并断言协商结果。
 
 **不在本次范围**：规则仓库（`RepositoryHttpClient`）与 WebDAV 仍为 HTTP/1.1；不支持 HTTP/3；不读取系统代理设置（与现状相同，只认环境变量）。
+在 TLS 握手期间取消时，dart:io 与原 HTTP/1.1 路径一样，要等握手结束或对端断开才会关闭底层连接。
 
 ## 7. 里程碑
 
