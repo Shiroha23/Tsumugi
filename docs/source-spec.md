@@ -666,6 +666,11 @@ export async function search(keyword, page) {
   的错误界面都提供「打开验证页」；完成后 Cookie 写回本源的 Cookie 域（图片请求共用），并自动重试。
 - 用户也可以随时从源菜单「登录 / 打开网页」主动打开 `loginUrl`（缺省 `baseUrl`，§1），流程与「打开验证页」相同，
   不受脚本 `openWebView` 的频率限制；完成后不自动重试任何请求。
+- **HTTP 版本**：`https` 请求在 TLS 握手时经 ALPN 协商，服务器支持时用 HTTP/2，否则用 HTTP/1.1；`http`（明文）请求
+  一律用 HTTP/1.1（不使用 h2c）。源不能选择协议版本，上面的规则（白名单、Cookie、headers、超时、重试、限速、解码）与版本无关。
+  HTTP/2 下 header 名称一律按小写发送，`Host` 头的值作为 `:authority`，连接专用头（`Connection`、`Keep-Alive`、
+  `Proxy-Connection`、`Transfer-Encoding`、`Upgrade`，以及值不是 `trailers` 的 `TE`）不发送（RFC 9113 §8.2.2）。
+  一个源的多个请求可能复用同一条 HTTP/2 连接；不同源不共用连接。
 - 单个响应体超过 20 MB → `E_LIMIT`。
 - **响应文本解码**（声明式规则、`http.request` 的 `text` / `json`、`http.get` / `getJson`）按以下顺序确定字符集：
   1. 规则 `request.charset` / 脚本 `charset`（显式指定）；
