@@ -13,16 +13,8 @@ class MockSourceConnector implements SourceConnector {
     required String caPem,
     this.tlsH1Port,
   }) : _context = SecurityContext()
-         ..setTrustedCertificatesBytes(
-           Platform.isIOS
-               ? base64.decode(
-                   const LineSplitter()
-                       .convert(caPem)
-                       .where((line) => !line.startsWith('-----'))
-                       .join(),
-                 )
-               : ascii.encode(caPem),
-         );
+         // iOS 同样接受 PEM；DER 在 iOS 上会被当作 PKCS12 解析而失败。
+         ..setTrustedCertificatesBytes(ascii.encode(caPem));
 
   final InternetAddress address;
   final int port;
