@@ -452,6 +452,7 @@ class _H2Response {
   late final ClientTransportStream _stream;
   late final StreamSubscription<StreamMessage> _incoming;
   late final StreamController<Uint8List> _body;
+  int? _remainingBytes;
   bool _finished = false;
   bool _refused = false;
 
@@ -477,6 +478,8 @@ class _H2Response {
           _fail(
             TransportException('HTTP/2 stream ended before response headers'),
           );
+        } else if (_remainingBytes case final remaining? when remaining != 0) {
+          _fail(const HttpException('Connection closed while receiving data'));
         } else {
           _finish();
         }
@@ -511,11 +514,16 @@ class _H2Response {
         }
         if (code < 200) return;
         final gzipEncoded = fields['content-encoding']?.singleOrNull == 'gzip';
-        final hasBody = options.method != 'HEAD' && code != 204 && code != 304;
+        final hasBody =
+            options.method.toUpperCase() != 'HEAD' &&
+            code != 204 &&
+            code != 304;
         final length = fields['content-length']?.firstOrNull;
-        if (length != null && (int.tryParse(length) ?? -1) < 0) {
+        final declaredLength = length == null ? null : int.tryParse(length);
+        if (length != null && (declaredLength ?? -1) < 0) {
           throw TransportException('Invalid HTTP/2 content-length');
         }
+        if (hasBody) _remainingBytes = declaredLength;
         _incoming.pause();
         final bytes = gzipEncoded && hasBody
             ? gzip.decoder.bind(_body.stream).map(Uint8List.fromList)
@@ -526,13 +534,17 @@ class _H2Response {
         );
       } else if (event is DataStreamMessage && event.bytes.isNotEmpty) {
         final data = event.bytes;
+        // Content-Length 描述解压前的 DATA 字节数。
+        if (_remainingBytes case final remaining?) {
+          if (data.length > remaining) {
+            throw const HttpException('HTTP/2 response exceeds content-length');
+          }
+          _remainingBytes = remaining - data.length;
+        }
         _body.add(data is Uint8List ? data : Uint8List.fromList(data));
       }
     } catch (e, trace) {
-      _fail(
-        e is TransportException ? e : TransportException(e.toString()),
-        trace,
-      );
+      _fail(e, trace);
       _stream.terminate();
       unawaited(_incoming.cancel());
     }

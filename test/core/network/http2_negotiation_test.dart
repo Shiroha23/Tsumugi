@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http2/http2.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
@@ -329,6 +330,56 @@ void main() {
       throwsA(_error(NetworkErrorKind.challenge)),
     );
     expect(mock.hits('/challenge'), 1);
+  });
+
+  test('HTTP/2 与 HTTP/1.1 响应体短于 Content-Length 时都报连接错误', () async {
+    for (final (scheme, protocol) in [('https', 'h2'), ('http', 'http/1.1')]) {
+      final cause = scheme == 'https'
+          ? isA<DioException>()
+                .having((e) => e.type, 'type', DioExceptionType.connectionError)
+                .having((e) => e.error, 'error', isA<HttpException>())
+          : isA<HttpException>();
+      await expectLater(
+        client.request(
+          NetRequest('$scheme://h2.example.com/content-length/short'),
+        ),
+        throwsA(
+          isA<NetworkException>()
+              .having((e) => e.kind, 'kind', NetworkErrorKind.connection)
+              .having((e) => e.cause, 'cause', cause),
+        ),
+      );
+      expect(mock.requests.last.protocol, protocol);
+    }
+  });
+
+  test('HTTP/2 响应体超过 Content-Length 时立即重置流', () async {
+    const path = '/content-length/long';
+    await expectLater(
+      client.request(
+        const NetRequest(path, method: 'POST', timeout: Duration(seconds: 2)),
+      ),
+      throwsA(_error(NetworkErrorKind.connection)),
+    );
+    await _until(() => mock.h2Cancellations[path] == 1);
+    expect((await client.request(const NetRequest('/h2/info'))).status, 200);
+    expect(mock.h2Connections, 1);
+  });
+
+  test('HTTP/2 的 HEAD、204 与 304 可以带有 Content-Length', () async {
+    for (final (method, status, query) in [
+      ('HEAD', 200, ''),
+      ('GET', 204, '?status=204'),
+      ('GET', 304, '?status=304'),
+    ]) {
+      final response = await client.request(
+        NetRequest('/content-length/short$query', method: method),
+      );
+      expect(response.status, status);
+      expect(response.headersAll['content-length'], ['8']);
+      expect(response.bytes, isEmpty);
+      expect(mock.requests.last.protocol, 'h2');
+    }
   });
 
   test('REFUSED_STREAM 与未处理的 GOAWAY 在新连接重发 POST', () async {

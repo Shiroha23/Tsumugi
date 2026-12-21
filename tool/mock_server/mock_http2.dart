@@ -187,6 +187,22 @@ extension on MockServer {
               'content-encoding': ['gzip'],
             },
           );
+        case '/content-length/short':
+          final status = int.tryParse(q['status'] ?? '') ?? 200;
+          sendBytes(
+            status == 200 ? ascii.encode('short') : const [],
+            status: status,
+            fields: {
+              'content-length': ['8'],
+            },
+          );
+        case '/content-length/long':
+          sendHeaders(200, {
+            'content-length': ['2'],
+          });
+          stream.sendData(ascii.encode('long'));
+          // 确认客户端无需等待 END_STREAM 就会重置流。
+          await resetSignal.future;
         case '/gbk/search' ||
             '/gbk/book/1' ||
             '/gbk/book/1/chapter/1' ||

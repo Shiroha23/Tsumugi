@@ -680,6 +680,17 @@ class MockServer {
         final socket = await res.detachSocket(writeHeaders: false);
         socket.destroy();
         return;
+      case '/content-length/short':
+        final socket = await res.detachSocket(writeHeaders: false);
+        socket.write(
+          'HTTP/1.1 200 OK\r\n'
+          'Content-Length: 8\r\n'
+          'Connection: close\r\n\r\n'
+          'short',
+        );
+        await socket.flush();
+        await socket.close();
+        return;
       case '/large':
         final n = int.tryParse(q['bytes'] ?? '') ?? 1024;
         res.statusCode = int.tryParse(q['status'] ?? '') ?? 200;
