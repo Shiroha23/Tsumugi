@@ -24,6 +24,7 @@ class SearchItemGrid extends SearchItemFeed {
     super.onItemTap,
     super.header,
     super.waiting,
+    super.contentInsets,
   });
 }
 
@@ -39,6 +40,7 @@ class SearchItemList extends SearchItemFeed {
     super.onItemTap,
     super.header,
     super.waiting,
+    super.contentInsets,
   }) : super(list: true);
 }
 
@@ -55,6 +57,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     this.header,
     this.list = false,
     this.waiting = false,
+    this.contentInsets = EdgeInsets.zero,
   });
 
   final String sourceId;
@@ -67,6 +70,9 @@ abstract class SearchItemFeed extends StatefulWidget {
   final bool list;
   final Widget? header;
   final bool waiting;
+
+  /// 放在滚动区域里面的左右内边距，滚动条仍贴视口边缘（docs/design/windows.md §7「滚动」）。
+  final EdgeInsets contentInsets;
 
   @override
   State<SearchItemFeed> createState() => _SearchItemFeedState();
@@ -125,8 +131,9 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
     }
 
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final insets = widget.contentInsets;
     if (!material && widget.header == null && placeholder != null) {
-      return placeholder;
+      return Padding(padding: insets, child: placeholder);
     }
 
     return LayoutBuilder(
@@ -144,43 +151,48 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
               ? null
               : const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (widget.header case final header?)
-              SliverToBoxAdapter(child: header),
-            if (placeholder != null)
-              SliverFillRemaining(hasScrollBody: false, child: placeholder)
-            else if (widget.list)
-              SliverList.builder(
-                itemCount:
-                    feed.items.length +
-                    (loading ? (initialLoading ? 8 : 1) : 0),
-                itemBuilder: (context, i) => i >= feed.items.length
-                    ? searchItemTileSkeleton
-                    : SearchItemTile(
-                        sourceId: widget.sourceId,
-                        type: widget.type,
-                        item: feed.items[i],
-                        onTap: tap(feed.items[i]),
-                      ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.all(searchItemGridPadding),
-                sliver: _gridSliver(
-                  context,
-                  constraints.maxWidth,
-                  loading,
-                  tap,
+            for (final sliver in <Widget>[
+              if (widget.header case final header?)
+                SliverToBoxAdapter(child: header),
+              if (placeholder != null)
+                SliverFillRemaining(hasScrollBody: false, child: placeholder)
+              else if (widget.list)
+                SliverList.builder(
+                  itemCount:
+                      feed.items.length +
+                      (loading ? (initialLoading ? 8 : 1) : 0),
+                  itemBuilder: (context, i) => i >= feed.items.length
+                      ? searchItemTileSkeleton
+                      : SearchItemTile(
+                          sourceId: widget.sourceId,
+                          type: widget.type,
+                          item: feed.items[i],
+                          onTap: tap(feed.items[i]),
+                        ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.all(searchItemGridPadding),
+                  sliver: _gridSliver(
+                    context,
+                    constraints.maxWidth - insets.horizontal,
+                    loading,
+                    tap,
+                  ),
                 ),
-              ),
-            if (placeholder == null && !loading && error != null)
-              SliverToBoxAdapter(
-                child: SourceErrorView(
-                  error: error,
-                  sourceId: widget.sourceId,
-                  onRetry: widget.onLoadMore,
-                  compact: true,
+              if (placeholder == null && !loading && error != null)
+                SliverToBoxAdapter(
+                  child: SourceErrorView(
+                    error: error,
+                    sourceId: widget.sourceId,
+                    onRetry: widget.onLoadMore,
+                    compact: true,
+                  ),
                 ),
-              ),
+            ])
+              insets == EdgeInsets.zero
+                  ? sliver
+                  : SliverPadding(padding: insets, sliver: sliver),
           ],
         );
       },
