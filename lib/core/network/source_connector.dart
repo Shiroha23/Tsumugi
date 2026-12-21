@@ -11,8 +11,11 @@ abstract interface class SourceConnector {
   });
 }
 
+/// TCP 建连可取消，TLS 握手期间取消要等握手结束或对端断开才会关闭底层连接。
 class DefaultSourceConnector implements SourceConnector {
-  const DefaultSourceConnector();
+  const DefaultSourceConnector({this.context});
+
+  final SecurityContext? context;
 
   @override
   Future<ConnectionTask<Socket>> startConnect(
@@ -22,7 +25,12 @@ class DefaultSourceConnector implements SourceConnector {
     List<String> protocols = const [],
   }) async {
     final pending = tls
-        ? SecureSocket.startConnect(host, port, supportedProtocols: protocols)
+        ? SecureSocket.startConnect(
+            host,
+            port,
+            context: context,
+            supportedProtocols: protocols,
+          )
         : Socket.startConnect(host, port);
     ConnectionTask<Socket>? task;
     Socket? connected;
@@ -37,9 +45,11 @@ class DefaultSourceConnector implements SourceConnector {
       task = result;
       if (cancelled) result.cancel();
       final socket = await result.socket;
-      connected = socket;
-      if (cancelled) socket.destroy();
-      return socket;
+      if (cancelled) {
+        socket.destroy();
+        throw const SocketException('Connection attempt cancelled');
+      }
+      return connected = socket;
     });
     return ConnectionTask.fromSocket(socket, cancel);
   }

@@ -295,11 +295,58 @@ void main() {
       }
     });
     await received.future;
-    await _until(() => (mock.chunkedSent['flow'] ?? 0) >= 3 * 1024 * 1024);
-    expect(mock.chunkedSent['flow'], lessThan(8 * 1024 * 1024));
+    await _until(() => (mock.chunkedSent['flow'] ?? 0) >= 1024 * 1024);
+    expect(mock.chunkedSent['flow'], lessThan(2 * 1024 * 1024));
     await sub.cancel();
     await _until(() => mock.h2Cancellations['/chunked'] == 1);
     expect((await client.request(const NetRequest('/h2/info'))).status, 200);
+    expect(mock.h2Connections, 1);
+  });
+
+  test('8 条填满流窗口的暂停流仍允许同连接接收其他响应', () async {
+    final subscriptions = <StreamSubscription<List<int>>>[];
+    addTearDown(() => Future.wait(subscriptions.map((sub) => sub.cancel())));
+    for (var i = 0; i < 8; i++) {
+      final res = await client.openStream(
+        NetRequest('/chunked?bytes=8388608&chunk=16384&ms=0&key=paused$i'),
+      );
+      final sub = res.body.listen((_) {});
+      sub.pause();
+      subscriptions.add(sub);
+    }
+    await _until(
+      () => List.generate(
+        8,
+        (i) => mock.chunkedSent['paused$i'] ?? 0,
+      ).every((sent) => sent >= 1024 * 1024),
+    );
+    final response = await client.request(
+      const NetRequest('/h2/info', timeout: Duration(seconds: 2)),
+    );
+    expect(response.status, 200);
+    expect(mock.h2Connections, 1);
+  });
+
+  test('HTTP/2 gzip 解压后超过 20 MiB 时拒绝响应', () async {
+    await expectLater(
+      client.request(const NetRequest('/gzip?bytes=20971521')),
+      throwsA(_error(NetworkErrorKind.responseTooLarge)),
+    );
+    expect(mock.requests.single.protocol, 'h2');
+  });
+
+  test('HTTP/2 拒绝冲突的 Content-Length 并接受一致的重复长度', () async {
+    await expectLater(
+      client.request(
+        const NetRequest('/content-length/duplicate?second=5', method: 'POST'),
+      ),
+      throwsA(_error(NetworkErrorKind.connection)),
+    );
+    final result = await client.request(
+      const NetRequest('/content-length/duplicate'),
+    );
+    expect(result.text, 'body');
+    expect(result.headersAll['content-length'], ['4', '4']);
     expect(mock.h2Connections, 1);
   });
 
@@ -383,9 +430,22 @@ void main() {
   });
 
   test('REFUSED_STREAM 与未处理的 GOAWAY 在新连接重发 POST', () async {
+    const rateLimit = RateLimitConfig(requests: 10, per: Duration(seconds: 1));
+    final counting = CountingSession();
+    final limited = DioSourceHttpClient(
+      SourceNetworkConfig(
+        sourceId: config.sourceId,
+        baseUrl: config.baseUrl,
+        rateLimit: rateLimit,
+      ),
+      connector: connector,
+      session: counting.session,
+    );
+    addTearDown(limited.close);
+    var sent = 0;
     for (final path in ['/h2/refused', '/h2/goaway']) {
       final before = mock.h2Connections;
-      final result = await client.request(
+      final result = await limited.request(
         NetRequest(
           path,
           method: 'POST',
@@ -399,6 +459,7 @@ void main() {
         everyElement('body to replay'),
       );
       expect(mock.h2Connections, greaterThan(before));
+      expect(counting.acquiredWith(rateLimit), ++sent);
     }
   });
 

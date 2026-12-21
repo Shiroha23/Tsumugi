@@ -181,8 +181,11 @@ extension on MockServer {
             'content-length': ['0'],
           }, end: true);
         case '/gzip':
+          final size = int.tryParse(q['bytes'] ?? '');
           sendBytes(
-            gzip.encode(utf8.encode('gzip response')),
+            gzip.encode(
+              size == null ? utf8.encode('gzip response') : Uint8List(size),
+            ),
             fields: {
               'content-encoding': ['gzip'],
             },
@@ -203,6 +206,13 @@ extension on MockServer {
           stream.sendData(ascii.encode('long'));
           // 确认客户端无需等待 END_STREAM 就会重置流。
           await resetSignal.future;
+        case '/content-length/duplicate':
+          sendBytes(
+            ascii.encode('body'),
+            fields: {
+              'content-length': ['4', q['second'] ?? '4'],
+            },
+          );
         case '/gbk/search' ||
             '/gbk/book/1' ||
             '/gbk/book/1/chapter/1' ||

@@ -16,16 +16,26 @@ class NegotiatingHttpAdapter implements HttpClientAdapter {
     this.proxyEnvironment,
     DateTime Function()? clock,
     this.idleTimeout = const Duration(seconds: 15),
+    this.settingsTimeout = const Duration(seconds: 10),
   }) : _clock = clock ?? DateTime.now;
 
   final SourceConnector connector;
   final Map<String, String>? proxyEnvironment;
   final DateTime Function() _clock;
   final Duration idleTimeout;
+  final Duration settingsTimeout;
+  static const _maxNewConnections = 2;
   final _origins = <String, _Origin>{};
   final _connections = <_H2Connection>{};
   final _probes = <_Probe>{};
   bool _closed = false;
+
+  int get debugPendingProbes => _probes.length;
+
+  int get debugActiveStreams => _connections.fold(
+    0,
+    (total, connection) => total + connection.activeStreams,
+  );
 
   late final _io = IOHttpClientAdapter(
     createHttpClient: () {
@@ -75,6 +85,7 @@ class NegotiatingHttpAdapter implements HttpClientAdapter {
     final uri = options.uri;
     final cancellation = _RequestCancellation(options, cancelFuture);
     try {
+      cancellation.check();
       _checkOpen();
       if (!uri.isScheme('https') ||
           options.followRedirects ||
@@ -92,16 +103,21 @@ class NegotiatingHttpAdapter implements HttpClientAdapter {
 
       final body = await _bufferBody(requestStream, cancellation);
       final headers = _requestHeaders(options);
+      var newConnections = 0;
       for (var retry = false; ; retry = true) {
         var connection = retry ? null : origin.available;
         if (connection == null) {
           do {
             cancellation.check();
             _checkOpen();
-            final pending = origin.probe;
-            final probe = pending == null || pending.cancelled
-                ? _startProbe(origin, uri)
-                : pending;
+            var probe = origin.probe;
+            if (probe == null || probe.cancelled) {
+              if (newConnections == _maxNewConnections) {
+                throw const SocketException('HTTP/2 connection limit reached');
+              }
+              newConnections++;
+              probe = _startProbe(origin, uri);
+            }
             connection = await probe.wait(cancellation);
             cancellation.check();
             _checkOpen();
@@ -115,6 +131,7 @@ class NegotiatingHttpAdapter implements HttpClientAdapter {
             // 其他等待者可能已经占满刚建好的连接。
           } while (!connection.available);
         }
+        cancellation.check();
         try {
           return await _H2Response(
             connection,
@@ -177,23 +194,58 @@ class NegotiatingHttpAdapter implements HttpClientAdapter {
       return null;
     }
 
-    final transport = ClientTransportConnection.viaSocket(
+    final disconnected = Completer<void>();
+    void disconnectedBeforeSettings() {
+      if (!disconnected.isCompleted) disconnected.complete();
+    }
+
+    final incoming = socket.transform(
+      StreamTransformer<Uint8List, List<int>>.fromHandlers(
+        handleDone: (sink) {
+          disconnectedBeforeSettings();
+          sink.close();
+        },
+        handleError: (error, trace, sink) {
+          disconnectedBeforeSettings();
+          sink.addError(error, trace);
+        },
+      ),
+    );
+    final transport = ClientTransportConnection.viaStreams(
+      incoming,
       socket,
       settings: const ClientSettings(
         allowServerPushes: false,
-        streamWindowSize: 4 * 1024 * 1024,
-        connectionWindowSize: 16 * 1024 * 1024,
+        streamWindowSize: 1024 * 1024,
+        connectionWindowSize: 32 * 1024 * 1024,
       ),
     );
+    probe.setCancel(() {
+      disconnectedBeforeSettings();
+      socket.destroy();
+    });
     // 初始 SETTINGS 到达后才能按对方的并发上限分配流。
     try {
-      await transport.onInitialPeerSettingsReceived;
-      if (probe.cancelled || _closed || !transport.isOpen) {
+      await Future.any<void>([
+        transport.onInitialPeerSettingsReceived,
+        disconnected.future.then<void>((_) {
+          throw const SocketException('HTTP/2 disconnected before SETTINGS');
+        }),
+      ]).timeout(
+        settingsTimeout,
+        onTimeout: () {
+          throw const SocketException('HTTP/2 initial SETTINGS not received');
+        },
+      );
+      if (probe.cancelled ||
+          _closed ||
+          !transport.isOpen ||
+          transport.peerMaxConcurrentStreams == 0) {
         throw const SocketException('HTTP/2 connection is unavailable');
       }
     } catch (_) {
-      socket.destroy();
       transport.terminate().ignore();
+      socket.destroy();
       rethrow;
     }
     final connection = _H2Connection(transport, socket);
@@ -323,16 +375,20 @@ class _H2Connection {
 
 class _RequestCancellation {
   _RequestCancellation(this.options, Future<void>? cancelFuture) {
-    cancelFuture?.then((_) {
-      cancelled = true;
-      onCancel?.call();
-      onCancel = null;
-    });
+    cancelled = options.cancelToken?.isCancelled ?? false;
+    cancelFuture?.then((_) => _cancel());
   }
 
   final RequestOptions options;
   bool cancelled = false;
   void Function()? onCancel;
+
+  void _cancel() {
+    cancelled = true;
+    final callback = onCancel;
+    onCancel = null;
+    callback?.call();
+  }
 
   DioException get error => DioException.requestCancelled(
     requestOptions: options,
@@ -490,7 +546,11 @@ class _H2Response {
       _stream.terminate();
       unawaited(_incoming.cancel());
     };
-    if (bytes != null) _stream.sendData(bytes, endStream: true);
+    if (cancellation.cancelled) {
+      cancellation.onCancel?.call();
+    } else if (bytes != null) {
+      _stream.sendData(bytes, endStream: true);
+    }
     return _headers.future;
   }
 
@@ -518,10 +578,19 @@ class _H2Response {
             options.method.toUpperCase() != 'HEAD' &&
             code != 204 &&
             code != 304;
-        final length = fields['content-length']?.firstOrNull;
-        final declaredLength = length == null ? null : int.tryParse(length);
-        if (length != null && (declaredLength ?? -1) < 0) {
-          throw TransportException('Invalid HTTP/2 content-length');
+        final lengths = fields['content-length'];
+        int? declaredLength;
+        if (lengths != null) {
+          for (final length in lengths.expand((value) => value.split(','))) {
+            final text = length.trim();
+            final parsed = int.tryParse(text, radix: 10);
+            if (!_decimalDigits.hasMatch(text) ||
+                parsed == null ||
+                (declaredLength != null && declaredLength != parsed)) {
+              throw TransportException('Invalid HTTP/2 content-length');
+            }
+            declaredLength = parsed;
+          }
         }
         if (hasBody) _remainingBytes = declaredLength;
         _incoming.pause();
@@ -529,8 +598,13 @@ class _H2Response {
             ? gzip.decoder.bind(_body.stream).map(Uint8List.fromList)
             : _body.stream;
         _headers.complete(
-          _H2ResponseBody(bytes, code, fields, _reset, gzipEncoded)
-            ..extra[HttpClientAdapter.extraKeyHttpVersion] = '2.0',
+          _H2ResponseBody(
+            bytes,
+            code,
+            fields,
+            _reset,
+            gzipEncoded ? -1 : declaredLength ?? -1,
+          )..extra[HttpClientAdapter.extraKeyHttpVersion] = '2.0',
         );
       } else if (event is DataStreamMessage && event.bytes.isNotEmpty) {
         final data = event.bytes;
@@ -589,18 +663,18 @@ class _H2Response {
   }
 }
 
+final _decimalDigits = RegExp(r'^[0-9]+$');
+
 class _H2ResponseBody extends ResponseBody {
   _H2ResponseBody(
     super.stream,
     super.statusCode,
     Map<String, List<String>> headers,
     void Function() close,
-    this._gzipEncoded,
+    this.contentLength,
   ) : super(headers: headers, onClose: close);
-
-  final bool _gzipEncoded;
 
   // dart:io 保留原始的压缩响应头，长度只用于表示线上压缩后的数据。
   @override
-  int get contentLength => _gzipEncoded ? -1 : super.contentLength;
+  final int contentLength;
 }
