@@ -9,7 +9,7 @@
 冲突时按下列顺序取舍，上面的优先：
 
 1. **定稿画板**：画布「Android 定稿」的五块画板决定页面结构和数值。这五块画板是 Android-Final-1 到 Android-Final-5，编号见 §11。与草稿不同的 8 项已由用户确认，见 §9.1。
-2. **Material 3 Expressive 规范**：画板未覆盖的状态、动效和令牌，参考 androidx Compose Material3 的令牌源码，以及 material-components-android（MDC）的源码。Compose 令牌文件头为 `VERSION: 41.1.19`，MDC 为 v34.0.0。m3.material.io 的页面需要 JS 渲染，无法直接读取。用到 m3.material.io 的结论时，必须在 §12 注明是转述。
+2. **Material 3 Expressive 规范**：画板未覆盖的状态、动效和令牌，参考 androidx Compose Material3 的令牌源码，以及 material-components-android（MDC）的源码。Compose 令牌文件头为 `VERSION: 41.1.19`，MDC 为 1.14.0。m3.material.io 的页面需要 JS 渲染，无法直接读取。用到 m3.material.io 的结论时，必须在 §12 注明是转述。
 3. **本文**：记录规范未规定的实现决定，以及画板与规范之间的取舍（§9）。
 
 Flutter 实现用官方 `material_ui` 包（§4.8.1）。`material_ui` 的默认值不能当规范，实现前先对照 Compose 令牌核对，不一致的以本文为准。核对 `material_ui` 时以项目实际依赖的版本为准，不看 GitHub 上的最新代码。
@@ -106,7 +106,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 | 提示条、输入框上角 | 4 | extraSmall |
 | 状态层（悬停 / 聚焦 / 按下 / 拖动） | 0.08 / 0.10 / 0.10 / 0.16 | `StateLayerTokens` |
 | 禁用内容不透明度 | 0.38 | `StateLayerTokens.DisabledOpacity` |
-| 最小触控目标 | 48 | 待核实（MDC `mtrl_min_touch_target_size`） |
+| 最小触控目标 | 48 | MDC `mtrl_min_touch_target_size` |
 
 ## 2. 布局与断点
 
@@ -205,7 +205,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
   - 开：`primary` 轨道，拇指 24 `onPrimary`，**不带图标**（用户确认，2026-12-22）。
   - 关：`surfaceContainerHighest` 轨道、2 px `outline` 描边，拇指 16 `outline`。
   - 按下时拇指 28。
-  - 禁用：轨道 0.12；关着时拇指 0.38，开着时拇指不透明度为 1（颜色待核实）。
+  - 禁用：轨道 0.12；关着时拇指 0.38，开着时拇指为 `surface`、不透明度 1。
 - **单选 / 复选**：单选图标 20，选中用 `primary`。复选框 18、圆角 2，描边 2；选中时用 `primary` 底、`onPrimary` 对勾。
 - **滑块**（Expressive，阅读器用；用户确认，2026-12-23，§9.1 第 1 项）：
   - 轨道高 16、全圆角，已选段 `primary`，未选段 `secondaryContainer`。
@@ -237,7 +237,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
   - 末端有 4 的停止点。
   - 不确定进度用波浪：振幅 3，波长 20。
   - 验证页的顶部页面加载条为 4 高的直线，不加停止点。
-- **加载指示器**（形状变形）：容器 48，形状 38。下拉刷新时加容器。容器为 48、全圆角、`primaryContainer`，形状为 `onPrimaryContainer`；不带容器时形状为 `primary`。这些颜色取自画板，待核实。
+- **加载指示器**（形状变形）：容器 48，形状 38。下拉刷新时加容器。容器为 48、全圆角、`primaryContainer`，形状为 `onPrimaryContainer`；不带容器时形状为 `primary`。颜色出自 MDC `m3_comp_loading_indicator_*`，与画板一致。
 - **骨架**：与成品同尺寸，`surfaceContainerHighest`，文字骨架高 10–16、全圆角。
 - **提示条** `Snackbar`：
   - 外形：最小高 48、圆角 4、`inverseSurface`，左右离屏幕 16，位置在导航栏上方 16。
@@ -494,20 +494,18 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 扩展 FAB 的文字 | `ExtendedFabSmallTokens`：`labelLarge` 14 | 16 Medium | 照画板 |
 | 描边按钮的文字色 | `OutlinedButtonTokens`：`onSurfaceVariant` | `primary` | 照画板 |
 | 搜索视图的分隔线 | `SearchViewTokens.DividerColor` = `outline` | `outlineVariant` | 照画板 |
-| 滑块末端的停止点 | `SliderTokens.StopIndicatorColor` = `onSecondaryContainer` | 原为 `primary`，已改为 `onSecondaryContainer` | **照规范**（用户确认，2026-12-23） |
+| 滑块末端的停止点 | 两份官方实现不一致：Compose 令牌 `SliderTokens.StopIndicatorColor` 与 MDC 1.14.0（令牌和绘制）为 `onSecondaryContainer`；Compose `Slider.kt` 实际绘制用 `activeTrackColor`（`primary`），没有用该令牌 | 原为 `primary`，已改为 `onSecondaryContainer` | **照令牌与 MDC**（用户确认，2026-12-23） |
 | 配色的十六进制值 | `ColorLightTokens` 基线 | 见 §1.1 | 实现从种子色生成，不写死 |
 | 状态栏高度 | 由系统决定 | 36 | 由系统决定 |
 
 ### 9.3 待核实
 
-以下数值在 Compose 令牌中没有找到，下一步到 MDC 源码中查：
+以下数值在官方源码中还没有找到依据：
 
 - 高 48 的连接式按钮组：Compose 只有 `ConnectedButtonGroupSmallTokens`（40）。
-- 底部面板拖动条的透明度 0.4：`SheetBottomTokens` 与 `DragHandleTokens` 都没有透明度。
+- 底部面板拖动条的透明度 0.4：`SheetBottomTokens` 与 `DragHandleTokens` 都没有透明度，MDC 1.14.0 的拖动条颜色也没有设透明度。
 - 主标签栏的指示线宽度。
-- 开关在禁用、开着时的拇指颜色。
 - 焦点指示线的颜色与粗细。
-- 最小触控目标 48。
 - 各转场的具体数值（§7）。
 
 ## 10. 验收
@@ -544,7 +542,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 核对日期为 2026-12-22；底部导航栏于 2026-12-23 按 `ShortNavigationBar.kt` 复核。
 
 - **Compose 令牌**：androidx `androidx-main` 分支的 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/`，文件头为 `VERSION: 41.1.19`；颜色文件为 `v0_210`。
-- **MDC**：material-components-android v34.0.0。
+- **MDC**：material-components-android 1.14.0（标签 `1.14.0`，2026-12-23 按此版本逐项核对；此前误写为不存在的 v34.0.0）。
 
 | 内容 | 出处 |
 |---|---|
@@ -566,11 +564,11 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 连接式按钮组：高 40、间距 2、内角 8、按下时内角 4、选中全圆角 | Compose `ConnectedButtonGroupSmallTokens`、`ButtonGroup.kt`（`ButtonGroupDefaults`） |
 | 分段按钮弃用 | MDC `docs/components/ButtonGroup.md`、`ToggleButtonGroup.md` |
 | 筛选芯片 | Compose `FilterChipTokens` |
-| 开关 | Compose `SwitchTokens` |
-| 滑块（Expressive） | Compose `SliderTokens` |
+| 开关 | Compose `SwitchTokens`；禁用时的拇指颜色见 MDC `m3_comp_switch_disabled_selected_handle_color` |
+| 滑块（Expressive） | Compose `SliderTokens`；停止点颜色另见 MDC `m3_comp_slider_inactive_stop_indicator_container_color` |
 | 复选、单选 | Compose `CheckboxTokens`、`RadioButtonTokens` |
 | 填充式输入框 | Compose `FilledTextFieldTokens`、`TextFieldDefaults`（`MinHeight` 56） |
-| 线性进度、加载指示器 | MDC 线性进度与加载指示器的尺寸资源（轨道 4、间隙 4、停止点 4、波浪振幅 3、波长 40 / 20；指示器 38 / 48） |
+| 线性进度、加载指示器 | MDC 线性进度与加载指示器的尺寸资源（轨道 4、间隙 4、停止点 4、波浪振幅 3、波长 40 / 20；指示器 38 / 48，颜色）。加载指示器的形状尺寸：`m3_loading_indicator_shape_size` 与文档为 38，Compose `LoadingIndicatorTokens.ActiveSize` 也是 38，但 MDC 默认样式设为 34；本文用 38，与画板一致 |
 | 提示条 | Compose `SnackbarTokens` |
 | 底部面板、遮罩 | Compose `SheetBottomTokens`、`ScrimTokens` |
 | 对话框 | Compose `DialogTokens`；`AlertDialog.kt`（内边距 24、按钮间距 8、图标和标题下方间距 16） |
