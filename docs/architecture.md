@@ -626,6 +626,8 @@ docs/
 
 #### 4.8.1 Android：Material 3 Expressive
 
+> 完整规格（令牌、组件状态、断点、逐页规格、交互、动效、无障碍、验收）见 [`docs/design/android.md`](design/android.md)（草稿，含待用户确认项）；本节保留选型与决定，两者冲突时以该文档为准。画布画板是示意图，数值只作参照。
+
 - **库**：Flutter 官方 [`material_ui`](https://pub.dev/packages/material_ui)（flutter.dev，BSD-3-Clause；Flutter 3.47 起 Material 从框架拆出为此包，旧的 `package:flutter/material.dart` 已标记弃用），
   开启其 Material 3 Expressive 变体（`StyleVariant`）。截至 1.13.0 已有：Expressive 按钮（Filled / Tonal / Outlined / Elevated / Icon）、形状库与形状变形、Expressive 弹簧动效。
   官方尚未提供的 Expressive 组件（加载指示器、按钮组、悬浮工具栏等）按规范自行实现在控件层，官方提供后替换；不引入社区的 Expressive 包（`material_3_expressive` 等无认证发布者，维护风险高）。
@@ -637,7 +639,7 @@ docs/
   - 600–839：导航轨（收起态，图标 + 文字）。
   - ≥ 840：展开的导航轨（含 §4.7 侧栏的内容：搜索、历史、下载、常用源），详情等页面用「列表-详情」自适应布局。
   - 源应用的标签：窄屏底部导航栏，宽屏顶部主标签栏。
-- **控件**：开关、滑块、分段按钮、选择框、单选、输入框（填充式）、对话框、底部动作条（bottom sheet）、菜单、提示条（snackbar）、筛选芯片（filter chip）、搜索栏 / 搜索视图、悬浮操作按钮（需要时）全部用 Material 3（Expressive）组件，带水波纹与状态层。
+- **控件**：开关、滑块、连接式按钮组（Expressive 起替代已弃用的分段按钮）、选择框、单选、输入框（填充式）、对话框、底部动作条（bottom sheet）、菜单、提示条（snackbar）、筛选芯片（filter chip）、搜索栏 / 搜索视图、悬浮操作按钮（需要时）全部用 Material 3（Expressive）组件，带水波纹与状态层。
 - **转场与动效**：页面之间用 Material 的共享轴（shared axis）/ 淡出淡入（fade through）转场，Expressive 弹簧动效；
   系统返回手势用**预测性返回**动画（返回时可看到上一页）。
 - **滚动**：Android 拉伸式越界效果（stretch overscroll）。
@@ -649,10 +651,10 @@ docs/
 - **关键尺寸**（取自画布第四轮 Android 画板，单位 dp，390 宽手机；颜色写 ColorScheme 角色）：
   - 布局：左右边距 16。收藏页顶部不放大标题，直接是搜索栏：高 56、圆角 28、surfaceContainerHigh，占位「搜索收藏和所有源」。普通页顶栏高 64，标题 22 Regular。
   - 文字：页面级区块标题（「继续」）22 Medium；内容区块标题（各源分组、「本周热门」）16 Medium；设置与搜索的分组小标题 14 Medium、primary；「全部 / 更多」链接 14 Medium、primary。
-  - 「继续」卡片：宽 190、圆角 16、surfaceContainerLow、内边距 10；封面 48×64、圆角 10；进度条高 4。
+  - 「继续」卡片：宽 190、圆角 16、surfaceContainer、内边距 10；封面 48×64、圆角 10；进度条高 4。
   - 筛选：FilterChip 高 32、圆角 8；「全部」在首位且默认选中。
   - 封面：网格 3 列，行距 14、列距 10；横排时每格 104×139。圆角 12、无描边；标题 13 Medium，最多两行。
-  - 卡片行（「收藏中」、需要验证）：圆角 16、surfaceContainerLow；行内按钮为 tonal，高 40、全圆角。
+  - 卡片行（「收藏中」、需要验证）：圆角 16、surfaceContainer；行内按钮为 tonal，高 40、全圆角。
   - 设置：一组卡片首尾圆角 20、相接处圆角 4，内边距 16。主题用连接式按钮组（浅色 / 深色 / 跟随系统），高 48、间距 2，选中项变为全圆角并用 primary 填充。预设颜色为 44×44、圆角 14 的色块。
   - 源应用：顶栏的源图标 32×32、圆角 10、secondaryContainer；横幅高 180、圆角 28；排行行高 64，前三名序号用 primary。
   - 导航栏：高 80，选中指示器 56×32。播放页剧集 4 列，每格高 44、圆角 12；线路用按钮组，高 40。
