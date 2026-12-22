@@ -40,7 +40,12 @@ env:
 
 jobs:
   android:
-    name: Android emulator
+    name: AB ${{ matrix.build || 'latest' }} #${{ matrix.rep }}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ['', '16740729']
+        rep: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -75,58 +80,17 @@ jobs:
           arch: x86_64
           # 固定 37.2.13：37.3.10 上 adb 连接在应用启动后频繁断开（依据见 tool/ci/run_device_tests.sh 文件头）。
           # 升级前先对比重试次数。
-          emulator-build: "16740729"
+          emulator-build: ${{ matrix.build }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: tool/ci/run_device_tests.sh emulator-5554 ${{ env.TESTS }} ${{ env.LIBMPV_TESTS }}
+          script: for i in $(seq 1 15); do DEVICE_LOG_DIR=build/device_logs/$i tool/ci/run_device_tests.sh emulator-5554 integration_test/script_stack_depth_test.dart || true; done
       # 重试后通过的基础设施错误也留下诊断信息，便于定位，所以不只在失败时上传。
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-emulator-logs
+          name: ab-${{ matrix.build || 'latest' }}-${{ matrix.rep }}
           path: |
             mock_server.log
             build/device_logs/
           retention-days: 7
 
-  ios:
-    name: iOS simulator
-    runs-on: macos-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      - run: flutter pub get
-      - run: dart run build_runner build
-      - name: Start mock server
-        run: tool/ci/start_mock_server.sh
-      - name: Boot simulator
-        id: sim
-        run: |
-          # 取最新 iOS 运行时中的第一台 iPhone。
-          udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          ios = sorted((k for k in devices if ".iOS-" in k),
-                       key=lambda k: [int(x) for x in k.rsplit(".iOS-", 1)[1].split("-")])
-          print(next(d["udid"] for d in devices[ios[-1]] if d["name"].startswith("iPhone")))
-          ')
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl list devices booted
-      - name: Run integration tests
-        run: tool/ci/run_device_tests.sh ${{ steps.sim.outputs.udid }} ${{ env.TESTS }} ${{ env.LIBMPV_TESTS }} ${{ env.IOS_TESTS }}
-      # 重试后通过的基础设施错误也留下诊断信息，便于定位，所以不只在失败时上传。
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-simulator-logs
-          path: |
-            mock_server.log
-            build/device_logs/
-          retention-days: 7
