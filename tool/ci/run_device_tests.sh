@@ -19,10 +19,12 @@
 #     或 `Failed to start Dart Development Service`（多在 VM Service 启动后约 0.5 秒、建立 adb forward 时发生）；
 #   - flutter_tools 一直等不到测试结果，挂到时限；
 #   - `SocketException: Connection refused`（在 TestMock.start 里）：设备上 127.0.0.1:MOCK_PORT 没有监听。
-# 断开的是模拟器这条传输，adb server 没有崩溃（重连后 `adb devices -l` 的 transport_id 从 1 变为 2，计数没有归零）；
-# 都发生在 VM Service 地址打印后 0.2～1.8 秒，即 flutter_tools 经 adb forward 连接的时候。
-# 与模拟器版本相关：37.3.10 上约 13% 的启动会断开，37.2.13 上没有观察到这种报错，因此工作流固定 37.2.13；
-# 模拟器内部的具体缺陷没有查明。
+# 都发生在 VM Service 地址打印后 0.2～1.8 秒，即 flutter_tools 经 adb forward 连接的时候。adb server 没有崩溃
+# （重连后 transport_id 从 1 变为 2，计数没有归零），也没有主动断开（它的日志是 `emulator-5554: connection terminated: read failed`）：
+# 两侧同时读写失败，断在中间的模拟器自带 adb 通道（emulator-5554，经 vsock 转发）。37.2.13 与 37.3.10 都会出现；
+# 模拟器内部的触发条件没有查明。
+# 对策之一：ADB_TCP_PORT 不为空时绕开这条通道，用模拟器控制台的 redir 把电脑的该端口转到设备 adbd 的 TCP 5555，
+# 以 127.0.0.1:ADB_TCP_PORT 为设备 id 连接并运行测试。
 # 对策：每个文件开始前确认设备在线、清掉残留的应用进程 / 端口转发 / logcat，重新建立 adb reverse；
 # 运行中每 5 秒检查 adb reverse 规则还在不在，不在了说明连接已重置，立即结束这一次并重试，不必等到时限；
 # 失败结束后 reverse 规则不在了，同样按连接重置处理（不论报的是哪种错误）。
@@ -43,7 +45,13 @@ log_dir="${DEVICE_LOG_DIR:-build/device_logs}"
 app_id="io.github.tsumugi.tsumugi"
 mkdir -p "$log_dir"
 
-is_android() { [[ "$device" == emulator-* ]]; }
+# 经 TCP 连接时 device 会换成 127.0.0.1:端口，控制台命令仍用 emulator_id。
+emulator_id="$device"
+adb_tcp_port="${ADB_TCP_PORT:-}"
+
+is_android() { [[ "$emulator_id" == emulator-* ]]; }
+use_adb_tcp() { is_android && [[ -n "$adb_tcp_port" ]]; }
+use_adb_tcp && device="127.0.0.1:$adb_tcp_port"
 
 adb_dev() { adb -s "$device" "$@"; }
 
@@ -54,6 +62,23 @@ reverse_alive() {
     grep -q "tcp:${port} " <<< "$rules" &&
     grep -q "tcp:${tls_port} " <<< "$rules" &&
     grep -q "tcp:${tls_h1_port} " <<< "$rules"
+}
+
+# 建立到设备 adbd 的 TCP 连接，最多 60 秒（网卡拿到地址之前会连不上）。已连上时不做任何事。
+connect_adb_tcp() {
+  local i
+  use_adb_tcp || return 0
+  for i in $(seq 1 30); do
+    [[ "$(adb_dev get-state 2>/dev/null)" == "device" ]] && return 0
+    # 转发规则在模拟器里，重启 adb 服务后仍在；重复添加会报错，忽略。
+    timeout 10 adb -s "$emulator_id" emu redir add "tcp:${adb_tcp_port}:5555" > /dev/null 2>&1 || true
+    # 残留的 offline 连接要先断开，否则 connect 只会报告已连接。
+    timeout 10 adb disconnect "$device" > /dev/null 2>&1 || true
+    timeout 10 adb connect "$device" > /dev/null 2>&1 || true
+    sleep 2
+  done
+  echo "::warning::${device} 60 秒内没有连上"
+  return 1
 }
 
 # 等 Android 模拟器在线并启动完成，最多 120 秒。
@@ -81,6 +106,7 @@ prepare_device() {
     xcrun simctl bootstatus "$device" -b > /dev/null || true
     return 0
   fi
+  connect_adb_tcp || return 0
   wait_android_ready || return 0
   adb_dev shell am force-stop "$app_id" > /dev/null 2>&1 || true
   adb_dev forward --remove-all > /dev/null 2>&1 || true
@@ -101,7 +127,8 @@ recover_device() {
     echo "重启 adb 服务"
     adb kill-server || true
     adb start-server || true
-    adb_dev wait-for-device || true
+    adb -s "$emulator_id" wait-for-device || true
+    connect_adb_tcp || true
   else
     xcrun simctl bootstatus "$device" -b > /dev/null || true
   fi
@@ -126,7 +153,8 @@ collect_diagnostics() {
     fi
   } > "$out.state.txt" 2>&1
   if is_android; then
-    timeout 60 adb -s "$device" logcat -d -v time > "$out.logcat.txt" 2>&1 || true
+    # 经 TCP 的连接可能已断开，用控制台 id 取，避免干等。
+    timeout 60 adb -s "$emulator_id" logcat -d -v time > "$out.logcat.txt" 2>&1 || true
     # adb server 的日志：记录电脑一侧断开连接的原因。
     cp "${TMPDIR:-/tmp}/adb.$(id -u).log" "$out.adb_server.txt" 2>/dev/null || true
   fi
