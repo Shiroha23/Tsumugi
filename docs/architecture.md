@@ -626,7 +626,7 @@ docs/
 
 #### 4.8.1 Android：Material 3 Expressive
 
-> 完整规格（令牌、组件状态、断点、逐页规格、交互、动效、无障碍、验收）见 [`docs/design/android.md`](design/android.md)（草稿，含待用户确认项）；本节保留选型与决定，两者冲突时以该文档为准。画布画板是示意图，数值只作参照。
+> 完整规格（令牌、组件状态、断点、逐页规格、交互、动效、无障碍、验收）见 [`docs/design/android.md`](design/android.md)；本节保留选型与决定，两者冲突时以该文档为准。画布画板是示意图，数值只作参照。
 
 - **库**：Flutter 官方 [`material_ui`](https://pub.dev/packages/material_ui)（flutter.dev，BSD-3-Clause；Flutter 3.47 起 Material 从框架拆出为此包，旧的 `package:flutter/material.dart` 已标记弃用），
   开启其 Material 3 Expressive 变体（`StyleVariant`）。截至 1.13.0 已有：Expressive 按钮（Filled / Tonal / Outlined / Elevated / Icon）、形状库与形状变形、Expressive 弹簧动效。
@@ -657,7 +657,7 @@ docs/
   - 卡片行（「收藏中」、需要验证）：圆角 16、surfaceContainer；行内按钮为 tonal，高 40、全圆角。
   - 设置：一组卡片首尾圆角 20、相接处圆角 4，内边距 16。主题用连接式按钮组（浅色 / 深色 / 跟随系统），高 48、间距 2，选中项变为全圆角并用 primary 填充。预设颜色为 44×44、圆角 14 的色块。
   - 源应用：顶栏的源图标 32×32、圆角 10、secondaryContainer；横幅高 180、圆角 28；排行行高 64，前三名序号用 primary。
-  - 导航栏：高 80，选中指示器 56×32。播放页剧集 4 列，每格高 44、圆角 12；线路用按钮组，高 40。
+  - 导航栏：高 64（Expressive 短导航栏），选中指示器 56×32。播放页剧集 4 列，每格高 44、圆角 12；线路用按钮组，高 40。
 
 #### 4.8.2 Windows：Fluent 2（WinUI 风格）
 
