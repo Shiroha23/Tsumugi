@@ -37,6 +37,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/export/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -169,6 +170,9 @@ Future<void> _pumpUntil(
   }
 }
 
+/// 应用的对话框（各平台风格的外观控件不同，按自适应控件查找）。
+final _appDialog = find.byWidgetPredicate((w) => w is AppDialog);
+
 /// 等到 [finder] 消失（如对话框的退出动画结束）。
 Future<void> _pumpUntilGone(WidgetTester tester, Finder finder) async {
   final end = DateTime.now().add(const Duration(seconds: 10));
@@ -261,6 +265,8 @@ void main() {
     expect(find.text('雨夜纸鹤'), findsOneWidget);
 
     // 详情：脚本把倒序的章节列表反转。
+    // 软键盘收起与转场期间条目可能点不到，等它可点击。
+    await _pumpUntil(tester, find.text('星之栖处').hitTestable());
     await _tapAndWait(tester, find.text('星之栖处'), find.text('虚构作者甲'));
     await _pumpUntil(tester, find.text('第 1 话 落脚点'));
     expect(find.text('第 3 话 流星雨'), findsOneWidget);
@@ -344,12 +350,12 @@ void main() {
     app.container
         .read(routerProvider)
         .push(NovelRoutes.detail(_novelId, _novelItem));
-    await _pumpUntil(tester, find.widgetWithText(OutlinedButton, '导出'));
+    await _pumpUntil(tester, find.widgetWithText(AppButton, '导出'));
 
     Future<File> export({required bool txt}) async {
       await _tapAndWait(
         tester,
-        find.widgetWithText(OutlinedButton, '导出'),
+        find.widgetWithText(AppButton, '导出'),
         find.text('导出小说'),
       );
       if (txt) {
@@ -405,8 +411,7 @@ void main() {
     const flowId = 'com.example.repo.flow';
     final app = _App(server, saver);
     await app.pump(tester);
-    Finder inDialog(Finder f) =>
-        find.descendant(of: find.byType(AlertDialog), matching: f);
+    Finder inDialog(Finder f) => find.descendant(of: _appDialog, matching: f);
 
     // 订阅：回环地址允许 http（测试用）；连接经适配器接到 mock 服务器。
     app.container.read(routerProvider).go('/sources/manage');
@@ -430,10 +435,10 @@ void main() {
     expect(inDialog(find.text('流程测试仓库')), findsOneWidget);
     await _tapAndWait(
       tester,
-      inDialog(find.widgetWithText(FilledButton, '订阅')),
+      inDialog(find.text('订阅')),
       find.text('已订阅「流程测试仓库」'),
     );
-    await _pumpUntilGone(tester, find.byType(AlertDialog));
+    await _pumpUntilGone(tester, _appDialog);
 
     // 浏览并安装 1.0.0。
     await _tapAndWait(
@@ -444,14 +449,14 @@ void main() {
     await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      find.widgetWithText(FilledButton, '安装'),
+      find.widgetWithText(AppButton, '安装'),
       find.text('将访问的主机'),
     );
     expect(inDialog(find.text('flow.example.com')), findsOneWidget);
     expect(inDialog(find.text('新增')), findsNothing);
     await _tapAndWait(
       tester,
-      inDialog(find.widgetWithText(FilledButton, '安装')),
+      inDialog(find.text('安装')),
       find.text('已安装「流程测试漫画」1.0.0'),
     );
     await _pumpUntil(tester, find.text('已安装'));
@@ -480,21 +485,13 @@ void main() {
     await _tapAndWait(tester, find.text('全部更新'), find.text('cdn.example.org'));
     expect(find.text('更新源（1 / 1）'), findsOneWidget);
     expect(inDialog(find.text('新增')), findsOneWidget);
-    await _tapAndWait(
-      tester,
-      inDialog(find.widgetWithText(FilledButton, '更新')),
-      find.text('确认新增的主机'),
-    );
+    await _tapAndWait(tester, inDialog(find.text('更新')), find.text('确认新增的主机'));
     // 第一次取消：不安装，回到预览。
-    await tester.tap(find.widgetWithText(TextButton, '取消').last);
+    await tester.tap(find.text('取消').last);
     await _pumpUntilGone(tester, find.text('确认新增的主机'));
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.0.0');
-    await _tapAndWait(
-      tester,
-      inDialog(find.widgetWithText(FilledButton, '更新')),
-      find.text('确认并更新'),
-    );
+    await _tapAndWait(tester, inDialog(find.text('更新')), find.text('确认并更新'));
     await _tapAndWait(tester, find.text('确认并更新'), find.text('已更新 1 个源'));
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.1.0');
