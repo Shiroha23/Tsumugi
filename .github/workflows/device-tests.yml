@@ -78,9 +78,6 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          # 固定 37.2.13：37.3.10 上 adb 连接在应用启动后频繁断开（依据见 tool/ci/run_device_tests.sh 文件头）。
-          # 升级前先对比重试次数。
-          emulator-build: ${{ matrix.build }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: for i in $(seq 1 15); do DEVICE_LOG_DIR=build/device_logs/$i tool/ci/run_device_tests.sh emulator-5554 integration_test/script_stack_depth_test.dart || true; done
