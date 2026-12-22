@@ -63,6 +63,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # 先装好并在下载损坏时重试；下一步的 Action 自己安装时只试一次。
+      - name: Install emulator packages
+        run: tool/ci/install_android_packages.sh emulator 'system-images;android-35;google_apis;x86_64'
       - name: Start mock server
         run: tool/ci/start_mock_server.sh
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -70,6 +73,9 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          # 固定 37.2.13：37.3.10 上 adb 连接在应用启动后频繁断开（依据见 tool/ci/run_device_tests.sh 文件头）。
+          # 升级前先对比重试次数。
+          emulator-build: "16740729"
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: tool/ci/run_device_tests.sh emulator-5554 ${{ env.TESTS }} ${{ env.LIBMPV_TESTS }}

@@ -19,6 +19,10 @@
 #     或 `Failed to start Dart Development Service`（多在 VM Service 启动后约 0.5 秒、建立 adb forward 时发生）；
 #   - flutter_tools 一直等不到测试结果，挂到时限；
 #   - `SocketException: Connection refused`（在 TestMock.start 里）：设备上 127.0.0.1:MOCK_PORT 没有监听。
+# 断开的是模拟器这条传输，adb server 没有崩溃（重连后 `adb devices -l` 的 transport_id 从 1 变为 2，计数没有归零）；
+# 都发生在 VM Service 地址打印后 0.2～1.8 秒，即 flutter_tools 经 adb forward 连接的时候。
+# 与模拟器版本相关：37.3.10 上约 13% 的启动会断开，37.2.13 上没有观察到这种报错，因此工作流固定 37.2.13；
+# 模拟器内部的具体缺陷没有查明。
 # 对策：每个文件开始前确认设备在线、清掉残留的应用进程 / 端口转发 / logcat，重新建立 adb reverse；
 # 运行中每 5 秒检查 adb reverse 规则还在不在，不在了说明连接已重置，立即结束这一次并重试，不必等到时限；
 # 失败结束后 reverse 规则不在了，同样按连接重置处理（不论报的是哪种错误）。
@@ -123,6 +127,8 @@ collect_diagnostics() {
   } > "$out.state.txt" 2>&1
   if is_android; then
     timeout 60 adb -s "$device" logcat -d -v time > "$out.logcat.txt" 2>&1 || true
+    # adb server 的日志：记录电脑一侧断开连接的原因。
+    cp "${TMPDIR:-/tmp}/adb.$(id -u).log" "$out.adb_server.txt" 2>/dev/null || true
   fi
 }
 
