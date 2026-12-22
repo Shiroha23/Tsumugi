@@ -210,7 +210,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 - **滑块**（Expressive，阅读器用；用户确认，2026-12-23，§9.1 第 1 项）：
   - 轨道高 16、全圆角，已选段 `primary`，未选段 `secondaryContainer`。
   - 手柄 4×44 `primary`，与两侧轨道的间隙各 6，按下时手柄宽 2。
-  - 末端有 4 的停止点，颜色为 `onSecondaryContainer`（画板为 `primary`，见 §9.2）。
+  - 末端有 4 的停止点，颜色为 `onSecondaryContainer`（用户确认，2026-12-23）。
   - 视频进度条不用这种滑块，见 §5.9。
 - **主标签栏**（小说面板的「目录 / 阅读设置」、宽屏源应用的标签）：
   - 高 48，文字 14 Medium。选中项为 `primary`，未选中项为 `onSurfaceVariant`。
@@ -494,7 +494,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 扩展 FAB 的文字 | `ExtendedFabSmallTokens`：`labelLarge` 14 | 16 Medium | 照画板 |
 | 描边按钮的文字色 | `OutlinedButtonTokens`：`onSurfaceVariant` | `primary` | 照画板 |
 | 搜索视图的分隔线 | `SearchViewTokens.DividerColor` = `outline` | `outlineVariant` | 照画板 |
-| 滑块末端的停止点 | `SliderTokens.StopIndicatorColor` = `onSecondaryContainer` | `primary` | 暂照规范，**待用户确认** |
+| 滑块末端的停止点 | `SliderTokens.StopIndicatorColor` = `onSecondaryContainer` | 原为 `primary`，已改为 `onSecondaryContainer` | **照规范**（用户确认，2026-12-23） |
 | 配色的十六进制值 | `ColorLightTokens` 基线 | 见 §1.1 | 实现从种子色生成，不写死 |
 | 状态栏高度 | 由系统决定 | 36 | 由系统决定 |
 
