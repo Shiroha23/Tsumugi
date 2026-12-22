@@ -403,6 +403,16 @@ void main() {
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
 
+    Future<void> chooseQuality(WidgetTester tester, String label) async {
+      await tester.tap(findTooltip('清晰度'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pump();
+      // Material 的 MenuItemButton 在帧末才回调选择，加载圈要到下一帧才出现；
+      // 少这一帧 playing() 会把切换前的画面当成已开始播放。
+      await tester.pump();
+    }
+
     testWidgets('换清晰度保持位置；播完自动下一集；再次打开从上次位置续播', (tester) async {
       const ep1 = '/video/api/play/b/1';
       const ep2 = '/video/api/play/b/2';
@@ -414,10 +424,7 @@ void main() {
 
       // 播放到 2 s 左右换到 360p（MP4）。
       await tester.pump(const Duration(seconds: 2));
-      await tester.tap(findTooltip('清晰度'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('360p').last);
-      await tester.pump();
+      await chooseQuality(tester, '360p');
       await pumpUntil(tester, playing, reason: '360p 开始播放');
       expect(
         (await server.requests()).map((r) => r.path),
@@ -531,6 +538,14 @@ void main() {
         everyElement(isIn(hlsCues)),
         reason: '文字不带下一分片的 WEBVTT / X-TIMESTAMP-MAP 行',
       );
+      // 字幕边取边显示：看到第一条时其余分片可能还没取，全部取完后才记住选择。
+      await pumpUntil(
+        tester,
+        () =>
+            subtitlePrefs.values[sourceId] ==
+            const SubtitleLabel('HLS Chinese'),
+        reason: 'HLS 字幕轨取完并记住',
+      );
       final paths = (await server.requests()).map((r) => r.path).toList();
       expect(paths, contains('/video/media/hls/sub.m3u8'));
       expect(paths, contains('/video/media/hls/sub0.vtt'));
@@ -581,10 +596,7 @@ void main() {
 
       // 换清晰度：外挂字幕保持。
       await chooseSubtitle(tester, 'English');
-      await tester.tap(findTooltip('清晰度'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('360p').last);
-      await tester.pump();
+      await chooseQuality(tester, '360p');
       await pumpUntil(tester, playing, reason: '360p 开始播放');
       await pumpUntil(
         tester,
