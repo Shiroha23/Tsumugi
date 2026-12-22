@@ -33,6 +33,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
@@ -224,7 +225,7 @@ void main() {
     await _pumpUntil(tester, find.text('第 1 话 落脚点'));
     await _tapAndWait(
       tester,
-      find.widgetWithText(OutlinedButton, '下载'),
+      find.widgetWithText(AppButton, '下载'),
       find.text('开始下载'),
     );
     await tester.tap(find.text('起止章节'));
@@ -246,7 +247,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _tapAndWait(
       tester,
-      find.widgetWithText(OutlinedButton, '下载'),
+      find.widgetWithText(AppButton, '下载'),
       find.text('开始下载'),
     );
     await tester.tap(find.text('开始下载'));
@@ -290,6 +291,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // 小说：正文与插图来自下载，章节内分页已拼接；目录来自快照（离线时详情取不到）。
+    // iOS 的返回转场较长，期间下层页面不接收点击。
+    await _pumpUntil(tester, find.text('青石巷的钟表匠').hitTestable());
     await _tapAndWait(tester, find.text('青石巷的钟表匠'), find.text('第一章 倒走的怀表'));
     await _tapAndWait(
       tester,
