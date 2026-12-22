@@ -6,7 +6,9 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 
+import 'negotiating_http_adapter.dart';
 import 'network_exception.dart';
+import 'source_connector.dart';
 import 'source_http_client.dart';
 import 'source_session.dart';
 
@@ -22,12 +24,18 @@ class DioSourceHttpClient implements SourceHttpClient {
     SourceSession? session,
     CookieJar? cookieJar,
     HttpClientAdapter? adapter,
+    SourceConnector? connector,
   }) : assert(session == null || cookieJar == null),
+       assert(adapter == null || connector == null),
        session = session ?? SourceSession(cookieJar: cookieJar) {
     // 不使用 dio 自带的超时：每次尝试的总时长由 [_attempt] 的计时器统一控制，
     // 这样请求级 timeout 可以放宽或收紧默认值。
     _dio = Dio();
-    if (adapter != null) _dio.httpClientAdapter = adapter;
+    _dio.httpClientAdapter =
+        adapter ??
+        NegotiatingHttpAdapter(
+          connector: connector ?? const DefaultSourceConnector(),
+        );
     _dio.interceptors.add(CookieManager(this.session.cookieJar));
   }
 

@@ -15,8 +15,15 @@ import '../test/core/network/mock_support.dart';
 const remoteMockServer = String.fromEnvironment('TSUMUGI_MOCK_SERVER');
 
 abstract class TestMock {
-  static Future<TestMock> start() async {
-    if (remoteMockServer.isEmpty) return _LocalMock(await MockServer.start());
+  static Future<TestMock> start({bool tls = false}) async {
+    if (remoteMockServer.isEmpty) {
+      return _LocalMock(
+        await MockServer.start(
+          tlsPort: tls ? 0 : null,
+          tlsH1Port: tls ? 0 : null,
+        ),
+      );
+    }
     final (host, port) = switch (remoteMockServer.split(':')) {
       [final h, final p] when int.tryParse(p) != null => (h, int.parse(p)),
       _ => throw ArgumentError('TSUMUGI_MOCK_SERVER 应为 <主机>:<端口>'),
@@ -31,6 +38,8 @@ abstract class TestMock {
 
   /// mock 服务器的地址（如 `http://127.0.0.1:8081`），用于需要真实地址的配置（WebDAV 同步）。
   Uri get origin;
+  int? get tlsPort;
+  int? get tlsH1Port;
 
   /// 本测试开始以来服务器收到的请求。
   Future<List<RecordedRequest>> requests();
@@ -59,6 +68,12 @@ class _LocalMock implements TestMock {
   Uri get origin => server.origin;
 
   @override
+  int? get tlsPort => server.tlsPort;
+
+  @override
+  int? get tlsH1Port => server.tlsH1Port;
+
+  @override
   Future<List<RecordedRequest>> requests() async => List.of(server.requests);
 
   @override
@@ -85,6 +100,14 @@ class _RemoteMock implements TestMock {
 
   @override
   Uri get origin => Uri(scheme: 'http', host: address.address, port: port);
+
+  @override
+  int? get tlsPort =>
+      int.tryParse(const String.fromEnvironment('TSUMUGI_MOCK_TLS_PORT'));
+
+  @override
+  int? get tlsH1Port =>
+      int.tryParse(const String.fromEnvironment('TSUMUGI_MOCK_TLS_H1_PORT'));
 
   @override
   IOHttpClientAdapter adapter() => IOHttpClientAdapter(
@@ -127,6 +150,7 @@ class _RemoteMock implements TestMock {
   Future<List<RecordedRequest>> requests() async => [
     for (final r in jsonDecode(await _get('/__test/requests')) as List)
       RecordedRequest(
+        protocol: r['protocol'] as String,
         method: r['method'] as String,
         host: r['host'] as String,
         path: r['path'] as String,
