@@ -20,6 +20,7 @@ import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/shared/sync/providers.dart';
 import 'package:tsumugi/shared/sync/webdav_client.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
@@ -259,7 +260,13 @@ void main() {
     await _pumpUntil(tester, find.text('安装同步来的源'));
     // 对话框标题先出现，预览（将访问的主机）随后才加载出来。
     await _pumpUntil(tester, find.text('example.com'));
-    await _scrollAndTap(tester, find.widgetWithText(FilledButton, '安装'));
+    await _scrollAndTap(
+      tester,
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is AppDialog),
+        matching: find.text('安装'),
+      ),
+    );
     await _pumpUntilGone(tester, find.text('安装同步来的源'));
     await _pumpUntilGone(tester, find.text('待安装的源'));
 

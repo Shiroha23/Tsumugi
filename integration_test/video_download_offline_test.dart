@@ -33,6 +33,7 @@ import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/download/video_downloader.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
 import 'package:tsumugi/sources/model/content.dart';
@@ -221,7 +222,7 @@ void main() {
     // 1. 详情页「下载」：线路 A 第 1 集，清晰度默认第一个（720p）。
     router.push(VideoRoutes.detail(_sourceId, _itemId));
     await _pumpUntil(tester, () => _found(find.text('第 1 集')), reason: '详情');
-    final downloadButton = find.widgetWithText(OutlinedButton, '下载');
+    final downloadButton = find.widgetWithText(AppButton, '下载');
     await tester.ensureVisible(downloadButton);
     await tester.tap(downloadButton);
     await _pumpUntil(
