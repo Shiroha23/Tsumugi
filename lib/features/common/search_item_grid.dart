@@ -244,6 +244,9 @@ class SearchItemGridSkeleton extends StatelessWidget {
 
 const searchItemGridPadding = 12.0;
 
+double gridColumnWidth(double width, int columns, double gap) =>
+    math.max(0.0, (width - (columns - 1) * gap) / columns);
+
 SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
   BuildContext context,
   double width,
@@ -254,7 +257,7 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
     2,
     ((width + gap) / (120 * titleScale + gap)).floor(),
   );
-  final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
+  final columnWidth = gridColumnWidth(width, columns, gap);
   return SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: columns,
     crossAxisSpacing: gap,

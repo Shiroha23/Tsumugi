@@ -247,7 +247,9 @@ class AppPage extends StatelessWidget {
       // 旧版标题栏没有返回按钮：可返回时在页头补一个，与 AppBar 的默认行为一致。
       final headerLeading =
           pageLeading ??
-          (!fluentCaptionBackOnly && !captionBack && Navigator.canPop(context)
+          (!fluentCaptionBackOnly &&
+                  !captionBack &&
+                  (ModalRoute.canPopOf(context) ?? false)
               ? AppIconButton(
                   label: '返回',
                   icon: const Icon(Icons.arrow_back),

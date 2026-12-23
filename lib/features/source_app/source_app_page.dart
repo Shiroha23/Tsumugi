@@ -63,18 +63,22 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
       });
     }
     if (installed is AsyncLoading && !installed.hasValue) {
+      final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
       return AppPage(
-        leading: AppIconButton(
-          label: '返回',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/sources');
-            }
-          },
-        ),
+        fluentCaptionBackOnly: true,
+        leading: fluent
+            ? null
+            : AppIconButton(
+                label: '返回',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/sources');
+                  }
+                },
+              ),
         titleWidget: const SourceTitle(source: null),
         body: const SearchItemGridSkeleton(),
       );
@@ -196,6 +200,7 @@ class SourceAppPage extends ConsumerWidget {
         if (!popped && searching) controller.exitSearch();
       },
       child: AppPage(
+        fluentCaptionBackOnly: true,
         leading: fluent
             ? null
             : AppIconButton(
