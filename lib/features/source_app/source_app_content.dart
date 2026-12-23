@@ -158,16 +158,22 @@ class SourceAppContent extends StatelessWidget {
     );
   }
 
-  bool _isCoverRow(BuildContext context, AppSection section) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.fluent &&
-      (section.type == AppSectionType.row ||
-          (section.type == AppSectionType.ranking &&
-              // 全是榜单的页面仍用列表；按声明判断，加载过程中不切换样式。
-              page.definition.sections.any(
-                (other) =>
-                    other.type != AppSectionType.ranking &&
-                    other.type != AppSectionType.links,
-              )));
+  bool _isCoverRow(BuildContext context, AppSection section) {
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return false;
+    final sections = page.definition.sections;
+    return switch (section.type) {
+      AppSectionType.row => true,
+      AppSectionType.grid =>
+        sections.where((other) => other.type != AppSectionType.links).length >
+            1,
+      AppSectionType.ranking => sections.any(
+        (other) =>
+            other.type != AppSectionType.ranking &&
+            other.type != AppSectionType.links,
+      ),
+      _ => false,
+    };
+  }
 
   Widget _sectionSliver(BuildContext context, int index) {
     final section = page.definition.sections[index];

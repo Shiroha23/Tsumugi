@@ -338,7 +338,7 @@ void main() {
     (900.0, 6, 8.0),
     (600.0, 4, 8.0),
   ]) {
-    testWidgets('Fluent $width 封面行、排行与网格共用列宽和内容边缘', (tester) async {
+    testWidgets('Fluent $width 三种封面行与独立网格共用列宽和内容边缘', (tester) async {
       final app = await _open(
         tester,
         _app({
@@ -352,33 +352,41 @@ void main() {
                 },
               ),
           ]),
-          'browse': _sections([]),
-        }),
+          'browse': _sections([_section('独立网格', type: 'grid')]),
+        }, secondTab: true),
         size: Size(width, 1200),
         style: AppPlatformStyle.fluent,
         onData: (request) async =>
             _items(_ruleName(request).substring(1), count: 10),
       );
-      final gridRight = tester.getRect(_cover('网格${columns - 1}')).right;
-      for (var i = 0; i < columns; i++) {
-        final grid = tester.getRect(_cover('网格$i'));
-        for (final prefix in ['横排', '排行']) {
+      await _tap(tester, '分类');
+      expect(find.byType(GridView), findsOneWidget);
+      final gridCards = [
+        for (var i = 0; i < columns; i++)
+          (
+            tester.getRect(_cover('独立网格$i')),
+            tester.getSize(_card('独立网格$i')).height,
+            tester.getRect(find.text('独立网格$i')).top,
+          ),
+      ];
+      final gridRight = gridCards.last.$1.right;
+      await _tap(tester, '首页');
+      expect(find.byType(FluentCoverRow), findsNWidgets(3));
+      for (final (prefix, _) in _coverSections) {
+        for (final (i, (grid, cardHeight, titleTop)) in gridCards.indexed) {
           final title = '$prefix$i';
           final cover = tester.getRect(_cover(title));
           expect(cover.left, closeTo(grid.left, .01));
           expect(cover.width, closeTo(grid.width, .01));
           expect(cover.height, closeTo(grid.height, .01));
-          expect(
-            tester.getSize(_card(title)).height,
-            closeTo(tester.getSize(_card('网格$i')).height, .01),
-          );
+          expect(tester.getSize(_card(title)).height, closeTo(cardHeight, .01));
           expect(
             tester.getRect(find.text(title)).top - cover.bottom,
-            closeTo(tester.getRect(find.text('网格$i')).top - grid.bottom, .01),
+            closeTo(titleTop - grid.bottom, .01),
           );
         }
       }
-      for (var row = 0; row < 2; row++) {
+      for (var row = 0; row < _coverSections.length; row++) {
         final prefix = _coverSections[row].$1;
         final viewport = tester.getRect(_rowViewport(row));
         expect(
@@ -399,7 +407,7 @@ void main() {
         final heading = find
             .ancestor(of: more, matching: find.byType(Row))
             .first;
-        final cover = i < 2 ? _rowViewport(i) : _cover('网格0');
+        final cover = _rowViewport(i);
         expect(tester.getRect(cover).top - tester.getRect(heading).bottom, 10);
       }
       _rowPosition(tester, 1).jumpTo(0);
@@ -427,6 +435,151 @@ void main() {
       }
 
       expect(baseline('1'), closeTo(baseline('排行0'), .01));
+      await app.dispose(tester);
+    });
+  }
+
+  for (final types in const [
+    ['row', 'grid'],
+    ['grid', 'grid'],
+    ['banner', 'grid'],
+    ['grid', 'ranking'],
+    ['grid', 'list'],
+  ]) {
+    testWidgets('Fluent ${types.join('+')} 的 grid 同行且可横滑', (tester) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            for (final (i, type) in types.indexed)
+              _section('$type$i', type: type),
+          ]),
+        }),
+        size: const Size(900, 1000),
+        style: AppPlatformStyle.fluent,
+        onData: (request) async {
+          final name = _ruleName(request).substring(1);
+          return name.startsWith('banner')
+              ? AppBannersResult([
+                  BannerItem(image: 'https://example.com/banner.jpg'),
+                ])
+              : _items('$name-', count: name.startsWith('grid') ? 8 : 1);
+        },
+      );
+      for (final (i, type) in types.indexed) {
+        if (type != 'grid') continue;
+        final first = _card('grid$i-0');
+        final topLeft = tester.getTopLeft(first);
+        for (var index = 1; index < 7; index++) {
+          expect(tester.getTopLeft(_card('grid$i-$index')).dy, topLeft.dy);
+        }
+        final row = find.ancestor(
+          of: find.text('grid$i'),
+          matching: find.byType(FluentCoverRow),
+        );
+        expect(row, findsOneWidget);
+        final forward = find.descendant(of: row, matching: _forwardArrow);
+        expect(forward, findsNothing);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: tester.getCenter(first));
+        await tester.pumpAndSettle();
+        expect(forward, findsOneWidget);
+        final viewport = find.descendant(
+          of: row,
+          matching: find.byType(ListView),
+        );
+        await tester.drag(viewport, const Offset(-380, 0));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(_card('grid$i-7')).dy, topLeft.dy);
+        expect(_card('grid$i-7').hitTestable(), findsOneWidget);
+        expect(find.descendant(of: row, matching: _backArrow), findsOneWidget);
+        await mouse.removePointer();
+        await tester.pumpAndSettle();
+      }
+      await app.dispose(tester);
+    });
+  }
+
+  for (final links in [false, true]) {
+    testWidgets('Fluent ${links ? 'grid+links' : '单 grid'} 仍用多行网格', (
+      tester,
+    ) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            _section('网格区', type: 'grid'),
+            if (links) _section('链接区', type: 'links'),
+          ]),
+        }),
+        size: const Size(900, 1000),
+        style: AppPlatformStyle.fluent,
+        onData: (request) async => _ruleName(request) == '/网格区'
+            ? _items('网格项', count: 8)
+            : const AppLinksResult([
+                LinkItem(title: '示例链接', link: SearchLink('示例')),
+              ]),
+      );
+      expect(find.byType(FluentCoverRow), findsNothing);
+      expect(find.byType(GridView), findsOneWidget);
+      final firstTop = tester.getTopLeft(_card('网格项0')).dy;
+      expect(firstTop - tester.getRect(find.text('网格区')).bottom, 10);
+      expect(tester.getTopLeft(_card('网格项7')).dy, greaterThan(firstTop));
+      if (links) expect(find.text('示例链接'), findsOneWidget);
+      await app.dispose(tester);
+    });
+  }
+
+  for (final (limit, more, count) in const [
+    (30, false, 30),
+    (30, true, 30),
+    (null, false, 12),
+  ]) {
+    testWidgets('Fluent 混排 grid limit=$limit more=$more 可滑到第 $count 项', (
+      tester,
+    ) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            _section(
+              '网格区',
+              type: 'grid',
+              extra: {
+                'limit': ?limit,
+                if (more) 'more': {'page': 'browse'},
+              },
+            ),
+            _section('列表区'),
+          ]),
+          'browse': _sections([]),
+        }),
+        size: const Size(600, 800),
+        style: AppPlatformStyle.fluent,
+        onData: (request) async => _ruleName(request) == '/网格区'
+            ? _items('网格项', count: 30, more: more)
+            : _items('列表项'),
+      );
+      expect(find.byType(FluentCoverRow), findsOneWidget);
+      expect(find.text('查看全部'), more ? findsOneWidget : findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('网格区')));
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(_card('网格项0')).dy;
+      for (var i = 0; i < (count - 1) ~/ 4; i++) {
+        expect(_forwardArrow, findsOneWidget);
+        await tester.tap(_forwardArrow);
+        await tester.pumpAndSettle();
+      }
+      expect(_forwardArrow, findsNothing);
+      expect(_card('网格项$count'), findsNothing);
+      final last = tester.getRect(_card('网格项${count - 1}'));
+      final viewport = tester.getRect(_rowViewport(0));
+      expect(last.top, top);
+      expect(last.left, greaterThanOrEqualTo(viewport.left));
+      expect(last.right, closeTo(viewport.right - 24, .01));
+      expect(last.bottom, lessThanOrEqualTo(viewport.bottom));
+      await mouse.removePointer();
       await app.dispose(tester);
     });
   }
@@ -567,7 +720,7 @@ void main() {
           _section('网格', type: 'grid', extra: {'limit': 30}),
         ]),
       }),
-      size: const Size(600, 770),
+      size: const Size(600, 480),
       style: AppPlatformStyle.fluent,
       onData: (request) async =>
           _items(_ruleName(request).substring(1), count: 24),
@@ -746,7 +899,7 @@ void main() {
   });
 
   for (final style in [AppPlatformStyle.material, AppPlatformStyle.cupertino]) {
-    testWidgets('$style 排行保留列表，横排封面宽 120', (tester) async {
+    testWidgets('$style 排行保留列表，横排宽 120，grid 保持多行', (tester) async {
       final app = await _open(
         tester,
         _app({
@@ -758,12 +911,19 @@ void main() {
         }),
         size: _fluentWindowSize,
         style: style,
-        onData: (request) async =>
-            _items(_ruleName(request).substring(1), count: 4),
+        onData: (request) async {
+          final name = _ruleName(request).substring(1);
+          return _items(name, count: name == '网格' ? 12 : 4);
+        },
       );
       expect(tester.getSize(_cover('横排0')).width, 120);
       expect(find.widgetWithText(SearchItemTile, '排行0'), findsOneWidget);
       expect(_card('排行0'), findsNothing);
+      expect(find.byType(GridView), findsOneWidget);
+      expect(
+        tester.getTopLeft(_card('网格11')).dy,
+        greaterThan(tester.getTopLeft(_card('网格0')).dy),
+      );
       await app.dispose(tester);
     });
   }
@@ -781,13 +941,13 @@ void main() {
         '/Row' => _items('Row item ', count: 8),
         _ => _items('Grid item ', count: 30),
       },
-      size: _fluentWindowSize,
+      size: const Size(1280, 480),
       style: AppPlatformStyle.fluent,
     );
     final rowCard = find.widgetWithText(SearchItemCard, 'Row item 0');
     final gridCard = find.widgetWithText(SearchItemCard, 'Grid item 0');
     _expectFluentScrollEdge(tester, rowCard, firstItemX: 316);
-    expect(tester.getTopLeft(gridCard).dx, 316);
+    _expectFluentScrollEdge(tester, gridCard, firstItemX: 316);
     await app.dispose(tester);
   });
 
@@ -812,6 +972,10 @@ void main() {
       final firstItem = find.widgetWithText(
         layout == 'grid' ? SearchItemCard : SearchItemTile,
         'Feed item 0',
+      );
+      expect(
+        find.byType(SearchItemGrid),
+        layout == 'grid' ? findsOneWidget : findsNothing,
       );
       _expectFluentScrollEdge(
         tester,
@@ -933,6 +1097,7 @@ void main() {
   for (final (type, mixed) in const [
     ('row', false),
     ('grid', false),
+    ('grid', true),
     ('list', false),
     ('ranking', false),
     ('ranking', true),
@@ -991,6 +1156,79 @@ void main() {
         },
       );
     }
+  }
+
+  for (final otherFails in [false, true]) {
+    testWidgets('Fluent 其他分区${otherFails ? '失败' : '为空'}时 grid 切换仍保持封面行尺寸', (
+      tester,
+    ) async {
+      var pending = Completer<AppDataResult>();
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            _section('网格区', type: 'grid', extra: _switch),
+            _section('列表区'),
+          ]),
+        }),
+        size: _fluentWindowSize,
+        style: AppPlatformStyle.fluent,
+        settle: false,
+        onData: (request) async {
+          if (_ruleName(request) == '/网格区') return pending.future;
+          if (otherFails) {
+            throw const SourceException(SourceErrorCode.network, '失败');
+          }
+          return _items('', count: 0);
+        },
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.byType(SourceErrorView),
+        otherFails ? findsOneWidget : findsNothing,
+      );
+      expect(find.byType(FluentCoverRow), findsOneWidget);
+      final section = find
+          .ancestor(
+            of: find.byType(FluentCoverRow),
+            matching: find.byType(Padding),
+          )
+          .first;
+      final skeleton = find.byType(SkeletonCover).first;
+      final height = tester.getSize(section).height;
+      final cover = tester.getRect(skeleton);
+
+      void expectLayout(Finder first) {
+        final title = tester.getRect(find.text('网格区'));
+        final chip = tester.getRect(find.widgetWithText(AppChoiceChip, '日榜'));
+        expect(chip.top - title.bottom, 10);
+        expect(tester.getRect(first).top - chip.bottom, 10);
+        expect(tester.getSize(section).height, height);
+        expect(tester.getRect(first), cover);
+      }
+
+      expectLayout(skeleton);
+      pending.complete(_items('日项', count: 7));
+      await tester.pumpAndSettle();
+      expectLayout(_cover('日项0'));
+      expect(tester.getRect(_cover('日项6')).top, cover.top);
+      _rowPosition(tester).jumpTo(240);
+      await tester.pumpAndSettle();
+      expect(_rowPosition(tester).pixels, greaterThan(0));
+
+      pending = Completer();
+      await tester.tap(find.text('周榜'));
+      await _frames(tester);
+      expect(_selected(tester, '周榜'), isTrue);
+      expect(_rowPosition(tester).pixels, 0);
+      expectLayout(skeleton);
+      pending.complete(_items('周项', count: 7));
+      await tester.pumpAndSettle();
+      expect(_rowPosition(tester).pixels, 0);
+      expectLayout(_cover('周项0'));
+      expect(tester.getRect(_cover('周项6')).top, cover.top);
+      await app.dispose(tester);
+    });
   }
 
   testWidgets('Fluent 源应用选择栏和单分区排行遵循画板', (tester) async {
