@@ -585,6 +585,8 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   void _checkResume() {
+    // 浮出菜单也是路由；这里建立依赖，菜单关闭后会重新构建并再次检查。
+    final current = ModalRoute.isCurrentOf(context) == true;
     if (!_resumePending || _resumeCheckStarted || _leaving) return;
     final value = ref.watch(
       mediaDetailProvider(widget.sourceId, widget.itemId),
@@ -595,18 +597,24 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       return;
     }
     if (value is! AsyncData<MediaDetailData>) return;
-    _resumeCheckStarted = true;
     final exists =
         VideoPlaylist(value.value.detail).locate(widget.unitId) != null;
+    // 只有改开详情页时才要求播放页在最前面。
+    if (!exists && !current) return;
+    _resumeCheckStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!_canCheckResume) return;
+      if (!mounted || !_resumePending || _leaving) return;
       if (!exists) {
         final local = await ref
             .read(downloadLibraryProvider)
             .video(widget.sourceId, widget.itemId, widget.unitId);
-        if (!_canCheckResume) return;
+        if (!mounted || !_resumePending || _leaving) return;
         if (local == null) {
-          await _openDetail(replace: true);
+          if (ModalRoute.isCurrentOf(context) == true) {
+            await _openDetail(replace: true);
+          } else {
+            _resumeCheckStarted = false;
+          }
           return;
         }
       }
@@ -615,39 +623,46 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     });
   }
 
-  bool get _canCheckResume =>
-      mounted &&
-      _resumePending &&
-      !_leaving &&
-      ModalRoute.isCurrentOf(context) == true;
-
-  Future<void> _openDetail({bool replace = false}) => _detailNavigation.open(
-    context,
-    location: VideoRoutes.detail(widget.sourceId, widget.itemId),
-    pattern: VideoRoutes.detailPattern,
-    sourceId: widget.sourceId,
-    itemId: widget.itemId,
-    replace: replace,
-    prepare: () async {
-      final saved = replace ? null : _report(immediate: true);
-      setState(() => _leaving = true);
-      _generation++;
-      _audioSession.cancelInterruptionResume();
-      // 暂停或写入失败时照样离开，不把页面留在不可操作的状态。
-      try {
-        await _player.pause();
-      } on Object catch (e) {
-        debugPrint('[player] pause before detail: $e');
-      }
-      _stream?.close();
-      _stream = null;
-      try {
-        await saved;
-      } on Object catch (e) {
-        debugPrint('[player] save progress: $e');
-      }
-    },
-  );
+  Future<void> _openDetail({bool replace = false}) async {
+    var started = false;
+    Duration? position;
+    final left = await _detailNavigation.open(
+      context,
+      location: VideoRoutes.detail(widget.sourceId, widget.itemId),
+      pattern: VideoRoutes.detailPattern,
+      sourceId: widget.sourceId,
+      itemId: widget.itemId,
+      replace: replace,
+      prepare: () async {
+        final saved = replace ? null : _report(immediate: true);
+        started = true;
+        position = _loading ? _initialStart : _player.state.position;
+        setState(() => _leaving = true);
+        _generation++;
+        _audioSession.cancelInterruptionResume();
+        // 暂停或写入失败时照样离开，不把页面留在不可操作的状态。
+        try {
+          await _player.pause();
+        } on Object catch (e) {
+          debugPrint('[player] pause before detail: $e');
+        }
+        _stream?.close();
+        _stream = null;
+        try {
+          await saved;
+        } on Object catch (e) {
+          debugPrint('[player] save progress: $e');
+        }
+      },
+    );
+    if (left || !started || !mounted) return;
+    // 离开途中被弹层等打断：恢复页面，停在原位置。
+    setState(() {
+      _leaving = false;
+      _resumeCheckStarted = false;
+    });
+    _load(start: position, pauseAfterOpen: true);
+  }
 
   // ---------------------------------------------------------------------------
   // 加载与播放

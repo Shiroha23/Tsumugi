@@ -655,4 +655,137 @@ void main() {
       await app.dispose(tester);
     }
   });
+
+  // 倍速、音量等 Fluent 浮出菜单都是推到播放页上方的弹出路由。
+  Future<void> openPopup(WidgetTester tester) async {
+    showDialog<void>(
+      context: tester.element(find.byType(VideoPlayerPage)),
+      builder: (_) => const Center(child: Text('弹层')),
+    ).ignore();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('弹层'), findsOneWidget);
+  }
+
+  Future<void> closePopup(WidgetTester tester) async {
+    Navigator.of(tester.element(find.text('弹层'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('弹层'), findsNothing);
+  }
+
+  Future<void> pumpFrames(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  testWidgets('详情在弹层打开时才加载完，播放进度照常保存', (tester) async {
+    final players = <_Player>[];
+    final detail = Completer<Detail>();
+    final app = await _open(
+      tester,
+      MediaType.video,
+      players: players,
+      detail: (_) => detail.future,
+    );
+    try {
+      await tester.tap(find.text(_title));
+      await pumpFrames(tester);
+      expect(players.single.starts, [const Duration(milliseconds: 43210)]);
+      await openPopup(tester);
+      detail.complete(_detail);
+      await pumpFrames(tester);
+      await closePopup(tester);
+      players.single.setPosition(const Duration(milliseconds: 64000));
+      await tester.pump();
+      app.router.pop();
+      await tester.pumpAndSettle();
+      expect((await _saved(tester, app))?.position, 64000);
+    } finally {
+      await app.dispose(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  for (final duringLookup in [false, true]) {
+    testWidgets('${duringLookup ? '查询下载' : '详情加载完'}时有弹层，关闭后才改开详情', (
+      tester,
+    ) async {
+      final players = <_Player>[];
+      final detail = Completer<Detail>();
+      final lookup = Completer<DownloadedVideo?>();
+      var lookups = 0;
+      final app = await _open(
+        tester,
+        MediaType.video,
+        unit: _missing,
+        players: players,
+        detail: (_) => detail.future,
+        downloads: _VideoDownloads((_) {
+          lookups++;
+          return detail.isCompleted && duringLookup
+              ? lookup.future
+              : Future.value();
+        }),
+      );
+      try {
+        await tester.tap(find.text(_title));
+        await pumpFrames(tester);
+        final before = lookups;
+        if (duringLookup) {
+          detail.complete(_detail);
+          await pumpFrames(tester);
+          expect(lookups, greaterThan(before));
+          await openPopup(tester);
+          lookup.complete(null);
+        } else {
+          await openPopup(tester);
+          detail.complete(_detail);
+        }
+        await pumpFrames(tester);
+        expect(find.byType(VideoPlayerPage), findsOneWidget);
+        expect(find.text('弹层'), findsOneWidget);
+        await closePopup(tester);
+        expect(
+          app.router.state.uri.toString(),
+          _detailLocation(MediaType.video),
+        );
+        app.router.pop();
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, MeRoutes.history);
+      } finally {
+        await app.dispose(tester);
+        await tester.pump(const Duration(seconds: 1));
+      }
+    });
+  }
+
+  testWidgets('点详情后被弹层打断，关闭后停在原位置并可再次离开', (tester) async {
+    final players = <_Player>[];
+    final app = await _open(tester, MediaType.video, players: players);
+    try {
+      await tester.tap(find.text(_title));
+      await tester.pumpAndSettle();
+      final player = players.single;
+      player
+        ..setPosition(const Duration(milliseconds: 64000))
+        ..pauseGate = Completer<void>();
+      await tester.tap(_detailButton);
+      await tester.pump();
+      await openPopup(tester);
+      player.pauseGate!.complete();
+      await pumpFrames(tester);
+      await closePopup(tester);
+      expect(find.byType(VideoPlayerPage), findsOneWidget);
+      expect(player.starts.last, const Duration(milliseconds: 64000));
+      expect(player.state.playing, isFalse);
+
+      await tester.tap(_detailButton);
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.toString(), _detailLocation(MediaType.video));
+    } finally {
+      await app.dispose(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
 }

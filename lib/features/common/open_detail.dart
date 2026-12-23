@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 class DetailNavigation {
   bool _opening = false;
 
-  Future<void> open(
+  /// 返回是否已离开当前页；[prepare] 期间被弹层或其他导航打断时为 false。
+  Future<bool> open(
     BuildContext context, {
     required String location,
     required String pattern,
@@ -16,7 +17,7 @@ class DetailNavigation {
     required FutureOr<void> Function() prepare,
     bool replace = false,
   }) async {
-    if (_opening || ModalRoute.isCurrentOf(context) != true) return;
+    if (_opening || ModalRoute.isCurrentOf(context) != true) return false;
     final router = GoRouter.of(context);
     final configuration = router.routerDelegate.currentConfiguration;
     _opening = true;
@@ -25,7 +26,7 @@ class DetailNavigation {
         ModalRoute.isCurrentOf(context) != true ||
         router.routerDelegate.currentConfiguration != configuration) {
       _opening = false;
-      return;
+      return false;
     }
     final pages = _leafMatches(configuration.matches).toList();
     final previous = pages.length < 2 ? null : pages[pages.length - 2];
@@ -40,6 +41,7 @@ class DetailNavigation {
     } else {
       context.pushReplacement(location);
     }
+    return true;
   }
 }
 
