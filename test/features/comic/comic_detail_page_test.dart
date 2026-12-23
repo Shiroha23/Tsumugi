@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/comic/reader/comic_reader_page.dart';
+import 'package:tsumugi/features/common/detail/media_detail_page.dart';
+import 'package:tsumugi/features/downloads/download_dialog.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -45,6 +47,10 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  final back = find.byWidgetPredicate(
+    (widget) => widget is AppIconButton && widget.label == '返回',
+  );
+
   testWidgets('Fluent 详情操作与 160×213 封面底边对齐', (tester) async {
     final app = AppHarness(
       FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),
@@ -67,8 +73,56 @@ void main() {
     expect(_y(tester, _detail.description!), lessThan(actions.top));
     expect(find.widgetWithText(AppButton, '收藏'), findsOneWidget);
     expect(find.widgetWithText(AppButton, '下载'), findsOneWidget);
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/library');
     await app.dispose(tester);
   });
+
+  for (final dialog in [false, true]) {
+    testWidgets('Android 深层链接详情打开${dialog ? '对话框' : '菜单'}后仍能回书架', (
+      tester,
+    ) async {
+      final app = AppHarness(
+        FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),
+        style: AppPlatformStyle.material,
+      );
+      await app.install(tester, [fakeManifestJson('com.example.a')]);
+      await app.pump(tester, size: const Size(390, 800));
+      app.router.go(ComicRoutes.detail('com.example.a', _itemId));
+      await tester.pumpAndSettle();
+      expect(app.router.canPop(), isFalse);
+      expect(back, findsOneWidget);
+
+      final page = tester.element(find.byType(MediaDetailPage));
+      if (dialog) {
+        await tester.tap(find.widgetWithText(AppButton, '下载'));
+      } else {
+        unawaited(
+          showAppMenu<int>(
+            context: page,
+            position: const RelativeRect.fromLTRB(20, 120, 0, 0),
+            items: const [AppMenuItem(value: 1, label: '菜单操作')],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      page.markNeedsBuild();
+      await tester.pumpAndSettle();
+      expect(
+        dialog ? find.byType(DownloadDialog) : find.text('菜单操作'),
+        findsOneWidget,
+      );
+      expect(back, findsOneWidget);
+      await tester.tap(find.text(dialog ? '取消' : '菜单操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.path, '/library');
+      await app.dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
 
   for (final wide in [false, true]) {
     testWidgets(wide ? '双栏详情在原位替换骨架' : '单栏详情在原位替换骨架', (tester) async {

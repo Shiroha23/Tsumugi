@@ -22,12 +22,14 @@ import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/app_page.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
-import 'package:tsumugi/sources/model/app_structure.dart';
+import 'package:tsumugi/sources/model/app_structure.dart' hide AppPage;
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
+import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/sources/source_call.dart';
 
@@ -243,6 +245,94 @@ final _forwardArrow = find.byIcon(f.WindowsIcons.caret_right_solid8);
 const _coverSections = [('横排', 'row'), ('排行', 'ranking'), ('网格', 'grid')];
 
 void main() {
+  testWidgets('Fluent 压栈的源应用主页面各状态都不显示返回，子页可以返回', (tester) async {
+    final installed = Completer<List<InstalledSource>>();
+    final app = AppHarness(
+      FakeFactory(
+        (manifest) => FakeSource(
+          manifest,
+          onAppData: (request) async => _ruleName(request) == '/entry'
+              ? AppLinksResult([
+                  LinkItem(title: '作者入口', link: PageLink('author')),
+                  const LinkItem(title: '搜专题', link: SearchLink('专题关键词')),
+                ])
+              : _items('首页条目'),
+          onSearch: (_, _) async =>
+              PageResult(items: _items('结果').items, hasMore: false),
+        ),
+      ),
+      style: AppPlatformStyle.fluent,
+      overrides: [
+        installedSourcesProvider().overrideWith(
+          (_) => Stream.fromFuture(installed.future),
+        ),
+      ],
+    );
+    await app.install(tester, [
+      _manifest(
+        _app({
+          'home': _sections([_section('entry', type: 'links')]),
+          'author': _sections([_section('author')], {'title': '子页'}),
+        }),
+      ),
+    ]);
+    await app.pump(tester, size: _fluentWindowSize);
+    unawaited(app.router.push<void>(SourceHomeRoutes.path(_id)));
+    await _frames(tester);
+    expect(app.router.canPop(), isTrue);
+    expect(find.byType(SearchItemGridSkeleton), findsOneWidget);
+    expect(find.text('源主页'), findsOneWidget);
+
+    final back = find.byWidgetPredicate(
+      (widget) => widget is AppIconButton && widget.label == '返回',
+    );
+    final backCounts = <String, int>{};
+    final titlePositions = <double>[];
+    void recordHeader(String state) {
+      backCounts[state] = back.evaluate().length;
+      titlePositions.add(tester.getTopLeft(find.byType(SourceTitle)).dx);
+    }
+
+    recordHeader('加载中');
+    installed.complete((await tester.runAsync(app.registry.getAll))!);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SourceTitle, '示例应用'), findsOneWidget);
+    recordHeader('加载后');
+
+    await tester.tap(findTooltip('源菜单'));
+    await tester.pumpAndSettle();
+    final header = find.descendant(
+      of: find.byType(SourceAppPage),
+      matching: find.byType(AppPage),
+    );
+    tester.element(header).markNeedsBuild();
+    await tester.pumpAndSettle();
+    expect(find.text('登录 / 打开网页'), findsOneWidget);
+    recordHeader('源菜单打开');
+    await _tap(tester, '刷新');
+
+    await _tap(tester, '搜专题');
+    expect(find.text('结果0'), findsOneWidget);
+    recordHeader('源内搜索');
+    await tester.tap(findTooltip('源菜单'));
+    await tester.pumpAndSettle();
+    await _tap(tester, '退出源内搜索');
+    expect(find.text('结果0'), findsNothing);
+
+    await _tap(tester, '作者入口');
+    expect(find.byType(SourceAppSubpage), findsOneWidget);
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceAppSubpage), findsNothing);
+    expect(find.byType(SourceAppPage), findsOneWidget);
+    recordHeader('子页返回后');
+
+    await app.dispose(tester);
+    expect(backCounts, {'加载中': 0, '加载后': 0, '源菜单打开': 0, '源内搜索': 0, '子页返回后': 0});
+    expect(titlePositions, everyElement(titlePositions.first));
+  });
+
   for (final (width, columns, peek) in [
     (1280.0, 6, 20.0),
     (900.0, 6, 8.0),

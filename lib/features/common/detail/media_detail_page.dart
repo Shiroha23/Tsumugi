@@ -78,7 +78,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
   Widget? _fallbackBack(BuildContext context) {
     if (AppPlatformStyle.of(context) != AppPlatformStyle.material ||
-        Navigator.canPop(context) ||
+        (ModalRoute.canPopOf(context) ?? false) ||
         GoRouter.maybeOf(context) == null) {
       return null;
     }
@@ -419,7 +419,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   padding: insets.copyWith(bottom: 24),
                   sliver: SliverMainAxisGroup(
                     slivers: [
-                      if (!captionBack && Navigator.canPop(context))
+                      if (!captionBack &&
+                          (ModalRoute.canPopOf(context) ?? false))
                         SliverToBoxAdapter(
                           child: Align(
                             alignment: Alignment.centerLeft,
