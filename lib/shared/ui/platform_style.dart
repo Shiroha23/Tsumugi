@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
 
 /// 由 Windows 外壳注入访问键装饰，其他宿主直接显示原控件。
 class KeyTipScope extends InheritedWidget {
@@ -96,6 +97,7 @@ class WindowCaptionController extends ValueNotifier<WindowCaptionData?> {
 typedef WindowCaptionData = ({
   Object owner,
   String title,
+  VoidCallback? onDetail,
   VoidCallback? onSettings,
   bool settingsSelected,
 });
@@ -118,12 +120,14 @@ class WindowCaptionContent extends StatefulWidget {
   const WindowCaptionContent({
     super.key,
     required this.title,
+    this.onDetail,
     this.onSettings,
     this.settingsSelected = false,
     required this.child,
   });
 
   final String title;
+  final VoidCallback? onDetail;
   final VoidCallback? onSettings;
   final bool settingsSelected;
   final Widget child;
@@ -135,6 +139,7 @@ class WindowCaptionContent extends StatefulWidget {
 class _WindowCaptionContentState extends State<WindowCaptionContent> {
   final _owner = Object();
   WindowCaptionController? _caption;
+  VoidCallback? _detailAction;
   VoidCallback? _settingsAction;
 
   @override
@@ -155,6 +160,9 @@ class _WindowCaptionContentState extends State<WindowCaptionContent> {
     final current = ModalRoute.isCurrentOf(context) ?? true;
     if (caption != null) {
       _caption = caption;
+      final detail = widget.onDetail == null
+          ? null
+          : _detailAction ??= () => widget.onDetail?.call();
       final settings = widget.onSettings == null
           ? null
           : _settingsAction ??= () => widget.onSettings?.call();
@@ -164,6 +172,7 @@ class _WindowCaptionContentState extends State<WindowCaptionContent> {
           caption.value = (
             owner: _owner,
             title: widget.title,
+            onDetail: detail,
             onSettings: settings,
             settingsSelected: widget.settingsSelected,
           );
@@ -173,5 +182,55 @@ class _WindowCaptionContentState extends State<WindowCaptionContent> {
       });
     }
     return widget.child;
+  }
+}
+
+const windowDetailMinWidth = 400.0;
+
+class WindowCaptionButton extends StatelessWidget {
+  const WindowCaptionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.selected,
+    this.foreground,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool? selected;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = f.FluentTheme.of(context).resources;
+    return Semantics(
+      selected: selected,
+      child: SizedBox(
+        height: 32,
+        child: f.HyperlinkButton(
+          onPressed: onPressed,
+          style: f.ButtonStyle(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+            foregroundColor: WidgetStatePropertyAll(
+              foreground ?? colors.textFillColorPrimary,
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.isPressed
+                  ? colors.subtleFillColorTertiary
+                  : selected == true || states.isHovered
+                  ? colors.subtleFillColorSecondary
+                  : Colors.transparent,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, softWrap: false),
+          ),
+        ),
+      ),
+    );
   }
 }

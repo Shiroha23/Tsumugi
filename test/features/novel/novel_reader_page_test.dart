@@ -235,16 +235,22 @@ void main() {
   });
 
   testWidgets('Fluent 小说设置按钮和四条无刻度滑块', (tester) async {
-    final r = await _open(tester, style: AppPlatformStyle.fluent);
+    const readerTheme = NovelReaderTheme.sepia;
+    final r = await _open(
+      tester,
+      style: AppPlatformStyle.fluent,
+      prefs: const NovelReaderPreferences(theme: readerTheme),
+    );
     final button = find.byType(WindowReadingSettingsButton);
     final subtleButton = find.widgetWithText(f.HyperlinkButton, 'Aa 阅读设置');
     final theme = f.FluentTheme.of(tester.element(button));
     f.ButtonStyle? buttonStyle() =>
         tester.widget<f.HyperlinkButton>(subtleButton).style;
-    expect(
-      buttonStyle()?.foregroundColor?.resolve({}),
-      theme.resources.textFillColorPrimary,
+    expect(buttonStyle()?.foregroundColor?.resolve({}), readerTheme.foreground);
+    final detail = tester.widget<f.HyperlinkButton>(
+      find.widgetWithText(f.HyperlinkButton, '详情'),
     );
+    expect(detail.style?.foregroundColor?.resolve({}), readerTheme.foreground);
     expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
     final label = find.text('Aa 阅读设置');
     expect(tester.widget<Text>(label).overflow, isNull);

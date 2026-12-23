@@ -21,6 +21,8 @@ import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/source.dart';
+import '../../common/open_detail.dart';
+import '../detail/comic_routes.dart';
 import 'reader_page_image.dart';
 import 'reader_preferences.dart';
 import 'reader_providers.dart';
@@ -595,6 +597,21 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   // ---------------------------------------------------------------------------
   // 构建
 
+  final _detailNavigation = DetailNavigation();
+
+  void _openDetail() => _detailNavigation.open(
+    context,
+    location: ComicRoutes.detail(_sourceId, widget.itemId),
+    pattern: ComicRoutes.detailPattern,
+    sourceId: _sourceId,
+    itemId: widget.itemId,
+    prepare: () {
+      // 滚动和翻页时页码已即时更新。
+      if (_images case final images?) _reportProgress(images.length);
+      return ref.read(comicReaderProgressRecorderProvider).flush();
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(readerSettingsProvider);
@@ -645,6 +662,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       final dark = const f.ResourceDictionary.dark();
       return WindowCaptionContent(
         title: title.isEmpty ? '漫画阅读' : title,
+        onDetail: _openDetail,
         child: f.FluentTheme(
           data: buildFluentTheme(
             Brightness.dark,
@@ -677,6 +695,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                             style: TextStyle(color: dark.textFillColorPrimary),
                           ),
                         ),
+                        if (MediaQuery.sizeOf(context).width >=
+                            windowDetailMinWidth)
+                          WindowCaptionButton(
+                            label: '详情',
+                            onPressed: _openDetail,
+                          ),
                       ],
                     ),
                   Expanded(

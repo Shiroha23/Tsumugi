@@ -21,9 +21,16 @@ abstract final class VideoRoutes {
     String itemId,
     String unitId, {
     int? position,
-  }) =>
-      '${detail(sourceId, itemId)}/play/${Uri.encodeComponent(unitId)}'
-      '${position != null && position > 0 ? '?pos=$position' : ''}';
+    bool resume = false,
+  }) {
+    final path =
+        '${detail(sourceId, itemId)}/play/${Uri.encodeComponent(unitId)}';
+    final query = [
+      if (position != null && position > 0) 'pos=$position',
+      if (resume) 'resume=1',
+    ];
+    return query.isEmpty ? path : '$path?${query.join('&')}';
+  }
 }
 
 /// 由路由状态构造播放页（`extra` 为剧集标题）。
@@ -35,5 +42,6 @@ VideoPlayerPage videoPlayerPageFromState(GoRouterState state) {
     unitId: state.pathParameters['unitId']!,
     title: state.extra is String ? state.extra! as String : null,
     start: pos != null && pos > 0 ? Duration(milliseconds: pos) : null,
+    resume: state.uri.queryParameters['resume'] == '1',
   );
 }
