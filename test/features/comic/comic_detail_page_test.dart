@@ -83,7 +83,7 @@ void main() {
 
       final rect = tester.getRect(cover);
       expect(rect.width, coverWidth);
-      expect(rect.height, closeTo(coverWidth / (160 / 213), 0.001));
+      expect(rect.height, (coverWidth / (3 / 4)).roundToDouble());
       expect(rect.top, tester.getTopLeft(find.text(_fluentDetail.title)).dy);
       expect(tester.getRect(actions).bottom, rect.bottom);
       await app.dispose(tester);

@@ -7,6 +7,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import 'paged_feed.dart';
 import 'search_item_card.dart';
 import 'search_item_tile.dart';
@@ -25,6 +26,7 @@ class SearchItemGrid extends SearchItemFeed {
     super.header,
     super.waiting,
     super.contentInsets,
+    super.shape,
   });
 }
 
@@ -58,6 +60,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     this.list = false,
     this.waiting = false,
     this.contentInsets = EdgeInsets.zero,
+    this.shape = CoverShape.portrait,
   });
 
   final String sourceId;
@@ -73,6 +76,9 @@ abstract class SearchItemFeed extends StatefulWidget {
 
   /// 放在滚动区域里面的左右内边距，滚动条仍贴视口边缘（docs/design/windows.md §7「滚动」）。
   final EdgeInsets contentInsets;
+
+  /// 网格的封面比例；列表不用。
+  final CoverShape shape;
 
   @override
   State<SearchItemFeed> createState() => _SearchItemFeedState();
@@ -205,7 +211,8 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
     bool loading,
     VoidCallback? Function(SearchItem) tap,
   ) {
-    final delegate = searchItemGridDelegate(context, width);
+    final shape = widget.shape;
+    final delegate = searchItemGridDelegate(context, width, shape: shape);
     final items = widget.feed.items;
     return SliverGrid.builder(
       gridDelegate: delegate,
@@ -213,12 +220,13 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
           items.length +
           (loading ? delegate.crossAxisCount * (items.isEmpty ? 3 : 1) : 0),
       itemBuilder: (context, i) => i >= items.length
-          ? const SearchItemCardSkeleton()
+          ? SearchItemCardSkeleton(shape: shape)
           : SearchItemCard(
               sourceId: widget.sourceId,
               type: widget.type,
               item: items[i],
               onTap: tap(items[i]),
+              shape: shape,
             ),
     );
   }
@@ -226,17 +234,23 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
 
 /// First-page placeholder when there is not yet a source or feed to display.
 class SearchItemGridSkeleton extends StatelessWidget {
-  const SearchItemGridSkeleton({super.key});
+  const SearchItemGridSkeleton({super.key, this.shape = CoverShape.portrait});
+
+  final CoverShape shape;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final delegate = searchItemGridDelegate(context, constraints.maxWidth);
+      final delegate = searchItemGridDelegate(
+        context,
+        constraints.maxWidth,
+        shape: shape,
+      );
       return GridView.builder(
         padding: const EdgeInsets.all(searchItemGridPadding),
         gridDelegate: delegate,
         itemCount: delegate.crossAxisCount * 3,
-        itemBuilder: (_, _) => const SearchItemCardSkeleton(),
+        itemBuilder: (_, _) => SearchItemCardSkeleton(shape: shape),
       );
     },
   );
@@ -249,13 +263,15 @@ double gridColumnWidth(double width, int columns, double gap) =>
 
 SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
   BuildContext context,
-  double width,
-) {
+  double width, {
+  CoverShape shape = CoverShape.portrait,
+}) {
+  final minWidth = shape == CoverShape.landscape ? 184 : 120;
   const gap = 16.0;
   final titleScale = MediaQuery.textScalerOf(context).scale(13) / 13;
   final columns = math.max(
     2,
-    ((width + gap) / (120 * titleScale + gap)).floor(),
+    ((width + gap) / (minWidth * titleScale + gap)).floor(),
   );
   final columnWidth = gridColumnWidth(width, columns, gap);
   return SliverGridDelegateWithFixedCrossAxisCount(
@@ -263,7 +279,7 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
     crossAxisSpacing: gap,
     mainAxisSpacing: 18,
     mainAxisExtent:
-        columnWidth / SearchItemCard.coverAspectRatio +
+        columnWidth / shape.aspectRatio +
         SearchItemCard.fluentTitleGap +
         SearchItemCard.titleHeight(context),
   );
@@ -271,12 +287,20 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
 
 SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
   BuildContext context,
-  double viewportWidth,
-) {
+  double viewportWidth, {
+  CoverShape shape = CoverShape.portrait,
+}) {
   if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-    return fluentCoverGrid(context, viewportWidth - 2 * searchItemGridPadding);
+    return fluentCoverGrid(
+      context,
+      viewportWidth - 2 * searchItemGridPadding,
+      shape: shape,
+    );
   }
-  final minWidth = WindowClass.of(context) != WindowClass.compact ? 140 : 104;
+  final compact = WindowClass.of(context) == WindowClass.compact;
+  final minWidth = shape == CoverShape.landscape
+      ? (compact ? 160 : 220)
+      : (compact ? 104 : 140);
   const gap = 8.0;
   final width = math.max(0.0, viewportWidth - 2 * searchItemGridPadding);
   final columns = math.max(2, (width / minWidth).floor());
@@ -286,7 +310,7 @@ SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
     crossAxisSpacing: gap,
     mainAxisSpacing: gap,
     mainAxisExtent:
-        columnWidth / SearchItemCard.coverAspectRatio +
+        columnWidth / shape.aspectRatio +
         SearchItemCard.titleGap +
         SearchItemCard.titleHeight(context),
   );

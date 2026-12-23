@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
+import '../../sources/model/cover_shape.dart';
 import '../theme/app_tokens.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/platform_style.dart';
@@ -187,10 +188,31 @@ class ImageErrorPlaceholder extends StatelessWidget {
   }
 }
 
+/// [provider] 已解码并在内存缓存里时返回图片的宽高比，否则返回 null；不会发起加载。
+double? cachedImageAspectRatio(ImageProvider<Object> provider) {
+  // SourceImageProvider 的缓存键就是它自己。
+  final status = PaintingBinding.instance.imageCache.statusForKey(provider);
+  if (status.pending || !status.tracked) return null;
+  double? aspectRatio;
+  final listener = ImageStreamListener((info, _) {
+    aspectRatio = _aspectRatioOf(info);
+    info.dispose();
+  }, onError: (_, _) {});
+  provider.resolve(ImageConfiguration.empty)
+    ..addListener(listener)
+    ..removeListener(listener);
+  return aspectRatio;
+}
+
+double _aspectRatioOf(ImageInfo info) => info.image.width / info.image.height;
+
 /// 封面：固定比例（默认 3:4）、圆角、无地址时显示占位。用于书架 / 搜索 / 详情。
 ///
-/// [expand] 为 true 时不固定比例，填满父组件给的空间（裁剪显示），用于高度受限的网格单元。
-class CoverImage extends StatelessWidget {
+/// 图片与格子是同一类比例时铺满裁切，否则完整显示、空处为缺图占位的底色
+/// （architecture §4.8.4「封面比例」）。
+///
+/// [expand] 为 true 时不固定比例，填满父组件给的空间，按竖版格子判断，用于高度受限的网格单元。
+class CoverImage extends ConsumerStatefulWidget {
   const CoverImage({
     super.key,
     required this.sourceId,
@@ -200,6 +222,8 @@ class CoverImage extends StatelessWidget {
     this.aspectRatio = 3 / 4,
     this.borderRadius,
     this.expand = false,
+    this.alwaysFill = false,
+    this.sizeOf,
   });
 
   final String sourceId;
@@ -214,12 +238,99 @@ class CoverImage extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool expand;
 
+  /// 无论图片是什么比例都铺满裁切（横幅）。
+  final bool alwaysFill;
+
+  /// 由图片宽高比决定格子尺寸（详情页），代替 [width] 与 [aspectRatio]。
+  /// 图片到达前、没有封面或加载失败时参数为 null。
+  final Size Function(double? aspectRatio)? sizeOf;
+
+  @override
+  ConsumerState<CoverImage> createState() => _CoverImageState();
+}
+
+class _CoverImageState extends ConsumerState<CoverImage> {
+  late final _scrollAwareContext = DisposableBuildContext(this);
+  late final _listener = ImageStreamListener(_onImage, onError: _onError);
+  SourceImageProvider? _provider;
+  ImageStream? _stream;
+  bool _failed = false;
+
+  /// 当前图片的宽高比；首帧前与失败时为 null。
+  double? _aspectRatio;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 与 Image 依赖相同的环境：它在这些变化时会自动重试失败的图片。
+    TickerMode.valuesOf(context);
+    createLocalImageConfiguration(context);
+    _resolve(force: _failed);
+  }
+
+  @override
+  void didUpdateWidget(CoverImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _resolve();
+  }
+
+  @override
+  void dispose() {
+    _stopListening();
+    _scrollAwareContext.dispose();
+    super.dispose();
+  }
+
+  /// 与 [SourceImage] 听同一个图片流，两者在同一帧得到首帧；拿到比例后就不再听。
+  void _resolve({bool force = false}) {
+    final url = widget.url;
+    final provider = url == null || url.isEmpty || widget.alwaysFill
+        ? null
+        : ref.sourceImage(
+            widget.sourceId,
+            ImageRef(url: url, headers: widget.headers),
+          );
+    if (provider == _provider && !force) return;
+    _stopListening();
+    _provider = provider;
+    _aspectRatio = null;
+    _failed = false;
+    if (provider == null) return;
+    // 听之前先赋值：图片已在缓存里时会同步回调。
+    final stream = _stream = ScrollAwareImageProvider(
+      context: _scrollAwareContext,
+      imageProvider: provider,
+    ).resolve(createLocalImageConfiguration(context));
+    stream.addListener(_listener);
+  }
+
+  void _stopListening() {
+    _stream?.removeListener(_listener);
+    _stream = null;
+  }
+
+  void _onImage(ImageInfo info, bool synchronous) {
+    final aspectRatio = _aspectRatioOf(info);
+    info.dispose();
+    _stopListening();
+    if (synchronous) {
+      _aspectRatio = aspectRatio;
+    } else {
+      setState(() => _aspectRatio = aspectRatio);
+    }
+  }
+
+  void _onError(Object _, StackTrace? _) {
+    _stopListening();
+    _failed = true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final url = this.url;
+    final url = widget.url;
     final borderRadius =
-        this.borderRadius ??
+        widget.borderRadius ??
         BorderRadius.circular(AppTokens.coverRadius(context));
     final placeholderColor =
         AppPlatformStyle.of(context) == AppPlatformStyle.fluent
@@ -229,10 +340,30 @@ class CoverImage extends StatelessWidget {
         ? child
         : ColoredBox(color: placeholderColor, child: child);
     const placeholderRadius = BorderRadius.all(Radius.circular(4));
+
+    final imageRatio = _aspectRatio;
+    final size = widget.sizeOf?.call(imageRatio);
+    final cellRatio =
+        size?.aspectRatio ?? (widget.expand ? 3 / 4 : widget.aspectRatio);
+    final contained =
+        imageRatio != null &&
+        (size == null
+            ? coverShapeForAspectRatio(imageRatio) !=
+                  coverShapeForAspectRatio(cellRatio)
+            // 格子按图片取尺寸时，只有比例超出限值才对不上（容许取整的误差）。
+            : (cellRatio / imageRatio - 1).abs() > .02);
+
     final image = ClipRRect(
-      borderRadius: placeholderColor == null ? borderRadius : placeholderRadius,
+      // 完整显示时由格子裁圆角，图片自身不加。
+      borderRadius: placeholderColor == null || contained
+          ? borderRadius
+          : placeholderRadius,
       child: Container(
-        color: placeholderColor == null ? colors.card : null,
+        color: placeholderColor == null
+            ? colors.card
+            : contained
+            ? placeholderColor
+            : null,
         foregroundDecoration: BoxDecoration(
           borderRadius: borderRadius,
           border: Border.all(color: colors.coverHairline),
@@ -247,11 +378,12 @@ class CoverImage extends StatelessWidget {
                 ),
               )
             : SourceImage(
-                sourceId: sourceId,
-                image: ImageRef(url: url, headers: headers),
-                fit: BoxFit.cover,
+                sourceId: widget.sourceId,
+                image: ImageRef(url: url, headers: widget.headers),
+                fit: contained ? BoxFit.contain : BoxFit.cover,
                 imageBorderRadius:
-                    placeholderColor != null &&
+                    !contained &&
+                        placeholderColor != null &&
                         borderRadius != placeholderRadius
                     ? borderRadius
                     : null,
@@ -260,7 +392,10 @@ class CoverImage extends StatelessWidget {
                 placeholder: SkeletonBox(radius: borderRadius.topLeft.x),
                 errorWidget: (_, _, retry) => placeholder(
                   ImageErrorPlaceholder(
-                    onRetry: retry,
+                    onRetry: () {
+                      retry();
+                      setState(() => _resolve(force: true));
+                    },
                     compact: true,
                     color: colors.textSecondary,
                   ),
@@ -268,10 +403,11 @@ class CoverImage extends StatelessWidget {
               ),
       ),
     );
-    if (expand) return SizedBox(width: width, child: image);
+    if (size != null) return SizedBox.fromSize(size: size, child: image);
+    if (widget.expand) return SizedBox(width: widget.width, child: image);
     return SizedBox(
-      width: width,
-      child: AspectRatio(aspectRatio: aspectRatio, child: image),
+      width: widget.width,
+      child: AspectRatio(aspectRatio: cellRatio, child: image),
     );
   }
 }

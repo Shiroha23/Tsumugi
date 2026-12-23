@@ -2,6 +2,7 @@ import '../../core/encoding/text_decoding.dart';
 import 'app/app_links.dart';
 import 'app/app_models.dart';
 import 'common.dart';
+import 'cover_shape.dart';
 import 'manifest.dart';
 
 export 'app/app_links.dart' show appDisplayText, normalizeLinkItems, parseLink;
@@ -13,6 +14,9 @@ const supportedAppVersion = 1;
 typedef AppStructureParse = ({
   AppStructure? structure,
   List<String> problems,
+
+  /// 不影响结构可用的提示。
+  List<String> warnings,
   bool versionTooHigh,
 });
 
@@ -34,6 +38,7 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
     return (
       structure: null,
       problems: manifest.hasInvalidAppShape ? const ['app 必须是对象'] : const [],
+      warnings: const [],
       versionTooHigh: false,
     );
   }
@@ -44,6 +49,7 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
       problems: [
         'app.version 为 $version，当前客户端仅支持 $supportedAppVersion，已忽略应用结构',
       ],
+      warnings: const [],
       versionTooHigh: true,
     );
   }
@@ -59,6 +65,7 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
   return (
     structure: parser.problems.isEmpty ? app : null,
     problems: parser.problems.toList(),
+    warnings: parser.warnings.toList(),
     versionTooHigh: false,
   );
 }
@@ -96,6 +103,7 @@ class _AppParser {
 
   final SourceEngine engine;
   final problems = _Problems();
+  final warnings = _Problems();
   Map<String, Object?> _rawPages = const {};
 
   void validateDetailLinks(Object raw) {
@@ -213,6 +221,7 @@ class _AppParser {
           ),
       ],
       data: _rule(map['data'], '$path.data', _searchFields),
+      coverShape: _coverShape(map, path),
     );
   }
 
@@ -280,7 +289,18 @@ class _AppParser {
           ? null
           : _switch(_object(rawSwitch, '$path.switch'), '$path.switch', page),
       data: _rule(map['data'], '$path.data', fields),
+      coverShape: _coverShape(map, path),
     );
+  }
+
+  /// 不认识的值只给警告，按没有声明处理（source-spec §9.7）。
+  CoverShape? _coverShape(Map<String, Object?> map, String path) {
+    if (!map.containsKey('coverShape')) return null;
+    final shape = CoverShape.tryParse(map['coverShape']);
+    if (shape == null) {
+      warnings.add(unknownCoverShapeWarning('$path.coverShape'));
+    }
+    return shape;
   }
 
   AppSwitch _switch(Map<String, Object?> map, String path, AppPage page) {

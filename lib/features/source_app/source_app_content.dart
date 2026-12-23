@@ -14,6 +14,7 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_error_text.dart';
 import '../../sources/source.dart';
@@ -42,6 +43,9 @@ class SourceAppContent extends StatelessWidget {
   final SourceAppController controller;
   final bool active;
   final ValueChanged<Link> onLink;
+
+  CoverShape get _sourceShape =>
+      source.manifest?.coverShape ?? CoverShape.portrait;
 
   void _openItem(BuildContext context, SearchItem item) {
     if (item.link case final link?) {
@@ -140,6 +144,7 @@ class SourceAppContent extends StatelessWidget {
         contentInsets: contentInsets,
       ),
       _ => SearchItemGrid(
+        shape: page.definition.coverShape ?? _sourceShape,
         sourceId: source.id,
         type: source.type,
         feed: page.feed,
@@ -281,6 +286,7 @@ class SourceAppContent extends StatelessWidget {
     if (coverRow && (loading || (data is AppSearchItemsResult && !empty))) {
       final items = loading ? null : (data as AppSearchItemsResult).items;
       final ranking = section.type == AppSectionType.ranking;
+      final shape = section.coverShape ?? _sourceShape;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: FluentCoverRow(
@@ -289,14 +295,16 @@ class SourceAppContent extends StatelessWidget {
           limit: section.displayLimit,
           itemCount: items?.length,
           selection: view.selected,
+          shape: shape,
           itemBuilder: (_, index) => items == null
-              ? SearchItemCardSkeleton(ranked: ranking)
+              ? SearchItemCardSkeleton(ranked: ranking, shape: shape)
               : SearchItemCard(
                   sourceId: source.id,
                   type: source.type,
                   item: items[index],
                   rank: ranking ? index + 1 : null,
                   onTap: () => _openItem(context, items[index]),
+                  shape: shape,
                 ),
         ),
       );
@@ -396,14 +404,16 @@ class SourceAppContent extends StatelessWidget {
   ) {
     final loading = items.isEmpty;
     final count = loading ? section.displayLimit.clamp(1, 4) : items.length;
+    final shape = section.coverShape ?? _sourceShape;
     Widget card(int index) {
-      if (loading) return const SearchItemCardSkeleton();
+      if (loading) return SearchItemCardSkeleton(shape: shape);
       final item = items[index];
       return SearchItemCard(
         sourceId: source.id,
         type: source.type,
         item: item,
         onTap: () => _openItem(context, item),
+        shape: shape,
       );
     }
 
@@ -484,10 +494,10 @@ class SourceAppContent extends StatelessWidget {
 
     switch (section.type) {
       case AppSectionType.row:
-        const width = 120.0;
+        final width = shape == CoverShape.landscape ? 200.0 : 120.0;
         return SizedBox(
           height:
-              width / SearchItemCard.coverAspectRatio +
+              width / shape.aspectRatio +
               SearchItemCard.titleGap +
               SearchItemCard.titleHeight(context),
           child: ListView.separated(
@@ -515,7 +525,11 @@ class SourceAppContent extends StatelessWidget {
                   ? 0
                   : null,
             ),
-            gridDelegate: searchItemGridDelegate(context, constraints.maxWidth),
+            gridDelegate: searchItemGridDelegate(
+              context,
+              constraints.maxWidth,
+              shape: shape,
+            ),
             itemCount: count,
             itemBuilder: (_, index) => card(index),
           ),
