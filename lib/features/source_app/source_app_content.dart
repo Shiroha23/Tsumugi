@@ -251,7 +251,7 @@ class SourceAppContent extends StatelessWidget {
       if (config != null)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: gutter),
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, fluent ? 10 : 0),
           child: Row(
             spacing: 8,
             children: [
@@ -317,7 +317,7 @@ class SourceAppContent extends StatelessWidget {
             )
           else if (empty)
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 12),
+              padding: EdgeInsets.fromLTRB(gutter, fluent ? 0 : 12, gutter, 12),
               child: const Text('暂无内容'),
             )
           else
@@ -499,9 +499,13 @@ class SourceAppContent extends StatelessWidget {
             primary: false,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            // 有标题时由标题行留出 10 的间距，网格不再另加顶部内边距。
+            // 有标题或切换行时由它们留出 10 的间距，网格不再另加顶部内边距。
             padding: const EdgeInsets.all(searchItemGridPadding).copyWith(
-              top: fluent && (section.title != null || section.more != null)
+              top:
+                  fluent &&
+                      (section.title != null ||
+                          section.more != null ||
+                          section.switchConfig != null)
                   ? 0
                   : null,
             ),

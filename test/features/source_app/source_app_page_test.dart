@@ -840,6 +840,69 @@ void main() {
     await app.dispose(tester);
   });
 
+  for (final (type, mixed) in const [
+    ('row', false),
+    ('grid', false),
+    ('list', false),
+    ('ranking', false),
+    ('ranking', true),
+  ]) {
+    for (final titled in [true, false]) {
+      testWidgets(
+        'Fluent ${mixed ? '混排的' : ''}$type 分区${titled ? '有' : '没有'}标题时，切换按钮到内容一律 10',
+        (tester) async {
+          var pending = Completer<AppDataResult>();
+          final section = {..._section('榜单', type: type), ..._switch};
+          if (!titled) section.remove('title');
+          final app = await _open(
+            tester,
+            _app({
+              'home': _sections([section, if (mixed) _section('其他')]),
+            }),
+            size: _fluentWindowSize,
+            style: AppPlatformStyle.fluent,
+            settle: false,
+            onData: (request) async =>
+                _ruleName(request) == '/榜单' ? pending.future : _items('其他'),
+          );
+          double gap(Finder content) =>
+              tester.getRect(content.first).top -
+              tester.getRect(find.widgetWithText(AppChoiceChip, '日榜')).bottom;
+          final loaded = mixed || type == 'row' || type == 'grid'
+              ? find.widgetWithText(SearchItemCard, '项0')
+              : type == 'ranking'
+              ? find.byType(AppCard)
+              : find.byType(SearchItemTile);
+          final skeleton = switch (type) {
+            _ when mixed => find.byType(SearchItemCardSkeleton),
+            'row' || 'grid' => find.byType(SearchItemCardSkeleton),
+            'ranking' => find.byType(AppCard),
+            _ => find.byType(SkeletonTile),
+          };
+          expect(gap(skeleton), 10);
+
+          pending.complete(_items('项', count: 2));
+          await tester.pumpAndSettle();
+          expect(gap(loaded), 10);
+
+          pending = Completer()..complete(_items('', count: 0));
+          await _tap(tester, '周榜');
+          expect(gap(find.text('暂无内容')), 10);
+
+          pending = Completer();
+          await tester.tap(find.text('日榜'));
+          await _frames(tester);
+          pending.completeError(
+            const SourceException(SourceErrorCode.network, '失败'),
+          );
+          await tester.pumpAndSettle();
+          expect(gap(find.byType(SourceErrorView)), 10);
+          await app.dispose(tester);
+        },
+      );
+    }
+  }
+
   testWidgets('Fluent 源应用选择栏和单分区排行遵循画板', (tester) async {
     final app = await _open(
       tester,
