@@ -123,16 +123,20 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         appBarTitle: title.isEmpty
             ? const SkeletonLine(width: 144)
             : Text(title),
-        header: _loadingHeader(context),
+        header: fluent
+            ? _fluentLoadingHeader(context, title)
+            : _loadingHeader(context),
         loading: true,
-        unitsHeader: _unitsHeading(
-          const SkeletonLine(width: 92),
-          const AppButton(
-            variant: AppButtonVariant.text,
-            onPressed: null,
-            child: SkeletonLine(width: 48),
-          ),
-        ),
+        unitsHeader: fluent
+            ? _fluentUnitsHeading(context)
+            : _unitsHeading(
+                const SkeletonLine(width: 92),
+                const AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: null,
+                  child: SkeletonLine(width: 48),
+                ),
+              ),
         unitCount: 12,
         unitTile: (_, _) => const SkeletonTile(),
       ),
@@ -185,19 +189,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       ),
     );
     final unitsHeader = fluent
-        ? SliverPadding(
-            padding: const EdgeInsets.only(top: 20, bottom: 8),
-            sliver: SliverToBoxAdapter(
-              child: FluentSectionHeading(
-                '章节（${units.length}）',
-                action: AppButton(
-                  variant: AppButtonVariant.text,
-                  onPressed: () => setState(() => _descending = !_descending),
-                  child: Text(_descending ? '正序' : '倒序'),
-                ),
-              ),
-            ),
-          )
+        ? _fluentUnitsHeading(context, count: units.length)
         : _unitsHeading(
             Text(
               '章节（${units.length}）',
@@ -351,6 +343,76 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     ),
   );
 
+  Widget _fluentUnitsHeading(BuildContext context, {int? count}) =>
+      SliverPadding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        sliver: SliverToBoxAdapter(
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: f.FluentTheme.of(context).typography.subtitle,
+                  child: count == null
+                      ? const SkeletonLine(width: 92)
+                      : Text('章节（$count）'),
+                ),
+              ),
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: count == null
+                    ? null
+                    : () => setState(() => _descending = !_descending),
+                child: count == null
+                    ? const SkeletonLine(width: 48)
+                    : Text(_descending ? '正序' : '倒序'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _fluentLoadingHeader(BuildContext context, String title) {
+    final typography = f.FluentTheme.of(context).typography;
+    return _fluentHeader(
+      cover: (width) => SkeletonBox(
+        width: width,
+        height: width / _fluentCoverAspectRatio,
+        radius: _fluentCoverRadius,
+      ),
+      info: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: DefaultTextStyle.merge(
+                style: typography.title,
+                child: title.isEmpty
+                    ? const SkeletonLine(width: 144)
+                    : Text(title),
+              ),
+            ),
+            const SizedBox.square(
+              dimension: 16,
+              child: AppProgressRing(strokeWidth: 2),
+            ),
+          ],
+        ),
+        DefaultTextStyle.merge(
+          style: typography.caption,
+          child: const SkeletonLine(width: 96),
+        ),
+      ],
+      actions: Row(
+        spacing: 8,
+        children: [
+          for (final width in const [80.0, 72.0, 64.0])
+            Flexible(child: SkeletonBox(width: width, height: 32)),
+        ],
+      ),
+    );
+  }
+
   Widget _loadingHeader(BuildContext context) => Padding(
     padding: _Header.padding,
     child: Column(
@@ -429,25 +491,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                               icon: const Icon(Icons.arrow_back),
                               onPressed: () => context.pop(),
                             ),
-                          ),
-                        ),
-                      if (loading)
-                        SliverToBoxAdapter(
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: DefaultTextStyle.merge(
-                                  style: f.FluentTheme.of(context)
-                                      .typography
-                                      .title,
-                                  child: appBarTitle,
-                                ),
-                              ),
-                              const SizedBox.square(
-                                dimension: 16,
-                                child: AppProgressRing(strokeWidth: 2),
-                              ),
-                            ],
                           ),
                         ),
                       SliverToBoxAdapter(child: header),
@@ -564,6 +607,47 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
+const _fluentCoverAspectRatio = 160 / 213;
+const _fluentCoverRadius = 8.0;
+
+Widget _fluentHeader({
+  required Widget Function(double width) cover,
+  required List<Widget> info,
+  required Widget actions,
+}) => LayoutBuilder(
+  builder: (context, constraints) {
+    final width = constraints.maxWidth;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: width < 490 ? 16 : 24,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topStart,
+            widthFactor: 1,
+            child: cover(width < 360 ? 92 : 160),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: info,
+                ),
+                const SizedBox(height: 8),
+                const Spacer(),
+                actions,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  },
+);
+
 class _Header extends ConsumerStatefulWidget {
   static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
   static const coverWidth = 112.0;
@@ -614,79 +698,36 @@ class _HeaderState extends ConsumerState<_Header> {
           )?.name,
         ),
       );
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 490;
-          final coverWidth = constraints.maxWidth < 360 ? 92.0 : 160.0;
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: compact ? 16 : 24,
+      return _fluentHeader(
+        cover: (width) => CoverImage(
+          sourceId: widget.sourceId,
+          url: detail.cover,
+          headers: widget.coverHeaders,
+          width: width,
+          aspectRatio: _fluentCoverAspectRatio,
+          borderRadius: BorderRadius.circular(_fluentCoverRadius),
+        ),
+        info: [
+          AppSelectableText(detail.title, style: fluent.typography.title),
+          if (detail.author != null || sourceName != null || status != null)
+            Text(
+              [?detail.author, ?sourceName, ?status].join(' · '),
+              style: metadata,
+            ),
+          if (detail.updatedAt case final updated?)
+            Text('更新于 $updated', style: metadata),
+          if (detail.tags.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                Align(
-                  alignment: AlignmentDirectional.bottomStart,
-                  widthFactor: 1,
-                  child: CoverImage(
-                    sourceId: widget.sourceId,
-                    url: detail.cover,
-                    headers: widget.coverHeaders,
-                    width: coverWidth,
-                    aspectRatio: 160 / 213,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          AppSelectableText(
-                            detail.title,
-                            style: fluent.typography.title,
-                          ),
-                          if (detail.author != null ||
-                              sourceName != null ||
-                              status != null)
-                            Text(
-                              [
-                                ?detail.author,
-                                ?sourceName,
-                                ?status,
-                              ].join(' · '),
-                              style: metadata,
-                            ),
-                          if (detail.updatedAt case final updated?)
-                            Text('更新于 $updated', style: metadata),
-                          if (detail.tags.isNotEmpty)
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                for (final tag in detail.tags)
-                                  AppChip(
-                                    label: Text(
-                                      tag,
-                                      style: fluent.typography.caption,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ..._fluentDescription(description),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Spacer(),
-                      widget.actions,
-                    ],
-                  ),
-                ),
+                for (final tag in detail.tags)
+                  AppChip(label: Text(tag, style: fluent.typography.caption)),
               ],
             ),
-          );
-        },
+          ..._fluentDescription(description),
+        ],
+        actions: widget.actions,
       );
     }
 

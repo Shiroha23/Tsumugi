@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
@@ -18,6 +19,21 @@ import '../app_harness.dart';
 
 /// 含 `/`、`?`、`&`、空格与中文的 id，验证路径编码。
 const _itemId = '/comic/book/1?from=搜索&x=a b';
+
+const _fluentDetail = Detail(
+  id: _itemId,
+  title: '雾灯岛纪事',
+  units: [Unit(id: 'u1', title: '纸船抵岸')],
+);
+const _fluentActions = ValueKey('detail-fluent-actions');
+
+AppHarness _fluentApp(Future<Detail> Function() detail) => AppHarness(
+  FakeFactory((m) => FakeSource(m, onDetail: (_) => detail())),
+  style: AppPlatformStyle.fluent,
+);
+
+Finder _containingRow(Finder child) =>
+    find.ancestor(of: child, matching: find.byType(Row)).first;
 
 const _detail = Detail(
   id: _itemId,
@@ -50,6 +66,188 @@ void main() {
   final back = find.byWidgetPredicate(
     (widget) => widget is AppIconButton && widget.label == '返回',
   );
+
+  for (final (width, coverWidth) in [(1280.0, 160.0), (407.0, 92.0)]) {
+    final size = Size(width, 1200);
+    final cover = find.byType(CoverImage);
+    final actions = find.byKey(_fluentActions);
+
+    testWidgets('Fluent $width 短信息的封面与按钮对齐', (tester) async {
+      final app = _fluentApp(() async => _fluentDetail);
+      await app.install(tester, [
+        fakeManifestJson('com.example.a', name: '虚构源甲'),
+      ]);
+      await app.pump(tester, size: size);
+      app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(cover);
+      expect(rect.width, coverWidth);
+      expect(rect.height, closeTo(coverWidth / (160 / 213), 0.001));
+      expect(rect.top, tester.getTopLeft(find.text(_fluentDetail.title)).dy);
+      expect(tester.getRect(actions).bottom, rect.bottom);
+      await app.dispose(tester);
+    });
+
+    testWidgets('Fluent $width 多行标题和标签使收起的信息列高于封面', (tester) async {
+      final detail = _fluentDetail.copyWith(
+        title: '雾灯岛纪事\n第一卷\n纸船来信',
+        tags: List.generate(30, (i) => '虚构标签 ${i + 1}'),
+        description: List.filled(8, '纸船在雾中靠岸。').join('\n'),
+      );
+      final app = _fluentApp(() async => detail);
+      await app.install(tester, [
+        fakeManifestJson('com.example.a', name: '虚构源甲'),
+      ]);
+      await app.pump(tester, size: size);
+      app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+      await tester.pumpAndSettle();
+
+      final title = find.text(detail.title);
+      final description = find.text(detail.description!);
+      expect(tester.widget<Text>(description).maxLines, 3);
+      final rect = tester.getRect(cover);
+      expect(
+        tester.getRect(actions).bottom - tester.getTopLeft(title).dy,
+        greaterThan(rect.height),
+      );
+      expect(
+        tester.getRect(actions).top,
+        greaterThan(tester.getRect(description).bottom),
+      );
+      expect(rect.top, tester.getTopLeft(title).dy);
+      await app.dispose(tester);
+    });
+
+    testWidgets('Fluent $width 展开和收起简介时封面不动', (tester) async {
+      final detail = _fluentDetail.copyWith(
+        description: List.filled(16, '纸船在雾中靠岸。').join('\n'),
+      );
+      final app = _fluentApp(() async => detail);
+      await app.install(tester, [
+        fakeManifestJson('com.example.a', name: '虚构源甲'),
+      ]);
+      await app.pump(tester, size: size);
+      app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+      await tester.pumpAndSettle();
+
+      final description = find.text(detail.description!);
+      final collapsedCover = tester.getRect(cover);
+      final collapsedHeight = tester.getSize(description).height;
+      expect(tester.widget<Text>(description).maxLines, 3);
+      await tester.tap(description);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(description).maxLines, isNull);
+      expect(tester.getSize(description).height, greaterThan(collapsedHeight));
+      final expandedCover = tester.getRect(cover);
+      final infoTop = tester.getTopLeft(find.text(detail.title)).dy;
+      await tester.tap(description);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(description).maxLines, 3);
+      expect(tester.getRect(cover), collapsedCover);
+      expect(expandedCover, collapsedCover);
+      expect(expandedCover.top, infoTop);
+      await app.dispose(tester);
+    });
+
+    for (final preview in [false, true]) {
+      for (final oldCaption in [false, true]) {
+        testWidgets('Fluent $width 骨架原位替换 preview=$preview 旧标题栏=$oldCaption', (
+          tester,
+        ) async {
+          final detail = Completer<Detail>();
+          final app = _fluentApp(() => detail.future);
+          await app.install(tester, [
+            fakeManifestJson('com.example.a', name: '虚构源甲'),
+          ]);
+          await app.pump(
+            tester,
+            size: size,
+            app: f.FluentApp.router(
+              routerConfig: app.router,
+              builder: (_, child) => WindowCaptionScope(
+                hasBack: !oldCaption,
+                child: ScaffoldMessenger(child: child!),
+              ),
+            ),
+          );
+          app.router.push(
+            ComicRoutes.detail('com.example.a', _itemId),
+            extra: preview
+                ? const SearchItem(id: _itemId, title: '雾灯岛纪事')
+                : null,
+          );
+          // 进度环和骨架持续播放动画。
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(back, oldCaption ? findsOneWidget : findsNothing);
+          final loadingCover = find.byWidgetPredicate(
+            (w) => w is SkeletonCover || w is SkeletonBox && w.radius == 8,
+          );
+          final loadingTitle = preview
+              ? find.text(_fluentDetail.title)
+              : find.byType(SkeletonLine).first;
+          final loadingHeading = find.byWidgetPredicate(
+            (w) => w is SkeletonLine && w.width == 92,
+          );
+          final loadingCell = find
+              .descendant(
+                of: find.byType(SliverGrid),
+                matching: find.byType(SkeletonBox),
+              )
+              .first;
+          final loading = (
+            cover: tester.getRect(loadingCover),
+            title: tester.getTopLeft(loadingTitle),
+            heading: tester.getRect(_containingRow(loadingHeading)),
+            cell: tester.getRect(loadingCell),
+          );
+          final ring = tester.getRect(find.byType(AppProgressRing));
+          final loadingButtons = find.byWidgetPredicate(
+            (w) => w is SkeletonBox && w.height == 32,
+          );
+          final buttonRects = [
+            for (var i = 0; i < loadingButtons.evaluate().length; i++)
+              tester.getRect(loadingButtons.at(i)),
+          ];
+
+          detail.complete(_fluentDetail);
+          await tester.pumpAndSettle();
+          expect(back, oldCaption ? findsOneWidget : findsNothing);
+          expect(loading, (
+            cover: tester.getRect(cover),
+            title: tester.getTopLeft(find.text(_fluentDetail.title)),
+            heading: tester.getRect(_containingRow(find.text('章节（1）'))),
+            cell: tester.getRect(
+              find.ancestor(
+                of: find.text('纸船抵岸'),
+                matching: find.byType(f.HoverButton),
+              ),
+            ),
+          ));
+          expect(ring.size, const Size(16, 16));
+          expect(ring.left, greaterThan(loading.title.dx));
+          expect(
+            ring.center.dy,
+            closeTo(
+              tester.getRect(find.text(_fluentDetail.title)).center.dy,
+              0.01,
+            ),
+          );
+          expect(buttonRects, isNotEmpty);
+          for (final button in buttonRects) {
+            expect(button.bottom, loading.cover.bottom);
+            expect(button.left, greaterThan(loading.cover.right));
+            expect(button.right, lessThanOrEqualTo(loading.heading.right));
+          }
+          expect(tester.takeException(), isNull);
+          await app.dispose(tester);
+        });
+      }
+    }
+  }
 
   testWidgets('Fluent 详情操作与 160×213 封面底边对齐', (tester) async {
     final app = AppHarness(
