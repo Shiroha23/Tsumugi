@@ -793,7 +793,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                                         ),
                                         Expanded(
                                           child: pane == _ReaderPane.settings
-                                              ? const _SettingsSheet()
+                                              ? _SettingsSheet(
+                                                  onMouseModeSelected:
+                                                      _focusNode.requestFocus,
+                                                )
                                               : _Contents(
                                                   chapters: chapters,
                                                   current: chapters.indexWhere(
@@ -1539,7 +1542,9 @@ class _ContentsState extends State<_Contents> {
 }
 
 class _SettingsSheet extends ConsumerWidget {
-  const _SettingsSheet();
+  const _SettingsSheet({this.onMouseModeSelected});
+
+  final VoidCallback? onMouseModeSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1694,7 +1699,27 @@ class _SettingsSheet extends ConsumerWidget {
                   NovelReaderMode.paged,
                   NovelReaderMode.scroll,
                 ])
-                  f.RadioButton(value: mode, content: Text(mode.label)),
+                  Listener(
+                    onPointerUp: (event) {
+                      if (event.kind != PointerDeviceKind.mouse ||
+                          mode == prefs.mode ||
+                          onMouseModeSelected == null) {
+                        return;
+                      }
+                      // 单选项在这之后才处理抬起事件；确实选中了才把焦点还给阅读区。
+                      Future.microtask(() {
+                        if (context.mounted &&
+                            ref.read(novelReaderSettingsProvider).value?.mode ==
+                                mode) {
+                          onMouseModeSelected!();
+                        }
+                      });
+                    },
+                    child: f.RadioButton(
+                      value: mode,
+                      content: Text(mode.label),
+                    ),
+                  ),
               ],
             ),
           ),

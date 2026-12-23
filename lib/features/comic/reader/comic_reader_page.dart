@@ -73,7 +73,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   bool _atTrailer = false;
   bool _showToolbar = false;
   bool _toolbarHovered = false;
+  bool _modeMenuOpen = false;
   Timer? _hideToolbar;
+  Offset? _mousePosition;
+  final _readingRegion = GlobalKey();
+  final _toolbarRegion = GlobalKey();
   ReaderMode? _mode;
   ComicReadingProgress? _lastReported;
 
@@ -103,6 +107,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   @override
   void dispose() {
     _hideToolbar?.cancel();
+    if (_modeMenuOpen) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_trackMenuMouse);
+    }
     _focusNode.dispose();
     _pageController?.dispose();
     _scrollController?.dispose();
@@ -236,10 +243,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         if (mode == ReaderMode.vertical) _jumpVertical(_page);
       });
     }
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     if (mode.isPaged) {
-      _pageController ??= PageController(initialPage: _page);
+      // 从当前页开始，不恢复该方式之前存在 PageStorage 里的位置。
+      _pageController ??= PageController(initialPage: _page, keepPage: !fluent);
     } else {
-      _scrollController ??= ScrollController();
+      _scrollController ??= ScrollController(keepScrollOffset: !fluent);
     }
   }
 
@@ -705,11 +714,19 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                     ),
                   Expanded(
                     child: MouseRegion(
+                      key: _readingRegion,
                       cursor: _showToolbar || chapter.hasError
                           ? MouseCursor.defer
                           : SystemMouseCursors.none,
-                      onHover: (_) => _revealFluentToolbar(),
+                      onEnter: (event) => _mousePosition = event.position,
+                      onHover: (event) {
+                        _mousePosition = event.position;
+                        _revealFluentToolbar();
+                      },
                       onExit: (_) {
+                        if (_modeMenuOpen) return;
+                        _mousePosition = null;
+                        _toolbarHovered = false;
                         _hideToolbar?.cancel();
                         if (_showToolbar) setState(() => _showToolbar = false);
                       },
@@ -727,6 +744,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                                     maxWidth: 560,
                                   ),
                                   child: MouseRegion(
+                                    key: _toolbarRegion,
                                     onEnter: (_) {
                                       _toolbarHovered = true;
                                       _hideToolbar?.cancel();
@@ -752,6 +770,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                                           _nextChapterIntent(explicit: true),
                                       modeMenu: AppMenuButton<Object>(
                                         tooltip: '翻页方式',
+                                        onOpenChanged: _onModeMenuChanged,
                                         items: [
                                           for (final mode in ReaderMode.values)
                                             AppMenuItem(
@@ -881,10 +900,46 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
 
   void _scheduleToolbarHide() {
     _hideToolbar?.cancel();
-    if (_toolbarHovered) return;
+    if (_modeMenuOpen || _toolbarHovered) return;
     _hideToolbar = Timer(const Duration(seconds: 3), () {
       if (mounted && _showToolbar) setState(() => _showToolbar = false);
     });
+  }
+
+  // 菜单弹层会挡住阅读区的鼠标事件，打开期间自行记录鼠标位置。
+  void _trackMenuMouse(PointerEvent event) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    _mousePosition = event is PointerRemovedEvent ? null : event.position;
+  }
+
+  bool _mouseInside(GlobalKey key) {
+    final position = _mousePosition;
+    final box = key.currentContext?.findRenderObject();
+    return position != null &&
+        box is RenderBox &&
+        box.hasSize &&
+        box.size.contains(box.globalToLocal(position));
+  }
+
+  void _onModeMenuChanged(bool open) {
+    if (!mounted) return;
+    _modeMenuOpen = open;
+    final router = GestureBinding.instance.pointerRouter;
+    if (open) {
+      router.addGlobalRoute(_trackMenuMouse);
+      _hideToolbar?.cancel();
+      if (!_showToolbar) setState(() => _showToolbar = true);
+      return;
+    }
+
+    router.removeGlobalRoute(_trackMenuMouse);
+    _focusNode.requestFocus();
+    _toolbarHovered = _mouseInside(_toolbarRegion);
+    if (_mouseInside(_readingRegion)) {
+      _scheduleToolbarHide();
+    } else if (_showToolbar) {
+      setState(() => _showToolbar = false);
+    }
   }
 
   Widget _endOfChapter(String message) => _EndOfChapter(

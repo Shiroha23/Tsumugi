@@ -1229,10 +1229,14 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   /// 清晰度与倍速菜单（标题栏；移动端全屏时在顶栏）。
-  List<Widget> _menus({bool includeSubtitles = true}) => [
+  List<Widget> _menus({
+    bool includeSubtitles = true,
+    ValueChanged<bool>? onMenuOpenChanged,
+  }) => [
     if (_streams.length > 1)
       AppMenuButton<int>(
         tooltip: '清晰度',
+        onOpenChanged: onMenuOpenChanged,
         onSelected: _switchStream,
         items: [
           for (var i = 0; i < _streams.length; i++)
@@ -1248,9 +1252,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       ),
     if (includeSubtitles &&
         (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty))
-      _subtitleMenu(),
+      _subtitleMenu(onMenuOpenChanged: onMenuOpenChanged),
     AppMenuButton<double>(
       tooltip: '倍速',
+      onOpenChanged: onMenuOpenChanged,
       onSelected: _player.setRate,
       items: [
         for (final s in _speeds)
@@ -1260,8 +1265,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     ),
   ];
 
-  Widget _subtitleMenu({bool label = false}) => AppMenuButton<SubtitleChoice>(
+  Widget _subtitleMenu({
+    bool label = false,
+    ValueChanged<bool>? onMenuOpenChanged,
+  }) => AppMenuButton<SubtitleChoice>(
     tooltip: '字幕',
+    onOpenChanged: onMenuOpenChanged,
     onSelected: _chooseSubtitle,
     icon: Icon(
       _subChoice is SubtitleChoiceOff
@@ -1312,10 +1321,16 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           volumeChanges: _player.stream.volume,
           onPrevious: previous == null ? null : () => _openEpisode(previous),
           onNext: next == null ? null : () => _openEpisode(next),
-          subtitle: _externalSubs.isEmpty && _embeddedSubs.isEmpty
+          subtitleBuilder: _externalSubs.isEmpty && _embeddedSubs.isEmpty
               ? null
-              : _subtitleMenu(label: true),
-          options: _menus(includeSubtitles: false),
+              : (onMenuOpenChanged) => _subtitleMenu(
+                  label: true,
+                  onMenuOpenChanged: onMenuOpenChanged,
+                ),
+          optionsBuilder: (onMenuOpenChanged) => _menus(
+            includeSubtitles: false,
+            onMenuOpenChanged: onMenuOpenChanged,
+          ),
         ),
       ],
     );
