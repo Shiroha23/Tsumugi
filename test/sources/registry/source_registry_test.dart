@@ -8,6 +8,7 @@ import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/sources/declarative/declarative_source_factory.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/sources/model/cover_shape.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/runtime/source_runtime.dart';
 import 'package:tsumugi/sources/source.dart';
@@ -81,6 +82,25 @@ void main() {
       expect(p.warnings.single, contains('someFutureField'));
       expect(p.parsed.sha256, sha256.convert(utf8.encode(text)).toString());
       expect(await registry.getAll(), isEmpty, reason: '预览不写库');
+    });
+
+    test('不认识的 coverShape 只在预览里警告，安装后按没有声明处理', () async {
+      final json =
+          jsonDecode(fixture('cover_shape.json')) as Map<String, dynamic>;
+      json['coverShape'] = 'panorama';
+      final pages = (json['app'] as Map)['pages'] as Map;
+      (((pages['home'] as Map)['sections'] as List).first
+              as Map)['coverShape'] =
+          'panorama';
+      final p = await registry.prepareImport(jsonEncode(json));
+      expect(p.warnings, [
+        startsWith('coverShape 不是 portrait、landscape、square 之一'),
+        startsWith('app.pages.home.sections[0].coverShape 不是'),
+      ]);
+      final source = await registry.importText(jsonEncode(json));
+      expect(source.manifest!.coverShape, CoverShape.portrait);
+      expect(source.appStructure, isNotNull);
+      expect(jsonDecode(source.manifestJson), json);
     });
 
     test('安装后可查询，原文与元数据都保存', () async {

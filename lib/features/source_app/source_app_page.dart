@@ -13,6 +13,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart' hide AppPage;
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
 import '../common/source_app_link.dart';
@@ -294,7 +295,7 @@ class SourceAppPage extends ConsumerWidget {
               )
             : null,
         body: selected < 0
-            ? const SearchItemGridSkeleton()
+            ? SearchItemGridSkeleton(shape: source.manifest!.coverShape)
             : IndexedStack(
                 index: searching ? 1 : 0,
                 sizing: StackFit.expand,
@@ -332,6 +333,7 @@ class SourceAppPage extends ConsumerWidget {
                       feed: view.searchFeed,
                       onLoadMore: controller.loadMoreSearch,
                       active: current,
+                      shape: source.manifest!.coverShape,
                     )
                   else
                     const SizedBox.shrink(),
@@ -444,7 +446,15 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
         ],
         body: page == null || source == null
             ? !_registered || installed is AsyncLoading
-                  ? const SearchItemGridSkeleton()
+                  ? SearchItemGridSkeleton(
+                      shape:
+                          source
+                              ?.appStructure
+                              ?.pages[widget.pageId]
+                              ?.coverShape ??
+                          source?.manifest?.coverShape ??
+                          CoverShape.portrait,
+                    )
                   : const EmptyState(
                       icon: Icons.article_outlined,
                       message: '页面不存在',

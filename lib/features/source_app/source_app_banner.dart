@@ -133,6 +133,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                             url: item.image,
                             headers: item.imageHeaders,
                             expand: true,
+                            alwaysFill: true,
                           ),
                           if (item.title != null || item.subtitle != null)
                             Align(

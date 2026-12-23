@@ -7,6 +7,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import 'cover_action.dart';
 import 'search_item_tile.dart';
 
@@ -19,9 +20,9 @@ class SearchItemCard extends ConsumerWidget {
     required this.type,
     this.onTap,
     this.rank,
+    this.shape = CoverShape.portrait,
   });
 
-  static const coverAspectRatio = 3 / 4;
   static const titleGap = 4.0;
   static const fluentTitleGap = 6.0;
 
@@ -52,6 +53,7 @@ class SearchItemCard extends ConsumerWidget {
   final MediaType type;
   final VoidCallback? onTap;
   final int? rank;
+  final CoverShape shape;
 
   Widget _title(BuildContext context) {
     final titleStyle = AppTypography.of(context).coverTitle;
@@ -121,7 +123,7 @@ class SearchItemCard extends ConsumerWidget {
           sourceId: sourceId,
           url: item.cover,
           headers: item.coverHeaders,
-          aspectRatio: coverAspectRatio,
+          aspectRatio: shape.aspectRatio,
         ),
         SizedBox(height: titleGapOf(context)),
         Flexible(
@@ -133,15 +135,20 @@ class SearchItemCard extends ConsumerWidget {
 }
 
 class SearchItemCardSkeleton extends StatelessWidget {
-  const SearchItemCardSkeleton({super.key, this.ranked = false});
+  const SearchItemCardSkeleton({
+    super.key,
+    this.ranked = false,
+    this.shape = CoverShape.portrait,
+  });
 
   final bool ranked;
+  final CoverShape shape;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SkeletonCover(aspectRatio: SearchItemCard.coverAspectRatio),
+      SkeletonCover(aspectRatio: shape.aspectRatio),
       SizedBox(height: SearchItemCard.titleGapOf(context)),
       Flexible(
         child: Column(

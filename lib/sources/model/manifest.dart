@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../core/network/host_policy.dart';
 import 'common.dart';
+import 'cover_shape.dart';
 import 'source_settings.dart';
 
 part 'manifest.freezed.dart';
@@ -68,10 +69,21 @@ abstract class SourceManifest with _$SourceManifest {
     @JsonKey(readValue: _readInvalidAppShape, includeToJson: false)
     @Default(false)
     bool hasInvalidAppShape,
+    // 保留原始字符串；读取用 [coverShape]。
+    @JsonKey(
+      name: 'coverShape',
+      readValue: _readCoverShape,
+      includeIfNull: false,
+    )
+    String? rawCoverShape,
   }) = _SourceManifest;
 
   factory SourceManifest.fromJson(Map<String, dynamic> json) =>
       _$SourceManifestFromJson(json);
+
+  /// 源声明的封面比例；没有声明或不认识时为竖版。
+  CoverShape get coverShape =>
+      CoverShape.tryParse(rawCoverShape) ?? CoverShape.portrait;
 
   static final _loginStorageKeyPattern = RegExp(r'^[A-Za-z0-9_.:@/-]{1,64}$');
   static final _idPattern = RegExp(r'^[a-z0-9._-]+$');
@@ -160,6 +172,11 @@ Object? _readLoginStorageKeys(Map<dynamic, dynamic> json, String key) {
 Object? _readApp(Map<dynamic, dynamic> json, String key) {
   final value = json[key];
   return value is Map<String, dynamic> ? value : null;
+}
+
+Object? _readCoverShape(Map<dynamic, dynamic> json, String key) {
+  final value = json[key];
+  return value is String ? value : null;
 }
 
 Object? _readInvalidAppShape(Map<dynamic, dynamic> json, String _) {
