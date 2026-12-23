@@ -1,3 +1,4 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ class SearchItemCard extends ConsumerWidget {
     required this.item,
     required this.type,
     this.onTap,
+    this.rank,
   });
 
   static const coverAspectRatio = 3 / 4;
@@ -49,10 +51,64 @@ class SearchItemCard extends ConsumerWidget {
   final SearchItem item;
   final MediaType type;
   final VoidCallback? onTap;
+  final int? rank;
+
+  Widget _title(BuildContext context) {
+    final titleStyle = AppTypography.of(context).coverTitle;
+    final title = Text(
+      item.title,
+      style: titleStyle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+    final number = rank;
+    if (number == null) return title;
+    final theme = f.FluentTheme.maybeOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: 6,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+            child: Baseline(
+              // 名次跟随标题首行基线，基线以上的部分不撑开标题区。
+              baseline: 0,
+              baselineType: TextBaseline.alphabetic,
+              child: Text(
+                '$number',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle.copyWith(
+                  fontSize: 16,
+                  height:
+                      (titleStyle.height ?? 1) *
+                      (titleStyle.fontSize ?? 13) /
+                      16,
+                  fontWeight: FontWeight.w700,
+                  color: theme == null
+                      ? (number <= 3
+                            ? AppColors.of(context).accent
+                            : AppColors.of(context).textSecondary)
+                      : number <= 3
+                      ? theme.accentColor.defaultBrushFor(theme.brightness)
+                      : theme.resources.textFillColorSecondary,
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: title),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => CoverAction(
-    label: '${item.title}，${watchCoverSourceName(ref, sourceId)}',
+    label:
+        '${rank == null ? '' : '第 $rank 名，'}'
+        '${item.title}，${watchCoverSourceName(ref, sourceId)}',
     onTap:
         onTap ??
         () =>
@@ -69,15 +125,7 @@ class SearchItemCard extends ConsumerWidget {
         ),
         SizedBox(height: titleGapOf(context)),
         Flexible(
-          child: Semantics(
-            excludeSemantics: true,
-            child: Text(
-              item.title,
-              style: AppTypography.of(context).coverTitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          child: Semantics(excludeSemantics: true, child: _title(context)),
         ),
       ],
     ),
@@ -85,7 +133,9 @@ class SearchItemCard extends ConsumerWidget {
 }
 
 class SearchItemCardSkeleton extends StatelessWidget {
-  const SearchItemCardSkeleton({super.key});
+  const SearchItemCardSkeleton({super.key, this.ranked = false});
+
+  final bool ranked;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -93,20 +143,33 @@ class SearchItemCardSkeleton extends StatelessWidget {
     children: [
       const SkeletonCover(aspectRatio: SearchItemCard.coverAspectRatio),
       SizedBox(height: SearchItemCard.titleGapOf(context)),
-      const Flexible(
+      Flexible(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: SkeletonBox(width: 92, height: 8),
+                child: ranked
+                    ? const Row(
+                        spacing: 6,
+                        children: [
+                          SkeletonBox(width: 10, height: 8),
+                          Flexible(child: SkeletonBox(width: 92, height: 8)),
+                        ],
+                      )
+                    : const SkeletonBox(width: 92, height: 8),
               ),
             ),
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: SkeletonBox(width: 60, height: 8),
+                child: ranked
+                    ? const Padding(
+                        padding: EdgeInsetsDirectional.only(start: 16),
+                        child: SkeletonBox(width: 60, height: 8),
+                      )
+                    : const SkeletonBox(width: 60, height: 8),
               ),
             ),
           ],

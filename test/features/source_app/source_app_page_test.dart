@@ -4,6 +4,8 @@ import 'dart:math';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,7 @@ import 'package:tsumugi/features/common/search_item_tile.dart';
 import 'package:tsumugi/features/common/source_header.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
@@ -218,7 +221,463 @@ void _expectFluentScrollEdge(
   );
 }
 
+Finder _card(String title) => find.widgetWithText(SearchItemCard, title);
+
+Finder _cover(String title) =>
+    find.descendant(of: _card(title), matching: find.byType(CoverImage));
+
+Finder _rowViewport(int row) => find.descendant(
+  of: find.byType(FluentCoverRow).at(row),
+  matching: find.byType(ListView),
+);
+
+ScrollPosition _rowPosition(WidgetTester tester, [int row = 0]) => tester
+    .state<ScrollableState>(
+      find.descendant(of: _rowViewport(row), matching: find.byType(Scrollable)),
+    )
+    .position;
+
+final _backArrow = find.byIcon(f.WindowsIcons.caret_left_solid8);
+final _forwardArrow = find.byIcon(f.WindowsIcons.caret_right_solid8);
+
+const _coverSections = [('横排', 'row'), ('排行', 'ranking'), ('网格', 'grid')];
+
 void main() {
+  for (final (width, columns, peek) in [
+    (1280.0, 6, 20.0),
+    (900.0, 6, 8.0),
+    (600.0, 4, 8.0),
+  ]) {
+    testWidgets('Fluent $width 封面行、排行与网格共用列宽和内容边缘', (tester) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            for (final (title, type) in _coverSections)
+              _section(
+                title,
+                type: type,
+                extra: {
+                  'more': {'page': 'browse'},
+                },
+              ),
+          ]),
+          'browse': _sections([]),
+        }),
+        size: Size(width, 1200),
+        style: AppPlatformStyle.fluent,
+        onData: (request) async =>
+            _items(_ruleName(request).substring(1), count: 10),
+      );
+      final gridRight = tester.getRect(_cover('网格${columns - 1}')).right;
+      for (var i = 0; i < columns; i++) {
+        final grid = tester.getRect(_cover('网格$i'));
+        for (final prefix in ['横排', '排行']) {
+          final title = '$prefix$i';
+          final cover = tester.getRect(_cover(title));
+          expect(cover.left, closeTo(grid.left, .01));
+          expect(cover.width, closeTo(grid.width, .01));
+          expect(cover.height, closeTo(grid.height, .01));
+          expect(
+            tester.getSize(_card(title)).height,
+            closeTo(tester.getSize(_card('网格$i')).height, .01),
+          );
+          expect(
+            tester.getRect(find.text(title)).top - cover.bottom,
+            closeTo(tester.getRect(find.text('网格$i')).top - grid.bottom, .01),
+          );
+        }
+      }
+      for (var row = 0; row < 2; row++) {
+        final prefix = _coverSections[row].$1;
+        final viewport = tester.getRect(_rowViewport(row));
+        expect(
+          viewport.right - tester.getRect(_cover('$prefix$columns')).left,
+          closeTo(peek, .01),
+        );
+        final position = _rowPosition(tester, row);
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(_cover('${prefix}9')).right,
+          closeTo(gridRight, .01),
+        );
+      }
+      for (var i = 0; i < _coverSections.length; i++) {
+        final more = find.text('查看全部').at(i);
+        expect(tester.getRect(more).right, closeTo(gridRight, .01));
+        final heading = find
+            .ancestor(of: more, matching: find.byType(Row))
+            .first;
+        final cover = i < 2 ? _rowViewport(i) : _cover('网格0');
+        expect(tester.getRect(cover).top - tester.getRect(heading).bottom, 10);
+      }
+      _rowPosition(tester, 1).jumpTo(0);
+      await tester.pumpAndSettle();
+      final theme = f.FluentTheme.of(tester.element(_card('排行0')));
+      for (final number in [1, 2, 3, 4]) {
+        final rank = tester.widget<Text>(find.text('$number'));
+        expect(rank.style?.fontSize, 16);
+        expect(rank.style?.fontWeight, FontWeight.w700);
+        expect(
+          rank.style?.color,
+          number <= 3
+              ? theme.accentColor.defaultBrushFor(theme.brightness)
+              : theme.resources.textFillColorSecondary,
+        );
+      }
+      double baseline(String text) {
+        final target = find.text(text);
+        final paragraph = tester.renderObject<RenderParagraph>(target);
+        return tester.getTopLeft(target).dy +
+            paragraph.getDryBaseline(
+              paragraph.constraints,
+              TextBaseline.alphabetic,
+            )!;
+      }
+
+      expect(baseline('1'), closeTo(baseline('排行0'), .01));
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('Fluent 封面行悬停、按压和滚动动画逐帧符合规格', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([_section('热门', type: 'row')]),
+      }),
+      size: const Size(600, 800),
+      style: AppPlatformStyle.fluent,
+      onData: (_) async => _items('横', count: 30),
+    );
+    final position = _rowPosition(tester);
+    final step =
+        tester.getRect(_cover('横1')).left - tester.getRect(_cover('横0')).left;
+    final target = step * 4;
+    final left = tester.getRect(_cover('横0')).left;
+    expect(_forwardArrow, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(
+      location: tester.getTopLeft(find.text('热门')) + const Offset(4, 4),
+    );
+    await tester.pumpAndSettle();
+    expect(_backArrow, findsNothing);
+    expect(_forwardArrow, findsOneWidget);
+    final arrow = find
+        .ancestor(of: _forwardArrow, matching: find.byType(f.Acrylic))
+        .first;
+    final cover = tester.getRect(_cover('横3'));
+    expect(tester.getSize(arrow), const Size(16, 38));
+    expect(tester.getRect(arrow).right, closeTo(cover.right - 1, .01));
+    expect(tester.getCenter(arrow).dy, closeTo(cover.center.dy, .01));
+    final arrowCenter = tester.getCenter(arrow);
+    await mouse.moveTo(arrowCenter);
+    await mouse.down(arrowCenter);
+    await tester.pump(const Duration(milliseconds: 100));
+    final scale = find
+        .ancestor(of: _forwardArrow, matching: find.byType(Transform))
+        .first;
+    expect(tester.widget<Transform>(scale).transform.entry(0, 0), .875);
+    await mouse.up();
+    await tester.pump();
+    expect(position.pixels, 0);
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(
+      position.pixels,
+      closeTo(target * const Cubic(.55, .55, 0, 1).transform(.5), .01),
+    );
+    expect(_backArrow, findsOneWidget);
+    expect(_forwardArrow, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(position.pixels, closeTo(target, .01));
+    expect(tester.getRect(_cover('横4')).left, closeTo(left, .01));
+    expect(_backArrow, findsOneWidget);
+    expect(_forwardArrow, findsOneWidget);
+
+    await tester.tapAt(arrowCenter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(arrowCenter);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(3 * target, .01));
+    position.jumpTo(target + step / 2);
+    await tester.pumpAndSettle();
+    await tester.tap(_backArrow);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(step, .01));
+
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(_backArrow, findsOneWidget);
+    expect(_forwardArrow, findsNothing);
+    await mouse.moveTo(const Offset(0, 0));
+    await tester.pumpAndSettle();
+    expect(_backArrow, findsNothing);
+    await mouse.removePointer();
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 封面行随条目和窗口更新箭头，并遵循减弱动态效果', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final reply = Completer<AppDataResult>();
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([_section('热门', type: 'row')]),
+      }),
+      size: const Size(600, 800),
+      style: AppPlatformStyle.fluent,
+      settle: false,
+      onData: (_) => reply.future,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 200));
+    await tester.pump();
+    expect(_forwardArrow, findsNothing);
+    final skeletons = find.byType(SearchItemCardSkeleton);
+    expect(skeletons, findsNWidgets(5));
+    final skeletonSize = tester.getSize(skeletons.first);
+    final skeletonRow = tester.getRect(_rowViewport(0));
+    await tester.drag(_rowViewport(0), const Offset(-200, 0));
+    expect(_rowPosition(tester).pixels, 0);
+    reply.complete(_items('横', count: 6));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(_card('横0')), skeletonSize);
+    expect(tester.getRect(_rowViewport(0)), skeletonRow);
+    expect(_forwardArrow, findsOneWidget);
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(_cover('横1')));
+    await tester.pumpAndSettle();
+    expect(_forwardArrow, findsNothing);
+    expect(_backArrow, findsNothing);
+
+    tester.view.physicalSize = const Size(600, 800);
+    await tester.pumpAndSettle();
+    expect(_forwardArrow, findsOneWidget);
+    final position = _rowPosition(tester);
+    await tester.tap(_forwardArrow);
+    expect(position.pixels, position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(_forwardArrow, findsNothing);
+    expect(_backArrow, findsOneWidget);
+    await mouse.removePointer();
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 封面行鼠标拖动不打开条目，竖向滚轮仍滚动页面', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('横排', type: 'row'),
+          _section('网格', type: 'grid', extra: {'limit': 30}),
+        ]),
+      }),
+      size: const Size(600, 770),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async =>
+          _items(_ruleName(request).substring(1), count: 24),
+    );
+    final position = _rowPosition(tester);
+    final start = tester.getCenter(_cover('横排2'));
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var i = 0; i < 8; i++) {
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(100));
+    expect(find.byType(SourceAppPage), findsOneWidget);
+    expect(find.textContaining('详情/item/'), findsNothing);
+    final before = position.pixels;
+    final top = tester.getTopLeft(_rowViewport(0)).dy;
+    final mouse = TestPointer(2, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(start));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 100)));
+    await tester.pumpAndSettle();
+    expect(position.pixels, before);
+    expect(tester.getTopLeft(_rowViewport(0)).dy, lessThan(top));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 100)));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(before + 100, .01));
+    await tester.tapAt(start - const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('详情/item/'), findsWidgets);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Fluent 排行显示名次语义，200% 缩放下键盘可移至懒加载的卡片', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('排行', type: 'ranking', extra: {'limit': 100}),
+          _section('横排', type: 'row'),
+        ]),
+      }),
+      search: false,
+      size: const Size(600, 1000),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async => _items(
+        _ruleName(request) == '/排行' ? '两行也能放下的排行作品标题' : '横',
+        count: 100,
+      ),
+    );
+    const prefix = '两行也能放下的排行作品标题';
+    expect(_card('${prefix}99'), findsNothing);
+    expect(find.bySemanticsLabel('第 1 名，${prefix}0，示例应用'), findsOneWidget);
+    expect(find.bySemanticsLabel('1'), findsNothing);
+    semantics.dispose();
+    Focus.of(tester.element(find.text('${prefix}0'))).requestFocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    void expectFocus(int i) {
+      final card = _card('$prefix$i');
+      final border = find
+          .descendant(of: card, matching: find.byType(f.FocusBorder))
+          .first;
+      expect(tester.widget<f.FocusBorder>(border).focused, isTrue);
+      final rect = tester.getRect(card);
+      final viewport = tester.getRect(_rowViewport(0));
+      expect(rect.left, greaterThanOrEqualTo(viewport.left - .01));
+      expect(rect.right, lessThanOrEqualTo(viewport.right + .01));
+      expect(rect.top, closeTo(viewport.top, .01));
+      expect(rect.bottom, closeTo(viewport.bottom, .01));
+    }
+
+    expectFocus(0);
+    for (var i = 1; i <= 8; i++) {
+      await tester.sendKeyEvent(
+        i == 8 ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.tab,
+      );
+      await tester.pumpAndSettle();
+      expectFocus(i);
+    }
+    expect(_rowPosition(tester).pixels, greaterThan(0));
+    final position = _rowPosition(tester);
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('${prefix}99'))).requestFocus();
+    await tester.pumpAndSettle();
+    expectFocus(99);
+    expect(tester.takeException(), isNull);
+    await app.dispose(tester);
+  });
+
+  for (final (name, types, cards) in const [
+    ('只有一个排行', ['ranking'], false),
+    ('多个排行', ['ranking', 'ranking', 'links'], false),
+    ('排行与封面行混排', ['row', 'ranking'], true),
+  ]) {
+    testWidgets('Fluent $name时排行${cards ? '用封面卡片' : '用列表'}，加载前后一致', (
+      tester,
+    ) async {
+      final pending = Completer<void>();
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([
+            for (final (i, type) in types.indexed)
+              _section('$type$i', type: type),
+          ]),
+        }),
+        size: _fluentWindowSize,
+        style: AppPlatformStyle.fluent,
+        settle: false,
+        onData: (request) async {
+          await pending.future;
+          return _ruleName(request).startsWith('/links')
+              ? const AppLinksResult([])
+              : _items(_ruleName(request).substring(1), count: 2);
+        },
+      );
+      expect(
+        find.byType(FluentCoverRow),
+        cards ? findsNWidgets(2) : findsNothing,
+      );
+      pending.complete();
+      await tester.pumpAndSettle();
+      for (final (i, type) in types.indexed) {
+        if (type != 'ranking') continue;
+        final title = find.text('$type${i}0');
+        expect(title, findsOneWidget);
+        expect(
+          find.ancestor(of: title, matching: find.byType(SearchItemCard)),
+          cards ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.ancestor(of: title, matching: find.byType(f.ListTile)),
+          cards ? findsNothing : findsOneWidget,
+        );
+      }
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('Fluent 封面行切换标签保留位置，切换榜单重置位置', (tester) async {
+    final app = await _open(
+      tester,
+      _app({
+        'home': _sections([
+          _section('排行', type: 'ranking', extra: {..._switch, 'limit': 20}),
+          _section('横排', type: 'row'),
+        ]),
+        'browse': _sections([_section('分类作品')]),
+      }, secondTab: true),
+      size: const Size(600, 800),
+      style: AppPlatformStyle.fluent,
+      onData: (request) async =>
+          _items(request.filters['period'] ?? '作品', count: 20),
+    );
+    _rowPosition(tester).jumpTo(237);
+    await tester.pumpAndSettle();
+    await _tap(tester, '分类');
+    await _tap(tester, '首页');
+    expect(_rowPosition(tester).pixels, 237);
+    await _tap(tester, '周榜');
+    expect(_rowPosition(tester).pixels, 0);
+    expect(_card('week0'), findsOneWidget);
+    await _tap(tester, '日榜');
+    expect(_rowPosition(tester).pixels, 0);
+    await app.dispose(tester);
+  });
+
+  for (final style in [AppPlatformStyle.material, AppPlatformStyle.cupertino]) {
+    testWidgets('$style 排行保留列表，横排封面宽 120', (tester) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections(
+            _coverSections
+                .map((section) => _section(section.$1, type: section.$2))
+                .toList(),
+          ),
+        }),
+        size: _fluentWindowSize,
+        style: style,
+        onData: (request) async =>
+            _items(_ruleName(request).substring(1), count: 4),
+      );
+      expect(tester.getSize(_cover('横排0')).width, 120);
+      expect(find.widgetWithText(SearchItemTile, '排行0'), findsOneWidget);
+      expect(_card('排行0'), findsNothing);
+      await app.dispose(tester);
+    });
+  }
+
   testWidgets('Fluent sections scroll to the Layer edge', (tester) async {
     final app = await _open(
       tester,
@@ -377,32 +836,27 @@ void main() {
         tester.getRect(find.text(title)).bottom;
     expect(gap('横排区', '横0', SearchItemCard), 10);
     expect(gap('网格区', '网0', SearchItemCard), 10);
-    expect(gap('排行区', '排0', AppCard), 10);
+    expect(gap('排行区', '排0', SearchItemCard), 10);
     await app.dispose(tester);
   });
 
-  testWidgets('Fluent 源首页选择栏、四列热门和排行遵循画板', (tester) async {
+  testWidgets('Fluent 源应用选择栏和单分区排行遵循画板', (tester) async {
     final app = await _open(
       tester,
       _app({
-        'home': _sections([
-          _section('本周热门', type: 'row', extra: {'limit': 4}),
-          _section('人气排行', type: 'ranking'),
-        ]),
+        'home': _sections([_section('人气排行', type: 'ranking')]),
         'browse': _sections([]),
       }, secondTab: true),
       size: const Size(1280, 800),
       style: AppPlatformStyle.fluent,
-      onData: (request) async => _ruleName(request) == '/本周热门'
-          ? _items('热门', count: 4)
-          : AppSearchItemsResult([
-              for (var i = 0; i < 4; i++)
-                SearchItem(
-                  id: '/rank/$i',
-                  title: '排行 $i',
-                  subtitle: i == 0 ? '作者 · 连载中' : null,
-                ),
-            ], false),
+      onData: (_) async => AppSearchItemsResult([
+        for (var i = 0; i < 4; i++)
+          SearchItem(
+            id: '/rank/$i',
+            title: '排行 $i',
+            subtitle: i == 0 ? '作者 · 连载中' : null,
+          ),
+      ], false),
     );
     final home = find.text('首页');
     final title = find.descendant(
@@ -418,21 +872,7 @@ void main() {
       FontWeight.w600,
     );
 
-    final covers = find.descendant(
-      of: find.byType(SearchItemCard),
-      matching: find.byType(CoverImage),
-    );
-    expect(covers, findsNWidgets(4));
-    final first = tester.getRect(covers.first);
-    expect(first.width, 110);
-    expect(first.width / first.height, closeTo(3 / 4, 0.001));
-    for (var i = 1; i < 4; i++) {
-      final rect = tester.getRect(covers.at(i));
-      expect(rect.top, first.top);
-      expect(rect.left - tester.getRect(covers.at(i - 1)).right, 16);
-    }
-    expect(find.text('查看全部'), findsNothing);
-
+    expect(find.byType(SearchItemCard), findsNothing);
     final firstRow = find.widgetWithText(f.ListTile, '排行 0');
     final nextRow = find.widgetWithText(f.ListTile, '排行 1');
     expect(tester.getTopLeft(nextRow).dy - tester.getTopLeft(firstRow).dy, 56);
@@ -455,15 +895,16 @@ void main() {
     expect(style('排行 0')?.fontSize, 14);
     expect(style('作者 · 连载中')?.fontSize, 12);
     expect(style('作者 · 连载中')?.color, theme.resources.textFillColorSecondary);
-    for (final number in ['1', '2', '3']) {
+    for (final number in ['1', '2', '3', '4']) {
       expect(style(number)?.fontSize, 16);
       expect(style(number)?.fontWeight, FontWeight.w700);
       expect(
         style(number)?.color,
-        theme.accentColor.defaultBrushFor(theme.brightness),
+        number == '4'
+            ? theme.resources.textFillColorSecondary
+            : theme.accentColor.defaultBrushFor(theme.brightness),
       );
     }
-    expect(style('4')?.color, theme.resources.textFillColorSecondary);
     await app.dispose(tester);
   });
 

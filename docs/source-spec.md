@@ -936,7 +936,7 @@ export async function search(keyword, page) {
 | `row` | 横向滚动的封面行 | `SearchItem[]` | 30 个 |
 | `grid` | 封面网格（与源主页相同的卡片） | `SearchItem[]` | `limit`（1–30，缺省 12） |
 | `list` | 列表行（封面 + 标题 + 副标题 + 标签，与搜索结果相同） | `SearchItem[]` | `limit`（1–30，缺省 10） |
-| `ranking` | 排行：名次序号（前三名强调）+ 列表行；部分平台在有多个分区的页面里改用带名次的横向封面行 | `SearchItem[]`，按数组顺序即名次 | `limit`（1–100，缺省 10） |
+| `ranking` | 排行：名次序号（前三名强调）+ 列表行；Windows 上，页面里另有 `banner` / `row` / `grid` / `list` 分区时改用带名次的横向封面行 | `SearchItem[]`，按数组顺序即名次 | `limit`（1–100，缺省 10） |
 | `links` | 文字链接组（标签样式，自动换行） | `LinkItem[]` | 50 个 |
 
 ```ts
