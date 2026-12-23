@@ -1,5 +1,3 @@
-import 'dart:ui' show PointerDeviceKind;
-
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +9,7 @@ import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
+import 'fluent_horizontal_scroll.dart';
 import 'source_app_controller.dart';
 
 class SourceAppFilters extends StatelessWidget {
@@ -316,28 +315,10 @@ class _FilterGroup extends StatelessWidget {
         child: row,
       );
     }
-    return _FluentFilterScroller(child: row);
-  }
-}
-
-/// 放不下的筛选行横向滑动：不显示滚动条，鼠标可按住拖动；
-/// 竖向滚轮仍交给整页（Windows 设计文档 §5.8）。
-class _FluentFilterScroller extends StatelessWidget {
-  const _FluentFilterScroller({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final behavior = ScrollConfiguration.of(context);
-    return ScrollConfiguration(
-      behavior: behavior.copyWith(
-        scrollbars: false,
-        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-      ),
+    return FluentHorizontalScroll(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: child,
+        child: row,
       ),
     );
   }
