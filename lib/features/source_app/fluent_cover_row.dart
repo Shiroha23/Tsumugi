@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/fluent_layout.dart';
-import '../common/search_item_card.dart';
+import '../../sources/model/cover_shape.dart';
 import '../common/search_item_grid.dart';
 import 'fluent_horizontal_scroll.dart';
 
@@ -20,6 +20,7 @@ class FluentCoverRow extends StatefulWidget {
     required this.itemCount,
     required this.selection,
     required this.itemBuilder,
+    required this.shape,
   });
 
   final List<Widget> header;
@@ -28,6 +29,7 @@ class FluentCoverRow extends StatefulWidget {
   final int? itemCount;
   final String? selection;
   final IndexedWidgetBuilder itemBuilder;
+  final CoverShape shape;
 
   @override
   State<FluentCoverRow> createState() => _FluentCoverRowState();
@@ -138,7 +140,7 @@ class _FluentCoverRowState extends State<FluentCoverRow>
           LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth - 2 * widget.gutter;
-              final grid = fluentCoverGrid(context, width);
+              final grid = fluentCoverGrid(context, width, shape: widget.shape);
               final columns = grid.crossAxisCount;
               final gap = grid.crossAxisSpacing;
               final cardWidth = gridColumnWidth(width, columns, gap);
@@ -148,8 +150,7 @@ class _FluentCoverRowState extends State<FluentCoverRow>
                 0,
                 widget.limit,
               );
-              final arrowTop =
-                  cardWidth / SearchItemCard.coverAspectRatio / 2 - 19;
+              final arrowTop = cardWidth / widget.shape.aspectRatio / 2 - 19;
               return SizedBox(
                 height: grid.mainAxisExtent,
                 child: Stack(

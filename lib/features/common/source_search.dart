@@ -5,6 +5,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/model/manifest.dart';
 import 'paged_feed.dart';
 import 'search_item_grid.dart';
@@ -75,6 +76,7 @@ class SourceSearchResults extends StatelessWidget {
     required this.feed,
     required this.onLoadMore,
     this.active = true,
+    this.shape = CoverShape.portrait,
   });
 
   final String sourceId;
@@ -83,6 +85,7 @@ class SourceSearchResults extends StatelessWidget {
   final PagedFeed feed;
   final VoidCallback onLoadMore;
   final bool active;
+  final CoverShape shape;
 
   @override
   Widget build(BuildContext context) => keyword.isEmpty
@@ -97,6 +100,7 @@ class SourceSearchResults extends StatelessWidget {
             onLoadMore: onLoadMore,
             active: active,
             emptyMessage: '没有搜索结果',
+            shape: shape,
           ),
         );
 }

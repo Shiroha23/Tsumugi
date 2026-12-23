@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../model/app_structure.dart';
 import '../model/common.dart';
+import '../model/cover_shape.dart';
 import '../model/manifest.dart';
 
 /// 导入失败的原因。
@@ -52,6 +53,7 @@ final class ParsedManifest {
     required this.manifestJson,
     required this.sha256,
     required this.unknownFields,
+    this.unknownCoverShape = false,
   });
 
   final SourceManifest manifest;
@@ -64,6 +66,9 @@ final class ParsedManifest {
 
   /// 顶层未知字段（docs/source-spec.md §1：忽略但给出警告）。
   final List<String> unknownFields;
+
+  /// 声明了 `coverShape`，但值不认识（忽略但给出警告）。
+  final bool unknownCoverShape;
 
   /// 应用结构不可用时的诊断，不影响清单的安装。
   AppStructureParse get appParse => cachedAppStructure(manifest);
@@ -93,6 +98,7 @@ const knownManifestFields = {
   'rules',
   'script',
   'app',
+  'coverShape',
 };
 
 /// 把文件字节解码为文本（UTF-8，去掉 BOM）。
@@ -180,6 +186,9 @@ ParsedManifest parseManifest(String text, {List<int>? rawBytes}) {
       for (final k in decoded.keys)
         if (!knownManifestFields.contains(k)) k,
     ],
+    unknownCoverShape:
+        decoded.containsKey('coverShape') &&
+        CoverShape.tryParse(decoded['coverShape']) == null,
   );
 }
 

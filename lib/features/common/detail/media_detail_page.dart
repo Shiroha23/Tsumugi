@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +19,12 @@ import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../shared/widgets/window_class.dart';
 import '../../../sources/model/common.dart';
+import '../../../sources/model/content.dart';
+import '../../../sources/model/cover_shape.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../downloads/download_dialog.dart';
+import '../cover_action.dart';
 import '../reading_order.dart';
 import '../source_app_link.dart';
 import '../source_session.dart';
@@ -173,6 +178,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         : data.sourceHeaders;
 
     final header = _Header(
+      coverShape: watchCoverShape(ref, widget.sourceId),
       sourceId: widget.sourceId,
       itemId: widget.itemId,
       detail: detail,
@@ -372,14 +378,32 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         ),
       );
 
+  /// 从网格点进来时封面多半已在内存里，骨架直接用它的比例。
+  double? get _previewAspectRatio {
+    final preview = widget.preview;
+    final url = preview?.cover;
+    if (url == null || url.isEmpty) return null;
+    return cachedImageAspectRatio(
+      ref.sourceImage(
+        widget.sourceId,
+        ImageRef(url: url, headers: preview!.coverHeaders),
+      ),
+    );
+  }
+
   Widget _fluentLoadingHeader(BuildContext context, String title) {
     final typography = f.FluentTheme.of(context).typography;
+    final declared = watchCoverShape(ref, widget.sourceId);
+    final aspectRatio = _previewAspectRatio;
     return _fluentHeader(
-      cover: (width) => SkeletonBox(
-        width: width,
-        height: width / _fluentCoverAspectRatio,
-        radius: _fluentCoverRadius,
-      ),
+      cover: (available) {
+        final size = _fluentCoverSize(aspectRatio, declared, available);
+        return SkeletonBox(
+          width: size.width,
+          height: size.height,
+          radius: _fluentCoverRadius,
+        );
+      },
       info: [
         Row(
           spacing: 8,
@@ -413,46 +437,49 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     );
   }
 
-  Widget _loadingHeader(BuildContext context) => Padding(
-    padding: _Header.padding,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SkeletonCover(
-              width: _Header.coverWidth,
-              aspectRatio: _Header.coverAspectRatio,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: DefaultTextStyle(
-                style: Theme.of(context).textTheme.titleLarge!,
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonLine(width: 180),
-                    SizedBox(height: 4),
-                    SkeletonLine(width: 96),
-                  ],
+  Widget _loadingHeader(BuildContext context) {
+    final size = _coverSize(
+      _previewAspectRatio,
+      watchCoverShape(ref, widget.sourceId),
+    );
+    return Padding(
+      padding: _Header.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonCover(width: size.width, aspectRatio: size.aspectRatio),
+              const SizedBox(width: 16),
+              Expanded(
+                child: DefaultTextStyle(
+                  style: Theme.of(context).textTheme.titleLarge!,
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonLine(width: 180),
+                      SizedBox(height: 4),
+                      SkeletonLine(width: 96),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            SkeletonBox(width: 104, height: 48, radius: 10),
-            SkeletonBox(width: 104, height: 48, radius: 10),
-          ],
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              SkeletonBox(width: 104, height: 48, radius: 10),
+              SkeletonBox(width: 104, height: 48, radius: 10),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _layout({
     required Widget appBarTitle,
@@ -607,11 +634,47 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
-const _fluentCoverAspectRatio = 160 / 213;
 const _fluentCoverRadius = 8.0;
 
+/// 封面按图片真实比例取尺寸：宽度按类别固定，比例限制在 0.5–2.4
+/// （architecture §4.8.4）。[aspectRatio] 为 null 时用源声明的比例。
+Size _coverSizeFor(
+  double? aspectRatio,
+  CoverShape declared,
+  double Function(CoverShape shape) widthOf,
+) {
+  final ratio = (aspectRatio ?? declared.aspectRatio).clamp(.5, 2.4);
+  final width = widthOf(coverShapeForAspectRatio(ratio));
+  return Size(width, (width / ratio).roundToDouble());
+}
+
+Size _coverSize(double? aspectRatio, CoverShape declared) => _coverSizeFor(
+  aspectRatio,
+  declared,
+  (shape) => switch (shape) {
+    CoverShape.portrait => 112,
+    CoverShape.square => 132,
+    CoverShape.landscape => 160,
+  },
+);
+
+/// windows.md §5.3；[available] 为头部的可用宽。
+Size _fluentCoverSize(
+  double? aspectRatio,
+  CoverShape declared,
+  double available,
+) => _coverSizeFor(
+  aspectRatio,
+  declared,
+  (shape) => switch (shape) {
+    CoverShape.portrait => available < 360 ? 92 : 160,
+    CoverShape.square => math.min(213, available * .4),
+    CoverShape.landscape => math.min(284, available * .4),
+  },
+);
+
 Widget _fluentHeader({
-  required Widget Function(double width) cover,
+  required Widget Function(double available) cover,
   required List<Widget> info,
   required Widget actions,
 }) => LayoutBuilder(
@@ -625,7 +688,7 @@ Widget _fluentHeader({
           Align(
             alignment: AlignmentDirectional.topStart,
             widthFactor: 1,
-            child: cover(width < 360 ? 92 : 160),
+            child: cover(width),
           ),
           Expanded(
             child: Column(
@@ -650,14 +713,13 @@ Widget _fluentHeader({
 
 class _Header extends ConsumerStatefulWidget {
   static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
-  static const coverWidth = 112.0;
-  static const coverAspectRatio = coverWidth / 156;
 
   const _Header({
     required this.sourceId,
     required this.itemId,
     required this.detail,
     required this.coverHeaders,
+    required this.coverShape,
     required this.actions,
   });
 
@@ -665,6 +727,9 @@ class _Header extends ConsumerStatefulWidget {
   final String itemId;
   final Detail detail;
   final Headers? coverHeaders;
+
+  /// 源声明的比例：图片到达前与没有封面时占位用。
+  final CoverShape coverShape;
   final Widget actions;
 
   @override
@@ -699,12 +764,12 @@ class _HeaderState extends ConsumerState<_Header> {
         ),
       );
       return _fluentHeader(
-        cover: (width) => CoverImage(
+        cover: (available) => CoverImage(
           sourceId: widget.sourceId,
           url: detail.cover,
           headers: widget.coverHeaders,
-          width: width,
-          aspectRatio: _fluentCoverAspectRatio,
+          sizeOf: (aspectRatio) =>
+              _fluentCoverSize(aspectRatio, widget.coverShape, available),
           borderRadius: BorderRadius.circular(_fluentCoverRadius),
         ),
         info: [
@@ -743,8 +808,8 @@ class _HeaderState extends ConsumerState<_Header> {
                 sourceId: widget.sourceId,
                 url: detail.cover,
                 headers: widget.coverHeaders,
-                width: _Header.coverWidth,
-                aspectRatio: _Header.coverAspectRatio,
+                sizeOf: (aspectRatio) =>
+                    _coverSize(aspectRatio, widget.coverShape),
               ),
               const SizedBox(width: 16),
               Expanded(

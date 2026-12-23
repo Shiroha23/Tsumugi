@@ -10,6 +10,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
 import '../common/source_header.dart';
@@ -131,6 +132,7 @@ class _SourceBody extends StatelessWidget {
       keyword: state.keyword,
       feed: state.searchFeed,
       onLoadMore: controller.loadMoreSearch,
+      shape: source.manifest!.coverShape,
     );
     if (!state.hasExplore) {
       return Column(
@@ -204,6 +206,7 @@ class _Categories extends StatelessWidget {
             feed: state.categoryFeed,
             onLoadMore: controller.loadMoreCategories,
             active: !state.searching,
+            shape: source.manifest!.coverShape,
           ),
         );
         return _CategoryLayout(
@@ -234,7 +237,7 @@ class _Categories extends StatelessWidget {
           grid: ContentSwitchFade(selection: state.categoryId, child: grid),
         );
       case _:
-        return const _CategorySkeleton();
+        return _CategorySkeleton(shape: source.manifest!.coverShape);
     }
   }
 }
@@ -269,7 +272,9 @@ class _CategoryLayout extends StatelessWidget {
 }
 
 class _CategorySkeleton extends StatelessWidget {
-  const _CategorySkeleton();
+  const _CategorySkeleton({this.shape = CoverShape.portrait});
+
+  final CoverShape shape;
 
   @override
   Widget build(BuildContext context) => _CategoryLayout(
@@ -294,7 +299,7 @@ class _CategorySkeleton extends StatelessWidget {
         ),
       ),
     ),
-    grid: const SearchItemGridSkeleton(),
+    grid: SearchItemGridSkeleton(shape: shape),
   );
 }
 
