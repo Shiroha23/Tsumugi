@@ -3,6 +3,7 @@
 Tsumugi 按 [GPL-3.0-or-later](LICENSE) 发布。本文件列出随安装包分发的**原生组件**（不在 Dart 包中）的版本、许可证与源码地址。
 
 - **Dart 包与 Flutter 引擎**的许可证由 Flutter 自动收集，与下列原生组件一起在应用的「设置 → 关于 → 第三方许可证」中显示。
+- Flutter 只收集 Dart 包的 `LICENSE`，不收集 `NOTICE`。带 `NOTICE` 的 Dart 包见文末「附带 NOTICE 的 Dart 包」，全文同样随应用显示。
 - 原生组件的许可证全文在 [`assets/licenses/`](assets/licenses/)，注册代码在
   [`lib/features/settings/about/native_licenses.dart`](lib/features/settings/about/native_licenses.dart)。
 - **对应源码**（GPL-3.0 §6）：本项目源码即本仓库；原生组件的源码与构建脚本按
@@ -88,3 +89,11 @@ ANGLE 包来自 [alexmercerind/flutter-windows-ANGLE-OpenGL-ES](https://github.c
 |---|---|---|---|
 | QuickJS-ng | MIT | 0.17.0（`qjs` 0.2.3 内置源码） | https://github.com/quickjs-ng/quickjs |
 | SQLite | 公有领域（blessing） | 随 `sqlite3` 包（Windows 为 3.54.1） | https://sqlite.org/ |
+
+## 附带 NOTICE 的 Dart 包
+
+| 组件 | 许可证 | 版本 | 源码 |
+|---|---|---|---|
+| material_3_expressive | MIT AND BSD-3-Clause AND Apache-2.0（移植自 Android Open Source Project 与 Flutter 的部分） | 1.2.5 | https://pub.dev/packages/material_3_expressive |
+
+其 `NOTICE` 全文（含 Apache-2.0 正文）在 [`assets/licenses/material_3_expressive.txt`](assets/licenses/material_3_expressive.txt)，升级该包时同步更新。

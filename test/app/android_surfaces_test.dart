@@ -2,6 +2,7 @@
 // （docs/design/android.md §4.5–4.7、§7）的尺寸、颜色角色与逐帧动画。
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,10 +156,45 @@ void main() {
       tester.renderObject(paintOf(AppProgressBar)),
       paints
         ..rrect(rrect: segment(106, 98), color: scheme.secondaryContainer)
-        ..rrect(rrect: segment(200, 4), color: scheme.primary)
+        ..circle(x: 202, y: 2, radius: 2, color: scheme.primary)
         ..rrect(rrect: segment(0, 102), color: scheme.primary),
     );
     expect(tester.getSemantics(paintOf(AppProgressBar)).value, '50');
+  });
+
+  testWidgets('不确定进度与加载指示器只读作加载中，不读百分比', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      androidHost(
+        const SizedBox(
+          width: 200,
+          child: Column(children: [AppProgressRing(), AppProgressBar()]),
+        ),
+      ),
+    );
+    for (final type in [AppProgressRing, AppProgressBar]) {
+      final node = tester.getSemantics(find.byType(type));
+      expect(node.role, SemanticsRole.loadingSpinner, reason: '$type');
+      expect(node.value, isEmpty, reason: '$type');
+      expect(node.hint, isEmpty, reason: '$type');
+      expect(node.childrenCount, 0, reason: '$type');
+    }
+    handle.dispose();
+  });
+
+  testWidgets('不确定进度占满宽度，可以放进按内容取宽的容器', (tester) async {
+    await tester.pumpWidget(
+      androidHost(
+        const IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [SizedBox(width: 120), AppProgressBar()],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(AppProgressBar)), const Size(120, 10));
   });
 
   testWidgets('不确定进度与加载指示器逐帧变化，关闭动画时静止', (tester) async {

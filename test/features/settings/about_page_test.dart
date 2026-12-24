@@ -103,6 +103,41 @@ void main() {
       }
     });
 
+    test('material_3_expressive 的 NOTICE 与锁定版本一致，且只在控件层引用', () async {
+      final version =
+          RegExp(
+            r'^  material_3_expressive: (\d+\.\d+\.\d+)$',
+            multiLine: true,
+          ).firstMatch(
+            File('pubspec.yaml').readAsStringSync().replaceAll('\r', ''),
+          );
+      expect(version, isNotNull, reason: '必须锁定精确版本');
+      final entry = nativeComponents.singleWhere(
+        (c) => c.name == 'material_3_expressive',
+      );
+      expect(entry.versions.values.toSet(), {version!.group(1)});
+      final text = await nativeLicenseEntries(
+        _DiskBundle(),
+        TargetPlatform.android,
+      ).firstWhere((e) => e.packages.contains('material_3_expressive'));
+      expect(
+        text.paragraphs.map((p) => p.text).join('\n'),
+        allOf(contains('Android Open Source Project'), contains('Apache')),
+      );
+
+      final users = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .where(
+            (f) =>
+                f.readAsStringSync().contains('package:material_3_expressive/'),
+          )
+          .map((f) => f.path.replaceAll('\\', '/'));
+      expect(users, isNotEmpty);
+      expect(users, everyElement(startsWith('lib/shared/ui/adaptive/')));
+    });
+
     test('按平台生成许可证条目', () async {
       final bundle = _DiskBundle();
       for (final platform in [

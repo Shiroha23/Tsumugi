@@ -30,6 +30,8 @@ dependencies:
   http2: ^3.2.1
   json_annotation: ^4.12.0
   json_path: 0.9.0
+  # 固定版本：小版本里有过破坏性改动，只在 lib/shared/ui/adaptive/ 引用（architecture §4.8.1）。
+  material_3_expressive: 1.2.5
   material_ui: ^1.13.0
   media_kit: 1.2.6
   media_kit_libs_android_video: 1.3.8
