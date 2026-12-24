@@ -948,7 +948,7 @@ export async function search(keyword, page) {
 
 | `type` | 外观 | 数据（§9.4 产出的结构） | 显示上限 |
 |---|---|---|---|
-| `banner` | 横幅轮播，宽高比 `aspectRatio`（缺省 16:9），自动轮播，可左右滑动 | `BannerItem[]` | 10 个 |
+| `banner` | 横幅轮播，宽高比 `aspectRatio`（缺省 16:9；Windows 与安卓的横幅占满内容宽、高度固定，不使用此值），自动轮播，可左右滑动 | `BannerItem[]` | 10 个 |
 | `row` | 横向滚动的封面行 | `SearchItem[]` | 30 个 |
 | `grid` | 封面网格（与源主页相同的卡片）；Windows 与宽度不小于 600 的安卓窗口，页面里有两个或以上 `banner` / `row` / `grid` / `list` / `ranking` 分区时改用与 `row` 相同的横向封面行 | `SearchItem[]` | `limit`（1–30，缺省 12） |
 | `list` | 列表行（封面 + 标题 + 副标题 + 标签，与搜索结果相同） | `SearchItem[]` | `limit`（1–30，缺省 10） |
