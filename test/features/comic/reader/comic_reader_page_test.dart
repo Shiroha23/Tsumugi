@@ -110,6 +110,7 @@ void main() {
     String unitId = 'c1',
     int initialPage = 0,
     bool fluent = false,
+    TargetPlatform platform = TargetPlatform.android,
   }) async {
     prefs.value = ReaderPreferences(mode: mode, autoNextChapter: autoNext);
     await tester.pumpWidget(
@@ -126,6 +127,7 @@ void main() {
         ],
         child: MaterialApp(
           localizationsDelegates: const [f.FluentLocalizations.delegate],
+          theme: ThemeData(platform: platform),
           builder: (_, child) => fluent
               ? AppPlatformStyleScope(
                   style: AppPlatformStyle.fluent,
@@ -761,7 +763,7 @@ void main() {
   });
 
   testWidgets('toolbar switches mode and remembers it', (tester) async {
-    await open(tester, mode: ReaderMode.vertical);
+    await open(tester, mode: ReaderMode.vertical, platform: TargetPlatform.iOS);
     final size = screen(tester);
     await tapAt(tester, Offset(size.width / 2, size.height / 2));
     expect(find.text('第1话'), findsOneWidget);
@@ -769,17 +771,56 @@ void main() {
 
     await tester.tap(findTooltip('阅读设置'));
     await settle(tester);
-    await tester.tap(
-      find.ancestor(
-        of: find.text('右→左翻页'),
-        matching: find.byType(MenuItemButton),
-      ),
-    );
+    await tester.tap(find.text('右→左翻页'));
     await settle(tester);
 
     expect(prefs.value.mode, ReaderMode.rightToLeft);
     expect(find.byType(PageView), findsOneWidget);
     expect(find.byType(ListView), findsNothing);
+  });
+
+  testWidgets('安卓：阅读设置面板改翻页方式与自动下一章，并记住', (tester) async {
+    await open(tester, mode: ReaderMode.vertical);
+    final size = screen(tester);
+    await tapAt(tester, Offset(size.width / 2, size.height / 2));
+    // 作品名在上、章节名在下。
+    expect(
+      tester.getTopLeft(find.text('虚构漫画')).dy,
+      lessThan(tester.getTopLeft(find.text('第1话')).dy),
+    );
+
+    await tester.tap(findTooltip('阅读设置'));
+    await settle(tester);
+    await tester.tap(find.text('右→左'));
+    await settle(tester);
+    await tester.tap(find.text('自动进入下一章'));
+    await settle(tester);
+    expect(prefs.value.mode, ReaderMode.rightToLeft);
+    expect(prefs.value.autoNextChapter, isTrue);
+    expect(find.byType(PageView), findsOneWidget);
+  });
+
+  testWidgets('安卓：从目录换章；章节列表失败时不打开面板', (tester) async {
+    await open(tester);
+    final size = screen(tester);
+    await tapAt(tester, Offset(size.width / 2, size.height / 2));
+    await tester.tap(findTooltip('目录'));
+    await settle(tester);
+    expect(find.text('目录（3）'), findsOneWidget);
+    await tester.tap(find.text('第3话'));
+    await settle(tester);
+    expect(source.contentCalls, ['c1', 'c3']);
+    expect(find.text('1 / 4'), findsOneWidget);
+    expect(findTooltip('阅读设置'), findsNothing, reason: '换章后收起控件');
+  });
+
+  testWidgets('安卓：纵向滚动的页间距为 4，跳页按含间距的位置', (tester) async {
+    await open(tester, mode: ReaderMode.vertical, initialPage: 1);
+    final width = screen(tester).width;
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    expect(position.pixels, closeTo(width / 0.7 + 4, 0.01));
   });
 
   testWidgets('toolbar slider jumps to a page', (tester) async {

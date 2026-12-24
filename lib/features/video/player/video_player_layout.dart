@@ -30,7 +30,8 @@ class VideoPlayerLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
     return PopScope(
       canPop: !fullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -45,6 +46,16 @@ class VideoPlayerLayout extends StatelessWidget {
                   : appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {
+                  // 安卓：面板挡在画面与屏幕边缘之间，画面上的控件不用再让出那一侧的系统栏。
+                  Widget inner({bool right = false, bool bottom = false}) =>
+                      style == AppPlatformStyle.material
+                      ? MediaQuery.removePadding(
+                          context: context,
+                          removeRight: right,
+                          removeBottom: bottom,
+                          child: player,
+                        )
+                      : player;
                   final remainingHeight =
                       constraints.maxHeight - constraints.maxWidth * 9 / 16;
                   if (constraints.maxWidth >= 900 ||
@@ -52,14 +63,17 @@ class VideoPlayerLayout extends StatelessWidget {
                           remainingHeight < _fluentMinStackedPanelHeight)) {
                     return Row(
                       children: [
-                        Expanded(child: player),
+                        Expanded(child: inner(right: true)),
                         SizedBox(width: fluent ? 300 : 320, child: panel),
                       ],
                     );
                   }
                   return Column(
                     children: [
-                      AspectRatio(aspectRatio: 16 / 9, child: player),
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: inner(bottom: true),
+                      ),
                       Expanded(child: panel),
                     ],
                   );

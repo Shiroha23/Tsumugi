@@ -392,6 +392,22 @@ ThemeData buildTheme(
 }
 
 /// 安卓主题（docs/design/android.md §1、§4）。组件的尺寸与颜色在这里统一，页面不各自写。
+/// 安卓上指定明暗的应用主题，强调色、壁纸配色与高对比度同当前应用。
+/// 用于黑底、纸张与视频浮层这些不随应用明暗的地方。
+ThemeData materialThemeOf(BuildContext context, Brightness brightness) {
+  final theme = Theme.of(context);
+  if (theme.brightness == brightness) return theme;
+  final app = context.findAncestorWidgetOfExactType<MaterialApp>();
+  final dark = brightness == Brightness.dark;
+  final other = MediaQuery.highContrastOf(context)
+      ? (dark ? app?.highContrastDarkTheme : app?.highContrastTheme)
+      : (dark ? app?.darkTheme : app?.theme);
+  return (other != null && other.brightness == brightness
+          ? other
+          : buildTheme(brightness, style: AppPlatformStyle.material))
+      .copyWith(platform: theme.platform);
+}
+
 ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
   const expressive = StyleVariant.material3Expressive;
   // ThemeData.textTheme 只有颜色，字号要等 Theme.of 本地化后才并入；

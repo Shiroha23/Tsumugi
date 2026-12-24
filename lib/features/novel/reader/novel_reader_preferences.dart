@@ -27,30 +27,92 @@ enum NovelReaderTheme {
   dark,
 
   /// 护眼（米黄底）。
-  sepia;
+  sepia,
+
+  /// 浅绿底，只在安卓提供。
+  green;
+
+  /// Windows 与 iOS 提供的配色。
+  static const standard = [light, dark, sepia];
+
+  /// 安卓提供的纸张，按画板 A1-24 的顺序。
+  static const papers = [light, sepia, green, dark];
 
   String get label => switch (this) {
     light => '亮色',
     dark => '暗色',
     sepia => '护眼',
+    green => '浅绿',
   };
 
   Color get background => switch (this) {
     light => const Color(0xFFFAFAFA),
     dark => const Color(0xFF1B1B1D),
     sepia => const Color(0xFFF3E9D2),
+    green => const Color(0xFFCFE3CF),
   };
 
   Color get foreground => switch (this) {
     light => const Color(0xFF222222),
     dark => const Color(0xFFBDBDBD),
     sepia => const Color(0xFF4A3B28),
+    green => const Color(0xFF26332A),
   };
 
   Color get muted => foreground.withValues(alpha: 0.55);
 
   Brightness get brightness =>
       this == dark ? Brightness.dark : Brightness.light;
+
+  NovelPaper get paper => NovelPaper(
+    label: label,
+    background: background,
+    foreground: foreground,
+    muted: muted,
+    brightness: brightness,
+  );
+
+  /// 安卓的纸张（docs/design/android.md §5.10）。
+  NovelPaper get materialPaper => NovelPaper(
+    label: switch (this) {
+      light => '白色',
+      dark => '深色',
+      sepia => '米黄',
+      green => '浅绿',
+    },
+    background: switch (this) {
+      light => const Color(0xFFFFFFFF),
+      dark => const Color(0xFF1D1B20),
+      sepia => const Color(0xFFF5EFE0),
+      green => background,
+    },
+    foreground: this == sepia ? const Color(0xFF3B352A) : foreground,
+    muted: switch (this) {
+      sepia => const Color(0xFF8A8170),
+      green => foreground.withValues(alpha: 0.6),
+      _ => muted,
+    },
+    brightness: brightness,
+  );
+}
+
+/// 阅读背景与文字的颜色。
+final class NovelPaper {
+  const NovelPaper({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.muted,
+    required this.brightness,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  /// 章节名、页码等次要文字。
+  final Color muted;
+  final Brightness brightness;
 }
 
 /// 字体（使用系统已安装的字体，按平台给出候选，找不到时回落到系统默认）。
@@ -64,6 +126,14 @@ enum NovelFont {
     system => '系统默认',
     serif => '宋体 / 衬线',
     sans => '黑体 / 无衬线',
+    mono => '等宽',
+  };
+
+  /// 芯片上的短名称。
+  String get shortLabel => switch (this) {
+    system => '系统',
+    serif => '宋体',
+    sans => '黑体',
     mono => '等宽',
   };
 
@@ -98,6 +168,12 @@ final class NovelReaderPreferences {
     this.font = NovelFont.system,
     this.theme = NovelReaderTheme.light,
   });
+
+  /// 还没有保存过设置时的偏好；安卓按画板 A1-23。
+  static NovelReaderPreferences initial({bool? android}) =>
+      android ?? Platform.isAndroid
+      ? const NovelReaderPreferences(margin: 24, font: NovelFont.serif)
+      : const NovelReaderPreferences();
 
   factory NovelReaderPreferences.fromJson(Map<String, dynamic> json) {
     double num_(String key, double fallback, double min, double max) =>
@@ -229,12 +305,12 @@ class FileNovelReaderPreferencesStore implements NovelReaderPreferencesStore {
   Future<NovelReaderPreferences> load() async {
     try {
       final f = await _file();
-      if (!await f.exists()) return const NovelReaderPreferences();
+      if (!await f.exists()) return NovelReaderPreferences.initial();
       return NovelReaderPreferences.fromJson(
         jsonDecode(await f.readAsString()) as Map<String, dynamic>,
       );
     } on Object {
-      return const NovelReaderPreferences();
+      return NovelReaderPreferences.initial();
     }
   }
 

@@ -38,6 +38,8 @@ void main() {
     final lines = <int>[];
     await tester.pumpWidget(
       MaterialApp(
+        // 安卓的面板见 test/app/android_video_test.dart。
+        theme: ThemeData(platform: TargetPlatform.iOS),
         home: Scaffold(
           body: VideoEpisodePanel(
             playlist: playlist,

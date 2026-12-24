@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/platform_style.dart';
+import 'material_video_controls.dart';
 import 'video_playback.dart';
 
 /// `m:ss`，一小时以上为 `h:mm:ss`。
@@ -27,6 +29,9 @@ class VideoTouchControls extends StatefulWidget {
     this.onBack,
     this.onPlayPause,
     this.title,
+    this.subtitle,
+    this.onPrevious,
+    this.onNext,
     this.actions = const [],
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
@@ -46,6 +51,13 @@ class VideoTouchControls extends StatefulWidget {
   /// 全屏顶栏的返回按钮。
   final VoidCallback? onBack;
   final String? title;
+
+  /// 标题下的集数，只在安卓显示。
+  final String? subtitle;
+
+  /// 上一集、下一集，只在安卓显示；没有时为 null。
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   /// 全屏顶栏右侧的菜单（清晰度 / 倍速）。
   final List<Widget> actions;
@@ -122,7 +134,13 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     _hideTimer?.cancel();
     if (!_visible || !_playback.value.playing) return;
     _hideTimer = Timer(widget.hideAfter, () {
-      if (mounted && _scrub == null) setState(() => _visible = false);
+      if (!mounted || _scrub != null) return;
+      // 安卓：读屏逐项浏览比自动隐藏慢，控件一隐藏，打开着的菜单也读不到了。
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.material &&
+          MediaQuery.accessibleNavigationOf(context)) {
+        return;
+      }
+      setState(() => _visible = false);
     });
   }
 
@@ -201,6 +219,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     final state = _playback.value;
     final loading = widget.loading;
     final showBars = _visible || loading;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -225,12 +244,14 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                 onLongPressCancel: loading ? null : _onLongPressEnd,
               ),
             ),
-            if (!loading && state.buffering)
+            // 安卓的控件显示时，加载指示器在暂停按钮里。
+            if (!loading && state.buffering && !(material && _visible))
               const Center(
                 child: IgnorePointer(
                   child: AppProgressRing(color: Colors.white),
                 ),
               ),
+            if (material) ..._materialLayers(state),
             if (_dragTarget case final target?)
               Center(
                 child: IgnorePointer(
@@ -252,7 +273,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                   ),
                 ),
               ),
-            if (widget.fullscreen)
+            if (widget.fullscreen && !material)
               Positioned(
                 left: 0,
                 right: 0,
@@ -263,7 +284,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                   child: _buildTopBar(context),
                 ),
               ),
-            if (!loading)
+            if (!loading && !material)
               Positioned(
                 left: 0,
                 right: 0,
@@ -278,6 +299,71 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         );
       },
     );
+  }
+
+  /// 安卓：控件显示时整个画面压暗，按钮与进度条在上面；加载中只有全屏的顶栏。
+  List<Widget> _materialLayers(VideoPlaybackState state) {
+    final loading = widget.loading;
+    final scrub = _scrub;
+    return [
+      if (!loading)
+        IgnorePointer(
+          child: AppFade(
+            visible: _visible,
+            child: const ColoredBox(color: Color(0x59000000)),
+          ),
+        ),
+      if (!loading)
+        AppFade(
+          // 横向拖动定位时画面中央显示目标时间。
+          visible: _visible && _dragTarget == null,
+          child: VideoOverlayTheme(
+            child: MaterialVideoControls(
+              state: state,
+              position: scrub == null
+                  ? state.position
+                  : Duration(milliseconds: (scrub * 1000).round()),
+              fullscreen: widget.fullscreen,
+              onPlayPause: () {
+                _touch();
+                _playOrPause();
+              },
+              onPrevious: widget.onPrevious,
+              onNext: widget.onNext,
+              onScrub: (at) {
+                _hideTimer?.cancel();
+                setState(() => _scrub = at.inMilliseconds / 1000);
+              },
+              onSeek: (at) {
+                setState(() => _scrub = null);
+                _playback.seek(at);
+                _scheduleHide();
+              },
+              onToggleFullscreen: () {
+                _touch();
+                widget.onToggleFullscreen();
+              },
+            ),
+          ),
+        ),
+      if (widget.fullscreen)
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: AppFade(
+            visible: _visible || loading,
+            child: VideoOverlayTheme(
+              child: MaterialVideoTopBar(
+                title: widget.title ?? '',
+                subtitle: widget.subtitle ?? '',
+                onBack: widget.onBack,
+                actions: widget.actions,
+              ),
+            ),
+          ),
+        ),
+    ];
   }
 
   Widget _buildTopBar(BuildContext context) => Row(

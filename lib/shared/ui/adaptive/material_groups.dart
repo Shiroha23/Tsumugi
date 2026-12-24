@@ -748,12 +748,23 @@ class _SheetHandle extends StatelessWidget {
       ),
     );
     if (!dismissible) return handle;
-    return Semantics(
-      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      container: true,
-      button: true,
-      onTap: () => Navigator.of(context).maybePop(),
-      child: handle,
+    // 占位高 44，读屏的点击区向下多出 4，凑满 48。
+    const target = kMinInteractiveDimension;
+    return SizedBox(
+      width: target,
+      height: 44,
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: target,
+        maxHeight: target,
+        child: Semantics(
+          label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          container: true,
+          button: true,
+          onTap: () => Navigator.of(context).maybePop(),
+          child: Align(alignment: Alignment.topCenter, child: handle),
+        ),
+      ),
     );
   }
 }
@@ -946,4 +957,185 @@ class _SheetActionRow<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 可选的圆形色块（画板 A1-24 的纸张背景）：48、圆角 24；选中时圆角变为 16，
+/// 外侧加 3 的 `primary` 外框。只用于安卓页面。
+class AppColorSwatch extends StatelessWidget {
+  const AppColorSwatch({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: label,
+        button: true,
+        checked: selected,
+        inMutuallyExclusiveGroup: true,
+        child: _SpringTo(
+          target: selected ? 1 : 0,
+          spring: Springs.expressiveFastSpatial,
+          builder: (context, t) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24 - 8 * t),
+              boxShadow: [
+                if (t > 0)
+                  BoxShadow(color: scheme.primary, spreadRadius: 3 * t),
+              ],
+            ),
+            child: _TapSurface(
+              color: color,
+              foreground:
+                  ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                  ? Colors.white
+                  : Colors.black,
+              shape: _rounded(24 - 8 * t),
+              onTap: () {
+                if (!selected) _selectionFeedback(context);
+                onTap();
+              },
+              child: SizedBox.square(
+                dimension: 48,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24 - 8 * t),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(
+                          alpha: 1 - t.clamp(0.0, 1.0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 等宽网格里的剧集（画板 A1-21）：外观高 44、圆角 12，占位高 48（触控区）。
+/// 只用于安卓页面。
+class AppEpisodeCell extends StatelessWidget {
+  const AppEpisodeCell({
+    super.key,
+    required this.title,
+    this.semanticLabel,
+    this.muted = false,
+    this.selected = false,
+    required this.onTap,
+  });
+
+  final String title;
+  final String? semanticLabel;
+
+  /// 看过的集。
+  final bool muted;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  static const _padding = 8.0;
+
+  static double _heightOf(BuildContext context) =>
+      math.max(44, MediaQuery.textScalerOf(context).scale(14) * 1.43 + 4);
+
+  /// 占位高度，固定网格行高时用；行间距取 4，外观的间距即为 8。
+  static double extentOf(BuildContext context) => _heightOf(context) + 4;
+
+  /// [width] 里放得下的列数：每列至少 72，并放得下最长的标题；最少 2 列。
+  static int columnsFor(
+    BuildContext context,
+    double width,
+    Iterable<String> titles,
+  ) {
+    final longest = titles.fold('', (a, b) => b.length > a.length ? b : a);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: longest,
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final min = math.max(72.0, painter.width + 2 * _padding);
+    painter.dispose();
+    return math.max(2, ((width + 8) / (min + 8)).floor());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = selected
+        ? scheme.onPrimary
+        : muted
+        ? scheme.onSurfaceVariant
+        : scheme.onSurface;
+    return Semantics(
+      selected: selected,
+      child: _MinTapTarget(
+        child: _TapSurface(
+          color: selected ? scheme.primary : scheme.surfaceContainerHigh,
+          foreground: foreground,
+          shape: _rounded(12),
+          onTap: onTap,
+          child: Container(
+            height: _heightOf(context),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: _padding),
+            child: Text(
+              title,
+              semanticsLabel: semanticLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge!.copyWith(color: foreground),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 视频浮层等的显示与隐藏：Default Effects 淡入淡出；隐藏时不接收触摸，读屏也读不到。
+class AppFade extends StatelessWidget {
+  const AppFade({super.key, required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !visible,
+    child: ExcludeFocus(
+      excluding: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: _SpringTo(
+          target: visible ? 1 : 0,
+          spring: Springs.expressiveDefaultEffects,
+          builder: (context, value) =>
+              Opacity(opacity: value.clamp(0.0, 1.0), child: child),
+        ),
+      ),
+    ),
+  );
 }

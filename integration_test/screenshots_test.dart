@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
@@ -40,6 +42,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../test/features/app_harness.dart';
 import '../test/fixtures/sources/screenshot_source.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 
 const _out = String.fromEnvironment('SHOT_DIR');
 
@@ -555,6 +558,14 @@ void registerScreenshots({bool layoutOnly = false}) {
                 '${style.name}-${brightness.name}-${size.width.toInt()}-${page.key}',
                 size,
               );
+              if (style == AppPlatformStyle.material &&
+                  page.key.endsWith('-reader')) {
+                await _materialReaderShots(
+                  tester,
+                  '${style.name}-${brightness.name}-${size.width.toInt()}-${page.key}',
+                  size,
+                );
+              }
               if (fluent && page.key == 'sources' && size.width < 1008) {
                 final view = tester.state<f.NavigationViewState>(
                   find.byType(f.NavigationView),
@@ -570,6 +581,24 @@ void registerScreenshots({bool layoutOnly = false}) {
               }
             }
           }
+        }
+        if (style == AppPlatformStyle.material) {
+          final playback = _ScreenshotPlayback();
+          for (final size in sizes) {
+            if (!device) tester.view.physicalSize = size;
+            for (final brightness in Brightness.values) {
+              await tester.pumpWidget(
+                _materialPlayer(playback, brightness, platform),
+              );
+              await _shot(
+                tester,
+                '${style.name}-${brightness.name}-${size.width.toInt()}-video-player',
+                size,
+              );
+            }
+          }
+          await tester.pumpWidget(const SizedBox());
+          playback.dispose();
         }
         if (fluent && layoutOnly) {
           app.router.go('/library');
@@ -749,6 +778,87 @@ void registerScreenshots({bool layoutOnly = false}) {
     }, skip: !layoutOnly && (device ? !nativeReporting : _out.isEmpty));
   }
 }
+
+/// 安卓阅读器：叫出控件，再打开阅读设置。
+Future<void> _materialReaderShots(
+  WidgetTester tester,
+  String name,
+  Size size,
+) async {
+  await tester.tapAt(tester.getCenter(find.byType(Scaffold).last));
+  await tester.pump(kDoubleTapTimeout);
+  await _shot(tester, '$name-controls', size);
+  await tester.tap(findTooltip('阅读设置'));
+  await _shot(tester, '$name-settings', size);
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}
+
+Widget _materialPlayer(
+  VideoPlayback playback,
+  Brightness brightness,
+  TargetPlatform platform,
+) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: buildTheme(
+    Brightness.light,
+    style: AppPlatformStyle.material,
+  ).copyWith(platform: platform),
+  darkTheme: buildTheme(
+    Brightness.dark,
+    style: AppPlatformStyle.material,
+  ).copyWith(platform: platform),
+  themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+  home: VideoPlayerLayout(
+    fullscreen: false,
+    appBar: AppBar(
+      leading: const BackButton(),
+      titleSpacing: 0,
+      title: const AppPageTitle('第七个夏天', '第 2 集'),
+      actions: [
+        AppMenuButton<int>(
+          tooltip: '更多',
+          onSelected: (_) {},
+          items: const [AppMenuItem(value: 0, label: '倍速 · 1.0×')],
+        ),
+      ],
+    ),
+    onExitFullscreen: () {},
+    player: ColoredBox(
+      color: const Color(0xff192235),
+      child: VideoTouchControls(
+        playback: playback,
+        loading: false,
+        fullscreen: false,
+        onPrevious: () {},
+        onNext: () {},
+        onToggleFullscreen: () {},
+      ),
+    ),
+    panel: VideoEpisodePanel(
+      playlist: VideoPlaylist(
+        Detail(
+          id: 'd',
+          title: '第七个夏天',
+          groups: [
+            for (var line = 1; line <= 2; line++)
+              UnitGroup(
+                name: '线路 $line',
+                units: [
+                  for (var i = 1; i <= 12; i++)
+                    Unit(id: '$line-e$i', title: '第 $i 集'),
+                ],
+              ),
+          ],
+        ),
+      ),
+      current: (line: 0, index: 1),
+      readUnitIds: const {'1-e1'},
+      onOpen: (_) {},
+      onSwitchLine: (_) {},
+    ),
+  ),
+);
 
 Widget _fluentScreenshotApp(
   AppHarness app,

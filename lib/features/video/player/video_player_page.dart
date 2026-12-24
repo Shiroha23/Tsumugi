@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/window_fullscreen.dart';
 import '../../../shared/download/providers.dart';
@@ -35,6 +36,7 @@ import 'video_audio_session.dart';
 import 'video_background_playback.dart';
 import 'video_media_session.dart';
 import 'video_player_detail.dart';
+import 'material_video_controls.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
 import 'video_playback.dart';
@@ -1214,18 +1216,24 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _resumePending = false;
     }
     final title = [_item?.title, _unitTitle].whereType<String>().join(' · ');
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final layout = VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
       appBar: AppBar(
         automaticallyImplyLeading:
             !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
-        title: Text(fluent && title.isNotEmpty ? title : _unitTitle ?? '播放'),
+        titleSpacing: material ? 0 : null,
+        title: material
+            ? AppPageTitle(_item?.title ?? '', _unitTitle ?? '播放')
+            : Text(fluent && title.isNotEmpty ? title : _unitTitle ?? '播放'),
         actions: fluent
             ? [
                 if (MediaQuery.sizeOf(context).width >= windowDetailMinWidth)
                   WindowCaptionButton(label: '详情', onPressed: _openDetail),
               ]
+            : material
+            ? _materialActions()
             : _menus(),
       ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
@@ -1242,6 +1250,101 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           )
         : layout;
   }
+
+  /// 安卓顶栏右侧的按钮（画板 A1-21）；全屏时倍速与选集单独列出（A2-17）。
+  List<Widget> _materialActions({bool fullscreen = false}) => [
+    if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty) _subtitleMenu(),
+    if (fullscreen) ...[
+      Builder(
+        builder: (context) =>
+            VideoTextButton('$_rate×', onPressed: () => _chooseRate(context)),
+      ),
+      if (_playlist != null)
+        Builder(
+          builder: (context) =>
+              VideoTextButton('选集', onPressed: () => _showEpisodes(context)),
+        ),
+    ],
+    if (!fullscreen || _streams.length > 1)
+      Builder(
+        builder: (context) => AppMenuButton<VoidCallback>(
+          tooltip: '更多',
+          onSelected: (open) => open(),
+          items: [
+            if (!fullscreen)
+              AppMenuItem(
+                value: () => _chooseRate(context),
+                label: '倍速 · $_rate×',
+              ),
+            if (_streams.length > 1)
+              AppMenuItem(
+                value: () => _chooseStream(context),
+                label: _streamIndex < 0
+                    ? '清晰度'
+                    : '清晰度 · ${streamLabel(_streams, _streamIndex)}',
+              ),
+          ],
+        ),
+      ),
+  ];
+
+  Future<void> _chooseRate(BuildContext context) async {
+    final rate = await showVideoChoices<double>(
+      context,
+      title: '倍速',
+      items: [
+        for (final s in _speeds)
+          AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
+      ],
+    );
+    if (rate != null && mounted) await _player.setRate(rate);
+  }
+
+  Future<void> _chooseStream(BuildContext context) async {
+    final streams = _streams;
+    final index = await showVideoChoices<int>(
+      context,
+      title: '清晰度',
+      items: [
+        for (var i = 0; i < streams.length; i++)
+          AppMenuItem(
+            value: i,
+            selected: i == _streamIndex,
+            label: streamLabel(streams, i),
+          ),
+      ],
+    );
+    // 面板打开期间可能已自动换到下一集，序号对不上了。
+    if (index != null && mounted && identical(streams, _streams)) {
+      _switchStream(index);
+    }
+  }
+
+  Future<void> _showEpisodes(BuildContext context) => showAppSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) {
+      void close(VoidCallback then) {
+        Navigator.of(context).pop();
+        if (mounted) then();
+      }
+
+      return Consumer(
+        builder: (context, ref, _) => VideoEpisodePanel(
+          playlist: _playlist!,
+          current: _location,
+          readUnitIds:
+              ref
+                  .watch(readUnitIdsProvider(widget.sourceId, widget.itemId))
+                  .value ??
+              const {},
+          shrinkWrap: true,
+          onOpen: (at) => close(() => _openEpisode(at)),
+          onSwitchLine: (line) => close(() => _switchLine(line)),
+        ),
+      );
+    },
+  );
 
   /// 清晰度与倍速菜单（标题栏；移动端全屏时在顶栏）。
   List<Widget> _menus({
@@ -1383,6 +1486,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           onRetry: _load,
         );
       }
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+        return MaterialPlayerError(
+          error: error,
+          sourceId: widget.sourceId,
+          onRetry: _load,
+        );
+      }
       return ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: Center(
@@ -1397,8 +1507,16 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       );
     }
     final touch = _touch;
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    return Column(
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
+    final material = style == AppPlatformStyle.material;
+    final location = _location;
+    VoidCallback? neighbor(int delta) {
+      final at = location == null ? null : _playlist?.neighbor(location, delta);
+      return at == null ? null : () => _openEpisode(at);
+    }
+
+    final content = Column(
       children: [
         Expanded(
           child: Stack(
@@ -1444,8 +1562,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                     fullscreen: _fullscreen.isFullscreen,
                     onToggleFullscreen: _toggleFullscreen,
                     onBack: _exitFullscreen,
-                    title: _unitTitle,
-                    actions: _menus(),
+                    title: material ? _item?.title : _unitTitle,
+                    subtitle: _unitTitle,
+                    onPrevious: neighbor(-1),
+                    onNext: neighbor(1),
+                    actions: material
+                        ? _materialActions(fullscreen: true)
+                        : _menus(),
                   ),
                 ),
               if (_playerError case final message? when fluent)
@@ -1476,5 +1599,14 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           ),
       ],
     );
+    return material
+        ? PlayerErrorCover(
+            playback: _playback,
+            message: _playerError,
+            sourceId: widget.sourceId,
+            onRetry: _load,
+            child: content,
+          )
+        : content;
   }
 }

@@ -14,6 +14,8 @@
 //
 // （profile 模式要用 flutter drive；`flutter test ... -d <设备>` 只支持 debug 模式。）
 
+import 'dart:io';
+
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -404,8 +406,31 @@ void main() {
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
 
+    /// 当前清晰度：安卓写在「更多」菜单里，其他平台直接显示在按钮上。
+    Future<void> expectQuality(
+      WidgetTester tester,
+      String label, {
+      String? reason,
+    }) async {
+      if (!Platform.isAndroid) {
+        expect(find.text(label), findsOneWidget, reason: reason);
+        return;
+      }
+      await tester.tap(findTooltip('更多'));
+      await tester.pumpAndSettle();
+      expect(find.text('清晰度 · $label'), findsOneWidget, reason: reason);
+      await tester.tapAt(const Offset(4, 300));
+      await tester.pumpAndSettle();
+    }
+
     Future<void> chooseQuality(WidgetTester tester, String label) async {
-      await tester.tap(findTooltip('清晰度'));
+      if (Platform.isAndroid) {
+        await tester.tap(findTooltip('更多'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('清晰度 · '));
+      } else {
+        await tester.tap(findTooltip('清晰度'));
+      }
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pump();
@@ -420,7 +445,7 @@ void main() {
       await pumpPage(tester, ep1);
       await pumpUntil(tester, playing, reason: '第 1 集开始播放');
       expect(find.text('第 1 集'), findsWidgets); // 标题栏与选集列表
-      expect(find.text('720p'), findsOneWidget);
+      await expectQuality(tester, '720p');
       expect(find.text('线路 B'), findsOneWidget);
 
       // 播放到 2 s 左右换到 360p（MP4）。
@@ -448,7 +473,7 @@ void main() {
       final read = await tester.runAsync(() => unit(ep1));
       expect(read!.read, isTrue);
       expect(read.position, 0);
-      expect(find.text('360p'), findsOneWidget, reason: '换集沿用清晰度');
+      await expectQuality(tester, '360p', reason: '换集沿用清晰度');
 
       // 看到 2 s 左右离开，再次打开从记录的位置继续。
       await tester.pump(const Duration(seconds: 2));

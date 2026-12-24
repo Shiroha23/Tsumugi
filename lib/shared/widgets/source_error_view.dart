@@ -3,7 +3,6 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sources/runtime/source_error_text.dart';
-import '../../sources/source.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
@@ -78,15 +77,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final onRetry = widget.onRetry;
     final verify = info.needsVerification && widget.sourceId != null;
     final detail = info.detail;
-    final description = info.needsVerification
-        ? switch (info.code) {
-            SourceErrorCode.loginRequired => '站点要求登录，请打开验证页手动登录后重试。',
-            _ when info.title != '需要验证' && detail != null => detail,
-            _ => '站点要求人机验证，请打开验证页手动完成后重试。',
-          }
-        : detail == null || detail.isEmpty
-        ? info.title
-        : '${info.title}：$detail';
+    final description = info.description;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final title = Text(info.needsVerification ? '需要验证' : '加载失败');
       final message = DefaultTextStyle.merge(

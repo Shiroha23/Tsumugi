@@ -1,0 +1,489 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
+import '../../../shared/webview/providers.dart';
+import '../../../sources/runtime/source_error_text.dart';
+import 'video_playback.dart';
+import 'video_touch_controls.dart' show formatVideoTime;
+
+/// 视频浮层固定用深色方案（docs/design/android.md §5.9）。
+class VideoOverlayTheme extends StatelessWidget {
+  const VideoOverlayTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: materialThemeOf(
+      context,
+      Brightness.dark,
+    ), // 滑块与水波需要 Material；全屏时外面不一定有。
+    child: Material(type: MaterialType.transparency, child: child),
+  );
+}
+
+/// 画面上的按钮与进度条（画板 A1-21、横屏 A2-17），要放在 [VideoOverlayTheme] 里。
+class MaterialVideoControls extends StatelessWidget {
+  const MaterialVideoControls({
+    super.key,
+    required this.state,
+    required this.position,
+    required this.fullscreen,
+    required this.onPlayPause,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onScrub,
+    required this.onSeek,
+    required this.onToggleFullscreen,
+  });
+
+  final VideoPlaybackState state;
+
+  /// 显示的位置；拖动进度条时为拖到的位置。
+  final Duration position;
+  final bool fullscreen;
+  final VoidCallback onPlayPause;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+  final ValueChanged<Duration>? onScrub;
+  final ValueChanged<Duration>? onSeek;
+  final VoidCallback onToggleFullscreen;
+
+  static const _target = kMinInteractiveDimension;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = fullscreen ? 24.0 : 12.0;
+    final bottom = fullscreen ? 16.0 : 8.0;
+    // 时间一行高 22（全屏图标），进度条的手柄高 20，横屏时两者间距 4。
+    const row = 22.0;
+    final trackCenter = bottom + row + (fullscreen ? 4 : 0) + 10;
+    final button = fullscreen ? 72.0 : 64.0;
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white38,
+        ),
+      ),
+      child: SafeArea(
+        // 横屏时避开挖孔；竖屏的画面在顶栏下面，用不到。
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: Transform.translate(
+                offset: Offset(0, fullscreen ? 0 : -button * 0.1),
+                child: _buttons(button),
+              ),
+            ),
+            Positioned(
+              left: side,
+              right: side,
+              bottom: trackCenter - _target / 2,
+              child: _progress(context),
+            ),
+            Positioned(
+              left: side,
+              right: side + _target,
+              bottom: bottom,
+              height: row,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    state.duration > Duration.zero
+                        ? '${formatVideoTime(position)} / ${formatVideoTime(state.duration)}'
+                        : formatVideoTime(position),
+                    maxLines: 1,
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            // 触控区 48，图标中心在时间那一行。
+            Positioned(
+              right: side + row / 2 - _target / 2,
+              bottom: bottom + row / 2 - _target / 2,
+              child: AppIconButton(
+                label: fullscreen ? '退出全屏' : '全屏',
+                icon: Icon(
+                  fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                  size: row,
+                ),
+                onPressed: onToggleFullscreen,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buttons(double size) {
+    final glyph = fullscreen ? 32.0 : 28.0;
+    Widget skip(String label, IconData icon, VoidCallback? onPressed) =>
+        Opacity(
+          opacity: fullscreen ? 1 : 0.9,
+          child: AppIconButton(
+            label: label,
+            icon: Icon(icon, size: glyph),
+            onPressed: onPressed,
+          ),
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      // 画板的间距从图标边缘算起，按钮的触控区比图标大一圈。
+      spacing: (fullscreen ? 48 : 24) - (_target - glyph) / 2,
+      children: [
+        skip('上一集', Icons.skip_previous, onPrevious),
+        AppVideoPlayButton(
+          label: state.playing ? '暂停' : '播放',
+          size: size,
+          onPressed: onPlayPause,
+          child: state.buffering
+              ? const AppProgressRing(color: Colors.white)
+              : Icon(
+                  state.playing ? Icons.pause : Icons.play_arrow,
+                  size: fullscreen ? 34 : 30,
+                  color: Colors.white,
+                ),
+        ),
+        skip('下一集', Icons.skip_next, onNext),
+      ],
+    );
+  }
+
+  Widget _progress(BuildContext context) {
+    final max = state.duration.inMilliseconds / 1000;
+    Duration at(double seconds) =>
+        Duration(milliseconds: (seconds * 1000).round());
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 6,
+        trackGap: 4,
+        trackShape: const VideoProgressTrackShape(),
+        thumbSize: const WidgetStatePropertyAll(Size(4, 20)),
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
+      ),
+      child: AppSlider(
+        semanticLabel: '播放进度',
+        value: (position.inMilliseconds / 1000).clamp(0, max > 0 ? max : 0),
+        max: max > 0 ? max : 1,
+        semanticFormatterCallback: (v) =>
+            '${formatVideoTime(at(v))}，共 ${formatVideoTime(state.duration)}',
+        onChanged: max > 0 && onScrub != null ? (v) => onScrub!(at(v)) : null,
+        onChangeEnd: max > 0 && onSeek != null ? (v) => onSeek!(at(v)) : null,
+      ),
+    );
+  }
+}
+
+/// 进度条的轨道：两段都是全圆角，没有停止点。
+class VideoProgressTrackShape extends SliderTrackShape
+    with BaseSliderTrackShape {
+  const VideoProgressTrackShape();
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+    required TextDirection textDirection,
+  }) {
+    final track = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    // 手柄半宽 2 加间隙。
+    final clearance = 2 + sliderTheme.trackGap!;
+    final ltr = textDirection == TextDirection.ltr;
+    void segment(double left, double right, Color color) {
+      if (right <= left) return;
+      context.canvas.drawRRect(
+        RRect.fromLTRBR(
+          left,
+          track.top,
+          right,
+          track.bottom,
+          Radius.circular(track.height / 2),
+        ),
+        Paint()..color = color,
+      );
+    }
+
+    final active = sliderTheme.activeTrackColor!;
+    final inactive = sliderTheme.inactiveTrackColor!;
+    final (before, after) = ltr ? (active, inactive) : (inactive, active);
+    // 轨道区域按手柄缩进了半宽 2，画到控件两端，与时间和全屏图标对齐。
+    segment(track.left - 2, thumbCenter.dx - clearance, before);
+    segment(thumbCenter.dx + clearance, track.right + 2, after);
+  }
+}
+
+/// 横屏全屏的顶栏（画板 A2-17）。
+class MaterialVideoTopBar extends StatelessWidget {
+  const MaterialVideoTopBar({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onBack,
+    required this.actions,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback? onBack;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => IconButtonTheme(
+    data: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: Colors.white),
+    ),
+    child: SafeArea(
+      bottom: false,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              AppIconButton(
+                label: '退出全屏',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: onBack,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(color: Colors.white),
+                  child: AppPageTitle(title, subtitle),
+                ),
+              ),
+              ...actions,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 顶栏里的白色文字按钮（倍速、选集）。
+class VideoTextButton extends StatelessWidget {
+  const VideoTextButton(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(primary: Colors.white),
+      ),
+      child: AppButton(
+        variant: AppButtonVariant.text,
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    );
+  }
+}
+
+/// 在底部面板里从 [items] 选一项（倍速、清晰度）。
+Future<T?> showVideoChoices<T>(
+  BuildContext context, {
+  required String title,
+  required List<AppMenuItem<T>> items,
+}) => showAppSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  builder: (context) => SingleChildScrollView(
+    child: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+          for (final item in items)
+            AppListTile(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              minTileHeight: 56,
+              selected: item.selected,
+              selectedColor: Theme.of(context).colorScheme.primary,
+              title: Text(item.label),
+              trailing: item.selected ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop(item.value),
+            ),
+        ],
+      ),
+    ),
+  ),
+);
+
+/// 播放器报错时，还没有播放过就用整块说明代替 [child]；已经在播放的（包括没有时长的
+/// 直播、报错后又恢复的）保留画面和控件。
+class PlayerErrorCover extends StatelessWidget {
+  const PlayerErrorCover({
+    super.key,
+    required this.playback,
+    required this.message,
+    required this.sourceId,
+    required this.onRetry,
+    required this.child,
+  });
+
+  final VideoPlayback playback;
+
+  /// 为 null 时没有出错。
+  final String? message;
+  final String sourceId;
+  final VoidCallback onRetry;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: playback,
+    builder: (context, state, child) => switch (message) {
+      final message?
+          when state.duration == Duration.zero &&
+              state.position == Duration.zero =>
+        MaterialPlayerError(
+          message: message,
+          sourceId: sourceId,
+          onRetry: onRetry,
+        ),
+      _ => child!,
+    },
+    child: child,
+  );
+}
+
+/// 画面区的出错说明（画板 A2-15）。[error] 为源的错误，[message] 为播放器的错误。
+class MaterialPlayerError extends ConsumerStatefulWidget {
+  const MaterialPlayerError({
+    super.key,
+    this.error,
+    this.message,
+    required this.sourceId,
+    required this.onRetry,
+  }) : assert(error != null || message != null);
+
+  final Object? error;
+  final String? message;
+  final String sourceId;
+  final VoidCallback onRetry;
+
+  @override
+  ConsumerState<MaterialPlayerError> createState() =>
+      _MaterialPlayerErrorState();
+}
+
+class _MaterialPlayerErrorState extends ConsumerState<MaterialPlayerError> {
+  bool _verifying = false;
+
+  Future<void> _verify() async {
+    setState(() => _verifying = true);
+    try {
+      final done = await ref
+          .read(sourceVerificationProvider)
+          .verifySource(widget.sourceId);
+      if (done && mounted) widget.onRetry();
+    } on Object catch (e) {
+      if (!mounted) return;
+      final info = describeSourceError(e);
+      showAppMessage(
+        context,
+        content: Text('无法打开验证页：${info.detail ?? info.title}'),
+      );
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: VideoOverlayTheme(child: Builder(builder: _content)),
+  );
+
+  Widget _content(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final info = widget.error == null
+        ? null
+        : describeSourceError(widget.error!);
+    final verify = info?.needsVerification ?? false;
+    final message = info?.description ?? widget.message!;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 32, color: scheme.error),
+            const SizedBox(height: 10),
+            Text(
+              verify ? info!.title : '播放出错',
+              style: theme.textTheme.bodyLarge!.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium!.copyWith(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            // 按钮高 40，触控区上下各多出 4。
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (verify)
+                  AppButton(
+                    onPressed: _verifying ? null : _verify,
+                    child: const Text('打开验证页'),
+                  ),
+                AppButton(
+                  variant: verify
+                      ? AppButtonVariant.text
+                      : AppButtonVariant.primary,
+                  onPressed: widget.onRetry,
+                  child: const Text('重试'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

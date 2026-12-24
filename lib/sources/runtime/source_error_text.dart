@@ -23,6 +23,19 @@ final class SourceErrorInfo {
 
   /// `E_CHALLENGE` / `E_LOGIN_REQUIRED`：需要用户在 WebView 中手动完成验证或登录。
   final bool needsVerification;
+
+  /// 完整的一句说明；需要验证或登录时说明要用户做什么。
+  String get description {
+    final detail = this.detail;
+    if (needsVerification) {
+      return switch (code) {
+        SourceErrorCode.loginRequired => '站点要求登录，请打开验证页手动登录后重试。',
+        _ when title != '需要验证' && detail != null => detail,
+        _ => '站点要求人机验证，请打开验证页手动完成后重试。',
+      };
+    }
+    return detail == null || detail.isEmpty ? title : '$title：$detail';
+  }
 }
 
 SourceErrorInfo describeSourceError(Object error) => switch (error) {

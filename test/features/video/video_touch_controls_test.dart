@@ -50,6 +50,7 @@ void main() {
     bool loading = false,
     bool fullscreen = false,
   }) async {
+    // 安卓的外观见 test/app/android_video_test.dart。
     final playback = FakePlayback(
       VideoPlaybackState(
         position: position,
@@ -60,6 +61,7 @@ void main() {
     final events = <String>[];
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
         home: Center(
           child: SizedBox(
             width: 800,
@@ -233,8 +235,9 @@ void main() {
   testWidgets('全屏：顶栏返回、退出全屏按钮', (tester) async {
     final (_, events) = await pump(tester, fullscreen: true);
     expect(find.text('第 1 集'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.tap(find.byIcon(Icons.fullscreen_exit));
+    // 顶栏的返回在前，底栏的按钮在后。
+    await tester.tap(findTooltip('退出全屏').first);
+    await tester.tap(findTooltip('退出全屏').last);
     await tester.pump();
     expect(events, ['back', 'fullscreen']);
   });
@@ -254,7 +257,7 @@ void main() {
     await tester.pump();
     expect(playback.calls, isEmpty);
 
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(findTooltip('退出全屏'));
     expect(events, ['back']);
   });
 }

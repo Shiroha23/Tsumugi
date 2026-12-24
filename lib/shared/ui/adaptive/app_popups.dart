@@ -660,12 +660,14 @@ class AppMenuChip<T> extends StatelessWidget {
   const AppMenuChip({
     super.key,
     required this.label,
+    this.semanticLabel,
     required this.selected,
     required this.items,
     required this.onSelected,
   });
 
   final String label;
+  final String? semanticLabel;
 
   /// 已选择了默认值之外的一项。
   final bool selected;
@@ -676,7 +678,7 @@ class AppMenuChip<T> extends StatelessWidget {
   Widget build(BuildContext context) => MenuAnchor(
     menuChildren: _menuItems(context, items, onSelected),
     builder: (context, controller, _) => _MaterialChip(
-      label: Text(label),
+      label: Text(label, semanticsLabel: semanticLabel),
       selected: selected,
       mutuallyExclusive: false,
       showCheckmark: false,

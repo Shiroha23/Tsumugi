@@ -18,11 +18,13 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
+import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../../common/reading_order.dart';
 import '../novel_routes.dart';
 import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
+import 'novel_reader_sheet.dart';
 import 'novel_reader_providers.dart';
 
 /// 小说阅读器。
@@ -63,6 +65,12 @@ const _footerExtent = 28.0;
 
 /// 当前阅读位置（供进度条与页脚使用，滚动时不必重建整章）。
 typedef _Progress = ({int position, bool atEnd});
+
+extension on _Progress {
+  int percentOf(int length) => atEnd || length == 0
+      ? 100
+      : (position * 100 / length).floor().clamp(0, 100);
+}
 
 class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   late String _unitId = widget.unitId;
@@ -600,9 +608,17 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       _ => const <Unit>[],
     };
     final unit = chapters.where((u) => u.id == _unitId).firstOrNull;
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
+    final material = style == AppPlatformStyle.material;
+    final paper = material ? theme.materialPaper : theme.paper;
     final styles = NovelTextStyles(
       prefs,
+      paper: paper,
+      titleStyle: material
+          ? Theme.of(context).textTheme.bodyMedium!
+                .copyWith(fontSize: 13, color: paper.muted)
+          : null,
       textScaler: MediaQuery.textScalerOf(context),
       fontFallback: fluent
           ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
@@ -829,6 +845,47 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         ),
       );
     }
+    if (material) {
+      final pages = prefs.mode == NovelReaderMode.paged ? _pages?.length : null;
+      return MaterialReaderFrame(
+        background: paper.background,
+        pageTheme: materialThemeOf(context, paper.brightness),
+        focusNode: _focusNode,
+        onKeyEvent: _onKey,
+        showControls: showToolbar,
+        title: detail.value?.title ?? '',
+        subtitle: unit?.title ?? '',
+        onContents: () => _showSheet(chapters, 0),
+        onSettings: () => _showSheet(chapters, 1),
+        controls: ValueListenableBuilder(
+          valueListenable: _progress,
+          builder: (context, p, _) => ReaderControlBar(
+            // 整章一屏放得下时没有滚动距离，按已读完显示。
+            value: pages != null
+                ? _pageIndex.toDouble()
+                : p.atEnd
+                ? 1
+                : _scrollFraction(),
+            max: pages == null ? (readable ? 1 : 0) : pages - 1,
+            divisions: pages != null && pages > 1 ? pages - 1 : null,
+            sliderLabel: '章节进度',
+            caption: readable ? '${p.percentOf(chapter.length)}%' : '',
+            captionOf: (v) => pages == null
+                ? '${(v * 100).round()}%'
+                : '${v.round() + 1} / $pages',
+            onSeek: _seek,
+            // 章节列表失败时保持可点，点击即重试。
+            onPrevious: _neighbor(-1) != null || detail is AsyncError
+                ? () => _previousChapter(toEnd: false)
+                : null,
+            onNext: _neighbor(1) != null || detail is AsyncError
+                ? _nextChapter
+                : null,
+          ),
+        ),
+        body: SafeArea(child: body),
+      );
+    }
     return Theme(
       data: ThemeData(
         splashFactory: NoSplash.splashFactory,
@@ -927,7 +984,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   Widget _endOfChapter(NovelTextStyles styles, String message) {
     final end = _EndOfChapter(
       message: message,
-      color: styles.prefs.theme.muted,
+      color: styles.paper.muted,
       chapters: _detail,
       next: _neighbor(1),
       onNext: _nextChapter,
@@ -976,7 +1033,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       NovelDivider() => SizedBox(
         key: key,
         height: styles.dividerExtent,
-        child: Center(child: AppDivider(color: styles.prefs.theme.muted)),
+        child: Center(child: AppDivider(color: styles.paper.muted)),
       ),
     };
   }
@@ -1031,7 +1088,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                 ),
                 textScaler: styles.textScaler,
               ),
-              SizedBox(height: gap + styles.prefs.fontSize),
+              SizedBox(
+                height: styles.titleStyle == null
+                    ? gap + styles.prefs.fontSize
+                    : 14,
+              ),
               for (var i = 0; i < chapter.blocks.length; i++) ...[
                 if (i > 0) SizedBox(height: gap),
                 _block(styles, chapter, i, key: _blockKeys[i]),
@@ -1047,7 +1108,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
 
   Widget _buildPaged(NovelTextStyles styles, NovelChapter chapter, Unit? unit) {
     final pad = styles.padding;
-    final muted = TextStyle(color: styles.prefs.theme.muted, fontSize: 12);
+    final muted = TextStyle(color: styles.paper.muted, fontSize: 12);
     return LayoutBuilder(
       builder: (context, constraints) {
         final area = Size(
@@ -1085,7 +1146,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                       height: _headerExtent,
                       child: Text(
                         unit?.title ?? '',
-                        style: muted,
+                        style: styles.titleStyle ?? muted,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1162,6 +1223,26 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       setState(() => _showToolbar = false);
       if (picked.id != _unitId) _openChapter(picked);
     }
+  }
+
+  /// 安卓的目录与阅读设置在同一个面板里（画板 A1-24）；[tab] 为先显示的一页。
+  Future<void> _showSheet(List<Unit> chapters, int tab) async {
+    if (tab == 0 && chapters.isEmpty) {
+      _chaptersUnavailable();
+      return;
+    }
+    final picked = await showAppSheet<Unit>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => NovelReaderSheet(
+        chapters: chapters,
+        current: chapters.indexWhere((u) => u.id == _unitId),
+        initialTab: tab,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _showToolbar = false);
+    if (picked.id != _unitId) _openChapter(picked);
   }
 
   Future<void> _showSettings() => showAppSheet<void>(
@@ -1381,9 +1462,7 @@ class _BottomBar extends StatelessWidget {
               valueListenable: progress,
               builder: (context, p, _) {
                 final pages = pageCount;
-                final percent = p.atEnd || chapterLength == 0
-                    ? 100
-                    : (p.position * 100 / chapterLength).floor().clamp(0, 100);
+                final percent = p.percentOf(chapterLength);
                 return Row(
                   children: [
                     Expanded(
@@ -1654,7 +1733,7 @@ class _SettingsSheet extends ConsumerWidget {
           Wrap(
             spacing: 8,
             children: [
-              for (final theme in NovelReaderTheme.values)
+              for (final theme in NovelReaderTheme.standard)
                 f.Tooltip(
                   message: theme.label,
                   child: Semantics(
@@ -1745,7 +1824,7 @@ class _SettingsSheet extends ConsumerWidget {
             const SizedBox(height: 12),
             AppSegmented<NovelReaderTheme>(
               segments: [
-                for (final t in NovelReaderTheme.values)
+                for (final t in NovelReaderTheme.standard)
                   AppSegment(value: t, label: Text(t.label)),
               ],
               selected: prefs.theme,

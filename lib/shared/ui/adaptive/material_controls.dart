@@ -833,3 +833,40 @@ class AppExtendedFab extends StatelessWidget {
     label: Text(label),
   );
 }
+
+/// 视频画面中央的播放 / 暂停（android.md §5.9）：黑底 0.45，
+/// 边长 64 时圆角 20，72 时 24。
+class AppVideoPlayButton extends StatelessWidget {
+  const AppVideoPlayButton({
+    super.key,
+    required this.label,
+    required this.size,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String label;
+  final double size;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    excludeFromSemantics: true,
+    child: Semantics(
+      label: label,
+      button: true,
+      child: _TapSurface(
+        color: Colors.black.withValues(alpha: 0.45),
+        foreground: Colors.white,
+        shape: _rounded(size == 64 ? 20 : 24),
+        onTap: onPressed,
+        child: SizedBox.square(
+          dimension: size,
+          child: Center(child: child),
+        ),
+      ),
+    ),
+  );
+}

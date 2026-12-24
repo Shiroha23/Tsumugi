@@ -100,7 +100,9 @@ abstract final class AppIcons {
         Icons.leaderboard ||
         Icons.leaderboard_outlined ||
         Icons.leaderboard_rounded => WindowsIcons.area_chart,
-        Icons.list || Icons.list_rounded => WindowsIcons.list,
+        Icons.list ||
+        Icons.list_rounded ||
+        Icons.format_list_bulleted_rounded => WindowsIcons.list,
         Icons.menu || Icons.menu_rounded => WindowsIcons.global_nav_button,
         Icons.menu_book ||
         Icons.menu_book_outlined ||

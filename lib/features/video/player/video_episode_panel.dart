@@ -17,6 +17,7 @@ class VideoEpisodePanel extends StatelessWidget {
     required this.readUnitIds,
     required this.onOpen,
     required this.onSwitchLine,
+    this.shrinkWrap = false,
   });
 
   final VideoPlaylist playlist;
@@ -26,6 +27,9 @@ class VideoEpisodePanel extends StatelessWidget {
   final Set<String> readUnitIds;
   final ValueChanged<EpisodeLocation> onOpen;
   final ValueChanged<int> onSwitchLine;
+
+  /// 安卓：放在底部面板里时按内容取高。
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +141,10 @@ class VideoEpisodePanel extends StatelessWidget {
       );
     }
 
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _material(context, line, units);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -209,6 +217,116 @@ class VideoEpisodePanel extends StatelessWidget {
                   },
                 ),
         ),
+      ],
+    );
+  }
+
+  /// 安卓（画板 A1-21）：标题、线路与剧集网格。
+  Widget _material(BuildContext context, int line, List<Unit> units) {
+    const gap = 12.0;
+    final lines = playlist.lines;
+    String nameOf(int i) =>
+        lines[i].name.isEmpty ? '线路 ${i + 1}' : lines[i].name;
+    void switchTo(int i) {
+      if (i != line) onSwitchLine(i);
+    }
+
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return CustomScrollView(
+      shrinkWrap: shrinkWrap,
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, shrinkWrap ? 0 : 16, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Semantics(
+              header: true,
+              child: Text('选集', style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+        ),
+        // 按钮组、芯片与剧集的占位都比外观高，间距相应减少。
+        if (lines.length > 1 && lines.length <= 3)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, gap - 4, 16, gap - 6),
+            sliver: SliverToBoxAdapter(
+              child: AppSegmented<int>(
+                expand: true,
+                segments: [
+                  for (var i = 0; i < lines.length; i++)
+                    AppSegment(value: i, label: Text(nameOf(i))),
+                ],
+                selected: line,
+                onChanged: switchTo,
+              ),
+            ),
+          )
+        else if (lines.length > 3)
+          SliverPadding(
+            padding: const EdgeInsets.only(top: gap - 8, bottom: gap - 10),
+            sliver: SliverToBoxAdapter(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (var i = 0; i < lines.length; i++)
+                      AppChoiceChip(
+                        label: Text(nameOf(i)),
+                        selected: i == line,
+                        onSelected: (_) => switchTo(i),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          const SliverPadding(padding: EdgeInsets.only(top: gap - 2)),
+        if (units.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('没有剧集')),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottom),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) => SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: AppEpisodeCell.columnsFor(
+                    context,
+                    constraints.crossAxisExtent,
+                    units.map((unit) => unit.title),
+                  ),
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 4,
+                  mainAxisExtent: AppEpisodeCell.extentOf(context),
+                ),
+                itemCount: units.length,
+                itemBuilder: (context, i) {
+                  final unit = units[i];
+                  final playing = current?.line == line && current?.index == i;
+                  final read = readUnitIds.contains(unit.id);
+                  return AppEpisodeCell(
+                    title: unit.title,
+                    semanticLabel: playing
+                        ? '${unit.title}，正在播放'
+                        : read
+                        ? '${unit.title}，已看'
+                        : null,
+                    muted: read,
+                    selected: playing,
+                    onTap: playing
+                        ? null
+                        : () => onOpen((line: line, index: i)),
+                  );
+                },
+              ),
+            ),
+          ),
       ],
     );
   }

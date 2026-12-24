@@ -408,7 +408,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('上下滚动'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('护眼'));
+    await tester.tap(findTooltip('米黄'));
     await tester.pumpAndSettle();
     expect(r.app.novelPreferences.value.mode, NovelReaderMode.scroll);
     expect(r.app.novelPreferences.value.theme, NovelReaderTheme.sepia);

@@ -21,6 +21,7 @@ import '../../../shared/webview/providers.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/source.dart';
+import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../detail/comic_routes.dart';
 import 'reader_page_image.dart';
@@ -508,11 +509,14 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   // ---------------------------------------------------------------------------
   // 纵向模式的几何
 
+  /// 纵向模式每页下方的间距（安卓为 4，黑底露出来）。
+  double _pageGap = 0;
+
   double _extentOf(int index, int count) {
     if (index >= count) return _trailerExtent;
     final w = _viewportWidth;
     if (w <= 0) return 400;
-    return w / (_aspects[index] ?? _defaultAspect);
+    return w / (_aspects[index] ?? _defaultAspect) + _pageGap;
   }
 
   double _offsetOf(int page, int count) {
@@ -818,6 +822,47 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         ),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      final count = images?.length ?? 0;
+      return MaterialReaderFrame(
+        background: Colors.black,
+        pageTheme: materialThemeOf(context, Brightness.dark),
+        focusNode: _focusNode,
+        onKeyEvent: _onKey,
+        // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
+        showControls:
+            _showToolbar || chapter.hasError || images?.isEmpty == true,
+        title: detail.value?.title ?? '',
+        subtitle: unit?.title ?? '',
+        onContents: _showContents,
+        onSettings: () => showAppSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => const _SettingsSheet(),
+        ),
+        badge: count == 0
+            ? null
+            : _PageBadge(text: _atTrailer ? '本章完' : '${_page + 1} / $count'),
+        controls: ReaderControlBar(
+          value: _page.toDouble(),
+          max: count - 1.0,
+          divisions: count > 1 ? count - 1 : null,
+          rtl: _mode == ReaderMode.rightToLeft,
+          sliderLabel: '漫画页码',
+          caption: count == 0 ? '' : '${_page + 1} / $count',
+          captionOf: (v) => '${v.round() + 1} / $count',
+          onSeek: (v) => _jumpTo(v.round()),
+          // 章节列表失败时保持可点，点击即重试。
+          onPrevious: _neighbor(-1) != null || detail is AsyncError
+              ? () => _previousChapter(toLastPage: false)
+              : null,
+          onNext: _neighbor(1) != null || detail is AsyncError
+              ? () => _nextChapterIntent(explicit: true)
+              : null,
+        ),
+        body: body,
+      );
+    }
     return Theme(
       data: ThemeData(
         splashFactory: NoSplash.splashFactory,
@@ -888,6 +933,35 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _showContents() async {
+    final chapters = _chapters;
+    if (chapters.isEmpty) {
+      _chaptersUnavailable();
+      return;
+    }
+    final picked = await showAppSheet<Unit>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ReaderSheetTitle('目录（${chapters.length}）'),
+          Flexible(
+            child: ReaderContentsList(
+              chapters: chapters,
+              current: _chapterIndex,
+              onPick: Navigator.of(context).pop,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _showToolbar = false);
+    if (picked.id != _unitId) _openChapter(picked);
   }
 
   void _revealFluentToolbar() {
@@ -1023,7 +1097,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
   Widget _buildVertical(ComicReaderChapter chapter) {
     final count = chapter.images.length;
     final unitId = _unitId;
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
+    _pageGap = style == AppPlatformStyle.material ? 4 : 0;
     return Builder(
       builder: (viewportContext) {
         final column = Center(
@@ -1049,7 +1125,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                       if (i >= count) {
                         return _endOfChapter('本章完');
                       }
-                      return ReaderPageImage(
+                      final page = ReaderPageImage(
                         key: ValueKey('page-$_unitId-$i'),
                         image: _provider(chapter, i),
                         pageNumber: i + 1,
@@ -1059,6 +1135,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                         fit: BoxFit.fitWidth,
                         onAspectRatio: (a) => _onAspect(unitId, i, a, count),
                       );
+                      return _pageGap == 0
+                          ? page
+                          : Padding(
+                              padding: EdgeInsets.only(bottom: _pageGap),
+                              child: page,
+                            );
                     },
                   ),
                 );
@@ -1332,6 +1414,71 @@ class _PageBadge extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 安卓的阅读设置（画板 A2-14）。
+class _SettingsSheet extends ConsumerWidget {
+  const _SettingsSheet();
+
+  static const _modes = [
+    (ReaderMode.rightToLeft, '右→左', '从右往左翻页'),
+    (ReaderMode.leftToRight, '左→右', '从左往右翻页'),
+    (ReaderMode.vertical, '纵向滚动', '纵向滚动'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs =
+        ref.watch(readerSettingsProvider).value ?? const ReaderPreferences();
+    final notifier = ref.read(readerSettingsProvider.notifier);
+    return SingleChildScrollView(
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ReaderSheetTitle('阅读设置'),
+            const AppGroupTitle(
+              '翻页方式',
+              // 按钮组的触控区上下各多出 4。
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: AppSegmented<ReaderMode>(
+                expand: true,
+                segments: [
+                  for (final (mode, label, spoken) in _modes)
+                    AppSegment(
+                      value: mode,
+                      label: Text(label, semanticsLabel: spoken),
+                    ),
+                ],
+                selected: prefs.mode,
+                onChanged: notifier.setMode,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: AppSettingsGroup(
+                children: [
+                  AppSwitchTile(
+                    title: const Text('自动进入下一章'),
+                    subtitle: const Text('读到本章末尾后继续翻页即可'),
+                    value: prefs.autoNextChapter,
+                    onChanged: (v) =>
+                        notifier.change((p) => p.copyWith(autoNextChapter: v)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {

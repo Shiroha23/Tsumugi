@@ -14,16 +14,22 @@ final class NovelTextStyles {
     this.prefs, {
     this.textScaler = TextScaler.noScaling,
     this.fontFallback = const [],
-  });
+    NovelPaper? paper,
+    this.titleStyle,
+  }) : paper = paper ?? prefs.theme.paper;
 
   final NovelReaderPreferences prefs;
   final TextScaler textScaler;
   final List<String> fontFallback;
+  final NovelPaper paper;
+
+  /// 正文开头章节名的样式；为 null 时同二级标题。
+  final TextStyle? titleStyle;
 
   late final TextStyle body = TextStyle(
     fontSize: prefs.fontSize,
     height: prefs.lineHeight,
-    color: prefs.theme.foreground,
+    color: paper.foreground,
     fontFamily: prefs.font.families?.first ?? fontFallback.firstOrNull,
     fontFamilyFallback: fontFallback.isEmpty
         ? prefs.font.families
@@ -31,7 +37,7 @@ final class NovelTextStyles {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
-  late final TextStyle quote = body.copyWith(color: prefs.theme.muted);
+  late final TextStyle quote = body.copyWith(color: paper.muted);
 
   TextStyle heading(NovelParagraphKind kind) => body.copyWith(
     fontSize:
@@ -46,7 +52,8 @@ final class NovelTextStyles {
   );
 
   /// 章节标题（滚动模式的正文开头）。
-  late final TextStyle chapterTitle = heading(NovelParagraphKind.heading2);
+  late final TextStyle chapterTitle =
+      titleStyle ?? heading(NovelParagraphKind.heading2);
 
   /// 段落间距。
   double get paragraphGap => prefs.fontSize * prefs.paragraphSpacing;
@@ -101,7 +108,7 @@ final class NovelTextStyles {
           ? null
           : TextDecoration.combine(decorations),
       fontSize: s.annotation ? (base.fontSize ?? 16) * 0.6 : null,
-      color: s.annotation ? prefs.theme.muted : null,
+      color: s.annotation ? paper.muted : null,
     );
   }
 
