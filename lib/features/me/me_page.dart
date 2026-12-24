@@ -8,7 +8,7 @@ import '../../shared/download/providers.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
-import '../downloads/downloads_view.dart' show formatBytes;
+import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
 import '../settings/fluent_settings_page.dart';
 import '../settings/material_settings_page.dart';
 import 'me_routes.dart';
@@ -114,6 +114,8 @@ class _MaterialMePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 外壳一直保留本页，下载增删后要重新统计。
+    listenDownloadUsage(ref);
     final downloads = ref.watch(downloadItemsProvider).value?.length;
     final bytes = ref.watch(downloadTotalBytesProvider).value;
     Widget row(IconData icon, String title, String subtitle, String route) =>

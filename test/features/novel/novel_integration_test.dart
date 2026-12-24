@@ -69,8 +69,8 @@ void main() {
     await app.pump(tester);
     app.router.go('/search');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppChoiceChip, '小说'));
-    await tester.pumpAndSettle();
+    // 只有一种类型的源时没有类型筛选。
+    expect(find.byType(AppChoiceChip), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('search-field')), '钟表');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();

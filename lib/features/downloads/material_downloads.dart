@@ -219,11 +219,16 @@ class _MaterialDownloadRow extends ConsumerWidget {
                   : 0.0),
         );
     final state = DownloadsList._summary(units).replaceFirst(' · ', '');
-    final subtitle = active
+    final sources = ref.watch(installedSourcesProvider()).value;
+    final removed =
+        sources != null && sources.every((s) => s.id != item.sourceId);
+    final progress = active
         ? '$state · 已完成 ${done.length}/${units.length} $label'
         : done.length == units.length
         ? '${done.length} $label · $size'
         : '$state · 已完成 ${done.length}/${units.length} $label · $size';
+    // 删除源时可保留下载（architecture §4.5）。
+    final subtitle = removed ? '源已删除 · $progress' : progress;
     Widget cover() => CoverImage(
       width: 40,
       borderRadius: BorderRadius.circular(8),

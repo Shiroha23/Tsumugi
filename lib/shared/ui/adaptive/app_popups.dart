@@ -75,9 +75,10 @@ Future<T?> showAppDialog<T>({
     );
   }
   if (sheet && _material(context)) {
-    return showAppSheet<T>(
+    return _showMaterialSheet<T>(
       context: context,
       isScrollControlled: true,
+      dismissible: barrierDismissible,
       builder: builder ?? standard,
     );
   }

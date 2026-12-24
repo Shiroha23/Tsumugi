@@ -242,6 +242,29 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('点遮罩或下滑不关闭导入面板，已粘贴的内容保留', (tester) async {
+    await pumpPage(tester);
+    await openImportDialog(tester);
+    await tester.enterText(find.byType(TextField), '已粘贴的内容');
+    await tester.pump();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.fling(
+      find.text('从文件、剪贴板或粘贴的内容导入。'),
+      const Offset(0, 400),
+      2000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('已粘贴的内容'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('非法 JSON 显示错误并停留在输入步骤', (tester) async {
     await pumpPage(tester);
     await openImportDialog(tester);

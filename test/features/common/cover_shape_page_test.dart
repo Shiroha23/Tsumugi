@@ -358,7 +358,19 @@ void main() {
               .first,
         );
         expect(_ratio(cover), closeTo(ratio, .001), reason: id);
-        if (style != AppPlatformStyle.fluent) expect(cover.width, width);
+        switch (style) {
+          case AppPlatformStyle.fluent:
+            break;
+          case AppPlatformStyle.cupertino:
+            expect(cover.width, width);
+          case AppPlatformStyle.material:
+            // 与封面网格同宽：920 减去左右 24，竖版 5 列、横版 3 列，间距 12。
+            final columns = id == 'com.example.l' ? 3 : 5;
+            expect(
+              cover.width,
+              closeTo((920 - 48 - (columns - 1) * 12) / columns, .01),
+            );
+        }
       }
       expect(tester.takeException(), isNull);
       await app.dispose(tester);

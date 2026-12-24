@@ -473,8 +473,11 @@ class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T>
     required super.barrierOnTapHint,
     required super.modalBarrierColor,
     required this.reduceMotion,
+    required bool dismissible,
     super.constraints,
   }) : super(
+         isDismissible: dismissible,
+         enableDrag: dismissible,
          showDragHandle: false,
          // 内容很高时停在状态栏之下。
          useSafeArea: true,
@@ -567,6 +570,8 @@ Future<T?> _showMaterialSheet<T>({
   required WidgetBuilder builder,
   required bool isScrollControlled,
   BoxConstraints? constraints,
+  // 为 false 时点遮罩、下滑与读屏点拖动条都不关闭，只能用面板里的按钮或系统返回。
+  bool dismissible = true,
 }) {
   // 面板盖住底部导航栏与导航轨（画板 A2-9、A2-11）。
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -576,7 +581,7 @@ Future<T?> _showMaterialSheet<T>({
       builder: (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const _SheetHandle(),
+          _SheetHandle(dismissible: dismissible),
           Flexible(child: builder(context)),
         ],
       ),
@@ -590,21 +595,20 @@ Future<T?> _showMaterialSheet<T>({
       barrierOnTapHint: labels.scrimOnTapHint(labels.bottomSheetLabel),
       modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
+      dismissible: dismissible,
     ),
   );
 }
 
 /// 拖动条：32×4，上 22 下 18（画板 A2-9），读屏时可点它关闭面板。
 class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
+  const _SheetHandle({required this.dismissible});
+
+  final bool dismissible;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    container: true,
-    button: true,
-    onTap: () => Navigator.of(context).maybePop(),
-    child: Padding(
+  Widget build(BuildContext context) {
+    final handle = Padding(
       padding: const EdgeInsets.only(top: 22, bottom: 18),
       child: Container(
         width: 32,
@@ -614,8 +618,16 @@ class _SheetHandle extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
         ),
       ),
-    ),
-  );
+    );
+    if (!dismissible) return handle;
+    return Semantics(
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      container: true,
+      button: true,
+      onTap: () => Navigator.of(context).maybePop(),
+      child: handle,
+    );
+  }
 }
 
 /// 底部面板里的一步流程（画板 A2-13）：标题、说明、可滚动的内容与右下方的按钮。

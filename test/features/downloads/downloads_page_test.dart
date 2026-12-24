@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -278,6 +280,11 @@ void main() {
     app.router.go(MeRoutes.downloads);
     await app.pump(tester, size: const Size(390, 900));
     await tester.pumpAndSettle();
+    // 源还没安装：保留下来的下载标出「源已删除」。
+    expect(find.text('源已删除 · 1 话 · 1.0 KB'), findsOneWidget);
+    await app.install(tester, [fakeManifestJson(source)]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('源已删除'), findsNothing);
 
     final storage = find.byKey(const ValueKey('download-storage-overview'));
     Finder inStorage(Finder f) => find.descendant(of: storage, matching: f);
@@ -310,6 +317,62 @@ void main() {
     );
     expect(find.text('1 话 · 1.0 KB'), findsOneWidget);
     expect(findTooltip('全部暂停'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Android 停留在「我的」时，下载完成后重新统计占用', (tester) async {
+    final now = DateTime(2026, 12, 17);
+    DownloadUnit unit(DownloadStatus status) => DownloadUnit(
+      sourceId: 'com.example.download',
+      itemId: 'item',
+      unitId: 'c1',
+      title: '第 1 话',
+      groupName: '',
+      index: 1,
+      status: status,
+      completedFiles: 1,
+      totalFiles: 2,
+      bytes: 1024,
+      errorCode: null,
+      queueOrder: 1,
+      updatedAt: now,
+    );
+    final units = StreamController<List<DownloadUnit>>();
+    addTearDown(units.close);
+    var total = 1024;
+    final app = AppHarness(
+      FakeFactory(),
+      style: AppPlatformStyle.material,
+      overrides: [
+        downloadItemsProvider.overrideWith(
+          (ref) => Stream.value([
+            DownloadItem(
+              item: const LibraryItem(
+                sourceId: 'com.example.download',
+                itemId: 'item',
+                title: '虚构作品',
+                mediaType: MediaType.comic,
+              ),
+              detail: null,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ]),
+        ),
+        allDownloadUnitsProvider.overrideWith((ref) => units.stream),
+        downloadTotalBytesProvider.overrideWith((ref) async => total),
+      ],
+    );
+    units.add([unit(DownloadStatus.running)]);
+    app.router.go(MeRoutes.root);
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('已下载 1 部 · 占用 1.0 KB'), findsOneWidget);
+
+    total = 2048;
+    units.add([unit(DownloadStatus.done)]);
+    await tester.pumpAndSettle();
+    expect(find.text('已下载 1 部 · 占用 2.0 KB'), findsOneWidget);
     await app.dispose(tester);
   });
 
