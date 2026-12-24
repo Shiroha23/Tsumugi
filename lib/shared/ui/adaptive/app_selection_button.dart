@@ -180,6 +180,15 @@ class _FilterButton extends StatelessWidget {
         onTap: onSelected == null ? null : () => onSelected!(!selected),
       );
     }
+    if (!_fluent(context)) {
+      return _CupertinoChip(
+        label: label,
+        avatar: avatar,
+        selected: selected,
+        mutuallyExclusive: mutuallyExclusive,
+        onTap: onSelected == null ? null : () => onSelected!(!selected),
+      );
+    }
     return AppSelectionButton(
       selected: selected,
       mutuallyExclusive: mutuallyExclusive,

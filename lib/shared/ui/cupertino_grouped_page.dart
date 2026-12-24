@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 import 'adaptive/adaptive.dart';
 import 'app_page.dart';
+import 'cupertino_layout.dart';
 
 /// iOS 以分组列表为主体的页面（docs/design/ios.md §1.1、§5）：grouped 背景，
 /// 下面是一列分组，间距 20。
@@ -60,9 +61,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     );
     final surface = CupertinoColors.secondarySystemGroupedBackground
         .resolveFrom(context);
-    final physics = onRefresh == null
-        ? null
-        : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+    final physics = onRefresh == null ? null : cupertinoRefreshPhysics;
     final refresh = onRefresh == null
         ? null
         : CupertinoSliverRefreshControl(onRefresh: onRefresh);

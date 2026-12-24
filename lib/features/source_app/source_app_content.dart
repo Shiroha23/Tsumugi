@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSliverRefreshControl;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderSliver;
@@ -7,6 +9,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/platform_style.dart';
@@ -27,6 +30,7 @@ import 'material_source_app.dart';
 import 'source_app_banner.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
+import 'touch_cover_row.dart';
 
 class SourceAppContent extends StatelessWidget {
   const SourceAppContent({
@@ -93,21 +97,39 @@ class SourceAppContent extends StatelessWidget {
           : sliver;
     }
 
-    return AppRefreshIndicator(
-      onRefresh: () => controller.refresh(instance),
-      child: CustomScrollView(
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    return _refreshable(
+      context,
+      CustomScrollView(
         primary: false,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: cupertino
+            ? cupertinoRefreshPhysics
+            : const AlwaysScrollableScrollPhysics(),
         scrollCacheExtent: const ScrollCacheExtent.viewport(1),
         slivers: [
+          if (cupertino)
+            CupertinoSliverRefreshControl(
+              onRefresh: () => controller.refresh(instance),
+            ),
           for (var index = 0; index < page.sections.length; index++)
             sectionSliver(index),
           if (AppPlatformStyle.of(context) == AppPlatformStyle.material)
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          if (cupertino) const SliverToBoxAdapter(child: SizedBox(height: 30)),
         ],
       ),
     );
   }
+
+  /// iOS 的下拉刷新是滚动视图里的 sliver，不用外层组件。
+  Widget _refreshable(BuildContext context, Widget child) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? child
+      : AppRefreshIndicator(
+          onRefresh: () => controller.refresh(instance),
+          child: child,
+        );
 
   Widget _feed(BuildContext context, EdgeInsets contentInsets) {
     if (active &&
@@ -134,6 +156,9 @@ class SourceAppContent extends StatelessWidget {
       controller: controller,
       instance: instance,
     );
+    final onRefresh = AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+        ? () => controller.refresh(instance)
+        : null;
     final list = switch (page.definition.layout) {
       AppFeedLayout.list => SearchItemList(
         sourceId: source.id,
@@ -143,9 +168,13 @@ class SourceAppContent extends StatelessWidget {
         emptyMessage: emptyMessage,
         active: active,
         onItemTap: tap,
-        header: header,
+        // 列表不像网格那样自带顶部内边距。
+        header: onRefresh == null
+            ? header
+            : Padding(padding: const EdgeInsets.only(bottom: 8), child: header),
         waiting: waiting,
         contentInsets: contentInsets,
+        onRefresh: onRefresh,
       ),
       _ => SearchItemGrid(
         shape: page.definition.coverShape ?? _sourceShape,
@@ -159,25 +188,21 @@ class SourceAppContent extends StatelessWidget {
         header: header,
         waiting: waiting,
         contentInsets: contentInsets,
+        onRefresh: onRefresh,
       ),
     };
-    return AppRefreshIndicator(
-      onRefresh: () => controller.refresh(instance),
-      child: list,
-    );
+    return _refreshable(context, list);
   }
 
   bool _isCoverRow(BuildContext context, AppSection section) {
     switch (AppPlatformStyle.of(context)) {
       case AppPlatformStyle.fluent:
         break;
-      case AppPlatformStyle.material:
-        // 手机的网格与排行仍为多行（android.md §5.7）。
+      case AppPlatformStyle.material || AppPlatformStyle.cupertino:
+        // 手机的网格与排行仍为多行（android.md §5.7、ios.md §5.24）。
         if (WindowClass.of(context) == WindowClass.compact) {
           return section.type == AppSectionType.row;
         }
-      case AppPlatformStyle.cupertino:
-        return false;
     }
     final sections = page.definition.sections;
     return switch (section.type) {
@@ -233,11 +258,10 @@ class SourceAppContent extends StatelessWidget {
     int index,
     bool empty,
   ) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _materialSection(context, section, view, index, empty);
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) {
+      return _touchSection(context, section, view, index, empty);
     }
     final theme = Theme.of(context);
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final config = section.switchConfig;
     final result = view.result;
     final coverRow = _isCoverRow(context, section);
@@ -249,29 +273,22 @@ class SourceAppContent extends StatelessWidget {
           // Fluent 照画板：标题到内容一律 10，不分横排、网格、排行。
           padding: EdgeInsetsDirectional.only(
             start: gutter,
-            end: fluent && section.more != null
+            end: section.more != null
                 ? gutter - f.kDefaultButtonPadding.end
                 : gutter,
-            bottom: fluent ? 10 : 0,
+            bottom: 10,
           ),
           child: Row(
             children: [
               if (section.title case final title?)
-                Expanded(
-                  child: Text(
-                    title,
-                    style: fluent
-                        ? theme.textTheme.titleLarge
-                        : theme.textTheme.titleMedium,
-                  ),
-                )
+                Expanded(child: Text(title, style: theme.textTheme.titleLarge))
               else
                 const Spacer(),
               if (section.more case final more?)
                 AppButton(
                   variant: AppButtonVariant.text,
                   onPressed: () => onLink(more),
-                  child: Text(fluent ? '查看全部' : '更多 ›'),
+                  child: const Text('查看全部'),
                 ),
             ],
           ),
@@ -279,7 +296,7 @@ class SourceAppContent extends StatelessWidget {
       if (config != null)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, fluent ? 10 : 0),
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
           child: Row(
             spacing: 8,
             children: [
@@ -336,9 +353,7 @@ class SourceAppContent extends StatelessWidget {
             _sectionSkeleton(context, section)
           else if (result.hasError)
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: fluent ? gutter - 12 : gutter,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: gutter - 12),
               child: SourceErrorView(
                 key: ValueKey(index),
                 error: result.error!,
@@ -350,7 +365,7 @@ class SourceAppContent extends StatelessWidget {
             )
           else if (empty)
             Padding(
-              padding: EdgeInsets.fromLTRB(gutter, fluent ? 0 : 12, gutter, 12),
+              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
               child: const Text('暂无内容'),
             )
           else
@@ -360,8 +375,9 @@ class SourceAppContent extends StatelessWidget {
     );
   }
 
-  /// 安卓的分区（android.md §5.7）。带按钮的标题行高 48，已含画板里标题上下的间距。
-  Widget _materialSection(
+  /// 安卓与 iOS 的分区（android.md §5.7、ios.md §5.17）。安卓带按钮的标题行高 48，
+  /// iOS 高 44，都已含画板里标题上下的大部分间距。
+  Widget _touchSection(
     BuildContext context,
     AppSection section,
     AppSectionView view,
@@ -369,7 +385,9 @@ class SourceAppContent extends StatelessWidget {
     bool empty,
   ) {
     final compact = WindowClass.of(context) == WindowClass.compact;
-    final gutter = materialSourceGutter(context);
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final gutter = searchItemGridInsets(context).left;
     final insets = EdgeInsets.symmetric(horizontal: gutter);
     final config = section.switchConfig;
     final titled = section.title != null || section.more != null;
@@ -380,7 +398,9 @@ class SourceAppContent extends StatelessWidget {
     Widget content() {
       if (!loading && result.hasError) {
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutter - 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: cupertino ? gutter : gutter - 12,
+          ),
           child: SourceErrorView(
             key: ValueKey(index),
             error: result.error!,
@@ -397,7 +417,6 @@ class SourceAppContent extends StatelessWidget {
           return SourceAppBanner(
             sourceId: source.id,
             items: items,
-            aspectRatio: section.aspectRatio ?? 16 / 9,
             active: active,
             onLink: onLink,
           );
@@ -420,19 +439,25 @@ class SourceAppContent extends StatelessWidget {
         case AppSearchItemsResult() || null:
       }
       if (section.type == AppSectionType.banner) {
-        return SourceAppBannerSkeleton(
-          aspectRatio: section.aspectRatio ?? 16 / 9,
-        );
+        return const SourceAppBannerSkeleton();
       }
       if (section.type == AppSectionType.links) {
         return Padding(
           padding: insets,
-          child: const Wrap(
+          child: Wrap(
             spacing: 8,
             children: [
-              SkeletonBox(width: 64, height: 32, radius: 8),
-              SkeletonBox(width: 80, height: 32, radius: 8),
-              SkeletonBox(width: 56, height: 32, radius: 8),
+              for (final width in const [64.0, 80.0, 56.0])
+                cupertino
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: SkeletonBox(
+                          width: width,
+                          height: 34,
+                          radius: 17,
+                        ),
+                      )
+                    : SkeletonBox(width: width, height: 32, radius: 8),
             ],
           ),
         );
@@ -459,7 +484,7 @@ class SourceAppContent extends StatelessWidget {
               titleLines: titleLines,
             );
       if (_isCoverRow(context, section)) {
-        return MaterialCoverRow(
+        return TouchCoverRow(
           limit: section.displayLimit,
           itemCount: items?.length,
           selection: view.selected,
@@ -471,9 +496,9 @@ class SourceAppContent extends StatelessWidget {
       if (section.type == AppSectionType.grid) {
         return LayoutBuilder(
           builder: (context, constraints) {
-            final delegate = materialCoverGrid(
+            final delegate = searchItemGridDelegate(
               context,
-              constraints.maxWidth - 2 * gutter,
+              constraints.maxWidth,
               shape: shape,
             );
             return GridView.builder(
@@ -488,6 +513,29 @@ class SourceAppContent extends StatelessWidget {
               itemBuilder: (_, index) => card(index),
             );
           },
+        );
+      }
+      if (cupertino) {
+        return Padding(
+          padding: insets,
+          child: items == null
+              ? SkeletonBox(
+                  height: 64.0 * section.displayLimit.clamp(1, 3),
+                  radius: 12,
+                )
+              : CupertinoCard.rows(
+                  children: [
+                    for (final (index, item) in items.indexed)
+                      SearchItemTile(
+                        sourceId: source.id,
+                        type: source.type,
+                        item: item,
+                        rank: ranking ? index + 1 : null,
+                        wideRank: items.length >= 100,
+                        onTap: () => _openItem(context, item),
+                      ),
+                  ],
+                ),
         );
       }
       final count = items?.length ?? section.displayLimit.clamp(1, 4);
@@ -522,7 +570,14 @@ class SourceAppContent extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.only(
-        top: titled
+        // 标题行里文字上下已各有 10 左右。
+        top: cupertino
+            ? (titled
+                  ? 6
+                  : index == 0
+                  ? 8
+                  : 12)
+            : titled
             ? 0
             : index == 0
             ? (compact ? 4 : 16)
@@ -531,7 +586,18 @@ class SourceAppContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (titled)
+          if (titled && cupertino)
+            Padding(
+              padding: insets.copyWith(bottom: 2),
+              child: CupertinoSectionHeader(
+                title: section.title ?? '',
+                actionLabel: section.more == null ? null : '更多',
+                onAction: section.more == null
+                    ? null
+                    : () => onLink(section.more!),
+              ),
+            )
+          else if (titled)
             AppSectionHeader(
               title: section.title ?? '',
               insets: EdgeInsets.symmetric(
@@ -545,7 +611,8 @@ class SourceAppContent extends StatelessWidget {
           if (config != null)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: insets,
+              // iOS 的标签上下自带 5。
+              padding: insets.copyWith(bottom: cupertino ? 7 : 0),
               child: Row(
                 spacing: 8,
                 children: [
@@ -577,9 +644,7 @@ class SourceAppContent extends StatelessWidget {
 
   Widget _sectionSkeleton(BuildContext context, AppSection section) {
     return switch (section.type) {
-      AppSectionType.banner => SourceAppBannerSkeleton(
-        aspectRatio: section.aspectRatio ?? 16 / 9,
-      ),
+      AppSectionType.banner => const SourceAppBannerSkeleton(),
       AppSectionType.links => const Padding(
         padding: EdgeInsets.symmetric(horizontal: 12),
         child: Wrap(
@@ -601,7 +666,6 @@ class SourceAppContent extends StatelessWidget {
         return SourceAppBanner(
           sourceId: source.id,
           items: items,
-          aspectRatio: section.aspectRatio ?? 16 / 9,
           active: active,
           onLink: onLink,
         );
@@ -631,6 +695,7 @@ class SourceAppContent extends StatelessWidget {
     }
   }
 
+  /// Windows 的多行网格与列表；`row` 总是 [FluentCoverRow]。
   Widget _items(
     BuildContext context,
     AppSection section,
@@ -651,8 +716,7 @@ class SourceAppContent extends StatelessWidget {
       );
     }
 
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    if (fluent && section.type == AppSectionType.ranking) {
+    if (section.type == AppSectionType.ranking) {
       final theme = f.FluentTheme.of(context);
       final secondary = theme.resources.textFillColorSecondary;
       final accent = theme.accentColor.defaultBrushFor(theme.brightness);
@@ -726,87 +790,44 @@ class SourceAppContent extends StatelessWidget {
       );
     }
 
-    switch (section.type) {
-      case AppSectionType.row:
-        final width = shape == CoverShape.landscape ? 200.0 : 120.0;
-        return SizedBox(
-          height:
-              width / shape.aspectRatio +
-              SearchItemCard.titleGap +
-              SearchItemCard.titleHeight(context),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, index) =>
-                SizedBox(width: width, child: card(index)),
+    if (section.type == AppSectionType.grid) {
+      return LayoutBuilder(
+        builder: (context, constraints) => GridView.builder(
+          primary: false,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          // 有标题或切换行时由它们留出 10 的间距，网格不再另加顶部内边距。
+          padding: searchItemGridInsets(context).copyWith(
+            top:
+                section.title != null ||
+                    section.more != null ||
+                    section.switchConfig != null
+                ? 0
+                : null,
           ),
-        );
-      case AppSectionType.grid:
-        return LayoutBuilder(
-          builder: (context, constraints) => GridView.builder(
-            primary: false,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            // 有标题或切换行时由它们留出 10 的间距，网格不再另加顶部内边距。
-            padding: searchItemGridInsets(context).copyWith(
-              top:
-                  fluent &&
-                      (section.title != null ||
-                          section.more != null ||
-                          section.switchConfig != null)
-                  ? 0
-                  : null,
-            ),
-            gridDelegate: searchItemGridDelegate(
-              context,
-              constraints.maxWidth,
-              shape: shape,
-            ),
-            itemCount: count,
-            itemBuilder: (_, index) => card(index),
+          gridDelegate: searchItemGridDelegate(
+            context,
+            constraints.maxWidth,
+            shape: shape,
           ),
-        );
-      default:
-        final theme = Theme.of(context);
-        return Column(
-          children: [
-            for (var index = 0; index < count; index++)
-              Row(
-                children: [
-                  if (section.type == AppSectionType.ranking)
-                    SizedBox(
-                      width: 48,
-                      child: loading
-                          ? const Center(
-                              child: SkeletonBox(width: 14, height: 14),
-                            )
-                          : Text(
-                              '${index + 1}',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: index < 3
-                                    ? theme.colorScheme.primary
-                                    : null,
-                              ),
-                            ),
-                    ),
-                  Expanded(
-                    child: loading
-                        ? searchItemTileSkeleton
-                        : SearchItemTile(
-                            sourceId: source.id,
-                            type: source.type,
-                            item: items[index],
-                            onTap: () => _openItem(context, items[index]),
-                          ),
-                  ),
-                ],
-              ),
-          ],
-        );
+          itemCount: count,
+          itemBuilder: (_, index) => card(index),
+        ),
+      );
     }
+    return Column(
+      children: [
+        for (var index = 0; index < count; index++)
+          loading
+              ? searchItemTileSkeleton
+              : SearchItemTile(
+                  sourceId: source.id,
+                  type: source.type,
+                  item: items[index],
+                  onTap: () => _openItem(context, items[index]),
+                ),
+      ],
+    );
   }
 }
 

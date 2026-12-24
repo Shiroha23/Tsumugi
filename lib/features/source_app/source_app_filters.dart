@@ -1,14 +1,19 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
 import 'fluent_horizontal_scroll.dart';
@@ -27,29 +32,63 @@ class SourceAppFilters extends StatelessWidget {
   final SourceAppController controller;
   final Object instance;
 
-  Widget _group(AppPageView view, int index, {bool Function()? canAct}) =>
-      _FilterGroup(
-        filter: view.filters[index],
-        names: [for (final filter in view.filters) filter.definition.name],
-        onSelect: (level, option) {
-          if (canAct?.call() == false) return;
-          controller.selectFilter(
-            instance,
-            view.contentKey,
-            index,
-            level,
-            option,
-          );
-        },
-        onRetry: view.waitingForOptions
-            ? null
-            : () {
-                if (canAct?.call() == false) return;
-                controller.retryOptions(instance, index, view.contentKey);
-              },
-      );
+  Widget _group(
+    AppPageView view,
+    int index, {
+    bool Function()? canAct,
+    bool wrap = false,
+  }) => _FilterGroup(
+    wrap: wrap,
+    filter: view.filters[index],
+    names: [for (final filter in view.filters) filter.definition.name],
+    onSelect: (level, option) {
+      if (canAct?.call() == false) return;
+      controller.selectFilter(instance, view.contentKey, index, level, option);
+    },
+    onRetry: view.waitingForOptions
+        ? null
+        : () {
+            if (canAct?.call() == false) return;
+            controller.retryOptions(instance, index, view.contentKey);
+          },
+  );
 
-  Future<void> _openSheet(BuildContext context) async {
+  /// iOS 只有第一组作标签，其余都在「筛选」表单里（ios.md §5.18）。
+  static bool _cupertino(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+
+  static List<AppFilterView> _inSheet(BuildContext context, AppPageView page) =>
+      page.filters.skip(_cupertino(context) ? 1 : 3).where(_hasRow).toList();
+
+  /// iOS 导航栏里的「筛选 · N」；没有可放进表单的筛选时为 null。
+  static AppPageAction? action(
+    BuildContext context, {
+    required AppPageView? page,
+    required SourceAppController controller,
+    required Object instance,
+  }) {
+    if (page == null || !_cupertino(context)) return null;
+    final hidden = _inSheet(context, page);
+    if (hidden.isEmpty) return null;
+    final changed = hidden.where((filter) => filter.changed).length;
+    return AppPageAction.custom(
+      // 导航栏里的文字按钮，字号最多放大到 1.3 倍，给源名留位置。
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: CupertinoActionButton(
+          label: changed == 0 ? '筛选' : '筛选 · $changed',
+          onPressed: () => SourceAppFilters(
+            page: page,
+            controller: controller,
+            instance: instance,
+          ).openSheet(context),
+        ),
+      ),
+    );
+  }
+
+  Future<void> openSheet(BuildContext context) async {
+    final cupertino = _cupertino(context);
     final pageRoute = ModalRoute.of(context);
     final contentKey = page.contentKey;
     ModalRoute<dynamic>? sheetRoute;
@@ -102,7 +141,7 @@ class SourceAppFilters extends StatelessWidget {
             }
           });
           if (!valid) return const SizedBox.shrink();
-          return SafeArea(
+          final sheet = SafeArea(
             top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -119,8 +158,15 @@ class SourceAppFilters extends StatelessWidget {
                         ),
                       ),
                     ] else ...[
-                      const SizedBox(width: 12),
-                      const Expanded(child: Text('更多筛选')),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          cupertino ? '筛选' : '更多筛选',
+                          style: cupertino
+                              ? AppTypography.of(sheetContext).groupTitle
+                              : null,
+                        ),
+                      ),
                     ],
                     AppIconButton(
                       label: '关闭',
@@ -134,13 +180,33 @@ class SourceAppFilters extends StatelessWidget {
                     shrinkWrap: true,
                     padding: const EdgeInsets.only(bottom: 8),
                     children: [
-                      for (final (index, _) in view.filters.indexed.skip(3))
-                        _group(view, index, canAct: canAct),
+                      for (final (index, _) in view.filters.indexed.skip(
+                        cupertino ? 1 : 3,
+                      ))
+                        _group(view, index, canAct: canAct, wrap: cupertino),
                     ],
                   ),
                 ),
               ],
             ),
+          );
+          if (!cupertino) return sheet;
+          // 深色下表单与卡片同色，标签改用填充色才看得见。
+          final theme = Theme.of(sheetContext);
+          final colors = AppColors.of(sheetContext);
+          return Theme(
+            data: theme.copyWith(
+              extensions: [
+                for (final extension in theme.extensions.values)
+                  if (extension is! AppColors) extension,
+                colors.copyWith(
+                  card: CupertinoColors.tertiarySystemFill.resolveFrom(
+                    sheetContext,
+                  ),
+                ),
+              ],
+            ),
+            child: sheet,
           );
         },
       ),
@@ -153,6 +219,27 @@ class SourceAppFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_cupertino(context)) {
+      final conditions = [
+        for (final filter in _inSheet(context, page))
+          if (filter.changed)
+            for (final option in filter.selected.reversed.take(1)) option.name,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (page.filters.isNotEmpty) _group(page, 0),
+          if (conditions.isNotEmpty)
+            Padding(
+              padding: cupertinoPageInsets(context).copyWith(top: 7),
+              child: Text(
+                conditions.join(' · '),
+                style: AppTypography.of(context).supporting,
+              ),
+            ),
+        ],
+      );
+    }
     final wide = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
         ? fluentPaneMode(context) == f.PaneDisplayMode.expanded
         : WindowClass.of(context) != WindowClass.compact;
@@ -184,12 +271,12 @@ class SourceAppFilters extends StatelessWidget {
               child: material
                   ? AppActionChip(
                       avatar: const Icon(Icons.tune),
-                      onPressed: () => _openSheet(context),
+                      onPressed: () => openSheet(context),
                       label: Text(changed == 0 ? '更多筛选' : '更多筛选 · $changed'),
                     )
                   : AppButton(
                       variant: AppButtonVariant.text,
-                      onPressed: () => _openSheet(context),
+                      onPressed: () => openSheet(context),
                       child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
                     ),
             ),
@@ -202,15 +289,35 @@ class SourceAppFilters extends StatelessWidget {
 bool _hasRow(AppFilterView filter) =>
     filter.options.isNotEmpty || filter.error != null || filter.loading;
 
+Widget _chip(
+  AppFilterView filter,
+  int level,
+  FilterOption option,
+  void Function(int level, FilterOption option) onSelect,
+) => AppChoiceChip(
+  label: Text(option.name),
+  showCheckmark: false,
+  selected: filter.selected.elementAtOrNull(level) == option,
+  onSelected: filter.loading
+      ? null
+      : (selected) {
+          if (selected) onSelect(level, option);
+        },
+);
+
 class _FilterGroup extends StatelessWidget {
   const _FilterGroup({
     required this.filter,
     required this.names,
     required this.onSelect,
     required this.onRetry,
+    required this.wrap,
   });
 
   final AppFilterView filter;
+
+  /// iOS 表单里的一组：组名在上，选项放不下时换行。
+  final bool wrap;
 
   /// 本页全部筛选的组名，安卓据此统一组名列宽。
   final List<String> names;
@@ -220,6 +327,9 @@ class _FilterGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!_hasRow(filter)) return const SizedBox.shrink();
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return _cupertino(context);
+    }
     final name = Text(
       filter.definition.name,
       maxLines: 1,
@@ -281,6 +391,68 @@ class _FilterGroup extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _cupertino(BuildContext context) {
+    final insets = wrap
+        ? const EdgeInsets.symmetric(horizontal: 16)
+        : cupertinoPageInsets(context);
+    Widget level(int level, List<FilterOption> options) {
+      final chips = [
+        for (final option in options) _chip(filter, level, option, onSelect),
+      ];
+      return wrap
+          ? Padding(
+              padding: insets,
+              child: Wrap(spacing: 8, children: chips),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: insets,
+              child: Row(spacing: 8, children: chips),
+            );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (wrap)
+          Padding(
+            padding: insets.copyWith(top: 8, bottom: 1),
+            child: Text(
+              filter.definition.name,
+              style: AppTypography.of(context).supporting,
+            ),
+          ),
+        if (filter.error case final error?)
+          Padding(
+            padding: insets,
+            child: SourceErrorView(
+              error: error,
+              compact: true,
+              compactMessage: '「${filter.definition.name}」加载失败',
+              onRetry: onRetry,
+            ),
+          )
+        else if (filter.options.isEmpty)
+          Padding(
+            padding: insets.copyWith(top: 5, bottom: 5),
+            child: const Row(
+              spacing: 8,
+              children: [
+                SkeletonBox(width: 58, height: 34, radius: 17),
+                SkeletonBox(width: 74, height: 34, radius: 17),
+                SkeletonBox(width: 58, height: 34, radius: 17),
+              ],
+            ),
+          )
+        else ...[
+          level(0, filter.options),
+          for (final (index, option) in filter.selected.indexed)
+            if (option.children.isNotEmpty) level(index + 1, option.children),
+        ],
+      ],
     );
   }
 
@@ -353,16 +525,7 @@ class _FilterGroup extends StatelessWidget {
               ),
             )
           else
-            AppChoiceChip(
-              label: Text(option.name),
-              showCheckmark: false,
-              selected: filter.selected[level] == option,
-              onSelected: filter.loading
-                  ? null
-                  : (selected) {
-                      if (selected) onSelect(level, option);
-                    },
-            ),
+            _chip(filter, level, option, onSelect),
       ],
     );
     if (!fluent) {

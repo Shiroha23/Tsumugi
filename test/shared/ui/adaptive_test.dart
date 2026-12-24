@@ -147,7 +147,7 @@ void main() {
     expect(selected, [1]);
   });
 
-  testWidgets('类型筛选在深浅主题使用反色选中态与卡片底色', (tester) async {
+  testWidgets('iOS 分类标签高 34，选中为系统蓝底白字，触控区 44', (tester) async {
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(
         _host(
@@ -174,19 +174,29 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final chips = find.byType(TextButton);
-      final colors = AppColors.of(tester.element(chips.first));
-      for (final label in ['全部', '隐藏 NSFW']) {
-        final button = tester.widget<TextButton>(
-          find.widgetWithText(TextButton, label),
-        );
-        expect(button.style!.backgroundColor!.resolve({}), colors.text);
-        expect(button.style!.foregroundColor!.resolve({}), colors.background);
-      }
-      final unselected = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, '漫画'),
+      Finder capsule(String label) => find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container && widget.decoration is ShapeDecoration,
+        ),
       );
-      expect(unselected.style!.backgroundColor!.resolve({}), colors.card);
+      Color? background(String label) =>
+          (tester.widget<Container>(capsule(label)).decoration!
+                  as ShapeDecoration)
+              .color;
+      TextStyle style(String label) =>
+          DefaultTextStyle.of(tester.element(find.text(label))).style;
+      final colors = AppColors.of(tester.element(find.text('全部')));
+      for (final label in ['全部', '隐藏 NSFW']) {
+        expect(background(label), colors.accent);
+        expect(style(label).color, colors.onAccent);
+        expect(style(label).fontWeight, FontWeight.w600);
+      }
+      expect(background('漫画'), colors.card);
+      expect(style('漫画').color, colors.text);
+      // Container 的外边距算在尺寸里：34 + 上下各 5。
+      expect(tester.getSize(capsule('漫画')).height, 44);
     }
   });
 

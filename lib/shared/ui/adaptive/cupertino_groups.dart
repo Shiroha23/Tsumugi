@@ -32,17 +32,7 @@ class CupertinoGroup extends StatelessWidget {
           child: ColoredBox(
             color: c.CupertinoColors.secondarySystemGroupedBackground
                 .resolveFrom(context),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, child) in children.indexed)
-                  _CupertinoGroupScope(
-                    last: index == children.length - 1,
-                    child: child,
-                  ),
-              ],
-            ),
+            child: _groupColumn(children),
           ),
         ),
         if (footer case final footer?) _CupertinoGroupFooter(footer),
@@ -50,6 +40,15 @@ class CupertinoGroup extends StatelessWidget {
     );
   }
 }
+
+Widget _groupColumn(List<Widget> children) => Column(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    for (final (index, child) in children.indexed)
+      _CupertinoGroupScope(last: index == children.length - 1, child: child),
+  ],
+);
 
 class _CupertinoGroupTitle extends StatelessWidget {
   const _CupertinoGroupTitle(this.text);
@@ -405,16 +404,19 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
 
 /// 内容页上的单行卡片：圆角 12，里面是一行 [CupertinoGroupRow]（§4.3「卡片行」）。
 class CupertinoCard extends StatelessWidget {
-  const CupertinoCard({super.key, required this.child});
+  CupertinoCard({super.key, required Widget child}) : children = [child];
 
-  final Widget child;
+  /// 几行共用一张卡片，行间有分隔线。行数可能很多时用 [CupertinoSliverGroup.card]。
+  const CupertinoCard.rows({super.key, required this.children});
+
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => ClipRSuperellipse(
     borderRadius: const BorderRadius.all(Radius.circular(12)),
     child: ColoredBox(
       color: AppColors.of(context).card,
-      child: _CupertinoGroupScope(last: true, child: child),
+      child: _groupColumn(children),
     ),
   );
 }
@@ -467,6 +469,7 @@ class CupertinoGroupRow extends StatefulWidget {
     this.minHeight = 48,
     this.inset = 16,
     this.trailingInset = 16,
+    this.fullDivider = false,
   }) : _merge = false;
 
   const CupertinoGroupRow._switch({
@@ -484,7 +487,8 @@ class CupertinoGroupRow extends StatefulWidget {
        onLongPress = null,
        minHeight = 48,
        inset = 16,
-       trailingInset = switchInset;
+       trailingInset = switchInset,
+       fullDivider = false;
 
   /// 整行合成一个开关。
   final bool _merge;
@@ -518,6 +522,9 @@ class CupertinoGroupRow extends StatefulWidget {
 
   /// 右内边距；行尾是触控区 44 的小图标时为 9，让图标右缘仍距边 16。
   final double trailingInset;
+
+  /// 分隔线从 [leading] 的左端开始（排行），缺省从文字开始。
+  final bool fullDivider;
 
   @override
   State<CupertinoGroupRow> createState() => _CupertinoGroupRowState();
@@ -571,15 +578,17 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     Widget dim(Widget child) =>
         row.enabled ? child : Opacity(opacity: 0.35, child: child);
 
+    // 宽 0 画成 1 个物理像素，与系统分隔线相同。
+    final divider = last
+        ? null
+        : BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider, width: 0)),
+          );
+
     Widget line(double width) => Container(
       constraints: BoxConstraints(minHeight: row.minHeight),
       padding: EdgeInsetsDirectional.only(end: row.trailingInset),
-      decoration: BoxDecoration(
-        border: last
-            ? null
-            // 宽 0 画成 1 个物理像素，与系统分隔线相同。
-            : Border(bottom: BorderSide(color: colors.divider, width: 0)),
-      ),
+      decoration: row.fullDivider ? null : divider,
       child: Row(
         spacing: 8,
         children: [
@@ -655,12 +664,15 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
             )
           : null,
       padding: EdgeInsetsDirectional.only(start: row.inset),
-      child: Row(
-        spacing: 12,
-        children: [
-          if (row.leading case final leading?) dim(leading),
-          Expanded(child: content),
-        ],
+      child: Container(
+        decoration: row.fullDivider ? divider : null,
+        child: Row(
+          spacing: 12,
+          children: [
+            if (row.leading case final leading?) dim(leading),
+            Expanded(child: content),
+          ],
+        ),
       ),
     );
     if (onTap != null || onLongPress != null) {

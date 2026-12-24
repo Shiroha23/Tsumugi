@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
@@ -25,6 +26,7 @@ import '../source_home/source_home_page.dart';
 import '../source_home/source_home_routes.dart';
 import 'source_app_content.dart';
 import 'source_app_controller.dart';
+import 'source_app_filters.dart';
 import 'material_source_app.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
@@ -157,7 +159,13 @@ class SourceAppPage extends ConsumerWidget {
     final selected = tab == null ? -1 : keys.indexOf(tab);
     // 宽屏（≥ 840）标签在顶部，其他宽度在底部（architecture §4.7）。
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    final topTabs = fluent || WindowClass.of(context) == WindowClass.expanded;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    // iPad 横竖屏都在标题下（ios.md §3.3）。
+    final topTabs =
+        fluent ||
+        WindowClass.of(context) == WindowClass.expanded ||
+        cupertino && WindowClass.of(context) != WindowClass.compact;
     final showTabs = tabs.length > 1 && selected >= 0;
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     // 宽屏由导航轨进入，只有从别的页面打开时才有返回按钮（画板 A4-4）。
@@ -202,6 +210,9 @@ class SourceAppPage extends ConsumerWidget {
               selection: tab,
               child: Material(type: MaterialType.transparency, child: content),
             )
+          : cupertino
+          // iOS 切换标签直接换内容（ios.md §7）。
+          ? Material(type: MaterialType.transparency, child: content)
           : ContentSwitchFade(selection: tab, child: content);
     }
 
@@ -272,12 +283,12 @@ class SourceAppPage extends ConsumerWidget {
                 ],
               ),
             ),
-          // 安卓下拉刷新，「刷新」放在菜单里（画板 A1-9）。
-          if (!fluent && !material && !searching && tab != null)
-            AppPageAction(
-              label: '刷新',
-              icon: Icons.refresh,
-              onPressed: () => controller.refresh(tab),
+          if (!searching && tab != null)
+            ?SourceAppFilters.action(
+              context,
+              page: view.pages[tab],
+              controller: controller,
+              instance: tab,
             ),
           if (rail && canSearch)
             AppPageAction.custom(
@@ -293,8 +304,16 @@ class SourceAppPage extends ConsumerWidget {
             AppPageAction.custom(
               SourceMenu(
                 source: source,
-                onRefresh: material && !searching && tab != null
-                    ? () => controller.refresh(tab)
+                // 触屏用下拉刷新，「刷新」放在菜单里（画板 A1-9、ios.md §5.17）。
+                onRefresh: !searching && tab != null
+                    ? () async {
+                        // iOS 的菜单是一层路由，关闭后的下一帧本页才重新可见，
+                        // 此前的刷新会被控制器忽略。
+                        if (cupertino) {
+                          await WidgetsBinding.instance.endOfFrame;
+                        }
+                        await controller.refresh(tab);
+                      }
                     : null,
               ),
             ),
@@ -313,12 +332,18 @@ class SourceAppPage extends ConsumerWidget {
               )
             : null,
         bottom: !fluent && showTabs && topTabs && !searching
-            ? _TopTabs(
-                titles: [for (final entry in tabs) entry.title],
-                icons: [for (final entry in tabs) entry.icon],
-                selected: selected,
-                onSelect: (index) => controller.selectTab(keys[index]),
-              )
+            ? cupertino && tabs.length <= 5
+                  ? _CupertinoTabs(
+                      titles: [for (final entry in tabs) entry.title],
+                      selected: selected,
+                      onSelect: (index) => controller.selectTab(keys[index]),
+                    )
+                  : _TopTabs(
+                      titles: [for (final entry in tabs) entry.title],
+                      icons: [for (final entry in tabs) entry.icon],
+                      selected: selected,
+                      onSelect: (index) => controller.selectTab(keys[index]),
+                    )
             : null,
         body: selected < 0
             ? SearchItemGridSkeleton(shape: source.manifest!.coverShape)
@@ -357,6 +382,7 @@ class SourceAppPage extends ConsumerWidget {
                   if (searching)
                     SourceSearchResults(
                       sourceId: source.id,
+                      sourceName: source.name,
                       type: source.type,
                       keyword: view.keyword,
                       feed: view.searchFeed,
@@ -466,6 +492,12 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
         ),
         titleWidget: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          ?SourceAppFilters.action(
+            context,
+            page: page,
+            controller: _controller,
+            instance: _instance,
+          ),
           if (page != null && source != null)
             AppPageAction(
               label: '刷新',
@@ -580,6 +612,42 @@ IconData _tabIcon(String name, {bool selected = false}) => switch (name) {
   'music' => selected ? Icons.music_note : Icons.music_note_outlined,
   _ => Icons.apps,
 };
+
+/// iPad 的分区：标题下方宽 420 的分段控件（ios.md §3.3）。
+class _CupertinoTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _CupertinoTabs({
+    required this.titles,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> titles;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  // 分段控件连同上下各 6 的触控区高 44，再留 4；内容自带其余间距。
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: cupertinoPageInsets(context).copyWith(bottom: 4),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SizedBox(
+        width: 420,
+        child: AppSegmented<int>(
+          segments: [
+            for (final (index, title) in titles.indexed)
+              AppSegment(value: index, label: Text(title)),
+          ],
+          selected: selected,
+          onChanged: onSelect,
+        ),
+      ),
+    ),
+  );
+}
 
 /// 宽屏时源应用的顶部标签栏（architecture §4.7）；选中项由控制器决定。
 class _TopTabs extends StatefulWidget implements PreferredSizeWidget {

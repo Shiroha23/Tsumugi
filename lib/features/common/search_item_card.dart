@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -62,6 +63,9 @@ class SearchItemCard extends ConsumerWidget {
     final number = rank;
     if (number == null) return title;
     final theme = f.FluentTheme.maybeOf(context);
+    final size = AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+        ? 17.0
+        : 16.0;
     return LayoutBuilder(
       builder: (context, constraints) => Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -79,11 +83,11 @@ class SearchItemCard extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: titleStyle.copyWith(
-                  fontSize: 16,
+                  fontSize: size,
                   height:
                       (titleStyle.height ?? 1) *
                       (titleStyle.fontSize ?? 13) /
-                      16,
+                      size,
                   fontWeight: FontWeight.w700,
                   color: theme == null
                       ? (number <= 3

@@ -215,7 +215,19 @@ class AppChip extends StatelessWidget {
             child: label,
           ),
         )
-      : Chip(label: label, visualDensity: visualDensity);
+      : Container(
+          constraints: const BoxConstraints(minHeight: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: ShapeDecoration(
+            color: AppColors.of(context).card,
+            shape: const StadiumBorder(),
+          ),
+          child: DefaultTextStyle.merge(
+            style: AppTypography.of(context).supporting
+                .copyWith(color: AppColors.of(context).text, height: 18 / 13),
+            child: label,
+          ),
+        );
 }
 
 class AppCard extends StatelessWidget {
@@ -633,7 +645,7 @@ class AppActionChip extends StatelessWidget {
       ? f.Button(onPressed: onPressed, child: label)
       : _material(context)
       ? _MaterialChip(label: label, avatar: avatar, onTap: onPressed)
-      : ActionChip(label: label, onPressed: onPressed);
+      : _CupertinoChip(label: label, onTap: onPressed);
 }
 
 class AppExpansionTile extends StatelessWidget {

@@ -194,6 +194,71 @@ class _CupertinoPressable extends StatelessWidget {
   );
 }
 
+/// 高 34 的胶囊标签（§4.4），上下各留 5，让触控区满 44。
+/// [selected] 为 null 时是普通按钮，不是选项。
+class _CupertinoChip extends StatelessWidget {
+  const _CupertinoChip({
+    required this.label,
+    required this.onTap,
+    this.avatar,
+    this.selected,
+    this.mutuallyExclusive = false,
+  });
+
+  final Widget label;
+  final Widget? avatar;
+  final bool? selected;
+  final bool mutuallyExclusive;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final on = selected ?? false;
+    final color = on ? colors.onAccent : colors.text;
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: mutuallyExclusive ? true : null,
+        child: _CupertinoPressable(
+          onPressed: onTap,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: ShapeDecoration(
+              color: on ? colors.accent : colors.card,
+              shape: const StadiumBorder(),
+            ),
+            child: IconTheme.merge(
+              data: IconThemeData(size: 18, color: color),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 20 / 15,
+                  letterSpacing: 0,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  color: color,
+                ),
+                child: avatar == null
+                    ? label
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          avatar!,
+                          Flexible(child: label),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 行首 30 见方的彩色图标块。
 class CupertinoIconTile extends StatelessWidget {
   const CupertinoIconTile({super.key, required this.icon, required this.color});

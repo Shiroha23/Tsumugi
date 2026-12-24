@@ -1,11 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoActivityIndicator, CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -29,6 +33,7 @@ class SearchItemGrid extends SearchItemFeed {
     super.waiting,
     super.contentInsets,
     super.shape,
+    super.onRefresh,
   });
 }
 
@@ -45,6 +50,7 @@ class SearchItemList extends SearchItemFeed {
     super.header,
     super.waiting,
     super.contentInsets,
+    super.onRefresh,
   }) : super(list: true);
 }
 
@@ -63,6 +69,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     this.waiting = false,
     this.contentInsets = EdgeInsets.zero,
     this.shape = CoverShape.portrait,
+    this.onRefresh,
   });
 
   final String sourceId;
@@ -81,6 +88,9 @@ abstract class SearchItemFeed extends StatefulWidget {
 
   /// 网格的封面比例；列表不用。
   final CoverShape shape;
+
+  /// iOS 的下拉刷新；其他平台由外层的 [AppRefreshIndicator] 处理。
+  final RefreshCallback? onRefresh;
 
   @override
   State<SearchItemFeed> createState() => _SearchItemFeedState();
@@ -139,6 +149,8 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
     }
 
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final insets = widget.contentInsets;
     if (!material && widget.header == null && placeholder != null) {
       return Padding(padding: insets, child: placeholder);
@@ -155,15 +167,38 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
 
         return CustomScrollView(
           controller: _scroll,
-          physics: !material && widget.header == null
+          physics: widget.onRefresh != null
+              ? cupertinoRefreshPhysics
+              : !material && widget.header == null
               ? null
               : const AlwaysScrollableScrollPhysics(),
           slivers: [
+            if (widget.onRefresh case final onRefresh?)
+              CupertinoSliverRefreshControl(onRefresh: onRefresh),
             for (final sliver in <Widget>[
               if (widget.header case final header?)
                 SliverToBoxAdapter(child: header),
               if (placeholder != null)
                 SliverFillRemaining(hasScrollBody: false, child: placeholder)
+              else if (widget.list && cupertino)
+                SliverPadding(
+                  padding: searchItemGridInsets(
+                    context,
+                  ).copyWith(top: 0, bottom: loading || error != null ? 0 : 30),
+                  sliver: initialLoading
+                      ? const SliverToBoxAdapter(
+                          child: SkeletonBox(height: 384, radius: 12),
+                        )
+                      : CupertinoSliverGroup.card(
+                          itemCount: feed.items.length,
+                          itemBuilder: (_, i) => SearchItemTile(
+                            sourceId: widget.sourceId,
+                            type: widget.type,
+                            item: feed.items[i],
+                            onTap: tap(feed.items[i]),
+                          ),
+                        ),
+                )
               else if (widget.list)
                 SliverList.builder(
                   itemCount:
@@ -188,13 +223,26 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
                     tap,
                   ),
                 ),
+              if (cupertino && widget.list && loading && !initialLoading)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: CupertinoActivityIndicator(),
+                  ),
+                ),
               if (placeholder == null && !loading && error != null)
-                SliverToBoxAdapter(
-                  child: SourceErrorView(
-                    error: error,
-                    sourceId: widget.sourceId,
-                    onRetry: widget.onLoadMore,
-                    compact: true,
+                SliverPadding(
+                  padding: cupertino
+                      ? searchItemGridInsets(context)
+                            .copyWith(top: widget.list ? 12 : 0)
+                      : EdgeInsets.zero,
+                  sliver: SliverToBoxAdapter(
+                    child: SourceErrorView(
+                      error: error,
+                      sourceId: widget.sourceId,
+                      onRetry: widget.onLoadMore,
+                      compact: true,
+                    ),
                   ),
                 ),
             ])

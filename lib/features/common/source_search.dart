@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/script/static_exports.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -71,6 +73,7 @@ class SourceSearchResults extends StatelessWidget {
   const SourceSearchResults({
     super.key,
     required this.sourceId,
+    required this.sourceName,
     required this.type,
     required this.keyword,
     required this.feed,
@@ -80,6 +83,9 @@ class SourceSearchResults extends StatelessWidget {
   });
 
   final String sourceId;
+
+  /// iOS 在结果上方写明搜索的是哪个源。
+  final String sourceName;
   final MediaType type;
   final String keyword;
   final PagedFeed feed;
@@ -87,9 +93,39 @@ class SourceSearchResults extends StatelessWidget {
   final bool active;
   final CoverShape shape;
 
+  /// 圆角 12 的列表（docs/design/ios.md §5.19）。
+  Widget _cupertino(BuildContext context) {
+    final count = feed.items.length;
+    final loading = count == 0 && (feed.loading || feed.hasMore);
+    return SearchItemList(
+      key: ValueKey(keyword),
+      sourceId: sourceId,
+      type: type,
+      feed: feed,
+      onLoadMore: onLoadMore,
+      active: active,
+      emptyMessage: '没有搜索结果',
+      // 没有结果或整页出错时只显示提示。
+      header: count == 0 && (!loading || feed.error != null)
+          ? null
+          : Padding(
+              padding: cupertinoPageInsets(context).copyWith(top: 4, bottom: 8),
+              child: Text(
+                loading
+                    ? '在$sourceName中搜索'
+                    : '在$sourceName中 · '
+                          '${feed.hasMore ? '已加载 ' : ''}$count 个结果',
+                style: AppTypography.of(context).supporting,
+              ),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => keyword.isEmpty
       ? const EmptyState(icon: Icons.search, message: '输入关键词搜索此源')
+      : AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? _cupertino(context)
       : KeyedSubtree(
           key: ValueKey(keyword),
           child: SearchItemGrid(

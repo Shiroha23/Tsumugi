@@ -11,6 +11,11 @@ EdgeInsets cupertinoPageInsets(BuildContext context) => EdgeInsets.symmetric(
   },
 );
 
+/// 有下拉刷新的滚动视图：内容不足一屏也能拉动，并回弹。
+const cupertinoRefreshPhysics = BouncingScrollPhysics(
+  parent: AlwaysScrollableScrollPhysics(),
+);
+
 /// 分段控件：iPad 横屏宽 420，其他情况占满可用宽度（§5.24）。
 Widget cupertinoSegmentedWidth(BuildContext context, Widget child) =>
     WindowClass.of(context) == WindowClass.expanded

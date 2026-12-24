@@ -23,6 +23,7 @@ import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
 import 'package:tsumugi/features/source_app/material_source_app.dart';
+import 'package:tsumugi/features/source_app/touch_cover_row.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
@@ -1063,36 +1064,6 @@ void main() {
     await app.dispose(tester);
   });
 
-  for (final style in [AppPlatformStyle.cupertino]) {
-    testWidgets('$style 排行保留列表，横排宽 120，grid 保持多行', (tester) async {
-      final app = await _open(
-        tester,
-        _app({
-          'home': _sections(
-            _coverSections
-                .map((section) => _section(section.$1, type: section.$2))
-                .toList(),
-          ),
-        }),
-        size: _fluentWindowSize,
-        style: style,
-        onData: (request) async {
-          final name = _ruleName(request).substring(1);
-          return _items(name, count: name == '网格' ? 12 : 4);
-        },
-      );
-      expect(tester.getSize(_cover('横排0')).width, 120);
-      expect(find.widgetWithText(SearchItemTile, '排行0'), findsOneWidget);
-      expect(_card('排行0'), findsNothing);
-      expect(find.byType(GridView), findsOneWidget);
-      expect(
-        tester.getTopLeft(_card('网格11')).dy,
-        greaterThan(tester.getTopLeft(_card('网格0')).dy),
-      );
-      await app.dispose(tester);
-    });
-  }
-
   for (final (size, wide) in [
     (const Size(390, 1600), false),
     (const Size(599, 1600), false),
@@ -1116,13 +1087,13 @@ void main() {
         onData: (request) async =>
             _items(_ruleName(request).substring(1), count: 12),
       );
-      expect(find.byType(MaterialCoverRow), findsNWidgets(wide ? 3 : 1));
+      expect(find.byType(TouchCoverRow), findsNWidgets(wide ? 3 : 1));
       expect(find.byType(GridView), wide ? findsNothing : findsOneWidget);
       expect(
         find.byType(MaterialRankTile),
         wide ? findsNothing : findsNWidgets(10),
       );
-      final row = find.byType(MaterialCoverRow).first;
+      final row = find.byType(TouchCoverRow).first;
       final first = tester.getRect(_cover('横排0'));
       final second = tester.getRect(_cover('横排1'));
       final gutter = wide ? 24.0 : 16.0;
@@ -1169,7 +1140,7 @@ void main() {
         style: AppPlatformStyle.material,
         onData: (_) async => _items('条目', count: 12),
       );
-      expect(find.byType(MaterialCoverRow), findsNothing);
+      expect(find.byType(TouchCoverRow), findsNothing);
       expect(
         find.byType(type == 'grid' ? GridView : MaterialRankTile),
         findsWidgets,

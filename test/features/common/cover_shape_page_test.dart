@@ -10,7 +10,7 @@ import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/search/search_routes.dart';
 import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
-import 'package:tsumugi/features/source_app/material_source_app.dart';
+import 'package:tsumugi/features/source_app/touch_cover_row.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
@@ -281,10 +281,17 @@ void main() {
         await mouse.removePointer();
       } else if (style == AppPlatformStyle.material) {
         // 宽屏同封面网格：1200 减导航轨 280 与两侧 24，横版 3 列、列距 12。
-        expect(find.byType(MaterialCoverRow), findsNWidgets(3));
+        expect(find.byType(TouchCoverRow), findsNWidgets(3));
         expect(loaded.first.width, closeTo((872 - 2 * 12) / 3, .01));
       } else {
-        expect(loaded.first.width, 200);
+        // 横版每列占 236（ios.md §2），两侧各 32。
+        expect(find.byType(TouchCoverRow), findsNWidgets(3));
+        final width = tester.getSize(find.byType(TouchCoverRow).first).width;
+        final columns = ((width - 64 + 16) / 236).floor();
+        expect(
+          loaded.first.width,
+          closeTo((width - 64 - (columns - 1) * 16) / columns, .01),
+        );
       }
       // 列表行的小封面不受声明影响。
       final tiles = find.byWidgetPredicate(

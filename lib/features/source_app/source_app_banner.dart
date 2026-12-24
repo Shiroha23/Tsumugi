@@ -10,21 +10,19 @@ import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
-import 'material_source_app.dart';
+import '../common/search_item_grid.dart';
 
 class SourceAppBanner extends StatefulWidget {
   const SourceAppBanner({
     super.key,
     required this.sourceId,
     required this.items,
-    required this.aspectRatio,
     required this.active,
     required this.onLink,
   });
 
   final String sourceId;
   final List<BannerItem> items;
-  final double aspectRatio;
   final bool active;
   final ValueChanged<Link> onLink;
 
@@ -62,7 +60,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
       if (!_pages.hasClients) return;
       final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
       if (fluent && MediaQuery.disableAnimationsOf(context)) return;
-      if (AppPlatformStyle.of(context) == AppPlatformStyle.material &&
+      if (!fluent &&
           (MediaQuery.disableAnimationsOf(context) ||
               MediaQuery.accessibleNavigationOf(context))) {
         // 减弱动态效果或读屏时不自动翻页，设置改回后继续。
@@ -100,18 +98,27 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
     super.dispose();
   }
 
-  /// 安卓的横幅（android.md §5.7）：标题与页点叠在图片底部。
-  Widget _material(BuildContext context) {
+  /// 安卓与 iOS 的横幅（android.md §5.7、ios.md §5.17）：标题与页点叠在图片底部。
+  Widget _overlaid(BuildContext context) {
     final compact = WindowClass.of(context) == WindowClass.compact;
-    final edge = compact ? 18.0 : 24.0;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final edge = cupertino
+        ? 16.0
+        : compact
+        ? 18.0
+        : 24.0;
     final many = widget.items.length > 1;
     final text = Theme.of(context).textTheme;
-    // 页点最多占 16 + 11 × (n - 1)，标题在它左侧换行或省略。
-    final dots = many ? 16 + 11.0 * (widget.items.length - 1) + 16 : 0.0;
+    // iOS 的页点一样大；安卓的当前页是长条。
+    final (dot, current, gap) = cupertino ? (7.0, 7.0, 6.0) : (6.0, 16.0, 5.0);
+    // 标题在页点左侧换行或省略。
+    final dots = many
+        ? current + (dot + gap) * (widget.items.length - 1) + 16
+        : 0.0;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: materialSourceGutter(context)),
+      padding: EdgeInsets.symmetric(horizontal: _gutter(context)),
       child: _BannerFrame(
-        aspectRatio: widget.aspectRatio,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -148,7 +155,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                           Align(
                             alignment: Alignment.bottomCenter,
                             child: Container(
-                              height: compact ? 90 : 100,
+                              height: compact || cupertino ? 90 : 100,
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
@@ -166,7 +173,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                             start: edge,
                             end: edge + dots,
                             top: 16,
-                            bottom: compact ? 16 : 20,
+                            bottom: compact || cupertino ? 16 : 20,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.end,
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,9 +185,15 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: text.titleMedium?.copyWith(
-                                        fontSize: compact ? 18 : 22,
+                                        fontSize: cupertino
+                                            ? 17
+                                            : compact
+                                            ? 18
+                                            : 22,
                                         height: 1.3,
-                                        fontWeight: FontWeight.w500,
+                                        fontWeight: cupertino
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -192,6 +205,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: text.bodyMedium?.copyWith(
+                                        fontSize: cupertino ? 13 : null,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -217,24 +231,24 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
             if (many)
               PositionedDirectional(
                 end: edge,
-                bottom: compact ? 20 : 28,
+                bottom: compact || cupertino ? 20 : 28,
                 child: IgnorePointer(
                   child: Row(
                     key: const ValueKey('source-app-banner-indicators'),
                     mainAxisSize: MainAxisSize.min,
-                    spacing: 5,
+                    spacing: gap,
                     children: [
                       for (var i = 0; i < widget.items.length; i++)
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: BorderRadius.circular(dot / 2),
                             color: Colors.white.withValues(
                               alpha: i == _index ? 1 : 0.5,
                             ),
                           ),
                           child: SizedBox(
-                            width: i == _index ? 16 : 6,
-                            height: 6,
+                            width: i == _index ? current : dot,
+                            height: dot,
                           ),
                         ),
                     ],
@@ -249,20 +263,16 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _material(context);
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) {
+      return _overlaid(context);
     }
     final theme = Theme.of(context);
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? f.FluentTheme.of(context)
-        : null;
+    final fluent = f.FluentTheme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         children: [
-          // 宽屏上按宽度铺满会占满整屏：高度不超过 _maxHeight，居中显示。
           _BannerFrame(
-            aspectRatio: widget.aspectRatio,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: PageView.builder(
@@ -308,10 +318,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                       end: Alignment.bottomCenter,
                                       colors: [
                                         Colors.transparent,
-                                        (fluent
-                                                    ?.resources
-                                                    .smokeFillColorDefault ??
-                                                Colors.black)
+                                        fluent.resources.smokeFillColorDefault
                                             .withValues(alpha: 0.72),
                                       ],
                                     ),
@@ -336,7 +343,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                               child: Text(
                                                 title,
                                                 style: fluent
-                                                    ?.typography
+                                                    .typography
                                                     .subtitle
                                                     ?.copyWith(
                                                       color: fluent
@@ -398,75 +405,49 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
   }
 }
 
-const _maxHeight = 360.0;
+double _gutter(BuildContext context) => searchItemGridInsets(context).left;
 
 class SourceAppBannerSkeleton extends StatelessWidget {
-  const SourceAppBannerSkeleton({super.key, required this.aspectRatio});
-
-  final double aspectRatio;
+  const SourceAppBannerSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.material
-      ? Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: materialSourceGutter(context),
-          ),
-          child: _BannerFrame(
-            aspectRatio: aspectRatio,
-            child: const SkeletonBox(radius: 28),
-          ),
-        )
-      : Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Center(
-            child: _BannerFrame(
-              aspectRatio: aspectRatio,
-              child: SkeletonBox(
-                radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-                    ? 8
-                    : 6,
-              ),
-            ),
-          ),
-        );
+  Widget build(BuildContext context) {
+    final (gutter, radius) = switch (AppPlatformStyle.of(context)) {
+      AppPlatformStyle.fluent => (12.0, 8.0),
+      AppPlatformStyle.material => (_gutter(context), 28.0),
+      AppPlatformStyle.cupertino => (_gutter(context), 16.0),
+    };
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter),
+      child: _BannerFrame(child: SkeletonBox(radius: radius)),
+    );
+  }
 }
 
 class _BannerFrame extends StatelessWidget {
-  const _BannerFrame({required this.aspectRatio, required this.child});
+  const _BannerFrame({required this.child});
 
-  final double aspectRatio;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+    final style = AppPlatformStyle.of(context);
+    if (style == AppPlatformStyle.fluent) {
       return SizedBox(
         width: double.infinity,
-        height: WindowClass.of(context) == WindowClass.compact ? 180 : 220,
-        child: AppFocusRing(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: child,
-          ),
-        ),
+        height: 220,
+        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: child),
       );
     }
-    final frame = ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: child,
+    final radius = BorderRadius.circular(
+      style == AppPlatformStyle.cupertino ? 16 : 28,
     );
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return SizedBox(width: double.infinity, height: 220, child: frame);
-    }
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: _maxHeight * aspectRatio),
-      child: AspectRatio(
-        aspectRatio: aspectRatio,
-        child: ClipRRect(borderRadius: BorderRadius.circular(6), child: child),
+    return SizedBox(
+      width: double.infinity,
+      height: WindowClass.of(context) == WindowClass.compact ? 180 : 220,
+      child: AppFocusRing(
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        child: ClipRRect(borderRadius: radius, child: child),
       ),
     );
   }

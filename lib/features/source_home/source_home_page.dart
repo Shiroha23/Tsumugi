@@ -141,6 +141,7 @@ class _SourceBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final search = SourceSearchResults(
       sourceId: source.id,
+      sourceName: source.name,
       type: source.type,
       keyword: state.keyword,
       feed: state.searchFeed,
