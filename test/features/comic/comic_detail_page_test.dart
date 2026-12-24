@@ -440,6 +440,37 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('安卓：很长的章节更新时间不挤掉标题', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = AppHarness(
+      FakeFactory(
+        (m) => FakeSource(
+          m,
+          onDetail: (id) async => Detail(
+            id: id,
+            title: '作品',
+            units: const [
+              Unit(
+                id: 'u1',
+                title: '第 1 话',
+                updatedAt: '2026-12-24T10:16:26.000Z',
+              ),
+            ],
+          ),
+        ),
+      ),
+      style: AppPlatformStyle.material,
+    );
+    await app.install(tester, [fakeManifestJson('com.example.a')]);
+    await app.pump(tester, size: const Size(390, 800));
+    app.router.push(ComicRoutes.detail('com.example.a', 'x'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.text('第 1 话')).width, greaterThan(100));
+    await app.dispose(tester);
+  });
+
   testWidgets('安卓宽屏：当前章节放不下进度时不挤掉标题', (tester) async {
     final app = AppHarness(
       FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),

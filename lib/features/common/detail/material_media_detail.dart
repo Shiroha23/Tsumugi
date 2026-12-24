@@ -389,11 +389,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         ),
       if (units.isEmpty)
         const SliverToBoxAdapter(
-          child: MaterialStatusView(
-            icon: Icons.list,
-            title: '没有章节',
-            top: 24,
-          ),
+          child: MaterialStatusView(icon: Icons.list, title: '没有章节', top: 24),
         )
       else if (columns == null)
         SliverList.builder(
@@ -480,10 +476,17 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
                 spacing: 12,
                 children: [
                   if (note != null)
-                    Text(
-                      note,
-                      maxLines: 1,
-                      style: AppTypography.of(context).supporting,
+                    // 源返回的更新时间可能很长，不能挤掉标题。
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * .4,
+                      ),
+                      child: Text(
+                        note,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.of(context).supporting,
+                      ),
                     ),
                   ?mark,
                 ],
