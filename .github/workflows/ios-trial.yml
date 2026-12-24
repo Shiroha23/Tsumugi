@@ -1,0 +1,42 @@
+# 真机试用包，只在 ios-native-controls-trial 分支上存在，不合并。
+name: iOS trial
+
+on:
+  push:
+    branches: [ios-native-controls-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Trial IPA (unsigned)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.7"
+          cache: true
+      # 换包名与名称，装上后不会覆盖正式的 Tsumugi。
+      - name: Use a separate app identity
+        run: |
+          sed -i '' 's/io\.github\.tsumugi\.tsumugi;/io.github.tsumugi.tsumugi.trial;/' ios/Runner.xcodeproj/project.pbxproj
+          plutil -replace CFBundleDisplayName -string "玻璃试用" ios/Runner/Info.plist
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter build ios --release --no-codesign -t integration_test/native_controls/trial.dart
+      - name: Package unsigned IPA
+        run: |
+          plutil -p build/ios/iphoneos/Runner.app/Info.plist | grep -E "CFBundle(Identifier|DisplayName)|DTSDKName"
+          # 只有用 iOS 26 SDK 编译，系统才会显示液态玻璃。
+          plutil -extract DTSDKName raw build/ios/iphoneos/Runner.app/Info.plist | grep -E "^iphoneos(2[6-9])"
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr tsumugi-glass-trial-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsumugi-glass-trial
+          path: tsumugi-glass-trial-unsigned.ipa
+          retention-days: 14
