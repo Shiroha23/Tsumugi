@@ -44,13 +44,19 @@ Future<void> _shot(WidgetTester tester, String name) async {
 }
 
 /// 真实触摸：原生视图收不到 [WidgetTester] 的手势。
-Future<void> _touch(WidgetTester tester, Finder finder, {double? hold}) async {
-  final center = tester.getCenter(finder);
+Future<void> _touch(WidgetTester tester, Finder finder, {double hold = 0.15}) =>
+    _touchAt(tester, tester.getCenter(finder), hold: hold);
+
+Future<void> _touchAt(
+  WidgetTester tester,
+  Offset point, {
+  double hold = 0.15,
+}) async {
   await tester.runAsync(
     () => _host('/tap', {
-      'x': '${center.dx.round()}',
-      'y': '${center.dy.round()}',
-      if (hold != null) 'seconds': '$hold',
+      'x': '${point.dx.round()}',
+      'y': '${point.dy.round()}',
+      'seconds': '$hold',
     }),
   );
   await _wait(tester);
@@ -80,9 +86,19 @@ Future<Object?> _elementAt(WidgetTester tester, Offset point) async =>
     });
 
 class _Spike extends StatefulWidget {
-  const _Spike({super.key, required this.brightness, this.native = true});
+  const _Spike({
+    super.key,
+    required this.brightness,
+    this.native = true,
+    this.controls = true,
+  });
   final Brightness brightness;
+
+  /// 浮在内容上的原生标签栏与导航按钮。
   final bool native;
+
+  /// 随列表滚动的原生控件。
+  final bool controls;
 
   @override
   State<_Spike> createState() => _SpikeState();
@@ -94,6 +110,9 @@ class _SpikeState extends State<_Spike> {
   bool enabled = true;
   double value = 0.4;
   final events = <String>[];
+
+  /// Flutter 收到的指针事件，用来区分「触摸没到」与「到了但原生控件没反应」。
+  final pointers = <String>[];
   final scroll = ScrollController();
   final navigator = GlobalKey<NavigatorState>();
   final observer = CNTabBarRouteObserver();
@@ -109,62 +128,69 @@ class _SpikeState extends State<_Spike> {
 
   Widget _home(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    return CupertinoPageScaffold(
-      child: Stack(
-        children: [
-          CustomScrollView(
-            controller: scroll,
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(16, padding.top + 60, 16, 12),
-                sliver: SliverToBoxAdapter(child: _controls(context)),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.62,
-                  ),
-                  itemCount: 60,
-                  itemBuilder: (context, index) => index == 0
-                      ? CNContextMenu(
-                          key: const Key('context'),
-                          showsPreview: true,
-                          previewCornerRadius: 10,
-                          items: const [
-                            CNPopupMenuItem(
-                              label: '继续阅读',
-                              icon: CNSymbol('book'),
-                            ),
-                            CNPopupMenuItem(
-                              label: '复制链接',
-                              icon: CNSymbol('link'),
-                            ),
-                            CNPopupMenuDivider(),
-                            CNPopupMenuItem(
-                              label: '取消收藏',
-                              icon: CNSymbol('bookmark.slash'),
-                              isDestructive: true,
-                            ),
-                          ],
-                          onSelected: (path) => events.add('context $path'),
-                          child: _cover(context, index),
-                        )
-                      : _cover(context, index),
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) => pointers.add('down ${event.position}'),
+      onPointerUp: (event) => pointers.add('up ${event.position}'),
+      onPointerCancel: (event) => pointers.add('cancel ${event.position}'),
+      child: CupertinoPageScaffold(
+        child: Stack(
+          children: [
+            CustomScrollView(
+              controller: scroll,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, padding.top + 60, 16, 12),
+                  sliver: SliverToBoxAdapter(child: _controls(context)),
                 ),
-              ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 130)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverGrid.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 0.62,
+                        ),
+                    itemCount: 60,
+                    itemBuilder: (context, index) => index == 0
+                        ? CNContextMenu(
+                            key: const Key('context'),
+                            showsPreview: true,
+                            previewCornerRadius: 10,
+                            items: const [
+                              CNPopupMenuItem(
+                                label: '继续阅读',
+                                icon: CNSymbol('book'),
+                              ),
+                              CNPopupMenuItem(
+                                label: '复制链接',
+                                icon: CNSymbol('link'),
+                              ),
+                              CNPopupMenuDivider(),
+                              CNPopupMenuItem(
+                                label: '取消收藏',
+                                icon: CNSymbol('bookmark.slash'),
+                                isDestructive: true,
+                              ),
+                            ],
+                            onSelected: (path) => events.add('context $path'),
+                            child: _cover(context, index),
+                          )
+                        : _cover(context, index),
+                  ),
+                ),
+                const SliverPadding(padding: EdgeInsets.only(bottom: 130)),
+              ],
+            ),
+            if (widget.native) ...[
+              Positioned(top: padding.top, left: 16, child: _back()),
+              Positioned(top: padding.top, right: 16, child: _actions()),
+              Positioned(left: 0, right: 0, bottom: 0, child: _tabBar()),
             ],
-          ),
-          if (widget.native) ...[
-            Positioned(top: padding.top, left: 16, child: _back()),
-            Positioned(top: padding.top, right: 16, child: _actions()),
-            Positioned(left: 0, right: 0, bottom: 0, child: _tabBar()),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -286,7 +312,13 @@ class _SpikeState extends State<_Spike> {
         '收藏',
         style: CupertinoTheme.of(context).textTheme.navLargeTitleTextStyle,
       ),
-      if (widget.native) ...[
+      // 对照：同一种触摸在 Flutter 按钮上有没有反应。
+      CupertinoButton(
+        key: const Key('flutter'),
+        onPressed: () => events.add('flutter'),
+        child: const Text('Flutter 按钮'),
+      ),
+      if (widget.controls) ...[
         CNSegmentedControl(
           key: const Key('segments'),
           labels: const ['全部', '漫画', '小说', '视频', '已下载'],
@@ -351,10 +383,16 @@ Future<_SpikeState> _open(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   bool native = true,
+  bool controls = true,
 }) async {
   final key = GlobalKey<_SpikeState>();
   await tester.pumpWidget(
-    _Spike(key: key, brightness: brightness, native: native),
+    _Spike(
+      key: key,
+      brightness: brightness,
+      native: native,
+      controls: controls,
+    ),
   );
   await _wait(tester, 2500);
   return key.currentState!;
@@ -394,7 +432,7 @@ Future<Map<String, Object>> _scrollTimings(
 }
 
 /// 单个用例的上限。以前弹窗没关掉时一直等，任务超时后截图全丢。
-const _limit = Timeout(Duration(minutes: 5));
+const _limit = Timeout(Duration(minutes: 8));
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -427,17 +465,14 @@ void main() {
 
   testWidgets('真实触摸：回调与状态', (tester) async {
     final state = await _open(tester);
-    await _touch(tester, find.byKey(const Key('switch')));
-    await _touch(tester, find.byKey(const Key('segments')));
-    await _touch(tester, find.byKey(const Key('primary')));
-    await _touch(tester, find.byKey(const Key('back')));
+    for (final name in ['flutter', 'switch', 'segments', 'primary', 'back']) {
+      state.pointers.add(name);
+      await _touch(tester, find.byKey(Key(name)));
+    }
+    state.pointers.add('tabs');
     final tabs = tester.getRect(find.byKey(const Key('tabs')));
-    await tester.runAsync(
-      () => _host('/tap', {
-        'x': '${(tabs.center.dx - 30).round()}',
-        'y': '${(tabs.top + 28).round()}',
-      }),
-    );
+    await _touchAt(tester, Offset(tabs.center.dx - 30, tabs.top + 28));
+    _report['touch_pointers'] = [...state.pointers];
     await _shot(tester, 'after-touch');
     _report['touch_events'] = [...state.events];
     _report['switch_after_touch'] = state.enabled;
@@ -567,8 +602,10 @@ void main() {
   }, timeout: _limit);
 
   testWidgets('滚动帧耗时：有与没有原生视图', (tester) async {
-    final plain = await _open(tester, native: false);
+    final plain = await _open(tester, native: false, controls: false);
     _report['scroll_plain'] = await _scrollTimings(tester, plain);
+    final bars = await _open(tester, controls: false);
+    _report['scroll_bars'] = await _scrollTimings(tester, bars);
     final native = await _open(tester);
     _report['scroll_native'] = await _scrollTimings(tester, native);
   }, timeout: _limit);
@@ -578,15 +615,13 @@ void main() {
     await _touch(tester, find.byKey(const Key('menu')));
     await _shot(tester, 'menu');
     // 点菜单以外的地方关闭。
-    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
-    await _wait(tester);
+    await _touchAt(tester, const Offset(60, 600));
 
     state.scroll.jumpTo(200);
     await _wait(tester);
     await _touch(tester, find.byKey(const Key('context')), hold: 1);
     await _shot(tester, 'context-menu');
-    await tester.runAsync(() => _host('/tap', {'x': '200', 'y': '90'}));
-    await _wait(tester);
+    await _touchAt(tester, const Offset(200, 90));
 
     final context = state.navigator.currentContext!;
     if (!context.mounted) return;
@@ -619,8 +654,7 @@ void main() {
       ],
     ).ignore();
     await _shot(tester, 'action-sheet');
-    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
-    await _wait(tester);
+    await _touchAt(tester, const Offset(60, 600));
     _report['menu_events'] = [...state.events];
   }, timeout: _limit);
 }

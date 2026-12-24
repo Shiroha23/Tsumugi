@@ -105,14 +105,14 @@ def access(q):
 
 def send(*command):
     """AXe 在慢机器上可能来不及列出显示器而拒绝输入。它说明没有发出任何输入时才重试。"""
-    for attempt in range(5):
+    for attempt in range(10):
         try:
             return run(*command)
         except RuntimeError as error:
-            if "No input was sent" not in str(error) or attempt == 4:
+            if "No input was sent" not in str(error) or attempt == 9:
                 raise
             print(f"retry {attempt + 1}: {error}", flush=True)
-            time.sleep(4)
+            time.sleep(2)
 
 
 def tap(q):

@@ -34,7 +34,9 @@ run_test() {
   shift 2
   python3 tool/ci/ios_sim_control.py "$udid" "$out" "$port" > "$out/$prefix-control.log" 2>&1 &
   local control=$!
-  flutter test integration_test/ios_native_controls_test.dart -d "$udid" -r expanded \
+  # 模拟器偶尔装好应用后一直不启动，限时 25 分钟。
+  perl -e 'alarm shift; exec @ARGV' 1500 \
+    flutter test integration_test/ios_native_controls_test.dart -d "$udid" -r expanded \
     --dart-define=SIM_CONTROL=127.0.0.1:"$port" \
     --dart-define=SHOT_PREFIX="$prefix" "$@" 2>&1 | tee "$out/$prefix-test.log"
   local code="${PIPESTATUS[0]}"
