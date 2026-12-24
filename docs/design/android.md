@@ -220,7 +220,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 - **主标签栏**（小说面板的「目录 / 阅读设置」、宽屏源应用的标签）：
   - 高 48，文字 14 Medium。选中项为 `primary`，未选中项为 `onSurfaceVariant`。
   - 选中指示线高 3、`primary`，顶角圆角 3。下方为 1 px `outlineVariant` 分隔线。
-  - 指示线宽度：画板为 64，Compose 主标签按文字宽度，待核实。
+  - 指示线宽度：按文字宽度，最小 24（Compose `TabRow.kt`，与画板 A4-4 一致；A1-24 的 64 是示意）。
 
 ### 4.4 输入
 
@@ -434,7 +434,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 - **返回**：支持系统的预测性返回手势，二级页和底部面板都跟随手势。返回到顶层页后，再返回即退出应用。
 - **越界滚动**：用 Android 的拉伸效果（stretch overscroll）。
 - **触感反馈**：按系统设置。长按、开关、拖动排序时触发。
-- **键盘与鼠标**（平板 / ChromeOS）：所有可点击项都有聚焦态，焦点指示线为 `secondary`（待核实）。悬停用状态层 0.08。
+- **键盘与鼠标**（平板 / ChromeOS）：所有可点击项都有聚焦态，焦点指示线为 `secondary`、粗 2，画在控件边缘（Compose `Ripple.kt` 的 `InsetRing`；Compose 默认只用 0.10 状态层，本文两者都用，键盘操作更容易看清）。悬停用状态层 0.08。
 
 ## 7. 动效
 
@@ -453,14 +453,17 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 
 | 场景 | 动效 | 出处 |
 |---|---|---|
-| 按钮按下时的圆角变化、按钮组选中项变全圆角 | Fast Spatial | Compose 按钮的形状动画（待核实具体用哪一档） |
-| 开关拇指的移动与缩放（16 → 24，按下时 28） | Fast Spatial | 待核实 |
-| 导航指示器出现（横向展开） | Default Spatial；颜色用 Default Effects | 待核实 |
-| 底部面板、对话框的进入与退出 | Default Spatial；遮罩用 Default Effects | 待核实 |
-| 顶层页之间切换 | 淡出淡入（fade through） | §4.8.1；数值待核实 |
-| 进入详情和下级页 | 横向共享轴（shared axis X） | §4.8.1；数值待核实 |
+| 按钮按下时的圆角变化 | Default Effects（源码注明有意不用空间弹簧，避免回弹） | Compose `Button.kt` |
+| 按钮组选中项变全圆角、按下时内角变化 | Fast Spatial | Compose `ToggleButton.kt` |
+| 开关拇指的移动与缩放（16 → 24，按下时 28） | Fast Spatial | Compose `Switch.kt` |
+| 导航指示器出现（横向展开） | Default Spatial；颜色用 Default Effects | Compose `NavigationItem.kt` |
+| 主标签栏指示线的移动与宽度 | Default Spatial | Compose `TabRow.kt` |
+| 底部面板的进入与退出 | 进入 Default Spatial，退出 Fast Effects；遮罩用 Default Effects | Compose `BottomSheet.kt`、`ModalBottomSheet.kt` |
+| 对话框的进入与退出 | 沿用 `material_ui` 的默认转场（Compose 的对话框由系统窗口做动画，没有令牌） | 本文决定 |
+| 顶层页之间切换 | 淡出淡入（fade through）：450 ms、强调曲线；前 35% 旧页淡出，之后新页淡入并从 0.92 放大到 1 | MDC `MaterialFadeThrough`、`FadeThroughProvider` |
+| 进入详情和下级页 | 横向共享轴（shared axis X）：450 ms、强调曲线、位移 30；前 35% 旧页淡出，之后新页淡入 | MDC `MaterialSharedAxis`、`mtrl_transition_shared_axis_slide_distance` |
 | 预测性返回 | 手势中页面缩小并跟随手势；松手后完成或回弹 | 待核实 |
-| 加载指示器 | 形状循环变形并旋转 | 待核实 |
+| 加载指示器 | 7 个形状循环变形（SoftBurst、Cookie9Sided、Pentagon、Pill、Sunny、Cookie4Sided、Oval），每 650 ms 换一个，弹簧 0.6 / 200；每次变形转 90°，另有 4666 ms 一圈的匀速旋转 | Compose `LoadingIndicator.kt` |
 
 旧的时长与曲线令牌（`MotionTokens`）只在需要固定时长时使用：
 
@@ -527,9 +530,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 
 - 高 48 的连接式按钮组：Compose 只有 `ConnectedButtonGroupSmallTokens`（40）。
 - 底部面板拖动条的透明度 0.4：`SheetBottomTokens` 与 `DragHandleTokens` 都没有透明度，MDC 1.14.0 的拖动条颜色也没有设透明度。
-- 主标签栏的指示线宽度。
-- 焦点指示线的颜色与粗细。
-- 各转场的具体数值（§7）。
+- 预测性返回的跟手缩放数值（§7）。
 
 以下两点由本文先定，等用户确认：
 
