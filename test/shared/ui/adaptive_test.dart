@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,7 @@ Widget _open(Future<void> Function(BuildContext) callback) => Builder(
 );
 
 void main() {
-  testWidgets('iOS uses the Tsumugi switch, segments and dialog', (
+  testWidgets('iOS uses the system switch, Tsumugi segments and dialog', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -61,14 +62,13 @@ void main() {
     final toggle = find.byType(AppSwitch);
     final segments = find.byType(AppSegmented<int>);
     expect(
-      find.descendant(of: toggle, matching: find.byType(AnimatedContainer)),
+      find.descendant(of: toggle, matching: find.byType(CupertinoSwitch)),
       findsOneWidget,
     );
     expect(
       find.descendant(of: segments, matching: find.byType(AnimatedAlign)),
       findsOneWidget,
     );
-    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
     expect(tester.getSize(segments).height, greaterThanOrEqualTo(48));
 
     await tester.tap(find.text('打开'));
@@ -78,7 +78,7 @@ void main() {
       find.descendant(of: dialog, matching: find.byType(AlertDialog)),
       findsOneWidget,
     );
-    for (final control in [toggle, segments, dialog]) {
+    for (final control in [segments, dialog]) {
       expect(
         find.descendant(
           of: control,
@@ -231,7 +231,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(TextButton), findsOneWidget);
+    expect(find.byType(CupertinoSwitch), findsOneWidget);
     final toggle = find.bySemanticsLabel('自动同步');
     expect(
       tester.getSemantics(toggle),
@@ -259,7 +259,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(TextButton), findsOneWidget);
+    expect(find.byType(CupertinoSwitch), findsOneWidget);
     expect(
       tester.getSemantics(find.bySemanticsLabel(RegExp('后台播放'))),
       isSemantics(isToggled: true, hasTapAction: true),
@@ -267,6 +267,20 @@ void main() {
     await tester.tap(find.text('后台播放'));
     await tester.pumpAndSettle();
     expect(value, isFalse);
+    // 键盘只停在行上，空格切换；开关自己不再是一个停留点。
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus;
+    expect(
+      focused!.context!.findAncestorWidgetOfExactType<CupertinoSwitch>(),
+      isNull,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(value, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, focused);
   });
 
   testWidgets('slider announces its value and commits a drag', (tester) async {
@@ -521,26 +535,21 @@ void main() {
     expect(result, 7);
   });
 
-  testWidgets(
-    'Tsumugi switch responds to keyboard and exposes a focus outline',
-    (tester) async {
-      var value = false;
-      await tester.pumpWidget(
-        _host(AppSwitch(value: value, onChanged: (next) => value = next)),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expect(
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<TextButton>(),
-        isNotNull,
-      );
-      final button = tester.widget<TextButton>(find.byType(TextButton));
-      expect(button.style!.side!.resolve({WidgetState.focused})!.width, 2);
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      expect(value, isTrue);
-    },
-  );
+  testWidgets('iOS switch responds to keyboard', (tester) async {
+    var value = false;
+    await tester.pumpWidget(
+      _host(AppSwitch(value: value, onChanged: (next) => value = next)),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<CupertinoSwitch>(),
+      isNotNull,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(value, isTrue);
+  });
 
   testWidgets(
     'Tsumugi disabled controls keep their state at large text sizes',
