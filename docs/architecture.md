@@ -724,7 +724,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
   - iOS 26 上，标签栏、导航栏按钮、警告框、操作表确实是系统的液态玻璃，深浅色、降低透明度、粗体文本、增强对比度都生效。
   - **只在 iOS 26 及以上使用**。更早的系统上，这个包退回自己用 Flutter 画的控件：主按钮的字看不见、分段控件是旧样式、最大字号时溢出、菜单的「取消」固定为英文。这些系统改用我们自己的 Cupertino 控件。
   - 包里没有的：iPad 的 `tabSidebar`，以及标签栏「收成圆钮 + 搜索框」。
-  - 未验证：真机滚动性能（模拟器调试版里，加入约 10 个原生视图后光栅耗时中位数从约 1 ms 升到 12 ms）、VoiceOver 触摸浏览（包的说明写明，浮在 Flutter 滚动列表上的标签栏读不到）、iPad、iOS 26 的菜单与长按菜单。
+  - 未验证：iOS 26 上原生控件的点按响应（自动点按后控件没有回调，点按工具同时报错，分不清是哪一方的问题；iOS 18 上有回调）、真机滚动性能（模拟器调试版里，加入约 10 个原生视图后光栅耗时中位数从约 1 ms 升到 12 ms）、VoiceOver 触摸浏览（包的说明写明，浮在 Flutter 滚动列表上的标签栏读不到）、iPad、iOS 26 的菜单与长按菜单。
 - **配色**：iOS 系统颜色（systemBackground / secondarySystemGroupedBackground / label / separator 等语义色），强调色固定为系统蓝（应用色调 tint），不提供强调色选项（iOS 系统没有全局强调色，原生应用一般也不让用户换色）；深浅色跟随系统；支持「增强对比度」。
 - **字体**：系统字体（SF Pro / 苹方），字阶用 iOS 的 Large Title / Title / Headline / Body / Callout / Footnote / Caption，支持动态字体（Dynamic Type）。
 - **图标**：原生视图中用 SF Symbols；Flutter 绘制处用 `CupertinoIcons`（与 SF Symbols 字形尽量一致）。
