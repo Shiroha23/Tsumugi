@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
@@ -38,6 +40,7 @@ import 'package:tsumugi/shared/video/video_settings.dart';
 import 'package:tsumugi/sources/model/app_structure.dart' show BannerItem;
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/sources/repository/providers.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../test/features/app_harness.dart';
@@ -49,6 +52,61 @@ const _out = String.fromEnvironment('SHOT_DIR');
 
 LibraryItem _item(String src, String id, String title, MediaType type) =>
     LibraryItem(sourceId: src, itemId: id, title: title, mediaType: type);
+
+const _repositoryUrl = 'https://repo.example.com/index.json';
+
+/// 两个仓库：一个正常，一个检查失败。
+List<SubscribedRepository> _repositories() {
+  final now = DateTime.now();
+  RepositoryEntry entry(
+    String id,
+    String name,
+    MediaType type,
+    String version, {
+    int apiVersion = 1,
+    bool nsfw = false,
+  }) => RepositoryEntry(
+    id: 'com.example.$id',
+    name: name,
+    type: type,
+    version: version,
+    apiVersion: apiVersion,
+    url: Uri.parse('https://repo.example.com/$id.json'),
+    sha256: '0' * 64,
+    lang: 'zh',
+    nsfw: nsfw,
+  );
+  return [
+    SubscribedRepository(
+      url: _repositoryUrl,
+      name: '示例仓库',
+      addedAt: now,
+      lastCheckedAt: DateTime(now.year, now.month, now.day, 0, 1),
+      index: RepositoryIndex(
+        url: Uri.parse(_repositoryUrl),
+        repoVersion: 1,
+        name: '示例仓库',
+        rawJson: '{}',
+        sha256: '0' * 64,
+        entries: [
+          entry('comic', '漫画样例', MediaType.comic, '1.0.0'),
+          entry('novel', '小说样例', MediaType.novel, '9.1.0'),
+          entry('video', '影视样例', MediaType.video, '1.0.0'),
+          entry('new', '新的样例', MediaType.comic, '0.9.0'),
+          entry('adult', '限制级样例', MediaType.comic, '1.2.0', nsfw: true),
+          entry('next', '新版样例', MediaType.novel, '2.0.0', apiVersion: 99),
+        ],
+      ),
+    ),
+    SubscribedRepository(
+      url: 'https://mirror.example.com/index.json',
+      name: '备用仓库',
+      addedAt: now,
+      lastError: RepositoryErrorKind.network,
+      lastErrorMessage: '无法连接到服务器',
+    ),
+  ];
+}
 
 Future<void> _shot(
   WidgetTester tester,
@@ -241,8 +299,7 @@ void registerScreenshots({bool layoutOnly = false}) {
         await tester.runAsync(() => Directory(_out).create(recursive: true));
       }
       final fluent = style == AppPlatformStyle.fluent;
-      // iOS 尚未按新设计实现，只截基本页面。
-      final full = style != AppPlatformStyle.cupertino;
+      final cupertino = style == AppPlatformStyle.cupertino;
       final pendingSource = Completer<void>();
       final platform = switch (style) {
         AppPlatformStyle.material => TargetPlatform.android,
@@ -271,22 +328,51 @@ void registerScreenshots({bool layoutOnly = false}) {
             updatedAt: timestamp,
           ),
       ];
+      DownloadUnit unit(
+        String itemId,
+        int index,
+        DownloadStatus status, {
+        int files = 16,
+        String? error,
+      }) => DownloadUnit(
+        sourceId: 'com.example.comic',
+        itemId: itemId,
+        unitId: 'c$index',
+        title: '第 $index 话',
+        groupName: '',
+        index: index - 1,
+        status: status,
+        completedFiles: files,
+        totalFiles: 16,
+        bytes: 8 * 1024 * 1024,
+        errorCode: error,
+        queueOrder: 0,
+        updatedAt: timestamp,
+      );
+      final units = [
+        unit('a', 1, DownloadStatus.running, files: 8),
+        // iOS 的某部作品页各种状态都有一行。
+        if (cupertino) ...[
+          unit('a', 2, DownloadStatus.queued, files: 0),
+          unit('a', 3, DownloadStatus.failed, files: 0, error: 'E_NETWORK'),
+          unit('a', 4, DownloadStatus.done),
+          unit('a', 5, DownloadStatus.done),
+        ],
+        unit('c', 1, DownloadStatus.done),
+      ];
       final app = AppHarness(
         FakeFactory(
           (manifest) => FakeSource(
             manifest,
             onExplore: () async => const [],
             onSearch: (keyword, page) async {
-              if (full && manifest.id == 'com.example.challenge') {
+              if (manifest.id == 'com.example.challenge') {
                 throw const SourceException(SourceErrorCode.challenge);
               }
-              if (full && manifest.id == 'com.example.plain') {
+              if (manifest.id == 'com.example.plain') {
                 return const PageResult(items: [], hasMore: false);
               }
-              return PageResult(
-                items: full ? moreResults : results,
-                hasMore: false,
-              );
+              return PageResult(items: moreResults, hasMore: false);
             },
             onDetail: (id) async => Detail(
               id: id,
@@ -313,49 +399,43 @@ void registerScreenshots({bool layoutOnly = false}) {
               }
               return AppSearchItemsResult(results, false);
             },
-            onContent: full
-                ? (_) async => manifest.type == MediaType.novel
-                      ? const NovelContent(
-                          text: '海风把灯塔的门吹得吱呀作响。她踩着旋转楼梯往上走。\n\n守夜人的日志摊在桌上。',
-                        )
-                      : const ComicContent(
-                          images: [
-                            ImageRef(url: 'https://example.com/page-1.png'),
-                          ],
-                        )
-                : null,
+            onContent: (_) async => manifest.type == MediaType.novel
+                ? const NovelContent(
+                    text: '海风把灯塔的门吹得吱呀作响。她踩着旋转楼梯往上走。\n\n守夜人的日志摊在桌上。',
+                  )
+                : const ComicContent(
+                    images: [ImageRef(url: 'https://example.com/page-1.png')],
+                  ),
           ),
         ),
         style: style,
         overrides: [
-          if (full) ...[
+          ...[
             downloadItemsProvider.overrideWith(
               (_) => Stream.value(downloadItems),
             ),
-            allDownloadUnitsProvider.overrideWith(
-              (_) => Stream.value([
-                for (final item in downloadItems)
-                  DownloadUnit(
-                    sourceId: item.sourceId,
-                    itemId: item.itemId,
-                    unitId: 'c1',
-                    title: '第 1 话',
-                    groupName: '',
-                    index: 0,
-                    status: item.itemId == 'a'
-                        ? DownloadStatus.running
-                        : DownloadStatus.done,
-                    completedFiles: item.itemId == 'a' ? 8 : 16,
-                    totalFiles: 16,
-                    bytes: 8 * 1024 * 1024,
-                    errorCode: null,
-                    queueOrder: 0,
-                    updatedAt: timestamp,
-                  ),
-              ]),
-            ),
+            allDownloadUnitsProvider.overrideWith((_) => Stream.value(units)),
+            if (cupertino) ...[
+              downloadItemProvider.overrideWith(
+                (_, key) => Stream.value(
+                  downloadItems
+                      .where((d) => d.item.itemId == key.$2)
+                      .firstOrNull,
+                ),
+              ),
+              subscribedRepositoriesProvider.overrideWith(
+                (_) => Stream.value(_repositories()),
+              ),
+              downloadUnitsProvider.overrideWith(
+                (_, key) => Stream.value([
+                  for (final u in units)
+                    if (u.sourceId == key.$1 && u.itemId == key.$2) u,
+                ]),
+              ),
+            ],
             downloadTotalBytesProvider.overrideWith(
-              (_) async => 16 * 1024 * 1024,
+              // iOS 的存储条按类型分段，总量要与各章相加一致。
+              (_) async => (cupertino ? 24 : 16) * 1024 * 1024,
             ),
             downloadFreeBytesProvider.overrideWith(
               (_) async => 214 * 1024 * 1024 * 1024,
@@ -380,8 +460,8 @@ void registerScreenshots({bool layoutOnly = false}) {
       );
       try {
         await app.install(tester, [
-          screenshotSource('com.example.comic', fluent: full),
-          if (full) ...[
+          screenshotSource('com.example.comic', fluent: true),
+          ...[
             screenshotSource('com.example.challenge', fluent: true),
             screenshotSource('com.example.loading', fluent: true),
           ],
@@ -399,6 +479,22 @@ void registerScreenshots({bool layoutOnly = false}) {
           ),
           fakeManifestJson('com.example.plain', name: '搜索样例'),
         ]);
+        if (cupertino) {
+          // 仓库详情里「已安装」「更新」两种状态需要来自该仓库的源。
+          await tester.runAsync(
+            () =>
+                (app.db.update(app.db.installedSources)..where(
+                      (t) =>
+                          t.id.isIn(['com.example.comic', 'com.example.novel']),
+                    ))
+                    .write(
+                      const InstalledSourcesCompanion(
+                        originKind: Value(SourceOriginKind.repository),
+                        repositoryUrl: Value(_repositoryUrl),
+                      ),
+                    ),
+          );
+        }
         final items = [
           _item('com.example.comic', 'a', '星之栖处', MediaType.comic),
           _item('com.example.novel', 'b', '雨夜纸鹤', MediaType.novel),
@@ -462,7 +558,14 @@ void registerScreenshots({bool layoutOnly = false}) {
           'me': '/me',
           'appearance': '/me/appearance',
           'about': '/me/about',
-          if (full) ...{
+          if (cupertino) ...{
+            'download-item': '/downloads/com.example.comic/a',
+            'video': '/me/video',
+            'licenses': '/me/about/licenses',
+            // 手机上没有单独的路由，从源管理进入。
+            'repositories': SourcesRoutes.manage,
+          },
+          ...{
             'webdav': '/me/sync',
             'source-categories': '/source/com.example.comic?tab=categories',
             'source-challenge': '/source/com.example.challenge',
@@ -515,6 +618,10 @@ void registerScreenshots({bool layoutOnly = false}) {
             await restoreHistory();
             for (final page in pages.entries) {
               app.router.go(page.value);
+              if (page.key == 'repositories') {
+                await tester.pumpAndSettle();
+                await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+              }
               if (fluent && page.key == 'novel-reader') {
                 await tester.pumpAndSettle();
                 await tester.tap(find.text('Aa 阅读设置'));
@@ -570,6 +677,18 @@ void registerScreenshots({bool layoutOnly = false}) {
                 '${style.name}-${brightness.name}-${size.width.toInt()}-${page.key}',
                 size,
               );
+              if (page.key == 'repositories') {
+                await tester.tap(find.text('示例仓库'));
+                await _shot(
+                  tester,
+                  '${style.name}-${brightness.name}-${size.width.toInt()}-repository',
+                  size,
+                );
+                for (var i = 0; i < 2; i++) {
+                  await tester.binding.handlePopRoute();
+                  await tester.pumpAndSettle();
+                }
+              }
               if (style == AppPlatformStyle.material &&
                   page.key.endsWith('-reader')) {
                 await _materialReaderShots(
