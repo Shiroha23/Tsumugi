@@ -50,19 +50,17 @@ flutter run -d windows
 
 ## 提交方式：直接推 main 还是走 PR
 
-按改动的**文件类型**判断，不按改动大小。拿不准时走 PR。
+个人项目，默认直接推 main；只有出错代价大的改动走 PR。按下表判断，一次改动跨几类时按最严的一类，拿不准时走 PR。
 
-**直接推 main**（提交信息写清楚即可）：
-- 文档的小修：错别字、补链接、状态更新（如“Android 已验证”）、README 措辞。
-- 不影响构建、测试和应用行为的配置：`.mcp.json`、`.gitignore`、编辑器 / AI 工具设置。
-- 把用户已确认的画布画板上的数值照抄进 `docs/`（如 §4.8 的「关键尺寸」）。画板是示意图，不是设计文档：数值只作参照，不引入新的决定。
-- 本文件（`CLAUDE.md`）中的流程约定。
+| 改动 | 做法 |
+|---|---|
+| 文档（含 `docs/design/` 设计文档、`docs/architecture.md`、README、本文件）、`pubspec.yaml` 的版本号、不影响构建与测试的工具配置 | 直接推 main |
+| 界面调整、普通功能与修复、测试（`lib/`、`test/`、`integration_test/` 中不属于下一行的部分） | 本机 `flutter analyze` 与完整 `flutter test` 通过、Codex CLI 审查过且意见已处理，然后直接推 main |
+| 规则引擎与 JS 沙箱、登录 / Cookie / 会话 / 网络安全、`docs/source-spec.md` 的规则、依赖、构建（`android/`、`ios/`、`windows/`、`analysis_options.yaml`、`tool/`）、CI 与发版流程（`.github/workflows/`） | 走 PR：CI 4 项通过、Codex 审查结束、讨论全部关闭后 squash 合并 |
 
-**走 PR**（CI 4 项通过、Codex 审查结束、讨论线程全部关闭后 squash 合并）：
-- 所有代码：`lib/`、`test/`、`integration_test/`、`tool/`（含 mock 服务器与发版脚本）。
-- 构建与依赖：`pubspec.yaml`、`analysis_options.yaml`、`android/`、`ios/`、`windows/`。
-- CI 与发版：`.github/workflows/`，**无论改动多小**。
-- 规范与设计决定：`docs/source-spec.md` 的规则、`docs/architecture.md` 中的选型或方案决定（含 `docs/design/` 下的平台设计文档；照抄画板数值的除外，见上）。
+- 直接推 main 时，界面改动仍要看截图（见上一节），提交信息写清楚改了什么、为什么；一个提交只做一件事。
+- 推送后 main 的 CI 才检查 Android / iOS 构建。因代码失败时先修好再做别的；因 GitHub 没有机器或下载限流失败时重跑。
+- 打发版标签前，main 最新提交的 4 项 CI 必须全部通过。
 
 ## 红线
 
