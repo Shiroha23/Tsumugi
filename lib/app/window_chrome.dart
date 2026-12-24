@@ -153,7 +153,10 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       if (!mounted || !captionRegistered || backdrop == null) return;
       final uri = widget.router.state.uri;
       final segments = uri.pathSegments;
+      // 验证 / 登录等任务页直接推入根 Navigator，路由地址不变；它们会声明标题栏内容，
+      // 此时看到的不是源主页面，仍要显示返回。
       final sourceRoot =
+          _caption.value == null &&
           segments.length == 2 &&
           segments.first == 'source' &&
           segments.last.isNotEmpty;
