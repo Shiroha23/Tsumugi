@@ -344,7 +344,8 @@ void registerScreenshots({bool layoutOnly = false}) {
         status: status,
         completedFiles: files,
         totalFiles: 16,
-        bytes: 8 * 1024 * 1024,
+        // iOS 的存储条按比例着色，照画板取约 1.2 GB / 剩余 41 GB。
+        bytes: (cupertino ? 400 : 8) * 1024 * 1024,
         errorCode: error,
         queueOrder: 0,
         updatedAt: timestamp,
@@ -435,10 +436,10 @@ void registerScreenshots({bool layoutOnly = false}) {
             ],
             downloadTotalBytesProvider.overrideWith(
               // iOS 的存储条按类型分段，总量要与各章相加一致。
-              (_) async => (cupertino ? 24 : 16) * 1024 * 1024,
+              (_) async => (cupertino ? 1200 : 16) * 1024 * 1024,
             ),
             downloadFreeBytesProvider.overrideWith(
-              (_) async => 214 * 1024 * 1024 * 1024,
+              (_) async => (cupertino ? 41 : 214) * 1024 * 1024 * 1024,
             ),
             syncStatusProvider.overrideWith(
               (_) => Stream.value(
