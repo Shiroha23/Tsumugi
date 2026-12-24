@@ -75,6 +75,8 @@ class MaterialReaderFrame extends StatelessWidget {
               ),
               if (badge case final badge?)
                 Positioned(
+                  // 换章时页码会消失再出现；没有 key 时顶栏会接手它的淡出动画。
+                  key: const ValueKey('reader-badge'),
                   right: 12,
                   bottom: 8,
                   child: AppFade(

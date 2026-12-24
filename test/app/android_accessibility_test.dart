@@ -1,4 +1,5 @@
 // 安卓的无障碍要求（docs/design/android.md §8）。
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/common/cover_action.dart';
@@ -41,6 +42,49 @@ void main() {
     expect(find.text('打开'), findsOneWidget);
     expect(opened, 0);
     semantics.dispose();
+  });
+
+  testWidgets('封面与列表行键盘聚焦时只画一圈 secondary 焦点环', (tester) async {
+    for (final child in [
+      CoverAction(
+        label: '星之栖处',
+        onTap: () {},
+        child: const SizedBox(width: 112, height: 190),
+      ),
+      AppActionRegion(
+        onContextMenu: ([_]) {},
+        child: AppListTile(title: const Text('历史'), onTap: () {}),
+      ),
+      AppActionRegion(
+        onContextMenu: ([_]) {},
+        child: AppGroupItem(
+          index: 0,
+          count: 1,
+          child: AppListTile(title: const Text('源'), onTap: () {}),
+        ),
+      ),
+    ]) {
+      await tester.pumpWidget(androidHost(child));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final secondary = schemeOf(tester).secondary;
+      final rings = [
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.position == DecorationPosition.foreground,
+          ),
+        ))
+          switch (box.decoration) {
+            ShapeDecoration(:final OutlinedBorder shape) => shape.side,
+            BoxDecoration(:final Border border) => border.top,
+            _ => BorderSide.none,
+          },
+      ].where((side) => side.style != BorderStyle.none);
+      expect(rings, [BorderSide(color: secondary, width: 2)]);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('筛选芯片外观高 32，读屏焦点框与触控区高 48', (tester) async {

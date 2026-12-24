@@ -54,7 +54,8 @@ class _AppActionRegionState extends State<AppActionRegion> {
       decoration: BoxDecoration(
         color: _hovered ? widget.hoverOverlay : null,
         borderRadius: widget.borderRadius,
-        border: focused && !fluent
+        // 安卓由子组件自己画焦点环（AppFocusRing、AppListTile）。
+        border: focused && !fluent && !_material(context)
             ? Border.all(color: colors.focusColor, width: colors.focusWidth)
             : null,
       ),

@@ -26,6 +26,7 @@ void main() {
       Brightness brightness = Brightness.light,
       VoidCallback? onPrevious,
       bool visible = true,
+      bool badge = true,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -47,7 +48,7 @@ void main() {
                 onKeyEvent: (_, _) => KeyEventResult.ignored,
                 body: const SizedBox.expand(),
                 showControls: visible,
-                badge: const Text('9/20'),
+                badge: badge ? const Text('9/20') : null,
                 title: '星之栖处',
                 subtitle: '第 12 话',
                 onContents: () {},
@@ -139,6 +140,17 @@ void main() {
       expect(bar.hitTestable(), findsNothing);
       await check(1, 0);
       expect(bar, findsNothing);
+    });
+
+    testWidgets('控件隐藏时换章：页码消失与出现都不带出顶栏', (tester) async {
+      await pump(tester, visible: false);
+      for (final badge in [false, true]) {
+        await pump(tester, visible: false, badge: badge);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('星之栖处'), findsNothing);
+        expect(find.byType(ReaderControlBar), findsNothing);
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('系统手势条的留白加在下方', (tester) async {
