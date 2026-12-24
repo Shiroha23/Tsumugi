@@ -8,8 +8,7 @@ const _minStackedPanelHeight = 144.0;
 /// 播放页的布局（architecture §5.2「移动端全屏」）。
 ///
 /// 非全屏：宽 < 900 时，满宽 16:9 的播放器在上方，选集面板占据剩余高度。
-/// Fluent 仅在剩余高度 ≥ 144 时采用上下布局。其余情况面板在右侧（Fluent 宽 300，
-/// 其他样式宽 320）。
+/// 剩余高度不足 144（如手机横屏）或窗口更宽时，面板在右侧（Fluent 宽 300，其他样式宽 320）。
 /// 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
 /// [player] 应带 `GlobalKey`，切换时保留状态。
 class VideoPlayerLayout extends StatelessWidget {
@@ -30,8 +29,7 @@ class VideoPlayerLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppPlatformStyle.of(context);
-    final fluent = style == AppPlatformStyle.fluent;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return PopScope(
       canPop: !fullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -59,12 +57,11 @@ class VideoPlayerLayout extends StatelessWidget {
                   final remainingHeight =
                       constraints.maxHeight - constraints.maxWidth * 9 / 16;
                   if (constraints.maxWidth >= 900 ||
-                      (style != AppPlatformStyle.material &&
-                          remainingHeight < _minStackedPanelHeight)) {
-                    // 面板让出右侧的刘海，内容宽度不变。
-                    final inset = style == AppPlatformStyle.cupertino
-                        ? MediaQuery.paddingOf(context).right
-                        : 0.0;
+                      remainingHeight < _minStackedPanelHeight) {
+                    // 面板让出右侧的刘海与系统导航栏，内容宽度不变。
+                    final inset = fluent
+                        ? 0.0
+                        : MediaQuery.paddingOf(context).right;
                     return Row(
                       children: [
                         Expanded(child: inner(right: true)),

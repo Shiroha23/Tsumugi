@@ -10,6 +10,7 @@ import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/app_page.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 
@@ -176,6 +177,87 @@ void main() {
         trackBottom + inset,
         reason: '$size',
       );
+    }
+  });
+
+  testWidgets('手机横屏、不全屏：画面与选集左右排列，选集让出右侧系统栏', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(left: 32, right: 48);
+    addTearDown(tester.view.reset);
+    final playback = FakePlayback(
+      const VideoPlaybackState(
+        position: Duration(minutes: 12, seconds: 5),
+        duration: Duration(minutes: 24, seconds: 10),
+      ),
+    );
+    for (final (size, stacked) in const [
+      (Size(844, 390), false),
+      (Size(915, 412), false),
+      // 剩余高度正好够与差一点的情况（顶栏 64）。
+      (Size(640, 64 + 360 + 144), true),
+      (Size(640, 64 + 360 + 143), false),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: androidTheme(Brightness.light),
+          home: RepaintBoundary(
+            key: _boundary,
+            child: VideoPlayerLayout(
+              fullscreen: false,
+              appBar: AppBar(
+                toolbarHeight: 64,
+                title: const AppPageTitle('第七个夏天', '第 2 集'),
+              ),
+              onExitFullscreen: () {},
+              player: ColoredBox(
+                color: const Color(0xFF2B3A55),
+                child: VideoTouchControls(
+                  playback: playback,
+                  loading: false,
+                  fullscreen: false,
+                  onPrevious: () {},
+                  onNext: () {},
+                  onToggleFullscreen: () {},
+                ),
+              ),
+              panel: VideoEpisodePanel(
+                playlist: VideoPlaylist(
+                  Detail(
+                    id: 'd',
+                    title: '第七个夏天',
+                    units: [
+                      for (var i = 1; i <= 24; i++)
+                        Unit(id: 'e$i', title: '第 $i 集'),
+                    ],
+                  ),
+                ),
+                current: (line: 0, index: 1),
+                readUnitIds: const {'e1'},
+                onOpen: (_) {},
+                onSwitchLine: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      final player = tester.getRect(find.byType(VideoTouchControls));
+      final panel = tester.getRect(find.byType(VideoEpisodePanel));
+      if (stacked) {
+        expect(panel.top, player.bottom, reason: '$size');
+        expect(panel.height, 144);
+      } else {
+        expect(panel.left, player.right, reason: '$size');
+        expect((panel.right, panel.width), (size.width - 48, 320));
+        // 进度条让出左侧的刘海。
+        expect(tester.getRect(find.byType(AppSlider)).left, 32 + 12);
+      }
+      if (size.width == 844) {
+        await shot(tester, find.byKey(_boundary), 'video-landscape-split');
+      }
     }
   });
 
