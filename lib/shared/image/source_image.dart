@@ -223,6 +223,7 @@ class CoverImage extends ConsumerStatefulWidget {
     this.borderRadius,
     this.expand = false,
     this.alwaysFill = false,
+    this.outlined = true,
     this.sizeOf,
   });
 
@@ -240,6 +241,9 @@ class CoverImage extends ConsumerStatefulWidget {
 
   /// 无论图片是什么比例都铺满裁切（横幅）。
   final bool alwaysFill;
+
+  /// 沿 [borderRadius] 描一圈细边。
+  final bool outlined;
 
   /// 由图片宽高比决定格子尺寸（详情页），代替 [width] 与 [aspectRatio]。
   /// 图片到达前、没有封面或加载失败时参数为 null。
@@ -366,7 +370,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
             : null,
         foregroundDecoration: BoxDecoration(
           borderRadius: borderRadius,
-          border: Border.all(color: colors.coverHairline),
+          border: widget.outlined
+              ? Border.all(color: colors.coverHairline)
+              : null,
         ),
         child: url == null || url.isEmpty
             ? placeholder(

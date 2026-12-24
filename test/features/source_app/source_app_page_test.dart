@@ -1207,6 +1207,13 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(find.textContaining('横幅一').hitTestable(), findsOneWidget);
+      // 直角描边会被外框的圆角裁断；画板没有描边。
+      expect(
+        tester
+            .widgetList<CoverImage>(find.byType(CoverImage))
+            .map((image) => image.outlined),
+        everyElement(isFalse),
+      );
       expect(tester.takeException(), isNull);
       await app.dispose(tester);
     }

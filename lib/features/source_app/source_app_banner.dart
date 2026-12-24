@@ -141,6 +141,8 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                           expand: true,
                           alwaysFill: true,
                           borderRadius: BorderRadius.zero,
+                          // 描边是直角的，会被外框的圆角裁断；画板没有描边。
+                          outlined: false,
                         ),
                         if (captioned || many)
                           Align(
