@@ -39,8 +39,8 @@ def label(node):
 
 
 def center(found, text):
-    """标签为 text 的元素中，取第一个有大小的。"""
-    for node in found:
+    """标签为 text 的元素中，取第一个有大小的；同名时控件先于它旁边的文字。"""
+    for node in sorted(found, key=lambda n: n.get("role") == "AXStaticText"):
         frame = node.get("frame") or {}
         if label(node) == text and frame.get("width") and frame.get("height"):
             return (round(frame["x"] + frame["width"] / 2),
@@ -97,12 +97,19 @@ for name, point in points.items():
     report["touch"][name] = {"point": point, "sent": sent, "events": attempt(lambda: events(tree()))}
 
 # 标签栏浮在滚动内容上：滚动后再查一次触摸浏览能否读到。
-report["swipe"] = attempt(lambda: sim.send(
-    "axe", "swipe", "--start-x", "195", "--start-y", "600", "--end-x", "195", "--end-y", "330",
-    "--udid", sim.UDID))
-time.sleep(3)
-shot("scrolled")
-hits(attempt(tree) if not isinstance(attempt(tree), str) else [], "scrolled")
+before = center(start, "Flutter 按钮")
+for _ in range(4):
+    report["swipe"] = attempt(lambda: sim.send(
+        "axe", "swipe", "--start-x", "195", "--start-y", "600", "--end-x", "195",
+        "--end-y", "330", "--udid", sim.UDID))
+    time.sleep(3)
+    moved = attempt(tree)
+    if not isinstance(moved, str) and center(moved, "Flutter 按钮") != before:
+        shot("scrolled")
+        hits(moved, "scrolled")
+        break
+else:
+    report["scrolled"] = "没有滚动，未核对"
 
 menu = center(start, "更多")
 if menu:
