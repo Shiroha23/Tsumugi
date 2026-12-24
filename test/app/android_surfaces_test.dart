@@ -600,4 +600,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(ring(), schemeOf(tester).secondary);
   });
+
+  testWidgets('深色信息卡片里的描边按钮看得见描边', (tester) async {
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        androidHost(
+          AppInfoCard(
+            icon: Icons.info_outline,
+            actions: [
+              AppButton(
+                variant: AppButtonVariant.outlined,
+                onPressed: () {},
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scheme = schemeOf(tester);
+      final shape =
+          tester
+                  .widget<Material>(
+                    find
+                        .ancestor(
+                          of: find.text('重试'),
+                          matching: find.byType(Material),
+                        )
+                        .first,
+                  )
+                  .shape!
+              as OutlinedBorder;
+      expect(
+        shape.side.color,
+        brightness == Brightness.dark ? scheme.outline : scheme.outlineVariant,
+      );
+    }
+  });
 }

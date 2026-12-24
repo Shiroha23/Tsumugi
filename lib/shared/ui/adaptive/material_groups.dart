@@ -512,6 +512,23 @@ class AppInfoCard extends StatelessWidget {
   /// 出错时用 errorContainer。
   final bool error;
 
+  /// 深色时 `outlineVariant` 与卡片底色几乎相同，描边改用 `outline`。
+  OutlinedButtonThemeData _outlinedOnCard(BuildContext context) {
+    final data = OutlinedButtonTheme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    if (scheme.brightness == Brightness.light) return data;
+    return OutlinedButtonThemeData(
+      variant: data.variant,
+      style: (data.style ?? const ButtonStyle()).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? null
+              : BorderSide(color: scheme.outline),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -557,7 +574,10 @@ class AppInfoCard extends StatelessWidget {
                   if (actions.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Wrap(spacing: 8, children: actions),
+                      child: OutlinedButtonTheme(
+                        data: _outlinedOnCard(context),
+                        child: Wrap(spacing: 8, children: actions),
+                      ),
                     ),
                 ],
               ),

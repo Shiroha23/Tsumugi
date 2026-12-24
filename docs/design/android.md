@@ -554,6 +554,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 简介、许可证正文的行高 | `bodyMedium` 14 / 20 | 14 / 21 | 照画板，只用于这两处；其余 14 的正文仍为 14 / 20 |
 | 扩展 FAB 的文字 | `ExtendedFabSmallTokens`：`labelLarge` 14 | 16 Medium | 照画板 |
 | 描边按钮的文字色 | `OutlinedButtonTokens`：`onSurfaceVariant` | `primary` | 照画板 |
+| 深色信息卡片里描边按钮的描边（「需要验证」的「重试」） | `OutlinedButtonTokens`：`outlineVariant` | `outlineVariant` | 用 `outline`：深色时 `outlineVariant` 与卡片的 `secondaryContainer` 几乎同色，看不出描边。浅色照画板 |
 | 搜索视图的分隔线 | `SearchViewTokens.DividerColor` = `outline` | `outlineVariant` | 照画板 |
 | 滑块末端的停止点 | 两份官方实现不一致：Compose 令牌 `SliderTokens.StopIndicatorColor` 与 MDC 1.14.0（令牌和绘制）为 `onSecondaryContainer`；Compose `Slider.kt` 实际绘制用 `activeTrackColor`（`primary`），没有用该令牌 | 原为 `primary`，已改为 `onSecondaryContainer` | **照令牌与 MDC**（用户确认，2026-12-23） |
 | 配色的十六进制值 | `ColorLightTokens` 基线 | 见 §1.1 | 实现从种子色生成，不写死 |
