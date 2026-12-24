@@ -238,6 +238,149 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  for (final replaceMenu in [false, true]) {
+    testWidgets('标题栏报告浮层按钮区域并在${replaceMenu ? '同帧关菜单推新页面' : '新页面打开菜单'}时清除旧标题', (
+      tester,
+    ) async {
+      const title = '小说 · 第一章';
+      var details = 0;
+      var settings = 0;
+
+      const reader = Key('reader');
+      const next = Key('next');
+      Page<void>? readerPage;
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+          GoRoute(
+            path: '/reader',
+            // Keep route settings and widget identity steady across the push.
+            pageBuilder: (_, state) => readerPage ??= NoTransitionPage<void>(
+              key: state.pageKey,
+              child: WindowCaptionContent(
+                title: title,
+                onDetail: () => details++,
+                onSettings: () => settings++,
+                child: const SizedBox.expand(key: reader),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/next',
+            pageBuilder: (_, state) => CustomTransitionPage<void>(
+              key: state.pageKey,
+              opaque: false,
+              transitionsBuilder: (_, _, _, child) => child,
+              child: const SizedBox.expand(key: next),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        f.FluentApp.router(
+          routerConfig: router,
+          builder: (_, child) => WindowFrame(router: router, child: child!),
+        ),
+      );
+      router.push<void>('/reader').ignore();
+      await tester.pumpAndSettle();
+      final detail = find.widgetWithText(WindowCaptionButton, '详情');
+      final readingSettings = find.byType(WindowReadingSettingsButton);
+      final popup = find.text('浮层内容');
+      void openPopup(Key anchor) => showDialog<void>(
+        context: tester.element(find.byKey(anchor)),
+        builder: (_) => const Center(child: Text('浮层内容')),
+      ).ignore();
+
+      openPopup(reader);
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+      expect(find.text(title), findsOneWidget);
+      expect(
+        calls.lastWhere((call) => call.method == 'setCaption').arguments,
+        containsPair(
+          'interactiveRects',
+          containsAll(
+            [detail, readingSettings]
+                .map(tester.getRect)
+                .map((rect) => [rect.left, rect.top, rect.right, rect.bottom]),
+          ),
+        ),
+      );
+      if (replaceMenu) {
+        Navigator.of(tester.element(popup)).pop();
+        router.push<void>('/next').ignore();
+        await tester.pump();
+        await tester.pump();
+      } else {
+        await tester.tap(readingSettings);
+        await tester.pumpAndSettle();
+        expect(popup, findsNothing);
+        expect(settings, 0);
+        await tester.tap(readingSettings);
+        expect(settings, 1);
+        router.push<void>('/next').ignore();
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(next), findsOneWidget);
+      expect(find.byKey(reader), findsOneWidget);
+      expect(find.text(title), findsNothing);
+      expect(detail, findsNothing);
+      expect(readingSettings, findsNothing);
+      expect(find.text('Tsumugi'), findsOneWidget);
+
+      openPopup(next);
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+      tester.element(find.byType(WindowCaptionContent)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsNothing);
+      expect(detail, findsNothing);
+      expect(readingSettings, findsNothing);
+      expect(details, 0);
+      await tester.pumpWidget(const SizedBox());
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  testWidgets('普通 Navigator 保留浮层下的标题并清除页面下的标题', (tester) async {
+    const title = '普通 Navigator 标题';
+    final caption = WindowCaptionController()..addListener(() {});
+    addTearDown(caption.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) =>
+            WindowCaptionScope(hasBack: false, caption: caption, child: child!),
+        home: const WindowCaptionContent(
+          title: title,
+          child: SizedBox.expand(),
+        ),
+      ),
+    );
+    final context = tester.element(find.byType(WindowCaptionContent));
+    final navigator = Navigator.of(context);
+    expect(caption.value?.title, title);
+    showDialog<void>(
+      context: context,
+      builder: (_) => const SizedBox(),
+    ).ignore();
+    await tester.pumpAndSettle();
+    expect(caption.value?.title, title);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    navigator
+        .push<void>(MaterialPageRoute(builder: (_) => const SizedBox()))
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(caption.value, isNull);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(caption.value?.title, title);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'caption registers the visible back button and clears it on pop',
     (tester) async {

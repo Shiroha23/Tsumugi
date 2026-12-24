@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
@@ -33,6 +34,7 @@ import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 const _source = 'com.example.stories';
@@ -82,6 +84,22 @@ class _Player extends PlatformPlayer {
 
   @override
   Future<void> setSubtitleTrack(SubtitleTrack track) async {}
+}
+
+class _VideoController extends Fake implements VideoController {
+  _VideoController(this.player);
+
+  @override
+  final Player player;
+  @override
+  final id = ValueNotifier<int?>(1);
+  @override
+  final notifier = ValueNotifier<PlatformVideoController?>(null);
+
+  void dispose() {
+    id.dispose();
+    notifier.dispose();
+  }
 }
 
 class _Proxy implements ProxiedStream {
@@ -149,6 +167,7 @@ Future<AppHarness> _open(
   bool local = false,
   DownloadLibrary? downloads,
   bool nativeCaption = false,
+  bool videoControls = false,
 }) async {
   final app = AppHarness(
     FakeFactory(
@@ -179,7 +198,10 @@ Future<AppHarness> _open(
       videoPlayerFactoryProvider.overrideWithValue(() {
         final platform = _Player();
         players?.add(platform);
-        return (player: Player(platformPlayer: platform), controller: null);
+        final player = Player(platformPlayer: platform);
+        final controller = videoControls ? _VideoController(player) : null;
+        if (controller != null) addTearDown(controller.dispose);
+        return (player: player, controller: controller);
       }),
       subtitlePreferencesStoreProvider.overrideWithValue(
         MemorySubtitlePreferencesStore(),
@@ -258,6 +280,91 @@ Future<ItemProgress?> _saved(WidgetTester tester, AppHarness app) =>
 Finder get _detailButton => find.widgetWithText(WindowCaptionButton, '详情');
 
 void main() {
+  for (final (type, menu, menuItem) in [
+    (MediaType.video, '倍速', '1.5×'),
+    (MediaType.comic, '翻页方式', '自动进入下一章'),
+  ]) {
+    testWidgets('$menu 菜单保留标题，点详情先关闭菜单', (tester) async {
+      final players = <_Player>[];
+      final app = await _open(
+        tester,
+        type,
+        nativeCaption: true,
+        players: players,
+        videoControls: type == MediaType.video,
+      );
+      try {
+        await tester.tap(find.text(_title));
+        await tester.pumpAndSettle();
+        final title = find.text('$_title · $_unitTitle');
+        final captionDetail = find
+            .widgetWithText(WindowCaptionButton, '详情')
+            .hitTestable();
+        expect(title, findsOneWidget);
+        expect(tester.getTopLeft(captionDetail).dy, 0);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(395, 250));
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(const Offset(400, 250));
+        await tester.pumpAndSettle();
+        final menuPosition = tester.getCenter(findTooltip(menu));
+        await mouse.moveTo(menuPosition);
+        await mouse.down(menuPosition);
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(find.text(menuItem), findsOneWidget);
+        expect(title, findsOneWidget);
+        expect(tester.getTopLeft(captionDetail).dy, 0);
+
+        await tester.tap(captionDetail);
+        await tester.pumpAndSettle();
+        expect(find.text(menuItem), findsNothing);
+        expect(
+          app.router.state.uri.path,
+          Uri.parse(_readerLocation(type)).path,
+        );
+        if (type == MediaType.video) expect(players.single.pauses, 0);
+
+        await tester.tap(captionDetail);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.toString(), _detailLocation(type));
+      } finally {
+        await app.dispose(tester);
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  testWidgets('不可轻触关闭的对话框拦截标题栏详情动作', (tester) async {
+    final app = await _open(tester, MediaType.novel, nativeCaption: true);
+    try {
+      await tester.tap(find.text(_title));
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(NovelReaderPage));
+      final navigator = Navigator.of(context);
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: Text('等待确认')),
+      ).ignore();
+      await tester.pumpAndSettle();
+      expect(find.text('$_title · $_unitTitle'), findsOneWidget);
+      await tester.tap(_detailButton);
+      await tester.pumpAndSettle();
+      expect(find.text('等待确认'), findsOneWidget);
+      expect(find.byType(NovelReaderPage), findsOneWidget);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await tester.tap(_detailButton);
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.toString(), _detailLocation(MediaType.novel));
+    } finally {
+      await app.dispose(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final type in [MediaType.comic, MediaType.novel, MediaType.video]) {
     for (final origin in [MeRoutes.history, Routes.library]) {
       testWidgets('${type.name} 从 $origin 续看使用记录位置', (tester) async {
