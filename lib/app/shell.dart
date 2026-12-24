@@ -50,7 +50,9 @@ class _AppShellState extends State<AppShell> {
   );
 
   void _openSearch() {
-    if (WindowClass.of(context) == WindowClass.expanded) {
+    // 安卓的导航轨可以收起，这时没有搜索框可聚焦。
+    if (WindowClass.of(context) == WindowClass.expanded &&
+        (_searchFocus.context?.mounted ?? false)) {
       _searchFocus.requestFocus();
     } else {
       context.push(SearchRoutes.path);
@@ -153,31 +155,24 @@ class MaterialShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = WindowClass.of(context);
-    final destinations = [
-      for (final d in AppIcons.destinations)
-        AppNavigationDestination(
-          icon: Icon(d.icon),
-          selectedIcon: Icon(d.selected),
-          label: d.label,
-        ),
-    ];
     return Scaffold(
       bottomNavigationBar: size == WindowClass.compact
           ? AppNavigationBar(
               selectedIndex: shell.currentIndex,
               onDestinationSelected: goBranch,
-              destinations: destinations,
+              destinations: [
+                for (final d in AppIcons.destinations)
+                  AppNavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selected),
+                    label: d.label,
+                  ),
+              ],
             )
           : null,
       body: Row(
         children: [
-          if (size == WindowClass.medium)
-            AppNavigationRail(
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: goBranch,
-              destinations: destinations,
-            ),
-          if (size == WindowClass.expanded)
+          if (size != WindowClass.compact)
             AppSidebar(
               location: location,
               searchFocus: focus,

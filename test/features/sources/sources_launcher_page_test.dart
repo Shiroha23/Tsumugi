@@ -84,10 +84,7 @@ void main() {
     );
     expect(find.text('源'), findsWidgets);
     expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.widgetWithText(TextButton, '管理'),
-      ),
+      find.descendant(of: find.byType(AppBar), matching: findTooltip('源管理')),
       findsOneWidget,
     );
     expect(findTooltip('刷新'), findsNothing);

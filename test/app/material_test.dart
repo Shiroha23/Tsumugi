@@ -81,28 +81,22 @@ void main() {
       await app.dispose(tester);
     }
   });
-  for (final (width, type) in [
-    (599, NavigationBar),
-    (600, NavigationRail),
-    (839, NavigationRail),
-    (840, NavigationDrawer),
-  ]) {
+  for (final (width, rail) in [(599, null), (600, 96), (839, 96), (840, 280)]) {
     testWidgets('Material navigation at $width', (tester) async {
       final app = AppHarness(FakeFactory(), style: material);
       try {
         await app.pump(tester, size: Size(width.toDouble(), 850));
-        expect(find.byType(type), findsOneWidget);
+        final bar = find.byType(AppNavigationBar);
+        final side = find.byType(AppAdaptiveRail);
+        // 窄屏的搜索入口固定在页面顶部，更宽时在导航轨里；顶层页没有标题栏。
+        expect(bar, rail == null ? findsOneWidget : findsNothing);
+        expect(side, rail == null ? findsNothing : findsOneWidget);
         expect(
-          width < 840
-              ? find.byKey(const ValueKey('search-entry'))
-              : find.byType(SearchBar),
-          findsOneWidget,
+          find.byKey(const ValueKey('search-entry')),
+          rail == null ? findsOneWidget : findsNothing,
         );
-        expect(find.byType(SliverAppBar), findsOneWidget);
-        if (width == 840) {
-          expect(find.text('常用源'), findsOneWidget);
-          expect(find.text('管理'), findsOneWidget);
-        }
+        expect(find.byType(AppBar), findsNothing);
+        if (rail != null) expect(tester.getSize(side).width, rail);
         app.router.go('/sources');
         await tester.pumpAndSettle();
         expect(find.byType(RefreshIndicator), findsOneWidget);
@@ -111,25 +105,28 @@ void main() {
       }
     });
   }
-  testWidgets('折叠大标题允许短列表下拉刷新', (tester) async {
+  testWidgets('顶层页的内容不足一屏也能下拉刷新', (tester) async {
     var calls = 0;
     await tester.pumpWidget(
       AppPlatformStyleScope(
         style: material,
         child: MaterialApp(
-          home: AppPage(
-            title: '源',
-            largeTitle: true,
-            onRefresh: () async {
-              calls++;
-            },
-            body: ListView(children: const [Text('条目')]),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(400, 800)),
+            child: AppPage(
+              title: '源',
+              largeTitle: true,
+              search: (hint: '搜索', onTap: () {}, trailing: null),
+              onRefresh: () async {
+                calls++;
+              },
+              body: ListView(children: const [Text('条目')]),
+            ),
           ),
         ),
       ),
     );
-    final title = find.byType(SliverAppBar);
-    expect(tester.widget<SliverAppBar>(title).pinned, isTrue);
+    expect(find.byType(AppSearchHeader), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, 350));
     await tester.pumpAndSettle();
     expect(calls, 1);

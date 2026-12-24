@@ -46,8 +46,22 @@ class SourcesLauncherPage extends ConsumerWidget {
     final loading =
         launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
 
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    Widget badge(Widget child, Offset offset) => Badge(
+      isLabelVisible: updates > 0,
+      label: Text('$updates'),
+      offset: offset,
+      child: child,
+    );
+    final manage = AppIconButton(
+      label: updates > 0 ? '源管理，$updates 个可更新' : '源管理',
+      icon: badge(const Icon(Icons.tune), const Offset(8, -8)),
+      onPressed: () => context.push(SourcesRoutes.manage),
+    );
+
     return AppPage(
       largeTitle: true,
+      search: topLevelSearch(context, trailing: manage),
       onRefresh: () async {
         await Future.wait([
           ref.refresh(exploreSourcesProvider.future),
@@ -56,19 +70,21 @@ class SourcesLauncherPage extends ConsumerWidget {
       },
       title: '源',
       actions: [
-        AppPageAction.custom(
-          Badge(
-            isLabelVisible: updates > 0,
-            label: Text('$updates'),
-            offset: const Offset(-4, 4),
-            child: AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: () => context.push(SourcesRoutes.manage),
-              child: const Text('管理'),
+        if (material)
+          AppPageAction.custom(manage)
+        else ...[
+          AppPageAction.custom(
+            badge(
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: () => context.push(SourcesRoutes.manage),
+                child: const Text('管理'),
+              ),
+              const Offset(-4, 4),
             ),
           ),
-        ),
-        AppPageAction.custom(const SizedBox(width: 8)),
+          AppPageAction.custom(const SizedBox(width: 8)),
+        ],
       ],
       body: loading
           ? const _LauncherSkeleton()
@@ -81,6 +97,11 @@ class SourcesLauncherPage extends ConsumerWidget {
     );
   }
 }
+
+/// iOS 的搜索入口随内容滚动；安卓固定在页面顶部，宽屏在侧栏。
+bool _searchInPage(BuildContext context) =>
+    AppPlatformStyle.of(context) != AppPlatformStyle.material &&
+    WindowClass.of(context) != WindowClass.expanded;
 
 class _Body extends ConsumerWidget {
   const _Body({
@@ -95,21 +116,18 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final expanded = WindowClass.of(context) == WindowClass.expanded;
+    final searchInPage = _searchInPage(context);
     if (launchable.isEmpty && searchOnly.isEmpty) {
       if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
-            const SliverFillRemaining(child: _EmptyLauncher()),
-          ],
+          slivers: const [SliverFillRemaining(child: _EmptyLauncher())],
         );
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!expanded) const SearchEntry(),
+          if (searchInPage) const SearchEntry(),
           const Expanded(child: _EmptyLauncher()),
         ],
       );
@@ -132,7 +150,7 @@ class _Body extends ConsumerWidget {
 
     return CustomScrollView(
       slivers: [
-        if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+        if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
         if (types.length > 1)
           SliverToBoxAdapter(
             child: SingleChildScrollView(
@@ -190,7 +208,7 @@ class _LauncherSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomScrollView(
     slivers: [
-      if (WindowClass.of(context) != WindowClass.expanded)
+      if (_searchInPage(context))
         const SliverToBoxAdapter(child: SearchEntry()),
       _SourceGrid(
         count: 18,
@@ -312,21 +330,28 @@ class SourceMonogram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.selected,
-        borderRadius: BorderRadius.circular(math.min(14, size * 0.28)),
+        color: material ? scheme.secondaryContainer : colors.selected,
+        borderRadius: BorderRadius.circular(
+          // 安卓画板：24 用圆角 8，32 用 10。
+          material && size <= 32
+              ? 4 + size * 3 / 16
+              : math.min(14, size * 0.28),
+        ),
       ),
       child: Text(
         initial,
         style: TextStyle(
-          fontSize: size * 0.42,
+          fontSize: material && size <= 24 ? 12 : size * 0.42,
           fontWeight: FontWeight.w600,
-          color: colors.text,
+          color: material ? scheme.onSecondaryContainer : colors.text,
           height: 1,
         ),
       ),

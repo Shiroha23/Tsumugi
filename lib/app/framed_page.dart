@@ -148,7 +148,10 @@ class _SidebarFrameState extends State<SidebarFrame> {
     final background = WindowCaptionScope.maybeOf(context) == null
         ? AppColors.of(context).background
         : Colors.transparent;
-    void focusSearch() => _searchFocus.requestFocus();
+    // 安卓的导航轨可以收起，这时没有搜索框可聚焦。
+    void focusSearch() => _searchFocus.context?.mounted ?? false
+        ? _searchFocus.requestFocus()
+        : context.push(SearchRoutes.path);
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{
@@ -167,7 +170,8 @@ class _SidebarFrameState extends State<SidebarFrame> {
                   location: widget.location,
                   searchFocus: _searchFocus,
                 ),
-                const AppVerticalDivider(width: 1),
+                if (AppPlatformStyle.of(context) != AppPlatformStyle.material)
+                  const AppVerticalDivider(width: 1),
               ],
               Expanded(
                 key: const ValueKey('framed-content'),

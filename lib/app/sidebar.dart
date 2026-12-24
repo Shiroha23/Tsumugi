@@ -15,6 +15,7 @@ import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
 import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/platform_style.dart';
+import '../shared/widgets/window_class.dart';
 import '../sources/registry/providers.dart';
 import 'back_navigation.dart';
 import 'fluent_sidebar_motion.dart';
@@ -52,11 +53,73 @@ SidebarItem? sidebarSelection(String path, {bool fluent = false}) {
 }
 
 /// 地址所在的源（`/source/:sourceId[/…]`），用于选中侧栏中的源；其他地址为 null。
-String? sidebarSourceOf(String path) {
+/// [details] 为真时也包括作品详情页（安卓，docs/design/android.md §3）。
+String? sidebarSourceOf(String path, {bool details = false}) {
   final segments = Uri(path: path).pathSegments;
-  if (segments.length < 2 || segments.first != 'source') return null;
+  if (segments.length < 2) return null;
+  final root = segments.first;
+  if (root != 'source' &&
+      !(details && const {'comic', 'novel', 'video'}.contains(root))) {
+    return null;
+  }
   return segments[1];
 }
+
+List<InstalledSource> _recentlyOpenedSources(WidgetRef ref) =>
+    orderExploreSources(
+      ref.watch(exploreSourcesProvider).value ?? const [],
+      ref.watch(exploreSettingsProvider).value?.recent ?? const [],
+    );
+
+/// 安卓 ≥ 840 时用户是否收起了导航轨；只在本次运行内有效。
+final railCollapsedProvider = NotifierProvider<RailCollapsed, bool>(
+  RailCollapsed.new,
+);
+
+class RailCollapsed extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}
+
+const _railRoots = [
+  SidebarItem.library,
+  SidebarItem.sources,
+  SidebarItem.settings,
+];
+const _railItems = [
+  SidebarItem.library,
+  SidebarItem.history,
+  SidebarItem.downloads,
+  SidebarItem.sources,
+  SidebarItem.settings,
+];
+
+List<AppNavigationDestination> _railDestinations(List<SidebarItem> items) => [
+  for (final item in items)
+    if (switch (item) {
+          SidebarItem.library => AppIcons.destinations[0],
+          SidebarItem.sources => AppIcons.destinations[1],
+          SidebarItem.settings => AppIcons.destinations[2],
+          SidebarItem.history => (
+            icon: Icons.history_rounded,
+            selected: Icons.history_rounded,
+            label: '历史',
+          ),
+          SidebarItem.downloads => (
+            icon: Icons.download_outlined,
+            selected: Icons.download_rounded,
+            label: '下载',
+          ),
+        }
+        case final d)
+      AppNavigationDestination(
+        icon: Icon(d.icon, key: ValueKey('sidebar-${item.name}')),
+        selectedIcon: Icon(d.selected, key: ValueKey('sidebar-${item.name}')),
+        label: d.label,
+      ),
+];
 
 /// 显示搜索、应用导航与最多 [sidebarSourceLimit] 个常用源的平台侧栏。
 ///
@@ -210,6 +273,115 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     }
   }
 
+  /// 安卓导航轨（docs/design/android.md §3）：600–839 收起，点「展开导航」临时盖在页面上；
+  /// ≥ 840 展开，可以原地收起。
+  Widget _materialRail(BuildContext context, List<InstalledSource> sources) {
+    final wide = WindowClass.of(context) == WindowClass.expanded;
+    final collapsed = ref.watch(railCollapsedProvider);
+    return AppAdaptiveRail(
+      expanded: wide && !collapsed,
+      onToggle: wide
+          ? ref.read(railCollapsedProvider.notifier).toggle
+          : _openModalRail,
+      collapsedContent: _collapsedRail(),
+      expandedContent: _expandedRail(sources, _focus),
+    );
+  }
+
+  AppRailContent _collapsedRail() => (
+    search: AppRailSearchButton(
+      onPressed: () => context.push(SearchRoutes.path),
+    ),
+    sections: [(title: null, destinations: _railDestinations(_railRoots))],
+    selectedIndex: switch (sidebarSelection(widget.location)) {
+      SidebarItem.library => 0,
+      SidebarItem.sources => 1,
+      // 历史与下载在「我的」之下。
+      SidebarItem.settings || SidebarItem.history || SidebarItem.downloads => 2,
+      null => null,
+    },
+    onDestinationSelected: (i) => _select(_railRoots[i]),
+  );
+
+  AppRailContent _expandedRail(
+    List<InstalledSource> sources,
+    FocusNode? focus, {
+    VoidCallback? close,
+  }) {
+    final shown = sources.take(sidebarSourceLimit).toList();
+    final fixed = _railItems.indexWhere(
+      (item) => item == sidebarSelection(widget.location),
+    );
+    final sourceId = sidebarSourceOf(widget.location, details: true);
+    final source = shown.indexWhere((s) => s.id == sourceId);
+    return (
+      search: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _clear},
+        child: AppRailSearchField(
+          key: const ValueKey('sidebar-search'),
+          controller: _search,
+          focusNode: focus,
+          hintText: '搜索收藏和所有源',
+          onSubmitted: (query) {
+            if (query.trim().isEmpty) return;
+            close?.call();
+            _submit(query);
+          },
+        ),
+      ),
+      sections: [
+        (title: null, destinations: _railDestinations(_railItems)),
+        if (shown.isNotEmpty)
+          (
+            title: '常用源',
+            destinations: [
+              for (final s in shown)
+                AppNavigationDestination(
+                  icon: SourceMonogram(
+                    key: ValueKey('sidebar-source-${s.id}'),
+                    name: s.name,
+                    size: 24,
+                  ),
+                  label: s.name,
+                ),
+            ],
+          ),
+      ],
+      selectedIndex: fixed >= 0
+          ? fixed
+          : source >= 0
+          ? _railItems.length + source
+          : null,
+      onDestinationSelected: (i) {
+        close?.call();
+        if (i < _railItems.length) {
+          _select(_railItems[i]);
+        } else {
+          _openSource(shown[i - _railItems.length].id);
+        }
+      },
+    );
+  }
+
+  void _openModalRail() => showAppModalRail(
+    context: context,
+    builder: (context) {
+      void close() => Navigator.of(context).pop();
+      return Consumer(
+        builder: (context, ref, _) => AppAdaptiveRail(
+          expanded: true,
+          onToggle: close,
+          collapsedContent: _collapsedRail(),
+          expandedContent: _expandedRail(
+            _recentlyOpenedSources(ref),
+            null,
+            close: close,
+          ),
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -219,92 +391,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final selected = sidebarSelection(location, fluent: isFluent);
     final selectedSource = sidebarSourceOf(location);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
-    List<InstalledSource> recentlyOpenedSources() => orderExploreSources(
-      sources,
-      ref.watch(exploreSettingsProvider).value?.recent ?? const [],
-    );
 
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      const entries = [
-        SidebarItem.library,
-        SidebarItem.sources,
-        SidebarItem.settings,
-        SidebarItem.history,
-        SidebarItem.downloads,
-      ];
-      const destinations = [
-        ...AppIcons.destinations,
-        (
-          icon: Icons.history_rounded,
-          selected: Icons.history_rounded,
-          label: '历史',
-        ),
-        (
-          icon: Icons.download_outlined,
-          selected: Icons.download_rounded,
-          label: '下载',
-        ),
-      ];
-      final recentSources = recentlyOpenedSources().take(sidebarSourceLimit);
-      return SizedBox(
-        width: AppSidebar.width,
-        child: NavigationDrawer(
-          selectedIndex: selected == null ? null : entries.indexOf(selected),
-          onDestinationSelected: (index) => _select(entries[index]),
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape): _clear,
-                },
-                child: SearchBar(
-                  elevation: const WidgetStatePropertyAll(0),
-                  key: const ValueKey('sidebar-search'),
-                  controller: _search,
-                  focusNode: _focus,
-                  hintText: '搜索',
-                  leading: const Icon(Icons.search_rounded),
-                  onSubmitted: _submit,
-                ),
-              ),
-            ),
-            for (final (i, d) in destinations.indexed)
-              NavigationDrawerDestination(
-                key: ValueKey('sidebar-${entries[i].name}'),
-                icon: Icon(d.icon),
-                selectedIcon: Icon(d.selected),
-                label: Text(d.label),
-              ),
-            const AppDivider(indent: 16, endIndent: 16),
-            AppListTile(
-              title: const Text('常用源'),
-              trailing: TextButton(
-                key: const ValueKey('sidebar-manage'),
-                onPressed: () => context.go(SourcesRoutes.manage),
-                child: const Text('管理'),
-              ),
-            ),
-            for (final source in recentSources)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: AppListTile(
-                  key: ValueKey('sidebar-source-${source.id}'),
-                  shape: const StadiumBorder(),
-                  selectedTileColor: scheme.secondaryContainer,
-                  selected: selectedSource == source.id,
-                  leading: SourceMonogram(name: source.name, size: 24),
-                  title: Text(
-                    source.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => _openSource(source.id),
-                ),
-              ),
-          ],
-        ),
-      );
+      return _materialRail(context, _recentlyOpenedSources(ref));
     }
     if (isFluent) {
       final mode = fluentPaneMode(context);
@@ -591,7 +680,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
       );
     }
-    final ordered = recentlyOpenedSources();
+    final ordered = _recentlyOpenedSources(ref);
     Widget item(
       SidebarItem value,
       IconData icon,

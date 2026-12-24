@@ -76,8 +76,14 @@ class DownloadsList extends ConsumerWidget {
           ];
           final done = mine.where((u) => u.status == DownloadStatus.done);
           final source = sources[d.sourceId];
-          void open() =>
-              context.push(DownloadRoutes.item(d.sourceId, d.itemId));
+          void open() => context.push(
+            DownloadRoutes.item(
+              d.sourceId,
+              d.itemId,
+              inShell:
+                  AppPlatformStyle.of(context) == AppPlatformStyle.material,
+            ),
+          );
           void showActions([Offset? position]) => runAppContextAction(
             context: context,
             title: d.item.title,
@@ -165,7 +171,7 @@ class DownloadsList extends ConsumerWidget {
           )
           .toList();
       void open() => context.push(
-        DownloadRoutes.item(item.sourceId, item.itemId, fluent: true),
+        DownloadRoutes.item(item.sourceId, item.itemId, inShell: true),
       );
 
       final label = item.item.mediaType == MediaType.video ? '集' : '章';

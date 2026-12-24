@@ -362,7 +362,7 @@ class AppSearchEntry extends StatelessWidget {
     required this.hint,
     required this.onTap,
     this.trailing,
-    this.scrolledUnder = false,
+    this.scrolledUnder = 0,
   });
   final String hint;
   final VoidCallback onTap;
@@ -370,8 +370,8 @@ class AppSearchEntry extends StatelessWidget {
   /// 安卓搜索栏末尾的图标按钮。
   final Widget? trailing;
 
-  /// 安卓：内容滚到搜索栏下方时换用更深的底色。
-  final bool scrolledUnder;
+  /// 安卓：内容滚到搜索栏下方的程度（0–1），底色随之变深。
+  final double scrolledUnder;
 
   @override
   Widget build(BuildContext context) {
@@ -429,9 +429,11 @@ class AppSearchEntry extends StatelessWidget {
       button: true,
       child: _TapSurface(
         key: const ValueKey('search-entry'),
-        color: scrolledUnder
-            ? scheme.surfaceContainerHighest
-            : scheme.surfaceContainerHigh,
+        color: Color.lerp(
+          scheme.surfaceContainerHigh,
+          scheme.surfaceContainerHighest,
+          scrolledUnder,
+        )!,
         foreground: scheme.onSurface,
         shape: const StadiumBorder(),
         onTap: onTap,

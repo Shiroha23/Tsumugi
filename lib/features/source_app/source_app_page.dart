@@ -306,7 +306,10 @@ class SourceAppPage extends ConsumerWidget {
                         child: Row(children: [Expanded(child: tabContent())]),
                       ),
                       if (showTabs && !topTabs) ...[
-                        const AppDivider(height: 1),
+                        // 安卓的底栏靠底色区分，没有分隔线。
+                        if (AppPlatformStyle.of(context) !=
+                            AppPlatformStyle.material)
+                          const AppDivider(height: 1),
                         AppNavigationBar(
                           selectedIndex: selected,
                           onDestinationSelected: (index) =>

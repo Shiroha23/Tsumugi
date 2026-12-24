@@ -6,13 +6,13 @@ import 'platform_style.dart';
 abstract final class AppIcons {
   static const destinations = [
     (
-      icon: Icons.bookmarks_outlined,
-      selected: Icons.bookmarks_rounded,
+      icon: Icons.bookmark_border_rounded,
+      selected: Icons.bookmark_rounded,
       label: '收藏',
     ),
     (
-      icon: Icons.extension_outlined,
-      selected: Icons.extension_rounded,
+      icon: Icons.grid_view_outlined,
+      selected: Icons.grid_view_rounded,
       label: '源',
     ),
     (
@@ -38,8 +38,6 @@ abstract final class AppIcons {
         Icons.bookmark_rounded => WindowsIcons.favorite_star_fill,
         Icons.bookmark_border ||
         Icons.bookmark_border_rounded => WindowsIcons.favorite_star,
-        Icons.bookmarks_outlined => WindowsIcons.favorite_star,
-        Icons.bookmarks_rounded => WindowsIcons.favorite_star_fill,
         Icons.broken_image_outlined => WindowsIcons.photo,
         Icons.category ||
         Icons.category_outlined ||
@@ -79,6 +77,8 @@ abstract final class AppIcons {
         Icons.filter_list_off => WindowsIcons.filter,
         Icons.fullscreen => WindowsIcons.full_screen,
         Icons.fullscreen_exit => WindowsIcons.back_to_window,
+        Icons.grid_view_outlined ||
+        Icons.grid_view_rounded => WindowsIcons.all_apps,
         Icons.gpp_maybe_outlined ||
         Icons.verified_user_outlined => WindowsIcons.shield,
         Icons.history ||

@@ -39,6 +39,7 @@ part 'app_text_field.dart';
 part 'fluent_menu_motion.dart';
 part 'material_controls.dart';
 part 'material_groups.dart';
+part 'material_navigation.dart';
 part 'material_progress.dart';
 
 bool _material(BuildContext context) =>

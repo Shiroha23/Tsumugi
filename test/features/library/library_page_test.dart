@@ -47,8 +47,9 @@ void main() {
     OpenLibraryItem? open,
     Widget page = const LibraryPage(),
     Brightness? fluentBrightness,
+    Size size = const Size(800, 1000),
   }) async {
-    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -221,8 +222,8 @@ void main() {
     }
   });
 
-  testWidgets('空收藏：不显示「继续」，显示搜索入口', (tester) async {
-    await pumpPage(tester);
+  testWidgets('空收藏：不显示「继续」，手机显示搜索入口', (tester) async {
+    await pumpPage(tester, size: const Size(390, 844));
     expect(find.text('还没有收藏'), findsOneWidget);
     expect(find.text('继续'), findsNothing);
     expect(find.byKey(const ValueKey('search-entry')), findsOneWidget);

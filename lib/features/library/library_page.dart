@@ -102,13 +102,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     };
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     if (fluent) return _fluentPage(context, all, entries, types, type);
-    final expanded = WindowClass.of(context) == WindowClass.expanded;
+    final searchInPage =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
+        WindowClass.of(context) != WindowClass.expanded;
     return AppPage(
       largeTitle: true,
+      search: topLevelSearch(context),
       title: '收藏',
       body: CustomScrollView(
         slivers: [
-          if (!expanded) const SliverToBoxAdapter(child: SearchEntry()),
+          if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
           const SliverToBoxAdapter(child: _ContinueSection()),
           SliverToBoxAdapter(
             child: SingleChildScrollView(

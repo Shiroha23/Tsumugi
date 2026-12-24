@@ -26,19 +26,10 @@ class AppNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _material(context)
-      ? NavigationBar(
+      ? _MaterialNavigationBar(
           selectedIndex: selectedIndex,
           onDestinationSelected: onDestinationSelected,
-          destinations: [
-            for (final d in destinations)
-              NavigationDestination(
-                icon: AppIcons.widget(context, d.icon),
-                selectedIcon: d.selectedIcon == null
-                    ? null
-                    : AppIcons.widget(context, d.selectedIcon!),
-                label: d.label,
-              ),
-          ],
+          destinations: destinations,
         )
       : Material(
           color: WindowCaptionScope.maybeOf(context) == null
@@ -66,6 +57,7 @@ class AppNavigationBar extends StatelessWidget {
         );
 }
 
+/// iOS 中等宽度的侧边导航栏。安卓用 [AppAdaptiveRail]，Windows 用导航窗格。
 class AppNavigationRail extends StatelessWidget {
   const AppNavigationRail({
     super.key,
@@ -79,48 +71,31 @@ class AppNavigationRail extends StatelessWidget {
   final List<AppNavigationDestination> destinations;
 
   @override
-  Widget build(BuildContext context) => _material(context)
-      ? NavigationRail(
-          scrollable: true,
-          labelType: NavigationRailLabelType.all,
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: [
-            for (final d in destinations)
-              NavigationRailDestination(
-                icon: AppIcons.widget(context, d.icon),
-                selectedIcon: d.selectedIcon == null
-                    ? null
-                    : AppIcons.widget(context, d.selectedIcon!),
-                label: Text(d.label),
-              ),
-          ],
-        )
-      : Material(
-          color: WindowCaptionScope.maybeOf(context) == null
-              ? AppColors.of(context).sidebar
-              : Colors.transparent,
-          child: SafeArea(
-            right: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(8),
-              child: IntrinsicWidth(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 4,
-                  children: [
-                    for (final (index, destination) in destinations.indexed)
-                      _DestinationButton(
-                        destination: destination,
-                        selected: index == selectedIndex,
-                        onPressed: () => onDestinationSelected(index),
-                      ),
-                  ],
+  Widget build(BuildContext context) => Material(
+    color: WindowCaptionScope.maybeOf(context) == null
+        ? AppColors.of(context).sidebar
+        : Colors.transparent,
+    child: SafeArea(
+      right: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(8),
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              for (final (index, destination) in destinations.indexed)
+                _DestinationButton(
+                  destination: destination,
+                  selected: index == selectedIndex,
+                  onPressed: () => onDestinationSelected(index),
                 ),
-              ),
-            ),
+            ],
           ),
-        );
+        ),
+      ),
+    ),
+  );
 }
 
 class _DestinationButton extends StatelessWidget {

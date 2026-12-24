@@ -60,8 +60,9 @@ abstract final class Routes {
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final rootKey = ref.watch(rootNavigatorKeyProvider);
-  final fluent =
-      ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.fluent;
+  final style = ref.watch(routerPlatformStyleProvider);
+  final fluent = style == AppPlatformStyle.fluent;
+  final material = style == AppPlatformStyle.material;
   final fullWindowKey = fluent ? rootKey : null;
   final contentRoutes = <RouteBase>[
     // architecture §4.7：书架 · 源 · 我的。
@@ -169,6 +170,17 @@ GoRouter router(Ref ref) {
                     path: MeRoutes.downloadsPattern,
                     pageBuilder: (_, state) =>
                         _page(state, const DownloadsPage()),
+                    routes: [
+                      // 安卓的二级页都保留底部导航栏（docs/design/android.md §9.1 第 5 项）。
+                      if (material)
+                        GoRoute(
+                          path: DownloadRoutes.itemChildPattern,
+                          pageBuilder: (_, state) => _page(
+                            state,
+                            downloadItemPage(state.pathParameters),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
                 GoRoute(
@@ -303,7 +315,7 @@ GoRouter router(Ref ref) {
       ],
     ),
     // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
-    if (!fluent)
+    if (!fluent && !material)
       GoRoute(
         path: DownloadRoutes.itemPattern,
         pageBuilder: (_, state) =>
@@ -381,7 +393,11 @@ GoRouter router(Ref ref) {
     navigatorKey: rootKey,
     initialLocation: Routes.library,
     observers: [BackRouteObserver()],
-    redirect: (_, state) => legacyRedirect(state.uri, fluent: fluent),
+    redirect: (_, state) => legacyRedirect(
+      state.uri,
+      fluent: fluent,
+      downloadsInShell: fluent || material,
+    ),
     routes: fluent
         ? [
             ShellRoute(
@@ -408,8 +424,13 @@ final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
 );
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
-/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口和下载章节地址。
-String? legacyRedirect(Uri uri, {bool fluent = false}) {
+/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台
+/// （[downloadsInShell]）重定向旧的下载章节地址。
+String? legacyRedirect(
+  Uri uri, {
+  bool fluent = false,
+  bool downloadsInShell = false,
+}) {
   const settings = '/settings';
   final path = uri.path;
   final String target;
@@ -417,7 +438,7 @@ String? legacyRedirect(Uri uri, {bool fluent = false}) {
     target = fluent ? SourcesRoutes.manage : SourcesRoutes.launcher;
   } else if (path == settings || path.startsWith('$settings/')) {
     target = '${MeRoutes.root}${path.substring(settings.length)}';
-  } else if (fluent &&
+  } else if (downloadsInShell &&
       path.startsWith('/downloads/') &&
       uri.pathSegments.length == 3) {
     target = '${MeRoutes.root}$path';

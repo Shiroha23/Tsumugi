@@ -264,7 +264,8 @@ class AppInfoCard extends StatelessWidget {
 
 /// 底部面板：进入用 Default Spatial 弹簧，退出用 Fast Effects，遮罩用 Default Effects。
 /// 弹簧越过终点的部分被截掉，面板不会离开屏幕底边。
-class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T> {
+class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T>
+    with _SpringModalRoute<T> {
   _MaterialSheetRoute({
     required super.builder,
     required super.capturedThemes,
@@ -286,7 +287,20 @@ class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T> {
                ),
        );
 
+  @override
   final bool reduceMotion;
+  @override
+  SpringDescription get enterSpring => Springs.expressiveDefaultSpatial;
+  @override
+  SpringDescription get exitSpring => Springs.expressiveFastEffects;
+}
+
+/// 弹出层的弹簧转场：内容按 [enterSpring]、[exitSpring] 移动，遮罩用 Default Effects。
+mixin _SpringModalRoute<T> on PopupRoute<T> {
+  bool get reduceMotion;
+  SpringDescription get enterSpring;
+  SpringDescription get exitSpring;
+
   late final AnimationController _scrim;
 
   @override
@@ -299,9 +313,7 @@ class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T> {
   Simulation? createSimulation({required bool forward}) => reduceMotion
       ? null
       : SpringSimulation(
-          forward
-              ? Springs.expressiveDefaultSpatial
-              : Springs.expressiveFastEffects,
+          forward ? enterSpring : exitSpring,
           controller!.value,
           forward ? 1 : 0,
           controller!.velocity,

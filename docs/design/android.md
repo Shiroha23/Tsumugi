@@ -132,6 +132,10 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 - **导航轨，收起**（A4-1）：宽 96、`surface`，顶部留白 44。最上方依次为展开按钮（标准图标按钮 48）和搜索 FAB（56、圆角 16、`primaryContainer`）。导航项为竖排：指示器 56×32 在上，标签 12 在下，项之间间距 4。
 - **导航轨，展开**（A4-2）：宽 280（规范范围 220–360），左右内边距 12，顶部留白 44。顶部依次为收起按钮和搜索栏（56、全圆角、`surfaceContainerHigh`）。导航项为横排，高 56、全圆角，选中时指示器铺满整行。项内图标 24，与文字间距 12，文字 14。
   导航项依次为：收藏、历史、下载、源、我的。下方是分组「常用源」：标题 14 Medium、`onSurfaceVariant`，每个源一行，图标为源图标 24、圆角 8。
+- **导航轨的展开与收起**：
+  - 600–839 点展开按钮，导航轨临时展开并盖在页面上：`surfaceContainer`、圆角 16、高度 3，页面上加遮罩（黑色 0.32）。选中一项、点遮罩、按返回键或 Esc 后收起。
+  - ≥ 840 点收起按钮后变为收起的导航轨，内容区随之变宽；各页共用这个状态，重新启动后恢复为展开（本文决定）。
+  - 收起时点搜索按钮打开搜索页（§5.2）；`Ctrl+K` 在有搜索栏时聚焦搜索栏，否则打开搜索页。
 - **顶栏**：高 64。左侧为返回或关闭按钮（标准图标按钮 48，图标 24），右侧为操作按钮。
   - 标题为 22 Regular，或 18 加副标题 13 `onSurfaceVariant`（副标题的出处见 §9）。
   - 静止时为 `surface`，内容滚到其下时变为 `surfaceContainer`。
@@ -270,7 +274,8 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 | 按钮、图标按钮、滑块、直线进度、标签栏、对话框、底部面板、输入框 | `material_ui` | 参数按本文传入 |
 | 加载指示器 | 第三方包 | 时长、弹簧、转角改为 §7 的值，关掉包另加的缩放脉动。包把变形进度限制在 0–1，因此没有 0.6 阻尼的轻微回弹（转角最多差约 9°） |
 | 波浪进度 | 第三方包 | 振幅 3、波长 20、间隙 4 |
-| 短导航栏、导航轨 | 第三方包 | 随外壳导航（§3）一起实现 |
+| 短导航栏 | 第三方包 | 未选中项在悬停、按下、获得焦点时，包显示整块 `secondaryContainer`，不是只叠一层状态层；没有参数可改。选中时图标与文字颜色直接切换，没有过渡。包另加的图标缩放已关掉 |
+| 导航轨 | 第三方包；展开、收起的动画自行实现 | 状态颜色同短导航栏。包要等宽度到位才一次换成展开的内容，所以收起与展开各用一个固定的导航轨，由本应用改变宽度并淡出淡入。临时展开用独立的路由：包在页面内拦截返回键，在二级页上会先退出页面，而不是先收起导航轨 |
 | 下拉刷新 | 官方 `RefreshIndicator` 的手势 + 包的加载指示器 | 包的下拉刷新会把内容往下推，关不掉；画板 A2-5 是浮在内容上方 |
 | 开关 | 自行实现 | 包的拇指按下时直接变成 28，没有弹簧动画 |
 | 连接式按钮组 | 自行实现 | 包的分段高度固定，没有 48 一档，40 高时触控区不足 48，文字放大时不会变高；也不读作单选组 |
@@ -473,6 +478,9 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 按钮组选中项变全圆角、按下时内角变化 | Fast Spatial | Compose `ToggleButton.kt` |
 | 开关拇指的移动与缩放（16 → 24，按下时 28） | Fast Spatial | Compose `Switch.kt` |
 | 导航指示器出现（横向展开） | Default Spatial；颜色用 Default Effects | Compose `NavigationItem.kt` |
+| 导航轨常驻展开、收起时的宽度 | Default Spatial | Compose `WideNavigationRail.kt` |
+| 导航轨临时展开、收起时的宽度 | Fast Spatial；遮罩用 Default Effects | Compose `WideNavigationRail.kt` |
+| 导航轨展开、收起时内容的更换 | 旧内容在前 35% 淡出，之后新内容淡入 | 本文决定（比例同顶层页之间切换） |
 | 主标签栏指示线的移动与宽度 | Default Spatial | Compose `TabRow.kt` |
 | 底部面板的进入与退出 | 进入 Default Spatial，退出 Fast Effects；遮罩用 Default Effects | Compose `BottomSheet.kt`、`ModalBottomSheet.kt` |
 | 对话框的进入与退出 | 沿用 `material_ui` 的默认转场（Compose 的对话框由系统窗口做动画，没有令牌） | 本文决定 |
@@ -600,7 +608,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 状态层不透明度 | Compose `StateLayerTokens` |
 | 窗口宽度类 600 / 840 / 1200 / 1600 | androidx `window/window-core/.../layout/WindowSizeClass.kt` |
 | 底部导航栏：高 64、项上下内边距 6、指示器 56×32、图标 24、指示器与标签间距 4、各项等宽、系统栏留白加在 64 之外、颜色 | Compose `NavigationBarTokens`（`ContainerHeight`）、`NavigationBarVerticalItemTokens`（`ContainerBetweenSpace` = Space75）、`ShortNavigationBar.kt`（`EqualWeight`、`windowInsetsPadding` 在 `defaultMinSize` 之前） |
-| 导航轨：收起 96（窄 80）、展开 220–360、顶部留白 44、项间距 4、横排项高 56、颜色 | Compose `NavigationRailCollapsedTokens`、`NavigationRailExpandedTokens`、`NavigationRailVerticalItemTokens`、`NavigationRailHorizontalItemTokens`；MDC 导航轨尺寸 |
+| 导航轨：收起 96（窄 80）、展开 220–360、顶部留白 44、项间距 4、横排项高 56、颜色、临时展开时的颜色、圆角与高度 | Compose `NavigationRailCollapsedTokens`、`NavigationRailExpandedTokens`、`NavigationRailVerticalItemTokens`、`NavigationRailHorizontalItemTokens`；MDC 导航轨尺寸 |
 | 顶栏：高 64、标题 `titleLarge`、颜色与滚动后的颜色、图标 24 | Compose `AppBarSmallTokens`、`AppBarTokens` |
 | 搜索栏、搜索视图 | Compose `SearchBarTokens`、`SearchViewTokens`、`SearchBar.kt`（`appBarWithSearchColors`）；MDC `tokens.xml`（app bar、search） |
 | 主标签栏 | Compose `PrimaryNavigationTabTokens` |

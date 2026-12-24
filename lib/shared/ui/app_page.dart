@@ -5,6 +5,7 @@ import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
 import 'fluent_layout.dart';
 import 'platform_style.dart';
+import '../widgets/window_class.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
 class AppPageAction {
@@ -35,6 +36,7 @@ class AppPage extends StatelessWidget {
     this.actions = const [],
     this.leading,
     this.largeTitle = false,
+    this.search,
     this.bottom,
     required Widget this.body,
     this.floatingActionButton,
@@ -57,7 +59,8 @@ class AppPage extends StatelessWidget {
     required List<Widget> this.slivers,
     this.floatingActionButton,
     this.toolbarHeight,
-  }) : refreshEnabled = true,
+  }) : search = null,
+       refreshEnabled = true,
        onRefresh = null,
        body = null,
        inlineBar = false,
@@ -72,6 +75,9 @@ class AppPage extends StatelessWidget {
   final List<AppPageAction> actions;
   final Widget? leading;
   final bool largeTitle;
+
+  /// 安卓顶层页：窄屏时用固定的搜索栏代替标题栏，[trailing] 为栏末尾的按钮。
+  final ({String hint, VoidCallback onTap, Widget? trailing})? search;
   final PreferredSizeWidget? bottom;
   final Widget? body;
   final List<Widget>? slivers;
@@ -107,41 +113,38 @@ class AppPage extends StatelessWidget {
             onRefresh: onRefresh!,
             child: child,
           );
-    Widget header() => largeTitle
-        ? SliverAppBar.large(
-            automaticallyImplyLeading: false,
-            title: heading,
-            leading: leading,
-            actions: buttons,
-            bottom: bottom,
-          )
-        : SliverAppBar(
-            pinned: true,
-            title: heading,
-            leading: leading,
-            actions: buttons,
-            bottom: bottom,
-            toolbarHeight: toolbarHeight ?? 64,
-          );
     if (slivers != null) {
       return Scaffold(
         floatingActionButton: floatingActionButton,
-        body: CustomScrollView(slivers: [header(), ...slivers!]),
-      );
-    }
-    if (largeTitle) {
-      return Scaffold(
-        floatingActionButton: floatingActionButton,
-        body: NestedScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          headerSliverBuilder: (_, _) => [header()],
-          body: refresh(body!),
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              automaticallyImplyLeading: !largeTitle,
+              title: heading,
+              leading: leading,
+              actions: buttons,
+              bottom: bottom,
+              toolbarHeight: toolbarHeight ?? 64,
+            ),
+            ...slivers!,
+          ],
         ),
       );
+    }
+    if (search != null) {
+      // 搜索入口在窄屏的页面顶部，更宽时在导航轨里（docs/design/android.md §3）。
+      if (WindowClass.of(context) == WindowClass.compact) {
+        return _MaterialSearchPage(search: search!, body: refresh(body!));
+      }
+      if (buttons == null) {
+        return Scaffold(body: SafeArea(bottom: false, child: refresh(body!)));
+      }
     }
     return Scaffold(
       floatingActionButton: floatingActionButton,
       appBar: AppBar(
+        automaticallyImplyLeading: !largeTitle,
         title: heading,
         leading: leading,
         actions: buttons,
@@ -384,4 +387,55 @@ class AppPage extends StatelessWidget {
           : body,
     );
   }
+}
+
+/// 安卓手机的顶层页：固定的搜索栏在上，内容在下。
+class _MaterialSearchPage extends StatefulWidget {
+  const _MaterialSearchPage({required this.search, required this.body});
+
+  final ({String hint, VoidCallback onTap, Widget? trailing}) search;
+  final Widget body;
+
+  @override
+  State<_MaterialSearchPage> createState() => _MaterialSearchPageState();
+}
+
+class _MaterialSearchPageState extends State<_MaterialSearchPage> {
+  bool _scrolled = false;
+
+  bool _update(ScrollMetrics metrics, int depth) {
+    if (depth == 0 && metrics.axis == Axis.vertical) {
+      final scrolled = metrics.extentBefore > 0;
+      if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Column(
+      children: [
+        AppSearchHeader(
+          hint: widget.search.hint,
+          onTap: widget.search.onTap,
+          trailing: widget.search.trailing,
+          scrolledUnder: _scrolled,
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            // 内容变短时没有滚动通知，只有尺寸变化的通知。
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (n) => _update(n.metrics, n.depth),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) => _update(n.metrics, n.depth),
+                child: widget.body,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

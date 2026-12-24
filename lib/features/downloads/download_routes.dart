@@ -8,8 +8,9 @@ abstract final class DownloadRoutes {
   static const itemChildPattern = ':sourceId/:itemId';
   static const itemPattern = '/downloads/$itemChildPattern';
 
-  static String item(String sourceId, String itemId, {bool fluent = false}) =>
-      '${fluent ? MeRoutes.downloads : '/downloads'}/'
+  /// [inShell]：章节页在导航外壳内（Windows 与安卓）。
+  static String item(String sourceId, String itemId, {bool inShell = false}) =>
+      '${inShell ? MeRoutes.downloads : '/downloads'}/'
       '${Uri.encodeComponent(sourceId)}/${Uri.encodeComponent(itemId)}';
 }
 
