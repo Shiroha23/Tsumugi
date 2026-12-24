@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,12 +19,17 @@ void main() {
     WidgetTester tester,
     StreamController<double> volumes, {
     Brightness brightness = Brightness.light,
-    List<Widget> options = const [],
+    List<Widget> Function(ValueChanged<bool>)? optionsBuilder,
+    Widget Function(ValueChanged<bool>)? subtitleBuilder,
     bool? fullscreen,
+    bool playing = false,
   }) async {
     final requested = <double>[];
     final playback = FakePlayback(
-      const VideoPlaybackState(duration: Duration(minutes: 10)),
+      VideoPlaybackState(
+        duration: const Duration(minutes: 10),
+        playing: playing,
+      ),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -43,7 +50,8 @@ void main() {
             onVolume: requested.add,
             volume: 50,
             volumeChanges: volumes.stream,
-            options: options,
+            optionsBuilder: optionsBuilder,
+            subtitleBuilder: subtitleBuilder,
             fullscreen: fullscreen,
           ),
         ),
@@ -106,7 +114,7 @@ void main() {
     await pumpControls(
       tester,
       volumes,
-      options: [
+      optionsBuilder: (_) => [
         AppMenuButton<double>(
           tooltip: '倍速',
           onSelected: (_) {},
@@ -150,6 +158,90 @@ void main() {
       expect(tester.getSize(button), const Size(40, 32));
     }
   });
+
+  for (final (label, current, choice) in [
+    ('清晰度', '720P', '1080P'),
+    ('倍速', '1.0×', '1.5×'),
+    ('字幕', '字幕', '关闭'),
+  ]) {
+    testWidgets('播放时$label菜单打开超过 3 秒，控件和鼠标仍可用', (tester) async {
+      final volumes = StreamController<double>.broadcast();
+      addTearDown(volumes.close);
+      String? selected;
+      Widget menu(ValueChanged<bool> onOpenChanged) => AppMenuButton<String>(
+        tooltip: label,
+        onOpenChanged: onOpenChanged,
+        onSelected: (value) => selected = value,
+        items: [AppMenuItem(value: choice, label: choice)],
+        child: Text(current),
+      );
+      await pumpControls(
+        tester,
+        volumes,
+        playing: true,
+        optionsBuilder: label == '字幕'
+            ? null
+            : (onOpenChanged) => [menu(onOpenChanged)],
+        subtitleBuilder: label == '字幕' ? menu : null,
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      final video = tester.getCenter(find.byType(FluentVideoControls));
+      await mouse.addPointer(location: video);
+      addTearDown(mouse.removePointer);
+      await tester.pumpAndSettle();
+
+      Future<void> click(Offset position) async {
+        await mouse.moveTo(position);
+        await tester.pump();
+        await mouse.down(position);
+        await mouse.up();
+        await tester.pumpAndSettle();
+      }
+
+      final play = find.byType(f.FilledButton).hitTestable();
+      MouseCursor? cursor() =>
+          RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+      final trigger = find.text(current).hitTestable();
+      expect(trigger, findsOneWidget);
+      await click(tester.getCenter(trigger));
+      final item = find.text(choice);
+      expect(item, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(item));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      final region = find
+          .descendant(
+            of: find.byType(FluentVideoControls),
+            matching: find.byType(MouseRegion),
+          )
+          .first;
+      expect(tester.widget<MouseRegion>(region).cursor, MouseCursor.defer);
+      expect(cursor(), isNot(SystemMouseCursors.none));
+      final pointerGate = find
+          .ancestor(
+            of: find.byType(f.FilledButton),
+            matching: find.byType(IgnorePointer),
+          )
+          .first;
+      expect(tester.widget<IgnorePointer>(pointerGate).ignoring, isFalse);
+      final card = find
+          .ancestor(
+            of: find.byKey(const ValueKey('fluent-video-controls-surface')),
+            matching: find.byType(Opacity),
+          )
+          .first;
+      expect(tester.widget<Opacity>(card).opacity, 1);
+
+      await click(tester.getCenter(item));
+      expect(selected, choice);
+      expect(play, findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(play, findsNothing);
+      expect(cursor(), SystemMouseCursors.none);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('全屏时全屏按钮换成退出全屏（BackToWindow）', (tester) async {
     final volumes = StreamController<double>.broadcast();

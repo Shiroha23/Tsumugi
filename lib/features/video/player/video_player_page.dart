@@ -27,6 +27,8 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import '../../common/open_detail.dart';
+import '../video_routes.dart';
 import 'fluent_player_error.dart';
 import 'fluent_video_controls.dart';
 import 'video_audio_session.dart';
@@ -57,6 +59,7 @@ class VideoPlayerPage extends ConsumerStatefulWidget {
     required this.unitId,
     this.title,
     this.start,
+    this.resume = false,
   });
 
   final String sourceId;
@@ -66,6 +69,7 @@ class VideoPlayerPage extends ConsumerStatefulWidget {
 
   /// 起始位置；为 null 时使用该剧集记录的进度。
   final Duration? start;
+  final bool resume;
 
   @override
   ConsumerState<VideoPlayerPage> createState() => _VideoPlayerPageState();
@@ -73,9 +77,17 @@ class VideoPlayerPage extends ConsumerStatefulWidget {
 
 const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
+final videoPlayerFactoryProvider =
+    Provider<({Player player, VideoController? controller}) Function()>((ref) {
+      return () {
+        final player = createVideoPlayer();
+        return (player: player, controller: createVideoController(player));
+      };
+    });
+
 class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
-  late final Player _player = createVideoPlayer();
-  late final VideoController _video = createVideoController(_player);
+  late final _engine = ref.read(videoPlayerFactoryProvider)();
+  Player get _player => _engine.player;
   late final PlayerVideoPlayback _playback = PlayerVideoPlayback(
     _player,
     onSeek: (position) => _mediaSession?.seeked(position),
@@ -138,6 +150,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   bool _autoNextHandled = false;
   double _rate = 1;
   int _generation = 0;
+  final _detailNavigation = DetailNavigation();
+  bool _leaving = false;
+  late bool _resumePending = widget.resume;
+  bool _resumeCheckStarted = false;
 
   /// 在 initState 中取得：dispose 时不能再使用 ref。
   late final VideoProgressRecorder _recorder;
@@ -219,7 +235,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     _audioSession = VideoAudioSession(
       session: ref.read(audioSessionControllerProvider),
       playback: _playback,
-      canResume: () => !_background.shouldPause,
+      canResume: () => !_leaving && !_background.shouldPause,
     );
     _fullscreen.addListener(_onFullscreenChanged);
     _background.attach();
@@ -448,12 +464,19 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   /// 报告当前进度（加载中、详情未到时不报告）。
-  void _report({bool immediate = false}) {
+  Future<void>? _report({bool immediate = false}) {
     final item = _item;
     final title = _unitTitle;
-    if (_loading || _error != null || item == null || title == null) return;
+    if (_leaving ||
+        _resumePending ||
+        _loading ||
+        _error != null ||
+        item == null ||
+        title == null) {
+      return null;
+    }
     final state = _player.state;
-    _recorder.report(
+    return _recorder.report(
       VideoPlaybackProgress(
         item: item,
         unitId: _unitId,
@@ -470,7 +493,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   void _onCompleted(bool completed) {
-    if (!completed || _loading || _autoNextHandled || !mounted) return;
+    if (!completed || _leaving || _loading || _autoNextHandled || !mounted) {
+      return;
+    }
     _report(immediate: true);
     final at = _location;
     final next = at == null ? null : _playlist?.neighbor(at, 1);
@@ -480,7 +505,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   void _onPlayerError(String e) {
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     // 已下载的文件缺失 / 损坏：标为未下载并改用网络（architecture §4.5.1）。
     if (_stream case final s? when s.isLocal && s.localFileError) {
       _fallBackToNetwork();
@@ -510,9 +535,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   /// 换到 [at]；[start] 为 null 时使用该剧集记录的进度。
   void _openEpisode(EpisodeLocation at, {Duration? start}) {
+    if (_leaving) return;
     final unit = _playlist?.unitAt(at);
     if (unit == null) return;
     _report(immediate: true);
+    if (unit.id != widget.unitId) _resumePending = false;
     setState(() {
       _unitId = unit.id;
       _line = at.line;
@@ -530,7 +557,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }
 
   void _switchStream(int index) {
-    if (index == _streamIndex || index < 0 || index >= _streams.length) return;
+    if (_leaving ||
+        index == _streamIndex ||
+        index < 0 ||
+        index >= _streams.length) {
+      return;
+    }
     final start = _loading ? _initialStart : _player.state.position;
     _report(immediate: true);
     _quality = streamLabel(_streams, index);
@@ -550,6 +582,86 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         .unitProgress(widget.sourceId, widget.itemId, _unitId);
     final ms = saved?.position;
     return ms != null && ms > 0 ? Duration(milliseconds: ms) : Duration.zero;
+  }
+
+  void _checkResume() {
+    // 浮出菜单也是路由；这里建立依赖，菜单关闭后会重新构建并再次检查。
+    final current = ModalRoute.isCurrentOf(context) == true;
+    if (!_resumePending || _resumeCheckStarted || _leaving) return;
+    final value = ref.watch(
+      mediaDetailProvider(widget.sourceId, widget.itemId),
+    );
+    if (value is AsyncError) {
+      // 详情请求出错时仍允许离线快照提供播放进度。
+      _resumePending = false;
+      return;
+    }
+    if (value is! AsyncData<MediaDetailData>) return;
+    final exists =
+        VideoPlaylist(value.value.detail).locate(widget.unitId) != null;
+    // 只有改开详情页时才要求播放页在最前面。
+    if (!exists && !current) return;
+    _resumeCheckStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_resumePending || _leaving) return;
+      if (!exists) {
+        final local = await ref
+            .read(downloadLibraryProvider)
+            .video(widget.sourceId, widget.itemId, widget.unitId);
+        if (!mounted || !_resumePending || _leaving) return;
+        if (local == null) {
+          if (ModalRoute.isCurrentOf(context) == true) {
+            await _openDetail(replace: true);
+          } else {
+            _resumeCheckStarted = false;
+          }
+          return;
+        }
+      }
+      _resumePending = false;
+      _report();
+    });
+  }
+
+  Future<void> _openDetail({bool replace = false}) async {
+    var started = false;
+    Duration? position;
+    final left = await _detailNavigation.open(
+      context,
+      location: VideoRoutes.detail(widget.sourceId, widget.itemId),
+      pattern: VideoRoutes.detailPattern,
+      sourceId: widget.sourceId,
+      itemId: widget.itemId,
+      replace: replace,
+      prepare: () async {
+        final saved = replace ? null : _report(immediate: true);
+        started = true;
+        position = _loading ? _initialStart : _player.state.position;
+        setState(() => _leaving = true);
+        _generation++;
+        _audioSession.cancelInterruptionResume();
+        // 暂停或写入失败时照样离开，不把页面留在不可操作的状态。
+        try {
+          await _player.pause();
+        } on Object catch (e) {
+          debugPrint('[player] pause before detail: $e');
+        }
+        _stream?.close();
+        _stream = null;
+        try {
+          await saved;
+        } on Object catch (e) {
+          debugPrint('[player] save progress: $e');
+        }
+      },
+    );
+    if (left || !started || !mounted) return;
+    // 离开途中被弹层等打断：恢复页面，停在原位置。
+    setState(() {
+      _leaving = false;
+      _resumeCheckStarted = false;
+    });
+    _load(start: position, pauseAfterOpen: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -579,6 +691,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     bool skipLocal = false,
     bool pauseAfterOpen = false,
   }) async {
+    if (_leaving) return;
     // 上一集的流在新一集的 content 到达前不可再选（否则会以旧流播放、进度记到新一集）。
     _streams = const [];
     _streamIndex = -1;
@@ -613,6 +726,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       final source = await ref.read(
         sourceInstanceProvider(widget.sourceId).future,
       );
+      if (_leaving) return;
       final unitId = _unitId;
       final content = await source.content(unitId);
       if (!_current(generation)) return;
@@ -711,7 +825,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     final opened = DateTime.now();
     await openVideo(
       _player,
-      _video,
+      _engine.controller,
       proxied.url.toString(),
       start: start,
       stillCurrent: () => _current(generation),
@@ -1094,6 +1208,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           );
 
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    if (fluent) {
+      _checkResume();
+    } else {
+      _resumePending = false;
+    }
     final title = [_item?.title, _unitTitle].whereType<String>().join(' · ');
     final layout = VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
@@ -1102,7 +1221,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         automaticallyImplyLeading:
             !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
         title: Text(fluent && title.isNotEmpty ? title : _unitTitle ?? '播放'),
-        actions: fluent ? null : _menus(),
+        actions: fluent
+            ? [
+                if (MediaQuery.sizeOf(context).width >= windowDetailMinWidth)
+                  WindowCaptionButton(label: '详情', onPressed: _openDetail),
+              ]
+            : _menus(),
       ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
@@ -1110,16 +1234,24 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     return fluent
         ? WindowCaptionContent(
             title: title.isEmpty ? '播放' : title,
-            child: layout,
+            onDetail: _openDetail,
+            child: ExcludeFocus(
+              excluding: _leaving,
+              child: AbsorbPointer(absorbing: _leaving, child: layout),
+            ),
           )
         : layout;
   }
 
   /// 清晰度与倍速菜单（标题栏；移动端全屏时在顶栏）。
-  List<Widget> _menus({bool includeSubtitles = true}) => [
+  List<Widget> _menus({
+    bool includeSubtitles = true,
+    ValueChanged<bool>? onMenuOpenChanged,
+  }) => [
     if (_streams.length > 1)
       AppMenuButton<int>(
         tooltip: '清晰度',
+        onOpenChanged: onMenuOpenChanged,
         onSelected: _switchStream,
         items: [
           for (var i = 0; i < _streams.length; i++)
@@ -1135,9 +1267,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       ),
     if (includeSubtitles &&
         (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty))
-      _subtitleMenu(),
+      _subtitleMenu(onMenuOpenChanged: onMenuOpenChanged),
     AppMenuButton<double>(
       tooltip: '倍速',
+      onOpenChanged: onMenuOpenChanged,
       onSelected: _player.setRate,
       items: [
         for (final s in _speeds)
@@ -1147,8 +1280,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     ),
   ];
 
-  Widget _subtitleMenu({bool label = false}) => AppMenuButton<SubtitleChoice>(
+  Widget _subtitleMenu({
+    bool label = false,
+    ValueChanged<bool>? onMenuOpenChanged,
+  }) => AppMenuButton<SubtitleChoice>(
     tooltip: '字幕',
+    onOpenChanged: onMenuOpenChanged,
     onSelected: _chooseSubtitle,
     icon: Icon(
       _subChoice is SubtitleChoiceOff
@@ -1199,10 +1336,16 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           volumeChanges: _player.stream.volume,
           onPrevious: previous == null ? null : () => _openEpisode(previous),
           onNext: next == null ? null : () => _openEpisode(next),
-          subtitle: _externalSubs.isEmpty && _embeddedSubs.isEmpty
+          subtitleBuilder: _externalSubs.isEmpty && _embeddedSubs.isEmpty
               ? null
-              : _subtitleMenu(label: true),
-          options: _menus(includeSubtitles: false),
+              : (onMenuOpenChanged) => _subtitleMenu(
+                  label: true,
+                  onMenuOpenChanged: onMenuOpenChanged,
+                ),
+          optionsBuilder: (onMenuOpenChanged) => _menus(
+            includeSubtitles: false,
+            onMenuOpenChanged: onMenuOpenChanged,
+          ),
         ),
       ],
     );
@@ -1265,25 +1408,26 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
               // 常亮：Video 的 wakelock 随播放状态开关（architecture §5.2「屏幕常亮」）。
               // 字幕层放在控件构造器里：桌面的窗口全屏路由同样显示，位于控件之下。
               // media_kit 自带的 SubtitleView 不用（外挂字幕不经播放器，architecture §6.4.7）。
-              Video(
-                controller: _video,
-                controls: touch || _loading
-                    ? _subtitlesOnly
-                    : fluent
-                    ? _fluentControls
-                    : _subtitlesAndDesktopControls,
-                subtitleViewConfiguration: const SubtitleViewConfiguration(
-                  visible: false,
+              if (_engine.controller case final controller?)
+                Video(
+                  controller: controller,
+                  controls: touch || _loading
+                      ? _subtitlesOnly
+                      : fluent
+                      ? _fluentControls
+                      : _subtitlesAndDesktopControls,
+                  subtitleViewConfiguration: const SubtitleViewConfiguration(
+                    visible: false,
+                  ),
+                  // 移动端由 _background 处理（含加载期间切到后台）；桌面沿用 media_kit 的默认行为。
+                  pauseUponEnteringBackgroundMode: !touch,
+                  onEnterFullscreen: touch
+                      ? defaultEnterNativeFullscreen
+                      : _enterWindowFullscreen,
+                  onExitFullscreen: touch
+                      ? defaultExitNativeFullscreen
+                      : _exitWindowFullscreen,
                 ),
-                // 移动端由 _background 处理（含加载期间切到后台）；桌面沿用 media_kit 的默认行为。
-                pauseUponEnteringBackgroundMode: !touch,
-                onEnterFullscreen: touch
-                    ? defaultEnterNativeFullscreen
-                    : _enterWindowFullscreen,
-                onExitFullscreen: touch
-                    ? defaultExitNativeFullscreen
-                    : _exitWindowFullscreen,
-              ),
               if (_loading)
                 const Positioned.fill(
                   child: ColoredBox(

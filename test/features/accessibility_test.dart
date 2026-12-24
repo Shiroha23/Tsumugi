@@ -164,7 +164,9 @@ void main() {
     app.router.go('/source/$_sourceId');
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('分类里的作品，$_sourceName'), findsOneWidget);
-    for (final label in ['返回', '刷新', '在此源中搜索', '源菜单']) {
+    // Windows 的源主页面是窗格的一级目标，不放返回按钮。
+    expect(find.bySemanticsLabel('返回'), findsNothing);
+    for (final label in ['刷新', '在此源中搜索', '源菜单']) {
       expect(find.bySemanticsLabel(label), findsOneWidget);
     }
     semantics.dispose();

@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,16 +236,22 @@ void main() {
   });
 
   testWidgets('Fluent 小说设置按钮和四条无刻度滑块', (tester) async {
-    final r = await _open(tester, style: AppPlatformStyle.fluent);
+    const readerTheme = NovelReaderTheme.sepia;
+    final r = await _open(
+      tester,
+      style: AppPlatformStyle.fluent,
+      prefs: const NovelReaderPreferences(theme: readerTheme),
+    );
     final button = find.byType(WindowReadingSettingsButton);
     final subtleButton = find.widgetWithText(f.HyperlinkButton, 'Aa 阅读设置');
     final theme = f.FluentTheme.of(tester.element(button));
     f.ButtonStyle? buttonStyle() =>
         tester.widget<f.HyperlinkButton>(subtleButton).style;
-    expect(
-      buttonStyle()?.foregroundColor?.resolve({}),
-      theme.resources.textFillColorPrimary,
+    expect(buttonStyle()?.foregroundColor?.resolve({}), readerTheme.foreground);
+    final detail = tester.widget<f.HyperlinkButton>(
+      find.widgetWithText(f.HyperlinkButton, '详情'),
     );
+    expect(detail.style?.foregroundColor?.resolve({}), readerTheme.foreground);
     expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
     final label = find.text('Aa 阅读设置');
     expect(tester.widget<Text>(label).overflow, isNull);
@@ -283,6 +290,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(f.Slider), findsNothing);
     expect(buttonStyle()?.backgroundColor?.resolve({}), Colors.transparent);
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('Fluent 鼠标选择翻页后，方向键直接翻页', (tester) async {
+    final r = await _open(tester, style: AppPlatformStyle.fluent);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    Future<void> click(Finder finder) async {
+      final position = tester.getCenter(finder);
+      await mouse.moveTo(position);
+      await mouse.down(position);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+
+    await click(find.byType(WindowReadingSettingsButton));
+    final paged = find.widgetWithText(f.RadioButton<NovelReaderMode>, '左右翻页');
+    await tester.ensureVisible(paged);
+    await click(paged);
+    expect(r.app.novelPreferences.value.mode, NovelReaderMode.paged);
+    expect(r.last.position, 0);
+    await _key(tester, LogicalKeyboardKey.arrowRight);
+    expect(r.app.novelPreferences.value.mode, NovelReaderMode.paged);
+    expect(r.last.position, greaterThan(0));
+
+    final pagedRadio = tester.widget<RawRadio<NovelReaderMode>>(
+      find.descendant(
+        of: paged,
+        matching: find.byType(RawRadio<NovelReaderMode>),
+      ),
+    );
+    pagedRadio.focusNode.requestFocus();
+    await tester.pumpAndSettle();
+    await _key(tester, LogicalKeyboardKey.arrowRight);
+    expect(r.app.novelPreferences.value.mode, NovelReaderMode.scroll);
+    final scroll = find.widgetWithText(f.RadioButton<NovelReaderMode>, '上下滚动');
+    final scrollRadio = tester.widget<RawRadio<NovelReaderMode>>(
+      find.descendant(
+        of: scroll,
+        matching: find.byType(RawRadio<NovelReaderMode>),
+      ),
+    );
+    expect(scrollRadio.focusNode.hasPrimaryFocus, isTrue);
+
+    await click(paged);
+    expect(r.app.novelPreferences.value.mode, NovelReaderMode.paged);
+    final before = r.last.position;
+    await _key(tester, LogicalKeyboardKey.arrowRight);
+    expect(r.app.novelPreferences.value.mode, NovelReaderMode.paged);
+    expect(r.last.position, greaterThan(before));
     await _dispose(tester, r.app);
   });
 

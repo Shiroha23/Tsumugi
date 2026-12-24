@@ -15,6 +15,8 @@ import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
+import '../common/cover_action.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
 import '../library/history_page.dart' show progressLabel;
@@ -332,7 +334,6 @@ class _ShelfMatchTile extends ConsumerWidget {
           sourceId: item.sourceId,
           url: item.cover,
           headers: item.coverHeaders,
-          aspectRatio: SearchItemCard.coverAspectRatio,
         ),
       ),
       title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -366,6 +367,7 @@ class _GroupSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final error = group.error;
+    final shape = watchCoverShape(ref, group.sourceId);
     void retry() => ref
         .read(sourceSearchControllerProvider.notifier)
         .loadMore(group.sourceId);
@@ -396,6 +398,7 @@ class _GroupSection extends ConsumerWidget {
                 sourceId: group.sourceId,
                 items: group.items,
                 type: type,
+                shape: shape,
               ),
             if (error != null)
               SourceErrorView(
@@ -447,7 +450,12 @@ class _GroupSection extends ConsumerWidget {
           ),
         ),
         if (group.loading || group.items.isNotEmpty)
-          _CardRow(sourceId: group.sourceId, items: group.items, type: type),
+          _CardRow(
+            sourceId: group.sourceId,
+            items: group.items,
+            type: type,
+            shape: shape,
+          ),
         if (error != null)
           SourceErrorView(
             error: error,
@@ -466,11 +474,13 @@ class _CardRow extends StatelessWidget {
     required this.sourceId,
     required this.items,
     required this.type,
+    required this.shape,
   });
 
   final String sourceId;
   final List<SearchItem> items;
   final MediaType type;
+  final CoverShape shape;
 
   static const _gap = 8.0;
   static const _padding = 16.0;
@@ -480,7 +490,11 @@ class _CardRow extends StatelessWidget {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          final grid = fluentCoverGrid(context, constraints.maxWidth);
+          final grid = fluentCoverGrid(
+            context,
+            constraints.maxWidth,
+            shape: shape,
+          );
           final count = items.isEmpty
               ? grid.crossAxisCount
               : items.length.clamp(0, grid.crossAxisCount);
@@ -492,11 +506,12 @@ class _CardRow extends StatelessWidget {
               gridDelegate: grid,
               itemCount: count,
               itemBuilder: (context, index) => items.isEmpty
-                  ? const SearchItemCardSkeleton()
+                  ? SearchItemCardSkeleton(shape: shape)
                   : SearchItemCard(
                       sourceId: sourceId,
                       item: items[index],
                       type: type,
+                      shape: shape,
                     ),
             ),
           );
@@ -504,17 +519,24 @@ class _CardRow extends StatelessWidget {
       );
     }
     final compact = WindowClass.of(context) == WindowClass.compact;
-    final cardWidth = compact ? 104.0 : 132.0;
+    final cardWidth = shape == CoverShape.landscape
+        ? (compact ? 176.0 : 224.0)
+        : (compact ? 104.0 : 132.0);
     final height =
-        cardWidth / SearchItemCard.coverAspectRatio +
+        cardWidth / shape.aspectRatio +
         SearchItemCard.titleGap +
         SearchItemCard.titleHeight(context);
     final itemCount = items.isEmpty ? 8 : items.length;
     Widget card(int index) => SizedBox(
       width: cardWidth,
       child: items.isEmpty
-          ? const SearchItemCardSkeleton()
-          : SearchItemCard(sourceId: sourceId, item: items[index], type: type),
+          ? SearchItemCardSkeleton(shape: shape)
+          : SearchItemCard(
+              sourceId: sourceId,
+              item: items[index],
+              type: type,
+              shape: shape,
+            ),
     );
 
     if (compact) {

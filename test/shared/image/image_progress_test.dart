@@ -267,6 +267,7 @@ void main() {
     final image = find.byType(RawImage);
     expect(tester.getTopLeft(image), position);
     expect(tester.getSize(image), size);
+    expect(tester.widget<RawImage>(image).fit, BoxFit.contain);
   });
 
   testWidgets('ReaderPageImage：页码 + 确定进度，无总长度时不确定', (tester) async {

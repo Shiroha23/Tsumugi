@@ -499,6 +499,7 @@ class AppMenuButton<T> extends StatelessWidget {
     required this.tooltip,
     required this.items,
     required this.onSelected,
+    this.onOpenChanged,
     this.icon,
     this.child,
   });
@@ -506,13 +507,23 @@ class AppMenuButton<T> extends StatelessWidget {
   final String tooltip;
   final List<AppMenuItem<T>> items;
   final ValueChanged<T> onSelected;
+  final ValueChanged<bool>? onOpenChanged;
   final Widget? icon;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
+    final notifyOpen = onOpenChanged;
     if (_material(context)) {
       return MenuAnchor(
+        onOpen: notifyOpen == null ? null : () => notifyOpen(true),
+        onClose: notifyOpen == null
+            ? null
+            : () async {
+                // MenuItemButton 在菜单关闭、焦点恢复后才回调选择。
+                await WidgetsBinding.instance.endOfFrame;
+                notifyOpen(false);
+              },
         menuChildren: _menuItems(context, items, onSelected),
         builder: (context, controller, _) {
           final toggle = items.isEmpty
@@ -540,21 +551,26 @@ class AppMenuButton<T> extends StatelessWidget {
             final overlay =
                 Navigator.of(context).overlay!.context.findRenderObject()!
                     as RenderBox;
-            final value = await showAppMenu<T>(
-              context: context,
-              position: RelativeRect.fromSize(
-                Rect.fromPoints(
-                  trigger.localToGlobal(Offset.zero, ancestor: overlay),
-                  trigger.localToGlobal(
-                    trigger.size.bottomRight(Offset.zero),
-                    ancestor: overlay,
+            try {
+              notifyOpen?.call(true);
+              final value = await showAppMenu<T>(
+                context: context,
+                position: RelativeRect.fromSize(
+                  Rect.fromPoints(
+                    trigger.localToGlobal(Offset.zero, ancestor: overlay),
+                    trigger.localToGlobal(
+                      trigger.size.bottomRight(Offset.zero),
+                      ancestor: overlay,
+                    ),
                   ),
+                  overlay.size,
                 ),
-                overlay.size,
-              ),
-              items: items,
-            );
-            if (context.mounted && value != null) onSelected(value);
+                items: items,
+              );
+              if (context.mounted && value != null) onSelected(value);
+            } finally {
+              notifyOpen?.call(false);
+            }
           };
     return child == null
         ? AppIconButton(

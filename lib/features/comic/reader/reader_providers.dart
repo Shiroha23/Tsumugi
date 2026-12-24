@@ -66,7 +66,11 @@ typedef ComicProgressCallback = void Function(ComicReadingProgress progress);
 /// （页面关闭后仍会写入，不会丢掉最后一页）。章节标题未知时（详情尚未加载）不写入，
 /// 阅读器会在拿到章节列表后以相同页码再报告一次。
 @Riverpod(keepAlive: true)
-ComicProgressCallback comicReaderProgressSink(Ref ref) {
+ComicProgressCallback comicReaderProgressSink(Ref ref) =>
+    ref.watch(comicReaderProgressRecorderProvider).report;
+
+@Riverpod(keepAlive: true)
+ComicProgressRecorder comicReaderProgressRecorder(Ref ref) {
   final recorder = ComicProgressRecorder(
     history: ref.watch(historyRepositoryProvider),
     itemFor: (p) {
@@ -86,7 +90,7 @@ ComicProgressCallback comicReaderProgressSink(Ref ref) {
         ref.read(comicReaderSourceProvider(sourceId)).value?.manifest.headers,
   );
   ref.onDispose(recorder.flush);
-  return recorder.report;
+  return recorder;
 }
 
 /// [comicReaderProgressSink] 的实现，单独成类便于测试。
@@ -111,6 +115,7 @@ class ComicProgressRecorder {
   final _lastWrite = <(String, String), DateTime>{};
   final _pending = <(String, String), (ComicReadingProgress, LibraryItem)>{};
   final _timers = <(String, String), Timer>{};
+  final _writes = <Future<void>>{};
 
   /// 最近一次 [report] 时取得的默认封面 headers（写入可能发生在容器销毁时，那时不能再读 provider）。
   final _defaultCoverHeaders = <(String, String), Headers?>{};
@@ -147,7 +152,7 @@ class ComicProgressRecorder {
   }
 
   /// 立即写入所有待写的进度。
-  void flush() {
+  Future<void> flush() async {
     for (final t in _timers.values) {
       t.cancel();
     }
@@ -156,11 +161,12 @@ class ComicProgressRecorder {
       _write(key, p, item);
     }
     _pending.clear();
+    await Future.wait(_writes);
   }
 
   void _write((String, String) key, ComicReadingProgress p, LibraryItem item) {
     _lastWrite[key] = DateTime.now();
-    history
+    final write = history
         .recordProgress(
           item,
           unitId: p.unitId,
@@ -169,7 +175,9 @@ class ComicProgressRecorder {
           page: p.pageIndex,
           pageCount: p.pageCount,
         )
-        .ignore();
+        .then<void>((_) {}, onError: (Object _) {});
+    _writes.add(write);
+    write.whenComplete(() => _writes.remove(write));
   }
 }
 

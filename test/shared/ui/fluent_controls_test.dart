@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'dart:ui' as ui show ImageByteFormat;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,48 @@ Widget _host(Widget child, {double width = 360}) => AppPlatformStyleScope(
     ),
   ),
 );
+
+Widget _headerPage(String title, bool? captionBack) {
+  final page = AppPage(
+    title: title,
+    actions: [
+      AppPageAction.custom(
+        AppMenuButton<int>(
+          tooltip: '更多',
+          items: const [AppMenuItem(value: 1, label: '更多操作')],
+          onSelected: (_) {},
+        ),
+      ),
+    ],
+    body: Builder(
+      builder: (context) => Column(
+        children: [
+          GestureDetector(
+            onSecondaryTapUp: (details) => showAppContextActions<void>(
+              context: context,
+              title: const Text('右键菜单'),
+              position: details.globalPosition,
+              actions: [AppDialogAction(label: '右键操作', onPressed: () {})],
+            ),
+            child: const Text('右键区域'),
+          ),
+          AppButton(
+            onPressed: () => showAppDialog<void>(
+              context: context,
+              title: const Text('测试对话框'),
+              content: const Text('示例'),
+              actions: [AppDialogAction(label: '取消', onPressed: () {})],
+            ),
+            child: const Text('打开对话框'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return captionBack == null
+      ? page
+      : WindowCaptionScope(hasBack: captionBack, child: page);
+}
 
 void main() {
   _clearButtonTests();
@@ -84,12 +127,7 @@ void main() {
           builder: (context) => AppButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) {
-                  const page = AppPage(title: '下级页', body: SizedBox());
-                  return captionBack == null
-                      ? page
-                      : WindowCaptionScope(hasBack: captionBack, child: page);
-                },
+                builder: (_) => _headerPage('下级页', captionBack),
               ),
             ),
             child: const Text('打开'),
@@ -192,6 +230,61 @@ void main() {
     expect(find.text('下级页'), findsOneWidget);
     expect(find.bySemanticsLabel('返回'), findsNothing);
   });
+
+  final backButton = find.byWidgetPredicate(
+    (widget) => widget is AppIconButton && widget.label == '返回',
+  );
+  final moreButton = find.byWidgetPredicate(
+    (widget) => widget is AppIconButton && widget.label == '更多',
+  );
+  for (final captionBack in [null, false]) {
+    final caption = captionBack == null ? '旧版标题栏' : '标题栏无返回按钮';
+    for (final (popup, visible) in [
+      ('更多菜单', '更多操作'),
+      ('右键菜单', '右键操作'),
+      ('对话框', '测试对话框'),
+    ]) {
+      testWidgets('Fluent $caption 根页打开$popup 后重建不补返回按钮', (tester) async {
+        await tester.pumpWidget(
+          _host(_headerPage('根页', captionBack), width: 600),
+        );
+        final title = find.text('根页');
+        final left = tester.getTopLeft(title).dx;
+        expect(backButton, findsNothing);
+        switch (popup) {
+          case '更多菜单':
+            await tester.tap(moreButton);
+          case '右键菜单':
+            await tester.tap(
+              find.text('右键区域'),
+              kind: PointerDeviceKind.mouse,
+              buttons: kSecondaryMouseButton,
+            );
+          case '对话框':
+            await tester.tap(find.text('打开对话框'));
+        }
+        await tester.pumpAndSettle();
+        tester.element(find.byType(AppPage)).markNeedsBuild();
+        await tester.pumpAndSettle();
+        expect(find.text(visible), findsOneWidget);
+        expect(backButton, findsNothing);
+        expect(tester.getTopLeft(title).dx, left);
+      });
+    }
+    testWidgets('Fluent $caption 下级页打开菜单后保留返回按钮和标题位置', (tester) async {
+      await pushHeaderPage(tester, captionBack: captionBack);
+      final title = find.text('下级页');
+      final left = tester.getTopLeft(title).dx;
+      expect(backButton, findsOneWidget);
+      await tester.tap(moreButton);
+      await tester.pumpAndSettle();
+      tester.element(find.byType(AppPage)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      expect(find.text('更多操作'), findsOneWidget);
+      expect(backButton, findsOneWidget);
+      expect(tester.getTopLeft(title).dx, left);
+    });
+  }
 
   testWidgets('Fluent 页头保留 24 epx 顶距，命令与标题垂直居中', (tester) async {
     await tester.pumpWidget(

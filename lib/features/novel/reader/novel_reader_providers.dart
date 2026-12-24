@@ -63,7 +63,11 @@ typedef NovelProgressCallback = void Function(NovelReadingProgress progress);
 
 /// 阅读进度的接收方：写入阅读进度与历史（节流，见 [NovelProgressRecorder]）。
 @Riverpod(keepAlive: true)
-NovelProgressCallback novelReaderProgressSink(Ref ref) {
+NovelProgressCallback novelReaderProgressSink(Ref ref) =>
+    ref.watch(novelReaderProgressRecorderProvider).report;
+
+@Riverpod(keepAlive: true)
+NovelProgressRecorder novelReaderProgressRecorder(Ref ref) {
   final recorder = NovelProgressRecorder(
     history: ref.watch(historyRepositoryProvider),
     itemFor: (p) {
@@ -82,7 +86,7 @@ NovelProgressCallback novelReaderProgressSink(Ref ref) {
         ref.read(novelReaderSourceProvider(sourceId)).value?.manifest.headers,
   );
   ref.onDispose(recorder.flush);
-  return recorder.report;
+  return recorder;
 }
 
 /// 节流写入阅读进度（与漫画的 `ComicProgressRecorder` 相同的策略）：
@@ -109,6 +113,7 @@ class NovelProgressRecorder {
   final _lastWrite = <(String, String), DateTime>{};
   final _pending = <(String, String), (NovelReadingProgress, LibraryItem)>{};
   final _timers = <(String, String), Timer>{};
+  final _writes = <Future<void>>{};
 
   /// 最近一次 [report] 时取得的默认封面 headers（写入可能发生在容器销毁时，那时不能再读 provider）。
   final _defaultCoverHeaders = <(String, String), Headers?>{};
@@ -148,7 +153,7 @@ class NovelProgressRecorder {
   }
 
   /// 立即写入所有待写的进度。
-  void flush() {
+  Future<void> flush() async {
     for (final t in _timers.values) {
       t.cancel();
     }
@@ -157,11 +162,12 @@ class NovelProgressRecorder {
       _write(key, p, item);
     }
     _pending.clear();
+    await Future.wait(_writes);
   }
 
   void _write((String, String) key, NovelReadingProgress p, LibraryItem item) {
     _lastWrite[key] = DateTime.now();
-    history
+    final write = history
         .recordProgress(
           item,
           unitId: p.unitId,
@@ -170,7 +176,9 @@ class NovelProgressRecorder {
           position: p.position,
           markRead: p.atEnd,
         )
-        .ignore();
+        .then<void>((_) {}, onError: (Object _) {});
+    _writes.add(write);
+    write.whenComplete(() => _writes.remove(write));
   }
 }
 

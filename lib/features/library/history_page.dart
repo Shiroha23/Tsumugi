@@ -167,7 +167,9 @@ class _HistoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     void open() => openFromLibrary(context, ref, p.item, progress: p);
+    void openDetail() => openFromLibrary(context, ref, p.item);
     void remove() =>
         ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
     void showActions([Offset? position]) => runAppContextAction(
@@ -180,6 +182,12 @@ class _HistoryTile extends ConsumerWidget {
           icon: Icons.play_arrow,
           onPressed: () => open,
         ),
+        if (fluent)
+          AppDialogAction(
+            label: '查看详情',
+            icon: Icons.open_in_new,
+            onPressed: () => openDetail,
+          ),
         AppDialogAction(
           label: '删除记录',
           icon: Icons.close,
@@ -188,7 +196,7 @@ class _HistoryTile extends ConsumerWidget {
         ),
       ],
     );
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+    if (fluent) {
       final theme = f.FluentTheme.of(context);
       final name = findInstalledSource(
         ref.watch(installedSourcesProvider()).value ?? [],
@@ -201,11 +209,31 @@ class _HistoryTile extends ConsumerWidget {
         onContextMenu: showActions,
         child: FluentCardRow(
           listRow: true,
-          leading: CoverImage(
-            width: 36,
-            sourceId: p.sourceId,
-            url: p.item.cover,
-            headers: p.item.coverHeaders,
+          leading: f.Tooltip(
+            message: '查看详情',
+            excludeFromSemantics: true,
+            child: f.HoverButton(
+              cursor: SystemMouseCursors.click,
+              semanticLabel: '查看详情：${p.item.title}',
+              onPressed: openDetail,
+              builder: (_, states) => DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: states.isHovered
+                      ? theme.resources.subtleFillColorSecondary
+                      : null,
+                ),
+                child: IgnorePointer(
+                  child: CoverImage(
+                    width: 36,
+                    sourceId: p.sourceId,
+                    url: p.item.cover,
+                    headers: p.item.coverHeaders,
+                  ),
+                ),
+              ),
+            ),
           ),
           title: Text(
             p.item.title,

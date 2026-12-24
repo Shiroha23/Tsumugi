@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +14,14 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_error_text.dart';
 import '../../sources/source.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
 import '../common/search_item_tile.dart';
+import 'fluent_cover_row.dart';
 import 'source_app_banner.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
@@ -43,6 +44,9 @@ class SourceAppContent extends StatelessWidget {
   final bool active;
   final ValueChanged<Link> onLink;
 
+  CoverShape get _sourceShape =>
+      source.manifest?.coverShape ?? CoverShape.portrait;
+
   void _openItem(BuildContext context, SearchItem item) {
     if (item.link case final link?) {
       onLink(link);
@@ -62,7 +66,7 @@ class SourceAppContent extends StatelessWidget {
     final pageInsets = fluent
         ? fluentPageInsets(context).copyWith(top: 0)
         : EdgeInsets.zero;
-    // Section and filter layouts already include their own 12 px gutters.
+    // 分区和筛选组件已有 12 的内边距。
     final contentInsets = fluent
         ? EdgeInsets.symmetric(horizontal: pageInsets.left - 12)
         : EdgeInsets.zero;
@@ -80,37 +84,23 @@ class SourceAppContent extends StatelessWidget {
       return fluent ? Padding(padding: pageInsets, child: message) : message;
     }
 
+    Widget sectionSliver(int index) {
+      final sliver = _sectionSliver(context, index);
+      return fluent && !_isCoverRow(context, page.definition.sections[index])
+          ? SliverPadding(padding: contentInsets, sliver: sliver)
+          : sliver;
+    }
+
     return AppRefreshIndicator(
       onRefresh: () => controller.refresh(instance),
-      child: LayoutBuilder(
-        builder: (context, _) {
-          final paired =
-              fluent && fluentPaneMode(context) == f.PaneDisplayMode.expanded;
-          final sections = <Widget>[];
-          for (var index = 0; index < page.sections.length; index++) {
-            final next = index + 1;
-            final pair =
-                paired &&
-                next < page.sections.length &&
-                page.definition.sections[index].type == AppSectionType.row &&
-                page.definition.sections[next].type == AppSectionType.ranking &&
-                !_sectionEmpty(index) &&
-                !_sectionEmpty(next);
-            final sliver = _sectionSliver(context, index, pair ? next : null);
-            sections.add(
-              fluent
-                  ? SliverPadding(padding: contentInsets, sliver: sliver)
-                  : sliver,
-            );
-            if (pair) index++;
-          }
-          return CustomScrollView(
-            primary: false,
-            physics: const AlwaysScrollableScrollPhysics(),
-            scrollCacheExtent: const ScrollCacheExtent.viewport(1),
-            slivers: sections,
-          );
-        },
+      child: CustomScrollView(
+        primary: false,
+        physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+        slivers: [
+          for (var index = 0; index < page.sections.length; index++)
+            sectionSliver(index),
+        ],
       ),
     );
   }
@@ -154,6 +144,7 @@ class SourceAppContent extends StatelessWidget {
         contentInsets: contentInsets,
       ),
       _ => SearchItemGrid(
+        shape: page.definition.coverShape ?? _sourceShape,
         sourceId: source.id,
         type: source.type,
         feed: page.feed,
@@ -172,34 +163,37 @@ class SourceAppContent extends StatelessWidget {
     );
   }
 
-  bool _sectionEmpty(int index) {
-    final items = page.sections[index].result?.value;
-    return items != null &&
-        _isEmpty(items) &&
-        page.definition.sections[index].switchConfig == null;
+  bool _isCoverRow(BuildContext context, AppSection section) {
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return false;
+    final sections = page.definition.sections;
+    return switch (section.type) {
+      AppSectionType.row => true,
+      AppSectionType.grid =>
+        sections.where((other) => other.type != AppSectionType.links).length >
+            1,
+      AppSectionType.ranking => sections.any(
+        (other) =>
+            other.type != AppSectionType.ranking &&
+            other.type != AppSectionType.links,
+      ),
+      _ => false,
+    };
   }
 
-  Widget _sectionSliver(BuildContext context, int index, [int? next]) {
+  Widget _sectionSliver(BuildContext context, int index) {
     final section = page.definition.sections[index];
     final view = page.sections[index];
     final route = ModalRoute.of(context);
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final pending = [
-          index,
-          ?next,
-        ].where((i) => page.sections[i].result == null).toList();
-        if (pending.isNotEmpty &&
+        if (view.result == null &&
             active &&
             constraints.remainingCacheExtent > 0) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted || route?.isCurrent != true) return;
-            // The loading extent depends on the section layout and viewport.
             final sliver = context.findRenderObject() as RenderSliver;
             if ((sliver.geometry?.cacheExtent ?? 0) <= 0) return;
-            for (final i in pending) {
-              controller.ensureSection(instance, i, page.contentKey);
-            }
+            controller.ensureSection(instance, index, page.contentKey);
           });
         }
 
@@ -211,34 +205,8 @@ class SourceAppContent extends StatelessWidget {
         }
         return SliverList.builder(
           itemCount: 1,
-          itemBuilder: (context, _) {
-            final first = _section(
-              context,
-              section,
-              view,
-              index,
-              empty,
-              pairedRow: next != null,
-            );
-            if (next == null) return first;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                Expanded(flex: 8, child: first),
-                Expanded(
-                  flex: 5,
-                  child: _section(
-                    context,
-                    page.definition.sections[next],
-                    page.sections[next],
-                    next,
-                    false,
-                  ),
-                ),
-              ],
-            );
-          },
+          itemBuilder: (context, _) =>
+              _section(context, section, view, index, empty),
         );
       },
     );
@@ -249,95 +217,131 @@ class SourceAppContent extends StatelessWidget {
     AppSection section,
     AppSectionView view,
     int index,
-    bool empty, {
-    bool pairedRow = false,
-  }) {
+    bool empty,
+  ) {
     final theme = Theme.of(context);
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final config = section.switchConfig;
     final result = view.result;
+    final coverRow = _isCoverRow(context, section);
+    final gutter = coverRow ? fluentPageInsets(context).left : 12.0;
+    final loading = result == null || result.isLoading;
+    final header = <Widget>[
+      if (section.title != null || section.more != null)
+        Padding(
+          // Fluent 照画板：标题到内容一律 10，不分横排、网格、排行。
+          padding: EdgeInsetsDirectional.only(
+            start: gutter,
+            end: fluent && section.more != null
+                ? gutter - f.kDefaultButtonPadding.end
+                : gutter,
+            bottom: fluent ? 10 : 0,
+          ),
+          child: Row(
+            children: [
+              if (section.title case final title?)
+                Expanded(
+                  child: Text(
+                    title,
+                    style: fluent
+                        ? theme.textTheme.titleLarge
+                        : theme.textTheme.titleMedium,
+                  ),
+                )
+              else
+                const Spacer(),
+              if (section.more case final more?)
+                AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: () => onLink(more),
+                  child: Text(fluent ? '查看全部' : '更多 ›'),
+                ),
+            ],
+          ),
+        ),
+      if (config != null)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, fluent ? 10 : 0),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final option in config.options)
+                AppChoiceChip(
+                  label: Text(option.name),
+                  selected: view.selected == option.value,
+                  onSelected: (selected) {
+                    if (selected) {
+                      unawaited(
+                        controller.switchSection(instance, index, option.value),
+                      );
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+    ];
+    final data = result?.value;
+    if (coverRow && (loading || (data is AppSearchItemsResult && !empty))) {
+      final items = loading ? null : (data as AppSearchItemsResult).items;
+      final ranking = section.type == AppSectionType.ranking;
+      final shape = section.coverShape ?? _sourceShape;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: FluentCoverRow(
+          header: header,
+          gutter: gutter,
+          limit: section.displayLimit,
+          itemCount: items?.length,
+          selection: view.selected,
+          shape: shape,
+          itemBuilder: (_, index) => items == null
+              ? SearchItemCardSkeleton(ranked: ranking, shape: shape)
+              : SearchItemCard(
+                  sourceId: source.id,
+                  type: source.type,
+                  item: items[index],
+                  rank: ranking ? index + 1 : null,
+                  onTap: () => _openItem(context, items[index]),
+                  shape: shape,
+                ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (section.title != null || section.more != null)
-            Padding(
-              // Fluent 照画板：标题到内容一律 10，不分横排、网格、排行。
-              padding: EdgeInsets.fromLTRB(12, 0, 12, fluent ? 10 : 0),
-              child: Row(
-                children: [
-                  if (section.title case final title?)
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: fluent
-                            ? theme.textTheme.titleLarge
-                            : theme.textTheme.titleMedium,
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  if (section.more case final more?)
-                    AppButton(
-                      variant: AppButtonVariant.text,
-                      onPressed: () => onLink(more),
-                      child: Text(fluent ? '查看全部' : '更多 ›'),
-                    ),
-                ],
-              ),
-            ),
-          if (config != null)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final option in config.options)
-                    AppChoiceChip(
-                      label: Text(option.name),
-                      selected: view.selected == option.value,
-                      onSelected: (selected) {
-                        if (selected) {
-                          unawaited(
-                            controller.switchSection(
-                              instance,
-                              index,
-                              option.value,
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                ],
-              ),
-            ),
-          if (result == null || result.isLoading)
-            _sectionSkeleton(context, section, pairedRow: pairedRow)
+          ...header,
+          if (loading)
+            _sectionSkeleton(context, section)
           else if (result.hasError)
-            SourceErrorView(
-              key: ValueKey(index),
-              error: result.error!,
-              sourceId: source.id,
-              compact: true,
-              onRetry: () => controller.retrySection(instance, index),
-              onVerified: () => controller.retryErrors(instance),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter - 12),
+              child: SourceErrorView(
+                key: ValueKey(index),
+                error: result.error!,
+                sourceId: source.id,
+                compact: true,
+                onRetry: () => controller.retrySection(instance, index),
+                onVerified: () => controller.retryErrors(instance),
+              ),
             )
           else if (empty)
-            const Padding(padding: EdgeInsets.all(12), child: Text('暂无内容'))
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, fluent ? 0 : 12, gutter, 12),
+              child: const Text('暂无内容'),
+            )
           else
-            _data(context, section, result.requireValue, pairedRow: pairedRow),
+            _data(context, section, result.requireValue),
         ],
       ),
     );
   }
 
-  Widget _sectionSkeleton(
-    BuildContext context,
-    AppSection section, {
-    required bool pairedRow,
-  }) {
+  Widget _sectionSkeleton(BuildContext context, AppSection section) {
     return switch (section.type) {
       AppSectionType.banner => SourceAppBannerSkeleton(
         aspectRatio: section.aspectRatio ?? 16 / 9,
@@ -353,16 +357,11 @@ class SourceAppContent extends StatelessWidget {
           ],
         ),
       ),
-      _ => _items(context, section, const [], pairedRow: pairedRow),
+      _ => _items(context, section, const []),
     };
   }
 
-  Widget _data(
-    BuildContext context,
-    AppSection section,
-    AppDataResult result, {
-    required bool pairedRow,
-  }) {
+  Widget _data(BuildContext context, AppSection section, AppDataResult result) {
     switch (result) {
       case AppBannersResult(:final items):
         return SourceAppBanner(
@@ -392,7 +391,6 @@ class SourceAppContent extends StatelessWidget {
           context,
           section,
           items.take(section.displayLimit).toList(),
-          pairedRow: pairedRow,
         );
       case AppFilterOptionsResult():
         return const SizedBox.shrink();
@@ -402,19 +400,20 @@ class SourceAppContent extends StatelessWidget {
   Widget _items(
     BuildContext context,
     AppSection section,
-    List<SearchItem> items, {
-    required bool pairedRow,
-  }) {
+    List<SearchItem> items,
+  ) {
     final loading = items.isEmpty;
     final count = loading ? section.displayLimit.clamp(1, 4) : items.length;
+    final shape = section.coverShape ?? _sourceShape;
     Widget card(int index) {
-      if (loading) return const SearchItemCardSkeleton();
+      if (loading) return SearchItemCardSkeleton(shape: shape);
       final item = items[index];
       return SearchItemCard(
         sourceId: source.id,
         type: source.type,
         item: item,
         onTap: () => _openItem(context, item),
+        shape: shape,
       );
     }
 
@@ -452,9 +451,7 @@ class SourceAppContent extends StatelessWidget {
                             '${index + 1}',
                             style: theme.typography.body?.copyWith(
                               fontSize: 16,
-                              fontWeight: index < 3
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
+                              fontWeight: FontWeight.w700,
                               color: index < 3 ? accent : secondary,
                             ),
                           ),
@@ -497,47 +494,10 @@ class SourceAppContent extends StatelessWidget {
 
     switch (section.type) {
       case AppSectionType.row:
-        if (fluent) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              const gap = 16.0;
-              const sidePadding = 12.0;
-              final columns = pairedRow ? 4 : count.clamp(1, 4);
-              final spacing = 2 * sidePadding + gap * (columns - 1);
-              final viewportWidth = pairedRow
-                  ? math.min(constraints.maxWidth, 4 * 110 + spacing)
-                  : constraints.maxWidth;
-              final columnWidth = (viewportWidth - spacing) / columns;
-              final width = pairedRow
-                  ? columnWidth
-                  : columnWidth.clamp(90.0, 150.0);
-              return Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SizedBox(
-                  width: viewportWidth,
-                  height:
-                      width / SearchItemCard.coverAspectRatio +
-                      SearchItemCard.fluentTitleGap +
-                      SearchItemCard.titleHeight(context),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: sidePadding,
-                    ),
-                    itemCount: count,
-                    separatorBuilder: (_, _) => const SizedBox(width: gap),
-                    itemBuilder: (_, index) =>
-                        SizedBox(width: width, child: card(index)),
-                  ),
-                ),
-              );
-            },
-          );
-        }
-        const width = 120.0;
+        final width = shape == CoverShape.landscape ? 200.0 : 120.0;
         return SizedBox(
           height:
-              width / SearchItemCard.coverAspectRatio +
+              width / shape.aspectRatio +
               SearchItemCard.titleGap +
               SearchItemCard.titleHeight(context),
           child: ListView.separated(
@@ -555,13 +515,21 @@ class SourceAppContent extends StatelessWidget {
             primary: false,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            // 有标题时由标题行留出 10 的间距，网格不再另加顶部内边距。
+            // 有标题或切换行时由它们留出 10 的间距，网格不再另加顶部内边距。
             padding: const EdgeInsets.all(searchItemGridPadding).copyWith(
-              top: fluent && (section.title != null || section.more != null)
+              top:
+                  fluent &&
+                      (section.title != null ||
+                          section.more != null ||
+                          section.switchConfig != null)
                   ? 0
                   : null,
             ),
-            gridDelegate: searchItemGridDelegate(context, constraints.maxWidth),
+            gridDelegate: searchItemGridDelegate(
+              context,
+              constraints.maxWidth,
+              shape: shape,
+            ),
             itemCount: count,
             itemBuilder: (_, index) => card(index),
           ),

@@ -90,6 +90,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     includeRepeats: false,
   );
   final _settingsButton = GlobalKey();
+  final _detailButton = GlobalKey();
   final _caption = WindowCaptionController();
   final _paneToggle = WindowPaneToggleController();
   double _windowWidth = 0;
@@ -150,10 +151,22 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     // go_router 更新配置后，等分支 Navigator 完成布局再查询返回栈。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !captionRegistered || backdrop == null) return;
-      final path = widget.router.state.uri.path;
+      final uri = widget.router.state.uri;
+      final segments = uri.pathSegments;
+      // 验证 / 登录等任务页直接推入根 Navigator，路由地址不变；它们会声明标题栏内容，
+      // 此时看到的不是源主页面，仍要显示返回。
+      final sourceRoot =
+          _caption.value == null &&
+          segments.length == 2 &&
+          segments.first == 'source' &&
+          segments.last.isNotEmpty;
       final enabled =
-          widget.router.canPop() || _captionBackTarget(path) != null;
-      if (enabled != canPop) setState(() => canPop = enabled);
+          !sourceRoot &&
+          (widget.router.canPop() || _captionBackTarget(uri.path) != null);
+      if (enabled != canPop) {
+        setState(() => canPop = enabled);
+        _syncBack();
+      }
       // 全屏时标题栏不显示，整条都当客户区，不能拖动窗口。
       final rects = windowFullscreen.value
           ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
@@ -161,9 +174,10 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
               if (enabled) back,
               if (_paneToggle.value != null && _captionHasPaneToggle)
                 _hamburgerRect(enabled),
-              if (_settingsButton.currentContext?.findRenderObject()
-                  case final RenderBox button when button.hasSize)
-                button.localToGlobal(Offset.zero) & button.size,
+              for (final key in [_detailButton, _settingsButton])
+                if (key.currentContext?.findRenderObject()
+                    case final RenderBox button when button.hasSize)
+                  button.localToGlobal(Offset.zero) & button.size,
             ];
       if (listEquals(_captionRects, rects)) return;
       _captionRects = rects;
@@ -272,6 +286,8 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                         builder: (context, paneActions, _) {
                           final showToggle =
                               paneActions != null && _captionHasPaneToggle;
+                          final titleLeft =
+                              (canPop ? 48.0 : 16.0) + (showToggle ? 40 : 0);
                           return Stack(
                             children: [
                               if (showToggle)
@@ -306,50 +322,104 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                   ),
                                 ),
                               Positioned.fill(
-                                left:
-                                    (canPop ? 48 : 16) + (showToggle ? 40 : 0),
+                                left: titleLeft,
                                 right: _systemButtonsWidth,
                                 child: ValueListenableBuilder(
                                   valueListenable: _caption,
-                                  builder: (context, caption, _) => Row(
-                                    spacing: 16,
-                                    children: [
-                                      captionElement(
-                                        f.FluentTheme(
-                                          data: fluent,
-                                          child: const FluentAppMark(
-                                            compact: true,
+                                  builder: (context, caption, _) {
+                                    final showDetail =
+                                        width >= windowDetailMinWidth &&
+                                        caption?.onDetail != null;
+                                    final showSettings =
+                                        caption?.onSettings != null;
+                                    final title = Text(
+                                      caption?.title ?? 'Tsumugi',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fluent.typography.caption
+                                          ?.copyWith(
+                                            color: _windowFocused
+                                                ? fluent
+                                                      .resources
+                                                      .textFillColorPrimary
+                                                : fluent
+                                                      .resources
+                                                      .textFillColorTertiary,
+                                          ),
+                                    );
+                                    return Row(
+                                      spacing: 16,
+                                      children: [
+                                        Expanded(
+                                          child: LayoutBuilder(
+                                            builder: (context, constraints) =>
+                                                constraints.maxWidth < 48
+                                                ? title
+                                                : Row(
+                                                    spacing: 16,
+                                                    children: [
+                                                      captionElement(
+                                                        f.FluentTheme(
+                                                          data: fluent,
+                                                          child:
+                                                              const FluentAppMark(
+                                                                compact: true,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      Expanded(child: title),
+                                                    ],
+                                                  ),
                                           ),
                                         ),
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          caption?.title ?? 'Tsumugi',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: fluent.typography.caption
-                                              ?.copyWith(
-                                                color: _windowFocused
-                                                    ? fluent
-                                                          .resources
-                                                          .textFillColorPrimary
-                                                    : fluent
-                                                          .resources
-                                                          .textFillColorTertiary,
-                                              ),
-                                        ),
-                                      ),
-                                      if (caption?.onSettings
-                                          case final action?)
-                                        captionElement(
-                                          WindowReadingSettingsButton(
-                                            key: _settingsButton,
-                                            onPressed: action,
-                                            selected: caption!.settingsSelected,
+                                        if (showDetail || showSettings)
+                                          ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              maxWidth:
+                                                  (width -
+                                                          titleLeft -
+                                                          _systemButtonsWidth -
+                                                          16)
+                                                      .clamp(
+                                                        0.0,
+                                                        double.infinity,
+                                                      ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              spacing: 8,
+                                              children: [
+                                                if (showDetail)
+                                                  if (caption?.onDetail
+                                                      case final action?)
+                                                    Flexible(
+                                                      child: captionElement(
+                                                        WindowCaptionButton(
+                                                          key: _detailButton,
+                                                          label: '详情',
+                                                          onPressed: action,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                if (caption?.onSettings
+                                                    case final action?)
+                                                  Flexible(
+                                                    flex: 2,
+                                                    child: captionElement(
+                                                      WindowReadingSettingsButton(
+                                                        key: _settingsButton,
+                                                        onPressed: action,
+                                                        selected: caption!
+                                                            .settingsSelected,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -383,37 +453,20 @@ class WindowReadingSettingsButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.selected,
+    this.foreground,
   });
 
   final VoidCallback onPressed;
   final bool selected;
+  final Color? foreground;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = f.FluentTheme.of(context).resources;
-    return Semantics(
-      selected: selected,
-      child: SizedBox(
-        height: 32,
-        child: f.HyperlinkButton(
-          onPressed: onPressed,
-          style: f.ButtonStyle(
-            foregroundColor: WidgetStatePropertyAll(
-              colors.textFillColorPrimary,
-            ),
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.isPressed
-                  ? colors.subtleFillColorTertiary
-                  : selected || states.isHovered
-                  ? colors.subtleFillColorSecondary
-                  : Colors.transparent,
-            ),
-          ),
-          child: const Text('Aa 阅读设置', softWrap: false),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WindowCaptionButton(
+    label: 'Aa 阅读设置',
+    onPressed: onPressed,
+    selected: selected,
+    foreground: foreground,
+  );
 }
 
 Color _windowBase(bool dark) =>
