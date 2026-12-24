@@ -4,18 +4,23 @@ import 'dart:math';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/gestures.dart' show kBackMouseButton;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/back_navigation.dart';
 import 'package:tsumugi/app/window_chrome.dart';
+import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
 import 'package:tsumugi/features/common/source_header.dart';
+import 'package:tsumugi/features/common/source_search.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
@@ -94,9 +99,10 @@ String _manifest(
   Object? structure, {
   String version = '1.0.0',
   bool search = true,
+  bool explore = false,
 }) {
   final manifest = jsonDecode(
-    fakeManifestJson(_id, name: '示例应用', version: version),
+    fakeManifestJson(_id, name: '示例应用', version: version, explore: explore),
   ) as Map<String, dynamic>;
   if (structure != null) manifest['app'] = structure;
   if (!search) (manifest['rules'] as Map).remove('search');
@@ -245,6 +251,157 @@ final _forwardArrow = find.byIcon(f.WindowsIcons.caret_right_solid8);
 const _coverSections = [('横排', 'row'), ('排行', 'ranking'), ('网格', 'grid')];
 
 void main() {
+  for (final (hasApp, nativeCaption) in [
+    (true, true),
+    (false, true),
+    (false, false),
+  ]) {
+    testWidgets('历史侧栏进入源不显示返回（app=$hasApp，原生标题栏=$nativeCaption）', (
+      tester,
+    ) async {
+      const channel = MethodChannel('tsumugi/window');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'backdrop'
+            ? (nativeCaption ? 'mica' : 'legacy')
+            : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final app = AppHarness(
+        FakeFactory(
+          (manifest) => FakeSource(
+            manifest,
+            onAppData: (_) async => _items('源作品'),
+            onDetail: (id) async => Detail(id: id, title: '作品详情'),
+            onExplore: () async => const [],
+            onSearch: (_, _) async =>
+                PageResult(items: _items('源作品').items, hasMore: false),
+          ),
+        ),
+        style: AppPlatformStyle.fluent,
+      );
+      await app.install(tester, [
+        _manifest(
+          hasApp
+              ? _app({
+                  'home': _sections([_section('作品')]),
+                })
+              : null,
+          explore: !hasApp,
+        ),
+      ]);
+      try {
+        await app.pump(
+          tester,
+          size: _fluentWindowSize,
+          app: f.FluentApp.router(
+            routerConfig: app.router,
+            builder: (_, child) => ScaffoldMessenger(
+              child: WindowFrame(
+                router: app.router,
+                child: BackNavigation(router: app.router, child: child!),
+              ),
+            ),
+          ),
+        );
+        app.router.go(MeRoutes.history);
+        await tester.pumpAndSettle();
+        final source = find.byKey(const ValueKey('sidebar-source-$_id'));
+        final captionBack = find.ancestor(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is Icon &&
+                widget.icon == f.WindowsIcons.back &&
+                widget.semanticLabel == '返回',
+          ),
+          matching: find.byType(f.IconButton),
+        );
+        final pageBack = find.byWidgetPredicate(
+          (widget) => widget is AppIconButton && widget.label == '返回',
+        );
+        Future<void> openSource() async {
+          await tester.tap(source);
+          await tester.pumpAndSettle();
+          expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
+          expect(app.router.canPop(), isTrue);
+          expect(captionBack, findsNothing);
+          expect(pageBack, findsNothing);
+        }
+
+        await openSource();
+        expect(
+          find.byType(hasApp ? SourceAppPage : SourceHomePage),
+          findsOneWidget,
+        );
+        if (!hasApp) {
+          await tester.tap(findTooltip('在此源中搜索'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byKey(_search), '作品');
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pumpAndSettle();
+          expect(captionBack, findsNothing);
+          expect(pageBack, findsNothing);
+        }
+        await _tap(tester, '源作品0');
+        expect(
+          app.router.state.uri.toString(),
+          ComicRoutes.detail(_id, '/item/0'),
+        );
+        final detailBack = nativeCaption ? captionBack : pageBack;
+        expect(detailBack, findsOneWidget);
+        await tester.tap(detailBack);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
+        expect(captionBack, findsNothing);
+        expect(pageBack, findsNothing);
+
+        if (!hasApp) {
+          // 没有返回箭头时，只用鼠标也能退出搜索。
+          expect(find.byType(SourceSearchField), findsOneWidget);
+          await tester.tap(find.byType(SourceMenu));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('退出源内搜索'));
+          await tester.pumpAndSettle();
+          expect(find.byType(SourceSearchField), findsNothing);
+          expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
+        }
+        final sourceTitle = find.widgetWithText(SourceTitle, '示例应用');
+        await tester.tapAt(
+          tester.getCenter(sourceTitle),
+          kind: PointerDeviceKind.mouse,
+          buttons: kBackMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, MeRoutes.history);
+
+        await openSource();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, MeRoutes.history);
+
+        await openSource();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, MeRoutes.history);
+
+        if (!hasApp) {
+          unawaited(
+            app.router.push<void>(SourceHomeRoutes.path('com.example.missing')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('源不存在'), findsOneWidget);
+          expect(captionBack, findsNothing);
+          expect(pageBack, findsNothing);
+        }
+      } finally {
+        await app.dispose(tester);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
   testWidgets('Fluent 压栈的源应用主页面各状态都不显示返回，子页可以返回', (tester) async {
     final installed = Completer<List<InstalledSource>>();
     final app = AppHarness(

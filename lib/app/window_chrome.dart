@@ -151,9 +151,18 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     // go_router 更新配置后，等分支 Navigator 完成布局再查询返回栈。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !captionRegistered || backdrop == null) return;
-      final path = widget.router.state.uri.path;
+      final uri = widget.router.state.uri;
+      final segments = uri.pathSegments;
+      // 验证 / 登录等任务页直接推入根 Navigator，路由地址不变；它们会声明标题栏内容，
+      // 此时看到的不是源主页面，仍要显示返回。
+      final sourceRoot =
+          _caption.value == null &&
+          segments.length == 2 &&
+          segments.first == 'source' &&
+          segments.last.isNotEmpty;
       final enabled =
-          widget.router.canPop() || _captionBackTarget(path) != null;
+          !sourceRoot &&
+          (widget.router.canPop() || _captionBackTarget(uri.path) != null);
       if (enabled != canPop) {
         setState(() => canPop = enabled);
         _syncBack();
