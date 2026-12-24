@@ -8,6 +8,7 @@ import '../../shared/library/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
@@ -16,10 +17,12 @@ import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
+import '../../sources/registry/providers.dart';
 import '../common/cover_action.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
-import '../library/history_page.dart' show progressLabel;
+import '../library/history_page.dart'
+    show fluentHistoryProgressLabel, progressLabel;
 import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
@@ -82,10 +85,60 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void _submit() =>
       ref.read(sourceSearchControllerProvider.notifier).search(_text.text);
 
+  Widget _materialView(SearchState state) {
+    final enabled = {
+      for (final s
+          in ref.watch(installedSourcesProvider()).value ??
+              const <InstalledSource>[])
+        if (s.enabled) s.type,
+    };
+    final insets = materialPageInsets(context, besideRail: false);
+    return AppSearchView(
+      fieldKey: const ValueKey('search-field'),
+      controller: _text,
+      focusNode: _fieldFocus,
+      autofocus: !_hasInitialQuery,
+      hint: '搜索收藏和所有源',
+      onSubmitted: _submit,
+      // 经 `go` 直接打开、没有可返回的页面时回到书架。
+      onBack: () => context.canPop() ? context.pop() : context.go('/library'),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 只列有已启用源的类型；只有一种时不用筛选。
+          if (enabled.length > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: insets.copyWith(top: 4),
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final t in [
+                    null,
+                    ...MediaType.values.where(enabled.contains),
+                  ])
+                    AppChoiceChip(
+                      label: Text(t?.label ?? '全部'),
+                      selected: state.type == t,
+                      onSelected: (_) => ref
+                          .read(sourceSearchControllerProvider.notifier)
+                          .setType(t),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(child: _MaterialResults(state: state)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(sourceSearchControllerProvider);
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _materialView(state);
+    }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final query = widget.initialQuery?.trim() ?? '';
       return AppPage(
@@ -95,13 +148,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             for (final type in MediaType.values)
               AppSegment(value: type, label: Text(type.label)),
           ],
-          selected: state.type,
+          selected: state.type ?? MediaType.comic,
           onChanged: ref.read(sourceSearchControllerProvider.notifier).setType,
         ),
         body: Padding(
           padding: const EdgeInsets.only(top: 14),
           child: FluentSelectorTransition(
-            index: state.type.index,
+            index: (state.type ?? MediaType.comic).index,
             child: _Results(state: state),
           ),
         ),
@@ -113,8 +166,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       leading: context.canPop()
           ? null
           : AppIconButton(
-              label: material ? '返回' : '关闭',
-              icon: Icon(material ? Icons.arrow_back_rounded : Icons.close),
+              label: '关闭',
+              icon: const Icon(Icons.close),
               onPressed: () => context.go('/library'),
             ),
       body: Column(
@@ -165,6 +218,66 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 }
 
+/// 安卓的结果列表（android.md §5.2、画板 A1-2）。没有分组的源不显示类型芯片以外的内容。
+class _MaterialResults extends StatelessWidget {
+  const _MaterialResults({required this.state});
+
+  final SearchState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = materialPageInsets(context, besideRail: false);
+    if (!state.started) {
+      return const MaterialStatusView(
+        icon: Icons.search,
+        title: '搜索收藏和所有源',
+        description: '输入关键词后，各个源的结果会分别列出。',
+        top: 96,
+      );
+    }
+    bool empty(SourceSearchGroup g) =>
+        !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
+    final none = state.groups.where(empty).toList();
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        _ShelfMatches(keyword: state.keyword, type: state.type),
+        if (state.groups.isEmpty)
+          MaterialStatusView(
+            icon: Icons.extension_off_outlined,
+            title: '没有已启用的${state.type?.label ?? ''}源',
+            description: '在「源」页的「源管理」里导入并启用。',
+            top: 64,
+          ),
+        for (final group in state.groups)
+          if (!empty(group))
+            _GroupSection(
+              group: group,
+              type: group.type,
+              keyword: state.keyword,
+            ),
+        if (none.isNotEmpty)
+          Padding(
+            padding: insets.copyWith(top: 16),
+            child: AppExpansionTile(
+              key: const ValueKey('search-no-results'),
+              card: true,
+              title: Text('${none.length} 个源没有结果'),
+              children: [
+                for (final g in none)
+                  AppListTile(
+                    key: ValueKey('search-group-${g.sourceId}'),
+                    title: Text(g.sourceName),
+                    trailing: const Text('没有结果'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _Results extends StatelessWidget {
   const _Results({required this.state});
 
@@ -204,11 +317,11 @@ class _Results extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: EmptyState(
               icon: Icons.extension_off_outlined,
-              message: '没有已启用的${state.type.label}源\n先在「源」›「管理」中导入并启用',
+              message: '没有已启用的${state.type?.label ?? ''}源\n先在「源」›「管理」中导入并启用',
             ),
           ),
         for (final group in shown)
-          _GroupSection(group: group, type: state.type, keyword: state.keyword),
+          _GroupSection(group: group, type: group.type, keyword: state.keyword),
         if (none.isNotEmpty)
           AppExpansionTile(
             key: const ValueKey('search-no-results'),
@@ -234,7 +347,7 @@ class _ShelfMatches extends ConsumerWidget {
   const _ShelfMatches({required this.keyword, required this.type});
 
   final String keyword;
-  final MediaType type;
+  final MediaType? type;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -261,6 +374,25 @@ class _ShelfMatches extends ConsumerWidget {
             ),
           const SizedBox(height: 12),
         ],
+      );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return Padding(
+        key: const ValueKey('search-shelf'),
+        padding: materialPageInsets(context, besideRail: false),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppGroupTitle(
+              '收藏中',
+              padding: EdgeInsets.fromLTRB(4, 8, 4, 10),
+            ),
+            for (final (i, entry) in matches.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _ShelfMatchTile(entry: entry),
+            ],
+          ],
+        ),
       );
     }
     return Column(
@@ -324,6 +456,37 @@ class _ShelfMatchTile extends ConsumerWidget {
                 child: const Text('继续'),
               ),
         onPressed: () => openFromLibrary(context, ref, item),
+      );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      final page = progress?.page;
+      final count = progress?.pageCount;
+      return AppCardRow(
+        key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
+        leading: CoverImage(
+          width: 40,
+          borderRadius: BorderRadius.circular(8),
+          sourceId: item.sourceId,
+          url: item.cover,
+          headers: item.coverHeaders,
+        ),
+        title: item.title,
+        subtitle: [
+          item.mediaType.label,
+          if (progress != null)
+            page != null && count != null && count > 0
+                ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
+                : fluentHistoryProgressLabel(progress),
+        ].join(' · '),
+        trailing: progress == null
+            ? null
+            : AppButton(
+                variant: AppButtonVariant.secondary,
+                onPressed: () =>
+                    openFromLibrary(context, ref, item, progress: progress),
+                child: const Text('继续'),
+              ),
+        onTap: () => openFromLibrary(context, ref, item),
       );
     }
     return AppListTile(
@@ -411,6 +574,46 @@ class _GroupSection extends ConsumerWidget {
         ),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      final insets = materialPageInsets(context, besideRail: false);
+      return Column(
+        key: ValueKey('search-group-${group.sourceId}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 6),
+          AppSectionHeader(
+            title: group.sourceName,
+            insets: insets + const EdgeInsets.symmetric(horizontal: 4),
+            actionKey: ValueKey('search-all-${group.sourceId}'),
+            actionLabel: group.items.isEmpty ? null : '全部',
+            onAction: () => context.push(
+              SourceHomeRoutes.path(group.sourceId, search: keyword),
+            ),
+          ),
+          if (group.loading || group.items.isNotEmpty)
+            _CardRow(
+              sourceId: group.sourceId,
+              items: group.items,
+              type: type,
+              shape: shape,
+            ),
+          if (error != null)
+            Padding(
+              padding: EdgeInsets.only(
+                top: group.items.isEmpty ? 0 : 10,
+                left: insets.left - 16,
+                right: insets.right - 16,
+              ),
+              child: SourceErrorView(
+                error: error,
+                sourceId: group.sourceId,
+                onRetry: retry,
+                compact: true,
+              ),
+            ),
+        ],
+      );
+    }
     return Column(
       key: ValueKey('search-group-${group.sourceId}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -485,6 +688,57 @@ class _CardRow extends StatelessWidget {
   static const _gap = 8.0;
   static const _padding = 16.0;
 
+  /// 手机：封面宽 104（横版 200）、间距 10 的横滑一行；更宽时为一行网格，
+  /// 列宽与封面网格相同，其余经「全部」查看。
+  Widget _material(BuildContext context) {
+    final compact = WindowClass.of(context) == WindowClass.compact;
+    final insets = materialPageInsets(context, besideRail: false);
+    Widget card(int i) => items.isEmpty
+        ? SearchItemCardSkeleton(shape: shape)
+        : SearchItemCard(
+            sourceId: sourceId,
+            item: items[i],
+            type: type,
+            shape: shape,
+          );
+    if (compact) {
+      final width = shape == CoverShape.landscape ? 200.0 : 104.0;
+      return SizedBox(
+        height:
+            width / shape.aspectRatio +
+            SearchItemCard.titleGapOf(context) +
+            SearchItemCard.titleHeight(context),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: insets,
+          itemCount: items.isEmpty ? 4 : items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => SizedBox(width: width, child: card(i)),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final grid = materialCoverGrid(
+          context,
+          constraints.maxWidth - insets.horizontal,
+          shape: shape,
+        );
+        final columns = grid.crossAxisCount;
+        return SizedBox(
+          height: grid.mainAxisExtent,
+          child: GridView.builder(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: insets,
+            gridDelegate: grid,
+            itemCount: items.isEmpty ? columns : items.length.clamp(0, columns),
+            itemBuilder: (_, i) => card(i),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -517,6 +771,9 @@ class _CardRow extends StatelessWidget {
           );
         },
       );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _material(context);
     }
     final compact = WindowClass.of(context) == WindowClass.compact;
     final cardWidth = shape == CoverShape.landscape

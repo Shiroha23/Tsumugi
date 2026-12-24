@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
+import '../material_source_views.dart';
 import '../source_message_box.dart';
 import '../source_permissions.dart';
 
@@ -33,6 +35,7 @@ Future<RepositoryInstallResult> showRepositoryInstallDialog(
     await showAppDialog<RepositoryInstallResult>(
       context: context,
       barrierDismissible: false,
+      sheet: true,
       builder: (_) => RepositoryInstallDialog(
         repository: repository,
         entry: entry,
@@ -113,7 +116,10 @@ class _RepositoryInstallDialogState
     final preview = _preview;
     final upgrade = preview?.existing != null;
     final title = upgrade ? '更新源' : '安装源';
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<RepositoryInstallResult>(
+      sheet: true,
+      subtitle: Text('来自仓库 ${widget.repository.name}'),
       title: Text(
         widget.position == null ? title : '$title（${widget.position}）',
       ),
@@ -123,7 +129,16 @@ class _RepositoryInstallDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (preview != null)
+            if (preview != null && material) ...[
+              MaterialSourcePreview(
+                preview,
+                origin: widget.entry.url.toString(),
+              ),
+              if (preview.needsPermissionConfirmation) ...[
+                const SizedBox(height: 10),
+                SourceMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
+              ],
+            ] else if (preview != null)
               ..._previewBody(preview)
             else if (_busy)
               const Padding(

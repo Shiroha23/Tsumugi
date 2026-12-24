@@ -367,6 +367,18 @@ class _FluentProgressPainter extends CustomPainter {
       old.rtl != rtl;
 }
 
+/// 带悬浮按钮的页面用它包住，提示条才会出现在按钮上方；否则由外壳显示，
+/// 会挡住页面里的按钮。只影响安卓。
+class AppMessageScope extends StatelessWidget {
+  const AppMessageScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      _material(context) ? ScaffoldMessenger(child: child) : child;
+}
+
 void showAppMessage(
   BuildContext context, {
   required Widget content,
@@ -596,11 +608,15 @@ class AppExpansionTile extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.shape,
+    this.card = false,
     required this.children,
   });
   final Widget title;
   final Widget? subtitle;
   final ShapeBorder? shape;
+
+  /// 安卓画成圆角 16 的卡片（画板 A1-4「仅支持搜索」）。
+  final bool card;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => _fluent(context)
@@ -610,6 +626,26 @@ class AppExpansionTile extends StatelessWidget {
             children: [title, ?subtitle],
           ),
           content: Column(mainAxisSize: MainAxisSize.min, children: children),
+        )
+      : card && _material(context)
+      ? Material(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            title: title,
+            subtitle: subtitle == null
+                ? null
+                : DefaultTextStyle.merge(
+                    style: AppTypography.of(context).supporting,
+                    child: subtitle!,
+                  ),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: const EdgeInsets.only(left: 16, right: 12),
+            minTileHeight: subtitle == null ? 56 : 68,
+            children: children,
+          ),
         )
       : ExpansionTile(
           title: title,

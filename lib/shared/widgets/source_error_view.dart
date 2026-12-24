@@ -173,7 +173,8 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: AppInfoCard(
                 icon: icon,
-                title: heading,
+                // 验证的说明已经讲清原因（画板 A1-2）。
+                title: heading == '需要验证' ? null : heading,
                 message: description,
                 // 详情可能是源脚本抛出的长文本。
                 messageMaxLines: 4,

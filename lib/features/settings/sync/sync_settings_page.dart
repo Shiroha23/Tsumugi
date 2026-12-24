@@ -9,6 +9,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/fluent_layout.dart';
+import '../../../shared/ui/friendly_time.dart';
 import '../fluent_settings_page.dart';
 import '../material_settings_page.dart';
 import 'pending_source_dialog.dart';
@@ -448,17 +449,6 @@ String _formatTime(int ms) {
   return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
 
-/// 「今天 21:40」「昨天 09:16」；更早的给出日期。
-String _friendlyTime(int ms) {
-  final t = DateTime.fromMillisecondsSinceEpoch(ms);
-  final now = DateTime.now();
-  final clock = _formatTime(ms).substring(11);
-  final day = DateTime(t.year, t.month, t.day);
-  if (day == DateTime(now.year, now.month, now.day)) return '今天 $clock';
-  if (day == DateTime(now.year, now.month, now.day - 1)) return '昨天 $clock';
-  return _formatTime(ms);
-}
-
 /// 安卓的同步状态（画板 A1-17）：状态卡片、出错说明与「自动同步」开关。
 class _MaterialSyncStatus extends ConsumerWidget {
   const _MaterialSyncStatus({required this.status});
@@ -486,7 +476,9 @@ class _MaterialSyncStatus extends ConsumerWidget {
       children: [
         AppInfoCard(
           icon: Icons.sync,
-          title: last == null ? '尚未同步' : '上次同步：${_friendlyTime(last)}',
+          title: last == null
+              ? '尚未同步'
+              : '上次同步：${friendlyTime(DateTime.fromMillisecondsSinceEpoch(last))}',
           message: status.enabled ? '$when自动同步。' : '自动同步已关闭。',
           actions: [
             AppButton(
@@ -502,7 +494,8 @@ class _MaterialSyncStatus extends ConsumerWidget {
             title: '同步失败',
             message: [
               error,
-              if (attempt != null) '最近一次尝试：${_friendlyTime(attempt)}',
+              if (attempt != null)
+                '最近一次尝试：${friendlyTime(DateTime.fromMillisecondsSinceEpoch(attempt))}',
             ].join('\n'),
           ),
         if (status.conditionalUnsupported)

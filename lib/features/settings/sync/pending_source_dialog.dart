@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../sources/registry/providers.dart';
 import '../../sources/labels.dart';
+import '../../sources/material_source_views.dart';
 import '../../sources/source_permissions.dart';
 
 /// 预览并确认安装同步来的源（architecture §4.6）：与本地导入一样展示名称、版本与将访问的主机；
@@ -15,6 +17,7 @@ Future<bool?> showPendingSourceDialog(
 ) => showAppDialog<bool>(
   context: context,
   barrierDismissible: false,
+  sheet: true,
   builder: (_) => PendingSourceDialog(pending: pending),
 );
 
@@ -79,7 +82,10 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         preview != null &&
         !_busy &&
         (!preview.needsPermissionConfirmation || _permissionsConfirmed);
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<bool>(
+      sheet: true,
+      subtitle: const Text('这个源来自同步文件，不是你在本机导入的。只安装你信任的源。'),
       title: Text(widget.pending.isUpdate ? '更新同步来的源' : '安装同步来的源'),
       content: SizedBox(
         width: 520,
@@ -89,7 +95,10 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
           children: [
             if (preview == null && _busy)
               const Center(child: AppProgressRing()),
-            if (preview != null) ..._previewBody(preview),
+            if (preview != null && material)
+              ..._materialBody(preview)
+            else if (preview != null)
+              ..._previewBody(preview),
             if (_errors case final errors?) ...[
               const SizedBox(height: 12),
               _ErrorBox(errors),
@@ -110,6 +119,35 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       ],
     );
   }
+
+  List<Widget> _materialBody(ImportPreview p) {
+    final origin = widget.pending.originUrl;
+    return [
+      MaterialSourcePreview(
+        p,
+        origin: origin == null || origin.isEmpty
+            ? null
+            : '$origin（同步文件中记录，未验证）',
+      ),
+      if (p.needsPermissionConfirmation) ...[
+        const SizedBox(height: 10),
+        AppSettingsGroup(children: [_confirmTile(p)]),
+      ],
+    ];
+  }
+
+  Widget _confirmTile(ImportPreview p) => AppSwitchTile(
+    contentPadding: EdgeInsets.zero,
+    value: _permissionsConfirmed,
+    onChanged: _busy ? null : (v) => setState(() => _permissionsConfirmed = v),
+    title: Text(
+      p.newLoginStorageKeys.isEmpty
+          ? '允许访问新增的 ${p.newHosts.length} 个主机'
+          : p.newHosts.isEmpty
+          ? '允许读取上方新增的网页存储键'
+          : '允许访问新增主机并读取新增的网页存储键',
+    ),
+  );
 
   List<Widget> _previewBody(ImportPreview p) {
     final added = p.newHosts.toSet();
@@ -167,21 +205,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
           ),
         ),
       ...loginStorageKeyPreview(context, p),
-      if (p.needsPermissionConfirmation)
-        AppSwitchTile(
-          contentPadding: EdgeInsets.zero,
-          value: _permissionsConfirmed,
-          onChanged: _busy
-              ? null
-              : (v) => setState(() => _permissionsConfirmed = v),
-          title: Text(
-            p.newLoginStorageKeys.isEmpty
-                ? '允许访问新增的 ${added.length} 个主机'
-                : added.isEmpty
-                ? '允许读取上方新增的网页存储键'
-                : '允许访问新增主机并读取新增的网页存储键',
-          ),
-        ),
+      if (p.needsPermissionConfirmation) _confirmTile(p),
       for (final w in p.warnings)
         Padding(
           padding: const EdgeInsets.only(top: 8),

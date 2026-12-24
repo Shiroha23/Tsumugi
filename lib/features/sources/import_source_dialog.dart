@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'manifest_file_picker.dart';
+import 'material_source_views.dart';
 import 'source_permissions.dart';
 import 'source_message_box.dart';
 
@@ -20,6 +22,7 @@ Future<InstalledSource?> showImportSourceDialog(
 }) => showAppDialog<InstalledSource>(
   context: context,
   barrierDismissible: false,
+  sheet: true,
   builder: (_) => ImportSourceDialog(droppedPath: droppedPath),
 );
 
@@ -36,6 +39,9 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   List<String>? _errors;
   ImportPreview? _preview;
   bool _busy = false;
+
+  /// 清单来自哪里，显示在安卓预览的标题下。
+  String _origin = '';
 
   @override
   void dispose() {
@@ -68,7 +74,12 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
       return;
     }
     final preview = await _registry.prepareImport(text);
-    if (mounted) setState(() => _preview = preview);
+    if (mounted) _showPreview(preview, '来自粘贴的内容');
+  });
+
+  void _showPreview(ImportPreview preview, String origin) => setState(() {
+    _preview = preview;
+    _origin = origin;
   });
 
   void _pasteClipboard() => _run(() async {
@@ -80,7 +91,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     }
     _text.text = text;
     final preview = await _registry.prepareImport(text);
-    if (mounted) setState(() => _preview = preview);
+    if (mounted) _showPreview(preview, '来自剪贴板');
   });
 
   @override
@@ -98,7 +109,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
       file.bytes,
       origin: SourceOrigin.local(file.name),
     );
-    if (mounted) setState(() => _preview = preview);
+    if (mounted) _showPreview(preview, '来自文件 ${file.name}');
   });
 
   void _install() => _run(() async {
@@ -113,7 +124,10 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<InstalledSource>(
+      sheet: true,
+      subtitle: Text(preview == null ? '从文件、剪贴板或粘贴的内容导入。' : _origin),
       title: Text(preview == null ? '导入源' : _previewTitle(preview)),
       content: SizedBox(
         width: 520,
@@ -121,7 +135,12 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (preview == null) ..._inputStep() else ..._previewStep(preview),
+            if (preview == null)
+              ..._inputStep()
+            else if (material)
+              MaterialSourcePreview(preview)
+            else
+              ..._previewStep(preview),
             if (_errors case final errors?) ...[
               const SizedBox(height: 12),
               SourceMessageBox(messages: errors, error: true),
@@ -141,15 +160,21 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             label: '下一步',
           ),
         ] else ...[
-          AppDialogAction<InstalledSource>.stayOpen(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _preview = null;
-                    _errors = null;
-                  }),
-            label: '返回',
-          ),
+          if (material)
+            AppDialogAction<InstalledSource>(
+              onPressed: _busy ? null : () => null,
+              label: '取消',
+            )
+          else
+            AppDialogAction<InstalledSource>.stayOpen(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _preview = null;
+                      _errors = null;
+                    }),
+              label: '返回',
+            ),
           AppDialogAction<InstalledSource>.stayOpen(
             isDefault: true,
             onPressed: _busy ? null : _install,

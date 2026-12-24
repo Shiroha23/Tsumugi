@@ -56,6 +56,52 @@ class AppGroupItem extends StatelessWidget {
   }
 }
 
+class _DraggedRow extends InheritedWidget {
+  const _DraggedRow({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_DraggedRow>() != null;
+
+  @override
+  bool updateShouldNotify(_DraggedRow old) => false;
+}
+
+/// 排序时被拖起的分组行（画板 A2-12）：surfaceContainerHigh、圆角 16、带阴影，
+/// 底板比原来的行左右各宽 4，文字位置不变。[last] 为它原来是否在分组末尾。
+class AppDraggedRow extends StatelessWidget {
+  const AppDraggedRow({super.key, required this.last, required this.child});
+
+  final bool last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: -4,
+        right: -4,
+        top: 0,
+        bottom: last ? 0 : 2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x38000000),
+                offset: Offset(0, 6),
+                blurRadius: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+      _DraggedRow(child: child),
+    ],
+  );
+}
+
 /// 设置分组：可带小标题，各行间距 2。
 class AppSettingsGroup extends StatelessWidget {
   const AppSettingsGroup({super.key, this.title, required this.children});
@@ -114,6 +160,7 @@ class AppSectionHeader extends StatelessWidget {
     this.insets = EdgeInsets.zero,
     this.trailing,
     this.actionLabel,
+    this.actionKey,
     this.onAction,
   });
 
@@ -126,6 +173,7 @@ class AppSectionHeader extends StatelessWidget {
   /// 放在标题与文字按钮之间。
   final Widget? trailing;
   final String? actionLabel;
+  final Key? actionKey;
   final VoidCallback? onAction;
 
   static const _buttonPadding = 12.0;
@@ -155,6 +203,7 @@ class AppSectionHeader extends StatelessWidget {
             ?trailing,
             if (action != null)
               AppButton(
+                key: actionKey,
                 variant: AppButtonVariant.text,
                 onPressed: onAction,
                 child: Text(action),
@@ -200,7 +249,9 @@ class _GroupRow extends StatelessWidget {
     Color tone(Color color) =>
         enabled ? color : scheme.onSurface.withValues(alpha: 0.38);
     return _TapSurface(
-      color: scheme.surfaceContainer,
+      color: _DraggedRow.of(context)
+          ? Colors.transparent
+          : scheme.surfaceContainer,
       foreground: scheme.onSurface,
       shape: shape,
       onTap: enabled ? onTap : null,
@@ -254,6 +305,41 @@ class _GroupRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 单独一行的卡片（搜索的「收藏中」）：圆角 16、surfaceContainer。只用于安卓页面。
+class AppCardRow extends StatelessWidget {
+  const AppCardRow({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _GroupRow(
+    shape: _rounded(16),
+    padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+    gap: 12,
+    leading: leading,
+    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    subtitle: Text(
+      subtitle,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.of(context).supporting,
+    ),
+    trailing: trailing,
+    onTap: onTap,
+  );
 }
 
 /// 设置里的颜色色块：44×44、圆角 14，触控区 48；选中时加对勾。只用于安卓页面。
@@ -482,7 +568,8 @@ Future<T?> _showMaterialSheet<T>({
   required bool isScrollControlled,
   BoxConstraints? constraints,
 }) {
-  final navigator = Navigator.of(context);
+  // 面板盖住底部导航栏与导航轨（画板 A2-9、A2-11）。
+  final navigator = Navigator.of(context, rootNavigator: true);
   final labels = MaterialLocalizations.of(context);
   return navigator.push(
     _MaterialSheetRoute<T>(
@@ -529,6 +616,85 @@ class _SheetHandle extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 底部面板里的一步流程（画板 A2-13）：标题、说明、可滚动的内容与右下方的按钮。
+class _MaterialSheetDialog<T> extends StatelessWidget {
+  const _MaterialSheetDialog({
+    required this.title,
+    required this.subtitle,
+    required this.content,
+    required this.actions,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final Widget content;
+  final List<AppDialogAction<T>> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      // 键盘弹出时整个面板上移。
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Semantics(
+                header: true,
+                child: DefaultTextStyle(
+                  style: text.headlineSmall!.copyWith(color: scheme.onSurface),
+                  child: title,
+                ),
+              ),
+            ),
+            if (subtitle case final subtitle?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                child: DefaultTextStyle(
+                  style: text.bodyMedium!.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  child: subtitle,
+                ),
+              ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: content,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  for (final action in actions)
+                    AppButton(
+                      variant: action.isDefault
+                          ? AppButtonVariant.primary
+                          : AppButtonVariant.text,
+                      onPressed: action._activate(context),
+                      child: Text(action.label),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 操作面板的内容：可选的头部（封面或图标、标题、副文字）与操作行。

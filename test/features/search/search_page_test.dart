@@ -152,7 +152,7 @@ void main() {
     await app.pump(tester);
     app.router.go('/search');
     await tester.pumpAndSettle();
-    expect(find.text('输入关键词，搜索收藏和所有已启用的源'), findsOneWidget);
+    expect(find.text('输入关键词后，各个源的结果会分别列出。'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -161,9 +161,12 @@ void main() {
     expect(find.text('源甲'), findsOneWidget);
     expect(find.text('源乙'), findsOneWidget);
     expect(find.text('源丙'), findsOneWidget);
+    expect(find.text('小说源'), findsOneWidget, reason: '默认搜索全部类型');
+    await tester.tap(find.widgetWithText(AppChoiceChip, '漫画'));
+    await tester.pumpAndSettle();
     expect(find.text('小说源'), findsNothing);
     expect(find.text('星之栖处'), findsOneWidget);
-    expect(find.text('需要验证'), findsOneWidget);
+    expect(find.textContaining('站点要求人机验证'), findsOneWidget);
     expect(find.text('打开验证页'), findsOneWidget);
     expect(find.text('服务器返回错误（HTTP 502）'), findsOneWidget);
     expect(find.text('重试'), findsNWidgets(2));
@@ -228,7 +231,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.textContaining('没有已启用的漫画源'), findsOneWidget);
+    expect(find.text('没有已启用的源'), findsOneWidget);
     await app.dispose(tester);
   });
 
@@ -273,14 +276,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final group = find.byKey(const ValueKey('search-shelf'));
-    final cover = tester.widget<CoverImage>(
+    final covers = tester.widgetList<CoverImage>(
       find.descendant(of: group, matching: find.byType(CoverImage)),
     );
-    expect(cover.headers, coverHeaders);
-    expect(find.text('收藏中（1）'), findsOneWidget, reason: '只匹配当前类型');
+    expect(covers.map((c) => c.headers), contains(equals(coverHeaders)));
     expect(
       find.descendant(of: group, matching: find.text('星海旅人')),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: group, matching: find.text('星星小说')),
+      findsOneWidget,
+      reason: '全部类型都匹配',
     );
     expect(find.text('月下小镇'), findsNothing);
     expect(

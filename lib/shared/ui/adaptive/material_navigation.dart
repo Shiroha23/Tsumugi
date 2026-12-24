@@ -487,3 +487,89 @@ class AppSearchHeader extends StatelessWidget {
     );
   }
 }
+
+/// 搜索视图（android.md §4.4、画板 A1-2）：高 64 的头部为返回、输入框与清除按钮，下接 1 px 分隔线。
+/// [fieldKey] 加在输入框上。
+class AppSearchView extends StatelessWidget {
+  const AppSearchView({
+    super.key,
+    this.fieldKey,
+    required this.controller,
+    required this.focusNode,
+    required this.hint,
+    required this.onSubmitted,
+    required this.onBack,
+    this.autofocus = false,
+    required this.body,
+  });
+
+  final Key? fieldKey;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final String hint;
+  final VoidCallback onSubmitted;
+  final VoidCallback onBack;
+  final bool autofocus;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodyLarge!;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 64,
+        backgroundColor: scheme.surfaceContainerHigh,
+        scrolledUnderElevation: 0,
+        automaticallyImplyLeading: false,
+        leading: AppIconButton(
+          label: '返回',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: onBack,
+        ),
+        titleSpacing: 0,
+        title: TextField(
+          key: fieldKey,
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => onSubmitted(),
+          style: style.copyWith(color: scheme.onSurface),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: style.copyWith(color: scheme.onSurfaceVariant),
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+        actions: [
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => controller.text.isEmpty
+                ? const SizedBox.shrink()
+                : AppIconButton(
+                    label: '清除',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      controller.clear();
+                      focusNode.requestFocus();
+                    },
+                  ),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: ColoredBox(
+            color: scheme.outlineVariant,
+            child: const SizedBox(height: 1, width: double.infinity),
+          ),
+        ),
+      ),
+      body: body,
+    );
+  }
+}

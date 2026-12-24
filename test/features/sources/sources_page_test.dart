@@ -10,6 +10,7 @@ import 'package:tsumugi/core/network/session_persistence.dart';
 import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/manifest_file_picker.dart';
+import 'package:tsumugi/features/sources/material_source_views.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
@@ -74,16 +75,21 @@ void main() {
                 style: AppPlatformStyle.fluent,
                 child: f.FluentApp(home: SourcesPage()),
               )
-            : const MaterialApp(home: SourcesPage()),
+            // 与外壳一样，页面外还有一层 Scaffold。
+            : const MaterialApp(home: Scaffold(body: SourcesPage())),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   Future<void> openImportDialog(WidgetTester tester) async {
-    await tester.tap(findTooltip('导入源'));
+    await tester.tap(
+      find.widgetWithText(AppButton, '导入源').evaluate().isEmpty
+          ? find.byType(AppExtendedFab)
+          : find.widgetWithText(AppButton, '导入源'),
+    );
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
   }
 
   /// 卸载页面，让 drift 的 stream 在测试结束前关闭。
@@ -207,16 +213,15 @@ void main() {
     await tester.tap(find.text('下一步'));
     await tester.pumpAndSettle();
 
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byType(BottomSheet);
     Finder inDialog(String text) =>
         find.descendant(of: dialog, matching: find.text(text));
     expect(inDialog('安装源'), findsOneWidget);
     expect(inDialog('示例漫画'), findsOneWidget);
-    expect(inDialog('漫画'), findsOneWidget);
-    expect(inDialog('1.0.0'), findsOneWidget);
-    expect(inDialog('声明式'), findsOneWidget);
-    expect(inDialog('example.com'), findsOneWidget);
-    expect(inDialog('*.example-cdn.com'), findsOneWidget);
+    expect(inDialog('来自粘贴的内容'), findsOneWidget);
+    expect(inDialog('v1.0.0 · 漫画 · 声明式'), findsOneWidget);
+    expect(inDialog('example.com、*.example-cdn.com'), findsOneWidget);
+    expect(inDialog('网络请求'), findsOneWidget);
     expect(
       find.descendant(
         of: dialog,
@@ -225,14 +230,14 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(TextButton, '安装'));
+    await tester.tap(find.widgetWithText(AppButton, '安装'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('已安装「示例漫画」'), findsOneWidget);
     expect(find.text('漫画（1）'), findsOneWidget);
     expect(find.text('示例漫画'), findsOneWidget);
-    expect(find.textContaining('v1.0.0 · 声明式 · example.com'), findsOneWidget);
+    expect(find.textContaining('v1.0.0 · 漫画 · example.com'), findsOneWidget);
     expect((await registry.getAll()).single.id, 'com.example.comic');
     await unmount(tester);
   });
@@ -250,7 +255,7 @@ void main() {
 
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     await unmount(tester);
   });
 
@@ -281,12 +286,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('示例小说'), findsOneWidget);
-    expect(find.text('NSFW'), findsOneWidget);
-    expect(find.text('novel.example.com'), findsOneWidget);
-    expect(find.text('api.example.com'), findsOneWidget);
-    expect(find.text('*.img.example.com'), findsOneWidget);
+    expect(find.text('来自文件 script_novel.json'), findsOneWidget);
+    expect(find.textContaining('NSFW'), findsOneWidget);
+    for (final host in [
+      'novel.example.com',
+      'api.example.com',
+      '*.img.example.com',
+    ]) {
+      expect(find.textContaining(host), findsOneWidget);
+    }
 
-    await tester.tap(find.widgetWithText(TextButton, '安装'));
+    await tester.tap(find.widgetWithText(AppButton, '安装'));
     await tester.pumpAndSettle();
 
     expect(find.text('漫画（1）'), findsOneWidget);
@@ -319,8 +329,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('更新源'), findsOneWidget);
-    expect(find.text('1.0.0 → 1.2.0'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '更新'));
+    expect(find.textContaining('v1.0.0 → v1.2.0'), findsOneWidget);
+    await tester.tap(find.widgetWithText(AppButton, '更新'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('v1.2.0'), findsOneWidget);
@@ -342,10 +352,10 @@ void main() {
     );
     await tester.tap(find.text('下一步'));
     await tester.pumpAndSettle();
-    expect(find.text('登录后读取的网页存储'), findsOneWidget);
-    expect(find.text('access_token（新增）'), findsOneWidget);
+    expect(find.textContaining('new.example.com（新增）'), findsOneWidget);
+    expect(find.textContaining('access_token（新增）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '更新'));
+    await tester.tap(find.widgetWithText(AppButton, '更新'));
     await tester.pumpAndSettle();
     final confirmation = find.ancestor(
       of: find.text('确认新增的源权限'),
@@ -407,7 +417,7 @@ void main() {
   });
 
   Future<void> openMenuItem(WidgetTester tester, String item) async {
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(find.byType(MaterialSourceRow).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(item).last);
     await tester.pumpAndSettle();
@@ -513,13 +523,18 @@ void main() {
     );
     await pumpPage(tester);
 
-    expect(find.byIcon(Icons.drag_handle), findsNothing, reason: '排序模式外不显示拖动柄');
+    final handles = find.byWidgetPredicate(
+      (w) => w is AppIcon && w.semanticLabel == '拖动排序',
+    );
+    expect(handles, findsNothing, reason: '排序模式外不显示拖动柄');
     await tester.tap(findTooltip('排序'));
     await tester.pumpAndSettle();
-    expect(find.text('拖动调整顺序'), findsOneWidget);
+    expect(find.text('排序'), findsOneWidget);
     expect(find.byType(AppSwitch), findsNothing);
-    final handle = find.byIcon(Icons.drag_handle).first;
-    final tileHeight = tester.getSize(find.byType(ListTile).first).height;
+    final handle = handles.first;
+    final tileHeight = tester
+        .getSize(find.byType(MaterialSourceRow).first)
+        .height;
     final gesture = await tester.startGesture(tester.getCenter(handle));
     await tester.pump();
     for (var i = 0; i < 10; i++) {
@@ -535,14 +550,65 @@ void main() {
       'com.example.comic',
     ]);
     final titles = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map((t) => (t.title as Text).data)
+        .widgetList<MaterialSourceRow>(find.byType(MaterialSourceRow))
+        .map((t) => t.name)
         .toList();
     expect(titles, ['漫画二', '漫画三', '示例漫画']);
     await tester.tap(find.widgetWithText(TextButton, '完成'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.drag_handle), findsNothing);
+    expect(handles, findsNothing);
     expect(find.byType(AppSwitch), findsNWidgets(3));
+    await unmount(tester);
+  });
+
+  testWidgets('安卓：排序跨类型排成一列，系统返回退出排序', (tester) async {
+    await registry.importText(fixture('declarative_comic.json'));
+    await registry.importText(fixture('script_novel.json'));
+    await pumpPage(tester);
+    await tester.tap(findTooltip('排序'));
+    await tester.pumpAndSettle();
+    final handles = find.byWidgetPredicate(
+      (w) => w is AppIcon && w.semanticLabel == '拖动排序',
+    );
+    final gesture = await tester.startGesture(tester.getCenter(handles.first));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 9));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byType(AppDraggedRow), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect((await registry.getAll()).map((s) => s.id), [
+      'com.example.novel',
+      'com.example.comic',
+    ]);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('源管理'), findsOneWidget);
+    expect(find.byType(AppSwitch), findsNWidgets(2));
+    await unmount(tester);
+  });
+
+  testWidgets('安卓：安装后的提示条在悬浮按钮上方', (tester) async {
+    await registry.importText(fixture('script_novel.json'));
+    await pumpPage(tester);
+    await openImportDialog(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      fixture('declarative_comic.json'),
+    );
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AppButton, '安装'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      tester
+          .getRect(find.byType(SnackBar))
+          .overlaps(tester.getRect(find.byType(AppExtendedFab))),
+      isFalse,
+    );
     await unmount(tester);
   });
 
@@ -552,7 +618,7 @@ void main() {
     testWidgets('没有可显示设置的源不显示「源设置」', (tester) async {
       await registry.importText(comicWith({'settings': []}));
       await pumpPage(tester);
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(MaterialSourceRow).first);
       await tester.pumpAndSettle();
       expect(find.text('源设置'), findsNothing);
       expect(find.text('登录 / 打开网页'), findsOneWidget);
@@ -570,7 +636,7 @@ void main() {
         }),
       );
       await pumpPage(tester);
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(MaterialSourceRow).first);
       await tester.pumpAndSettle();
       expect(find.text('源设置'), findsNothing);
       await tester.tapAt(Offset.zero);
@@ -706,7 +772,7 @@ void main() {
         "UPDATE installed_sources SET manifest_json = '{oops'",
       );
       await pumpPage(tester);
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(MaterialSourceRow).first);
       await tester.pumpAndSettle();
       expect(find.text('登录 / 打开网页'), findsNothing);
       expect(find.text('源设置'), findsNothing);
@@ -746,14 +812,17 @@ void main() {
     testWidgets('仓库有更高版本：标“可更新”，入口显示数量，菜单有「更新」', (tester) async {
       await setUpRepository('flow-v2');
       await pumpPage(tester);
-      expect(find.textContaining('可更新到 1.1.0'), findsOneWidget);
+      expect(find.text('v1.0.0 · 漫画 · 可更新'), findsOneWidget);
       expect(
-        find.descendant(of: findTooltip('规则仓库'), matching: find.text('1')),
+        find.descendant(
+          of: findTooltip('规则仓库，1 个可更新'),
+          matching: find.text('1'),
+        ),
         findsOneWidget,
       );
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(MaterialSourceRow).first);
       await tester.pumpAndSettle();
-      expect(find.text('更新'), findsOneWidget);
+      expect(find.text('更新到 v1.1.0'), findsOneWidget);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
       expect(
@@ -772,9 +841,9 @@ void main() {
       await service.unsubscribe(repoUrl);
       await tester.pumpAndSettle();
       expect(find.textContaining('仓库已移除'), findsOneWidget);
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(MaterialSourceRow).first);
       await tester.pumpAndSettle();
-      expect(find.text('更新'), findsNothing);
+      expect(find.textContaining('更新到'), findsNothing);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
       await unmount(tester);

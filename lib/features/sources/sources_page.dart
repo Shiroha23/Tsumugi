@@ -6,6 +6,8 @@ import '../../shared/download/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/material_layout.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -20,18 +22,29 @@ import 'import_source_dialog.dart';
 import 'labels.dart';
 import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
+import 'material_source_sort_page.dart';
+import 'material_source_views.dart';
 import 'source_actions.dart';
+import 'source_monogram.dart';
 import 'sources_routes.dart';
 
 /// 源管理（`/sources/manage`，architecture §4.7）：导入、规则仓库、启用、排序、更新与源操作。
-class SourcesPage extends ConsumerStatefulWidget {
+class SourcesPage extends StatelessWidget {
   const SourcesPage({super.key});
 
   @override
-  ConsumerState<SourcesPage> createState() => _SourcesPageState();
+  Widget build(BuildContext context) =>
+      const AppMessageScope(child: _SourcesView());
 }
 
-class _SourcesPageState extends ConsumerState<SourcesPage> {
+class _SourcesView extends ConsumerStatefulWidget {
+  const _SourcesView();
+
+  @override
+  ConsumerState<_SourcesView> createState() => _SourcesPageState();
+}
+
+class _SourcesPageState extends ConsumerState<_SourcesView> {
   /// 拖动排序后、数据库回推新顺序之前的本地顺序，避免列表闪回。
   final _pendingOrder = <MediaType, List<String>>{};
 
@@ -135,6 +148,185 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
     return [for (final id in pending) byId[id]!];
   }
 
+  // --- 安卓（android.md §5.5、画板 A1-5、A2-11、A2-12）---
+
+  Widget _materialPage(
+    BuildContext context,
+    AsyncValue<List<InstalledSource>> sources,
+    int updates,
+  ) {
+    final value = sources.value;
+    final insets = materialPageInsets(context);
+    return AppPage(
+      title: '源管理',
+      onRefresh: () async {
+        ref.invalidate(installedSourcesProvider());
+        await ref.read(installedSourcesProvider().future);
+      },
+      actions: [
+        if (value != null && value.length > 1)
+          AppPageAction(
+            // 手机上盖住底部导航栏（画板 A2-12），更宽时保留导航轨。
+            onPressed: () =>
+                Navigator.of(
+                  context,
+                  rootNavigator: WindowClass.of(context) == WindowClass.compact,
+                ).push(
+                  AppPageRoute<void>.imperative(
+                    builder: (_) => const MaterialSourceSortPage(),
+                  ),
+                ),
+            label: '排序',
+            icon: Icons.swap_vert,
+          ),
+        AppPageAction.custom(
+          AppIconButton(
+            onPressed: _openRepositories,
+            label: updates > 0 ? '规则仓库，$updates 个可更新' : '规则仓库',
+            icon: Badge(
+              isLabelVisible: updates > 0,
+              label: Text('$updates'),
+              child: const AppIcon(Icons.inventory_2_outlined),
+            ),
+          ),
+        ),
+      ],
+      // 空状态里已有同名按钮。
+      floatingActionButton: value == null || value.isEmpty
+          ? null
+          : AppExtendedFab(label: '导入源', icon: Icons.add, onPressed: _import),
+      body: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: switch (sources) {
+          AsyncValue(:final value?) when value.isEmpty => [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: MaterialStatusView(
+                icon: Icons.extension_outlined,
+                title: '还没有安装任何源',
+                description: '从文件、剪贴板导入源，或从规则仓库安装。',
+                actions: [
+                  AppButton(onPressed: _import, child: const Text('导入源')),
+                ],
+              ),
+            ),
+          ],
+          AsyncValue(:final value?) => _materialGroups(value, insets),
+          AsyncValue(:final error?) => [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: MaterialStatusView(
+                icon: Icons.error_outline,
+                title: '读取已安装的源失败',
+                description: '$error',
+              ),
+            ),
+          ],
+          _ => [
+            SliverPadding(
+              padding: insets.copyWith(top: 36),
+              sliver: SliverList.separated(
+                itemCount: 6,
+                separatorBuilder: (_, _) => const SizedBox(height: 2),
+                itemBuilder: (_, _) =>
+                    const SkeletonBox(height: 68, radius: 20, card: true),
+              ),
+            ),
+          ],
+        },
+      ),
+    );
+  }
+
+  List<Widget> _materialGroups(List<InstalledSource> all, EdgeInsets insets) {
+    final statuses = ref.watch(sourceRepositoryStatusProvider);
+    final slivers = <Widget>[];
+    for (final type in MediaType.values) {
+      final group = [
+        for (final s in all)
+          if (s.type == type) s,
+      ];
+      if (group.isEmpty) continue;
+      slivers.add(
+        SliverPadding(
+          padding: insets,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: AppGroupTitle(
+                  '${type.label}（${group.length}）',
+                  padding: EdgeInsets.fromLTRB(
+                    4,
+                    slivers.isEmpty ? 8 : 14,
+                    4,
+                    8,
+                  ),
+                ),
+              ),
+              SliverList.builder(
+                itemCount: group.length,
+                itemBuilder: (context, i) => AppGroupItem(
+                  index: i,
+                  count: group.length,
+                  child: _materialRow(group[i], statuses[group[i].id]),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    // 最后一行不被悬浮按钮挡住：56 + 上下各 16。
+    return [...slivers, const SliverToBoxAdapter(child: SizedBox(height: 88))];
+  }
+
+  Widget _materialRow(InstalledSource source, SourceRepositoryStatus? status) {
+    final m = source.manifest;
+    void showActions([Offset? position]) =>
+        _showActions(source, status, position);
+    return AppActionRegion(
+      key: ValueKey(source.id),
+      onContextMenu: showActions,
+      child: MaterialSourceRow(
+        name: source.name,
+        subtitle: source.loadError ?? _materialSubtitle(source, status),
+        error: m == null,
+        dimmed: m != null && !source.enabled,
+        trailing: AppSwitch(
+          value: source.enabled,
+          semanticLabel: '启用 ${source.name}',
+          onChanged: m == null
+              ? null
+              : (v) =>
+                    ref.read(sourceRegistryProvider).setEnabled(source.id, v),
+        ),
+        onTap: showActions,
+        onLongPress: showActions,
+      ),
+    );
+  }
+
+  /// 「v1.0.0 · 漫画 · example.com」；停用或仓库有状态时换掉域名，保持一行。
+  String _materialSubtitle(
+    InstalledSource source,
+    SourceRepositoryStatus? status,
+  ) {
+    final m = source.manifest;
+    final host = m == null ? null : Uri.tryParse(m.baseUrl)?.host;
+    return [
+      'v${source.version}',
+      source.type.label,
+      if (m?.nsfw ?? false) 'NSFW',
+      if (!source.enabled) '已停用',
+      ?switch (status) {
+        SourceUpdateAvailable() => '可更新',
+        SourceUpdateNeedsClient(:final entry) => '${entry.version} 需要更新客户端',
+        SourceRepositoryRemoved() => '仓库已移除',
+        null => source.enabled && host != null && host.isNotEmpty ? host : null,
+      },
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(installedSourcesProvider(), (_, next) {
@@ -148,6 +340,9 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
         .values
         .whereType<SourceUpdateAvailable>()
         .length;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _materialPage(context, sources, updates);
+    }
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final hasSources = sources.value?.isNotEmpty == true;
     final showSelector = fluent && !_sorting && hasSources;
@@ -295,7 +490,7 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               index: showSelector ? (_type?.index ?? -1) + 1 : null,
               child: content,
             )
-          : _refreshableState(hasSources, content),
+          : content,
     );
   }
 
@@ -318,16 +513,6 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
               children: [empty, import],
             ),
           );
-  }
-
-  Widget _refreshableState(bool hasList, Widget child) {
-    if (hasList || AppPlatformStyle.of(context) != AppPlatformStyle.material) {
-      return child;
-    }
-    return CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [SliverFillRemaining(child: child)],
-    );
   }
 
   Widget _buildList(List<InstalledSource> all) {
@@ -355,9 +540,6 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
       ],
     ];
     return CustomScrollView(
-      physics: style == AppPlatformStyle.material
-          ? const AlwaysScrollableScrollPhysics()
-          : null,
       slivers: [
         if (style == AppPlatformStyle.fluent)
           SliverPadding(
@@ -405,33 +587,44 @@ class _SourcesPageState extends ConsumerState<SourcesPage> {
   ) async {
     final m = source.manifest;
     final update = status is SourceUpdateAvailable ? status : null;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final host = m == null ? null : Uri.tryParse(m.baseUrl)?.host;
     final action = await showAppContextActions<_SourceAction>(
       context: context,
       title: Text(source.name),
+      leading: SourceMonogram(name: source.name, size: 40),
+      subtitle: Text(
+        [
+          update == null
+              ? 'v${source.version}'
+              : 'v${source.version} → v${update.entry.version} 可更新',
+          if (host != null && host.isNotEmpty) host,
+        ].join(' · '),
+      ),
       position: position,
       actions: [
         if (m != null && source.enabled)
           AppDialogAction(
             label: '打开',
-            icon: Icons.open_in_new,
+            icon: material ? Icons.play_arrow_outlined : Icons.open_in_new,
             onPressed: () => _SourceAction.open,
           ),
         if (update != null)
           AppDialogAction(
-            label: '更新',
-            icon: Icons.system_update_alt,
+            label: material ? '更新到 v${update.entry.version}' : '更新',
+            icon: material ? Icons.refresh : Icons.system_update_alt,
             onPressed: () => _SourceAction.update,
           ),
         if (SourceActions.hasSettings(source))
           AppDialogAction(
             label: '源设置',
-            icon: Icons.tune,
+            icon: material ? Icons.settings_outlined : Icons.tune,
             onPressed: () => _SourceAction.settings,
           ),
         if (m != null)
           AppDialogAction(
             label: '登录 / 打开网页',
-            icon: Icons.login,
+            icon: material ? Icons.public : Icons.login,
             onPressed: () => _SourceAction.login,
           ),
         AppDialogAction(

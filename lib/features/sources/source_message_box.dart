@@ -7,7 +7,7 @@ import '../../shared/ui/platform_style.dart';
 /// 源的导入 / 安装对话框与规则仓库页里的提示（多条消息逐行列出）。
 ///
 /// Windows 用 InfoBar（docs/design/windows.md §4 InfoBar）：[error] 为 Error，
-/// 否则为 Warning，不可关闭；其他平台用 Material 的彩色容器。
+/// 否则为 Warning，不可关闭；安卓用信息卡片，iOS 用彩色容器。
 class SourceMessageBox extends StatelessWidget {
   const SourceMessageBox({
     super.key,
@@ -28,6 +28,13 @@ class SourceMessageBox extends StatelessWidget {
           messages.join('\n'),
           style: const TextStyle(fontWeight: FontWeight.w400),
         ),
+      );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return AppInfoCard(
+        icon: error ? Icons.error_outline : Icons.info_outline,
+        message: messages.join('\n'),
+        error: error,
       );
     }
     final scheme = Theme.of(context).colorScheme;

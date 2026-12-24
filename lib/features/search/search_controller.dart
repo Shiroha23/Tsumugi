@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/runtime/source_runtime.dart';
@@ -21,6 +22,7 @@ final class SourceSearchGroup {
   const SourceSearchGroup({
     required this.sourceId,
     required this.sourceName,
+    required this.type,
     this.items = const [],
     this.page = 0,
     this.hasMore = false,
@@ -30,6 +32,7 @@ final class SourceSearchGroup {
 
   final String sourceId;
   final String sourceName;
+  final MediaType type;
   final List<SearchItem> items;
 
   /// 已成功加载的最后一页（从 1 开始）；0 表示还没有任何一页成功。
@@ -51,6 +54,7 @@ final class SourceSearchGroup {
   }) => SourceSearchGroup(
     sourceId: sourceId,
     sourceName: sourceName,
+    type: type,
     items: items ?? this.items,
     page: page ?? this.page,
     hasMore: hasMore ?? this.hasMore,
@@ -69,7 +73,9 @@ final class SearchState {
   });
 
   final String keyword;
-  final MediaType type;
+
+  /// null 为全部类型（只有安卓提供，画板 A1-2）。
+  final MediaType? type;
 
   /// 按源排序的分组；每个源的结果到达时就地更新（流式出现）。
   final List<SourceSearchGroup> groups;
@@ -77,13 +83,12 @@ final class SearchState {
   /// 是否已经发起过搜索（区分「还没搜」和「没有可用源」）。
   final bool started;
 
-  SearchState copyWith({MediaType? type, List<SourceSearchGroup>? groups}) =>
-      SearchState(
-        keyword: keyword,
-        type: type ?? this.type,
-        groups: groups ?? this.groups,
-        started: started,
-      );
+  SearchState copyWith({List<SourceSearchGroup>? groups}) => SearchState(
+    keyword: keyword,
+    type: type,
+    groups: groups ?? this.groups,
+    started: started,
+  );
 }
 
 /// 对所有已启用的源并发搜索（architecture §5.1）。单源失败 / 超时只影响自己的分组。
@@ -102,7 +107,9 @@ class SourceSearchController extends _$SourceSearchController {
   @override
   SearchState build() {
     ref.onDispose(_cancelAll);
-    return const SearchState();
+    return ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.material
+        ? const SearchState(type: null)
+        : const SearchState();
   }
 
   void _cancelAll() {
@@ -112,10 +119,30 @@ class SourceSearchController extends _$SourceSearchController {
     _tickets.clear();
   }
 
-  /// 切换媒体类型；已有关键词时按新类型重新搜索。
-  Future<void> setType(MediaType type) async {
+  /// 切换媒体类型；已有关键词时按新类型重新搜索。从「全部」切到某个类型时
+  /// 已有这些源的结果，只筛选、不再请求。
+  Future<void> setType(MediaType? type) async {
     if (type == state.type) return;
-    state = state.copyWith(type: type);
+    if (state.type == null &&
+        state.started &&
+        _shownGeneration == _generation) {
+      state = SearchState(
+        keyword: state.keyword,
+        type: type,
+        groups: [
+          for (final g in state.groups)
+            if (g.type == type) g,
+        ],
+        started: true,
+      );
+      return;
+    }
+    state = SearchState(
+      keyword: state.keyword,
+      type: type,
+      groups: state.groups,
+      started: state.started,
+    );
     if (state.keyword.isNotEmpty) await search(state.keyword);
   }
 
@@ -134,7 +161,12 @@ class SourceSearchController extends _$SourceSearchController {
       started: true,
       groups: [
         for (final s in sources)
-          SourceSearchGroup(sourceId: s.id, sourceName: s.name, loading: true),
+          SourceSearchGroup(
+            sourceId: s.id,
+            sourceName: s.name,
+            type: s.type,
+            loading: true,
+          ),
       ],
     );
     await Future.wait([for (final s in sources) _load(gen, s.id, kw, 1)]);

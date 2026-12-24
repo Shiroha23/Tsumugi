@@ -10,7 +10,7 @@ import '../features/me/me_routes.dart';
 import '../features/search/search_page.dart' show SearchFieldFocus;
 import '../features/search/search_routes.dart';
 import '../features/source_home/source_home_routes.dart';
-import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
+import '../features/sources/source_monogram.dart';
 import '../features/sources/sources_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';

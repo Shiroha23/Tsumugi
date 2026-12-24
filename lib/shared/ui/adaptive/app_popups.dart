@@ -39,6 +39,7 @@ class AppDialogAction<T> {
   }
 }
 
+/// [sheet] 为 true 时安卓改用底部面板，内容须为 [AppDialog.sheet] 的 [AppDialog]。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   Widget? title,
@@ -47,6 +48,7 @@ Future<T?> showAppDialog<T>({
   IconData? icon,
   WidgetBuilder? builder,
   bool barrierDismissible = true,
+  bool sheet = false,
 }) {
   assert(
     builder == null
@@ -70,6 +72,13 @@ Future<T?> showAppDialog<T>({
         barrierDismissible: barrierDismissible,
         reduce: MediaQuery.disableAnimationsOf(context),
       ),
+    );
+  }
+  if (sheet && _material(context)) {
+    return showAppSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      builder: builder ?? standard,
     );
   }
   return showDialog<T>(
@@ -166,9 +175,17 @@ class AppDialog<T> extends StatelessWidget {
     super.key,
     this.icon,
     required this.title,
+    this.subtitle,
     required this.content,
     required this.actions,
+    this.sheet = false,
   });
+
+  /// 安卓画成底部面板的内容，与 [showAppDialog] 的 `sheet` 一起用。
+  final bool sheet;
+
+  /// 底部面板标题下的说明。
+  final Widget? subtitle;
 
   /// 标题上方的图标，只在安卓显示；有图标时标题居中。
   final IconData? icon;
@@ -204,6 +221,14 @@ class AppDialog<T> extends StatelessWidget {
             ],
           ),
         ),
+      );
+    }
+    if (_material(context) && sheet) {
+      return _MaterialSheetDialog<T>(
+        title: title,
+        subtitle: subtitle,
+        content: content,
+        actions: actions,
       );
     }
     if (_material(context)) {
@@ -627,6 +652,37 @@ class AppMenuButton<T> extends StatelessWidget {
             ),
           );
   }
+}
+
+/// 点开菜单再选择的芯片（某个仓库的「全部语言」）。只用于安卓页面。
+class AppMenuChip<T> extends StatelessWidget {
+  const AppMenuChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.items,
+    required this.onSelected,
+  });
+
+  final String label;
+
+  /// 已选择了默认值之外的一项。
+  final bool selected;
+  final List<AppMenuItem<T>> items;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    menuChildren: _menuItems(context, items, onSelected),
+    builder: (context, controller, _) => _MaterialChip(
+      label: Text(label),
+      selected: selected,
+      mutuallyExclusive: false,
+      showCheckmark: false,
+      dropdown: true,
+      onTap: controller.isOpen ? controller.close : controller.open,
+    ),
+  );
 }
 
 class _PopupActionButton<T> extends StatelessWidget {

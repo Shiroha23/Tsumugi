@@ -1,6 +1,6 @@
-import '../../shared/ui/platform_style.dart';
-
 import 'dart:math' as math;
+
+import '../../shared/ui/platform_style.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/material_layout.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -24,6 +25,7 @@ import '../source_home/source_home_routes.dart';
 import 'import_source_dialog.dart';
 import 'labels.dart';
 import 'repository/repositories_page.dart';
+import 'source_monogram.dart';
 import 'sources_routes.dart';
 
 /// 源启动台（`/sources`，architecture §4.7）：可逛的已启用源以图块排列，最近打开的在前；
@@ -98,6 +100,9 @@ class SourcesLauncherPage extends ConsumerWidget {
   }
 }
 
+bool _material(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.material;
+
 /// iOS 的搜索入口随内容滚动；安卓固定在页面顶部，宽屏在侧栏。
 bool _searchInPage(BuildContext context) =>
     AppPlatformStyle.of(context) != AppPlatformStyle.material &&
@@ -148,14 +153,18 @@ class _Body extends ConsumerWidget {
         if (matches(source)) source,
     ];
 
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return CustomScrollView(
       slivers: [
         if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
+        if (material) SliverToBoxAdapter(child: _materialTop(context)),
         if (types.length > 1)
           SliverToBoxAdapter(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              padding: material
+                  ? materialPageInsets(context)
+                  : const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Row(
                 spacing: 8,
                 children: [
@@ -202,6 +211,12 @@ class _Body extends ConsumerWidget {
   }
 }
 
+/// 宽屏有标题栏（右侧为「源管理」），不再另留白。
+Widget _materialTop(BuildContext context) =>
+    WindowClass.of(context) == WindowClass.compact
+    ? materialPageTop(context)
+    : const SizedBox(height: 8);
+
 class _LauncherSkeleton extends StatelessWidget {
   const _LauncherSkeleton();
 
@@ -210,21 +225,22 @@ class _LauncherSkeleton extends StatelessWidget {
     slivers: [
       if (_searchInPage(context))
         const SliverToBoxAdapter(child: SearchEntry()),
+      if (_material(context)) SliverToBoxAdapter(child: _materialTop(context)),
       _SourceGrid(
         count: 18,
-        builder: (context, _) => const Padding(
-          padding: _SourceTile.padding,
+        builder: (context, _) => Padding(
+          padding: _SourceTile.paddingOf(context),
           child: Column(
             children: [
               SkeletonBox(
-                width: _SourceTile.iconSize,
-                height: _SourceTile.iconSize,
-                radius: 14,
+                width: _SourceTile.iconSizeOf(context),
+                height: _SourceTile.iconSizeOf(context),
+                radius: _material(context) ? 20 : 14,
               ),
-              SizedBox(height: 6),
-              SkeletonBox(width: 44, height: 8),
-              SizedBox(height: 4),
-              SkeletonBox(width: 32, height: 8),
+              const SizedBox(height: 6),
+              const SkeletonBox(width: 44, height: 8),
+              const SizedBox(height: 4),
+              const SkeletonBox(width: 32, height: 8),
             ],
           ),
         ),
@@ -240,7 +256,33 @@ class _SourceGrid extends StatelessWidget {
   final IndexedWidgetBuilder builder;
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
+  Widget build(BuildContext context) =>
+      _material(context) ? _materialGrid(context) : _defaultGrid(context);
+
+  /// 手机 4 列；更宽时按每列至少 96 计算（android.md §5.4）。
+  Widget _materialGrid(BuildContext context) {
+    final insets = materialPageInsets(context);
+    return SliverPadding(
+      padding: insets.copyWith(top: 20, bottom: 14),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) => SliverGrid.builder(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: math.max(
+              4,
+              ((constraints.crossAxisExtent + 8) / (96 + 8)).floor(),
+            ),
+            mainAxisExtent: _SourceTile.extent(context),
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 16,
+          ),
+          itemCount: count,
+          itemBuilder: builder,
+        ),
+      ),
+    );
+  }
+
+  Widget _defaultGrid(BuildContext context) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
     sliver: SliverGrid.builder(
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -259,23 +301,34 @@ class _SourceGrid extends StatelessWidget {
 class _SourceTile extends ConsumerWidget {
   const _SourceTile({required this.source});
 
-  static const iconSize = 56.0;
-  static const padding = EdgeInsets.symmetric(horizontal: 4, vertical: 6);
+  static double iconSizeOf(BuildContext context) =>
+      _material(context) ? 64 : 56;
+  static EdgeInsets paddingOf(BuildContext context) => _material(context)
+      ? EdgeInsets.zero
+      : const EdgeInsets.symmetric(horizontal: 4, vertical: 6);
+
+  static (TextStyle?, TextStyle?) _styles(BuildContext context) {
+    final type = AppTypography.of(context);
+    final theme = Theme.of(context).textTheme;
+    return _material(context)
+        ? (type.coverTitle, type.caption)
+        : (theme.labelMedium, theme.labelSmall);
+  }
 
   /// 图块高度：图标与边距固定，两行文字按当前文字缩放计算（系统放大字体时不溢出）。
   static double extent(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
+    final (name, kind) = _styles(context);
     final scaler = MediaQuery.textScalerOf(context);
     double line(TextStyle? style) {
       final size = style?.fontSize ?? 14;
       return scaler.scale(size) * (style?.height ?? 1.4);
     }
 
-    return 2 * 6 +
-        iconSize +
+    return paddingOf(context).vertical +
+        iconSizeOf(context) +
         6 +
-        line(theme.labelMedium) +
-        line(theme.labelSmall) +
+        line(name) +
+        line(kind) +
         4;
   }
 
@@ -284,75 +337,37 @@ class _SourceTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final (nameStyle, kindStyle) = _styles(context);
     final update =
         ref.watch(sourceRepositoryStatusProvider)[source.id]
             is SourceUpdateAvailable;
     return CoverAction(
       key: ValueKey('launcher-source-${source.id}'),
       label: source.name,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(_material(context) ? 20 : 12),
       onTap: () => context.push(SourceHomeRoutes.path(source.id)),
       child: Padding(
-        padding: padding,
+        padding: paddingOf(context),
         child: Column(
           children: [
-            SourceMonogram(name: source.name, size: iconSize),
+            SourceMonogram(name: source.name, size: iconSizeOf(context)),
             const SizedBox(height: 6),
             Text(
               source.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: theme.textTheme.labelMedium,
+              style: nameStyle,
             ),
             Text(
               update ? '${source.type.label} · 可更新' : source.type.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: kindStyle?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 源的首字占位图标（启动台与桌面侧栏共用）。
-class SourceMonogram extends StatelessWidget {
-  const SourceMonogram({super.key, required this.name, required this.size});
-
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: material ? scheme.secondaryContainer : colors.selected,
-        borderRadius: BorderRadius.circular(
-          // 安卓画板：24 用圆角 8，32 用 10。
-          material && size <= 32
-              ? 4 + size * 3 / 16
-              : math.min(14, size * 0.28),
-        ),
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: material && size <= 24 ? 12 : size * 0.42,
-          fontWeight: FontWeight.w600,
-          color: material ? scheme.onSecondaryContainer : colors.text,
-          height: 1,
         ),
       ),
     );
@@ -366,13 +381,17 @@ class _SearchOnlyGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppExpansionTile(
+    final tile = AppExpansionTile(
       key: const ValueKey('launcher-search-only'),
+      card: true,
       title: Text('仅支持搜索（${sources.length}）'),
       subtitle: const Text('没有首页可逛，参与全局搜索'),
       shape: const Border(),
       children: [for (final source in sources) _searchOnlyRow(context, source)],
     );
+    return _material(context)
+        ? Padding(padding: materialPageInsets(context), child: tile)
+        : tile;
   }
 
   Widget _searchOnlyRow(BuildContext context, InstalledSource source) {
@@ -393,7 +412,10 @@ class _SearchOnlyGroup extends StatelessWidget {
       key: ValueKey('launcher-search-only-${source.id}'),
       onContextMenu: showActions,
       child: AppListTile(
-        leading: SourceMonogram(name: source.name, size: 36),
+        leading: SourceMonogram(
+          name: source.name,
+          size: _material(context) ? 40 : 36,
+        ),
         title: Text(source.name),
         subtitle: Text(source.type.label),
         onTap: open,
@@ -408,6 +430,27 @@ class _EmptyLauncher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void openRepositories() => Navigator.of(context).push(
+      AppPageRoute<void>.imperative(builder: (_) => const RepositoriesPage()),
+    );
+    if (_material(context)) {
+      return MaterialStatusView(
+        icon: Icons.extension_outlined,
+        title: '还没有启用的源',
+        description: '导入一个源，或从规则仓库安装。',
+        actions: [
+          AppButton(
+            onPressed: () => showImportSourceDialog(context),
+            child: const Text('导入源'),
+          ),
+          AppButton(
+            variant: AppButtonVariant.outlined,
+            onPressed: openRepositories,
+            child: const Text('浏览规则仓库'),
+          ),
+        ],
+      );
+    }
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -428,11 +471,7 @@ class _EmptyLauncher extends StatelessWidget {
               ),
               AppButton(
                 variant: AppButtonVariant.secondary,
-                onPressed: () => Navigator.of(context).push(
-                  AppPageRoute<void>.imperative(
-                    builder: (_) => const RepositoriesPage(),
-                  ),
-                ),
+                onPressed: openRepositories,
                 icon: const Icon(Icons.inventory_2_outlined),
                 child: const Text('浏览规则仓库'),
               ),

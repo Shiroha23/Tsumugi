@@ -17,6 +17,10 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
+import 'package:tsumugi/features/sources/material_source_views.dart';
+import 'package:tsumugi/features/sources/repository/repositories_page.dart';
+import 'package:tsumugi/features/sources/repository/repository_browse_page.dart';
+
 import '../../tooltip_finder.dart';
 
 const _url = 'https://example.com/index.json?channel=test&lang=zh';
@@ -313,7 +317,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: windows);
 
-  testWidgets('Material 沿用 Navigator 仓库页与原有空状态', (tester) async {
+  testWidgets('安卓：长按仓库退订，失败的仓库写明原因', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subscribedRepositoriesProvider.overrideWith(
+            (_) => Stream.value([_repository([])]),
+          ),
+          installedSourcesProvider().overrideWith((_) => Stream.value([])),
+        ],
+        child: const MaterialApp(home: RepositoriesPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('检查失败：示例连接失败'), findsOneWidget);
+    await tester.longPress(find.text(_name));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tap(find.text('退订'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('确定退订「$_name」'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('安卓：某个仓库按类型、语言、NSFW 与名称筛选', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subscribedRepositoriesProvider.overrideWith(
+            (_) => Stream.value([
+              _repository([
+                _entry('com.example.a', '漫画甲', lang: 'zh'),
+                _entry('com.example.b', '漫画乙', lang: 'ja', nsfw: true),
+                _entry(
+                  'com.example.c',
+                  '小说丙',
+                  type: MediaType.novel,
+                  lang: 'zh',
+                ),
+                _entry('com.example.d', '新版丁', apiVersion: 99),
+              ]),
+            ]),
+          ),
+          installedSourcesProvider().overrideWith((_) => Stream.value([])),
+        ],
+        child: const MaterialApp(home: RepositoryBrowsePage(url: _url)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Iterable<String> names() => tester
+        .widgetList<MaterialSourceRow>(find.byType(MaterialSourceRow))
+        .map((r) => r.name);
+    expect(names(), hasLength(4));
+    expect(find.text('需要更新的客户端'), findsOneWidget);
+    await tester.tap(find.text('隐藏 NSFW'));
+    await tester.pumpAndSettle();
+    expect(names(), isNot(contains('漫画乙')));
+    await tester.tap(find.text('小说'));
+    await tester.pumpAndSettle();
+    expect(names(), ['小说丙']);
+    await tester.tap(find.text('全部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全部语言'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('zh').last);
+    await tester.pumpAndSettle();
+    expect(names(), unorderedEquals(['漫画甲', '小说丙']));
+    await tester.tap(findTooltip('筛选'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('repository-filter')),
+      '甲',
+    );
+    await tester.pumpAndSettle();
+    expect(names(), ['漫画甲']);
+    // 关闭筛选框同时清除关键词。
+    await tester.tap(findTooltip('关闭筛选'));
+    await tester.pumpAndSettle();
+    expect(names(), hasLength(2));
+  });
+
+  testWidgets('安卓的仓库页与空状态', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -326,14 +411,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(findTooltip('规则仓库'));
     await tester.pumpAndSettle();
-    final empty = find.byType(EmptyState);
-    expect(find.text('仓库只是分发渠道，只订阅你信任的仓库'), findsOneWidget);
-    expect(
-      find.descendant(of: empty, matching: find.text('添加仓库')),
-      findsNothing,
-    );
-    expect(find.widgetWithText(AppButton, '添加仓库'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    expect(find.byType(MaterialStatusView), findsOneWidget);
+    expect(find.text('仓库只是分发渠道，只订阅你信任的仓库。'), findsOneWidget);
+    // 空状态里已有按钮，不再显示悬浮按钮。
+    expect(find.text('添加仓库'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('源管理'), findsOneWidget);
   });

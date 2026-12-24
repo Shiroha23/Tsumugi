@@ -1,4 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -304,3 +306,8 @@ class WindowCaptionButton extends StatelessWidget {
     );
   }
 }
+
+/// 没有 [BuildContext] 的地方（路由表、搜索的默认类型）使用的平台风格；测试可覆盖。
+final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
+  (ref) => AppPlatformStyle.forPlatform(defaultTargetPlatform),
+);

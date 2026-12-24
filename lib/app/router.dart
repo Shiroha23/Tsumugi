@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -425,10 +423,6 @@ GoRouter router(Ref ref) {
   ref.onDispose(router.dispose);
   return router;
 }
-
-final routerPlatformStyleProvider = Provider<AppPlatformStyle>(
-  (ref) => AppPlatformStyle.forPlatform(defaultTargetPlatform),
-);
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
 /// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台

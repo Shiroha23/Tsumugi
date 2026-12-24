@@ -64,7 +64,8 @@ abstract final class AppIcons {
         Icons.system_update_alt => WindowsIcons.download,
         Icons.download_done ||
         Icons.download_done_rounded => WindowsIcons.completed,
-        Icons.drag_handle => WindowsIcons.gripper_bar_horizontal,
+        Icons.drag_handle ||
+        Icons.drag_indicator => WindowsIcons.gripper_bar_horizontal,
         Icons.edit || Icons.edit_rounded => WindowsIcons.edit,
         Icons.error_outline ||
         Icons.error_outline_rounded => WindowsIcons.error_badge,
@@ -128,7 +129,9 @@ abstract final class AppIcons {
         Icons.person_outline_rounded ||
         Icons.person_rounded => WindowsIcons.contact,
         Icons.photo_library_outlined => WindowsIcons.photo_collection,
-        Icons.play_arrow || Icons.play_arrow_rounded => WindowsIcons.play,
+        Icons.play_arrow ||
+        Icons.play_arrow_outlined ||
+        Icons.play_arrow_rounded => WindowsIcons.play,
         Icons.refresh || Icons.refresh_rounded => WindowsIcons.refresh,
         Icons.save_alt => WindowsIcons.save,
         Icons.sd_storage_outlined => WindowsIcons.hard_drive,
