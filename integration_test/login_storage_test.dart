@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
+import 'package:tsumugi/core/network/host_policy.dart';
 import 'package:tsumugi/core/network/source_session.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/webview/inappwebview_cookie_store.dart';
@@ -159,5 +160,58 @@ void main() {
     );
     expect(b.loginValues, isEmpty);
     expect(a.loginValues['access_token'], mockLoginToken);
+  });
+
+  testWidgets('网页自行跳转到白名单外时取消导航并提示，不发出请求', (tester) async {
+    final outside = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => outside.close(force: true));
+    var outsideRequests = 0;
+    outside.listen((request) {
+      outsideRequests++;
+      unawaited(request.response.close());
+    });
+    final inside = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => inside.close(force: true));
+    inside.listen((request) {
+      request.response
+        ..headers.contentType = ContentType.html
+        ..write(
+          '<title>起始页</title><h1>起始页</h1><script>setTimeout(() => '
+          '{ location.href = "http://localhost:${outside.port}/"; }, 500);'
+          '</script>',
+        );
+      unawaited(request.response.close());
+    });
+    await mount(tester);
+    final url = Uri.parse('http://127.0.0.1:${inside.port}/');
+    bool? completed;
+    unawaited(
+      verifier
+          .verify(
+            VerificationRequest(
+              sourceId: 'com.example.blocked',
+              url: url,
+              baseUrl: url,
+              policy: HostPolicy(baseUrl: url),
+            ),
+            SourceSession(),
+            userInitiated: true,
+          )
+          .then<void>((result) => completed = result),
+    );
+    final notice = find.textContaining('localhost');
+    await until(tester, () => notice.evaluate().isNotEmpty);
+    expect(find.text('起始页'), findsOneWidget);
+    expect(find.text('返回起始页'), findsNothing);
+    expect(outsideRequests, 0);
+    await tester.tap(find.text('知道了'));
+    await tester.pump();
+    expect(notice, findsNothing);
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is AppIconButton && w.label == '取消'),
+    );
+    await until(tester, () => completed != null);
+    expect(completed, isFalse);
+    expect(outsideRequests, 0);
   });
 }
