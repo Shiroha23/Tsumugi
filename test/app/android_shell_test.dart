@@ -369,6 +369,91 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('底栏指示器：选中项按 Default Spatial 弹簧横向展开，原选中项淡出', (tester) async {
+    var selected = 0;
+    late StateSetter update;
+    await tester.pumpWidget(
+      androidHost(
+        SizedBox(
+          width: 390,
+          child: RepaintBoundary(
+            key: const ValueKey('bar'),
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return AppNavigationBar(
+                  selectedIndex: selected,
+                  onDestinationSelected: (_) {},
+                  destinations: const [
+                    AppNavigationDestination(
+                      icon: Icon(Icons.bookmark),
+                      label: '甲',
+                    ),
+                    AppNavigationDestination(
+                      icon: Icon(Icons.extension),
+                      label: '乙',
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final color = schemeOf(tester).secondaryContainer;
+    final pills = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color == color,
+      skipOffstage: false,
+    );
+    ({Rect rect, double opacity}) pill(int i) => (
+      rect: tester.getRect(pills.at(i)),
+      opacity: tester
+          .widget<Opacity>(
+            find
+                .ancestor(of: pills.at(i), matching: find.byType(Opacity))
+                .first,
+          )
+          .opacity,
+    );
+    expect(pills, findsNWidgets(2));
+    final full = pill(0).rect;
+    expect(full.size, const Size(56, 32));
+    expect(pill(0).opacity, 1);
+    expect(pill(1).opacity, 0);
+
+    update(() => selected = 1);
+    await tester.pump();
+    for (var ms = 0; ms <= 480; ms += 16) {
+      if (ms > 0) await tester.pump(const Duration(milliseconds: 16));
+      final scale = springAt(Springs.expressiveDefaultSpatial, 0.4, 1, ms);
+      final entering = pill(1);
+      expect(entering.rect.width, closeTo(56 * scale, 0.5), reason: '$ms ms');
+      expect(entering.rect.height, 32, reason: '$ms ms');
+      expect(entering.opacity, 1, reason: '$ms ms');
+      expect(
+        pill(0).opacity,
+        closeTo(
+          springAt(Springs.expressiveDefaultEffects, 1, 0, ms).clamp(0, 1),
+          0.02,
+        ),
+        reason: '$ms ms',
+      );
+      await shot(
+        tester,
+        find.byKey(const ValueKey('bar')),
+        'nav-${'$ms'.padLeft(3, '0')}',
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(pill(1).rect.width, closeTo(56, 0.01));
+    expect(pill(0).opacity, 0);
+  });
+
   testWidgets('移除动画时导航轨与指示器直接到位', (tester) async {
     var expanded = false;
     late StateSetter update;
