@@ -89,8 +89,9 @@ enum NovelReaderTheme {
     foreground: this == sepia ? const Color(0xFF3B352A) : foreground,
     muted: switch (this) {
       sepia => const Color(0xFF8A8170),
-      green => foreground.withValues(alpha: 0.6),
-      _ => muted,
+      // 对比度不低于 4.5 : 1（android.md §8）。
+      light || dark => foreground.withValues(alpha: 0.65),
+      green => foreground.withValues(alpha: 0.75),
     },
     brightness: brightness,
   );

@@ -582,8 +582,9 @@ class _MaterialChip extends StatelessWidget {
         : avatar == null
         ? null
         : AppIcons.widget(context, avatar!);
-    return _MinTapTarget(
-      child: MergeSemantics(
+    // 合并在触控区之外，读屏的焦点框也是 48 高。
+    return MergeSemantics(
+      child: _MinTapTarget(
         child: Semantics(
           button: true,
           enabled: enabled,

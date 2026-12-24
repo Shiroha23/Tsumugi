@@ -65,6 +65,8 @@ class _AppActionRegionState extends State<AppActionRegion> {
                   ? null
                   : const {PointerDeviceKind.mouse},
               onLongPress: _material(context) ? menu : null,
+              // 安卓：否则读屏会多停一个没有名字的可点区域；操作由子组件自己的语义提供。
+              excludeFromSemantics: _material(context),
               behavior: HitTestBehavior.opaque,
               onSecondaryTapUp: (details) => menu(details.globalPosition),
               child: widget.child,
