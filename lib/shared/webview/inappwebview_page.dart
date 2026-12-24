@@ -17,7 +17,9 @@ import 'url_matcher.dart';
 import 'webview_models.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/platform_style.dart';
+import '../ui/app_page.dart';
 import '../widgets/app_route_page.dart';
+import '../widgets/empty_state.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {
@@ -512,7 +514,26 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
             if (mounted) setState(() => _progress = p);
           },
         ),
-        if (_offList)
+        if (_offList &&
+            AppPlatformStyle.of(context) == AppPlatformStyle.material)
+          Positioned.fill(
+            child: ColoredBox(
+              color: theme.colorScheme.surface,
+              child: MaterialStatusView(
+                icon: Icons.block,
+                title: '已停止加载',
+                description: '该页面不在源的白名单内。',
+                top: 48,
+                actions: [
+                  AppButton(
+                    onPressed: _backToStart,
+                    child: const Text('返回起始页'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (_offList)
           Positioned.fill(
             child: ColoredBox(
               color: theme.colorScheme.surface,
@@ -538,6 +559,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     );
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return _buildFluent(context, host, webView);
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _buildMaterial(context, host, webView);
     }
     return PopScope(
       canPop: false,
@@ -629,6 +653,138 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               ),
             Expanded(child: webView),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 安卓（docs/design/android.md §5.6，画板 A1-8）。
+  Widget _buildMaterial(BuildContext context, String host, Widget webView) {
+    final scheme = Theme.of(context).colorScheme;
+    final busy = !_ready || _finishing || _closing;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          notificationPredicate: (_) => false,
+          leading: AppIconButton(
+            icon: const Icon(Icons.close),
+            label: '取消',
+            onPressed: _saving || _closing ? null : _cancel,
+          ),
+          titleSpacing: 0,
+          title: AppPageTitle(_req.title ?? _pageTitle ?? '验证 / 登录', host),
+          actionsPadding: const EdgeInsets.only(right: 12),
+          actions: [
+            AppIconButton(
+              icon: const Icon(Icons.refresh),
+              label: '刷新',
+              onPressed: busy ? null : () => _controller?.reload(),
+            ),
+            AppButton(
+              onPressed: busy ? null : _finish,
+              child: Text(_finishing ? '同步中…' : '完成'),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: SizedBox(
+              height: 4,
+              child: _progress > 0 && _progress < 100
+                  ? LinearProgressIndicator(
+                      value: _progress / 100,
+                      minHeight: 4,
+                      color: scheme.primary,
+                      backgroundColor: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.zero,
+                      trackGap: 0,
+                      stopIndicatorRadius: 0,
+                      semanticsLabel: '页面加载进度',
+                    )
+                  : null,
+            ),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final notices = [
+                if (!keyboard || constraints.maxHeight >= 360)
+                  AppInfoCard(
+                    icon: Icons.info_outline,
+                    message: _req.doneWhenUrlMatches == null
+                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
+                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                  ),
+                if (_storageWarning case final warning?)
+                  Semantics(
+                    liveRegion: true,
+                    child: AppInfoCard(
+                      icon: Icons.info_outline,
+                      message: warning,
+                    ),
+                  ),
+                if (_blockedHost case final blocked?)
+                  Semantics(
+                    liveRegion: true,
+                    child: AppInfoCard(
+                      icon: Icons.block,
+                      error: true,
+                      message: '已阻止跳转到白名单外的地址：$blocked',
+                      actions: [
+                        AppButton(
+                          variant: AppButtonVariant.outlined,
+                          onPressed: () => setState(() => _blockedHost = null),
+                          child: const Text('知道了'),
+                        ),
+                      ],
+                    ),
+                  ),
+              ];
+              return Column(
+                children: [
+                  // 始终保留这一格，卡片增减时网页的位置在树中不变、不会重建。
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight / 2,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: notices.isEmpty
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 12,
+                        children: notices,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: webView,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

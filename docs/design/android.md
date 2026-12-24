@@ -351,8 +351,10 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 ### 5.6 验证 / 登录（A1-8）
 
 - 顶栏为关闭、标题「验证 / 登录」、副标题域名，右侧为「刷新」和主按钮「完成」。
-- 顶栏下为 4 高的页面加载条，然后是说明信息卡片。
+- 顶栏下为 4 高的页面加载条：两端平直、已加载段与未加载段之间不留间隙、无停止点；加载完后隐藏但保留 4 的位置，页面不跳动。然后是说明信息卡片，边距 12 16 0。
 - 下方是 WebView 区：圆角 16、1 px `outlineVariant` 描边，边距 12 16 16。
+- 已阻止跳转到白名单外时，说明卡片下再加一张出错信息卡片（带「知道了」），间距 12。主框架停在白名单外的页面时，WebView 区换成空状态和「返回起始页」。画板没有画这两种状态，沿用 §4 的信息卡片与空状态。
+- 卡片合计最多占内容区高度的一半，超出时可滚动；键盘弹出且内容区高度不足 360 时（手机横屏）先收起说明卡片，把空间留给网页。画板没有画，数值由本文定。
 - 验证由用户在网页中手动完成，客户端不做任何自动处理（CLAUDE.md 红线）。
 
 ### 5.7 源应用（首页 A1-9；分类 A1-10；加载 A2-4；刷新 A2-5；需要验证 A2-6；失败 A2-7；宽屏 A4-4）
@@ -577,7 +579,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 简介、许可证正文的行高 | `bodyMedium` 14 / 20 | 14 / 21 | 照画板，只用于这两处；其余 14 的正文仍为 14 / 20 |
 | 扩展 FAB 的文字 | `ExtendedFabSmallTokens`：`labelLarge` 14 | 16 Medium | 照画板 |
 | 描边按钮的文字色 | `OutlinedButtonTokens`：`onSurfaceVariant` | `primary` | 照画板 |
-| 深色信息卡片里描边按钮的描边（「需要验证」的「重试」） | `OutlinedButtonTokens`：`outlineVariant` | `outlineVariant` | 用 `outline`：深色时 `outlineVariant` 与卡片的 `secondaryContainer` 几乎同色，看不出描边。浅色照画板 |
+| 深色信息卡片与出错信息卡片里描边按钮的描边（「需要验证」的「重试」、「已阻止跳转」的「知道了」） | `OutlinedButtonTokens`：`outlineVariant` | `outlineVariant` | 用 `outline`：深色时 `outlineVariant` 与卡片的 `secondaryContainer` 几乎同色，看不出描边；浅色出错卡片的 `errorContainer` 上同样看不清。其余浅色卡片照画板 |
 | 搜索视图的分隔线 | `SearchViewTokens.DividerColor` = `outline` | `outlineVariant` | 照画板 |
 | 滑块末端的停止点 | 两份官方实现不一致：Compose 令牌 `SliderTokens.StopIndicatorColor` 与 MDC 1.14.0（令牌和绘制）为 `onSecondaryContainer`；Compose `Slider.kt` 实际绘制用 `activeTrackColor`（`primary`），没有用该令牌 | 原为 `primary`，已改为 `onSecondaryContainer` | **照令牌与 MDC**（用户确认，2026-12-23） |
 | 配色的十六进制值 | `ColorLightTokens` 基线 | 见 §1.1 | 实现从种子色生成，不写死 |

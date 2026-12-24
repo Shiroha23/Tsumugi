@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
 import 'package:tsumugi/core/network/source_session.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/webview/inappwebview_cookie_store.dart';
 import 'package:tsumugi/shared/webview/inappwebview_page.dart';
 import 'package:tsumugi/shared/webview/source_verifier.dart';
@@ -84,14 +85,14 @@ void main() {
             },
           ),
     );
-    final complete = find.widgetWithText(TextButton, '完成');
+    final complete = find.widgetWithText(AppButton, '完成');
     await until(
       tester,
       () =>
           error != null ||
           (find.text(loadedTitle).evaluate().isNotEmpty &&
               complete.evaluate().isNotEmpty &&
-              tester.widget<TextButton>(complete).onPressed != null),
+              tester.widget<AppButton>(complete).onPressed != null),
     );
     expect(error, isNull);
     await tester.tap(complete);
