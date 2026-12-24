@@ -177,6 +177,8 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build
       - name: Run
+        # 比任务的时限短，超时后仍会上传已有的截图。
+        timeout-minutes: 60
         env:
           DEVICES: ${{ matrix.devices }}
           RUNTIME: ${{ matrix.runtime }}
