@@ -216,16 +216,12 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
-    this.height = 40,
     this.expand = false,
   });
 
   final List<AppSegment<T>> segments;
   final T selected;
   final ValueChanged<T>? onChanged;
-
-  /// 安卓按钮组的高度：40 或 48。其他平台忽略。
-  final double height;
 
   /// 安卓按钮组撑满可用宽度，各项等宽。其他平台忽略。
   final bool expand;
@@ -244,7 +240,6 @@ class AppSegmented<T extends Object> extends StatelessWidget {
         segments: segments,
         selected: selected,
         onChanged: onChanged,
-        height: height,
         expand: expand,
       );
     }

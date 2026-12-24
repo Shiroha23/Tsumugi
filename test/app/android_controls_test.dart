@@ -172,7 +172,6 @@ void main() {
                 SizedBox(
                   width: 358,
                   child: AppSegmented<int>(
-                    height: 48,
                     expand: true,
                     segments: const [
                       AppSegment(value: 0, label: Text('浅色')),
@@ -298,7 +297,7 @@ void main() {
       final themes = [
         for (final label in ['浅色', '深色', '跟随系统']) _surfaceRect(tester, label),
       ];
-      expect(themes.map((r) => r.height), everyElement(48));
+      expect(themes.map((r) => r.height), everyElement(40));
       expect(themes.map((r) => r.width.round()).toSet(), hasLength(1));
 
       final fab = tester.getSize(find.byType(FloatingActionButton));
@@ -332,6 +331,33 @@ void main() {
       tester.getTopLeft(find.byType(AppChoiceChip)) + const Offset(20, 2),
     );
     expect(taps, 1);
+  });
+
+  testWidgets('撑满宽度的按钮组外观高 40，触控区高 48', (tester) async {
+    int? picked;
+    await tester.pumpWidget(
+      androidHost(
+        SizedBox(
+          width: 328,
+          child: AppSegmented<int>(
+            expand: true,
+            segments: const [
+              AppSegment(value: 0, label: Text('甲')),
+              AppSegment(value: 1, label: Text('乙')),
+            ],
+            selected: 0,
+            onChanged: (value) => picked = value,
+          ),
+        ),
+      ),
+    );
+    final group = tester.getRect(find.byType(AppSegmented<int>));
+    final surface = _surfaceRect(tester, '乙');
+    expect(group.height, 48);
+    expect(surface.height, 40);
+    expect(surface.top - group.top, 4);
+    await tester.tapAt(Offset(surface.center.dx, group.top + 1));
+    expect(picked, 1);
   });
 
   testWidgets('按钮组读作单选组，选中项用 checked', (tester) async {
@@ -374,7 +400,6 @@ void main() {
             mainAxisSize: MainAxisSize.min,
             children: [
               AppSegmented<int>(
-                height: 48,
                 expand: true,
                 segments: const [
                   AppSegment(value: 0, label: Text('从右向左翻页')),
@@ -402,7 +427,13 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(_surfaceRect(tester, '纵向滚动').height, greaterThanOrEqualTo(48));
+    final rect = _surfaceRect(tester, '纵向滚动');
+    expect(rect.height, greaterThanOrEqualTo(48));
+    // 变高后选中项仍是全圆角。
+    expect(
+      _radius(_surface(tester, '纵向滚动').shape!, rect.size, left: true),
+      closeTo(rect.height / 2, 0.6),
+    );
   });
 
   testWidgets('键盘焦点显示 secondary 焦点环，触摸时不显示', (tester) async {

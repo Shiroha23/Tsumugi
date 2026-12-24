@@ -513,14 +513,12 @@ class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
-    required this.height,
     required this.expand,
   });
 
   final List<AppSegment<T>> segments;
   final T selected;
   final ValueChanged<T>? onChanged;
-  final double height;
   final bool expand;
 
   @override
@@ -535,7 +533,6 @@ class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
             first: index == 0,
             last: index == segments.length - 1,
             selected: segment.value == selected,
-            height: height,
             onTap: onChanged == null
                 ? null
                 : () {
@@ -555,7 +552,6 @@ class _ConnectedButton extends StatefulWidget {
     required this.first,
     required this.last,
     required this.selected,
-    required this.height,
     required this.onTap,
     required this.label,
   });
@@ -563,7 +559,6 @@ class _ConnectedButton extends StatefulWidget {
   final bool first;
   final bool last;
   final bool selected;
-  final double height;
   final VoidCallback? onTap;
   final Widget label;
 
@@ -572,6 +567,9 @@ class _ConnectedButton extends StatefulWidget {
 }
 
 class _ConnectedButtonState extends State<_ConnectedButton> {
+  static const _minHeight = 40.0;
+  static const _verticalPadding = 6.0;
+
   bool _pressed = false;
 
   @override
@@ -591,7 +589,11 @@ class _ConnectedButtonState extends State<_ConnectedButton> {
     final scheme = theme.colorScheme;
     final enabled = widget.onTap != null;
     final selected = widget.selected;
-    final full = widget.height / 2;
+    // 全圆角为半高；文字放大后按钮变高，圆角随之变大。
+    final label = theme.textTheme.labelLarge!;
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(label.fontSize!) * label.height!;
+    final full = math.max(_minHeight, lineHeight + 2 * _verticalPadding) / 2;
     final disabledText = scheme.onSurface.withValues(alpha: 0.38);
     return _MinTapTarget(
       child: MergeSemantics(
@@ -631,19 +633,17 @@ class _ConnectedButtonState extends State<_ConnectedButton> {
                   onTap: widget.onTap,
                   onPressedChanged: _press,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: widget.height),
+                    constraints: const BoxConstraints(minHeight: _minHeight),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 6,
+                        vertical: _verticalPadding,
                       ),
                       child: Center(
                         widthFactor: 1,
                         heightFactor: 1,
                         child: DefaultTextStyle(
-                          style: theme.textTheme.labelLarge!.copyWith(
-                            color: foreground,
-                          ),
+                          style: label.copyWith(color: foreground),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           child: widget.label,

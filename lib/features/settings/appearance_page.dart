@@ -192,10 +192,10 @@ class _MaterialAppearance extends StatelessWidget {
     return MaterialSettingsPage(
       title: '外观',
       children: [
-        const AppGroupTitle('主题', padding: EdgeInsets.fromLTRB(4, 0, 4, 8)),
+        // 按钮组外观 40、占位 48，上下间距各减 4。
+        const AppGroupTitle('主题', padding: EdgeInsets.fromLTRB(4, 0, 4, 4)),
         AppSegmented<ThemeMode>(
           key: const ValueKey('appearance-theme-mode'),
-          height: 48,
           expand: true,
           segments: const [
             AppSegment(value: ThemeMode.light, label: Text('浅色')),
@@ -205,7 +205,7 @@ class _MaterialAppearance extends StatelessWidget {
           selected: prefs.themeMode,
           onChanged: settings.setThemeMode,
         ),
-        const AppGroupTitle('颜色', padding: EdgeInsets.fromLTRB(4, 24, 4, 8)),
+        const AppGroupTitle('颜色', padding: EdgeInsets.fromLTRB(4, 20, 4, 8)),
         AppSettingsGroup(
           children: [
             AppSwitchTile(
