@@ -41,8 +41,15 @@ class SyncSettingsPage extends ConsumerWidget {
       return MaterialSettingsPage(
         title: 'WebDAV 同步',
         children: [
-          if (status.configured) _MaterialSyncStatus(status: status),
-          _ServerForm(status: status),
+          // 放在同一项里：首次保存后上方多出状态卡片，列表按序号对应子项，
+          // 分开放会重建表单，丢掉「已保存」。
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (status.configured) _MaterialSyncStatus(status: status),
+              _ServerForm(key: const ValueKey('form'), status: status),
+            ],
+          ),
           if (status.configured && status.pending.isNotEmpty)
             _PendingSources(status: status),
           const _Notice(),
@@ -72,7 +79,7 @@ class SyncSettingsPage extends ConsumerWidget {
 }
 
 class _ServerForm extends ConsumerStatefulWidget {
-  const _ServerForm({required this.status});
+  const _ServerForm({super.key, required this.status});
 
   final SyncStatus status;
 
@@ -89,6 +96,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   );
   bool _busy = false;
   String? _message;
+  final _messageKey = GlobalKey();
   bool _messageIsError = false;
   bool _testingConnection = false;
   bool _seeded = false;
@@ -149,9 +157,24 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+          _revealMessage();
+        }
+      }
     }
   }
+
+  /// 首次保存后上方多出的状态卡片会把提示推到屏幕外。
+  void _revealMessage() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final message = _messageKey.currentContext;
+    if (message == null) return;
+    Scrollable.ensureVisible(
+      message,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  });
 
   /// 表单中的配置；密码留空且已有配置时沿用已保存的密码。
   Future<WebDavConfig> _formConfig() async {
@@ -426,6 +449,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
           if (_message case final m? when connectionMessage == null) ...[
             const SizedBox(height: 8),
             Semantics(
+              key: _messageKey,
               liveRegion: material,
               child: Text(
                 m,

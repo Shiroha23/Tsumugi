@@ -259,7 +259,16 @@ void main() {
     await _scrollAndTap(tester, find.text('预览'));
     await _pumpUntil(tester, find.text('安装同步来的源'));
     // 对话框标题先出现，预览（将访问的主机）随后才加载出来。
-    await _pumpUntil(tester, find.text('example.com'));
+    // 安卓的主机名写在富文本里，按包含关系查找。
+    await _pumpUntil(
+      tester,
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is AppDialog),
+        matching: find.textContaining('example.com', findRichText: true),
+      ),
+    );
+    // 等底部面板滑到位再点按钮。
+    await tester.pump(const Duration(milliseconds: 600));
     await _scrollAndTap(
       tester,
       find.descendant(

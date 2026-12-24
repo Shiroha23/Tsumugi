@@ -163,6 +163,45 @@ void main() {
     },
   );
 
+  testWidgets('安卓首次保存后表单不重建，「已保存」留在屏幕内', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          credentialStoreProvider.overrideWithValue(credentials),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(
+            Brightness.light,
+            style: AppPlatformStyle.material,
+          ).copyWith(platform: TargetPlatform.android),
+          home: const SyncSettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final (key, text) in [
+      ('sync-url', 'https://dav.example.com/dav'),
+      ('sync-user', 'alice'),
+      ('sync-password', 'p@ss'),
+    ]) {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.enterText(find.byKey(ValueKey(key)), text);
+    }
+    await tester.ensureVisible(find.text('保存'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除配置'), findsOneWidget);
+    expect(find.text('已保存').hitTestable(), findsOneWidget);
+    expect(credentials.password, 'p@ss');
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
+
   testWidgets('shows the last error and the concurrency warning', (
     tester,
   ) async {
