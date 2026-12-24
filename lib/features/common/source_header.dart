@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/registry/providers.dart';
 import '../sources/labels.dart';
 import '../sources/source_actions.dart';
+import '../sources/source_monogram.dart';
 
 class SourceTitle extends StatelessWidget {
   const SourceTitle({super.key, required this.source});
@@ -23,7 +26,10 @@ class SourceTitle extends StatelessWidget {
     final typeSize = theme.textTheme.labelMedium?.fontSize ?? 12;
     final extra =
         scaler.scale(titleSize) - titleSize + scaler.scale(typeSize) - typeSize;
-    return kToolbarHeight + extra.clamp(0, double.infinity) * 1.25;
+    final base = AppPlatformStyle.of(context) == AppPlatformStyle.material
+        ? 64.0
+        : kToolbarHeight;
+    return base + extra.clamp(0, double.infinity) * 1.25;
   }
 
   @override
@@ -41,6 +47,25 @@ class SourceTitle extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+          ),
+        ],
+      );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      // 宽屏为 40 的图标与 22 的源名，不写类型（画板 A4-4）。
+      final expanded = WindowClass.of(context) == WindowClass.expanded;
+      return Row(
+        spacing: expanded ? 12 : 4,
+        children: [
+          SourceMonogram(name: source.name, size: expanded ? 40 : 32),
+          Expanded(
+            child: expanded
+                ? Text(
+                    source.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  )
+                : AppPageTitle(source.name, source.type.label),
           ),
         ],
       );

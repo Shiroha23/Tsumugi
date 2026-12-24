@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/runtime/source_error_text.dart';
 import 'fluent_horizontal_scroll.dart';
+import 'material_source_app.dart';
 import 'source_app_controller.dart';
 
 class SourceAppFilters extends StatelessWidget {
@@ -27,6 +30,7 @@ class SourceAppFilters extends StatelessWidget {
   Widget _group(AppPageView view, int index, {bool Function()? canAct}) =>
       _FilterGroup(
         filter: view.filters[index],
+        names: [for (final filter in view.filters) filter.definition.name],
         onSelect: (level, option) {
           if (canAct?.call() == false) return;
           controller.selectFilter(
@@ -105,8 +109,19 @@ class SourceAppFilters extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const SizedBox(width: 12),
-                    const Expanded(child: Text('更多筛选')),
+                    if (AppPlatformStyle.of(sheetContext) ==
+                        AppPlatformStyle.material) ...[
+                      SizedBox(width: materialSourceGutter(sheetContext)),
+                      Expanded(
+                        child: Text(
+                          '更多筛选',
+                          style: Theme.of(sheetContext).textTheme.titleLarge,
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('更多筛选')),
+                    ],
                     AppIconButton(
                       label: '关闭',
                       onPressed: close,
@@ -146,6 +161,7 @@ class SourceAppFilters extends StatelessWidget {
         : page.filters.skip(3).where(_hasRow).toList();
     final changed = hidden.where((filter) => filter.changed).length;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final shown = [
       for (final (index, filter) in page.filters.indexed.take(
         wide ? page.filters.length : 3,
@@ -162,12 +178,20 @@ class SourceAppFilters extends StatelessWidget {
           ...shown,
           if (hidden.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: AppButton(
-                variant: AppButtonVariant.text,
-                onPressed: () => _openSheet(context),
-                child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+              padding: EdgeInsets.symmetric(
+                horizontal: material ? materialSourceGutter(context) : 12,
               ),
+              child: material
+                  ? AppActionChip(
+                      avatar: const Icon(Icons.tune),
+                      onPressed: () => _openSheet(context),
+                      label: Text(changed == 0 ? '更多筛选' : '更多筛选 · $changed'),
+                    )
+                  : AppButton(
+                      variant: AppButtonVariant.text,
+                      onPressed: () => _openSheet(context),
+                      child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+                    ),
             ),
         ],
       ),
@@ -181,11 +205,15 @@ bool _hasRow(AppFilterView filter) =>
 class _FilterGroup extends StatelessWidget {
   const _FilterGroup({
     required this.filter,
+    required this.names,
     required this.onSelect,
     required this.onRetry,
   });
 
   final AppFilterView filter;
+
+  /// 本页全部筛选的组名，安卓据此统一组名列宽。
+  final List<String> names;
   final void Function(int level, FilterOption option) onSelect;
   final VoidCallback? onRetry;
 
@@ -200,10 +228,14 @@ class _FilterGroup extends StatelessWidget {
           ? f.FluentTheme.of(context).typography.body?.copyWith(
               color: f.FluentTheme.of(context).resources.textFillColorSecondary,
             )
+          : AppPlatformStyle.of(context) == AppPlatformStyle.material
+          ? _materialNameStyle(context)
           : null,
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: AppPlatformStyle.of(context) == AppPlatformStyle.material
+          ? EdgeInsetsDirectional.only(start: materialSourceGutter(context))
+          : const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         spacing: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
             ? 8
@@ -252,11 +284,34 @@ class _FilterGroup extends StatelessWidget {
     );
   }
 
+  TextStyle? _materialNameStyle(BuildContext context) =>
+      Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+
+  /// 组名列：两个字时为画板的 36，更长时按最长的组名加宽，各行对齐。
+  double _materialNameWidth(BuildContext context) {
+    var width = 36.0;
+    for (final name in names) {
+      final painter = TextPainter(
+        text: TextSpan(text: name, style: _materialNameStyle(context)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: 1,
+      )..layout();
+      width = math.max(width, painter.width.ceilToDouble());
+      painter.dispose();
+    }
+    return math.min(width, 112);
+  }
+
   Widget _row(BuildContext context, Widget? name, Widget choices) => Row(
     children: [
       SizedBox(
         width: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
             ? 44
+            : AppPlatformStyle.of(context) == AppPlatformStyle.material
+            ? _materialNameWidth(context)
             : (MediaQuery.sizeOf(context).width * 0.23)
                   .clamp(56.0, 112.0)
                   .toDouble(),
@@ -300,6 +355,7 @@ class _FilterGroup extends StatelessWidget {
           else
             AppChoiceChip(
               label: Text(option.name),
+              showCheckmark: false,
               selected: filter.selected[level] == option,
               onSelected: filter.loading
                   ? null
@@ -312,6 +368,9 @@ class _FilterGroup extends StatelessWidget {
     if (!fluent) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        padding: AppPlatformStyle.of(context) == AppPlatformStyle.material
+            ? EdgeInsetsDirectional.only(end: materialSourceGutter(context))
+            : null,
         child: row,
       );
     }

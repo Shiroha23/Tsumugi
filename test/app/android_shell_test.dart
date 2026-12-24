@@ -287,7 +287,13 @@ void main() {
 
     final handle = tester.ensureSemantics();
     bool selected(String name) => tester
-        .getSemantics(find.bySemanticsLabel(name).last)
+        // 页面标题也会写源名，只看导航轨里的。
+        .getSemantics(
+          find
+              .bySemanticsLabel(name)
+              .hitTestable(at: Alignment.centerLeft)
+              .first,
+        )
         .flagsCollection
         .isSelected
         .toBoolOrNull()!;

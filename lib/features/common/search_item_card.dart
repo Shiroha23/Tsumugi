@@ -21,6 +21,7 @@ class SearchItemCard extends ConsumerWidget {
     this.onTap,
     this.rank,
     this.shape = CoverShape.portrait,
+    this.titleLines = 2,
   });
 
   static const titleGap = 4.0;
@@ -31,14 +32,14 @@ class SearchItemCard extends ConsumerWidget {
       ? titleGap
       : fluentTitleGap;
 
-  static double titleHeight(BuildContext context) {
+  static double titleHeight(BuildContext context, {int lines = 2}) {
     var style = DefaultTextStyle.of(context).style
         .merge(AppTypography.of(context).coverTitle);
     if (MediaQuery.boldTextOf(context)) {
       style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
     final painter = TextPainter(
-      text: TextSpan(text: '标题\n标题', style: style),
+      text: TextSpan(text: List.filled(lines, '标题').join('\n'), style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
@@ -54,13 +55,14 @@ class SearchItemCard extends ConsumerWidget {
   final VoidCallback? onTap;
   final int? rank;
   final CoverShape shape;
+  final int titleLines;
 
   Widget _title(BuildContext context) {
     final titleStyle = AppTypography.of(context).coverTitle;
     final title = Text(
       item.title,
       style: titleStyle,
-      maxLines: 2,
+      maxLines: titleLines,
       overflow: TextOverflow.ellipsis,
     );
     final number = rank;
@@ -139,9 +141,11 @@ class SearchItemCardSkeleton extends StatelessWidget {
     super.key,
     this.ranked = false,
     this.shape = CoverShape.portrait,
+    this.titleLines = 2,
   });
 
   final bool ranked;
+  final int titleLines;
   final CoverShape shape;
 
   @override
@@ -168,17 +172,18 @@ class SearchItemCardSkeleton extends StatelessWidget {
                     : const SkeletonBox(width: 92, height: 8),
               ),
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ranked
-                    ? const Padding(
-                        padding: EdgeInsetsDirectional.only(start: 16),
-                        child: SkeletonBox(width: 60, height: 8),
-                      )
-                    : const SkeletonBox(width: 60, height: 8),
+            if (titleLines > 1)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ranked
+                      ? const Padding(
+                          padding: EdgeInsetsDirectional.only(start: 16),
+                          child: SkeletonBox(width: 60, height: 8),
+                        )
+                      : const SkeletonBox(width: 60, height: 8),
+                ),
               ),
-            ),
           ],
         ),
       ),

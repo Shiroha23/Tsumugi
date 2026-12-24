@@ -12,6 +12,7 @@ import '../../shared/image/source_image.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -22,6 +23,7 @@ import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
 import '../common/search_item_tile.dart';
 import 'fluent_cover_row.dart';
+import 'material_source_app.dart';
 import 'source_app_banner.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
@@ -100,6 +102,8 @@ class SourceAppContent extends StatelessWidget {
         slivers: [
           for (var index = 0; index < page.sections.length; index++)
             sectionSliver(index),
+          if (AppPlatformStyle.of(context) == AppPlatformStyle.material)
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
@@ -164,7 +168,17 @@ class SourceAppContent extends StatelessWidget {
   }
 
   bool _isCoverRow(BuildContext context, AppSection section) {
-    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) return false;
+    switch (AppPlatformStyle.of(context)) {
+      case AppPlatformStyle.fluent:
+        break;
+      case AppPlatformStyle.material:
+        // 手机的网格与排行仍为多行（android.md §5.7）。
+        if (WindowClass.of(context) == WindowClass.compact) {
+          return section.type == AppSectionType.row;
+        }
+      case AppPlatformStyle.cupertino:
+        return false;
+    }
     final sections = page.definition.sections;
     return switch (section.type) {
       AppSectionType.row => true,
@@ -219,6 +233,9 @@ class SourceAppContent extends StatelessWidget {
     int index,
     bool empty,
   ) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _materialSection(context, section, view, index, empty);
+    }
     final theme = Theme.of(context);
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final config = section.switchConfig;
@@ -336,6 +353,221 @@ class SourceAppContent extends StatelessWidget {
             )
           else
             _data(context, section, result.requireValue),
+        ],
+      ),
+    );
+  }
+
+  /// 安卓的分区（android.md §5.7）。带按钮的标题行高 48，已含画板里标题上下的间距。
+  Widget _materialSection(
+    BuildContext context,
+    AppSection section,
+    AppSectionView view,
+    int index,
+    bool empty,
+  ) {
+    final compact = WindowClass.of(context) == WindowClass.compact;
+    final gutter = materialSourceGutter(context);
+    final insets = EdgeInsets.symmetric(horizontal: gutter);
+    final config = section.switchConfig;
+    final titled = section.title != null || section.more != null;
+    final result = view.result;
+    final loading = result == null || result.isLoading;
+    final data = loading ? null : result.value;
+
+    Widget content() {
+      if (!loading && result.hasError) {
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter - 12),
+          child: SourceErrorView(
+            key: ValueKey(index),
+            error: result.error!,
+            sourceId: source.id,
+            compact: true,
+            onRetry: () => controller.retrySection(instance, index),
+            onVerified: () => controller.retryErrors(instance),
+          ),
+        );
+      }
+      if (empty) return Padding(padding: insets, child: const Text('暂无内容'));
+      switch (data) {
+        case AppBannersResult(:final items):
+          return SourceAppBanner(
+            sourceId: source.id,
+            items: items,
+            aspectRatio: section.aspectRatio ?? 16 / 9,
+            active: active,
+            onLink: onLink,
+          );
+        case AppLinksResult(:final items):
+          return Padding(
+            padding: insets,
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final item in items)
+                  AppActionChip(
+                    label: Text(item.title),
+                    onPressed: () => onLink(item.link),
+                  ),
+              ],
+            ),
+          );
+        case AppFilterOptionsResult():
+          return const SizedBox.shrink();
+        case AppSearchItemsResult() || null:
+      }
+      if (section.type == AppSectionType.banner) {
+        return SourceAppBannerSkeleton(
+          aspectRatio: section.aspectRatio ?? 16 / 9,
+        );
+      }
+      if (section.type == AppSectionType.links) {
+        return Padding(
+          padding: insets,
+          child: const Wrap(
+            spacing: 8,
+            children: [
+              SkeletonBox(width: 64, height: 32, radius: 8),
+              SkeletonBox(width: 80, height: 32, radius: 8),
+              SkeletonBox(width: 56, height: 32, radius: 8),
+            ],
+          ),
+        );
+      }
+      final items = (data as AppSearchItemsResult?)?.items
+          .take(section.displayLimit)
+          .toList();
+      final shape = section.coverShape ?? _sourceShape;
+      final ranking = section.type == AppSectionType.ranking;
+      Widget card(int index, {int titleLines = 2, bool ranked = false}) =>
+          items == null
+          ? SearchItemCardSkeleton(
+              ranked: ranked,
+              shape: shape,
+              titleLines: titleLines,
+            )
+          : SearchItemCard(
+              sourceId: source.id,
+              type: source.type,
+              item: items[index],
+              rank: ranked ? index + 1 : null,
+              onTap: () => _openItem(context, items[index]),
+              shape: shape,
+              titleLines: titleLines,
+            );
+      if (_isCoverRow(context, section)) {
+        return MaterialCoverRow(
+          limit: section.displayLimit,
+          itemCount: items?.length,
+          selection: view.selected,
+          shape: shape,
+          itemBuilder: (_, index, lines) =>
+              card(index, titleLines: lines, ranked: ranking),
+        );
+      }
+      if (section.type == AppSectionType.grid) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final delegate = materialCoverGrid(
+              context,
+              constraints.maxWidth - 2 * gutter,
+              shape: shape,
+            );
+            return GridView.builder(
+              primary: false,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: insets,
+              gridDelegate: delegate,
+              itemCount:
+                  items?.length ??
+                  section.displayLimit.clamp(1, 2 * delegate.crossAxisCount),
+              itemBuilder: (_, index) => card(index),
+            );
+          },
+        );
+      }
+      final count = items?.length ?? section.displayLimit.clamp(1, 4);
+      return Column(
+        children: [
+          for (var index = 0; index < count; index++)
+            if (ranking)
+              MaterialRankTile(
+                sourceId: source.id,
+                rank: index + 1,
+                item: items?[index],
+                wideRank: count >= 100,
+                onTap: items == null
+                    ? null
+                    : () => _openItem(context, items[index]),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: gutter - 16),
+                child: items == null
+                    ? searchItemTileSkeleton
+                    : SearchItemTile(
+                        sourceId: source.id,
+                        type: source.type,
+                        item: items[index],
+                        onTap: () => _openItem(context, items[index]),
+                      ),
+              ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(
+        top: titled
+            ? 0
+            : index == 0
+            ? (compact ? 4 : 16)
+            : (compact ? 12 : 16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (titled)
+            AppSectionHeader(
+              title: section.title ?? '',
+              insets: EdgeInsets.symmetric(
+                horizontal: compact ? gutter + 4 : gutter,
+              ),
+              actionLabel: section.more == null ? null : '更多',
+              onAction: section.more == null
+                  ? null
+                  : () => onLink(section.more!),
+            ),
+          if (config != null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: insets,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final option in config.options)
+                    AppChoiceChip(
+                      label: Text(option.name),
+                      showCheckmark: false,
+                      selected: view.selected == option.value,
+                      onSelected: (selected) {
+                        if (selected) {
+                          unawaited(
+                            controller.switchSection(
+                              instance,
+                              index,
+                              option.value,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
+          content(),
         ],
       ),
     );

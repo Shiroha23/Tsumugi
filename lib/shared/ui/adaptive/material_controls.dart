@@ -546,12 +546,14 @@ class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
 
 /// 筛选芯片（android.md §4.3）：官方 [FilterChip]，外观高 32，占位高 48（触控区）。
 /// 这里补上单选组语义、焦点环、状态层和画板的内边距。
+///
+/// 只执行操作的芯片不传 [selected]，外观与未选中的相同。
 class _MaterialChip extends StatefulWidget {
   const _MaterialChip({
     required this.label,
-    required this.selected,
+    this.selected = false,
     required this.onTap,
-    required this.mutuallyExclusive,
+    this.mutuallyExclusive = false,
     this.showCheckmark = true,
     this.dropdown = false,
     this.avatar,

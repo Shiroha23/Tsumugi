@@ -7,7 +7,9 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
+import 'material_source_app.dart';
 
 class SourceAppBanner extends StatefulWidget {
   const SourceAppBanner({
@@ -59,6 +61,13 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
       if (!_pages.hasClients) return;
       final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
       if (fluent && MediaQuery.disableAnimationsOf(context)) return;
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.material &&
+          (MediaQuery.disableAnimationsOf(context) ||
+              MediaQuery.accessibleNavigationOf(context))) {
+        // 减弱动态效果或读屏时不自动翻页，设置改回后继续。
+        _schedule();
+        return;
+      }
       await _pages.animateToPage(
         (_index + 1) % widget.items.length,
         duration: Duration(milliseconds: fluent ? 250 : 300),
@@ -90,8 +99,156 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
     super.dispose();
   }
 
+  /// 安卓的横幅（android.md §5.7）：标题与页点叠在图片底部。
+  Widget _material(BuildContext context) {
+    final compact = WindowClass.of(context) == WindowClass.compact;
+    final edge = compact ? 18.0 : 24.0;
+    final many = widget.items.length > 1;
+    final text = Theme.of(context).textTheme;
+    // 页点最多占 16 + 11 × (n - 1)，标题在它左侧换行或省略。
+    final dots = many ? 16 + 11.0 * (widget.items.length - 1) + 16 : 0.0;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: materialSourceGutter(context)),
+      child: _BannerFrame(
+        aspectRatio: widget.aspectRatio,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: PageView.builder(
+                controller: _pages,
+                physics: many ? null : const NeverScrollableScrollPhysics(),
+                itemCount: widget.items.length,
+                onPageChanged: (index) => setState(() => _index = index),
+                itemBuilder: (context, index) {
+                  final item = widget.items[index];
+                  final link = item.link;
+                  final title = item.title ?? '';
+                  final subtitle = item.subtitle ?? '';
+                  final captioned = title.isNotEmpty || subtitle.isNotEmpty;
+                  return Semantics(
+                    button: link != null,
+                    label: link != null && !captioned ? '打开横幅内容' : null,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CoverImage(
+                          sourceId: widget.sourceId,
+                          url: item.image,
+                          headers: item.imageHeaders,
+                          expand: true,
+                          alwaysFill: true,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                        if (captioned || many)
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              height: compact ? 90 : 100,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0),
+                                    Colors.black.withValues(alpha: 0.6),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (captioned)
+                          PositionedDirectional(
+                            start: edge,
+                            end: edge + dots,
+                            top: 16,
+                            bottom: compact ? 16 : 20,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (title.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.titleMedium?.copyWith(
+                                        fontSize: compact ? 18 : 22,
+                                        height: 1.3,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                if (subtitle.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.bodyMedium?.copyWith(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        // 盖在图片上，按下与聚焦的状态层才看得见。
+                        if (link != null)
+                          Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: () => widget.onLink(link),
+                              focusColor: Colors.white.withValues(alpha: 0.24),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (many)
+              PositionedDirectional(
+                end: edge,
+                bottom: compact ? 20 : 28,
+                child: IgnorePointer(
+                  child: Row(
+                    key: const ValueKey('source-app-banner-indicators'),
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 5,
+                    children: [
+                      for (var i = 0; i < widget.items.length; i++)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(3),
+                            color: Colors.white.withValues(
+                              alpha: i == _index ? 1 : 0.5,
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: i == _index ? 16 : 6,
+                            height: 6,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _material(context);
+    }
     final theme = Theme.of(context);
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
         ? f.FluentTheme.of(context)
@@ -246,19 +403,30 @@ class SourceAppBannerSkeleton extends StatelessWidget {
   final double aspectRatio;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: Center(
-      child: _BannerFrame(
-        aspectRatio: aspectRatio,
-        child: SkeletonBox(
-          radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-              ? 8
-              : 6,
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: materialSourceGutter(context),
+          ),
+          child: _BannerFrame(
+            aspectRatio: aspectRatio,
+            child: const SkeletonBox(radius: 28),
+          ),
+        )
+      : Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            child: _BannerFrame(
+              aspectRatio: aspectRatio,
+              child: SkeletonBox(
+                radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                    ? 8
+                    : 6,
+              ),
+            ),
+          ),
+        );
 }
 
 class _BannerFrame extends StatelessWidget {
@@ -269,6 +437,13 @@ class _BannerFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return SizedBox(
+        width: double.infinity,
+        height: WindowClass.of(context) == WindowClass.compact ? 180 : 220,
+        child: ClipRRect(borderRadius: BorderRadius.circular(28), child: child),
+      );
+    }
     final frame = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: child,

@@ -22,6 +22,7 @@ import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
+import 'package:tsumugi/features/source_app/material_source_app.dart';
 import 'package:tsumugi/features/source_app/source_app_page.dart';
 import 'package:tsumugi/features/source_home/source_home_page.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
@@ -227,6 +228,13 @@ void _expectFluentScrollEdge(
     tester.state<ScrollableState>(viewport).position.maxScrollExtent,
     greaterThan(0),
   );
+}
+
+/// 安卓的「刷新」在源菜单里。
+Future<void> _refresh(WidgetTester tester) async {
+  await tester.tap(findTooltip('源菜单'));
+  await tester.pumpAndSettle();
+  await _tap(tester, '刷新');
 }
 
 Finder _card(String title) => find.widgetWithText(SearchItemCard, title);
@@ -1055,7 +1063,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  for (final style in [AppPlatformStyle.material, AppPlatformStyle.cupertino]) {
+  for (final style in [AppPlatformStyle.cupertino]) {
     testWidgets('$style 排行保留列表，横排宽 120，grid 保持多行', (tester) async {
       final app = await _open(
         tester,
@@ -1084,6 +1092,125 @@ void main() {
       await app.dispose(tester);
     });
   }
+
+  for (final (size, wide) in [
+    (const Size(390, 1600), false),
+    (const Size(599, 1600), false),
+    (const Size(600, 1600), true),
+    (_fluentWindowSize, true),
+  ]) {
+    testWidgets('安卓 ${size.width.toInt()} 宽的排行与网格${wide ? '改为一行' : '为多行'}', (
+      tester,
+    ) async {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections(
+            _coverSections
+                .map((section) => _section(section.$1, type: section.$2))
+                .toList(),
+          ),
+        }),
+        size: size,
+        style: AppPlatformStyle.material,
+        onData: (request) async =>
+            _items(_ruleName(request).substring(1), count: 12),
+      );
+      expect(find.byType(MaterialCoverRow), findsNWidgets(wide ? 3 : 1));
+      expect(find.byType(GridView), wide ? findsNothing : findsOneWidget);
+      expect(
+        find.byType(MaterialRankTile),
+        wide ? findsNothing : findsNWidgets(10),
+      );
+      final row = find.byType(MaterialCoverRow).first;
+      final first = tester.getRect(_cover('横排0'));
+      final second = tester.getRect(_cover('横排1'));
+      final gutter = wide ? 24.0 : 16.0;
+      expect(first.left - tester.getRect(row).left, gutter);
+      expect(second.left - first.right, closeTo(wide ? 12 : 10, .01));
+      if (wide) {
+        // 三行的列逐列对齐。
+        for (final prefix in ['排行', '网格']) {
+          for (final i in [0, 1]) {
+            final cover = tester.getRect(_cover('$prefix$i'));
+            final reference = tester.getRect(_cover('横排$i'));
+            expect(cover.left, closeTo(reference.left, .01));
+            expect(cover.width, closeTo(reference.width, .01));
+          }
+        }
+        // 滑到末尾时最后一张对齐内容右边缘。
+        await tester.fling(row, const Offset(-3000, 0), 8000);
+        await tester.pumpAndSettle();
+        await tester.fling(row, const Offset(-3000, 0), 8000);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(row).right - tester.getRect(_cover('横排11')).right,
+          closeTo(gutter, .5),
+        );
+      } else {
+        expect(first.width, 104);
+        expect(
+          tester.getTopLeft(_card('网格11')).dy,
+          greaterThan(tester.getTopLeft(_card('网格0')).dy),
+        );
+      }
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('安卓宽屏只有排行或只有网格时不改为一行', (tester) async {
+    for (final type in ['ranking', 'grid']) {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([_section('唯一', type: type)]),
+        }),
+        size: _fluentWindowSize,
+        style: AppPlatformStyle.material,
+        onData: (_) async => _items('条目', count: 12),
+      );
+      expect(find.byType(MaterialCoverRow), findsNothing);
+      expect(
+        find.byType(type == 'grid' ? GridView : MaterialRankTile),
+        findsWidgets,
+      );
+      await app.dispose(tester);
+    }
+  });
+
+  testWidgets('安卓横幅：高度、页点叠在图上，减弱动态效果时不自动翻页', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    for (final (width, height) in [(390.0, 180.0), (700.0, 220.0)]) {
+      final app = await _open(
+        tester,
+        _app({
+          'home': _sections([_section('banner', type: 'banner')]),
+        }),
+        size: Size(width, 900),
+        style: AppPlatformStyle.material,
+        onData: (_) async => AppBannersResult([
+          BannerItem(image: 'https://example.com/1.jpg', title: '横幅一' * 20),
+          BannerItem(image: 'https://example.com/2.jpg', title: '横幅二'),
+        ]),
+      );
+      final pages = tester.getRect(find.byType(PageView));
+      expect(pages.height, height);
+      final dots = tester.getRect(find.byKey(_indicators));
+      expect(pages.contains(dots.center), isTrue);
+      // 标题再长也不压住页点。
+      expect(
+        tester.getRect(find.textContaining('横幅一')).right,
+        lessThan(dots.left),
+      );
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('横幅一').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await app.dispose(tester);
+    }
+  });
 
   testWidgets('Fluent sections scroll to the Layer edge', (tester) async {
     final app = await _open(
@@ -1644,10 +1771,10 @@ void main() {
       if (!wide) {
         await tester.tap(findTooltip('关闭'));
         await tester.pumpAndSettle();
-        expect(find.text('更多筛选（1）'), findsOneWidget);
+        expect(find.text('更多筛选 · 1'), findsOneWidget);
         await _tap(tester, '分类');
         expect(find.text('分类内容'), findsOneWidget);
-        expect(find.text('更多筛选（1）'), findsNothing);
+        expect(find.text('更多筛选 · 1'), findsNothing);
       }
       await app.dispose(tester);
     });
@@ -1940,8 +2067,7 @@ void main() {
     );
     await _tap(tester, '最新');
     await _tap(tester, '连载');
-    await tester.tap(findTooltip('刷新'));
-    await tester.pumpAndSettle();
+    await _refresh(tester);
     expect(_selected(tester, '最新'), isTrue);
     expect(requests[requests.length - 2].filters, {'status': 'ongoing'});
     expect(requests.last.filters, {'status': 'ongoing', 'tag': 'new'});
@@ -2166,7 +2292,7 @@ void main() {
       expect(pending.keys, ['/lower-one', '/lower-two']);
       await tester.tap(find.text('详情入口'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ActionChip, '分类入口'));
+      await tester.tap(find.widgetWithText(AppActionChip, '分类入口'));
       await _frames(tester);
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(pending.keys, ['/lower-one', '/lower-two']);
@@ -2269,8 +2395,7 @@ void main() {
     expect(calls, contains('/part11'));
 
     calls.clear();
-    await tester.tap(findTooltip('刷新'));
-    await tester.pumpAndSettle();
+    await _refresh(tester);
     expect(calls, [for (var i = 0; i < 12; i++) '/part$i']);
 
     scroll.jumpTo(0);
@@ -2489,7 +2614,7 @@ void main() {
           _section('空榜单', extra: _switch),
         ]),
       }),
-      size: const Size(900, 1500),
+      size: const Size(590, 1500),
       onData: (request) async => switch (_ruleName(request)) {
         '/banner' => AppBannersResult([
           BannerItem(
@@ -2507,8 +2632,8 @@ void main() {
         final name => _items(name),
       },
     );
-    expect(find.widgetWithText(ActionChip, '题材'), findsOneWidget);
-    expect(find.widgetWithText(SearchItemTile, '/ranking0'), findsOneWidget);
+    expect(find.widgetWithText(AppActionChip, '题材'), findsOneWidget);
+    expect(find.widgetWithText(MaterialRankTile, '/ranking0'), findsOneWidget);
     final rank = tester.widget<Text>(find.text('1'));
     expect(
       rank.style?.color,
@@ -2946,7 +3071,7 @@ void main() {
           return _items('后续');
         },
       );
-      await _tap(tester, '更多 ›');
+      await _tap(tester, '更多');
       expect(
         find.byType(layout == 'grid' ? SearchItemGrid : SearchItemList),
         findsOneWidget,

@@ -25,6 +25,7 @@ import '../source_home/source_home_page.dart';
 import '../source_home/source_home_routes.dart';
 import 'source_app_content.dart';
 import 'source_app_controller.dart';
+import 'material_source_app.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
@@ -158,6 +159,15 @@ class SourceAppPage extends ConsumerWidget {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final topTabs = fluent || WindowClass.of(context) == WindowClass.expanded;
     final showTabs = tabs.length > 1 && selected >= 0;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    // 宽屏由导航轨进入，只有从别的页面打开时才有返回按钮（画板 A4-4）。
+    final rail =
+        material &&
+        !searching &&
+        WindowClass.of(context) == WindowClass.expanded;
+    final alignTitle =
+        rail && !(ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final canSearch = supportsSourceSearch(source.manifest!);
 
     Widget tabContent() {
       final content = IndexedStack(
@@ -202,7 +212,7 @@ class SourceAppPage extends ConsumerWidget {
       },
       child: AppPage(
         fluentCaptionBackOnly: true,
-        leading: fluent
+        leading: fluent || rail
             ? null
             : AppIconButton(
                 label: '返回',
@@ -217,7 +227,10 @@ class SourceAppPage extends ConsumerWidget {
                 keyword: view.keyword,
                 onSubmit: controller.search,
               )
-            : SourceTitle(source: source),
+            : Padding(
+                padding: EdgeInsetsDirectional.only(start: alignTitle ? 12 : 0),
+                child: SourceTitle(source: source),
+              ),
         actions: [
           if (fluent &&
               (selected < 0 ||
@@ -259,19 +272,32 @@ class SourceAppPage extends ConsumerWidget {
                 ],
               ),
             ),
-          if (!fluent && !searching && tab != null)
+          // 安卓下拉刷新，「刷新」放在菜单里（画板 A1-9）。
+          if (!fluent && !material && !searching && tab != null)
             AppPageAction(
               label: '刷新',
               icon: Icons.refresh,
               onPressed: () => controller.refresh(tab),
             ),
-          if (!fluent && !searching && supportsSourceSearch(source.manifest!))
+          if (rail && canSearch)
+            AppPageAction.custom(
+              MaterialSourceSearchEntry(onTap: controller.enterSearch),
+            )
+          else if (!fluent && !searching && canSearch)
             AppPageAction(
               label: '在此源中搜索',
               icon: Icons.search,
               onPressed: controller.enterSearch,
             ),
-          if (!fluent) AppPageAction.custom(SourceMenu(source: source)),
+          if (!fluent)
+            AppPageAction.custom(
+              SourceMenu(
+                source: source,
+                onRefresh: material && !searching && tab != null
+                    ? () => controller.refresh(tab)
+                    : null,
+              ),
+            ),
         ],
         fluentTitleSelector: fluent && showTabs && !searching
             ? Padding(
@@ -603,13 +629,27 @@ class _TopTabsState extends State<_TopTabs> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AppTabBar(
-    key: const ValueKey('source-app-top-tabs'),
-    controller: _controller,
-    onTap: widget.onSelect,
-    tabs: _tabs(),
-    selectedTabs: _tabs(selected: true),
-  );
+  Widget build(BuildContext context) {
+    // 安卓的标签只有文字（画板 A4-4）。
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final bar = AppTabBar(
+      key: const ValueKey('source-app-top-tabs'),
+      controller: _controller,
+      onTap: widget.onSelect,
+      tabs: material
+          ? [for (final title in widget.titles) Text(title)]
+          : _tabs(),
+      selectedTabs: material ? null : _tabs(selected: true),
+    );
+    return material
+        ? Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: materialSourceGutter(context),
+            ),
+            child: bar,
+          )
+        : bar;
+  }
 
   List<Widget> _tabs({bool selected = false}) => [
     for (final (index, title) in widget.titles.indexed)

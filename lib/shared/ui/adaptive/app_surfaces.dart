@@ -609,12 +609,18 @@ class AppActionChip extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.avatar,
   });
   final Widget label;
   final VoidCallback onPressed;
+
+  /// 安卓放在文字前的图标。
+  final Widget? avatar;
   @override
   Widget build(BuildContext context) => _fluent(context)
       ? f.Button(onPressed: onPressed, child: label)
+      : _material(context)
+      ? _MaterialChip(label: label, avatar: avatar, onTap: onPressed)
       : ActionChip(label: label, onPressed: onPressed);
 }
 

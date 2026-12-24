@@ -68,7 +68,7 @@ void main() {
       await app.pump(tester);
       app.router.go(entry.value(_id, '/one'));
       await tester.pumpAndSettle();
-      final chip = find.widgetWithText(ActionChip, '<同源条目>');
+      final chip = find.widgetWithText(AppActionChip, '<同源条目>');
       expect(
         tester.getTopLeft(chip).dy,
         greaterThan(tester.getTopLeft(find.text('这里是简介')).dy),
@@ -76,11 +76,11 @@ void main() {
       await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(app.factory.created.single.details, ['/one', '/two']);
-      expect(find.byType(ActionChip), findsNothing);
+      expect(find.byType(AppActionChip), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(ActionChip, '作者入口'));
+      await tester.tap(find.widgetWithText(AppActionChip, '作者入口'));
       await tester.pumpAndSettle();
       expect(find.byType(SourceAppSubpage), findsOneWidget);
       expect(find.text('作者 作者甲'), findsOneWidget);
@@ -89,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(chip, findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ActionChip, '分类入口'));
+      await tester.tap(find.widgetWithText(AppActionChip, '分类入口'));
       await tester.pumpAndSettle();
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(
@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(chip, findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ActionChip, '搜索入口'));
+      await tester.tap(find.widgetWithText(AppActionChip, '搜索入口'));
       await tester.pumpAndSettle();
       expect(find.byType(SourceAppPage), findsOneWidget);
       expect(app.factory.created.single.searches, [('关键词 /&', 1)]);
@@ -140,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('条目1'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ActionChip, '分类入口'));
+    await tester.tap(find.widgetWithText(AppActionChip, '分类入口'));
     await tester.pumpAndSettle();
     expect(find.text('条目2'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -174,8 +174,8 @@ void main() {
     await app.pump(tester);
     app.router.go(ComicRoutes.detail(_id, '/one'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ActionChip, '搜索入口'), findsNothing);
-    expect(find.widgetWithText(ActionChip, '同源条目'), findsOneWidget);
+    expect(find.widgetWithText(AppActionChip, '搜索入口'), findsNothing);
+    expect(find.widgetWithText(AppActionChip, '同源条目'), findsOneWidget);
     await app.dispose(tester);
   });
   for (final change in ['禁用源', '移除目标页', '升级为不支持的 app 版本']) {
@@ -202,10 +202,10 @@ void main() {
           ),
         ],
       );
-      final author = find.widgetWithText(ActionChip, '作者入口');
+      final author = find.widgetWithText(AppActionChip, '作者入口');
       final otherLinks = [
         for (final title in ['分类入口', '同源条目', '搜索入口'])
-          find.widgetWithText(ActionChip, title),
+          find.widgetWithText(AppActionChip, title),
       ];
       await app.install(tester, [jsonEncode(manifest)]);
       await app.pump(tester);
