@@ -233,10 +233,14 @@ void main() {
     await tester.tap(find.text('开始下载'));
     await _pumpUntil(tester, find.text('已加入下载队列（1 章）'));
     await _waitDownloaded(tester, app, _comicId, _comicItem, 1);
-    // 章节列表标出已下载。
+    // 章节列表标出已下载（iOS 为文字，其他平台为图标）。
     await _pumpUntil(
       tester,
-      find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == '已下载'),
+      defaultTargetPlatform == TargetPlatform.iOS
+          ? find.text('已下载')
+          : find.byWidgetPredicate(
+              (w) => w is Icon && w.semanticLabel == '已下载',
+            ),
     );
 
     // 小说：两章全部下载（第一章含章节内分页，共两张插图）。
@@ -270,7 +274,7 @@ void main() {
     await _pumpUntil(tester, find.text('星之栖处'));
     // 等页面转场结束再点条目（冷启动时较慢，动画中点击可能落空）。
     await tester.pump(const Duration(seconds: 1));
-    if (defaultTargetPlatform == TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.windows) {
       expect(find.textContaining('1 话 · '), findsOneWidget);
       expect(find.textContaining('2 章 · '), findsOneWidget);
     } else {

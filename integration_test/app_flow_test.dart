@@ -351,13 +351,17 @@ void main() {
     app.container
         .read(routerProvider)
         .push(NovelRoutes.detail(_novelId, _novelItem));
-    // 安卓的「导出」在顶栏的「更多」里。
-    final menu = defaultTargetPlatform == TargetPlatform.android;
+    // 手机平台的「导出」在顶栏的「更多」里。
+    final menu = defaultTargetPlatform != TargetPlatform.windows;
     final exportButton = menu ? findTooltip('更多') : findAction('导出');
     await _pumpUntil(tester, exportButton);
+    await _settleTransition(tester);
 
     Future<File> export({required bool txt}) async {
-      if (menu) await _tapAndWait(tester, exportButton, find.text('导出'));
+      if (menu) {
+        await _tapAndWait(tester, exportButton, find.text('导出'));
+        await _settleTransition(tester);
+      }
       await _tapAndWait(
         tester,
         menu ? find.text('导出') : exportButton,
@@ -455,7 +459,7 @@ void main() {
     await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      find.widgetWithText(AppButton, '安装'),
+      find.text('安装'),
       find.text(android ? '访问的域名' : '将访问的主机'),
     );
     expect(
@@ -499,7 +503,11 @@ void main() {
     // 「全部更新」：逐个预览，新增主机高亮并需再次确认。
     await _tapAndWait(
       tester,
-      findTooltip(android ? '规则仓库，1 个可更新' : '规则仓库'),
+      findTooltip(
+        defaultTargetPlatform == TargetPlatform.windows
+            ? '规则仓库'
+            : '规则仓库，1 个可更新',
+      ),
       find.text('全部更新'),
     );
     await _settleTransition(tester);
