@@ -320,6 +320,25 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('Android「我的」读取下载时不误报「还没有下载」', (tester) async {
+    final items = StreamController<List<DownloadItem>>();
+    addTearDown(items.close);
+    final app = AppHarness(
+      FakeFactory(),
+      style: AppPlatformStyle.material,
+      overrides: [downloadItemsProvider.overrideWith((ref) => items.stream)],
+    );
+    await app.pump(tester, size: const Size(390, 800));
+    app.router.go(MeRoutes.root);
+    await tester.pumpAndSettle();
+    expect(find.text('正在统计…'), findsOneWidget);
+    expect(find.text('还没有下载'), findsNothing);
+    items.add(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('还没有下载'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   testWidgets('Android 停留在「我的」时，下载完成后重新统计占用', (tester) async {
     final now = DateTime(2026, 12, 17);
     DownloadUnit unit(DownloadStatus status) => DownloadUnit(

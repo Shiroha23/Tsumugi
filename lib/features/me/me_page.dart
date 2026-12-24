@@ -116,7 +116,7 @@ class _MaterialMePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 外壳一直保留本页，下载增删后要重新统计。
     listenDownloadUsage(ref);
-    final downloads = ref.watch(downloadItemsProvider).value?.length;
+    final downloads = ref.watch(downloadItemsProvider);
     final bytes = ref.watch(downloadTotalBytesProvider).value;
     Widget row(IconData icon, String title, String subtitle, String route) =>
         AppListTile(
@@ -133,17 +133,15 @@ class _MaterialMePage extends ConsumerWidget {
         AppSettingsGroup(
           children: [
             row(Icons.history, '历史', '最近阅读与观看的进度', MeRoutes.history),
-            row(
-              Icons.download_outlined,
-              '下载',
-              downloads == null || downloads == 0
-                  ? '还没有下载'
-                  : [
-                      '已下载 $downloads 部',
-                      if (bytes != null) '占用 ${formatBytes(bytes)}',
-                    ].join(' · '),
-              MeRoutes.downloads,
-            ),
+            row(Icons.download_outlined, '下载', switch (downloads) {
+              AsyncValue(value: final items?) when items.isEmpty => '还没有下载',
+              AsyncValue(value: final items?) => [
+                '已下载 ${items.length} 部',
+                if (bytes != null) '占用 ${formatBytes(bytes)}',
+              ].join(' · '),
+              AsyncError() => '无法统计占用',
+              _ => '正在统计…',
+            }, MeRoutes.downloads),
           ],
         ),
         AppSettingsGroup(
