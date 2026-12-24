@@ -322,6 +322,102 @@ class _RenderMinTapTarget extends RenderShiftedBox {
   }
 }
 
+/// 正文里的文字链接：14 Medium、primary。上下的行距很小，占位不变，
+/// 触控区与读屏区域向外扩到 48（相邻的文字应包 [IgnorePointer]）。只用于安卓页面。
+class AppTextLink extends StatefulWidget {
+  const AppTextLink(
+    this.label, {
+    super.key,
+    this.semanticLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  State<AppTextLink> createState() => _AppTextLinkState();
+}
+
+class _AppTextLinkState extends State<AppTextLink> with _KeyboardHighlight {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _ExpandedTapArea(
+      child: Semantics(
+        link: true,
+        child: InkWell(
+          onTap: widget.onTap,
+          onFocusChange: (value) => setState(() => _focused = value),
+          borderRadius: BorderRadius.circular(4),
+          overlayColor: _stateLayer(theme.colorScheme.primary),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ShapeDecoration(
+              shape: _rounded(4).copyWith(
+                side: _focused && _keyboard
+                    ? _focusRing(context)
+                    : BorderSide.none,
+              ),
+            ),
+            child: Text(
+              widget.label,
+              semanticsLabel: widget.semanticLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandedTapArea extends SingleChildRenderObjectWidget {
+  const _ExpandedTapArea({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderExpandedTapArea();
+}
+
+class _RenderExpandedTapArea extends RenderProxyBox {
+  Rect get _area => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: math.max(kMinInteractiveDimension, size.width),
+    height: math.max(kMinInteractiveDimension, size.height),
+  );
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    final child = this.child;
+    if (child == null || !_area.contains(position)) return false;
+    final center = size.center(Offset.zero);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(center),
+      position: center,
+      hitTest: (result, position) => child.hitTest(result, position: center),
+    );
+  }
+
+  @override
+  Rect get semanticBounds => _area;
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    config.isSemanticBoundary = true;
+    config.isMergingSemanticsOfDescendants = true;
+  }
+}
+
 /// 连接式按钮组的一项：外侧圆角始终为全圆角，内侧圆角为 [inner]。
 class _ConnectedBorder extends OutlinedBorder {
   const _ConnectedBorder({

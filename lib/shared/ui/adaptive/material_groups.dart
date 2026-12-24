@@ -228,6 +228,7 @@ class _GroupRow extends StatelessWidget {
     this.padding,
     this.gap = 16,
     this.minHeight = 0,
+    this.selected = false,
   });
 
   final OutlinedBorder shape;
@@ -242,17 +243,25 @@ class _GroupRow extends StatelessWidget {
   final double gap;
   final double minHeight;
 
+  /// 当前项：secondaryContainer 底、onSecondaryContainer 字。
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface;
     Color tone(Color color) =>
         enabled ? color : scheme.onSurface.withValues(alpha: 0.38);
     return _TapSurface(
       color: _DraggedRow.of(context)
           ? Colors.transparent
+          : selected
+          ? scheme.secondaryContainer
           : scheme.surfaceContainer,
-      foreground: scheme.onSurface,
+      foreground: foreground,
       shape: shape,
       onTap: enabled ? onTap : null,
       onLongPress: enabled ? onLongPress : null,
@@ -273,13 +282,13 @@ class _GroupRow extends StatelessWidget {
               ),
             Expanded(
               child: Column(
+                // 高度固定时（AppGridCell）文字仍要垂直居中。
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
                   DefaultTextStyle(
-                    style: text.bodyLarge!.copyWith(
-                      color: tone(scheme.onSurface),
-                    ),
+                    style: text.bodyLarge!.copyWith(color: tone(foreground)),
                     child: title,
                   ),
                   if (subtitle case final subtitle?)
@@ -340,6 +349,105 @@ class AppCardRow extends StatelessWidget {
     trailing: trailing,
     onTap: onTap,
   );
+}
+
+/// 网格里的一项（宽屏详情的章节）：高 52、圆角 12。只用于安卓页面。
+class AppGridCell extends StatelessWidget {
+  const AppGridCell({
+    super.key,
+    required this.title,
+    this.semanticLabel,
+    this.titleStyle = const TextStyle(),
+    this.note,
+    this.trailing,
+    this.selected = false,
+    required this.onTap,
+  });
+
+  final String title;
+  final String? semanticLabel;
+  final TextStyle titleStyle;
+
+  /// 标题右侧的 12 号小字；一行放不下时移到标题下面，不挤掉标题。
+  final String? note;
+  final Widget? trailing;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _gap = 8.0;
+
+  /// 固定网格行高时用：默认字号为 52，字号放大后按两行文字撑开。
+  static double heightOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return math.max(52, scaler.scale(15) * 1.5 + scaler.scale(12) * 1.4 + 10);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyLarge!.merge(titleStyle);
+    final noteStyle = theme.textTheme.bodySmall!.copyWith(
+      color: selected
+          ? theme.colorScheme.onSecondaryContainer
+          : theme.colorScheme.onSurfaceVariant,
+    );
+    double widthOf(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final titleText = Text(
+      title,
+      semanticsLabel: semanticLabel,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
+    );
+    final noteText = note == null
+        ? null
+        : Text(
+            note!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: noteStyle,
+          );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inline =
+            noteText != null &&
+            widthOf(title, style) + widthOf(note!, noteStyle) + _gap <=
+                constraints.maxWidth - 32 - (trailing == null ? 0 : 18 + _gap);
+        return Semantics(
+          selected: selected,
+          child: _GroupRow(
+            shape: _rounded(12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            gap: _gap,
+            selected: selected,
+            title: inline
+                ? Row(
+                    spacing: _gap,
+                    children: [
+                      Expanded(child: titleText),
+                      noteText,
+                    ],
+                  )
+                : titleText,
+            subtitle: inline ? null : noteText,
+            trailing: trailing,
+            onTap: onTap,
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// 设置里的颜色色块：44×44、圆角 14，触控区 48；选中时加对勾。只用于安卓页面。

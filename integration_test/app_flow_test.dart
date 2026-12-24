@@ -351,12 +351,16 @@ void main() {
     app.container
         .read(routerProvider)
         .push(NovelRoutes.detail(_novelId, _novelItem));
-    await _pumpUntil(tester, find.widgetWithText(AppButton, '导出'));
+    // 安卓的「导出」在顶栏的「更多」里。
+    final menu = defaultTargetPlatform == TargetPlatform.android;
+    final exportButton = menu ? findTooltip('更多') : findAction('导出');
+    await _pumpUntil(tester, exportButton);
 
     Future<File> export({required bool txt}) async {
+      if (menu) await _tapAndWait(tester, exportButton, find.text('导出'));
       await _tapAndWait(
         tester,
-        find.widgetWithText(AppButton, '导出'),
+        menu ? find.text('导出') : exportButton,
         find.text('导出小说'),
       );
       if (txt) {

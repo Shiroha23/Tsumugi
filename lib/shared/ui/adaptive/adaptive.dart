@@ -10,9 +10,11 @@ import 'package:flutter/rendering.dart'
         BoxParentData,
         RenderFractionalTranslation,
         RenderPhysicalShape,
+        RenderProxyBox,
         RenderShiftedBox;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsRole;
+import 'package:flutter/semantics.dart'
+    show SemanticsBinding, SemanticsConfiguration, SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart' as m3e;
 import 'package:material_ui/material_ui.dart';

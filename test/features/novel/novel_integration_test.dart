@@ -9,6 +9,7 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
+import '../../tooltip_finder.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
@@ -84,7 +85,7 @@ void main() {
     expect(find.text('已完结'), findsOneWidget);
     expect(find.text('章节（2）'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(AppButton, '收藏'));
+    await tester.tap(findAction('收藏'));
     await tester.pumpAndSettle();
     final entry = await tester.runAsync(
       () => LibraryRepository(app.db).get(_sourceId, _itemId),
@@ -133,11 +134,8 @@ void main() {
     app.router.push(NovelRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppButton, '继续阅读'), findsOneWidget);
-    expect(find.text('上次读到：第二章 雨季'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == '上次读到'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(AppButton, '第二章 雨季'), findsOneWidget);
+    expect(find.text('上次读到'), findsOneWidget);
     await tester.tap(find.widgetWithText(AppButton, '继续阅读'));
     await tester.pumpAndSettle();
     expect(

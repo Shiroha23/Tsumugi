@@ -187,6 +187,22 @@ class AppChip extends StatelessWidget {
             child: label,
           ),
         )
+      : _material(context)
+      ? Container(
+          constraints: const BoxConstraints(minHeight: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: DefaultTextStyle.merge(
+            style: AppTypography.of(context).supporting
+                .copyWith(fontWeight: FontWeight.w500, height: 18 / 13),
+            child: label,
+          ),
+        )
       : Chip(label: label, visualDensity: visualDensity);
 }
 

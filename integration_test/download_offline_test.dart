@@ -34,13 +34,13 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 const _comicId = 'com.example.mock.comic.script';
@@ -223,11 +223,7 @@ void main() {
     // 漫画：只下载第 1 话（mock 站点只有这一话的页面）。
     router.push(ComicRoutes.detail(_comicId, _comicItem));
     await _pumpUntil(tester, find.text('第 1 话 落脚点'));
-    await _tapAndWait(
-      tester,
-      find.widgetWithText(AppButton, '下载'),
-      find.text('开始下载'),
-    );
+    await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
     await tester.tap(find.text('起止章节'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('download-range-到')));
@@ -238,18 +234,17 @@ void main() {
     await _pumpUntil(tester, find.text('已加入下载队列（1 章）'));
     await _waitDownloaded(tester, app, _comicId, _comicItem, 1);
     // 章节列表标出已下载。
-    await _pumpUntil(tester, find.byIcon(Icons.download_done));
+    await _pumpUntil(
+      tester,
+      find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == '已下载'),
+    );
 
     // 小说：两章全部下载（第一章含章节内分页，共两张插图）。
     router.push(NovelRoutes.detail(_novelId, _novelItem));
     await _pumpUntil(tester, find.text('第二章 雨季'));
     // 等转场结束、下层详情页离屏（宽屏为淡入）。
     await tester.pump(const Duration(milliseconds: 400));
-    await _tapAndWait(
-      tester,
-      find.widgetWithText(AppButton, '下载'),
-      find.text('开始下载'),
-    );
+    await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
     await tester.tap(find.text('开始下载'));
     await _pumpUntil(tester, find.text('已加入下载队列（2 章）'));
     await _waitDownloaded(tester, app, _novelId, _novelItem, 2);

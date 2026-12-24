@@ -208,7 +208,6 @@ abstract final class AppIcons {
       Icons.clear => Icons.clear_rounded,
       Icons.play_arrow => Icons.play_arrow_rounded,
       Icons.download => Icons.download_rounded,
-      Icons.download_outlined => Icons.download_rounded,
       Icons.palette_outlined => Icons.palette_rounded,
       Icons.smart_display_outlined => Icons.smart_display_rounded,
       Icons.info_outline => Icons.info_outline_rounded,

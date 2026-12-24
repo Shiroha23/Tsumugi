@@ -8,8 +8,8 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/runtime/source_runtime.dart';
 import 'package:tsumugi/sources/source.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
+import '../../tooltip_finder.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
@@ -67,7 +67,9 @@ void main() {
     await app.pump(tester);
     app.router.push(NovelRoutes.detail(_sourceId, _itemId));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppButton, '导出'));
+    await tester.tap(findTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('导出'));
     await tester.pumpAndSettle();
     expect(find.text('导出小说'), findsOneWidget);
   }

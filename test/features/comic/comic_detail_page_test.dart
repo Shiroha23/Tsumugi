@@ -9,11 +9,14 @@ import 'package:tsumugi/features/common/detail/media_detail_page.dart';
 import 'package:tsumugi/features/downloads/download_dialog.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 
+import '../../tooltip_finder.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
@@ -295,7 +298,7 @@ void main() {
 
       final page = tester.element(find.byType(MediaDetailPage));
       if (dialog) {
-        await tester.tap(find.widgetWithText(AppButton, '下载'));
+        await tester.tap(findAction('下载'));
       } else {
         unawaited(
           showAppMenu<int>(
@@ -336,7 +339,7 @@ void main() {
       final placeholder = find.byType(SkeletonCover);
       final position = tester.getTopLeft(placeholder);
       final size = tester.getSize(placeholder);
-      expect(find.byType(SkeletonTile), findsWidgets);
+      expect(find.byType(SkeletonLine), findsWidgets);
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
       detail.complete(
@@ -348,7 +351,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(SkeletonCover), findsNothing);
-      expect(find.byType(SkeletonTile), findsNothing);
+      expect(find.byType(SkeletonLine), findsNothing);
       expect(find.text('作品详情'), findsWidgets);
       expect(find.text('测试章节'), findsOneWidget);
       final cover = find.byType(CoverImage);
@@ -408,6 +411,64 @@ void main() {
     expect(reader.itemId, _itemId);
     expect(reader.unitId, '/comic/book/1/chapter/2');
 
+    await app.dispose(tester);
+  });
+
+  testWidgets('安卓：取消收藏可以撤销，源名进入该源', (tester) async {
+    final app = AppHarness(
+      FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),
+      style: AppPlatformStyle.material,
+    );
+    await app.install(tester, [fakeManifestJson('com.example.a', name: '源甲')]);
+    await app.pump(tester, size: const Size(390, 800));
+    app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('收藏'));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('取消收藏'));
+    await tester.pumpAndSettle();
+    expect(findAction('收藏'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(findAction('取消收藏'), findsOneWidget);
+
+    // 文字只有 20 高，触控区扩到 48。
+    final link = tester.getRect(find.text('源甲 ›'));
+    await tester.tapAt(link.center + const Offset(0, 20));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/source/com.example.a');
+    await app.dispose(tester);
+  });
+
+  testWidgets('安卓宽屏：当前章节放不下进度时不挤掉标题', (tester) async {
+    final app = AppHarness(
+      FakeFactory((m) => FakeSource(m, onDetail: (_) async => _detail)),
+      style: AppPlatformStyle.material,
+    );
+    await app.install(tester, [fakeManifestJson('com.example.a')]);
+    await tester.runAsync(
+      () => app.container
+          .read(historyRepositoryProvider)
+          .recordProgress(
+            const LibraryItem(
+              sourceId: 'com.example.a',
+              itemId: _itemId,
+              title: '星之栖处',
+              mediaType: MediaType.comic,
+            ),
+            unitId: '/comic/book/1/chapter/2',
+            unitTitle: '第 2 话',
+            page: 1199,
+          ),
+    );
+    await app.pump(tester, size: const Size(1040, 800));
+    app.router.push(ComicRoutes.detail('com.example.a', _itemId));
+    await tester.pumpAndSettle();
+    final title = tester.getRect(find.text('第 2 话'));
+    final other = tester.getRect(find.text('第 1 话'));
+    expect(title.width, greaterThan(other.width - 1));
+    expect(find.text('读到第 1200 页'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await app.dispose(tester);
   });
 

@@ -222,7 +222,7 @@ void main() {
     // 1. 详情页「下载」：线路 A 第 1 集，清晰度默认第一个（720p）。
     router.push(VideoRoutes.detail(_sourceId, _itemId));
     await _pumpUntil(tester, () => _found(find.text('第 1 集')), reason: '详情');
-    final downloadButton = find.widgetWithText(AppButton, '下载');
+    final downloadButton = findAction('下载');
     await tester.ensureVisible(downloadButton);
     await tester.tap(downloadButton);
     await _pumpUntil(
