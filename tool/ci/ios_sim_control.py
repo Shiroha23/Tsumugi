@@ -21,6 +21,7 @@ integration_test 的截图拿不到系统合成的结果（原生视图、液态
 
 import pathlib
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -77,9 +78,13 @@ def record(q):
     recording = subprocess.Popen(
         ["xcrun", "simctl", "io", UDID, "recordVideo", "--codec=h264", "--force",
          output(q, ".mp4")],
+        stderr=subprocess.PIPE, text=True,
     )
-    time.sleep(2)  # 录制进程启动需要时间，太早操作会漏掉开头。
-    return "recording"
+    # 真正开始录制时 simctl 会输出 Recording started；太早操作会漏掉开头。
+    ready, _, _ = select.select([recording.stderr], [], [], 40)
+    line = recording.stderr.readline().strip() if ready else "no output"
+    time.sleep(1)
+    return f"recording: {line}"
 
 
 def record_stop(_):
