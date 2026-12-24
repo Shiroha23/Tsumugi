@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/theme/cupertino_tokens.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/widgets/window_class.dart';
@@ -64,9 +66,15 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
   }
 
   Future<void> _confirmRemove(InstalledSource source) async {
+    final deleteDownloads = await _askRemove(source);
+    if (deleteDownloads != null) await _remove(source, deleteDownloads);
+  }
+
+  /// 确认删除；结果为是否同时删除下载，取消时为 null。
+  Future<bool?> _askRemove(InstalledSource source) async {
     final downloads = ref.read(downloadManagerProvider);
     final hasDownloads = await downloads.repository.hasSource(source.id);
-    if (!mounted) return;
+    if (!mounted) return null;
     var deleteDownloads = false;
     final ok = await showAppDialog<bool>(
       context: context,
@@ -98,8 +106,13 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         ),
       ],
     );
-    if (ok != true) return;
-    if (deleteDownloads) await downloads.deleteSource(source.id);
+    return ok == true ? deleteDownloads : null;
+  }
+
+  Future<void> _remove(InstalledSource source, bool deleteDownloads) async {
+    if (deleteDownloads) {
+      await ref.read(downloadManagerProvider).deleteSource(source.id);
+    }
     // 先取会话管理器：即使它此前尚未创建，删除也会立即清理该源的 Cookie 文件，
     // 不依赖之后的 registry 推送。
     final sessions = ref.read(sourceSessionsProvider);
@@ -146,6 +159,136 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     final byId = {for (final s in group) s.id: s};
     if (!pending.every(byId.containsKey)) return group;
     return [for (final id in pending) byId[id]!];
+  }
+
+  // --- iOS（ios.md §5.8）---
+
+  /// 左滑确认时是否选了同时删除下载。确认后到行滑走之间列表可能重建，不能放在行里。
+  bool _deleteDownloads = false;
+
+  Widget _cupertinoPage(
+    AsyncValue<List<InstalledSource>> sources,
+    int updates,
+  ) {
+    final all = sources.value ?? const [];
+    final groups = [
+      for (final type in MediaType.values)
+        (
+          type,
+          _ordered(type, [
+            for (final s in all)
+              if (s.type == type) s,
+          ]),
+        ),
+    ].where((g) => g.$2.isNotEmpty).toList();
+    return CupertinoGroupedPage.slivers(
+      title: '源管理',
+      gap: 12,
+      onRefresh: () async {
+        ref.invalidate(installedSourcesProvider());
+        await ref.read(installedSourcesProvider().future);
+      },
+      actions: [
+        AppPageAction.custom(
+          AppIconButton(
+            onPressed: _openRepositories,
+            label: updates > 0 ? '规则仓库，$updates 个可更新' : '规则仓库',
+            icon: Badge(
+              isLabelVisible: updates > 0,
+              label: Text('$updates'),
+              child: const AppIcon(Icons.inventory_2_outlined),
+            ),
+          ),
+        ),
+        AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
+      ],
+      status: switch (sources) {
+        AsyncValue(:final value?) when value.isEmpty => CupertinoStatusView(
+          icon: Icons.extension_outlined,
+          title: '还没有安装任何源',
+          description: '从文件、剪贴板导入源，或从规则仓库安装。',
+          actions: [
+            CupertinoActionButton(
+              style: CupertinoActionStyle.prominent,
+              label: '导入源',
+              onPressed: _import,
+            ),
+          ],
+        ),
+        AsyncValue(value: null, :final error?) => CupertinoStatusView(
+          icon: Icons.error_outline_rounded,
+          title: '读取已安装的源失败',
+          description: '$error',
+          screenTop: 270,
+        ),
+        _ => null,
+      },
+      slivers: [
+        if (!sources.hasValue)
+          const SliverToBoxAdapter(
+            child: CupertinoSkeletonGroup(
+              rowHeight: 64,
+              leading: Size(32, 32),
+              leadingRadius: 8,
+            ),
+          )
+        else
+          for (final (i, (type, group)) in groups.indexed)
+            CupertinoSliverGroup(
+              title: type.label,
+              footer: i == groups.length - 1 ? '长按拖动可调整顺序；向左轻扫可删除源。' : null,
+              itemCount: group.length,
+              onReorder: (from, to) => _reorder(type, group, from, to),
+              itemBuilder: (_, i) => _cupertinoRow(group[i]),
+            ),
+      ],
+    );
+  }
+
+  Widget _cupertinoRow(InstalledSource source) {
+    final status = ref.watch(sourceRepositoryStatusProvider)[source.id];
+    final m = source.manifest;
+    void showActions([Offset? position]) =>
+        _showActions(source, status, position);
+    return CupertinoSwipeAction(
+      key: ValueKey(source.id),
+      confirm: () async {
+        final answer = await _askRemove(source);
+        _deleteDownloads = answer ?? false;
+        return answer != null;
+      },
+      onAction: () => _remove(source, _deleteDownloads),
+      child: AppActionRegion(
+        onContextMenu: showActions,
+        child: CupertinoGroupRow(
+          minHeight: 64,
+          trailingInset: CupertinoGroupRow.switchInset,
+          leading: SourceMonogram(name: source.name, size: 32),
+          title: Text(
+            source.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            source.loadError ?? _sourceSubtitle(source, status),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: m == null
+                ? TextStyle(color: AppleColors.red.resolveFrom(context))
+                : null,
+          ),
+          trailing: AppSwitch(
+            value: source.enabled,
+            semanticLabel: '启用 ${source.name}',
+            onChanged: m == null
+                ? null
+                : (v) =>
+                      ref.read(sourceRegistryProvider).setEnabled(source.id, v),
+          ),
+          onTap: showActions,
+        ),
+      ),
+    );
   }
 
   // --- 安卓（android.md §5.5、画板 A1-5、A2-11、A2-12）---
@@ -343,18 +486,18 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _materialPage(context, sources, updates);
     }
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return _cupertinoPage(sources, updates);
+    }
     final hasSources = sources.value?.isNotEmpty == true;
-    final showSelector = fluent && !_sorting && hasSources;
-    final insets = fluent
-        ? fluentPageInsets(context).copyWith(top: 0)
-        : EdgeInsets.zero;
+    final showSelector = !_sorting && hasSources;
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     final content = switch (sources) {
       AsyncValue(:final value?) when value.isEmpty => Padding(
         padding: insets,
-        child: _emptySources(fluent),
+        child: _emptySources(),
       ),
-      AsyncValue(:final value?) when fluent && !_sorting => _buildList([
+      AsyncValue(:final value?) when !_sorting => _buildList([
         for (final source in value)
           if ((_type == null || source.type == _type) &&
               source.name.toLowerCase().contains(_filter))
@@ -369,7 +512,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         ),
       ),
       _ => SkeletonList(
-        padding: fluent ? MediaQuery.paddingOf(context) + insets : null,
+        padding: MediaQuery.paddingOf(context) + insets,
         header: const Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: SkeletonLine(width: 88),
@@ -414,8 +557,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
               ),
               AppPageAction.custom(const SizedBox(width: 8)),
             ]
-          : fluent
-          ? [
+          : [
               AppPageAction.custom(
                 Wrap(
                   spacing: 8,
@@ -465,58 +607,25 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
                   ],
                 ),
               ),
-            ]
-          : [
-              AppPageAction(
-                onPressed: () => setState(() => _sorting = true),
-                label: '排序',
-                icon: Icons.swap_vert,
-              ),
-              AppPageAction.custom(
-                AppIconButton(
-                  onPressed: _openRepositories,
-                  label: '规则仓库',
-                  icon: Badge(
-                    isLabelVisible: updates > 0,
-                    label: Text('$updates'),
-                    child: const AppIcon(Icons.inventory_2_outlined),
-                  ),
-                ),
-              ),
-              AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),
             ],
-      body: fluent
-          ? FluentSelectorTransition(
-              index: showSelector ? (_type?.index ?? -1) + 1 : null,
-              child: content,
-            )
-          : content,
+      body: FluentSelectorTransition(
+        index: showSelector ? (_type?.index ?? -1) + 1 : null,
+        child: content,
+      ),
     );
   }
 
-  Widget _emptySources(bool fluent) {
-    final import = AppButton(
+  Widget _emptySources() => EmptyState(
+    icon: Icons.extension_outlined,
+    message: '还没有安装任何源',
+    action: AppButton(
       onPressed: _import,
       icon: const Icon(Icons.add),
       child: const Text('导入源'),
-    );
-    final empty = EmptyState(
-      icon: Icons.extension_outlined,
-      message: '还没有安装任何源',
-      action: fluent ? import : null,
-    );
-    return fluent
-        ? empty
-        : Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [empty, import],
-            ),
-          );
-  }
+    ),
+  );
 
   Widget _buildList(List<InstalledSource> all) {
-    final style = AppPlatformStyle.of(context);
     final groups = {
       for (final type in MediaType.values)
         type: [
@@ -525,7 +634,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         ],
     }..removeWhere((_, list) => list.isEmpty);
 
-    if (all.isEmpty && style == AppPlatformStyle.fluent) {
+    if (all.isEmpty) {
       return Padding(
         padding: fluentPageInsets(context).copyWith(top: 0),
         child: const EmptyState(icon: Icons.search, message: '没有符合筛选条件的源'),
@@ -541,18 +650,13 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     ];
     return CustomScrollView(
       slivers: [
-        if (style == AppPlatformStyle.fluent)
-          SliverPadding(
-            padding: fluentPageInsets(context).copyWith(top: 0, bottom: 24),
-            sliver: SliverConstrainedCrossAxis(
-              maxExtent: fluentContentMaxWidth,
-              sliver: SliverMainAxisGroup(slivers: slivers),
-            ),
-          )
-        else ...[
-          ...slivers,
-          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-        ],
+        SliverPadding(
+          padding: fluentPageInsets(context).copyWith(top: 0, bottom: 24),
+          sliver: SliverConstrainedCrossAxis(
+            maxExtent: fluentContentMaxWidth,
+            sliver: SliverMainAxisGroup(slivers: slivers),
+          ),
+        ),
       ],
     );
   }
@@ -666,27 +770,13 @@ class _GroupHeader extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: FluentGroupHeading('${type.label}（$count）'),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        '${type.label}（$count）',
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: FluentGroupHeading('${type.label}（$count）'),
+  );
 }
 
-/// 源管理的一行：只有启用开关；点行打开操作面板。排序模式下开关换成拖动柄，点行无效。
+/// Windows 源管理的一行：点行打开操作菜单。排序模式下只有拖动柄，点行无效。
 class _SourceTile extends StatelessWidget {
   const _SourceTile({
     super.key,
@@ -711,22 +801,8 @@ class _SourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final m = source.manifest;
-    final host = m == null ? null : Uri.tryParse(m.baseUrl)?.host;
     final subtitle =
-        source.loadError ??
-        [
-          'v${source.version}',
-          if (m != null) m.engine.label,
-          if (host != null && host.isNotEmpty) host,
-          if (m?.nsfw ?? false) 'NSFW',
-          if (!source.enabled) '已停用',
-          ?switch (repositoryStatus) {
-            SourceUpdateAvailable(:final entry) => '可更新到 ${entry.version}',
-            SourceUpdateNeedsClient(:final entry) => '${entry.version} 需要更新客户端',
-            SourceRepositoryRemoved() => '仓库已移除',
-            null => null,
-          },
-        ].join(' · ');
+        source.loadError ?? _sourceSubtitle(source, repositoryStatus);
     final muted = theme.colorScheme.onSurfaceVariant;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent && !sorting) {
       return Padding(
@@ -779,48 +855,56 @@ class _SourceTile extends StatelessWidget {
 
     return Material(
       type: MaterialType.transparency,
-      child: AppActionRegion(
-        onContextMenu: sorting ? null : onActions,
-        child: AppListTile(
-          leading: Icon(
-            m == null ? Icons.error_outline : source.type.icon,
-            color: m == null
-                ? theme.colorScheme.error
-                : source.enabled
-                ? null
-                : muted,
+      child: AppListTile(
+        leading: Icon(
+          m == null ? Icons.error_outline : source.type.icon,
+          color: m == null
+              ? theme.colorScheme.error
+              : source.enabled
+              ? null
+              : muted,
+        ),
+        title: Text(
+          source.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: source.enabled ? null : TextStyle(color: muted),
+        ),
+        subtitle: Text(
+          subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
+        ),
+        trailing: ReorderableDragStartListener(
+          index: index,
+          child: const Padding(
+            padding: EdgeInsets.all(8),
+            child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
           ),
-          title: Text(
-            source.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: source.enabled ? null : TextStyle(color: muted),
-          ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: m == null ? TextStyle(color: theme.colorScheme.error) : null,
-          ),
-          onTap: sorting ? null : onActions,
-          onLongPress: sorting ? null : onActions,
-          trailing: sorting
-              ? ReorderableDragStartListener(
-                  index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: AppIcon(Icons.drag_handle, semanticLabel: '拖动排序'),
-                  ),
-                )
-              : AppSwitch(
-                  value: source.enabled,
-                  semanticLabel: '启用 ${source.name}',
-                  onChanged: m == null ? null : onEnabledChanged,
-                ),
         ),
       ),
     );
   }
+}
+
+/// 「v1.0.0 · 声明式 · example.com」，后面是停用与仓库状态。
+String _sourceSubtitle(InstalledSource source, SourceRepositoryStatus? status) {
+  final m = source.manifest;
+  final host = m == null ? null : Uri.tryParse(m.baseUrl)?.host;
+  return [
+    'v${source.version}',
+    if (m != null) m.engine.label,
+    if (host != null && host.isNotEmpty) host,
+    if (m?.nsfw ?? false) 'NSFW',
+    if (!source.enabled) '已停用',
+    ?switch (status) {
+      SourceUpdateAvailable(:final entry) => '可更新到 ${entry.version}',
+      SourceUpdateNeedsClient(:final entry) => '${entry.version} 需要更新客户端',
+      SourceRepositoryRemoved() => '仓库已移除',
+      null => null,
+    },
+  ].join(' · ');
 }
 
 enum _SourceAction { open, update, settings, login, clearSession, remove }

@@ -2,8 +2,11 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/theme/app_tokens.dart';
+import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
 import '../../../shared/ui/platform_style.dart';
@@ -15,6 +18,7 @@ import '../../../sources/repository/providers.dart';
 import '../../settings/fluent_settings_page.dart';
 import '../labels.dart';
 import '../material_source_views.dart';
+import '../source_monogram.dart';
 import '../sources_routes.dart';
 import 'repository_install_dialog.dart';
 import '../source_message_box.dart';
@@ -347,6 +351,144 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     );
   }
 
+  /// iOS（ios.md §5.10、画板 10）：条件收在右上的菜单里，分组标题写出当前条件。
+  Widget _buildCupertino(
+    AsyncValue<List<SubscribedRepository>> repositories,
+    SubscribedRepository? repo,
+    Map<String, InstalledSource> installed,
+  ) {
+    if (repo == null) {
+      return CupertinoGroupedPage.slivers(
+        title: '仓库详情',
+        status: switch (repositories) {
+          AsyncValue(value: _?) => const CupertinoStatusView(
+            icon: Icons.inventory_2_outlined,
+            title: '仓库已退订',
+          ),
+          AsyncValue(:final error?) => CupertinoStatusView(
+            icon: Icons.error_outline_rounded,
+            title: '读取仓库失败',
+            description: '$error',
+            screenTop: 270,
+          ),
+          _ => null,
+        },
+        slivers: const [
+          SliverToBoxAdapter(
+            child: CupertinoSkeletonGroup(
+              rowHeight: 60,
+              leading: Size(32, 32),
+              leadingRadius: 8,
+            ),
+          ),
+        ],
+      );
+    }
+    final types = {for (final e in repo.entries) e.type};
+    final langs = {for (final e in repo.entries) ?e.lang}.toList()..sort();
+    // 刷新后索引里可能不再有所选的类型或语言：视为没有筛选，避免无法清除。
+    final type = types.contains(_type) ? _type : null;
+    final lang = langs.contains(_lang) ? _lang : null;
+    final visible = [
+      for (final e in repo.entries)
+        if ((type == null || e.type == type) &&
+            (lang == null || e.lang == lang) &&
+            !(_hideNsfw && e.nsfw) &&
+            e.name.toLowerCase().contains(_query))
+          e,
+    ];
+    AppMenuItem<VoidCallback> item(
+      String label,
+      bool selected,
+      VoidCallback change, {
+      bool divider = false,
+    }) => AppMenuItem(
+      value: () => setState(change),
+      label: label,
+      selected: selected,
+      dividerBefore: divider,
+    );
+    return CupertinoGroupedPage.slivers(
+      title: repo.name,
+      gap: 12,
+      actions: [
+        if (repo.entries.isNotEmpty)
+          AppPageAction.custom(
+            AppMenuButton<VoidCallback>(
+              tooltip: '筛选',
+              icon: const Icon(Icons.filter_list_rounded),
+              onSelected: (change) => change(),
+              items: [
+                item('全部类型', type == null, () => _type = null),
+                for (final t in MediaType.values)
+                  if (types.contains(t))
+                    item(t.label, type == t, () => _type = t),
+                if (langs.isNotEmpty)
+                  item('全部语言', lang == null, () => _lang = null, divider: true),
+                for (final l in langs) item(l, lang == l, () => _lang = l),
+                item(
+                  '隐藏 NSFW',
+                  _hideNsfw,
+                  () => _hideNsfw = !_hideNsfw,
+                  divider: true,
+                ),
+              ],
+            ),
+          ),
+      ],
+      slivers: [
+        if (repo.lastError case final error?)
+          SliverToBoxAdapter(
+            child: CupertinoGroup(
+              footer: repo.index == null ? null : '以下为上次成功取得的列表。',
+              children: [
+                CupertinoGroupRow(
+                  leading: Icon(
+                    Icons.warning_rounded,
+                    size: 22,
+                    color: AppleColors.orange.resolveFrom(context),
+                  ),
+                  title: const Text('上次检查失败'),
+                  subtitle: Text(repo.lastErrorMessage ?? error.name),
+                ),
+              ],
+            ),
+          ),
+        if (repo.entries.isNotEmpty)
+          SliverToBoxAdapter(
+            child: AppTextField(
+              key: const ValueKey('repository-filter'),
+              hintText: '在此仓库中搜索',
+              prefix: const Icon(Icons.search_rounded),
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            ),
+          ),
+        if (visible.isEmpty)
+          SliverToBoxAdapter(
+            child: CupertinoStatusView(
+              icon: Icons.extension_outlined,
+              title: repo.index == null ? '无法读取该仓库的索引' : '没有符合条件的源',
+              description: repo.index == null ? '返回「规则仓库」检查更新后重试。' : null,
+              top: 64,
+            ),
+          )
+        else
+          CupertinoSliverGroup(
+            title: [
+              '${visible.length} 个源',
+              ?type?.label,
+              ?lang,
+              if (_hideNsfw) '隐藏 NSFW',
+            ].join(' · '),
+            itemCount: visible.length,
+            itemBuilder: (context, i) =>
+                _entryTile(repo, visible[i], installed[visible[i].id]),
+          ),
+      ],
+    );
+  }
+
   static const _skeleton = SkeletonTile(
     leading: SkeletonBox(width: 24, height: 24, radius: 6),
     subtitleLines: 1,
@@ -382,127 +524,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _buildMaterial(repositories, repo, installed);
     }
-    if (repos == null) {
-      return AppPage(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  AppChoiceChip(
-                    label: const Text('全部'),
-                    selected: true,
-                    onSelected: null,
-                  ),
-                  AppFilterChip(
-                    label: const Text('隐藏 NSFW'),
-                    selected: _hideNsfw,
-                    onSelected: null,
-                  ),
-                ],
-              ),
-            ),
-            const AppDivider(),
-            const Expanded(child: SkeletonList(tile: _skeleton)),
-          ],
-        ),
-      );
-    }
-    if (repo == null) {
-      return AppPage(
-        body: const EmptyState(
-          icon: Icons.inventory_2_outlined,
-          message: '仓库已退订',
-        ),
-      );
-    }
-    final langs = {for (final e in repo.entries) ?e.lang}.toList()..sort();
-    final types = {for (final e in repo.entries) e.type};
-    // 刷新后索引里可能不再有所选语言：视为“全部语言”，避免无法清除的筛选。
-    final lang = langs.contains(_lang) ? _lang : null;
-    final visible = [
-      for (final e in repo.entries)
-        if ((_type == null || e.type == _type) &&
-            (lang == null || e.lang == lang) &&
-            !(_hideNsfw && e.nsfw))
-          e,
-    ];
-
-    return AppPage(
-      title: repo.name,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (repo.lastError != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SourceMessageBox(
-                messages: [
-                  '上次检查失败：${repo.lastErrorMessage ?? repo.lastError!.name}',
-                  if (repo.index != null) '以下为上次成功取得的列表。',
-                ],
-                error: true,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                AppChoiceChip(
-                  label: const Text('全部'),
-                  selected: _type == null,
-                  onSelected: (_) => setState(() => _type = null),
-                ),
-                for (final t in MediaType.values)
-                  if (types.contains(t))
-                    AppChoiceChip(
-                      label: Text(t.label),
-                      selected: _type == t,
-                      onSelected: (_) => setState(() => _type = t),
-                    ),
-                if (langs.isNotEmpty)
-                  AppDropdown<String?>(
-                    value: lang,
-                    hint: const Text('全部语言'),
-                    onChanged: (v) => setState(() => _lang = v),
-                    items: [
-                      const AppDropdownItem(value: null, label: '全部语言'),
-                      for (final l in langs)
-                        AppDropdownItem(value: l, label: l),
-                    ],
-                  ),
-                AppFilterChip(
-                  label: const Text('隐藏 NSFW'),
-                  selected: _hideNsfw,
-                  onSelected: (v) => setState(() => _hideNsfw = v),
-                ),
-              ],
-            ),
-          ),
-          const AppDivider(),
-          Expanded(
-            child: visible.isEmpty
-                ? EmptyState(
-                    icon: Icons.extension_outlined,
-                    message: repo.index == null ? '无法读取该仓库的索引，请刷新' : '没有符合条件的源',
-                  )
-                : ListView.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (context, i) {
-                      final e = visible[i];
-                      return _entryTile(repo, e, installed[e.id]);
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
+    return _buildCupertino(repositories, repo, installed);
   }
 }
 
@@ -582,12 +604,39 @@ class _EntryTile extends StatelessWidget {
         trailing: trailing,
       );
     }
-    return AppListTile(
+    final action = switch (state) {
+      RepositoryEntryState.notInstalled => (CupertinoActionStyle.tinted, '安装'),
+      RepositoryEntryState.updateAvailable => (
+        CupertinoActionStyle.filled,
+        '更新',
+      ),
+      _ => null,
+    };
+    return CupertinoGroupRow(
       key: key,
-      leading: Icon(e.type.icon),
+      minHeight: 60,
+      // 状态文字与胶囊按钮里的文字对齐。
+      trailingInset: action == null ? 30 : 16,
+      leading: SourceMonogram(name: e.name, size: 32),
       title: title,
-      subtitle: description,
-      trailing: trailing,
+      subtitle: state == RepositoryEntryState.needsClientUpdate
+          ? const Text('需要更新的客户端')
+          : description,
+      trailing: action == null
+          ? Text(
+              state == RepositoryEntryState.installed ? '已安装' : '不可用',
+              style: TextStyle(
+                fontSize: 15,
+                height: 20 / 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.of(context).textSecondary,
+              ),
+            )
+          : CupertinoActionButton(
+              style: action.$1,
+              label: action.$2,
+              onPressed: onInstall,
+            ),
     );
   }
 }
