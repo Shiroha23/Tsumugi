@@ -357,9 +357,22 @@ Widget _textSelectionMenu(BuildContext context, EditableTextState field) {
 }
 
 class AppSearchEntry extends StatelessWidget {
-  const AppSearchEntry({super.key, required this.hint, required this.onTap});
+  const AppSearchEntry({
+    super.key,
+    required this.hint,
+    required this.onTap,
+    this.trailing,
+    this.scrolledUnder = false,
+  });
   final String hint;
   final VoidCallback onTap;
+
+  /// 安卓搜索栏末尾的图标按钮。
+  final Widget? trailing;
+
+  /// 安卓：内容滚到搜索栏下方时换用更深的底色。
+  final bool scrolledUnder;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -377,14 +390,7 @@ class AppSearchEntry extends StatelessWidget {
               onTap: onTap,
             )
           : _material(context)
-          ? SearchBar(
-              elevation: const WidgetStatePropertyAll(0),
-              key: const ValueKey('search-entry'),
-              leading: const Icon(Icons.search_rounded),
-              hintText: hint,
-              readOnly: true,
-              onTap: onTap,
-            )
+          ? _materialEntry(context)
           : Material(
               color: scheme.surfaceContainerHigh,
               shape: const StadiumBorder(),
@@ -412,6 +418,50 @@ class AppSearchEntry extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+
+  /// 搜索栏（android.md §4.4）：高 56、全圆角，图标 24，间距 12，文字 16。
+  Widget _materialEntry(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      child: _TapSurface(
+        key: const ValueKey('search-entry'),
+        color: scrolledUnder
+            ? scheme.surfaceContainerHighest
+            : scheme.surfaceContainerHigh,
+        foreground: scheme.onSurface,
+        shape: const StadiumBorder(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: 16,
+              end: trailing == null ? 16 : 4,
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
+                Expanded(
+                  child: Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

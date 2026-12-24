@@ -6,6 +6,7 @@ import '../shared/appearance/appearance_preferences.dart';
 import '../shared/appearance/system_accent.dart';
 import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
+import '../shared/theme/material_slider.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
 import '../shared/ui/fluent_control_motion.dart';
 import '../shared/ui/platform_style.dart';
@@ -79,50 +80,7 @@ ThemeData buildTheme(
       coverHairline: scheme.outlineVariant,
       highContrast: highContrast,
     );
-    const expressive = StyleVariant.material3Expressive;
-    final theme = ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      actionIconTheme: ActionIconThemeData(
-        backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
-      ),
-      fontFamilyFallback: platformCjkFontFallback,
-      filledButtonTheme: const FilledButtonThemeData(variant: expressive),
-      outlinedButtonTheme: const OutlinedButtonThemeData(variant: expressive),
-      iconButtonTheme: const IconButtonThemeData(variant: expressive),
-      elevatedButtonTheme: const ElevatedButtonThemeData(variant: expressive),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-      ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        // ignore: deprecated_member_use
-        year2023: false,
-      ),
-      cardTheme: const CardThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-        ),
-      ),
-      pageTransitionsTheme: PageTransitionsTheme(
-        builders: {
-          for (final platform in TargetPlatform.values)
-            platform: const PredictiveBackPageTransitionsBuilder(),
-        },
-      ),
-    );
-    final text = theme.textTheme;
-    return theme.copyWith(
-      extensions: [
-        colors,
-        AppTypography(
-          pageTitle: text.headlineLarge!,
-          groupTitle: text.titleMedium!,
-          coverTitle: text.labelLarge!,
-          body: text.bodyMedium!,
-          caption: text.bodySmall!.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
-    );
+    return _materialTheme(scheme, colors);
   }
   final dark = brightness == Brightness.dark;
   final normal = AppColors.resolve(brightness, accent);
@@ -430,6 +388,197 @@ ThemeData buildTheme(
       contentTextStyle: TextStyle(color: c.background),
       actionTextColor: inverseAccent,
     ),
+  );
+}
+
+/// 安卓主题（docs/design/android.md §1、§4）。组件的尺寸与颜色在这里统一，页面不各自写。
+ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
+  const expressive = StyleVariant.material3Expressive;
+  // ThemeData.textTheme 只有颜色，字号要等 Theme.of 本地化后才并入；
+  // 主题扩展里的样式不经过那一步，所以先并好。
+  final base = Typography.englishLike2021.merge(
+    ThemeData(
+      colorScheme: scheme,
+      fontFamilyFallback: platformCjkFontFallback,
+    ).textTheme,
+  );
+  // 其他平台的组件文字样式都是 inherit: true，两边一致，主题动画才能插值。
+  TextStyle inherit(TextStyle? style) => style!.copyWith(inherit: true);
+  final text = base.copyWith(
+    headlineSmall: inherit(base.headlineSmall),
+    titleLarge: inherit(base.titleLarge),
+    titleMedium: inherit(base.titleMedium),
+    titleSmall: inherit(base.titleSmall),
+    bodyLarge: inherit(base.bodyLarge),
+    bodyMedium: inherit(base.bodyMedium),
+    bodySmall: inherit(base.bodySmall),
+    labelLarge: inherit(base.labelLarge),
+    labelMedium: inherit(base.labelMedium),
+    labelSmall: inherit(base.labelSmall),
+  );
+  final disabled = scheme.onSurface.withValues(alpha: 0.38);
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
+    ),
+    fontFamilyFallback: platformCjkFontFallback,
+    appBarTheme: AppBarTheme(
+      toolbarHeight: 64,
+      centerTitle: false,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.scrolledUnder)
+            ? scheme.surfaceContainer
+            : scheme.surface,
+      ),
+      titleTextStyle: text.titleLarge!.copyWith(color: scheme.onSurface),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+      actionsIconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 24),
+    ),
+    filledButtonTheme: const FilledButtonThemeData(variant: expressive),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      variant: expressive,
+      // 令牌的文字色是 onSurfaceVariant，定稿画板用 primary（§9.2）。
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.disabled) ? disabled : scheme.primary,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.disabled) ? disabled : scheme.primary,
+        ),
+      ),
+    ),
+    // TextButton 没有 Expressive 变体：高 40、左右 12、图标 20 在这里给出。
+    textButtonTheme: const TextButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 40)),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        iconSize: WidgetStatePropertyAll(20),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    iconButtonTheme: const IconButtonThemeData(variant: expressive),
+    elevatedButtonTheme: const ElevatedButtonThemeData(variant: expressive),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primaryContainer,
+      foregroundColor: scheme.onPrimaryContainer,
+      elevation: 6,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+      extendedIconLabelSpacing: 12,
+      extendedPadding: const EdgeInsetsDirectional.only(start: 16, end: 20),
+      extendedTextStyle: text.titleMedium,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: Colors.transparent,
+      side: BorderSide(color: scheme.outlineVariant),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+      ),
+      labelStyle: text.labelLarge!.copyWith(color: scheme.onSurfaceVariant),
+    ),
+    sliderTheme: SliderThemeData(
+      // ignore: deprecated_member_use
+      year2023: false,
+      trackShape: const ExpressiveSliderTrackShape(),
+      inactiveTickMarkColor: scheme.onSecondaryContainer,
+      disabledInactiveTickMarkColor: disabled,
+      // 画板没有刻度点，也没有数值气泡和手柄外的光晕。
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      overlayShape: SliderComponentShape.noOverlay,
+      showValueIndicator: ShowValueIndicator.never,
+    ),
+    // 填充式输入框的底色、指示线与标签颜色与 Compose 令牌一致，沿用默认值。
+    inputDecorationTheme: const InputDecorationThemeData(filled: true),
+    dropdownMenuTheme: const DropdownMenuThemeData(
+      inputDecorationTheme: InputDecorationThemeData(filled: true),
+    ),
+    dividerTheme: DividerThemeData(
+      color: colors.divider,
+      thickness: 1,
+      space: 1,
+    ),
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainer,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: text.bodyMedium!.copyWith(
+        color: scheme.onInverseSurface,
+      ),
+      actionTextColor: scheme.inversePrimary,
+      elevation: 6,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(4)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surfaceContainerHigh,
+      elevation: 6,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      iconColor: scheme.secondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(28)),
+      ),
+      titleTextStyle: text.headlineSmall!.copyWith(color: scheme.onSurface),
+      contentTextStyle: text.bodyMedium!.copyWith(
+        color: scheme.onSurfaceVariant,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surfaceContainerLow,
+      modalBarrierColor: scheme.scrim.withValues(alpha: 0.32),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      dragHandleSize: const Size(32, 4),
+      dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      // ignore: deprecated_member_use
+      year2023: false,
+    ),
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const PredictiveBackPageTransitionsBuilder(),
+      },
+    ),
+    extensions: [
+      colors,
+      AppTypography(
+        pageTitle: text.titleLarge!,
+        sectionTitle: text.titleLarge!.copyWith(fontWeight: FontWeight.w500),
+        groupTitle: text.titleMedium!,
+        coverTitle: text.bodyMedium!.copyWith(
+          fontSize: 13,
+          height: 17 / 13,
+          fontWeight: FontWeight.w500,
+        ),
+        body: text.bodyMedium!,
+        supporting: text.bodyMedium!.copyWith(
+          fontSize: 13,
+          height: 18 / 13,
+          color: scheme.onSurfaceVariant,
+        ),
+        caption: text.bodySmall!.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    ],
   );
 }
 

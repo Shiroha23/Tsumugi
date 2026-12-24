@@ -10,6 +10,9 @@ enum AppButtonVariant {
   dangerText,
 }
 
+/// 按钮尺寸，只影响安卓：[medium] 高 56，用于详情页的「继续阅读」。
+enum AppButtonSize { small, medium }
+
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -17,12 +20,18 @@ class AppButton extends StatelessWidget {
     required this.child,
     this.variant = AppButtonVariant.primary,
     this.icon,
+    this.size = AppButtonSize.small,
+    this.supporting,
   });
 
   final VoidCallback? onPressed;
   final Widget child;
   final AppButtonVariant variant;
   final Widget? icon;
+  final AppButtonSize size;
+
+  /// 文字下方的第二行小字，只在安卓的 [AppButtonSize.medium] 显示。
+  final Widget? supporting;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +52,14 @@ class AppButton extends StatelessWidget {
             spacing: 8,
             children: [
               IconTheme.merge(
-                data: IconThemeData(size: _fluent(context) ? 16 : 18),
+                // 安卓的图标尺寸由按钮样式按档位给出。
+                data: IconThemeData(
+                  size: _material(context)
+                      ? null
+                      : _fluent(context)
+                      ? 16
+                      : 18,
+                ),
                 child: _material(context) || _fluent(context)
                     ? AppIcons.widget(context, icon!)
                     : icon!,
@@ -102,37 +118,7 @@ class AppButton extends StatelessWidget {
         _ => f.Button(onPressed: onPressed, child: content),
       });
     }
-    if (_material(context)) {
-      final scheme = Theme.of(context).colorScheme;
-      return switch (variant) {
-        AppButtonVariant.primary => FilledButton(
-          onPressed: onPressed,
-          child: content,
-        ),
-        AppButtonVariant.secondary => FilledButton.tonal(
-          onPressed: onPressed,
-          child: content,
-        ),
-        AppButtonVariant.outlined => OutlinedButton(
-          onPressed: onPressed,
-          child: content,
-        ),
-        AppButtonVariant.destructive => FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-          ),
-          onPressed: onPressed,
-          child: content,
-        ),
-        AppButtonVariant.text ||
-        AppButtonVariant.subtle ||
-        AppButtonVariant.dangerText => TextButton(
-          onPressed: onPressed,
-          child: content,
-        ),
-      };
-    }
+    if (_material(context)) return _materialButton(context, content);
     return TextButton(
       onPressed: onPressed,
       style:
@@ -149,6 +135,87 @@ class AppButton extends StatelessWidget {
             tapTargetSize: _tapTargetSize(context),
           ),
       child: content,
+    );
+  }
+
+  Widget _materialButton(BuildContext context, Widget content) {
+    final scheme = Theme.of(context).colorScheme;
+    final medium = size == AppButtonSize.medium;
+    final child = medium && supporting != null
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              content,
+              DefaultTextStyle.merge(
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w400,
+                ),
+                child: supporting!,
+              ),
+            ],
+          )
+        : content;
+    return _ButtonMotion(
+      key: ValueKey(switch (variant) {
+        AppButtonVariant.primary ||
+        AppButtonVariant.secondary ||
+        AppButtonVariant.destructive => FilledButton,
+        AppButtonVariant.outlined => OutlinedButton,
+        _ => TextButton,
+      }),
+      rest: const StadiumBorder(),
+      pressed: _rounded(medium ? 12 : 8),
+      builder: (states, motion) {
+        final style = motion.copyWith(
+          sizeVariant: medium
+              ? ButtonSizeVariant.medium
+              : ButtonSizeVariant.small,
+        );
+        // TextButton 没有 Expressive 变体，尺寸在主题里给出；这里只区分危险操作。
+        Widget text([Color? color]) => TextButton(
+          statesController: states,
+          style: color == null
+              ? style
+              : style.merge(TextButton.styleFrom(foregroundColor: color)),
+          onPressed: onPressed,
+          child: child,
+        );
+        return switch (variant) {
+          AppButtonVariant.primary => FilledButton(
+            statesController: states,
+            style: style,
+            onPressed: onPressed,
+            child: child,
+          ),
+          AppButtonVariant.destructive => FilledButton(
+            statesController: states,
+            style: style.merge(
+              FilledButton.styleFrom(
+                backgroundColor: scheme.error,
+                foregroundColor: scheme.onError,
+              ),
+            ),
+            onPressed: onPressed,
+            child: child,
+          ),
+          AppButtonVariant.secondary => FilledButton.tonal(
+            statesController: states,
+            style: style,
+            onPressed: onPressed,
+            child: child,
+          ),
+          AppButtonVariant.outlined => OutlinedButton(
+            statesController: states,
+            style: style,
+            onPressed: onPressed,
+            child: child,
+          ),
+          AppButtonVariant.text || AppButtonVariant.subtle => text(),
+          AppButtonVariant.dangerText => text(scheme.error),
+        };
+      },
     );
   }
 }

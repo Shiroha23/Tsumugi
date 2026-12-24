@@ -64,8 +64,9 @@ void main() {
       await app.pump(tester, app: const TsumugiApp());
       final swatch = find.byKey(const ValueKey('appearance-accent-red'));
       expect(swatch, findsNothing);
-      expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byType(AppSegmented<ThemeMode>), findsOneWidget);
+      // 按钮组选中项不加对勾（android.md §9.1）。
+      expect(find.byIcon(Icons.check), findsNothing);
       expect(
         Theme.of(tester.element(find.byType(AppSwitchTile))).colorScheme,
         wallpaper.light,
@@ -91,7 +92,12 @@ void main() {
       try {
         await app.pump(tester, size: Size(width.toDouble(), 850));
         expect(find.byType(type), findsOneWidget);
-        expect(find.byType(SearchBar), findsOneWidget);
+        expect(
+          width < 840
+              ? find.byKey(const ValueKey('search-entry'))
+              : find.byType(SearchBar),
+          findsOneWidget,
+        );
         expect(find.byType(SliverAppBar), findsOneWidget);
         if (width == 840) {
           expect(find.text('常用源'), findsOneWidget);
@@ -140,6 +146,7 @@ void main() {
       theme.pageTransitionsTheme.builders[TargetPlatform.android],
       isA<PredictiveBackPageTransitionsBuilder>(),
     );
+    // 开关、按钮组、芯片是自己实现的，见 android_controls_test.dart。
     var invoked = false;
     await tester.pumpWidget(
       AppPlatformStyleScope(
@@ -207,15 +214,12 @@ void main() {
       AppBar,
       IconButton,
       MenuAnchor,
-      Switch,
       Slider,
-      SegmentedButton<int>,
       FilledButton,
       OutlinedButton,
       TextButton,
       DropdownMenu<int>,
       RadioListTile<int>,
-      FilterChip,
     ]) {
       expect(find.byType(type), findsWidgets, reason: type.toString());
     }

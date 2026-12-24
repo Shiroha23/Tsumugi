@@ -39,10 +39,11 @@ class AppSelectionButton extends StatelessWidget {
       );
     }
     if (_material(context)) {
-      return FilterChip(
+      return _MaterialChip(
         label: child,
         selected: selected,
-        onSelected: onPressed == null ? null : (_) => onPressed!(),
+        mutuallyExclusive: mutuallyExclusive,
+        onTap: onPressed,
       );
     }
     final colors = AppColors.of(context);
@@ -98,6 +99,8 @@ class AppChoiceChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.avatar,
+    this.showCheckmark = true,
+    this.dropdown = false,
   });
 
   final Widget label;
@@ -105,12 +108,20 @@ class AppChoiceChip extends StatelessWidget {
   final ValueChanged<bool>? onSelected;
   final Widget? avatar;
 
+  /// 安卓选中时是否加对勾；题材、状态、排序这类单选组传 false。
+  final bool showCheckmark;
+
+  /// 安卓在末尾加下拉图标，用于点开后再选择的芯片。
+  final bool dropdown;
+
   @override
   Widget build(BuildContext context) => _FilterButton(
     label: label,
     selected: selected,
     onSelected: onSelected,
     avatar: avatar,
+    showCheckmark: showCheckmark,
+    dropdown: dropdown,
     mutuallyExclusive: true,
   );
 }
@@ -143,6 +154,8 @@ class _FilterButton extends StatelessWidget {
     required this.onSelected,
     required this.mutuallyExclusive,
     this.avatar,
+    this.showCheckmark = true,
+    this.dropdown = false,
   });
 
   final Widget label;
@@ -150,16 +163,21 @@ class _FilterButton extends StatelessWidget {
   final ValueChanged<bool>? onSelected;
   final bool mutuallyExclusive;
   final Widget? avatar;
+  final bool showCheckmark;
+  final bool dropdown;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     if (_material(context)) {
-      return FilterChip(
+      return _MaterialChip(
         label: label,
         avatar: avatar,
         selected: selected,
-        onSelected: onSelected,
+        mutuallyExclusive: mutuallyExclusive,
+        showCheckmark: showCheckmark,
+        dropdown: dropdown,
+        onTap: onSelected == null ? null : () => onSelected!(!selected),
       );
     }
     return AppSelectionButton(

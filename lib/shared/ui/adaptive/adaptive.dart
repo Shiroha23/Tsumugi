@@ -1,9 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart'
-    show RenderFractionalTranslation, RenderPhysicalShape;
+    show
+        BoxHitTestResult,
+        BoxParentData,
+        RenderFractionalTranslation,
+        RenderPhysicalShape,
+        RenderShiftedBox;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show SemanticsBinding;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +36,7 @@ part 'app_slider.dart';
 part 'app_switch.dart';
 part 'app_text_field.dart';
 part 'fluent_menu_motion.dart';
+part 'material_controls.dart';
 
 bool _material(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;

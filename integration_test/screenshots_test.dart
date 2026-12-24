@@ -237,6 +237,8 @@ void registerScreenshots({bool layoutOnly = false}) {
         await tester.runAsync(() => Directory(_out).create(recursive: true));
       }
       final fluent = style == AppPlatformStyle.fluent;
+      // iOS 尚未按新设计实现，只截基本页面。
+      final full = style != AppPlatformStyle.cupertino;
       final pendingSource = Completer<void>();
       final platform = switch (style) {
         AppPlatformStyle.material => TargetPlatform.android,
@@ -248,7 +250,7 @@ void registerScreenshots({bool layoutOnly = false}) {
         SearchItem(id: 'g', title: '星空列车'),
         SearchItem(id: 'h', title: '星海拾光'),
       ];
-      const fluentSearchResults = [
+      const moreResults = [
         ...results,
         SearchItem(id: 'i', title: '星河来信'),
         SearchItem(id: 'j', title: '星间灯塔'),
@@ -271,14 +273,14 @@ void registerScreenshots({bool layoutOnly = false}) {
             manifest,
             onExplore: () async => const [],
             onSearch: (keyword, page) async {
-              if (fluent && manifest.id == 'com.example.challenge') {
+              if (full && manifest.id == 'com.example.challenge') {
                 throw const SourceException(SourceErrorCode.challenge);
               }
-              if (fluent && manifest.id == 'com.example.plain') {
+              if (full && manifest.id == 'com.example.plain') {
                 return const PageResult(items: [], hasMore: false);
               }
               return PageResult(
-                items: fluent ? fluentSearchResults : results,
+                items: full ? moreResults : results,
                 hasMore: false,
               );
             },
@@ -307,7 +309,7 @@ void registerScreenshots({bool layoutOnly = false}) {
               }
               return AppSearchItemsResult(results, false);
             },
-            onContent: fluent
+            onContent: full
                 ? (_) async => manifest.type == MediaType.novel
                       ? const NovelContent(
                           text: '海风把灯塔的门吹得吱呀作响。她踩着旋转楼梯往上走。\n\n守夜人的日志摊在桌上。',
@@ -322,7 +324,7 @@ void registerScreenshots({bool layoutOnly = false}) {
         ),
         style: style,
         overrides: [
-          if (fluent) ...[
+          if (full) ...[
             downloadItemsProvider.overrideWith(
               (_) => Stream.value(downloadItems),
             ),
@@ -374,8 +376,8 @@ void registerScreenshots({bool layoutOnly = false}) {
       );
       try {
         await app.install(tester, [
-          screenshotSource('com.example.comic', fluent: fluent),
-          if (fluent) ...[
+          screenshotSource('com.example.comic', fluent: full),
+          if (full) ...[
             screenshotSource('com.example.challenge', fluent: true),
             screenshotSource('com.example.loading', fluent: true),
           ],
@@ -438,7 +440,7 @@ void registerScreenshots({bool layoutOnly = false}) {
           'me': '/me',
           'appearance': '/me/appearance',
           'about': '/me/about',
-          if (fluent) ...{
+          if (full) ...{
             'webdav': '/me/sync',
             'source-categories': '/source/com.example.comic?tab=categories',
             'source-challenge': '/source/com.example.challenge',
@@ -459,7 +461,8 @@ void registerScreenshots({bool layoutOnly = false}) {
                 const Size(900, 800),
                 const Size(1280, 800),
               ]
-            : const [Size(390, 844), Size(800, 900), Size(1280, 800)];
+            // 安卓画板的手机、收起导航轨与展开导航轨三种尺寸。
+            : const [Size(390, 844), Size(720, 600), Size(1280, 800)];
         for (final size in sizes) {
           for (final brightness in Brightness.values) {
             await app.pump(

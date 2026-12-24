@@ -166,6 +166,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.coverTitle,
     required this.body,
     required this.caption,
+    this._sectionTitle,
+    this._supporting,
   });
 
   factory AppTypography.from(AppColors colors) => AppTypography(
@@ -208,6 +210,15 @@ class AppTypography extends ThemeExtension<AppTypography> {
   /// 辅助信息：12 次要色。
   final TextStyle caption;
 
+  final TextStyle? _sectionTitle;
+  final TextStyle? _supporting;
+
+  /// 页面级区块标题（「继续」）：安卓为 22 Medium，其他平台同 [groupTitle]。
+  TextStyle get sectionTitle => _sectionTitle ?? groupTitle;
+
+  /// 列表副文字与元数据：安卓为 13 次要色，其他平台同 [caption]。
+  TextStyle get supporting => _supporting ?? caption;
+
   static AppTypography of(BuildContext context) =>
       Theme.of(context).extension<AppTypography>() ??
       AppTypography.from(AppColors.of(context));
@@ -220,6 +231,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
     TextStyle? coverTitle,
     TextStyle? body,
     TextStyle? caption,
+    TextStyle? sectionTitle,
+    TextStyle? supporting,
   }) => AppTypography(
     display: display ?? this.display,
     pageTitle: pageTitle ?? this.pageTitle,
@@ -227,6 +240,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
     coverTitle: coverTitle ?? this.coverTitle,
     body: body ?? this.body,
     caption: caption ?? this.caption,
+    sectionTitle: sectionTitle ?? _sectionTitle,
+    supporting: supporting ?? _supporting,
   );
 
   @override
@@ -239,6 +254,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
       coverTitle: TextStyle.lerp(coverTitle, other.coverTitle, t)!,
       body: TextStyle.lerp(body, other.body, t)!,
       caption: TextStyle.lerp(caption, other.caption, t)!,
+      sectionTitle: TextStyle.lerp(_sectionTitle, other._sectionTitle, t),
+      supporting: TextStyle.lerp(_supporting, other._supporting, t),
     );
   }
 }
