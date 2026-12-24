@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/features/common/cupertino_media_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 /// flutter_test 的 byTooltip 仍检测 SDK 内置的 Tooltip，无法识别
@@ -9,7 +10,9 @@ Finder findTooltip(String message) => find.byWidgetPredicate(
   (widget) =>
       widget is f.Tooltip && widget.message == message ||
       widget is Tooltip &&
-          (widget.message ?? widget.richMessage?.toPlainText()) == message,
+          (widget.message ?? widget.richMessage?.toPlainText()) == message ||
+      // iOS 没有悬停提示，按读屏名称找浮动控件与表单按钮。
+      widget is CupertinoControlButton && widget.label == message,
   description: 'Tooltip "$message"',
 );
 

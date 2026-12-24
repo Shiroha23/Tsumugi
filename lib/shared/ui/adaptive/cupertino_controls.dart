@@ -330,3 +330,225 @@ class CupertinoSectionHeader extends StatelessWidget {
     );
   }
 }
+
+/// 阅读器、播放器与阅读设置里的滑块：轨道与手柄的粗细、颜色各处不同（§5.20–§5.22）。
+///
+/// 没有用 cupertino_ui 的 CupertinoSlider：它的轨道固定为 2、手柄固定为 28，
+/// 也不能给读屏提供自定义的数值文字。
+class CupertinoTrackSlider extends StatelessWidget {
+  const CupertinoTrackSlider({
+    super.key,
+    required this.label,
+    required this.value,
+    this.min = 0,
+    required this.max,
+    this.divisions,
+    this.trackHeight = 4,
+    this.thumb = 24,
+    this.color,
+    this.trackColor,
+    required this.format,
+    required this.onChanged,
+    this.onChangeEnd,
+  });
+
+  /// 读屏读的名称。
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final double trackHeight;
+
+  /// 手柄直径；为 0 时没有手柄。
+  final double thumb;
+
+  /// 已走过的一段，缺省为系统蓝。
+  final Color? color;
+  final Color? trackColor;
+
+  /// 读屏读的数值。
+  final String Function(double) format;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = color ?? AppColors.of(context).accent;
+    final inactive =
+        trackColor ?? c.CupertinoColors.systemFill.resolveFrom(context);
+    return SizedBox(
+      height: 44,
+      child: Material(
+        type: MaterialType.transparency,
+        child: SliderTheme(
+          data: SliderThemeData(
+            trackHeight: trackHeight,
+            activeTrackColor: active,
+            inactiveTrackColor: inactive,
+            disabledActiveTrackColor: active,
+            disabledInactiveTrackColor: inactive,
+            thumbColor: Colors.white,
+            disabledThumbColor: Colors.white,
+            overlayShape: SliderComponentShape.noOverlay,
+            thumbShape: thumb == 0
+                ? SliderComponentShape.noThumb
+                : _CupertinoSliderThumb(thumb),
+            trackShape: const _CupertinoSliderTrack(),
+            tickMarkShape: SliderTickMarkShape.noTickMark,
+            showValueIndicator: ShowValueIndicator.never,
+          ),
+          child: Slider(
+            label: label,
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            semanticFormatterCallback: format,
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CupertinoSliderThumb extends SliderComponentShape {
+  const _CupertinoSliderThumb(this.size);
+
+  final double size;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => Size.square(size);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawCircle(
+      center + const Offset(0, 2),
+      size / 2,
+      Paint()
+        ..color = const Color(0x40000000)
+        // 画板的阴影模糊 6，Skia 的 sigma 取一半。
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawCircle(center, size / 2, Paint()..color = Colors.white);
+  }
+}
+
+/// 两段同样粗细的圆角轨道。
+class _CupertinoSliderTrack extends SliderTrackShape with BaseSliderTrackShape {
+  const _CupertinoSliderTrack();
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+    required TextDirection textDirection,
+  }) {
+    final track = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    final radius = Radius.circular(track.height / 2);
+    final active = textDirection == TextDirection.ltr
+        ? Rect.fromLTRB(track.left, track.top, thumbCenter.dx, track.bottom)
+        : Rect.fromLTRB(thumbCenter.dx, track.top, track.right, track.bottom);
+    final canvas = context.canvas;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(track, radius),
+      Paint()..color = sliderTheme.inactiveTrackColor!,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(active, radius),
+      Paint()..color = sliderTheme.activeTrackColor!,
+    );
+  }
+}
+
+/// 剧集格：高度由网格定，圆角 10（§5.20）。
+class CupertinoEpisodeCell extends StatelessWidget {
+  const CupertinoEpisodeCell({
+    super.key,
+    required this.title,
+    this.semanticLabel,
+    this.muted = false,
+    this.selected = false,
+    required this.onTap,
+  });
+
+  final String title;
+  final String? semanticLabel;
+
+  /// 看过的集。
+  final bool muted;
+
+  /// 正在播放；此时 [onTap] 为 null，但不变淡。
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final cell = Container(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: ShapeDecoration(
+        color: selected
+            ? colors.accent.withValues(alpha: dark ? .22 : .14)
+            : colors.card,
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+      ),
+      child: Text(
+        title,
+        semanticsLabel: semanticLabel,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 15,
+          height: 20 / 15,
+          letterSpacing: 0,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: selected
+              ? colors.accent
+              : muted
+              ? colors.textSecondary
+              : colors.text,
+        ),
+      ),
+    );
+    return Semantics(
+      selected: selected,
+      child: onTap == null
+          ? cell
+          : _CupertinoPressable(onPressed: onTap, child: cell),
+    );
+  }
+}

@@ -449,7 +449,7 @@ void main() {
       var retries = 0;
       await pumpError(
         tester,
-        MaterialPlayerError(
+        VideoPlayerError(
           message: '视频地址返回 403',
           sourceId: 'com.example.video',
           onRetry: () => retries++,
@@ -468,7 +468,7 @@ void main() {
     testWidgets('需要验证时有「打开验证页」', (tester) async {
       await pumpError(
         tester,
-        MaterialPlayerError(
+        VideoPlayerError(
           error: const SourceException(SourceErrorCode.challenge),
           sourceId: 'com.example.video',
           onRetry: () {},

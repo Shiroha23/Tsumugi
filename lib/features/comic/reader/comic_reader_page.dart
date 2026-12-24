@@ -18,9 +18,12 @@ import '../../../shared/image/source_image_provider.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
+import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/source.dart';
+import '../../common/cupertino_media_controls.dart';
+import '../../common/cupertino_reader.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../detail/comic_routes.dart';
@@ -651,6 +654,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     if (settings case AsyncData(value: final prefs)) {
       body = switch (chapter) {
         AsyncData(:final value) => _buildReader(prefs, value),
+        AsyncError(:final error) when _cupertino => SourceErrorView(
+          error: error,
+          sourceId: _sourceId,
+          onRetry: () => ref.invalidate(
+            comicReaderChapterProvider(_sourceId, widget.itemId, _unitId),
+          ),
+        ),
         AsyncError(:final error) => _ErrorView(
           error: error,
           sourceId: _sourceId,
@@ -826,7 +836,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       final count = images?.length ?? 0;
       return MaterialReaderFrame(
         background: Colors.black,
-        pageTheme: materialThemeOf(context, Brightness.dark),
+        pageTheme: appThemeOf(context, Brightness.dark),
         focusNode: _focusNode,
         onKeyEvent: _onKey,
         // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
@@ -863,77 +873,54 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         body: body,
       );
     }
-    return Theme(
-      data: ThemeData(
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        brightness: Brightness.dark,
-        platform: Theme.of(context).platform,
-        colorSchemeSeed: Theme.of(context).colorScheme.primary,
-        fontFamilyFallback: platformCjkFontFallback,
-        extensions: [AppColors.of(context)],
+    final count = images?.length ?? 0;
+    const glass = CupertinoGlassStyle.dark;
+    return CupertinoReaderFrame(
+      background: Colors.black,
+      pageTheme: appThemeOf(context, Brightness.dark),
+      glass: glass,
+      focusNode: _focusNode,
+      onKeyEvent: _onKey,
+      // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
+      showControls: _showToolbar || chapter.hasError || images?.isEmpty == true,
+      title: detail.value?.title ?? '',
+      subtitle: unit?.title ?? '',
+      settingsIcon: Icons.tune_rounded,
+      onContents: _showContents,
+      onSettings: () => showCupertinoGroupedSheet<void>(
+        context,
+        builder: (_) => const _CupertinoSettings(),
       ),
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Focus(
-          focusNode: _focusNode,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: Stack(
-            children: [
-              Positioned.fill(child: body),
-              if (images != null && images.isNotEmpty && !_showToolbar)
-                Positioned(
-                  right: 12,
-                  bottom: 8,
-                  child: SafeArea(
-                    child: _PageBadge(
-                      text: _atTrailer
-                          ? '本章完'
-                          : '${_page + 1} / ${images.length}',
-                    ),
-                  ),
-                ),
-              if (_showToolbar) ...[
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: _TopBar(
-                    title: unit?.title ?? '',
-                    subtitle: detail.value?.title,
-                    prefs: settings.value ?? const ReaderPreferences(),
-                    onBack: () => Navigator.of(context).maybePop(),
-                    onMode: (m) =>
-                        ref.read(readerSettingsProvider.notifier).setMode(m),
-                    onAutoNext: (v) => ref
-                        .read(readerSettingsProvider.notifier)
-                        .change((p) => p.copyWith(autoNextChapter: v)),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _BottomBar(
-                    page: _page,
-                    count: images?.length ?? 0,
-                    rtl: _mode == ReaderMode.rightToLeft,
-                    // 章节列表失败时保持可点，点击即重试。
-                    hasPrevious: _neighbor(-1) != null || detail is AsyncError,
-                    hasNext: _neighbor(1) != null || detail is AsyncError,
-                    onJump: _jumpTo,
-                    onPrevious: () => _previousChapter(toLastPage: false),
-                    onNext: () => _nextChapterIntent(explicit: true),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+      badge: count == 0
+          ? null
+          : _PageBadge(text: _atTrailer ? '本章完' : '${_page + 1} / $count'),
+      controls: CupertinoReaderBar(
+        glass: glass,
+        value: _page.toDouble(),
+        max: count - 1.0,
+        divisions: count > 1 ? count - 1 : null,
+        rtl: _mode == ReaderMode.rightToLeft,
+        sliderLabel: '漫画页码',
+        start: count == 0 ? '' : '${_page + 1}',
+        startOf: (v) => '${v.round() + 1}',
+        end: count == 0 ? '' : '$count',
+        widest: '$count',
+        captionOf: (v) => '${v.round() + 1} / $count',
+        onSeek: (v) => _jumpTo(v.round()),
+        // 章节列表失败时保持可点，点击即重试。
+        onPrevious: _neighbor(-1) != null || detail is AsyncError
+            ? () => _previousChapter(toLastPage: false)
+            : null,
+        onNext: _neighbor(1) != null || detail is AsyncError
+            ? () => _nextChapterIntent(explicit: true)
+            : null,
       ),
+      body: body,
     );
   }
+
+  bool get _cupertino =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
 
   Future<void> _showContents() async {
     final chapters = _chapters;
@@ -941,24 +928,30 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       _chaptersUnavailable();
       return;
     }
-    final picked = await showAppSheet<Unit>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ReaderSheetTitle('目录（${chapters.length}）'),
-          Flexible(
-            child: ReaderContentsList(
-              chapters: chapters,
-              current: _chapterIndex,
-              onPick: Navigator.of(context).pop,
+    final picked = _cupertino
+        ? await showCupertinoReaderContents(
+            context,
+            chapters: chapters,
+            current: _chapterIndex,
+          )
+        : await showAppSheet<Unit>(
+            context: context,
+            isScrollControlled: true,
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ReaderSheetTitle('目录（${chapters.length}）'),
+                Flexible(
+                  child: ReaderContentsList(
+                    chapters: chapters,
+                    current: _chapterIndex,
+                    onPick: Navigator.of(context).pop,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
+          );
     if (picked == null || !mounted) return;
     setState(() => _showToolbar = false);
     if (picked.id != _unitId) _openChapter(picked);
@@ -1036,6 +1029,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         : _buildVertical(chapter);
     return Semantics(
       label: '漫画阅读区',
+      customSemanticsActions: _cupertino && !_showToolbar
+          ? {
+              const CustomSemanticsAction(label: '显示控件'): () =>
+                  setState(() => _showToolbar = true),
+            }
+          : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: _onTapUp,
@@ -1365,11 +1364,11 @@ class _EndOfChapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = this.next;
-    // 安卓：white38 在黑底上的对比度只有 3.3 : 1（android.md §8）。
+    // 安卓与 iOS：white38 在黑底上的对比度只有 3.3 : 1（android.md §8）。
     final hint = TextStyle(
-      color: AppPlatformStyle.of(context) == AppPlatformStyle.material
-          ? Colors.white54
-          : Colors.white38,
+      color: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+          ? Colors.white38
+          : Colors.white54,
     );
     return Center(
       child: Column(
@@ -1380,19 +1379,11 @@ class _EndOfChapter extends StatelessWidget {
           if (chapters is AsyncError) ...[
             Text('章节列表加载失败', style: hint),
             const SizedBox(height: 8),
-            AppButton(
-              variant: AppButtonVariant.secondary,
-              onPressed: onRetryChapters,
-              child: const Text('重试获取章节'),
-            ),
+            ReaderEndButton(label: '重试获取章节', onPressed: onRetryChapters),
           ] else if (chapters is! AsyncData)
             Text('正在获取章节列表…', style: hint)
           else if (next != null)
-            AppButton(
-              variant: AppButtonVariant.secondary,
-              onPressed: onNext,
-              child: Text('下一章：${next.title}'),
-            )
+            ReaderEndButton(label: '下一章：${next.title}', onPressed: onNext)
           else
             Text('已经是最后一章', style: hint),
         ],
@@ -1487,78 +1478,47 @@ class _SettingsSheet extends ConsumerWidget {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.title,
-    required this.subtitle,
-    required this.prefs,
-    required this.onBack,
-    required this.onMode,
-    required this.onAutoNext,
-  });
-
-  final String title;
-  final String? subtitle;
-  final ReaderPreferences prefs;
-  final VoidCallback onBack;
-  final ValueChanged<ReaderMode> onMode;
-  final ValueChanged<bool> onAutoNext;
+/// iOS 的阅读设置（ios.md §5.21）。
+class _CupertinoSettings extends ConsumerWidget {
+  const _CupertinoSettings();
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black87,
-    child: SafeArea(
-      bottom: false,
-      child: Row(
-        children: [
-          AppIconButton(
-            label: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: onBack,
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (subtitle case final s?)
-                  Text(
-                    s,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-              ],
-            ),
-          ),
-          AppMenuButton<Object>(
-            tooltip: '阅读设置',
-            icon: const Icon(Icons.tune),
-            onSelected: (v) => switch (v) {
-              final ReaderMode m => onMode(m),
-              _ => onAutoNext(!prefs.autoNextChapter),
-            },
-            items: [
-              for (final m in ReaderMode.values)
-                AppMenuItem(
-                  value: m,
-                  selected: prefs.mode == m,
-                  label: m.label,
-                ),
-
-              AppMenuItem(
-                value: #autoNext,
-                selected: prefs.autoNextChapter,
-                dividerBefore: true,
-                label: '自动进入下一章',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs =
+        ref.watch(readerSettingsProvider).value ?? const ReaderPreferences();
+    final notifier = ref.read(readerSettingsProvider.notifier);
+    return CupertinoSheetBody(
+      title: '阅读设置',
+      children: [
+        CupertinoGroup(
+          title: '翻页方式',
+          children: [
+            for (final (mode, label, spoken) in const [
+              (ReaderMode.rightToLeft, '右→左翻页', '从右往左翻页'),
+              (ReaderMode.leftToRight, '左→右翻页', '从左往右翻页'),
+              (ReaderMode.vertical, '纵向滚动', '纵向滚动'),
+            ])
+              CupertinoGroupRow(
+                title: Text(label, semanticsLabel: spoken),
+                checked: prefs.mode == mode,
+                onTap: () => notifier.setMode(mode),
               ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
+          ],
+        ),
+        const SizedBox(height: 20),
+        CupertinoGroup(
+          children: [
+            AppSwitchTile(
+              title: const Text('自动进入下一章'),
+              value: prefs.autoNextChapter,
+              onChanged: (v) =>
+                  notifier.change((p) => p.copyWith(autoNextChapter: v)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _BottomBar extends StatelessWidget {
@@ -1571,10 +1531,10 @@ class _BottomBar extends StatelessWidget {
     required this.onJump,
     required this.onPrevious,
     required this.onNext,
-    this.modeMenu,
+    required this.modeMenu,
   });
 
-  final Widget? modeMenu;
+  final Widget modeMenu;
   final int page;
   final int count;
   final bool rtl;
@@ -1586,95 +1546,52 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (modeMenu != null) {
-      final theme = f.FluentTheme.of(context);
-      return f.Acrylic(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: DefaultTextStyle.merge(
-            style: theme.typography.caption,
-            child: Row(
-              spacing: 4,
-              children: [
-                AppButton(
-                  variant: AppButtonVariant.subtle,
-                  onPressed: hasPrevious ? onPrevious : null,
-                  child: const Text('上一章'),
-                ),
-                if (count > 0) Text('${page + 1} / $count'),
-                Expanded(
-                  child: count > 1
-                      ? Directionality(
-                          textDirection: rtl
-                              ? TextDirection.rtl
-                              : TextDirection.ltr,
-                          child: _PageSlider(
-                            page: page,
-                            count: count,
-                            onJump: onJump,
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                AppButton(
-                  variant: AppButtonVariant.subtle,
-                  onPressed: hasNext ? onNext : null,
-                  child: const Text('下一章'),
-                ),
-                SizedBox(
-                  height: 20,
-                  child: VerticalDivider(
-                    width: 8,
-                    thickness: 1,
-                    color: theme.resources.dividerStrokeColorDefault,
-                  ),
-                ),
-                ?modeMenu,
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Material(
-      color: Colors.black87,
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            AppIconButton(
-              label: '上一章',
-              icon: const Icon(Icons.skip_previous),
-              onPressed: hasPrevious ? onPrevious : null,
-            ),
-            Expanded(
-              child: count > 1
-                  ? Directionality(
-                      textDirection: rtl
-                          ? TextDirection.rtl
-                          : TextDirection.ltr,
-                      child: _PageSlider(
-                        page: page,
-                        count: count,
-                        onJump: onJump,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            SizedBox(
-              width: 64,
-              child: Text(
-                count == 0 ? '' : '${page + 1} / $count',
-                textAlign: TextAlign.center,
+    final theme = f.FluentTheme.of(context);
+    return f.Acrylic(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: DefaultTextStyle.merge(
+          style: theme.typography.caption,
+          child: Row(
+            spacing: 4,
+            children: [
+              AppButton(
+                variant: AppButtonVariant.subtle,
+                onPressed: hasPrevious ? onPrevious : null,
+                child: const Text('上一章'),
               ),
-            ),
-            AppIconButton(
-              label: '下一章',
-              icon: const Icon(Icons.skip_next),
-              onPressed: hasNext ? onNext : null,
-            ),
-          ],
+              if (count > 0) Text('${page + 1} / $count'),
+              Expanded(
+                child: count > 1
+                    ? Directionality(
+                        textDirection: rtl
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                        child: _PageSlider(
+                          page: page,
+                          count: count,
+                          onJump: onJump,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              AppButton(
+                variant: AppButtonVariant.subtle,
+                onPressed: hasNext ? onNext : null,
+                child: const Text('下一章'),
+              ),
+              SizedBox(
+                height: 20,
+                child: VerticalDivider(
+                  width: 8,
+                  thickness: 1,
+                  color: theme.resources.dividerStrokeColorDefault,
+                ),
+              ),
+              modeMenu,
+            ],
+          ),
         ),
       ),
     );

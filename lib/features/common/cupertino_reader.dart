@@ -1,0 +1,539 @@
+import 'dart:math' as math;
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
+import '../../sources/model/common.dart';
+import 'cupertino_media_controls.dart';
+
+// iOS 漫画与小说阅读器共用的部分（docs/design/ios.md §5.21、§5.22）。
+
+/// 阅读器的骨架：正文铺满，控件显示时上方三个、下方一条浮动控件，状态栏一起变化。
+class CupertinoReaderFrame extends StatefulWidget {
+  const CupertinoReaderFrame({
+    super.key,
+    required this.background,
+    required this.pageTheme,
+    required this.glass,
+    required this.focusNode,
+    required this.onKeyEvent,
+    required this.body,
+    required this.showControls,
+    required this.title,
+    required this.subtitle,
+    required this.settingsIcon,
+    required this.onContents,
+    required this.onSettings,
+    required this.controls,
+    this.badge,
+  });
+
+  final Color background;
+
+  /// 正文与状态栏按它的明暗配色。
+  final ThemeData pageTheme;
+  final CupertinoGlassStyle glass;
+  final FocusNode focusNode;
+  final FocusOnKeyEventCallback onKeyEvent;
+  final Widget body;
+  final bool showControls;
+  final String title;
+  final String subtitle;
+  final IconData settingsIcon;
+  final VoidCallback onContents;
+  final VoidCallback onSettings;
+  final Widget controls;
+
+  /// 控件隐藏时右下角的页码。
+  final Widget? badge;
+
+  @override
+  State<CupertinoReaderFrame> createState() => _CupertinoReaderFrameState();
+}
+
+class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
+  Size? _size;
+  double _top = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.showControls) _setStatusBar(false);
+  }
+
+  @override
+  void didUpdateWidget(CupertinoReaderFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showControls != widget.showControls) {
+      _setStatusBar(widget.showControls);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!widget.showControls) _setStatusBar(true);
+    super.dispose();
+  }
+
+  void _setStatusBar(bool visible) => SystemChrome.setEnabledSystemUIMode(
+    visible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // 有主屏幕按钮的机型隐藏状态栏后上方安全区变为 0；保留原来的高度，
+    // 否则正文会跟着移动，小说还会重新分页。
+    if (_size != media.size) {
+      _size = media.size;
+      _top = 0;
+    }
+    _top = math.max(_top, media.padding.top);
+    final padding = media.padding.copyWith(top: _top);
+    final left = math.max(16.0, padding.left);
+    final right = math.max(16.0, padding.right);
+    final brightness = widget.pageTheme.brightness;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: MediaQuery(
+        data: media.copyWith(padding: padding),
+        child: Scaffold(
+          backgroundColor: widget.background,
+          body: Focus(
+            focusNode: widget.focusNode,
+            autofocus: true,
+            onKeyEvent: widget.onKeyEvent,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Theme(data: widget.pageTheme, child: widget.body),
+                ),
+                if (widget.badge case final badge?)
+                  Positioned(
+                    key: const ValueKey('reader-badge'),
+                    right: 12,
+                    bottom: 8,
+                    child: CupertinoControlsFade(
+                      visible: !widget.showControls,
+                      child: CupertinoControlsOpacity(
+                        child: SafeArea(child: badge),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  key: const ValueKey('reader-controls'),
+                  left: left,
+                  right: right,
+                  top: padding.top + 4,
+                  bottom: math.max(16, padding.bottom),
+                  child: CupertinoControlsFade(
+                    visible: widget.showControls,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Theme(
+                        data: widget.pageTheme,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [_topBar(context), widget.controls],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      CupertinoGlass(
+        style: widget.glass,
+        child: CupertinoControlIcon(
+          label: '返回',
+          icon: Icons.arrow_back_ios_new_rounded,
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+      Expanded(
+        child: Center(
+          child: widget.title.isEmpty && widget.subtitle.isEmpty
+              ? null
+              : CupertinoGlass(
+                  style: widget.glass,
+                  child: _ReaderTitle(
+                    widget.title,
+                    widget.subtitle,
+                    secondary: widget.glass == CupertinoGlassStyle.light
+                        ? CupertinoColors.systemGrey
+                        : Colors.white.withValues(alpha: .8),
+                  ),
+                ),
+        ),
+      ),
+      CupertinoGlass(
+        style: widget.glass,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CupertinoControlIcon(
+              label: '目录',
+              icon: Icons.format_list_bulleted_rounded,
+              onPressed: widget.onContents,
+            ),
+            CupertinoControlIcon(
+              label: '阅读设置',
+              icon: widget.settingsIcon,
+              onPressed: widget.onSettings,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _ReaderTitle extends StatelessWidget {
+  const _ReaderTitle(this.title, this.subtitle, {required this.secondary});
+
+  final String title;
+  final String subtitle;
+  final Color secondary;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 44),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (title.isNotEmpty)
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 20 / 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        if (subtitle.isNotEmpty)
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, height: 13 / 11, color: secondary),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 底部控件：上一章、当前位置、滑块、终点、下一章。拖动时只更新当前位置，松手后才跳转。
+class CupertinoReaderBar extends StatefulWidget {
+  const CupertinoReaderBar({
+    super.key,
+    required this.glass,
+    required this.value,
+    required this.max,
+    this.divisions,
+    this.rtl = false,
+    required this.sliderLabel,
+    required this.start,
+    required this.startOf,
+    required this.end,
+    required this.widest,
+    required this.captionOf,
+    required this.onSeek,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final CupertinoGlassStyle glass;
+  final double value;
+
+  /// 不大于 0 时没有可拖的范围，只显示两端的文字。
+  final double max;
+  final int? divisions;
+
+  /// 从右往左翻页：起点在右。
+  final bool rtl;
+  final String sliderLabel;
+
+  /// 当前位置与拖到某处时的文字。
+  final String start;
+  final String Function(double) startOf;
+  final String end;
+
+  /// 当前位置可能出现的最长文字，按它留宽，滑块不会跟着数字变长变短。
+  final String widest;
+
+  /// 读屏读的位置。
+  final String Function(double) captionOf;
+  final ValueChanged<double> onSeek;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  State<CupertinoReaderBar> createState() => _CupertinoReaderBarState();
+}
+
+class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = widget.glass == CupertinoGlassStyle.light;
+    final dragging = _dragging;
+    final style = TextStyle(
+      fontSize: 13,
+      height: 18 / 13,
+      color: light ? CupertinoColors.systemGrey : null,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    // 位置已由滑块读出。
+    Widget text(String value) =>
+        ExcludeSemantics(child: Text(value, maxLines: 1, style: style));
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: CupertinoGlass(
+        style: widget.glass,
+        child: SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                CupertinoControlIcon(
+                  label: '上一章',
+                  icon: Icons.skip_previous_rounded,
+                  onPressed: widget.onPrevious,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Directionality(
+                    textDirection: widget.rtl
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        if (widget.start.isNotEmpty)
+                          Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Opacity(opacity: 0, child: text(widget.widest)),
+                              text(
+                                dragging == null
+                                    ? widget.start
+                                    : widget.startOf(dragging),
+                              ),
+                            ],
+                          ),
+                        Expanded(
+                          child: widget.max > 0
+                              ? _slider(light)
+                              : const SizedBox.shrink(),
+                        ),
+                        if (widget.end.isNotEmpty) text(widget.end),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                CupertinoControlIcon(
+                  label: '下一章',
+                  icon: Icons.skip_next_rounded,
+                  onPressed: widget.onNext,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _slider(bool light) => CupertinoTrackSlider(
+    label: widget.sliderLabel,
+    value: _dragging ?? widget.value,
+    max: widget.max,
+    divisions: widget.divisions,
+    color: light ? null : Colors.white,
+    trackColor: light ? null : Colors.white.withValues(alpha: .3),
+    format: widget.captionOf,
+    onChanged: (value) {
+      // 有刻度时只在跨页时回调。
+      if (widget.divisions != null && value != (_dragging ?? widget.value)) {
+        HapticFeedback.selectionClick();
+      }
+      setState(() => _dragging = value);
+    },
+    onChangeEnd: (value) {
+      setState(() => _dragging = null);
+      widget.onSeek(value);
+    },
+  );
+}
+
+/// 目录表单，返回选中的章节。
+Future<Unit?> showCupertinoReaderContents(
+  BuildContext context, {
+  required List<Unit> chapters,
+  required int current,
+}) => showCupertinoGroupedSheet<Unit>(
+  context,
+  builder: (context) => _Contents(chapters: chapters, current: current),
+);
+
+class _Contents extends StatefulWidget {
+  const _Contents({required this.chapters, required this.current});
+
+  final List<Unit> chapters;
+  final int current;
+
+  @override
+  State<_Contents> createState() => _ContentsState();
+}
+
+class _ContentsState extends State<_Contents> {
+  ScrollController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chapters = widget.chapters;
+    // 固定行高，章节很多时也能直接从当前章节附近开始排版。
+    final extent = math.max(
+      48.0,
+      // 排版时行高向上取整，这里也取整，否则会溢出不到 1。
+      (MediaQuery.textScalerOf(context).scale(17) * 22 / 17).ceilToDouble() +
+          22,
+    );
+    final surface = CupertinoColors.secondarySystemGroupedBackground
+        .resolveFrom(context);
+    const corner = Radius.circular(22);
+    final bottom = MediaQuery.paddingOf(context).bottom + 24;
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.7,
+      child: Column(
+        children: [
+          CupertinoSheetHeader(title: '目录（${chapters.length}）'),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ClipRSuperellipse(
+                borderRadius: const BorderRadius.vertical(top: corner),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final end =
+                        chapters.length * extent + bottom - box.maxHeight;
+                    _controller ??= ScrollController(
+                      initialScrollOffset:
+                          (math.max(0, widget.current - 3) * extent).clamp(
+                            0,
+                            math.max(0, end),
+                          ),
+                    );
+                    return ListView.builder(
+                      controller: _controller,
+                      padding: EdgeInsets.only(bottom: bottom),
+                      itemExtent: extent,
+                      itemCount: chapters.length,
+                      itemBuilder: (context, i) {
+                        final last = i == chapters.length - 1;
+                        return ClipRSuperellipse(
+                          borderRadius: BorderRadius.vertical(
+                            bottom: last ? corner : Radius.zero,
+                          ),
+                          child: ColoredBox(
+                            color: surface,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CupertinoGroupRow(
+                                  title: Text(
+                                    chapters[i].title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  checked: i == widget.current,
+                                  onTap: () =>
+                                      Navigator.of(context).pop(chapters[i]),
+                                ),
+                                if (!last)
+                                  Positioned(
+                                    left: 16,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: AppColors.of(context)
+                                                .divider,
+                                            width: 0,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 章末的「下一章」与「重试获取章节」。
+class ReaderEndButton extends StatelessWidget {
+  const ReaderEndButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? CupertinoActionButton(
+          style: CupertinoActionStyle.tinted,
+          label: label,
+          onPressed: onPressed,
+        )
+      : AppButton(
+          variant: AppButtonVariant.secondary,
+          onPressed: onPressed,
+          child: Text(label),
+        );
+}

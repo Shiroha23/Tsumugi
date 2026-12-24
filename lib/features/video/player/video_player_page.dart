@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/platform_style.dart';
@@ -21,7 +22,6 @@ import '../../../shared/video/media_proxy_providers.dart';
 import '../../../shared/video/player_options.dart';
 import '../../../shared/video/subtitle_providers.dart';
 import '../../../shared/video/video_settings.dart';
-import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/network_error_mapping.dart';
 import '../../../sources/registry/providers.dart';
@@ -39,6 +39,7 @@ import 'video_player_detail.dart';
 import 'material_video_controls.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
+import 'cupertino_video_controls.dart';
 import 'video_playback.dart';
 import 'video_player_layout.dart';
 import 'video_playlist.dart';
@@ -1216,25 +1217,27 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _resumePending = false;
     }
     final title = [_item?.title, _unitTitle].whereType<String>().join(' · ');
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final layout = VideoPlayerLayout(
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
       appBar: AppBar(
+        centerTitle: cupertino ? true : null,
         automaticallyImplyLeading:
             !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
-        titleSpacing: material ? 0 : null,
-        title: material
-            ? AppPageTitle(_item?.title ?? '', _unitTitle ?? '播放')
-            : Text(fluent && title.isNotEmpty ? title : _unitTitle ?? '播放'),
+        titleSpacing: fluent ? null : 0,
+        title: fluent
+            ? Text(title.isNotEmpty ? title : _unitTitle ?? '播放')
+            : cupertino
+            ? _CupertinoTitle(_item?.title ?? '', _unitTitle ?? '播放')
+            : AppPageTitle(_item?.title ?? '', _unitTitle ?? '播放'),
         actions: fluent
             ? [
                 if (MediaQuery.sizeOf(context).width >= windowDetailMinWidth)
                   WindowCaptionButton(label: '详情', onPressed: _openDetail),
               ]
-            : material
-            ? _materialActions()
-            : _menus(),
+            : _touchActions(),
       ),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
       panel: panel,
@@ -1251,8 +1254,8 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         : layout;
   }
 
-  /// 安卓顶栏右侧的按钮（画板 A1-21）；全屏时倍速与选集单独列出（A2-17）。
-  List<Widget> _materialActions({bool fullscreen = false}) => [
+  /// 安卓与 iOS 标题栏右侧的按钮；安卓全屏时倍速与选集单独列出（画板 A2-17）。
+  List<Widget> _touchActions({bool fullscreen = false}) => [
     if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty) _subtitleMenu(),
     if (fullscreen) ...[
       Builder(
@@ -1269,6 +1272,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       Builder(
         builder: (context) => AppMenuButton<VoidCallback>(
           tooltip: '更多',
+          icon: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+              ? const Icon(Icons.more_horiz)
+              : null,
           onSelected: (open) => open(),
           items: [
             if (!fullscreen)
@@ -1287,6 +1293,34 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         ),
       ),
   ];
+
+  /// iOS 全屏时顶部右侧的胶囊（ios.md §5.20）。
+  List<Widget> _cupertinoFullscreenActions() => [
+    if (_streams.length > 1)
+      Builder(
+        builder: (context) => CupertinoVideoPill(
+          label: '清晰度',
+          text: _streamIndex < 0 ? '清晰度' : streamLabel(_streams, _streamIndex),
+          onPressed: () => _chooseStream(context),
+        ),
+      ),
+    Builder(
+      builder: (context) => CupertinoVideoPill(
+        label: '倍速',
+        text: '$_rate×',
+        onPressed: () => _chooseRate(context),
+      ),
+    ),
+  ];
+
+  Future<void> _showSubtitleChoices() async {
+    final choice = await showVideoChoices<SubtitleChoice>(
+      context,
+      title: '字幕',
+      items: _subtitleItems(),
+    );
+    if (choice != null && mounted) _chooseSubtitle(choice);
+  }
 
   Future<void> _chooseRate(BuildContext context) async {
     final rate = await showVideoChoices<double>(
@@ -1395,31 +1429,31 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           ? Icons.subtitles_off_outlined
           : Icons.subtitles,
     ),
-    items: [
-      AppMenuItem(
-        value: const SubtitleChoiceOff(),
-        selected: _subChoice is SubtitleChoiceOff,
-        label: '关闭',
-      ),
-      for (var i = 0; i < _externalSubs.length; i++)
-        AppMenuItem(
-          value: SubtitleChoiceExternal(i),
-          selected: _subChoice == SubtitleChoiceExternal(i),
-          label: externalSubtitleLabel(_externalSubs, i),
-        ),
-      for (var i = 0; i < _embeddedSubs.length; i++)
-        AppMenuItem(
-          value: SubtitleChoiceEmbedded(
-            embeddedSubtitleLabel(_embeddedSubs, i),
-          ),
-          selected:
-              _subChoice ==
-              SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
-          label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
-        ),
-    ],
+    items: _subtitleItems(),
     child: label ? const Text('字幕') : null,
   );
+
+  List<AppMenuItem<SubtitleChoice>> _subtitleItems() => [
+    AppMenuItem(
+      value: const SubtitleChoiceOff(),
+      selected: _subChoice is SubtitleChoiceOff,
+      label: '关闭',
+    ),
+    for (var i = 0; i < _externalSubs.length; i++)
+      AppMenuItem(
+        value: SubtitleChoiceExternal(i),
+        selected: _subChoice == SubtitleChoiceExternal(i),
+        label: externalSubtitleLabel(_externalSubs, i),
+      ),
+    for (var i = 0; i < _embeddedSubs.length; i++)
+      AppMenuItem(
+        value: SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
+        selected:
+            _subChoice ==
+            SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
+        label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
+      ),
+  ];
 
   Widget _fluentControls(VideoState state) {
     final playlist = _playlist;
@@ -1486,24 +1520,10 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           onRetry: _load,
         );
       }
-      if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-        return MaterialPlayerError(
-          error: error,
-          sourceId: widget.sourceId,
-          onRetry: _load,
-        );
-      }
-      return ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Center(
-          child: SingleChildScrollView(
-            child: SourceErrorView(
-              error: error,
-              sourceId: widget.sourceId,
-              onRetry: _load,
-            ),
-          ),
-        ),
+      return VideoPlayerError(
+        error: error,
+        sourceId: widget.sourceId,
+        onRetry: _load,
       );
     }
     final touch = _touch;
@@ -1562,13 +1582,18 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                     fullscreen: _fullscreen.isFullscreen,
                     onToggleFullscreen: _toggleFullscreen,
                     onBack: _exitFullscreen,
-                    title: material ? _item?.title : _unitTitle,
+                    title: _item?.title,
                     subtitle: _unitTitle,
                     onPrevious: neighbor(-1),
                     onNext: neighbor(1),
                     actions: material
-                        ? _materialActions(fullscreen: true)
-                        : _menus(),
+                        ? _touchActions(fullscreen: true)
+                        : _cupertinoFullscreenActions(),
+                    onSubtitles:
+                        material ||
+                            _externalSubs.isEmpty && _embeddedSubs.isEmpty
+                        ? null
+                        : _showSubtitleChoices,
                   ),
                 ),
               if (_playerError case final message? when fluent)
@@ -1599,14 +1624,48 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           ),
       ],
     );
-    return material
-        ? PlayerErrorCover(
+    return fluent
+        ? content
+        : PlayerErrorCover(
             playback: _playback,
             message: _playerError,
             sourceId: widget.sourceId,
             onRetry: _load,
             child: content,
-          )
-        : content;
+          );
   }
+}
+
+/// iOS 的行内标题：作品名在上，集数在下，居中。
+class _CupertinoTitle extends StatelessWidget {
+  const _CupertinoTitle(this.title, this.subtitle);
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (title.isNotEmpty)
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 22 / 17,
+            letterSpacing: 0,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.of(context).supporting
+            .copyWith(fontSize: 12, height: 16 / 12),
+      ),
+    ],
+  );
 }

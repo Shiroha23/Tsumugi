@@ -1,0 +1,333 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoButton, CupertinoColors;
+import 'package:material_ui/material_ui.dart';
+
+import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/cupertino_motion.dart';
+
+// iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
+
+/// 浮动控件的底色。系统的液态玻璃要等原生控件，这里用底色加背景模糊代替（§5.25）。
+enum CupertinoGlassStyle {
+  /// 漫画阅读、「深色」背景的小说阅读、横屏视频的顶部。
+  dark(Color(0xB828282C), 16, Colors.white),
+
+  /// 浅色背景的小说阅读。
+  light(Color(0xD9FFFFFF), 16, Colors.black),
+
+  /// 画面上的播放控件。
+  video(Color(0x8C3C3C43), 10, Colors.white);
+
+  const CupertinoGlassStyle(this.color, this.blur, this.foreground);
+
+  final Color color;
+  final double blur;
+  final Color foreground;
+}
+
+/// 控件的显示与隐藏（§7）：只改变透明度；隐藏时不接收触摸，读屏也读不到，
+/// 完全淡出后从树上移除。
+///
+/// 透明度由 [CupertinoGlass] 与 [CupertinoControlsOpacity] 各自取用，不在外面套一层
+/// Opacity：那样背景模糊取不到后面的画面，要到动画结束才突然出现。
+class CupertinoControlsFade extends StatelessWidget {
+  const CupertinoControlsFade({
+    super.key,
+    required this.visible,
+    required this.child,
+  });
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !visible,
+    child: ExcludeFocus(
+      excluding: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: visible ? 1 : 0),
+          duration: CupertinoMotion.settle,
+          curve: CupertinoMotion.curve,
+          builder: (context, value, child) => value <= 0 && !visible
+              ? const SizedBox.shrink()
+              : _ControlsOpacity(opacity: value.clamp(0, 1), child: child!),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+class _ControlsOpacity extends InheritedWidget {
+  const _ControlsOpacity({required this.opacity, required super.child});
+
+  final double opacity;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ControlsOpacity>()?.opacity ??
+      1;
+
+  @override
+  bool updateShouldNotify(_ControlsOpacity old) => old.opacity != opacity;
+}
+
+/// [CupertinoControlsFade] 里没有玻璃底色的部分。
+class CupertinoControlsOpacity extends StatelessWidget {
+  const CupertinoControlsOpacity({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Opacity(opacity: _ControlsOpacity.of(context), child: child);
+}
+
+/// 胶囊或圆形的玻璃底。
+class CupertinoGlass extends StatelessWidget {
+  const CupertinoGlass({super.key, required this.style, this.child});
+
+  final CupertinoGlassStyle style;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = _ControlsOpacity.of(context);
+    final alpha = MediaQuery.highContrastOf(context) ? 1.0 : style.color.a;
+    const shape = StadiumBorder();
+    Widget result = ClipPath(
+      clipper: const ShapeBorderClipper(shape: shape),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: style.blur * opacity,
+          sigmaY: style.blur * opacity,
+        ),
+        child: ColoredBox(
+          color: style.color.withValues(alpha: alpha * opacity),
+          child: child == null ? null : Opacity(opacity: opacity, child: child),
+        ),
+      ),
+    );
+    if (style == CupertinoGlassStyle.light) {
+      result = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .1 * opacity),
+              offset: const Offset(0, 2),
+              blurRadius: 10,
+              // 底色半透明，阴影不能透到里面。
+              blurStyle: BlurStyle.outer,
+            ),
+          ],
+        ),
+        child: result,
+      );
+    }
+    return IconTheme.merge(
+      data: IconThemeData(color: style.foreground),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: style.foreground, letterSpacing: 0),
+        child: result,
+      ),
+    );
+  }
+}
+
+/// 浮动控件里的图标，触控区 44 见方。
+class CupertinoControlIcon extends StatelessWidget {
+  const CupertinoControlIcon({
+    super.key,
+    required this.label,
+    required this.icon,
+    this.iconSize = 22,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final double iconSize;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => CupertinoControlButton(
+    label: label,
+    onPressed: onPressed,
+    child: SizedBox.square(dimension: 44, child: Icon(icon, size: iconSize)),
+  );
+}
+
+/// 浮动控件里任意外观的按钮；按下与停用时变淡。
+class CupertinoControlButton extends StatelessWidget {
+  const CupertinoControlButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = IconTheme.of(context).color;
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(44),
+      pressedOpacity: 0.35,
+      onPressed: onPressed,
+      child: Semantics(
+        label: label,
+        enabled: onPressed != null,
+        excludeSemantics: true,
+        child: Opacity(
+          opacity: onPressed == null ? 0.35 : 1,
+          // CupertinoButton 会把图标与文字换成主题色。
+          child: IconTheme.merge(
+            data: IconThemeData(color: color),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: color),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 灰底的底部表单（§4.7）：顶部一行标题与关闭，下面是分组列表。
+Future<T?> showCupertinoGroupedSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => showAppSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  grouped: true,
+  builder: builder,
+);
+
+/// 表单顶部：居中的标题，右侧关闭，左侧可放一个按钮。
+class CupertinoSheetHeader extends StatelessWidget {
+  const CupertinoSheetHeader({super.key, required this.title, this.leading});
+
+  final String title;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SizedBox(
+        height: 44,
+        child: NavigationToolbar(
+          leading: leading,
+          middle: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                height: 22 / 17,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          trailing: CupertinoSheetButton(
+            label: '关闭',
+            icon: Icons.close_rounded,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 表单顶部的灰底按钮：圆形图标，或不带 [icon] 时为文字胶囊。高 44。
+class CupertinoSheetButton extends StatelessWidget {
+  const CupertinoSheetButton({
+    super.key,
+    required this.label,
+    this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconTheme.merge(
+    data: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+    child: CupertinoControlButton(
+      label: label,
+      onPressed: onPressed,
+      child: Container(
+        height: 44,
+        width: icon == null ? null : 44,
+        padding: icon == null
+            ? const EdgeInsets.symmetric(horizontal: 14)
+            : null,
+        decoration: ShapeDecoration(
+          color: CupertinoColors.secondarySystemFill.resolveFrom(context),
+          shape: const StadiumBorder(),
+        ),
+        child: icon == null
+            ? Center(
+                widthFactor: 1,
+                child: Text(label, style: const TextStyle(fontSize: 15)),
+              )
+            : Icon(icon, size: 20),
+      ),
+    ),
+  );
+}
+
+/// 表单里可滚动的内容，左右边距 16，下方留出安全区。
+class CupertinoSheetBody extends StatelessWidget {
+  const CupertinoSheetBody({
+    super.key,
+    required this.title,
+    this.leading,
+    required this.children,
+  });
+
+  final String title;
+  final Widget? leading;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      CupertinoSheetHeader(title: title, leading: leading),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            MediaQuery.paddingOf(context).bottom + 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    ],
+  );
+}

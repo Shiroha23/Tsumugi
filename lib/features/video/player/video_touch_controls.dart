@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
+import '../../common/cupertino_media_controls.dart';
+import 'cupertino_video_controls.dart';
 import 'material_video_controls.dart';
 import 'video_playback.dart';
 
@@ -32,6 +34,7 @@ class VideoTouchControls extends StatefulWidget {
     this.subtitle,
     this.onPrevious,
     this.onNext,
+    this.onSubtitles,
     this.actions = const [],
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
@@ -52,12 +55,15 @@ class VideoTouchControls extends StatefulWidget {
   final VoidCallback? onBack;
   final String? title;
 
-  /// 标题下的集数，只在安卓显示。
+  /// 标题下的集数。
   final String? subtitle;
 
-  /// 上一集、下一集，只在安卓显示；没有时为 null。
+  /// 上一集、下一集；没有时为 null。
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  /// iOS 全屏时底部控件条里的字幕按钮；没有字幕时为 null。
+  final VoidCallback? onSubtitles;
 
   /// 全屏顶栏右侧的菜单（清晰度 / 倍速）。
   final List<Widget> actions;
@@ -135,11 +141,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     if (!_visible || !_playback.value.playing) return;
     _hideTimer = Timer(widget.hideAfter, () {
       if (!mounted || _scrub != null) return;
-      // 安卓：读屏逐项浏览比自动隐藏慢，控件一隐藏，打开着的菜单也读不到了。
-      if (AppPlatformStyle.of(context) == AppPlatformStyle.material &&
-          MediaQuery.accessibleNavigationOf(context)) {
-        return;
-      }
+      // 读屏逐项浏览比自动隐藏慢，控件一隐藏，打开着的菜单也读不到了。
+      if (MediaQuery.accessibleNavigationOf(context)) return;
       setState(() => _visible = false);
     });
   }
@@ -218,7 +221,6 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   Widget build(BuildContext context) {
     final state = _playback.value;
     final loading = widget.loading;
-    final showBars = _visible || loading;
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -227,7 +229,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           fit: StackFit.expand,
           children: [
             Semantics(
-              label: loading ? null : (showBars ? '隐藏播放控件' : '显示播放控件'),
+              label: loading ? null : (_visible ? '隐藏播放控件' : '显示播放控件'),
               child: GestureDetector(
                 key: const ValueKey('video-gesture-area'),
                 behavior: HitTestBehavior.opaque,
@@ -244,14 +246,17 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                 onLongPressCancel: loading ? null : _onLongPressEnd,
               ),
             ),
-            // 安卓的控件显示时，加载指示器在暂停按钮里。
-            if (!loading && state.buffering && !(material && _visible))
+            // 控件显示时，加载指示器在暂停按钮里。
+            if (!loading && state.buffering && !_visible)
               const Center(
                 child: IgnorePointer(
                   child: AppProgressRing(color: Colors.white),
                 ),
               ),
-            if (material) ..._materialLayers(state),
+            if (material)
+              ..._materialLayers(state)
+            else
+              ..._cupertinoLayers(state),
             if (_dragTarget case final target?)
               Center(
                 child: IgnorePointer(
@@ -271,28 +276,6 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                     key: const ValueKey('video-boost-indicator'),
                     text: '${_rateLabel(widget.boostRate)} 倍速中',
                   ),
-                ),
-              ),
-            if (widget.fullscreen && !material)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: _Bar(
-                  visible: showBars,
-                  top: true,
-                  child: _buildTopBar(context),
-                ),
-              ),
-            if (!loading && !material)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _Bar(
-                  visible: _visible,
-                  top: false,
-                  child: _buildBottomBar(context, state),
                 ),
               ),
           ],
@@ -330,15 +313,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
               },
               onPrevious: widget.onPrevious,
               onNext: widget.onNext,
-              onScrub: (at) {
-                _hideTimer?.cancel();
-                setState(() => _scrub = at.inMilliseconds / 1000);
-              },
-              onSeek: (at) {
-                setState(() => _scrub = null);
-                _playback.seek(at);
-                _scheduleHide();
-              },
+              onScrub: _onScrub,
+              onSeek: _onSeek,
               onToggleFullscreen: () {
                 _touch();
                 widget.onToggleFullscreen();
@@ -366,132 +342,79 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     ];
   }
 
-  Widget _buildTopBar(BuildContext context) => Row(
-    children: [
-      AppIconButton(
-        label: '退出全屏',
-        icon: const Icon(Icons.arrow_back),
-        onPressed: widget.onBack,
-      ),
-      Expanded(
-        child: Text(
-          widget.title ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16),
-        ),
-      ),
-      ...widget.actions,
-    ],
-  );
-
-  Widget _buildBottomBar(BuildContext context, VideoPlaybackState state) {
-    final max = state.duration.inMilliseconds / 1000;
-    final position = (_scrub ?? state.position.inMilliseconds / 1000).clamp(
-      0.0,
-      max > 0 ? max : 0.0,
-    );
-    return Row(
-      children: [
-        AppIconButton(
-          label: state.playing ? '暂停' : '播放',
-          icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
-          onPressed: () {
-            _touch();
-            _playOrPause();
-          },
-        ),
-        Text(
-          formatVideoTime(
-            _scrub != null
-                ? Duration(milliseconds: (_scrub! * 1000).round())
-                : state.position,
+  /// iOS：同安卓，压暗 30%。
+  List<Widget> _cupertinoLayers(VideoPlaybackState state) {
+    final loading = widget.loading;
+    final scrub = _scrub;
+    return [
+      if (!loading) ...[
+        IgnorePointer(
+          child: CupertinoControlsFade(
+            visible: _visible,
+            child: const SizedBox.expand(
+              child: CupertinoControlsOpacity(
+                child: ColoredBox(color: Color(0x4D000000)),
+              ),
+            ),
           ),
         ),
-        Expanded(
-          child: AppSlider(
-            semanticLabel: '播放进度',
-            value: position,
-            max: max > 0 ? max : 1,
-            onChanged: max > 0
-                ? (v) {
-                    _hideTimer?.cancel();
-                    setState(() => _scrub = v);
-                  }
-                : null,
-            onChangeEnd: max > 0
-                ? (v) {
-                    setState(() => _scrub = null);
-                    _playback.seek(Duration(milliseconds: (v * 1000).round()));
-                    _scheduleHide();
-                  }
-                : null,
+        CupertinoControlsFade(
+          // 横向拖动定位时画面中央显示目标时间。
+          visible: _visible && _dragTarget == null,
+          child: CupertinoVideoControls(
+            state: state,
+            position: scrub == null
+                ? state.position
+                : Duration(milliseconds: (scrub * 1000).round()),
+            fullscreen: widget.fullscreen,
+            onPlayPause: () {
+              _touch();
+              _playOrPause();
+            },
+            onPrevious: widget.onPrevious,
+            onNext: widget.onNext,
+            onScrub: _onScrub,
+            onSeek: _onSeek,
+            onEnterFullscreen: () {
+              _touch();
+              widget.onToggleFullscreen();
+            },
+            onSubtitles: widget.onSubtitles,
           ),
-        ),
-        Text(formatVideoTime(state.duration)),
-        AppIconButton(
-          label: widget.fullscreen ? '退出全屏' : '全屏',
-          icon: Icon(
-            widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-          ),
-          onPressed: () {
-            _touch();
-            widget.onToggleFullscreen();
-          },
         ),
       ],
-    );
+      if (widget.fullscreen)
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: CupertinoControlsFade(
+            visible: _visible || loading,
+            child: CupertinoVideoTopBar(
+              title: widget.title ?? '',
+              subtitle: widget.subtitle ?? '',
+              onClose: widget.onBack,
+              actions: widget.actions,
+            ),
+          ),
+        ),
+    ];
+  }
+
+  void _onScrub(Duration at) {
+    _hideTimer?.cancel();
+    setState(() => _scrub = at.inMilliseconds / 1000);
+  }
+
+  void _onSeek(Duration at) {
+    setState(() => _scrub = null);
+    _playback.seek(at);
+    _scheduleHide();
   }
 }
 
 String _rateLabel(double rate) =>
     rate == rate.roundToDouble() ? '${rate.toInt()}x' : '${rate}x';
-
-/// 顶栏 / 底栏：半透明渐变背景，隐藏时不接收触摸。
-class _Bar extends StatelessWidget {
-  const _Bar({required this.visible, required this.top, required this.child});
-
-  final bool visible;
-  final bool top;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 150),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-              end: top ? Alignment.bottomCenter : Alignment.topCenter,
-              colors: const [Color(0xAA000000), Color(0x00000000)],
-            ),
-          ),
-          child: SafeArea(
-            top: top,
-            bottom: !top,
-            child: IconTheme.merge(
-              data: const IconThemeData(color: Colors.white),
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: Colors.white),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _Badge extends StatelessWidget {
   const _Badge({super.key, required this.text, this.large = false});

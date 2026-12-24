@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../sources/runtime/source_error_text.dart';
+import '../../common/cupertino_media_controls.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
 
@@ -17,10 +19,7 @@ class VideoOverlayTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Theme(
-    data: materialThemeOf(
-      context,
-      Brightness.dark,
-    ), // 滑块与水波需要 Material；全屏时外面不一定有。
+    data: appThemeOf(context, Brightness.dark), // 滑块与水波需要 Material；全屏时外面不一定有。
     child: Material(type: MaterialType.transparency, child: child),
   );
 }
@@ -310,39 +309,66 @@ Future<T?> showVideoChoices<T>(
   BuildContext context, {
   required String title,
   required List<AppMenuItem<T>> items,
-}) => showAppSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  builder: (context) => SingleChildScrollView(
-    child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+}) {
+  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+    return showCupertinoGroupedSheet<T>(
+      context,
+      builder: (context) => CupertinoSheetBody(
+        title: title,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Semantics(
-              header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ),
+          CupertinoGroup(
+            children: [
+              for (final item in items)
+                CupertinoGroupRow(
+                  title: Text(item.label),
+                  checked: item.selected,
+                  onTap: () => Navigator.of(context).pop(item.value),
+                ),
+            ],
           ),
-          for (final item in items)
-            AppListTile(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              minTileHeight: 56,
-              selected: item.selected,
-              selectedColor: Theme.of(context).colorScheme.primary,
-              title: Text(item.label),
-              trailing: item.selected ? const Icon(Icons.check_rounded) : null,
-              onTap: () => Navigator.of(context).pop(item.value),
-            ),
         ],
       ),
+    );
+  }
+  return showAppSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SingleChildScrollView(
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            for (final item in items)
+              AppListTile(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                minTileHeight: 56,
+                selected: item.selected,
+                selectedColor: Theme.of(context).colorScheme.primary,
+                title: Text(item.label),
+                trailing: item.selected
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.of(context).pop(item.value),
+              ),
+          ],
+        ),
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// 播放器报错时，还没有播放过就用整块说明代替 [child]；已经在播放的（包括没有时长的
 /// 直播、报错后又恢复的）保留画面和控件。
@@ -371,7 +397,7 @@ class PlayerErrorCover extends StatelessWidget {
       final message?
           when state.duration == Duration.zero &&
               state.position == Duration.zero =>
-        MaterialPlayerError(
+        VideoPlayerError(
           message: message,
           sourceId: sourceId,
           onRetry: onRetry,
@@ -382,9 +408,9 @@ class PlayerErrorCover extends StatelessWidget {
   );
 }
 
-/// 画面区的出错说明（画板 A2-15）。[error] 为源的错误，[message] 为播放器的错误。
-class MaterialPlayerError extends ConsumerStatefulWidget {
-  const MaterialPlayerError({
+/// 安卓与 iOS 画面区的出错说明（安卓画板 A2-15、ios.md §5.20）。[error] 为源的错误，[message] 为播放器的错误。
+class VideoPlayerError extends ConsumerStatefulWidget {
+  const VideoPlayerError({
     super.key,
     this.error,
     this.message,
@@ -398,11 +424,10 @@ class MaterialPlayerError extends ConsumerStatefulWidget {
   final VoidCallback onRetry;
 
   @override
-  ConsumerState<MaterialPlayerError> createState() =>
-      _MaterialPlayerErrorState();
+  ConsumerState<VideoPlayerError> createState() => _VideoPlayerErrorState();
 }
 
-class _MaterialPlayerErrorState extends ConsumerState<MaterialPlayerError> {
+class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
   bool _verifying = false;
 
   Future<void> _verify() async {
@@ -427,8 +452,92 @@ class _MaterialPlayerErrorState extends ConsumerState<MaterialPlayerError> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Colors.black,
-    child: VideoOverlayTheme(child: Builder(builder: _content)),
+    child: VideoOverlayTheme(
+      child: Builder(
+        builder: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+            ? _cupertino
+            : _content,
+      ),
+    ),
   );
+
+  Widget _cupertino(BuildContext context) {
+    final info = widget.error == null
+        ? null
+        : describeSourceError(widget.error!);
+    final verify = info?.needsVerification ?? false;
+    Widget pill(String label, VoidCallback? onPressed) =>
+        CupertinoControlButton(
+          label: label,
+          onPressed: onPressed,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            decoration: ShapeDecoration(
+              color: Colors.white.withValues(alpha: .2),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 15,
+                height: 20 / 15,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
+        child: DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, letterSpacing: 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 30,
+                color: Colors.white,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                verify ? info!.title : '无法播放',
+                style: const TextStyle(
+                  fontSize: 17,
+                  height: 22 / 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                info?.description ?? widget.message!,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 18 / 13,
+                  color: Colors.white.withValues(alpha: .7),
+                ),
+              ),
+              // 胶囊高 34，触控区上下各多出 5。
+              const SizedBox(height: 7),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (verify) pill('打开验证页', _verifying ? null : _verify),
+                  pill('重试', widget.onRetry),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _content(BuildContext context) {
     final theme = Theme.of(context);

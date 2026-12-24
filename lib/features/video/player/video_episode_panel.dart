@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../sources/model/common.dart';
@@ -38,8 +41,6 @@ class VideoEpisodePanel extends StatelessWidget {
         ? 0
         : (current?.line ?? 0).clamp(0, lines.length - 1);
     final units = lines.isEmpty ? const <Unit>[] : lines[line].units;
-    final prev = current == null ? null : playlist.neighbor(current!, -1);
-    final next = current == null ? null : playlist.neighbor(current!, 1);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -145,78 +146,124 @@ class VideoEpisodePanel extends StatelessWidget {
       return _material(context, line, units);
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
-            children: [
-              Text('选集（${units.length}）', style: theme.textTheme.titleMedium),
-              const Spacer(),
-              AppIconButton(
-                label: '上一集',
-                icon: const Icon(Icons.skip_previous),
-                onPressed: prev == null ? null : () => onOpen(prev),
-              ),
-              AppIconButton(
-                label: '下一集',
-                icon: const Icon(Icons.skip_next),
-                onPressed: next == null ? null : () => onOpen(next),
-              ),
-            ],
+    return _cupertino(context, line, units);
+  }
+
+  /// iOS（ios.md §5.20）：标题、线路与剧集网格，间距 12。
+  Widget _cupertino(BuildContext context, int line, List<Unit> units) {
+    final lines = playlist.lines;
+    final colors = AppColors.of(context);
+    String nameOf(int i) =>
+        lines[i].name.isEmpty ? '线路 ${i + 1}' : lines[i].name;
+    void switchTo(int i) {
+      if (i != line) onSwitchLine(i);
+    }
+
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = math.max(44.0, scaler.scale(15) * 20 / 15 + 14);
+    const style = TextStyle(fontSize: 15, height: 20 / 15, letterSpacing: 0);
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          // 标题行高 44，文字上下各多出约 9。
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: CupertinoSectionHeader(title: '剧集'),
           ),
         ),
         if (lines.length > 1)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                for (final (i, g) in lines.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: AppChoiceChip(
-                      label: Text(g.name),
-                      selected: i == line,
-                      onSelected: (_) {
-                        if (i != line) onSwitchLine(i);
-                      },
+          SliverPadding(
+            // 分段控件与按钮的触控区上下各多出 6–8。
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            sliver: SliverToBoxAdapter(
+              child: lines.length <= 5
+                  ? AppSegmented<int>(
+                      segments: [
+                        for (var i = 0; i < lines.length; i++)
+                          AppSegment(value: i, label: Text(nameOf(i))),
+                      ],
+                      selected: line,
+                      onChanged: switchTo,
+                    )
+                  : Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppMenuButton<int>(
+                        tooltip: '线路',
+                        icon: const Icon(Icons.unfold_more_rounded),
+                        onSelected: switchTo,
+                        items: [
+                          for (var i = 0; i < lines.length; i++)
+                            AppMenuItem(
+                              value: i,
+                              selected: i == line,
+                              label: nameOf(i),
+                            ),
+                        ],
+                        child: Text(nameOf(line)),
+                      ),
                     ),
+            ),
+          )
+        else
+          const SliverToBoxAdapter(child: SizedBox(height: 3)),
+        if (units.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  '没有剧集',
+                  style: style.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              18 + MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) => SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: AppEpisodeCell.columnsFor(
+                    context,
+                    constraints.crossAxisExtent,
+                    units.map((unit) => unit.title),
+                    min: 82,
+                    // 带上主题的字体再量，与格子里实际显示的一致。
+                    style: DefaultTextStyle.of(context).style
+                        .merge(style.copyWith(fontWeight: FontWeight.w600)),
                   ),
-              ],
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  mainAxisExtent: height,
+                ),
+                itemCount: units.length,
+                itemBuilder: (context, i) {
+                  final unit = units[i];
+                  final playing = current?.line == line && current?.index == i;
+                  final read = readUnitIds.contains(unit.id);
+                  return CupertinoEpisodeCell(
+                    title: unit.title,
+                    semanticLabel: playing
+                        ? '${unit.title}，正在播放'
+                        : read
+                        ? '${unit.title}，已看'
+                        : null,
+                    muted: read,
+                    selected: playing,
+                    onTap: playing
+                        ? null
+                        : () => onOpen((line: line, index: i)),
+                  );
+                },
+              ),
             ),
           ),
-        Expanded(
-          child: units.isEmpty
-              ? const Center(child: Text('没有剧集'))
-              : ListView.builder(
-                  itemCount: units.length,
-                  itemBuilder: (context, i) {
-                    final unit = units[i];
-                    final playing =
-                        current?.line == line && current?.index == i;
-                    final read = readUnitIds.contains(unit.id);
-                    return AppListTile(
-                      selected: playing,
-                      title: Text(
-                        unit.title,
-                        style: read && !playing
-                            ? TextStyle(color: muted)
-                            : null,
-                      ),
-                      trailing: playing
-                          ? const Icon(Icons.play_arrow, semanticLabel: '正在播放')
-                          : read
-                          ? Icon(Icons.check, color: muted, semanticLabel: '已看')
-                          : null,
-                      onTap: playing
-                          ? null
-                          : () => onOpen((line: line, index: i)),
-                    );
-                  },
-                ),
-        ),
       ],
     );
   }

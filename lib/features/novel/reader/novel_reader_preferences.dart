@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -29,13 +30,13 @@ enum NovelReaderTheme {
   /// 护眼（米黄底）。
   sepia,
 
-  /// 浅绿底，只在安卓提供。
+  /// 浅绿底，只在安卓与 iOS 提供。
   green;
 
-  /// Windows 与 iOS 提供的配色。
+  /// Windows 提供的配色。
   static const standard = [light, dark, sepia];
 
-  /// 安卓提供的纸张，按画板 A1-24 的顺序。
+  /// 安卓与 iOS 提供的纸张，按画板的顺序。
   static const papers = [light, sepia, green, dark];
 
   String get label => switch (this) {
@@ -95,6 +96,31 @@ enum NovelReaderTheme {
     },
     brightness: brightness,
   );
+
+  /// iOS 的纸张（docs/design/ios.md §5.22）。
+  NovelPaper get cupertinoPaper {
+    final (background, foreground, muted) = switch (this) {
+      light => (const Color(0xFFFFFFFF), const Color(0xFF222222), null),
+      sepia => (
+        const Color(0xFFF5EFE0),
+        const Color(0xFF3B352A),
+        const Color(0xFF8A8170),
+      ),
+      green => (const Color(0xFFCFE3CF), const Color(0xFF222222), null),
+      dark => (
+        const Color(0xFF1C1C1E),
+        const Color(0xFFD1CCC0),
+        const Color(0xFF8E8A80),
+      ),
+    };
+    return NovelPaper(
+      label: materialPaper.label,
+      background: background,
+      foreground: foreground,
+      muted: muted ?? foreground.withValues(alpha: 0.55),
+      brightness: brightness,
+    );
+  }
 }
 
 /// 阅读背景与文字的颜色。
@@ -170,11 +196,22 @@ final class NovelReaderPreferences {
     this.theme = NovelReaderTheme.light,
   });
 
-  /// 还没有保存过设置时的偏好；安卓按画板 A1-23。
-  static NovelReaderPreferences initial({bool? android}) =>
-      android ?? Platform.isAndroid
-      ? const NovelReaderPreferences(margin: 24, font: NovelFont.serif)
-      : const NovelReaderPreferences();
+  /// 还没有保存过设置时的偏好；安卓按画板 A1-23，iOS 按 ios.md §5.22。
+  static NovelReaderPreferences initial({TargetPlatform? platform}) =>
+      switch (platform ?? defaultTargetPlatform) {
+        TargetPlatform.android => const NovelReaderPreferences(
+          margin: 24,
+          font: NovelFont.serif,
+        ),
+        TargetPlatform.iOS => const NovelReaderPreferences(
+          fontSize: 19,
+          lineHeight: 1.85,
+          paragraphSpacing: 0.75,
+          margin: 24,
+          font: NovelFont.serif,
+        ),
+        _ => const NovelReaderPreferences(),
+      };
 
   factory NovelReaderPreferences.fromJson(Map<String, dynamic> json) {
     double num_(String key, double fallback, double min, double max) =>

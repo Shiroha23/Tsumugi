@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -762,7 +764,7 @@ void main() {
     });
   });
 
-  testWidgets('toolbar switches mode and remembers it', (tester) async {
+  testWidgets('iOS：阅读设置改翻页方式与自动下一章，并记住；从右往左时滑块起点在右', (tester) async {
     await open(tester, mode: ReaderMode.vertical, platform: TargetPlatform.iOS);
     final size = screen(tester);
     await tapAt(tester, Offset(size.width / 2, size.height / 2));
@@ -774,9 +776,22 @@ void main() {
     await tester.tap(find.text('右→左翻页'));
     await settle(tester);
 
+    await tester.tap(find.byType(CupertinoSwitch));
+    await settle(tester);
+    await tester.tap(findTooltip('关闭'));
+    await settle(tester);
+
     expect(prefs.value.mode, ReaderMode.rightToLeft);
+    expect(prefs.value.autoNextChapter, isTrue);
     expect(find.byType(PageView), findsOneWidget);
     expect(find.byType(ListView), findsNothing);
+
+    // 起点在右：页码 1 在滑块右侧。
+    final slider = tester.getRect(find.byType(CupertinoTrackSlider));
+    expect(tester.getCenter(find.text('1').last).dx, greaterThan(slider.right));
+    await tester.drag(find.byType(Slider), const Offset(-2000, 0));
+    await settle(tester);
+    expect(last().pageIndex, 2);
   });
 
   testWidgets('安卓：阅读设置面板改翻页方式与自动下一章，并记住', (tester) async {
@@ -798,6 +813,68 @@ void main() {
     expect(prefs.value.mode, ReaderMode.rightToLeft);
     expect(prefs.value.autoNextChapter, isTrue);
     expect(find.byType(PageView), findsOneWidget);
+  });
+
+  testWidgets('iOS：隐藏控件时隐藏状态栏，离开后恢复；读屏可以叫出控件', (tester) async {
+    final modes = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+          modes.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    await open(tester, platform: TargetPlatform.iOS);
+    expect(modes, ['SystemUiMode.immersiveSticky']);
+    expect(findTooltip('返回'), findsNothing);
+
+    final area = find.bySemanticsLabel(RegExp('漫画阅读区'));
+    tester.semantics.customAction(
+      find.semantics.byLabel(RegExp('漫画阅读区')),
+      const CustomSemanticsAction(label: '显示控件'),
+    );
+    await settle(tester);
+    expect(area, findsOneWidget);
+    expect(findTooltip('返回'), findsOneWidget);
+    expect(modes.last, 'SystemUiMode.edgeToEdge');
+
+    final size = screen(tester);
+    await tapAt(tester, Offset(size.width / 2, size.height / 2));
+    expect(modes.last, 'SystemUiMode.immersiveSticky');
+    await tester.pumpWidget(const SizedBox());
+    expect(modes.last, 'SystemUiMode.edgeToEdge');
+    semantics.dispose();
+  });
+
+  testWidgets('iOS：从目录换章，换章后收起控件', (tester) async {
+    await open(tester, platform: TargetPlatform.iOS);
+    final size = screen(tester);
+    await tapAt(tester, Offset(size.width / 2, size.height / 2));
+    await tester.tap(findTooltip('目录'));
+    await settle(tester);
+    expect(find.text('目录（3）'), findsOneWidget);
+    await tester.tap(find.text('第3话'));
+    await settle(tester);
+    expect(source.contentCalls, ['c1', 'c3']);
+    expect(findTooltip('阅读设置').hitTestable(), findsNothing);
+  });
+
+  testWidgets('iOS：加载失败时控件常驻，可以重试', (tester) async {
+    source.failFirstContent = true;
+    await open(tester, platform: TargetPlatform.iOS);
+    expect(findTooltip('返回').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('重试'));
+    await settle(tester);
+    expect(source.contentCalls, ['c1', 'c1']);
   });
 
   testWidgets('安卓：从目录换章；章节列表失败时不打开面板', (tester) async {

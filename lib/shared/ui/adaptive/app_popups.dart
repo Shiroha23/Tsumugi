@@ -765,11 +765,13 @@ class _PopupActionButton<T> extends StatelessWidget {
   }
 }
 
+/// [grouped] 只用于 iOS：灰底，里面放分组列表；只有一档高度，不显示抓手（ios.md §4.7）。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
   BoxConstraints? constraints,
+  bool grouped = false,
 }) {
   if (_fluent(context)) {
     final size = Overlay.of(context).context.size!;
@@ -802,7 +804,7 @@ Future<T?> showAppSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
-    backgroundColor: background,
+    backgroundColor: grouped ? Colors.transparent : background,
     elevation: 0,
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
@@ -810,8 +812,20 @@ Future<T?> showAppSheet<T>({
     shape: tsumugiSheetShape,
     constraints: constraints,
     clipBehavior: Clip.antiAlias,
-    showDragHandle: true,
-    builder: builder,
+    showDragHandle: !grouped,
+    builder: grouped
+        ? (context) => c.CupertinoUserInterfaceLevel(
+            data: c.CupertinoUserInterfaceLevelData.elevated,
+            child: Builder(
+              builder: (context) => ColoredBox(
+                color: c.CupertinoColors.systemGroupedBackground.resolveFrom(
+                  context,
+                ),
+                child: builder(context),
+              ),
+            ),
+          )
+        : builder,
   );
 }
 

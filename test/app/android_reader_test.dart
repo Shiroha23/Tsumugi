@@ -227,7 +227,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       store = MemoryNovelReaderPreferencesStore(
-        NovelReaderPreferences.initial(android: true),
+        NovelReaderPreferences.initial(platform: TargetPlatform.android),
       );
       await tester.pumpWidget(
         ProviderScope(
@@ -421,12 +421,21 @@ void main() {
     }
   });
 
-  test('未保存过设置时，安卓默认衬线字体、页边距 24；其他平台不变', () {
-    final android = NovelReaderPreferences.initial(android: true);
+  test('未保存过设置时的默认值按平台不同', () {
+    final android = NovelReaderPreferences.initial(
+      platform: TargetPlatform.android,
+    );
     expect(android.font, NovelFont.serif);
     expect(android.margin, 24);
+    // iOS 按 ios.md §5.22 的正文规格。
+    final ios = NovelReaderPreferences.initial(platform: TargetPlatform.iOS);
     expect(
-      NovelReaderPreferences.initial(android: false),
+      (ios.fontSize, ios.lineHeight, ios.margin, ios.font),
+      (19, 1.85, 24, NovelFont.serif),
+    );
+    expect(ios.paragraphSpacing * ios.fontSize, closeTo(14, .5));
+    expect(
+      NovelReaderPreferences.initial(platform: TargetPlatform.windows),
       const NovelReaderPreferences(),
     );
   });

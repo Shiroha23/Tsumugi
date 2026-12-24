@@ -1059,25 +1059,27 @@ class AppEpisodeCell extends StatelessWidget {
   /// 占位高度，固定网格行高时用；行间距取 4，外观的间距即为 8。
   static double extentOf(BuildContext context) => _heightOf(context) + 4;
 
-  /// [width] 里放得下的列数：每列至少 72，并放得下最长的标题；最少 2 列。
+  /// [width] 里放得下的列数：每列至少 [min]，并放得下最长的标题；最少 2 列。
   static int columnsFor(
     BuildContext context,
     double width,
-    Iterable<String> titles,
-  ) {
+    Iterable<String> titles, {
+    double min = 72,
+    TextStyle? style,
+  }) {
     final longest = titles.fold('', (a, b) => b.length > a.length ? b : a);
     final painter = TextPainter(
       text: TextSpan(
         text: longest,
-        style: Theme.of(context).textTheme.labelLarge,
+        style: style ?? Theme.of(context).textTheme.labelLarge,
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final min = math.max(72.0, painter.width + 2 * _padding);
+    final column = math.max(min, painter.width + 2 * _padding);
     painter.dispose();
-    return math.max(2, ((width + 8) / (min + 8)).floor());
+    return math.max(2, ((width + 8) / (column + 8)).floor());
   }
 
   @override

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/ui/platform_style.dart';
 
 // 为选集标题、线路和一行剧集留出空间。
-const _fluentMinStackedPanelHeight = 144.0;
+const _minStackedPanelHeight = 144.0;
 
 /// 播放页的布局（architecture §5.2「移动端全屏」）。
 ///
@@ -46,25 +46,33 @@ class VideoPlayerLayout extends StatelessWidget {
                   : appBar,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  // 安卓：面板挡在画面与屏幕边缘之间，画面上的控件不用再让出那一侧的系统栏。
+                  // 面板挡在画面与屏幕边缘之间，画面上的控件不用再让出那一侧的系统栏。
                   Widget inner({bool right = false, bool bottom = false}) =>
-                      style == AppPlatformStyle.material
-                      ? MediaQuery.removePadding(
+                      fluent
+                      ? player
+                      : MediaQuery.removePadding(
                           context: context,
                           removeRight: right,
                           removeBottom: bottom,
                           child: player,
-                        )
-                      : player;
+                        );
                   final remainingHeight =
                       constraints.maxHeight - constraints.maxWidth * 9 / 16;
                   if (constraints.maxWidth >= 900 ||
-                      (fluent &&
-                          remainingHeight < _fluentMinStackedPanelHeight)) {
+                      (style != AppPlatformStyle.material &&
+                          remainingHeight < _minStackedPanelHeight)) {
+                    // 面板让出右侧的刘海，内容宽度不变。
+                    final inset = style == AppPlatformStyle.cupertino
+                        ? MediaQuery.paddingOf(context).right
+                        : 0.0;
                     return Row(
                       children: [
                         Expanded(child: inner(right: true)),
-                        SizedBox(width: fluent ? 300 : 320, child: panel),
+                        Container(
+                          width: (fluent ? 300 : 320) + inset,
+                          padding: EdgeInsets.only(right: inset),
+                          child: panel,
+                        ),
                       ],
                     );
                   }

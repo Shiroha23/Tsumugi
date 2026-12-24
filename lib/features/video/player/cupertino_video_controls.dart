@@ -1,0 +1,332 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../common/cupertino_media_controls.dart';
+import 'video_playback.dart';
+import 'video_touch_controls.dart' show formatVideoTime;
+
+// iOS 播放页画面上的控件（docs/design/ios.md §5.20）。
+
+/// 全屏时左右的留白：横屏 60，竖屏 16，都不小于安全区。
+EdgeInsets _fullscreenInsets(BuildContext context) {
+  final media = MediaQuery.of(context);
+  final side = media.orientation == Orientation.landscape ? 60.0 : 16.0;
+  return EdgeInsets.fromLTRB(
+    math.max(side, media.padding.left),
+    math.max(20, media.padding.top + 4),
+    math.max(side, media.padding.right),
+    math.max(24, media.padding.bottom),
+  );
+}
+
+/// 播放键、上一集与下一集、底部控件条。画面压暗由外面画。
+class CupertinoVideoControls extends StatelessWidget {
+  const CupertinoVideoControls({
+    super.key,
+    required this.state,
+    required this.position,
+    required this.fullscreen,
+    required this.onPlayPause,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onScrub,
+    required this.onSeek,
+    required this.onEnterFullscreen,
+    this.onSubtitles,
+  });
+
+  final VideoPlaybackState state;
+
+  /// 显示的位置；拖动进度条时为拖到的位置。
+  final Duration position;
+  final bool fullscreen;
+  final VoidCallback onPlayPause;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+  final ValueChanged<Duration> onScrub;
+  final ValueChanged<Duration> onSeek;
+
+  /// 全屏时由左上角的关闭退出，控件条里没有全屏按钮。
+  final VoidCallback onEnterFullscreen;
+
+  /// 全屏时控件条里的字幕按钮；没有字幕时为 null。
+  final VoidCallback? onSubtitles;
+
+  // 控件条看得见的部分高 34，触控区 44。
+  static const _bar = 34.0;
+  static const _target = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = fullscreen
+        ? _fullscreenInsets(context)
+        : EdgeInsets.fromLTRB(
+            math.max(12, MediaQuery.paddingOf(context).left),
+            0,
+            math.max(12, MediaQuery.paddingOf(context).right),
+            math.max(10, MediaQuery.paddingOf(context).bottom),
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: CupertinoControlsOpacity(
+            child: IconTheme.merge(
+              data: const IconThemeData(color: Colors.white),
+              child: _buttons(),
+            ),
+          ),
+        ),
+        Positioned(
+          left: insets.left,
+          right: insets.right,
+          bottom: insets.bottom - (_target - _bar) / 2,
+          height: _target,
+          child: _controlBar(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buttons() {
+    final size = fullscreen ? 64.0 : 60.0;
+    return SizedBox(
+      width: fullscreen ? 260 : 220,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          CupertinoControlIcon(
+            label: '上一集',
+            icon: Icons.skip_previous_rounded,
+            iconSize: 34,
+            onPressed: onPrevious,
+          ),
+          CupertinoGlass(
+            style: CupertinoGlassStyle.video,
+            child: CupertinoControlButton(
+              label: state.playing ? '暂停' : '播放',
+              onPressed: onPlayPause,
+              child: SizedBox.square(
+                dimension: size,
+                child: Center(
+                  child: state.buffering
+                      ? const AppProgressRing(color: Colors.white)
+                      : Icon(
+                          state.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 38,
+                        ),
+                ),
+              ),
+            ),
+          ),
+          CupertinoControlIcon(
+            label: '下一集',
+            icon: Icons.skip_next_rounded,
+            iconSize: 34,
+            onPressed: onNext,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _controlBar() {
+    final max = state.duration.inMilliseconds / 1000;
+    final seekable = max > 0;
+    Duration at(double seconds) =>
+        Duration(milliseconds: (seconds * 1000).round());
+    final trailing = fullscreen
+        ? onSubtitles == null
+              ? null
+              : CupertinoControlIcon(
+                  label: '字幕',
+                  icon: Icons.subtitles_outlined,
+                  iconSize: 20,
+                  onPressed: onSubtitles,
+                )
+        : CupertinoControlIcon(
+            label: '全屏',
+            icon: Icons.fullscreen_rounded,
+            iconSize: 22,
+            onPressed: onEnterFullscreen,
+          );
+    final side = fullscreen ? 14.0 : 12.0;
+    final remaining = state.duration - position;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
+          child: CupertinoGlass(style: CupertinoGlassStyle.video),
+        ),
+        CupertinoControlsOpacity(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: IconTheme.merge(
+              data: const IconThemeData(color: Colors.white),
+              child: DefaultTextStyle.merge(
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  height: 16 / 12,
+                  letterSpacing: 0,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: side,
+                    // 图标在 44 的触控区里居中，自带约 12 的右边距。
+                    right: trailing == null ? side : 0,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(formatVideoTime(position)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CupertinoTrackSlider(
+                          label: '播放进度',
+                          value: (position.inMilliseconds / 1000).clamp(
+                            0,
+                            seekable ? max : 0,
+                          ),
+                          max: seekable ? max : 1,
+                          trackHeight: 5,
+                          thumb: 0,
+                          color: Colors.white,
+                          trackColor: Colors.white.withValues(alpha: .3),
+                          format: (v) =>
+                              '${formatVideoTime(at(v))}，共 ${formatVideoTime(state.duration)}',
+                          onChanged: seekable ? (v) => onScrub(at(v)) : null,
+                          onChangeEnd: seekable ? (v) => onSeek(at(v)) : null,
+                        ),
+                      ),
+                      if (seekable) ...[
+                        const SizedBox(width: 10),
+                        ExcludeSemantics(
+                          child: Text('-${formatVideoTime(remaining)}'),
+                        ),
+                      ],
+                      ?trailing,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 全屏时画面顶部：关闭、作品名与集数、右侧的胶囊。
+class CupertinoVideoTopBar extends StatelessWidget {
+  const CupertinoVideoTopBar({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onClose,
+    this.actions = const [],
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback? onClose;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = _fullscreenInsets(context);
+    return Padding(
+      padding: insets.copyWith(bottom: 0),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Row(
+          spacing: 10,
+          children: [
+            CupertinoGlass(
+              style: CupertinoGlassStyle.dark,
+              child: CupertinoControlIcon(
+                label: '退出全屏',
+                icon: Icons.close_rounded,
+                onPressed: onClose,
+              ),
+            ),
+            Expanded(
+              child: CupertinoControlsOpacity(
+                child: DefaultTextStyle.merge(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, letterSpacing: 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 20 / 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 16 / 12,
+                            color: Colors.white.withValues(alpha: .7),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            ...actions,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 顶部右侧的文字胶囊：倍速、清晰度。
+class CupertinoVideoPill extends StatelessWidget {
+  const CupertinoVideoPill({
+    super.key,
+    required this.label,
+    required this.text,
+    required this.onPressed,
+  });
+
+  /// 读屏读的名称，后面接 [text]。
+  final String label;
+  final String text;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => CupertinoGlass(
+    style: CupertinoGlassStyle.dark,
+    child: CupertinoControlButton(
+      label: '$label，$text',
+      onPressed: onPressed,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        child: Text(
+          text,
+          maxLines: 1,
+          style: const TextStyle(fontSize: 15, letterSpacing: 0),
+        ),
+      ),
+    ),
+  );
+}

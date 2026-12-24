@@ -29,7 +29,9 @@ abstract final class AppIcons {
         Icons.apps ||
         Icons.apps_outlined ||
         Icons.apps_rounded => WindowsIcons.all_apps,
-        Icons.arrow_back || Icons.arrow_back_rounded => WindowsIcons.back,
+        Icons.arrow_back ||
+        Icons.arrow_back_rounded ||
+        Icons.arrow_back_ios_new_rounded => WindowsIcons.back,
         Icons.arrow_forward => WindowsIcons.forward,
         Icons.arrow_downward_rounded => WindowsIcons.download,
         Icons.arrow_outward_rounded => WindowsIcons.open_in_new_window,
@@ -79,7 +81,8 @@ abstract final class AppIcons {
         Icons.file_open_outlined => WindowsIcons.open_file,
         Icons.filter_list || Icons.filter_list_rounded => WindowsIcons.filter,
         Icons.filter_list_off => WindowsIcons.filter,
-        Icons.fullscreen => WindowsIcons.full_screen,
+        Icons.fullscreen ||
+        Icons.fullscreen_rounded => WindowsIcons.full_screen,
         Icons.fullscreen_exit => WindowsIcons.back_to_window,
         Icons.grid_view_outlined ||
         Icons.grid_view_rounded => WindowsIcons.all_apps,
@@ -157,10 +160,12 @@ abstract final class AppIcons {
         Icons.settings ||
         Icons.settings_outlined ||
         Icons.settings_rounded ||
-        Icons.tune => WindowsIcons.settings,
+        Icons.tune ||
+        Icons.tune_rounded => WindowsIcons.settings,
         Icons.share || Icons.share_rounded => WindowsIcons.share,
-        Icons.skip_next => WindowsIcons.next,
-        Icons.skip_previous => WindowsIcons.previous,
+        Icons.skip_next || Icons.skip_next_rounded => WindowsIcons.next,
+        Icons.skip_previous ||
+        Icons.skip_previous_rounded => WindowsIcons.previous,
         Icons.sort ||
         Icons.sort_rounded ||
         Icons.swap_vert ||
@@ -169,10 +174,16 @@ abstract final class AppIcons {
         Icons.star_outline ||
         Icons.star_outline_rounded ||
         Icons.star_rounded => WindowsIcons.favorite_star,
-        Icons.subtitles || Icons.subtitles_off_outlined => WindowsIcons.cc,
+        Icons.subtitles ||
+        Icons.subtitles_outlined ||
+        Icons.subtitles_off_outlined => WindowsIcons.cc,
+        Icons.format_size_rounded => WindowsIcons.font_size,
+        Icons.unfold_more_rounded => WindowsIcons.scroll_up_down,
         Icons.sync || Icons.sync_rounded => WindowsIcons.sync,
         Icons.text_format => WindowsIcons.font,
-        Icons.warning_amber || Icons.warning_rounded => WindowsIcons.warning,
+        Icons.warning_amber ||
+        Icons.warning_amber_rounded ||
+        Icons.warning_rounded => WindowsIcons.warning,
         _ => icon,
       };
     }

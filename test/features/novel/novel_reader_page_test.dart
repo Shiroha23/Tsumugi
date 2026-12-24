@@ -61,6 +61,7 @@ Future<_Reader> _open(
   AppPlatformStyle? style,
   Size size = const Size(600, 800),
   Brightness appBrightness = Brightness.light,
+  ThemeData? theme,
 }) async {
   late _Reader reader;
   final app = AppHarness(
@@ -94,6 +95,7 @@ Future<_Reader> _open(
     UncontrolledProviderScope(
       container: app.container,
       child: MaterialApp(
+        theme: theme,
         localizationsDelegates: const [f.FluentLocalizations.delegate],
         home: _withStyle(
           style,
@@ -232,6 +234,81 @@ void main() {
     await _key(tester, LogicalKeyboardKey.end);
     expect(find.text('$total / $total'), findsOneWidget);
     expect(r.last.atEnd, isTrue);
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('iOS：设置里换背景、字体与页边距；从设置进目录换章', (tester) async {
+    final r = await _open(
+      tester,
+      style: AppPlatformStyle.cupertino,
+      size: const Size(390, 844),
+    );
+    // 正文开头带书名。
+    expect(_text('青石巷的钟表匠 · 第一章 倒走的怀表'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 422));
+    await tester.pumpAndSettle();
+    await tester.tap(findTooltip('阅读设置'));
+    await tester.pumpAndSettle();
+    NovelReaderPreferences prefs() =>
+        r.app.container.read(novelReaderSettingsProvider).value!;
+
+    await tester.tap(find.bySemanticsLabel('浅绿'));
+    await tester.pumpAndSettle();
+    expect(prefs().theme, NovelReaderTheme.green);
+
+    await tester.tap(find.text('字体'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('宋体 / 衬线'));
+    await tester.pumpAndSettle();
+    expect(prefs().font, NovelFont.serif);
+    await tester.tap(findTooltip('返回').last);
+    await tester.pumpAndSettle();
+    expect(find.text('宋体'), findsOneWidget);
+
+    expect(find.text('20'), findsOneWidget);
+    await tester.tap(find.text('页边距'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider).last, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    expect(prefs().margin, 64);
+    await tester.tap(findTooltip('返回').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(findTooltip('目录').last);
+    await tester.pumpAndSettle();
+    expect(find.text('目录（2）'), findsOneWidget);
+    await tester.tap(find.text('第二章 雨季'));
+    await tester.pumpAndSettle();
+    expect(r.fetched.last, 'c2');
+    await _dispose(tester, r.app);
+  });
+
+  testWidgets('iOS 深色外观：与表单同色的「深色」圆点有描边', (tester) async {
+    final r = await _open(
+      tester,
+      style: AppPlatformStyle.cupertino,
+      size: const Size(390, 844),
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        platform: TargetPlatform.iOS,
+      ),
+    );
+    await tester.tapAt(const Offset(195, 422));
+    await tester.pumpAndSettle();
+    await tester.tap(findTooltip('阅读设置'));
+    await tester.pumpAndSettle();
+    BoxDecoration dot(String label) =>
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.bySemanticsLabel(label),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(dot('深色').border, isNotNull);
+    expect(dot('浅绿').border, isNull);
     await _dispose(tester, r.app);
   });
 

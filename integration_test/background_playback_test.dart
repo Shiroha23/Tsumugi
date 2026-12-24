@@ -409,7 +409,7 @@ void main() {
     _setBackground(tester, false);
     await tester.pump(const Duration(milliseconds: 300));
     expect(
-      find.byType(Platform.isAndroid ? MaterialPlayerError : SourceErrorView),
+      find.byType(Platform.isAndroid ? VideoPlayerError : SourceErrorView),
       findsOneWidget,
     );
     expect(find.text('打开验证页'), findsOneWidget);
