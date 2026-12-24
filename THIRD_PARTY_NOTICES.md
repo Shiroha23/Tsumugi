@@ -83,6 +83,17 @@ iOS 的 FFmpeg 让 VideoToolbox 硬解高于 8 位的视频时输出 BGRA（Open
 ANGLE 包来自 [alexmercerind/flutter-windows-ANGLE-OpenGL-ES](https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES) `v1.0.1`（作者自行编译）。
 该包中的 **`d3dcompiler_47.dll`（微软可再分发组件）不随本项目分发**（`windows/CMakeLists.txt` 排除），ANGLE 使用 Windows 自带的同名 DLL。
 
+## iOS：原生控件包的依赖
+
+`cupertino_native_better` 2.26.0（MIT，许可证由 Flutter 自动收集）经 Swift Package Manager 引入下面两个库。
+版本取自 2026-12-25 CI 构建解析出的 `Package.resolved`；仓库没有锁定，升级该包或版本变化时同步更新。
+同时解析到的 swift-log 与 swift-collections 只供 CocoaLumberjack 的可选模块使用，应用没有引用那个模块。
+
+| 组件 | 许可证 | 版本 | 源码 |
+|---|---|---|---|
+| SVGKit | MIT | 3.0.2 | https://github.com/SVGKit/SVGKit |
+| CocoaLumberjack | BSD-3-Clause | 3.9.1 | https://github.com/CocoaLumberjack/CocoaLumberjack |
+
 ## 三平台：本项目直接使用的原生库
 
 | 组件 | 许可证 | 版本 | 源码 |
