@@ -306,9 +306,17 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   void _block(Uri? url) {
     if (!mounted) return;
     setState(
-      () => _blockedHost = url?.host.isNotEmpty == true ? url!.host : '$url',
+      () => _blockedHost = switch (url) {
+        Uri(:final host) when host.isNotEmpty => _short(host),
+        // 地址由网页控制，可能极长，排版会卡住界面；只显示协议。
+        Uri(:final scheme) when scheme.isNotEmpty => '${_short(scheme)}:',
+        _ => '无效地址',
+      },
     );
   }
+
+  static String _short(String text) =>
+      text.length > 100 ? '${text.substring(0, 100)}…' : text;
 
   bool _canNavigate(Uri? url) =>
       mounted &&
@@ -508,7 +516,12 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),
           onUpdateVisitedHistory: (c, url, _) => _onMainFrameUrl(url),
           onTitleChanged: (c, title) {
-            if (mounted) setState(() => _pageTitle = title);
+            if (mounted) {
+              // 网页没有标题时用默认标题。
+              setState(
+                () => _pageTitle = title?.trim().isEmpty ?? true ? null : title,
+              );
+            }
           },
           onProgressChanged: (c, p) {
             if (mounted) setState(() => _progress = p);
@@ -714,21 +727,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final notices = [
-                if (!keyboard || constraints.maxHeight >= 360)
-                  AppInfoCard(
-                    icon: Icons.info_outline,
-                    message: _req.doneWhenUrlMatches == null
-                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
-                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
-                  ),
-                if (_storageWarning case final warning?)
-                  Semantics(
-                    liveRegion: true,
-                    child: AppInfoCard(
-                      icon: Icons.info_outline,
-                      message: warning,
-                    ),
-                  ),
+                // 放在最前：空间小时说明卡片会把它挤出可见区。
                 if (_blockedHost case final blocked?)
                   Semantics(
                     liveRegion: true,
@@ -743,6 +742,21 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                           child: const Text('知道了'),
                         ),
                       ],
+                    ),
+                  ),
+                if (!keyboard || constraints.maxHeight >= 360)
+                  AppInfoCard(
+                    icon: Icons.info_outline,
+                    message: _req.doneWhenUrlMatches == null
+                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
+                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                  ),
+                if (_storageWarning case final warning?)
+                  Semantics(
+                    liveRegion: true,
+                    child: AppInfoCard(
+                      icon: Icons.info_outline,
+                      message: warning,
                     ),
                   ),
               ];

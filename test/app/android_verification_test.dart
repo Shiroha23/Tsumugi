@@ -202,4 +202,39 @@ void main() {
     // Windows 上要先清空网页存储才算就绪，测试里没有真实控制器。
     skip: Platform.isWindows,
   );
+
+  testWidgets('拦截没有主机名的超长地址：只显示协议，卡片不撑满', (tester) async {
+    await pump(tester);
+    _params.onLoadStart!(
+      _FakeController(),
+      iaw.WebUri('mailto:a@example.com?body=${'x' * 200000}'),
+    );
+    await tester.pump();
+    expect(find.text('已阻止跳转到白名单外的地址：mailto:'), findsOneWidget);
+    expect(find.text('知道了').hitTestable(), findsOneWidget);
+  }, skip: Platform.isWindows);
+
+  testWidgets('横屏、两倍字号时出错卡片排在说明前面，能直接看到', (tester) async {
+    await pump(tester, size: const Size(914, 411), textScale: 2);
+    _params.onLoadStart!(
+      _FakeController(),
+      iaw.WebUri('https://other.example.org/'),
+    );
+    await tester.pump();
+    final cards = tester
+        .widgetList<AppInfoCard>(find.byType(AppInfoCard))
+        .toList();
+    expect(cards.map((card) => card.error), [true, false]);
+    expect(find.textContaining('已阻止跳转').hitTestable(), findsOneWidget);
+  }, skip: Platform.isWindows);
+
+  testWidgets('网页标题为空时用默认标题', (tester) async {
+    await pump(tester);
+    _params.onTitleChanged!(_FakeController(), '网页');
+    await tester.pump();
+    expect(find.text('网页'), findsOneWidget);
+    _params.onTitleChanged!(_FakeController(), '');
+    await tester.pump();
+    expect(find.text('验证 / 登录'), findsOneWidget);
+  });
 }
