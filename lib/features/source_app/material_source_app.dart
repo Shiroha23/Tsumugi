@@ -90,7 +90,7 @@ class _MaterialCoverRowState extends State<MaterialCoverRow>
         return SizedBox(
           height:
               cardWidth / shape.aspectRatio +
-              SearchItemCard.titleGapOf(context) +
+              SearchItemCard.titleGap +
               SearchItemCard.titleHeight(context, lines: lines),
           child: ListView.builder(
             controller: _scroll,

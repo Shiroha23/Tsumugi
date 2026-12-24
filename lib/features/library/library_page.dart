@@ -11,6 +11,7 @@ import '../../shared/library/providers.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -124,96 +125,120 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _materialPage(context, all, entries, types, type);
     }
-    final searchInPage =
-        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
-        WindowClass.of(context) != WindowClass.expanded;
+    return _cupertinoPage(context, all, entries, types, type);
+  }
+
+  /// iOS 收藏（ios.md §5.1）。搜索入口在标签栏改为原生控件之前仍留在页面顶部。
+  Widget _cupertinoPage(
+    BuildContext context,
+    AsyncValue<List<LibraryEntry>> all,
+    AsyncValue<List<LibraryEntry>> entries,
+    Set<MediaType> types,
+    MediaType? type,
+  ) {
+    final insets = cupertinoPageInsets(context);
+    final empty = all.value?.isEmpty == true;
+    final filters = <Object>[
+      '全部',
+      ...MediaType.values.where(types.contains),
+      '已下载',
+    ];
+    final status = empty
+        ? CupertinoStatusView(
+            icon: Icons.bookmark_border_rounded,
+            title: '还没有收藏',
+            description: '先导入一个源，再从源里收藏作品。',
+            actions: [
+              CupertinoActionButton(
+                style: CupertinoActionStyle.prominent,
+                label: '导入源',
+                onPressed: () => showImportSourceDialog(context),
+              ),
+            ],
+          )
+        : switch (entries) {
+            AsyncData(:final value) when value.isEmpty => CupertinoStatusView(
+              icon: Icons.bookmark_border_rounded,
+              title: _downloaded
+                  ? '收藏里还没有已下载的条目'
+                  : '收藏里还没有${type?.label ?? '条目'}',
+              top: 48,
+            ),
+            AsyncError(:final error) => CupertinoStatusView(
+              icon: Icons.error_outline_rounded,
+              title: '收藏加载失败',
+              description: '$error',
+              top: 48,
+            ),
+            _ => null,
+          };
     return AppPage(
       largeTitle: true,
       title: '收藏',
-      body: CustomScrollView(
-        slivers: [
-          if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
-          const SliverToBoxAdapter(child: _ContinueSection()),
-          SliverToBoxAdapter(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final t in <MediaType?>[
-                    null,
-                    ...MediaType.values.where(types.contains),
-                  ])
-                    AppChoiceChip(
-                      label: Text(t?.label ?? '全部'),
-                      selected: !_downloaded && type == t,
-                      onSelected: (_) => setState(() {
-                        _type = t;
-                        _downloaded = false;
+      body: LayoutBuilder(
+        builder: (context, constraints) => CustomScrollView(
+          slivers: [
+            if (WindowClass.of(context) != WindowClass.expanded)
+              const SliverToBoxAdapter(child: SearchEntry()),
+            if (!empty) ...[
+              const SliverToBoxAdapter(child: _ContinueSection()),
+              SliverPadding(
+                padding: insets,
+                sliver: SliverToBoxAdapter(
+                  child: cupertinoSegmentedWidth(
+                    context,
+                    AppSegmented<Object>(
+                      segments: [
+                        for (final filter in filters)
+                          AppSegment(
+                            value: filter,
+                            label: Text(
+                              filter is MediaType
+                                  ? filter.label
+                                  : filter.toString(),
+                              key: filter == '已下载'
+                                  ? const ValueKey('shelf-filter-downloaded')
+                                  : null,
+                            ),
+                          ),
+                      ],
+                      selected: _downloaded ? '已下载' : type ?? '全部',
+                      onChanged: (value) => setState(() {
+                        _type = value is MediaType ? value : null;
+                        _downloaded = value == '已下载';
                       }),
                     ),
-                  AppChoiceChip(
-                    key: const ValueKey('shelf-filter-downloaded'),
-                    avatar: const Icon(Icons.download_done, size: 18),
-                    label: const Text('已下载'),
-                    selected: _downloaded,
-                    onSelected: (_) => setState(() => _downloaded = true),
                   ),
-                ],
-              ),
-            ),
-          ),
-          switch (entries) {
-            AsyncData(:final value) when value.isEmpty => SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.bookmark_border,
-                message: _downloaded
-                    ? '收藏里还没有已下载的条目'
-                    : type == null
-                    ? '还没有收藏'
-                    : '收藏里还没有${type.label}',
-              ),
-            ),
-            AsyncError(:final error) => SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.error_outline,
-                message: '收藏加载失败：$error',
-              ),
-            ),
-            _ => SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 150,
-                  childAspectRatio: 0.58,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
                 ),
-                itemCount: entries.value?.length ?? 18,
-                itemBuilder: (context, i) {
-                  final entry = entries.value?[i];
-                  if (entry == null) {
-                    return const _ShelfTileLayout(
-                      cover: SkeletonCover(aspectRatio: null),
-                      title: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: SkeletonBox(width: 84, height: 10),
-                      ),
-                    );
-                  }
-                  return _ShelfTile(
-                    entry: entry,
-                    onTap: () => openFromLibrary(context, ref, entry.item),
-                    onRemove: () => _confirmRemove(entry),
-                  );
-                },
               ),
-            ),
-          },
-        ],
+            ],
+            if (status != null)
+              SliverFillRemaining(hasScrollBody: false, child: status)
+            else
+              SliverPadding(
+                // 分段控件的触控区已在上下各留 8。
+                padding: insets.copyWith(top: 6, bottom: 30),
+                sliver: SliverGrid.builder(
+                  gridDelegate: cupertinoCoverGrid(
+                    context,
+                    constraints.maxWidth - insets.horizontal,
+                  ),
+                  itemCount: entries.value?.length ?? 18,
+                  itemBuilder: (context, i) {
+                    final entry = entries.value?[i];
+                    return entry == null
+                        ? const SearchItemCardSkeleton()
+                        : _ShelfTile(
+                            entry: entry,
+                            onTap: () =>
+                                openFromLibrary(context, ref, entry.item),
+                            onRemove: () => _confirmRemove(entry),
+                          );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -474,24 +499,16 @@ class _ContinueSection extends ConsumerWidget {
           : const SizedBox.shrink();
     }
     if (style == AppPlatformStyle.material) return _material(context, recent);
-    final theme = Theme.of(context);
-    final fluent = style == AppPlatformStyle.fluent;
+    if (style == AppPlatformStyle.cupertino) return _cupertino(context, recent);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: fluent
-              ? const EdgeInsets.only(bottom: 8)
-              : const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  '继续',
-                  style: fluent
-                      ? AppTypography.of(context).groupTitle
-                      : theme.textTheme.titleMedium,
-                ),
+                child: Text('继续', style: AppTypography.of(context).groupTitle),
               ),
               AppButton(
                 variant: AppButtonVariant.text,
@@ -504,38 +521,73 @@ class _ContinueSection extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             final count = recent?.length ?? 4;
-            final visible = fluent
-                ? ((constraints.maxWidth + 12) / 212).floor().clamp(0, count)
-                : count;
+            final visible = ((constraints.maxWidth + 12) / 212).floor().clamp(
+              0,
+              count,
+            );
             if (visible == 0) return const SizedBox.shrink();
             return SizedBox(
               height:
-                  (fluent ? 78 : 96) +
-                  (fluent ? 2 : 3) *
+                  78 +
+                  2 *
                       (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
                         0,
                         double.infinity,
                       ),
               child: ListView.separated(
-                clipBehavior: fluent ? Clip.none : Clip.hardEdge,
+                clipBehavior: Clip.none,
                 scrollDirection: Axis.horizontal,
-                padding: fluent
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.symmetric(horizontal: 16),
-                physics: fluent ? const NeverScrollableScrollPhysics() : null,
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
                 itemCount: visible,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, i) => recent == null
-                    ? SkeletonBox(
-                        width: fluent ? 200 : _continueCardWidth,
-                        radius: fluent ? 8 : 12,
-                        card: true,
-                      )
+                    ? const SkeletonBox(width: 200, radius: 8, card: true)
                     : _ContinueCard(progress: recent[i]),
               ),
             );
           },
         ),
+      ],
+    );
+  }
+
+  /// 标题 22 号，下面是可横滑的卡片，宽 190（ios.md §4.3）。
+  Widget _cupertino(BuildContext context, List<ItemProgress>? recent) {
+    final insets = cupertinoPageInsets(context);
+    final text = MediaQuery.textScalerOf(context);
+    // 上下内边距 20 + 封面 64；文字放大后按文字高度撑开。
+    final height = 20 + math.max<double>(64, text.scale(20 + 18) + 3 + 8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: insets,
+          child: CupertinoSectionHeader(
+            title: '继续',
+            large: true,
+            actionLabel: '全部历史',
+            onAction: () => context.go(MeRoutes.history),
+          ),
+        ),
+        // 标题行高 44，比文字上下各多 8。
+        const SizedBox(height: 6),
+        SizedBox(
+          height: height,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: insets,
+            itemCount: recent?.length ?? 4,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => SizedBox(
+              width: 190,
+              child: recent == null
+                  ? const SkeletonBox(radius: 12, card: true)
+                  : _ContinueCard(progress: recent[i]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
       ],
     );
   }
@@ -598,8 +650,6 @@ class _ContinueSection extends ConsumerWidget {
   }
 }
 
-const _continueCardWidth = 248.0;
-
 class _ContinueCard extends ConsumerWidget {
   const _ContinueCard({required this.progress});
 
@@ -608,103 +658,74 @@ class _ContinueCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = progress;
-    final theme = Theme.of(context);
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final page = p.page;
     final count = p.pageCount;
     final fraction = page != null && count != null && count > 0
         ? ((page + 1) / count).clamp(0.0, 1.0)
         : null;
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _material(context, ref, fraction);
+    final style = AppPlatformStyle.of(context);
+    if (style != AppPlatformStyle.fluent) {
+      return _mobile(context, ref, fraction);
     }
-    final action = CoverAction(
-      fluentCard: true,
-      borderRadius: fluent ? BorderRadius.circular(8) : null,
-      label:
-          '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
-      key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
-      onTap: () => openFromLibrary(context, ref, p.item, progress: p),
-      actions: _actions(context, ref),
-      child: Padding(
-        padding: EdgeInsets.all(fluent ? 10 : 8),
-        child: Row(
-          spacing: 10,
-          children: [
-            SizedBox(
-              width: fluent ? 42 : 54,
-              child: CoverImage(
-                sourceId: p.item.sourceId,
-                url: p.item.cover,
-                headers: p.item.coverHeaders,
-              ),
-            ),
-            Expanded(
-              child: Semantics(
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      p.item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: fluent
-                          ? theme.textTheme.titleMedium
-                          : theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      fluent && fraction != null
-                          ? '${p.unitTitle} · ${(fraction * 100).round()}%'
-                          : fluent
-                          ? fluentHistoryProgressLabel(p)
-                          : progressLabel(p),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: fluent
-                          ? AppTypography.of(context).caption
-                          : theme.textTheme.bodySmall,
-                    ),
-                    if (!fluent)
-                      Text(
-                        relativeTime(p.updatedAt, DateTime.now()),
-                        maxLines: 1,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    if (fraction != null) ...[
-                      SizedBox(height: fluent ? 0 : 4),
-                      AppProgressBar(
-                        value: fraction,
-                        minHeight: fluent ? 3 : null,
-                      ),
-                    ],
-                  ],
+    return SizedBox(
+      width: 200,
+      child: FluentContentCard(
+        child: CoverAction(
+          fluentCard: true,
+          borderRadius: BorderRadius.circular(8),
+          label:
+              '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
+          key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
+          onTap: () => openFromLibrary(context, ref, p.item, progress: p),
+          actions: _actions(context, ref),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              spacing: 10,
+              children: [
+                SizedBox(
+                  width: 42,
+                  child: CoverImage(
+                    sourceId: p.item.sourceId,
+                    url: p.item.cover,
+                    headers: p.item.coverHeaders,
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Semantics(
+                    excludeSemantics: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          p.item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          fraction != null
+                              ? '${p.unitTitle} · ${(fraction * 100).round()}%'
+                              : fluentHistoryProgressLabel(p),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.of(context).caption,
+                        ),
+                        if (fraction != null) ...[
+                          const SizedBox.shrink(),
+                          AppProgressBar(value: fraction),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    );
-    return SizedBox(
-      width: fluent ? 200 : _continueCardWidth,
-      child: fluent
-          ? FluentContentCard(child: action)
-          : AppCard.filled(
-              color: AppColors.of(context).card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(
-                  AppTokens.cardRadius(context),
-                ),
-              ),
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: action,
-            ),
     );
   }
 
@@ -727,22 +748,27 @@ class _ContinueCard extends ConsumerWidget {
     ),
   ];
 
-  Widget _material(BuildContext context, WidgetRef ref, double? fraction) {
+  /// 安卓与 iOS 结构相同，圆角、底色与字号不同（android.md §5.1、ios.md §5.1）。
+  Widget _mobile(BuildContext context, WidgetRef ref, double? fraction) {
     final p = progress;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final type = AppTypography.of(context);
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final corners = BorderRadius.circular(cupertino ? 12 : 16);
     final source = watchCoverSourceName(ref, p.sourceId);
     final label = fraction == null
         ? fluentHistoryProgressLabel(p)
         : '${p.unitTitle} · ${(fraction * 100).round()}%';
     final cover = _SheetCover(item: p.item);
     return Material(
-      color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(16),
+      color: cupertino ? AppColors.of(context).card : scheme.surfaceContainer,
+      borderRadius: corners,
       clipBehavior: Clip.antiAlias,
       child: CoverAction(
         key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: corners,
         label: '继续：${p.item.title}，$source，$label',
         sheet: (
           title: p.item.title,
@@ -758,7 +784,7 @@ class _ContinueCard extends ConsumerWidget {
             children: [
               CoverImage(
                 width: 48,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(cupertino ? 6 : 10),
                 sourceId: p.sourceId,
                 url: p.item.cover,
                 headers: p.item.coverHeaders,
@@ -768,28 +794,32 @@ class _ContinueCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 4,
+                    spacing: cupertino ? 3 : 4,
                     children: [
                       Text(
                         p.item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 15,
-                          height: 1.4,
-                        ),
+                        style: cupertino
+                            ? type.body.copyWith(fontWeight: FontWeight.w600)
+                            : theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
                       ),
                       Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        style: cupertino
+                            ? type.supporting
+                            : theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                       ),
                       if (fraction != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                          padding: EdgeInsets.only(top: cupertino ? 1 : 4),
                           child: AppProgressBar(value: fraction),
                         ),
                     ],
@@ -834,8 +864,8 @@ class _ShelfTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = entry.item;
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _material(context, ref);
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) {
+      return _mobile(context, ref);
     }
     return CoverAction(
       label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
@@ -875,7 +905,7 @@ class _ShelfTile extends ConsumerWidget {
     );
   }
 
-  Widget _material(BuildContext context, WidgetRef ref) {
+  Widget _mobile(BuildContext context, WidgetRef ref) {
     final item = entry.item;
     final source = watchCoverSourceName(ref, item.sourceId);
     final progress = ref
@@ -946,7 +976,7 @@ class _ShelfTileLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      const gap = SearchItemCard.fluentTitleGap;
+      const gap = SearchItemCard.titleGap;
       final titleHeight = SearchItemCard.titleHeight(
         context,
       ).clamp(0.0, (constraints.maxHeight - gap).clamp(0.0, double.infinity));

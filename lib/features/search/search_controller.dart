@@ -74,7 +74,7 @@ final class SearchState {
 
   final String keyword;
 
-  /// null 为全部类型（只有安卓提供，画板 A1-2）。
+  /// null 为全部类型（安卓与 iOS 提供）。
   final MediaType? type;
 
   /// 按源排序的分组；每个源的结果到达时就地更新（流式出现）。
@@ -107,9 +107,9 @@ class SourceSearchController extends _$SourceSearchController {
   @override
   SearchState build() {
     ref.onDispose(_cancelAll);
-    return ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.material
-        ? const SearchState(type: null)
-        : const SearchState();
+    return ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.fluent
+        ? const SearchState()
+        : const SearchState(type: null);
   }
 
   void _cancelAll() {

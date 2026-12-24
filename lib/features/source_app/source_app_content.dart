@@ -336,7 +336,9 @@ class SourceAppContent extends StatelessWidget {
             _sectionSkeleton(context, section)
           else if (result.hasError)
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: gutter - 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: fluent ? gutter - 12 : gutter,
+              ),
               child: SourceErrorView(
                 key: ValueKey(index),
                 error: result.error!,

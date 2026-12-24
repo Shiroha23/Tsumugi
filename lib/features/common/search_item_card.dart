@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
-import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -24,13 +23,8 @@ class SearchItemCard extends ConsumerWidget {
     this.titleLines = 2,
   });
 
-  static const titleGap = 4.0;
-  static const fluentTitleGap = 6.0;
-
-  static double titleGapOf(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
-      ? titleGap
-      : fluentTitleGap;
+  /// 封面与标题的间距，三个平台相同。
+  static const titleGap = 6.0;
 
   static double titleHeight(BuildContext context, {int lines = 2}) {
     var style = DefaultTextStyle.of(context).style
@@ -127,7 +121,7 @@ class SearchItemCard extends ConsumerWidget {
           headers: item.coverHeaders,
           aspectRatio: shape.aspectRatio,
         ),
-        SizedBox(height: titleGapOf(context)),
+        const SizedBox(height: titleGap),
         Flexible(
           child: Semantics(excludeSemantics: true, child: _title(context)),
         ),
@@ -153,7 +147,7 @@ class SearchItemCardSkeleton extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SkeletonCover(aspectRatio: shape.aspectRatio),
-      SizedBox(height: SearchItemCard.titleGapOf(context)),
+      const SizedBox(height: SearchItemCard.titleGap),
       Flexible(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

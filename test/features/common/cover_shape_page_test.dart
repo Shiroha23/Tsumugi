@@ -134,14 +134,17 @@ void main() {
       (390.0, CoverShape.landscape, 2),
       (924.0, CoverShape.portrait, 6),
       (924.0, CoverShape.square, 6),
-      (924.0, CoverShape.landscape, 4),
+      (924.0, CoverShape.landscape, 3),
+      // iPad 竖屏：没有侧边栏，每列 176（ios.md §2）。
+      (834.0, CoverShape.portrait, 4),
+      (834.0, CoverShape.landscape, 3),
     ]) {
       testWidgets('Android / iOS 宽 $window ${shape.name} 为 $columns 列', (
         tester,
       ) async {
         for (final style in [
-          // 安卓 840 起按最小列宽 140 / 220 计算，见下一组。
-          if (window < 840) AppPlatformStyle.material,
+          // 安卓更宽时按最小列宽 140 / 220 计算，见下一组。
+          if (window < 600) AppPlatformStyle.material,
           AppPlatformStyle.cupertino,
         ]) {
           final grid = await delegate(
@@ -349,10 +352,10 @@ void main() {
       await app.pump(tester, size: const Size(1200, 1400));
       app.router.go(SearchRoutes.location('虚构'));
       await tester.pumpAndSettle();
-      for (final (id, ratio, width) in [
-        ('com.example.p', 3 / 4, 132.0),
-        ('com.example.l', 16 / 9, 224.0),
-        ('com.example.s', 1.0, 132.0),
+      for (final (id, ratio, iosColumns) in [
+        ('com.example.p', 3 / 4, 6),
+        ('com.example.l', 16 / 9, 3),
+        ('com.example.s', 1.0, 6),
       ]) {
         final cover = tester.getSize(
           find
@@ -367,7 +370,11 @@ void main() {
           case AppPlatformStyle.fluent:
             break;
           case AppPlatformStyle.cupertino:
-            expect(cover.width, width);
+            // 与封面网格同宽（ios.md §2）：侧边栏外 959，减去左右 32，列距 16。
+            expect(
+              cover.width,
+              closeTo((959 - 64 - (iosColumns - 1) * 16) / iosColumns, .01),
+            );
           case AppPlatformStyle.material:
             // 与封面网格同宽：920 减去左右 24，竖版 5 列、横版 3 列，间距 12。
             final columns = id == 'com.example.l' ? 3 : 5;
