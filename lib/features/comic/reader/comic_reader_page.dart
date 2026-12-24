@@ -1365,6 +1365,12 @@ class _EndOfChapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = this.next;
+    // 安卓：white38 在黑底上的对比度只有 3.3 : 1（android.md §8）。
+    final hint = TextStyle(
+      color: AppPlatformStyle.of(context) == AppPlatformStyle.material
+          ? Colors.white54
+          : Colors.white38,
+    );
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1372,7 +1378,7 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 12),
           if (chapters is AsyncError) ...[
-            const Text('章节列表加载失败', style: TextStyle(color: Colors.white38)),
+            Text('章节列表加载失败', style: hint),
             const SizedBox(height: 8),
             AppButton(
               variant: AppButtonVariant.secondary,
@@ -1380,7 +1386,7 @@ class _EndOfChapter extends StatelessWidget {
               child: const Text('重试获取章节'),
             ),
           ] else if (chapters is! AsyncData)
-            const Text('正在获取章节列表…', style: TextStyle(color: Colors.white38))
+            Text('正在获取章节列表…', style: hint)
           else if (next != null)
             AppButton(
               variant: AppButtonVariant.secondary,
@@ -1388,7 +1394,7 @@ class _EndOfChapter extends StatelessWidget {
               child: Text('下一章：${next.title}'),
             )
           else
-            const Text('已经是最后一章', style: TextStyle(color: Colors.white38)),
+            Text('已经是最后一章', style: hint),
         ],
       ),
     );
