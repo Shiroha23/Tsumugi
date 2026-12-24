@@ -23,7 +23,7 @@ Future<void> main(List<String> args) async {
     stdout.writeln(
       'usage: dart run tool/mock_server/main.dart '
       '[--port 8080] [--host 127.0.0.1|0.0.0.0] [--fixtures test/fixtures/mock_site] '
-      '[--test-control]',
+      '[--tls-port PORT] [--tls-h1-port PORT] [--test-control]',
     );
     return;
   }
@@ -38,8 +38,18 @@ Future<void> main(List<String> args) async {
     // 集成测试经自定义连接访问虚构主机名，并断言虚构主机名本身，不改写。
     rewriteFictionalHosts: !testControl,
     testControl: testControl,
+    tlsPort: arg('--tls-port') == null ? null : int.parse(arg('--tls-port')!),
+    tlsH1Port: arg('--tls-h1-port') == null
+        ? null
+        : int.parse(arg('--tls-h1-port')!),
   );
   stdout.writeln('mock server listening on ${server.origin}');
+  if (server.tlsPort case final port?) {
+    stdout.writeln('mock TLS (h2 / HTTP/1.1) listening on port $port');
+  }
+  if (server.tlsH1Port case final port?) {
+    stdout.writeln('mock TLS (HTTP/1.1) listening on port $port');
+  }
   if (host != null && host != '127.0.0.1') {
     // 只列出实际访问得通的局域网地址（排除已断开网卡的残留地址与代理虚拟网卡）。
     final urls = await reachableLanUrls(server);

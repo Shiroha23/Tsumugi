@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
+import 'source_session.dart';
 
 String watchCoverSourceName(WidgetRef ref, String sourceId) =>
     ref.watch(
@@ -18,6 +20,18 @@ String watchCoverSourceName(WidgetRef ref, String sourceId) =>
       ),
     ) ??
     '未知源';
+
+/// 源在清单里声明的封面比例；源不存在或没有声明时为竖版。
+CoverShape watchCoverShape(WidgetRef ref, String sourceId) =>
+    ref.watch(
+      installedSourcesProvider().select(
+        (sources) => findInstalledSource(
+          sources.value ?? const [],
+          sourceId,
+        )?.manifest?.coverShape,
+      ),
+    ) ??
+    CoverShape.portrait;
 
 class CoverAction extends StatelessWidget {
   const CoverAction({

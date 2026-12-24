@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +19,12 @@ import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../shared/widgets/window_class.dart';
 import '../../../sources/model/common.dart';
+import '../../../sources/model/content.dart';
+import '../../../sources/model/cover_shape.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../downloads/download_dialog.dart';
+import '../cover_action.dart';
 import '../reading_order.dart';
 import '../source_app_link.dart';
 import '../source_session.dart';
@@ -78,7 +83,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
   Widget? _fallbackBack(BuildContext context) {
     if (AppPlatformStyle.of(context) != AppPlatformStyle.material ||
-        Navigator.canPop(context) ||
+        (ModalRoute.canPopOf(context) ?? false) ||
         GoRouter.maybeOf(context) == null) {
       return null;
     }
@@ -123,16 +128,20 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         appBarTitle: title.isEmpty
             ? const SkeletonLine(width: 144)
             : Text(title),
-        header: _loadingHeader(context),
+        header: fluent
+            ? _fluentLoadingHeader(context, title)
+            : _loadingHeader(context),
         loading: true,
-        unitsHeader: _unitsHeading(
-          const SkeletonLine(width: 92),
-          const AppButton(
-            variant: AppButtonVariant.text,
-            onPressed: null,
-            child: SkeletonLine(width: 48),
-          ),
-        ),
+        unitsHeader: fluent
+            ? _fluentUnitsHeading(context)
+            : _unitsHeading(
+                const SkeletonLine(width: 92),
+                const AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: null,
+                  child: SkeletonLine(width: 48),
+                ),
+              ),
         unitCount: 12,
         unitTile: (_, _) => const SkeletonTile(),
       ),
@@ -169,6 +178,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         : data.sourceHeaders;
 
     final header = _Header(
+      coverShape: watchCoverShape(ref, widget.sourceId),
       sourceId: widget.sourceId,
       itemId: widget.itemId,
       detail: detail,
@@ -185,19 +195,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       ),
     );
     final unitsHeader = fluent
-        ? SliverPadding(
-            padding: const EdgeInsets.only(top: 20, bottom: 8),
-            sliver: SliverToBoxAdapter(
-              child: FluentSectionHeading(
-                '章节（${units.length}）',
-                action: AppButton(
-                  variant: AppButtonVariant.text,
-                  onPressed: () => setState(() => _descending = !_descending),
-                  child: Text(_descending ? '正序' : '倒序'),
-                ),
-              ),
-            ),
-          )
+        ? _fluentUnitsHeading(context, count: units.length)
         : _unitsHeading(
             Text(
               '章节（${units.length}）',
@@ -351,46 +349,137 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     ),
   );
 
-  Widget _loadingHeader(BuildContext context) => Padding(
-    padding: _Header.padding,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SkeletonCover(
-              width: _Header.coverWidth,
-              aspectRatio: _Header.coverAspectRatio,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: DefaultTextStyle(
-                style: Theme.of(context).textTheme.titleLarge!,
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonLine(width: 180),
-                    SizedBox(height: 4),
-                    SkeletonLine(width: 96),
-                  ],
+  Widget _fluentUnitsHeading(BuildContext context, {int? count}) =>
+      SliverPadding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        sliver: SliverToBoxAdapter(
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: f.FluentTheme.of(context).typography.subtitle,
+                  child: count == null
+                      ? const SkeletonLine(width: 92)
+                      : Text('章节（$count）'),
                 ),
               ),
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: count == null
+                    ? null
+                    : () => setState(() => _descending = !_descending),
+                child: count == null
+                    ? const SkeletonLine(width: 48)
+                    : Text(_descending ? '正序' : '倒序'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// 从网格点进来时封面多半已在内存里，骨架直接用它的比例。
+  double? get _previewAspectRatio {
+    final preview = widget.preview;
+    final url = preview?.cover;
+    if (url == null || url.isEmpty) return null;
+    return cachedImageAspectRatio(
+      ref.sourceImage(
+        widget.sourceId,
+        ImageRef(url: url, headers: preview!.coverHeaders),
+      ),
+    );
+  }
+
+  Widget _fluentLoadingHeader(BuildContext context, String title) {
+    final typography = f.FluentTheme.of(context).typography;
+    final declared = watchCoverShape(ref, widget.sourceId);
+    final aspectRatio = _previewAspectRatio;
+    return _fluentHeader(
+      cover: (available) {
+        final size = _fluentCoverSize(aspectRatio, declared, available);
+        return SkeletonBox(
+          width: size.width,
+          height: size.height,
+          radius: _fluentCoverRadius,
+        );
+      },
+      info: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: DefaultTextStyle.merge(
+                style: typography.title,
+                child: title.isEmpty
+                    ? const SkeletonLine(width: 144)
+                    : Text(title),
+              ),
+            ),
+            const SizedBox.square(
+              dimension: 16,
+              child: AppProgressRing(strokeWidth: 2),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        const Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            SkeletonBox(width: 104, height: 48, radius: 10),
-            SkeletonBox(width: 104, height: 48, radius: 10),
-          ],
+        DefaultTextStyle.merge(
+          style: typography.caption,
+          child: const SkeletonLine(width: 96),
         ),
       ],
-    ),
-  );
+      actions: Row(
+        spacing: 8,
+        children: [
+          for (final width in const [80.0, 72.0, 64.0])
+            Flexible(child: SkeletonBox(width: width, height: 32)),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadingHeader(BuildContext context) {
+    final size = _coverSize(
+      _previewAspectRatio,
+      watchCoverShape(ref, widget.sourceId),
+    );
+    return Padding(
+      padding: _Header.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonCover(width: size.width, aspectRatio: size.aspectRatio),
+              const SizedBox(width: 16),
+              Expanded(
+                child: DefaultTextStyle(
+                  style: Theme.of(context).textTheme.titleLarge!,
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonLine(width: 180),
+                      SizedBox(height: 4),
+                      SkeletonLine(width: 96),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              SkeletonBox(width: 104, height: 48, radius: 10),
+              SkeletonBox(width: 104, height: 48, radius: 10),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _layout({
     required Widget appBarTitle,
@@ -419,7 +508,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   padding: insets.copyWith(bottom: 24),
                   sliver: SliverMainAxisGroup(
                     slivers: [
-                      if (!captionBack && Navigator.canPop(context))
+                      if (!captionBack &&
+                          (ModalRoute.canPopOf(context) ?? false))
                         SliverToBoxAdapter(
                           child: Align(
                             alignment: Alignment.centerLeft,
@@ -428,25 +518,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                               icon: const Icon(Icons.arrow_back),
                               onPressed: () => context.pop(),
                             ),
-                          ),
-                        ),
-                      if (loading)
-                        SliverToBoxAdapter(
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: DefaultTextStyle.merge(
-                                  style: f.FluentTheme.of(context)
-                                      .typography
-                                      .title,
-                                  child: appBarTitle,
-                                ),
-                              ),
-                              const SizedBox.square(
-                                dimension: 16,
-                                child: AppProgressRing(strokeWidth: 2),
-                              ),
-                            ],
                           ),
                         ),
                       SliverToBoxAdapter(child: header),
@@ -563,16 +634,92 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       };
 }
 
+const _fluentCoverRadius = 8.0;
+
+/// 封面按图片真实比例取尺寸：宽度按类别固定，比例限制在 0.5–2.4
+/// （architecture §4.8.4）。[aspectRatio] 为 null 时用源声明的比例。
+Size _coverSizeFor(
+  double? aspectRatio,
+  CoverShape declared,
+  double Function(CoverShape shape) widthOf,
+) {
+  final ratio = (aspectRatio ?? declared.aspectRatio).clamp(.5, 2.4);
+  final width = widthOf(coverShapeForAspectRatio(ratio));
+  return Size(width, (width / ratio).roundToDouble());
+}
+
+Size _coverSize(double? aspectRatio, CoverShape declared) => _coverSizeFor(
+  aspectRatio,
+  declared,
+  (shape) => switch (shape) {
+    CoverShape.portrait => 112,
+    CoverShape.square => 132,
+    CoverShape.landscape => 160,
+  },
+);
+
+/// windows.md §5.3；[available] 为头部的可用宽。
+Size _fluentCoverSize(
+  double? aspectRatio,
+  CoverShape declared,
+  double available,
+) => _coverSizeFor(
+  aspectRatio,
+  declared,
+  (shape) => switch (shape) {
+    CoverShape.portrait => available < 360 ? 92 : 160,
+    CoverShape.square => math.min(213, available * .4),
+    CoverShape.landscape => math.min(284, available * .4),
+  },
+);
+
+Widget _fluentHeader({
+  required Widget Function(double available) cover,
+  required List<Widget> info,
+  required Widget actions,
+}) => LayoutBuilder(
+  builder: (context, constraints) {
+    final width = constraints.maxWidth;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: width < 490 ? 16 : 24,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topStart,
+            widthFactor: 1,
+            child: cover(width),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: info,
+                ),
+                const SizedBox(height: 8),
+                const Spacer(),
+                actions,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  },
+);
+
 class _Header extends ConsumerStatefulWidget {
   static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
-  static const coverWidth = 112.0;
-  static const coverAspectRatio = coverWidth / 156;
 
   const _Header({
     required this.sourceId,
     required this.itemId,
     required this.detail,
     required this.coverHeaders,
+    required this.coverShape,
     required this.actions,
   });
 
@@ -580,6 +727,9 @@ class _Header extends ConsumerStatefulWidget {
   final String itemId;
   final Detail detail;
   final Headers? coverHeaders;
+
+  /// 源声明的比例：图片到达前与没有封面时占位用。
+  final CoverShape coverShape;
   final Widget actions;
 
   @override
@@ -613,79 +763,36 @@ class _HeaderState extends ConsumerState<_Header> {
           )?.name,
         ),
       );
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 490;
-          final coverWidth = constraints.maxWidth < 360 ? 92.0 : 160.0;
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: compact ? 16 : 24,
+      return _fluentHeader(
+        cover: (available) => CoverImage(
+          sourceId: widget.sourceId,
+          url: detail.cover,
+          headers: widget.coverHeaders,
+          sizeOf: (aspectRatio) =>
+              _fluentCoverSize(aspectRatio, widget.coverShape, available),
+          borderRadius: BorderRadius.circular(_fluentCoverRadius),
+        ),
+        info: [
+          AppSelectableText(detail.title, style: fluent.typography.title),
+          if (detail.author != null || sourceName != null || status != null)
+            Text(
+              [?detail.author, ?sourceName, ?status].join(' · '),
+              style: metadata,
+            ),
+          if (detail.updatedAt case final updated?)
+            Text('更新于 $updated', style: metadata),
+          if (detail.tags.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                Align(
-                  alignment: AlignmentDirectional.bottomStart,
-                  widthFactor: 1,
-                  child: CoverImage(
-                    sourceId: widget.sourceId,
-                    url: detail.cover,
-                    headers: widget.coverHeaders,
-                    width: coverWidth,
-                    aspectRatio: 160 / 213,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          AppSelectableText(
-                            detail.title,
-                            style: fluent.typography.title,
-                          ),
-                          if (detail.author != null ||
-                              sourceName != null ||
-                              status != null)
-                            Text(
-                              [
-                                ?detail.author,
-                                ?sourceName,
-                                ?status,
-                              ].join(' · '),
-                              style: metadata,
-                            ),
-                          if (detail.updatedAt case final updated?)
-                            Text('更新于 $updated', style: metadata),
-                          if (detail.tags.isNotEmpty)
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                for (final tag in detail.tags)
-                                  AppChip(
-                                    label: Text(
-                                      tag,
-                                      style: fluent.typography.caption,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ..._fluentDescription(description),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Spacer(),
-                      widget.actions,
-                    ],
-                  ),
-                ),
+                for (final tag in detail.tags)
+                  AppChip(label: Text(tag, style: fluent.typography.caption)),
               ],
             ),
-          );
-        },
+          ..._fluentDescription(description),
+        ],
+        actions: widget.actions,
       );
     }
 
@@ -701,8 +808,8 @@ class _HeaderState extends ConsumerState<_Header> {
                 sourceId: widget.sourceId,
                 url: detail.cover,
                 headers: widget.coverHeaders,
-                width: _Header.coverWidth,
-                aspectRatio: _Header.coverAspectRatio,
+                sizeOf: (aspectRatio) =>
+                    _coverSize(aspectRatio, widget.coverShape),
               ),
               const SizedBox(width: 16),
               Expanded(

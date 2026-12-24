@@ -1,3 +1,5 @@
+import '../cover_shape.dart';
+
 /// 源应用的不可变结构（source-spec §9）。
 final class AppStructure {
   AppStructure({
@@ -34,6 +36,7 @@ final class AppPage {
     this.layout,
     Iterable<AppFilter> filters = const [],
     this.data,
+    this.coverShape,
   }) : params = List.unmodifiable(params),
        sections = List.unmodifiable(sections),
        filters = List.unmodifiable(filters);
@@ -48,6 +51,9 @@ final class AppPage {
   final AppFeedLayout? layout;
   final List<AppFilter> filters;
   final AppDataRule? data;
+
+  /// 覆盖清单的封面比例；null 用清单的值。
+  final CoverShape? coverShape;
 }
 
 enum AppSectionType { banner, row, grid, list, ranking, links }
@@ -61,6 +67,7 @@ final class AppSection {
     this.switchConfig,
     this.limit,
     this.aspectRatio,
+    this.coverShape,
   });
 
   final AppSectionType type;
@@ -72,6 +79,9 @@ final class AppSection {
   final AppSwitch? switchConfig;
   final int? limit;
   final double? aspectRatio;
+
+  /// 覆盖清单的封面比例；null 用清单的值。
+  final CoverShape? coverShape;
 
   int get displayLimit =>
       limit ??

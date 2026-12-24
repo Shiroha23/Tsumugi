@@ -98,7 +98,7 @@ const videoPlayerMpvOptions = {
 /// [alwaysReopen] 只用于在桌面上测试重新打开的路径。
 Future<void> openVideo(
   Player player,
-  VideoController video,
+  VideoController? video,
   String url, {
   Duration start = Duration.zero,
   Duration surfaceTimeout = const Duration(seconds: 5),
@@ -110,7 +110,7 @@ Future<void> openVideo(
   bool current() => stillCurrent == null || stillCurrent();
   Media media() => Media(url, start: start > Duration.zero ? start : null);
 
-  if (video.id.value == null || alwaysReopen) {
+  if (video != null && (video.id.value == null || alwaysReopen)) {
     await player.open(media(), play: false);
     await waitForVideoOutput(video.id, timeout: surfaceTimeout);
     if (!current()) return;

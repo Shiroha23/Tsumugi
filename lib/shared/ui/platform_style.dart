@@ -1,3 +1,5 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 由 Windows 外壳注入访问键装饰，其他宿主直接显示原控件。
@@ -76,7 +78,9 @@ class WindowCaptionScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<WindowCaptionScope>();
   @override
   bool updateShouldNotify(WindowCaptionScope oldWidget) =>
-      mica != oldWidget.mica || hasBack != oldWidget.hasBack;
+      mica != oldWidget.mica ||
+      hasBack != oldWidget.hasBack ||
+      caption != oldWidget.caption;
 }
 
 typedef WindowPaneActions = ({VoidCallback toggle, bool Function() dismiss});
@@ -96,6 +100,7 @@ class WindowCaptionController extends ValueNotifier<WindowCaptionData?> {
 typedef WindowCaptionData = ({
   Object owner,
   String title,
+  VoidCallback? onDetail,
   VoidCallback? onSettings,
   bool settingsSelected,
 });
@@ -118,12 +123,14 @@ class WindowCaptionContent extends StatefulWidget {
   const WindowCaptionContent({
     super.key,
     required this.title,
+    this.onDetail,
     this.onSettings,
     this.settingsSelected = false,
     required this.child,
   });
 
   final String title;
+  final VoidCallback? onDetail;
   final VoidCallback? onSettings;
   final bool settingsSelected;
   final Widget child;
@@ -135,43 +142,165 @@ class WindowCaptionContent extends StatefulWidget {
 class _WindowCaptionContentState extends State<WindowCaptionContent> {
   final _owner = Object();
   WindowCaptionController? _caption;
-  VoidCallback? _settingsAction;
+  ModalRoute<dynamic>? _route;
+  Listenable? _routerDelegate;
+  bool _syncPending = false;
 
   @override
-  void dispose() {
-    final caption = _caption;
-    final owner = _owner;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (caption?.attached == true && caption?.value?.owner == owner) {
-        caption!.value = null;
-      }
-    });
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final caption = WindowCaptionScope.maybeOf(context)?.caption;
+    if (caption != _caption) {
+      _clearAfterFrame(_caption);
+      _caption = caption;
+    }
+    _route = ModalRoute.of(context);
+    final delegate = caption == null
+        ? null
+        : GoRouter.maybeOf(context)?.routerDelegate;
+    if (delegate != _routerDelegate) {
+      _routerDelegate?.removeListener(_scheduleSync);
+      _routerDelegate = delegate;
+      delegate?.addListener(_scheduleSync);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final caption = WindowCaptionScope.maybeOf(context)?.caption;
-    final current = ModalRoute.isCurrentOf(context) ?? true;
-    if (caption != null) {
-      _caption = caption;
-      final settings = widget.onSettings == null
-          ? null
-          : _settingsAction ??= () => widget.onSettings?.call();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !caption.attached) return;
-        if (current) {
-          caption.value = (
-            owner: _owner,
-            title: widget.title,
-            onSettings: settings,
-            settingsSelected: widget.settingsSelected,
-          );
-        } else if (caption.value?.owner == _owner) {
+  void dispose() {
+    _routerDelegate?.removeListener(_scheduleSync);
+    _clearAfterFrame(_caption);
+    super.dispose();
+  }
+
+  void _clearAfterFrame(WindowCaptionController? caption) {
+    if (caption == null) return;
+    final owner = _owner;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (caption.attached && caption.value?.owner == owner) {
+        caption.value = null;
+      }
+    });
+  }
+
+  TransitionRoute<dynamic>? _topOverlay(ModalRoute<dynamic> route) {
+    final navigator = route.navigator;
+    if (navigator == null) return null;
+    final page = route.settings;
+    // A declarative page can be covered by a new page and its overlay together.
+    if (page is Page && navigator.widget.pages.lastOrNull != page) return null;
+
+    TransitionRoute<dynamic>? overlay;
+    // Returning true immediately inspects the top entry without popping it.
+    navigator.popUntil((top) {
+      if (top is TransitionRoute<dynamic> &&
+          top.settings is! Page &&
+          (top is PopupRoute || !top.opaque)) {
+        overlay = top;
+      }
+      return true;
+    });
+    return overlay;
+  }
+
+  void _scheduleSync() {
+    if (_caption == null || _syncPending) return;
+    _syncPending = true;
+    // A menu can be replaced by a page while isCurrent stays false. Read the
+    // actual stack after the router has updated the Navigator's pages.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncPending = false;
+      if (!mounted) return;
+      final caption = _caption;
+      if (caption == null || !caption.attached) return;
+      if (_route case final route? when !route.isCurrent) {
+        if (caption.value?.owner == _owner &&
+            (!route.isActive || _topOverlay(route) == null)) {
           caption.value = null;
         }
-      });
+        return;
+      }
+      caption.value = (
+        owner: _owner,
+        title: widget.title,
+        onDetail: widget.onDetail == null ? null : _detailAction,
+        onSettings: widget.onSettings == null ? null : _settingsAction,
+        settingsSelected: widget.settingsSelected,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _runAction(VoidCallback? action) {
+    if (!mounted || _caption?.value?.owner != _owner) return;
+    if (_route case final route? when !route.isCurrent) {
+      final overlay = _topOverlay(route);
+      // Fluent flyouts implement their light-dismiss barrier inside the page.
+      if (overlay != null &&
+          (overlay is! PopupRoute || overlay.barrierDismissible)) {
+        overlay.navigator?.maybePop();
+      }
+      return;
     }
+    action?.call();
+  }
+
+  void _detailAction() => _runAction(widget.onDetail);
+
+  void _settingsAction() => _runAction(widget.onSettings);
+
+  @override
+  Widget build(BuildContext context) {
+    _scheduleSync();
     return widget.child;
+  }
+}
+
+const windowDetailMinWidth = 400.0;
+
+class WindowCaptionButton extends StatelessWidget {
+  const WindowCaptionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.selected,
+    this.foreground,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool? selected;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = f.FluentTheme.of(context).resources;
+    return Semantics(
+      selected: selected,
+      child: SizedBox(
+        height: 32,
+        child: f.HyperlinkButton(
+          onPressed: onPressed,
+          style: f.ButtonStyle(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+            foregroundColor: WidgetStatePropertyAll(
+              foreground ?? colors.textFillColorPrimary,
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.isPressed
+                  ? colors.subtleFillColorTertiary
+                  : selected == true || states.isHovered
+                  ? colors.subtleFillColorSecondary
+                  : Colors.transparent,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, softWrap: false),
+          ),
+        ),
+      ),
+    );
   }
 }

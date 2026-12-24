@@ -1,0 +1,19 @@
+{
+  "apiVersion": 1,
+  "id": "com.example.cover-shape",
+  "name": "虚构封面源",
+  "version": "1.0.0",
+  "type": "comic",
+  "baseUrl": "https://example.com",
+  "engine": "script",
+  "script": "export async function detail() {}",
+  "coverShape": "landscape",
+  "app": {
+    "version": 1,
+    "tabs": [{"title": "首页", "icon": "home", "page": "home"}],
+    "pages": {
+      "home": {"sections": [{"type": "row", "data": {"key": "row"}, "coverShape": "square"}]},
+      "feed": {"type": "feed", "data": {"key": "feed"}, "coverShape": "portrait"}
+    }
+  }
+}

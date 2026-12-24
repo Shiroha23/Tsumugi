@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../common/search_item_grid.dart';
 import '../common/source_header.dart';
@@ -28,6 +30,7 @@ class SourceHomePage extends ConsumerWidget {
     final controller = ref.read(provider.notifier);
     final source = state.source;
     final searching = state.hasExplore && state.searching;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
 
     void back() {
       if (searching) {
@@ -48,11 +51,14 @@ class SourceHomePage extends ConsumerWidget {
         onRefresh: state.hasExplore ? controller.reload : null,
         refreshEnabled: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
-        leading: AppIconButton(
-          label: '返回',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: back,
-        ),
+        fluentCaptionBackOnly: true,
+        leading: fluent
+            ? null
+            : AppIconButton(
+                label: '返回',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: back,
+              ),
         titleWidget: searching
             ? SourceSearchField(
                 autofocus: true,
@@ -74,7 +80,15 @@ class SourceHomePage extends ConsumerWidget {
               onPressed: controller.enterSearch,
             ),
           if (source != null && source.isUsable)
-            AppPageAction.custom(SourceMenu(source: source)),
+            AppPageAction.custom(
+              SourceMenu(
+                source: source,
+                // Windows 的源主页面没有返回箭头，由菜单退出搜索（同源应用）。
+                onExitSearch: fluent && searching
+                    ? controller.exitSearch
+                    : null,
+              ),
+            ),
         ],
         body: switch (state.installed) {
           AsyncError(:final error) => SourceErrorView(
@@ -131,6 +145,7 @@ class _SourceBody extends StatelessWidget {
       keyword: state.keyword,
       feed: state.searchFeed,
       onLoadMore: controller.loadMoreSearch,
+      shape: source.manifest!.coverShape,
     );
     if (!state.hasExplore) {
       return Column(
@@ -204,6 +219,7 @@ class _Categories extends StatelessWidget {
             feed: state.categoryFeed,
             onLoadMore: controller.loadMoreCategories,
             active: !state.searching,
+            shape: source.manifest!.coverShape,
           ),
         );
         return _CategoryLayout(
@@ -234,7 +250,7 @@ class _Categories extends StatelessWidget {
           grid: ContentSwitchFade(selection: state.categoryId, child: grid),
         );
       case _:
-        return const _CategorySkeleton();
+        return _CategorySkeleton(shape: source.manifest!.coverShape);
     }
   }
 }
@@ -269,7 +285,9 @@ class _CategoryLayout extends StatelessWidget {
 }
 
 class _CategorySkeleton extends StatelessWidget {
-  const _CategorySkeleton();
+  const _CategorySkeleton({this.shape = CoverShape.portrait});
+
+  final CoverShape shape;
 
   @override
   Widget build(BuildContext context) => _CategoryLayout(
@@ -294,7 +312,7 @@ class _CategorySkeleton extends StatelessWidget {
         ),
       ),
     ),
-    grid: const SearchItemGridSkeleton(),
+    grid: SearchItemGridSkeleton(shape: shape),
   );
 }
 

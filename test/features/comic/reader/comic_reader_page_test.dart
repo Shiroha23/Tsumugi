@@ -203,6 +203,128 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  group('Fluent 翻页菜单', () {
+    final menu = find.byType(AppMenuButton<Object>);
+    const readingArea = Offset(400, 250);
+
+    Future<void> click(
+      WidgetTester tester,
+      TestGesture mouse,
+      Offset position,
+    ) async {
+      await mouse.moveTo(position);
+      await tester.pump();
+      await mouse.down(position);
+      await mouse.up();
+      await settle(tester);
+    }
+
+    Future<TestGesture> openWithMouse(WidgetTester tester) async {
+      await open(tester, fluent: true);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: readingArea);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(readingArea + const Offset(1, 0));
+      await tester.pump();
+      return mouse;
+    }
+
+    Future<void> select(
+      WidgetTester tester,
+      TestGesture mouse,
+      String label, {
+      bool wait = false,
+    }) async {
+      await click(tester, mouse, tester.getCenter(menu));
+      final item = find.text(label);
+      expect(item, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(item));
+      if (wait) {
+        await tester.pump(const Duration(seconds: 4));
+        expect(menu, findsOneWidget);
+      }
+      await click(tester, mouse, tester.getCenter(item));
+    }
+
+    testWidgets('鼠标选择翻页方式、保留中间页并恢复键盘翻页', (tester) async {
+      final mouse = await openWithMouse(tester);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 1);
+
+      Future<void> switchMode(ReaderMode mode, {bool wait = false}) async {
+        final before = last().pageIndex;
+        await select(tester, mouse, mode.label, wait: wait);
+        expect(prefs.value.mode, mode);
+        expect(last().pageIndex, before);
+        if (mode.isPaged) {
+          final pages = tester.widget<PageView>(find.byType(PageView));
+          expect(pages.reverse, mode == ReaderMode.rightToLeft);
+          expect(pages.controller!.page, before);
+        } else {
+          final list = tester.widget<ListView>(find.bySubtype<ListView>());
+          expect(list.controller!.offset, greaterThan(0));
+        }
+      }
+
+      await switchMode(ReaderMode.rightToLeft);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(last().pageIndex, 2);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 1);
+      await switchMode(ReaderMode.vertical, wait: true);
+      await wheel(tester, readingArea, -10000);
+      expect(last().pageIndex, 0);
+      await wheel(tester, readingArea, 650);
+      expect(last().pageIndex, 1);
+      await switchMode(ReaderMode.leftToRight);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 2);
+      await switchMode(ReaderMode.vertical);
+      await switchMode(ReaderMode.rightToLeft);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 1);
+      await switchMode(ReaderMode.leftToRight);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 2);
+
+      await select(tester, mouse, '自动进入下一章');
+      expect(prefs.value.autoNextChapter, isTrue);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().unitId, 'c2');
+    });
+
+    testWidgets('Esc 和点击外部关闭菜单后恢复焦点和隐藏规则', (tester) async {
+      final mouse = await openWithMouse(tester);
+      await click(tester, mouse, tester.getCenter(menu));
+      await tester.pump(const Duration(seconds: 4));
+      expect(menu, findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('自动进入下一章'), findsNothing);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 1);
+      await tester.pump(const Duration(seconds: 4));
+      expect(menu, findsOneWidget);
+
+      await click(tester, mouse, tester.getCenter(menu));
+      await click(tester, mouse, readingArea);
+      expect(find.text('自动进入下一章'), findsNothing);
+      expect(menu, findsOneWidget);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(last().pageIndex, 2);
+      await tester.pump(const Duration(seconds: 3));
+      expect(menu, findsNothing);
+
+      await mouse.moveTo(readingArea + const Offset(1, 0));
+      await tester.pump();
+      await click(tester, mouse, tester.getCenter(menu));
+      await mouse.moveTo(const Offset(-1, 250));
+      await tester.pump();
+      expect(menu, findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(menu, findsNothing);
+    });
+  });
+
   group('paged (left to right)', () {
     testWidgets('loads the chapter and reports progress with title', (
       tester,

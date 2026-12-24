@@ -1,7 +1,7 @@
 name: tsumugi
 description: "Cross-platform open-source media aggregator (comic, novel, video, music) driven by third-party source rules."
 publish_to: 'none'
-version: 0.7.0+8
+version: 0.9.0+10
 
 environment:
   sdk: ^3.13.5
@@ -27,6 +27,7 @@ dependencies:
   freezed_annotation: ^3.1.0
   go_router: ^18.1.4
   html: ^0.15.7
+  http2: ^3.2.1
   json_annotation: ^4.12.0
   json_path: 0.9.0
   material_ui: ^1.13.0

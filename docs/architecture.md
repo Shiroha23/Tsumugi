@@ -24,7 +24,7 @@
 | 框架 | Flutter（stable） | 当前开发环境 Flutter 3.47 / Dart 3.13 |
 | 状态管理 | Riverpod（含代码生成） | |
 | 路由 | go_router | |
-| 网络 | dio + cookie_jar | 每个源独立 Cookie 域与拦截器 |
+| 网络 | dio + cookie_jar；HTTP/2 用 [`http2`](https://pub.dev/packages/http2)（BSD-3，纯 Dart） | 每个源独立 Cookie 域与拦截器；HTTPS 经 ALPN 协商 HTTP/2，不支持时用 HTTP/1.1，三平台同一实现，见 §6.5 |
 | HTML 解析 | `html`（CSS 选择器） + [`xml`](https://pub.dev/packages/xml)（XPath，MIT） | M1 选定，见 §6 风险 4 |
 | JSON 路径 | [`json_path`](https://pub.dev/packages/json_path)（RFC 9535，MIT） | M1 选定，见 §6 风险 4 |
 | JS 运行时 | [`qjs`](https://pub.dev/packages/qjs)（QuickJS-ng，MIT） | M0 已验证，三平台同一引擎；封装在 `core/engine/script`，见 §6.1 |
@@ -543,6 +543,7 @@ docs/
 - **书架**：去掉「书架 / 历史 / 下载」标签，一页从上到下为：搜索入口（窄屏，点了进入 `/search`）、「继续」、类型筛选、书架网格。
   - 「继续」：最近 10 条历史的横排卡片（封面、标题、进度描述、进度条），右侧「全部历史 ›」进入 `/me/history`；没有历史时不显示。
     点卡片**直接进入阅读器 / 播放器**并定位到记录的进度（与历史页“继续”相同的打开路径）；长按 / 右键进入详情。
+    Android / iOS 上的视频目前仍先进入详情页，直接续播只在 Windows 实现。
   - 类型筛选：「全部」+ 书架中出现的类型 +「已下载」（只列有已下载章节的条目）。
   - 排序、多选等书架功能不在本节范围（另开 issue）。
 - **源启动台**（`/sources`，原发现页并入，`features/explore/` 的页面删除，`explore.json` 偏好与顺序规则保留，见 §5.1「发现页」）：
@@ -676,7 +677,7 @@ docs/
   - ≥ 1008：左侧展开窗格（顶部搜索框 `AutoSuggestBox`、收藏、历史、下载、「源」分组与常用源、底部「设置」）；
   - 641–1007：收起为图标窄条（Compact）；≤ 640：最少模式（汉堡按钮）。
   - 每页顶部为页面标题（Title 字阶）+ 右侧 `CommandBar`（页面操作）；设置类页面用 Windows 11 设置的「卡片行」样式（`Expander` / 设置卡）。
-  - 源应用的标签用 `TabView` 风格的顶部选择栏（Pivot / SelectorBar）；宽屏时相邻的短分区（如封面横排与排行）可左右并排。
+  - 源应用的标签用 `TabView` 风格的顶部选择栏（Pivot / SelectorBar）；首页各分区占满内容宽、上下排，封面行与排行卡片横向滑动（见 `docs/design/windows.md` §5.8）。
   - 播放页占满窗口（不带导航窗格），剧集列表放在右侧窗格（线路用 `ComboBox`），播放控件参照媒体播放器：上一集 / 播放 / 下一集居中，清晰度、倍速、音量、全屏在右。
   - 搜索结果页：关键词留在窗格的搜索框中；某个源需要验证时用 `InfoBar` 提示并给出「去验证」。
 - **控件**：`ToggleSwitch`、`Slider`、`ComboBox`、`RadioButton`、`Checkbox`、`TextBox`、`Button` / `FilledButton`（强调色）、`ContentDialog`、`Flyout` / `MenuFlyout`、`InfoBar`、`ProgressRing` / `ProgressBar`、`TeachingTip`、`ToolTip`。
@@ -696,7 +697,7 @@ docs/
   - 封面网格：列宽随窗口伸缩，1200 宽时 6 列（搜索结果 7 列）；列距 16、行距 18；封面圆角 4；标题 13 Regular。
   - 设置：标题用面包屑「设置 › 外观」，不另放返回箭头。设置与列表页内容最大宽 900（照画板）、最小高 68、圆角 4、卡片间距 4，左侧图标 20；ComboBox 最小宽 160。
   - 搜索结果：标题「“关键词”的搜索结果」；「收藏中」卡片宽 420、圆角 8，右侧为标准按钮「继续」；需要验证时用 InfoBar。
-  - 源应用：头部一行依次为源图标 32×32（圆角 6）、源名 28、「在此源中搜索」框（宽 240）、「···」；横幅高 220、圆角 8；宽屏两栏比例 1.6 : 1；排行卡片圆角 8，行高 56。
+  - 源应用：头部一行依次为源图标 32×32（圆角 6）、源名 28、「在此源中搜索」框（宽 240）、「···」；横幅高 220、圆角 8；封面行、人气排行和多分区页里的网格分区为整宽的一行封面卡片，与封面网格同列宽，右侧页边距里露出下一张。
   - 播放页：右侧剧集窗格宽 300；控件为浮动卡片，圆角 8，距窗口边 16；播放按钮 40 圆形。
 
 #### 4.8.3 iOS：Apple Human Interface Guidelines（iOS 26 液态玻璃）
@@ -746,6 +747,11 @@ docs/
   页面用 `AppPage`（标题、操作、可选大标题 / 搜索）声明内容，由平台框架渲染为应用栏、`CommandBar` 或导航栏。
 - **主题**：`AppColors` / `AppTypography` 改为按平台生成（Material `ColorScheme` + Expressive 字阶；Fluent 2 色板与字阶；iOS 语义色与字阶），内容组件（封面、卡片）从中取圆角与颜色：
   封面圆角 Android 12 / Windows 4 / iOS 10，卡片圆角 Android 16 / Windows 8 / iOS 12（以各平台系统应用实测为准，在第一步中定稿）。
+- **封面比例**（三端相同的规则，格子尺寸按平台）：源用 `coverShape`（source-spec §1）声明竖版 / 横版 / 方形，缺省竖版。
+  - 图片按宽高比分为竖版（< 0.9）、方形（0.9–1.1）、横版（> 1.1）。与格子同类时铺满裁切；不同类时完整显示、居中，空处为该平台的缺图占位底色。横幅始终铺满。不做瀑布流。
+  - 格子：竖版 3:4、横版 16:9、方形 1:1。源应用、源主页、源内搜索、搜索页的该源分组按声明排；收藏等混放多个源的页面和列表行的小封面保持竖版格子。
+  - 列宽：Windows 见 `docs/design/windows.md` §2.3。Android / iOS 的方形与竖版相同；横版的网格最小列宽窄屏 160、宽屏 220，源应用横排 200，搜索结果横排窄屏 176、宽屏 224（都由本文决定）。
+  - 详情页按图片真实比例（限制在 0.5–2.4）显示，宽度按类别固定、高度取整：Android / iOS 竖版 112、方形 132、横版 160；Windows 见 `windows.md` §5.3。图片到达前用源声明的比例占位。
 - **转场、滚动**：三套 `PageTransitionsBuilder` 与 `ScrollBehavior`，替换方向 D 的统一转场与统一滚动。
 - **原生视图**（iOS 液态玻璃控件、后期的小组件）放在 `ios/` 与对应插件中，Dart 侧只经控件层调用。
 
@@ -868,7 +874,7 @@ UI(explore) → exploreSources（已启用、清单可用、提供分类或声�
   - 不提供发现页的源：正文直接是源内搜索框与结果网格。
   - 源内搜索：只对本源调用 `search(keyword, page)`，受 `searchTimeoutProvider` 限时，结果逐页追加；
     搜索状态与分类列表状态分开，退出搜索回到原分类且保留已加载的页与滚动位置。
-- 封面网格：封面 3:4，最小列宽窄屏 104、宽屏 140，标题最多两行；滚动接近底部时自动加载下一页，翻页失败保留已加载条目并在末尾显示「重试」。
+- 封面网格：封面 3:4（源声明了其他比例时见 §4.8.4「封面比例」），最小列宽窄屏 104、宽屏 140，标题最多两行；滚动接近底部时自动加载下一页，翻页失败保留已加载条目并在末尾显示「重试」。
   卡片是新的共用组件 `SearchItemCard`（`features/common/`，与 `SearchItemTile` 并列，复用 `CoverImage` 与 `openSearchItem`），
   以后搜索页、发现页改为网格时直接复用。
 - 条目点击按类型打开详情（`openSearchItem`）；出错用 `SourceErrorView`
@@ -924,7 +930,7 @@ UI(explore) → exploreSources（已启用、清单可用、提供分类或声�
   - 筛选栏：组名与横向可滚动的 `ChoiceChip` 同行；有子选项时在下一行显示并递归选中第一个子选项（最多 3 级）。筛选栏跟随列表滚动。窄屏第 4 组起收进当前页的「更多筛选」模态底部面板，按钮显示偏离初始值的组数，面板内改动立即生效。页面失效时关闭面板。
   - 动态选项使用页面参数和当前静态筛选值，经应用队列加载。静态筛选值变化时，取消旧的动态选项请求并按新值重新获取全部动态组。刷新也会重新获取动态选项。动态选择仍存在时保留，否则按页面参数、组默认值、第一个选项的顺序初始化。所有动态选项结束后才从第 1 页加载列表。只改动态筛选时直接重载列表。失败显示「重试」并使用空值，空数组隐藏该组。
 - 组件：`banner`（`PageView` + 指示点，5 s 自动轮播，用户拖动后暂停到下次空闲；高度不超过 360、宽屏居中；标题叠在图片底部，用与主题无关的深色渐变 + 白字）、`row`（横向 `ListView` + `SearchItemCard`）、
-  `grid`（`SearchItemCard` 固定数量的网格）、`list`（`SearchItemTile`）、`ranking`（名次 + `SearchItemTile`，前三名用主题色强调）、
+  `grid`（`SearchItemCard` 固定数量的网格；Windows 上与其他内容分区同页时改用封面行）、`list`（`SearchItemTile`）、`ranking`（名次 + `SearchItemTile`，前三名用主题色强调；Windows 上与其他内容分区同页时改用 `SearchItemCard` 封面行）、
   `links`（`Wrap` + `ActionChip`）。分区标题行右侧「更多 ›」。全部用应用主题色，不接受源的颜色、字体或尺寸。
 - 状态：`SourceAppController`（按源与应用路由实例，autoDispose）持有已解析的结构与各页面的状态；分区独立保存加载状态、当前切换值与调用代号，`feed` 页用 `PagedFeed` / `PagedFeedCalls`。每个子页面路由注册独立实例，出栈销毁时注销；同一页面 id 可同时打开多次。
   同一源的所有会话共用一个请求队列，同时最多 2 个调用。只从最上层路由所属会话的当前页出队，页内按入队顺序。隐藏页面的排队调用保留位置，页面重新可见后继续；已开始的调用可以完成。
@@ -1291,6 +1297,10 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   `Content-Type` 的 charset → HTML `<meta>` / XML 声明（只看响应体前 4 KB）→ utf-8 识别编码，规则见 source-spec §5。
   声明式引擎、脚本 `tsumugi.http`（`text` / `json`）与小说阅读 / 导出（正文来自同一请求）都经此路径；
   `responseType: "bytes"` 与图片直接取原始字节，不受影响。不认识的 charset 跳过并记录调试日志（`tsumugi.network`）。
+- **HTTP/2**（§6.5）：`DioSourceHttpClient` 默认的传输层是 `NegotiatingHttpAdapter`：`https` 经 ALPN 协商，
+  选中 `h2` 时走 `package:http2`，否则交给 dio 的 `IOHttpClientAdapter`（dart:io，HTTP/1.1）；`http` 一律走后者。
+  两条路径共用同一个 `SourceConnector` 建立 TCP / TLS 连接，测试用它把虚构主机名接到本地 mock 服务器并信任测试证书。
+  构造时显式传入 `adapter` 的客户端（现有测试）不受影响，仍只用 HTTP/1.1。
 - `ChallengeDetector` 只做检测（状态码 + 响应头 / 页面特征），命中时上报 `E_CHALLENGE`。
 - 测试与规则调试使用 `tool/mock_server/`（纯 Dart，页面在 `test/fixtures/mock_site/`）。
   测试中通过自定义 `HttpClientAdapter` 把 `comic.example.com` 等虚构主机名的连接接到本地随机端口，
@@ -1395,6 +1405,7 @@ ScriptHost：http / storage / cookies ◀═ host 请求（脚本侧 Promise）�
 3. **后台播放与媒体会话**：视频的设计见 §6.4.8（Android 前台服务 + MediaSession、iOS 音频会话 + Now Playing），M5 音乐复用；Windows SMTC 留给 M5。
 4. **XPath / JSONPath 库质量** —— M1 已选型，结论见 §6.2。
 5. **视频播放器的许可证、平台可用性与请求边界** —— M4 已验证，结论见 §6.4。
+6. **源网络层的 HTTP/2** —— 2026-12 选型，结论见 §6.5。
 
 ### 6.1 JS 运行时选型结论（M0，2026-11）
 
@@ -2259,6 +2270,56 @@ HLS 字幕轨（#84）：`test/core/subtitle/hls_subtitle_loader_test.dart`（�
 第 3 项已实现。测试见 `test/shared/media_session/media_session_test.dart`、`test/features/video/video_media_session_test.dart`、
 `test/features/settings/video_settings_page_test.dart`、`integration_test/background_playback_test.dart`、
 `integration_test/audio_session_test.dart`。只能在真机验证的项目仍并入 #31。
+
+### 6.5 源网络层的 HTTP/2 选型结论（2026-12）
+
+此前源的请求经 dio 默认的 `IOHttpClientAdapter`（dart:io `HttpClient`），三个平台都只有 HTTP/1.1。
+
+**选用：自写 dio 适配器 `NegotiatingHttpAdapter`，HTTP/2 用 [`http2`](https://pub.dev/packages/http2) 3.2.1（BSD-3，纯 Dart，dart-lang 维护），
+HTTP/1.1 仍用 `IOHttpClientAdapter`。** TLS 与 ALPN 由 dart:io `SecureSocket`（Dart 自带的 BoringSSL）完成，
+三个平台是同一份代码、同一种行为。
+
+| 方案 | Windows / Android / iOS | 许可证（含原生库） | 最新稳定版（2026-12-22） | 对现有行为的影响 | 结论 |
+|---|---|---|---|---|---|
+| **自写适配器 + `http2`** ✅ | ✓ / ✓ / ✓（纯 Dart） | BSD-3。传递依赖 `http`、`pool`（main 已有，BSD-3） | `http2` 3.2.1 | Cookie（`CookieManager` 拦截器）、自定义 headers / UA、逐跳重定向、超时与取消、20 MB 上限、编码识别都在适配器之上，不变；代理沿用 dart:io 的环境变量规则，经代理的请求只用 HTTP/1.1 | 选用 |
+| [`dio_http2_adapter`](https://pub.dev/packages/dio_http2_adapter) | ✓ / ✓ / ✓ | MIT（依赖 `http2`，BSD-3） | 2.9.0 | 依赖锁在 `http2` ^2.1.0，拿不到 3.x 的流控背压与 CVE 修复（Rapid Reset、Ping / Settings Flood 等）；`http` 地址直接按先验知识发 h2c，HTTP/1.1 明文站点全部失败；HTTP/1.1 站点每个请求都先做一次失败的 h2 握手（没有协商结果缓存）；没有建连钩子，测试无法把虚构主机名接到 mock 服务器；无请求体的请求取消时不重置流 | 不选：要改的部分比自写还多 |
+| 各平台原生：[`cupertino_http`](https://pub.dev/packages/cupertino_http)（NSURLSession）+ [`cronet_http`](https://pub.dev/packages/cronet_http)（Cronet），经 [`native_dio_adapter`](https://pub.dev/packages/native_dio_adapter) 接入 | ✗（Windows 没有对应实现，WinHTTP 没有 Dart 绑定）/ ✓ / ✓ | BSD-3（Cronet 为 BSD-3 的 Chromium 代码，内嵌版约增加数 MB；Play 服务版依赖 Google Play 服务）；`native_dio_adapter` MIT | `cupertino_http` 3.3.0、`cronet_http` 1.10.3、`native_dio_adapter` 1.8.0 | 三个平台三种栈；`package:http` 的响应头是 `Map<String, String>`，多个 `Set-Cookie` 被合并成一行，Cookie 解析不可靠；系统栈自带 Cookie 存储、缓存与自动解压，要逐一关掉；无法接管建连，测试不能用虚构主机名；单元测试（主机上的 VM）跑不到原生实现 | 不选；能带来 HTTP/3，但行为不一致、Windows 缺位 |
+| [`rhttp`](https://pub.dev/packages/rhttp)（Rust reqwest，经 flutter_rust_bridge） | ✓ / ✓ / ✓ | MIT（含 Rust 依赖树，需逐一核对） | 0.18.0（0.x） | 原生库经 cargokit 构建（没有可用的预编译产物时需要 Rust 工具链），引入 FFI 层与 Rust 依赖树；接口同样是 `package:http` | 不选：依赖与构建成本过高 |
+
+**行为**（`lib/core/network/negotiating_http_adapter.dart` 等）：
+
+1. `http`：一律交给 `IOHttpClientAdapter`（HTTP/1.1）。**不使用 h2c**：先验知识的 h2c 会让只支持 HTTP/1.1 的明文站点失败，
+   `Upgrade: h2c` 已被 RFC 9113 废弃，浏览器、NSURLSession、Cronet 也都不在明文上用 HTTP/2。
+2. `https`：按源（scheme + 主机 + 端口）区分。已有可用的 HTTP/2 连接时直接复用；已知只支持 HTTP/1.1 时交给
+   `IOHttpClientAdapter`；否则建立 TLS 连接，ALPN 提供 `h2`、`http/1.1`（同一 origin 的并发请求共用这一次建连）。
+   - 选中 `h2`：建立 HTTP/2 连接（不接受服务器推送），之后该 origin 的请求在这条连接上多路复用。
+   - 选中 `http/1.1` 或未选：这条已握手的 TLS 连接直接交给 `IOHttpClientAdapter`（经 `HttpClient.connectionFactory`，不重复握手），
+     并记住该 origin 只支持 HTTP/1.1（30 min 后重新探测）。
+   - TCP / TLS 错误照常作为连接错误返回，不记为“只支持 HTTP/1.1”。
+3. 连接管理：每个 `DioSourceHttpClient` 一个连接池（与现在每个客户端一个 `HttpClient` 相同），不同源不共用连接；
+   连接上的流达到对方的 `SETTINGS_MAX_CONCURRENT_STREAMS` 时另开连接；空闲 15 s 关闭；`close()` 时全部关闭。
+   连接在收到 `GOAWAY` 后不再接新请求。对方以 `REFUSED_STREAM` 或 `GOAWAY` 明确表示未处理该请求时，适配器在新连接上最多透明重发一次（包括 POST），不额外计入 `rateLimit`（RFC 9113 §8.7）。
+4. 请求：伪头 `:method` / `:scheme` / `:authority` / `:path`；header 名称转小写；连接专用头不发送（source-spec §5）；
+   与 dart:io 一致地补上 `accept-encoding: gzip` 与默认 UA（`Dart/<版本> (dart:io)`，会话 UA 或源 headers 优先），
+   响应为 gzip 时解压，`contentLength` 按 dart:io 的约定置为 -1。
+5. 响应：多值头（`Set-Cookie` 等）按列表保留；响应体以背压方式交给调用方（暂停读取即停止发送窗口更新），
+   流窗口为 1 MiB，连接窗口为 32 MiB（流窗口的 32 倍），避免少数暂停或未读取的流耗尽连接窗口、阻塞其他请求。
+   取消订阅或 `CancelToken` 取消时以 `RST_STREAM(CANCEL)` 中止该流，连接继续复用。`ResponseBody.extra['httpVersion']` 为 `2.0` / `1.1`。
+6. 代理：与现状相同，沿用 dart:io `HttpClient` 的默认规则（`HttpClient.findProxyFromEnvironment`：`http_proxy` / `https_proxy` /
+   `no_proxy` 等环境变量，主要在桌面上存在），不读取系统代理设置。某个地址按该规则要经代理时，这个请求交给
+   `IOHttpClientAdapter`（HTTP/1.1，`https` 由 `HttpClient` 自己建 CONNECT 隧道），不探测 HTTP/2；`connectionFactory`
+   收到代理地址时连到代理。
+7. 错误映射与现在相同：连接、流与协议错误 → `DioExceptionType.connectionError`（→ `E_NETWORK`，幂等请求按 source-spec §5 重试）。
+
+**测试**：`tool/mock_server/` 增加 TLS 端口（ALPN `h2` + `http/1.1`，用 `package:http2` 的 `MultiProtocolHttpServer`）、
+只提供 HTTP/1.1 的 TLS 端口，以及接受先验知识 h2c 的明文端点；服务器记录每个请求实际使用的协议。
+测试证书（自签 CA + `*.example.com` 叶证书，只用于测试）放在 `test/fixtures/tls/`。单元测试断言：服务器支持时协商为 `h2`、
+只支持 HTTP/1.1 时回退且同一 origin 不再探测、明文 `http` 即使服务器接受 h2c 也用 HTTP/1.1，以及 Cookie、重定向、超时、取消、
+大小上限、编码识别在 HTTP/2 上与 HTTP/1.1 结果相同。`integration_test/http2_negotiation_test.dart` 在 Windows、Android、iOS 上
+经源的网络层请求 mock 服务器的 TLS 端口并断言协商结果。
+
+**不在本次范围**：规则仓库（`RepositoryHttpClient`）与 WebDAV 仍为 HTTP/1.1；不支持 HTTP/3；不读取系统代理设置（与现状相同，只认环境变量）。
+在 TLS 握手期间取消时，dart:io 与原 HTTP/1.1 路径一样，要等握手结束或对端断开才会关闭底层连接。
 
 ## 7. 里程碑
 

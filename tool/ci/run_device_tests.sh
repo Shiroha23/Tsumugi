@@ -33,6 +33,8 @@ shift
 timeout_s="${FILE_TIMEOUT:-900}"
 first_timeout_s="${FIRST_FILE_TIMEOUT:-$timeout_s}"
 port="${MOCK_PORT:-8081}"
+tls_port="${MOCK_TLS_PORT:-8082}"
+tls_h1_port="${MOCK_TLS_H1_PORT:-8083}"
 log_dir="${DEVICE_LOG_DIR:-build/device_logs}"
 app_id="io.github.tsumugi.tsumugi"
 mkdir -p "$log_dir"
@@ -43,7 +45,11 @@ adb_dev() { adb -s "$device" "$@"; }
 
 # adb reverse 规则是否还在（adb 卡住时 10 秒后算作不在）。
 reverse_alive() {
-  timeout 10 adb -s "$device" reverse --list 2>/dev/null | grep -q "tcp:${port} "
+  local rules
+  rules="$(timeout 10 adb -s "$device" reverse --list 2>/dev/null)" &&
+    grep -q "tcp:${port} " <<< "$rules" &&
+    grep -q "tcp:${tls_port} " <<< "$rules" &&
+    grep -q "tcp:${tls_h1_port} " <<< "$rules"
 }
 
 # 等 Android 模拟器在线并启动完成，最多 120 秒。
@@ -77,8 +83,10 @@ prepare_device() {
   # 旧的 VM Service 地址留在 logcat 里可能被 flutter_tools 误读，先清空。
   adb_dev logcat -c > /dev/null 2>&1 || true
   adb_dev reverse "tcp:${port}" "tcp:${port}" > /dev/null
+  adb_dev reverse "tcp:${tls_port}" "tcp:${tls_port}" > /dev/null
+  adb_dev reverse "tcp:${tls_h1_port}" "tcp:${tls_h1_port}" > /dev/null
   if ! reverse_alive; then
-    echo "::warning::adb reverse tcp:${port} 没有生效"
+    echo "::warning::adb reverse tcp:${port}、tcp:${tls_port} 或 tcp:${tls_h1_port} 没有生效"
     adb_dev reverse --list
   fi
 }
@@ -135,7 +143,9 @@ run_once() {
   set -m
   (
     flutter test "$file" -d "$device" \
-      --dart-define=TSUMUGI_MOCK_SERVER=127.0.0.1:"$port" -r expanded 2>&1 | tee "$log"
+      --dart-define=TSUMUGI_MOCK_SERVER=127.0.0.1:"$port" \
+      --dart-define=TSUMUGI_MOCK_TLS_PORT="$tls_port" \
+      --dart-define=TSUMUGI_MOCK_TLS_H1_PORT="$tls_h1_port" -r expanded 2>&1 | tee "$log"
     exit "${PIPESTATUS[0]}"
   ) &
   local pid=$!

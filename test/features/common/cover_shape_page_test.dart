@@ -1,0 +1,504 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/features/comic/detail/comic_routes.dart';
+import 'package:tsumugi/features/common/search_item_card.dart';
+import 'package:tsumugi/features/common/search_item_grid.dart';
+import 'package:tsumugi/features/search/search_routes.dart';
+import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
+import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
+import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/sources/model/cover_shape.dart';
+import 'package:tsumugi/sources/source.dart';
+
+import '../../shared/image/cover_shape_support.dart';
+import '../../sources/runtime/runtime_support.dart';
+import '../app_harness.dart';
+
+const _id = 'com.example.shape';
+
+String _manifest({String id = _id, String? shape, Object? app}) {
+  final json =
+      jsonDecode(fakeManifestJson(id, name: '虚构源 $id')) as Map<String, dynamic>;
+  return jsonEncode({...json, 'coverShape': ?shape, 'app': ?app});
+}
+
+Map<String, Object?> _section(String type, {String? shape}) => {
+  'type': type,
+  'title': type,
+  'data': {
+    'request': {'url': '/$type'},
+    'list': 'css:li',
+    'fields': type == 'banner'
+        ? {'image': 'css:img@src'}
+        : {'id': 'css:a@href', 'title': 'css:a@text'},
+  },
+  'coverShape': ?shape,
+};
+
+Map<String, Object?> _app(Map<String, Object?> home) => {
+  'version': 1,
+  'tabs': [
+    {'page': 'home', 'title': '首页', 'icon': 'home'},
+  ],
+  'pages': {'home': home},
+};
+
+List<SearchItem> _items(int count) => [
+  for (var i = 0; i < count; i++) SearchItem(id: '/$i', title: '虚构条目$i'),
+];
+
+double _ratio(Size size) => size.width / size.height;
+
+void main() {
+  group('网格列数', () {
+    Future<SliverGridDelegateWithFixedCrossAxisCount> delegate(
+      WidgetTester tester,
+      AppPlatformStyle style,
+      double window,
+      SliverGridDelegateWithFixedCrossAxisCount Function(BuildContext) build, {
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = Size(window, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late SliverGridDelegateWithFixedCrossAxisCount result;
+      final child = Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: Builder(
+            builder: (context) {
+              result = build(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: style,
+          child: style == AppPlatformStyle.fluent
+              ? f.FluentApp(home: child)
+              : MaterialApp(home: child),
+        ),
+      );
+      return result;
+    }
+
+    for (final (width, shape, scale, columns) in [
+      (835.0, CoverShape.portrait, 1.0, 6),
+      (835.0, CoverShape.square, 1.0, 6),
+      (835.0, CoverShape.landscape, 1.0, 4),
+      (804.0, CoverShape.landscape, 1.0, 4),
+      (552.0, CoverShape.landscape, 1.0, 2),
+      (835.0, CoverShape.portrait, 2.0, 3),
+      (835.0, CoverShape.landscape, 2.0, 2),
+    ]) {
+      testWidgets('Fluent 宽 $width ${shape.name} 文字 $scale 倍为 $columns 列', (
+        tester,
+      ) async {
+        late double titleHeight;
+        final grid = await delegate(tester, AppPlatformStyle.fluent, 1200, (
+          context,
+        ) {
+          titleHeight = SearchItemCard.titleHeight(context);
+          return fluentCoverGrid(context, width, shape: shape);
+        }, textScale: scale);
+        expect(grid.crossAxisCount, columns);
+        expect(grid.crossAxisSpacing, 16);
+        expect(
+          grid.mainAxisExtent,
+          closeTo(
+            (width - (columns - 1) * 16) / columns / shape.aspectRatio +
+                6 +
+                titleHeight,
+            1e-9,
+          ),
+        );
+      });
+    }
+
+    for (final (window, shape, columns) in [
+      (390.0, CoverShape.portrait, 3),
+      (390.0, CoverShape.square, 3),
+      (390.0, CoverShape.landscape, 2),
+      (924.0, CoverShape.portrait, 6),
+      (924.0, CoverShape.square, 6),
+      (924.0, CoverShape.landscape, 4),
+    ]) {
+      testWidgets('Android / iOS 宽 $window ${shape.name} 为 $columns 列', (
+        tester,
+      ) async {
+        for (final style in [
+          AppPlatformStyle.material,
+          AppPlatformStyle.cupertino,
+        ]) {
+          final grid = await delegate(
+            tester,
+            style,
+            window,
+            (context) => searchItemGridDelegate(context, window, shape: shape),
+          );
+          expect(grid.crossAxisCount, columns, reason: '$style');
+        }
+      });
+    }
+  });
+
+  for (final style in AppPlatformStyle.values) {
+    testWidgets('$style 源应用分区：清单声明横版，分区可覆盖，骨架与成品一致', (tester) async {
+      final gate = Completer<void>();
+      final app = AppHarness(
+        FakeFactory(
+          (m) => FakeSource(
+            m,
+            onAppData: (_) async {
+              await gate.future;
+              return AppSearchItemsResult(_items(8), false);
+            },
+          ),
+        ),
+        style: style,
+      );
+      await app.install(tester, [
+        _manifest(
+          shape: 'landscape',
+          app: _app({
+            'sections': [
+              _section('row'),
+              _section('grid', shape: 'square'),
+              _section('ranking'),
+              _section('list'),
+            ],
+          }),
+        ),
+      ]);
+      await app.pump(tester, size: const Size(1200, 2400));
+      app.router.go(SourceHomeRoutes.path(_id));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      final fluent = style == AppPlatformStyle.fluent;
+      final skeletons = find.descendant(
+        of: find.byType(SearchItemCardSkeleton),
+        matching: find.byType(SkeletonCover),
+      );
+      List<Rect> covers(Finder finder) => [
+        for (var i = 0; i < finder.evaluate().length; i++)
+          tester.getRect(finder.at(i)),
+      ];
+      final loading = covers(skeletons);
+      expect(
+        {for (final rect in loading) _ratio(rect.size).toStringAsFixed(2)},
+        {'1.78', '1.00'},
+      );
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      final cards = find.descendant(
+        of: find.byType(SearchItemCard),
+        matching: find.byType(CoverImage),
+      );
+      final loaded = covers(cards);
+      expect(loaded.first, loading.first);
+      expect(
+        {for (final rect in loaded) _ratio(rect.size).toStringAsFixed(2)},
+        {'1.78', '1.00'},
+      );
+      if (fluent) {
+        // 横版 4 张、方形 6 张，且排行也按横版。
+        final rows = find.byType(FluentCoverRow);
+        expect(rows, findsNWidgets(3));
+        for (final (row, columns, ratio) in [
+          (0, 4, 16 / 9),
+          (1, 6, 1.0),
+          (2, 4, 16 / 9),
+        ]) {
+          final rect = tester.getRect(rows.at(row));
+          final first = tester.getRect(
+            find.descendant(of: rows.at(row), matching: cards).first,
+          );
+          final content = rect.width - 2 * (first.left - rect.left);
+          expect(
+            first.width,
+            closeTo((content - (columns - 1) * 16) / columns, .01),
+          );
+          expect(_ratio(first.size), closeTo(ratio, .001));
+        }
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        await mouse.moveTo(tester.getCenter(rows.at(0)));
+        await tester.pump();
+        final arrow = find.descendant(
+          of: rows.at(0),
+          matching: find.byWidgetPredicate(
+            (w) => w is SizedBox && w.width == 16 && w.height == 38,
+          ),
+        );
+        expect(
+          tester.getCenter(arrow).dy,
+          closeTo(loaded.first.center.dy, .01),
+        );
+        await mouse.removePointer();
+      } else {
+        expect(loaded.first.width, 200);
+      }
+      // 列表行的小封面不受声明影响。
+      final tiles = find.byWidgetPredicate(
+        (w) => w is CoverImage && w.aspectRatio < 1,
+      );
+      expect(tiles, findsWidgets);
+      expect(tester.takeException(), isNull);
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('feed 网格页的声明覆盖清单，源内搜索只用清单的', (tester) async {
+    final app = AppHarness(
+      FakeFactory(
+        (m) => FakeSource(
+          m,
+          onAppData: (_) async => AppSearchItemsResult(_items(8), false),
+          onSearch: (_, _) async =>
+              PageResult(items: _items(8), hasMore: false),
+        ),
+      ),
+      style: AppPlatformStyle.fluent,
+    );
+    await app.install(tester, [
+      _manifest(
+        shape: 'landscape',
+        app: _app({..._section('feed', shape: 'square')}..remove('title')),
+      ),
+    ]);
+    await app.pump(tester, size: const Size(1200, 900));
+    app.router.go(SourceHomeRoutes.path(_id));
+    await tester.pumpAndSettle();
+    final covers = find.descendant(
+      of: find.byType(SearchItemCard),
+      matching: find.byType(CoverImage),
+    );
+    expect(_ratio(tester.getSize(covers.first)), closeTo(1, .001));
+    app.router.go(SourceHomeRoutes.path(_id, search: '虚构'));
+    await tester.pumpAndSettle();
+    expect(_ratio(tester.getSize(covers.first)), closeTo(16 / 9, .001));
+    await app.dispose(tester);
+  });
+
+  for (final style in AppPlatformStyle.values) {
+    testWidgets('$style 搜索页每个源的分组各用各的比例', (tester) async {
+      final app = AppHarness(
+        FakeFactory(
+          (m) => FakeSource(
+            m,
+            onSearch: (_, _) async =>
+                PageResult(items: _items(8), hasMore: false),
+          ),
+        ),
+        style: style,
+      );
+      const shapes = {
+        'com.example.p': null,
+        'com.example.l': 'landscape',
+        'com.example.s': 'square',
+      };
+      await app.install(tester, [
+        for (final entry in shapes.entries)
+          _manifest(id: entry.key, shape: entry.value),
+      ]);
+      await app.pump(tester, size: const Size(1200, 1400));
+      app.router.go(SearchRoutes.location('虚构'));
+      await tester.pumpAndSettle();
+      for (final (id, ratio, width) in [
+        ('com.example.p', 3 / 4, 132.0),
+        ('com.example.l', 16 / 9, 224.0),
+        ('com.example.s', 1.0, 132.0),
+      ]) {
+        final cover = tester.getSize(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('search-group-$id')),
+                matching: find.byType(CoverImage),
+              )
+              .first,
+        );
+        expect(_ratio(cover), closeTo(ratio, .001), reason: id);
+        if (style != AppPlatformStyle.fluent) expect(cover.width, width);
+      }
+      expect(tester.takeException(), isNull);
+      await app.dispose(tester);
+    });
+  }
+
+  group('详情封面', () {
+    tearDown(
+      () => PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages(),
+    );
+
+    Future<(Size, Size)> open(
+      WidgetTester tester,
+      AppPlatformStyle style, {
+      String? declared,
+      String? image,
+      bool fail = false,
+      double window = 1280,
+      bool cached = false,
+    }) async {
+      final loader = SizedImageLoader()..fail = fail;
+      final gate = Completer<Detail>();
+      final app = AppHarness(
+        FakeFactory((m) => FakeSource(m, onDetail: (_) => gate.future)),
+        style: style,
+        overrides: [sourceImageLoaderProvider.overrideWithValue(loader)],
+      );
+      await app.install(tester, [_manifest(shape: declared)]);
+      await app.pump(tester, size: Size(window, 1200));
+      final url = image == null ? null : coverUrl(image);
+      if (cached) {
+        final page = tester.element(find.byType(Navigator).first);
+        final done = precacheImage(loader.provider(_id, url!), page);
+        await decodeImages(tester);
+        await done;
+      }
+      unawaited(
+        app.router.push(
+          ComicRoutes.detail(_id, '/1'),
+          extra: SearchItem(id: '/1', title: '雾灯岛纪事', cover: url),
+        ),
+      );
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final skeleton = tester.getRect(
+        style == AppPlatformStyle.fluent
+            ? find.byWidgetPredicate((w) => w is SkeletonBox && w.radius == 8)
+            : find.byType(SkeletonCover),
+      );
+      final heading = tester.getTopLeft(
+        style == AppPlatformStyle.fluent
+            ? find.text('雾灯岛纪事')
+            : find.byType(SkeletonLine).at(0),
+      );
+      gate.complete(Detail(id: '/1', title: '雾灯岛纪事', cover: url));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      final cover = find.byType(CoverImage);
+      // 图片到达前后封面左上角不动。
+      expect(tester.getRect(cover).topLeft, skeleton.topLeft);
+      if (cached) expect(tester.getSize(cover), skeleton.size);
+      await decodeImages(tester);
+      await tester.pumpAndSettle();
+      final loaded = tester.getRect(cover);
+      expect(loaded.topLeft, skeleton.topLeft);
+      if (style == AppPlatformStyle.fluent && loaded.size == skeleton.size) {
+        expect(tester.getTopLeft(find.text('雾灯岛纪事')), heading);
+      }
+      expect(tester.takeException(), isNull);
+      await app.dispose(tester);
+      return (skeleton.size, loaded.size);
+    }
+
+    for (final (declared, image, before, after) in [
+      (null, '300x400', const Size(160, 213), const Size(160, 213)),
+      ('landscape', '640x360', const Size(284, 160), const Size(284, 160)),
+      ('square', '400x400', const Size(213, 213), const Size(213, 213)),
+      (null, '640x360', const Size(160, 213), const Size(284, 160)),
+      ('landscape', '100x400', const Size(284, 160), const Size(160, 320)),
+      ('square', '1000x100', const Size(213, 213), const Size(284, 118)),
+      ('landscape', null, const Size(284, 160), const Size(284, 160)),
+    ]) {
+      testWidgets('Fluent 声明 $declared 图片 $image', (tester) async {
+        expect(
+          await open(
+            tester,
+            AppPlatformStyle.fluent,
+            declared: declared,
+            image: image,
+          ),
+          (before, after),
+        );
+      });
+    }
+
+    testWidgets('Fluent 加载失败时保持源声明的比例', (tester) async {
+      expect(
+        await open(
+          tester,
+          AppPlatformStyle.fluent,
+          declared: 'square',
+          image: '640x360',
+          fail: true,
+        ),
+        (const Size(213, 213), const Size(213, 213)),
+      );
+    });
+
+    testWidgets('Fluent 图片已在内存里时骨架就用真实比例', (tester) async {
+      expect(
+        await open(
+          tester,
+          AppPlatformStyle.fluent,
+          image: '640x360',
+          cached: true,
+        ),
+        (const Size(284, 160), const Size(284, 160)),
+      );
+    });
+
+    testWidgets('Fluent 窄窗口方形与横版最多占内容宽 40%，竖版缩至 92', (tester) async {
+      final (_, landscape) = await open(
+        tester,
+        AppPlatformStyle.fluent,
+        declared: 'landscape',
+        image: '640x360',
+        window: 407,
+      );
+      expect(landscape.width, lessThan(150));
+      expect(_ratio(landscape), closeTo(16 / 9, .02));
+      final (_, portrait) = await open(
+        tester,
+        AppPlatformStyle.fluent,
+        image: '300x400',
+        window: 407,
+      );
+      expect(portrait, const Size(92, 123));
+    });
+
+    for (final style in [
+      AppPlatformStyle.material,
+      AppPlatformStyle.cupertino,
+    ]) {
+      for (final (declared, image, before, after) in [
+        (null, '300x400', const Size(112, 149), const Size(112, 149)),
+        ('landscape', '640x360', const Size(160, 90), const Size(160, 90)),
+        ('square', '400x400', const Size(132, 132), const Size(132, 132)),
+        (null, '640x360', const Size(112, 149), const Size(160, 90)),
+      ]) {
+        testWidgets('$style 声明 $declared 图片 $image', (tester) async {
+          final (skeleton, loaded) = await open(
+            tester,
+            style,
+            declared: declared,
+            image: image,
+            window: 390,
+          );
+          expect(skeleton.width, before.width);
+          expect(skeleton.height, closeTo(before.height, .01));
+          expect(loaded, after);
+        });
+      }
+    }
+  });
+}
