@@ -512,11 +512,11 @@ class AppInfoCard extends StatelessWidget {
   /// 出错时用 errorContainer。
   final bool error;
 
-  /// 深色时 `outlineVariant` 与卡片底色几乎相同，描边改用 `outline`。
+  /// 深色时与出错的卡片上，`outlineVariant` 与卡片底色几乎相同，描边改用 `outline`。
   OutlinedButtonThemeData _outlinedOnCard(BuildContext context) {
     final data = OutlinedButtonTheme.of(context);
     final scheme = Theme.of(context).colorScheme;
-    if (scheme.brightness == Brightness.light) return data;
+    if (scheme.brightness == Brightness.light && !error) return data;
     return OutlinedButtonThemeData(
       variant: data.variant,
       style: (data.style ?? const ButtonStyle()).copyWith(
