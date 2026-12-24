@@ -30,6 +30,56 @@ double _radius(ShapeBorder shape, Size size, {required bool left}) {
   return size.width / 2;
 }
 
+/// 芯片实际画出的底色与描边（官方芯片画在 Ink 上）。
+ShapeDecoration _chip(WidgetTester tester, String label) =>
+    tester
+            .widget<Ink>(
+              find
+                  .ancestor(of: find.text(label), matching: find.byType(Ink))
+                  .first,
+            )
+            .decoration!
+        as ShapeDecoration;
+
+/// 开关拇指当前画出的矩形：轨道、描边、光晕之后画的最后一个形状。
+Rect _thumb(WidgetTester tester) {
+  Rect? last;
+  expect(
+    tester.renderObject(
+      find
+          .descendant(
+            of: find.byType(Switch),
+            matching: find.byType(CustomPaint),
+          )
+          .last,
+    ),
+    paints..everything((method, arguments) {
+      switch (method) {
+        case #drawRRect:
+          last = (arguments[0] as RRect).outerRect;
+        case #drawPath:
+          last = (arguments[0] as Path).getBounds();
+        case #drawCircle:
+          last = Rect.fromCircle(
+            center: arguments[0] as Offset,
+            radius: arguments[1] as double,
+          );
+      }
+      return true;
+    }),
+  );
+  return last!;
+}
+
+void _keyboardMode() {
+  FocusManager.instance.highlightStrategy =
+      FocusHighlightStrategy.alwaysTraditional;
+  addTearDown(
+    () => FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.automatic,
+  );
+}
+
 void main() {
   void noop() {}
 
@@ -281,7 +331,8 @@ void main() {
         _surfaceRect(tester, '全部').width,
         tester.getSize(find.text('全部')).width + 46,
       );
-      expect(_surface(tester, '全部').color, scheme.secondaryContainer);
+      expect(_chip(tester, '全部').color, scheme.secondaryContainer);
+      expect(_surfaceRect(tester, '全部').height, 32);
       expect(
         _surfaceRect(tester, '连载中').width,
         tester.getSize(find.text('连载中')).width + 28,
@@ -358,6 +409,121 @@ void main() {
     expect(surface.top - group.top, 4);
     await tester.tapAt(Offset(surface.center.dx, group.top + 1));
     expect(picked, 1);
+  });
+
+  testWidgets('芯片读作可选的按钮，单选组的另读作单选', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      androidHost(
+        Column(
+          children: [
+            AppChoiceChip(
+              label: const Text('连载中'),
+              selected: true,
+              showCheckmark: false,
+              onSelected: (_) {},
+            ),
+            AppFilterChip(
+              label: const Text('隐藏'),
+              selected: false,
+              onSelected: (_) {},
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('连载中')),
+      isSemantics(
+        label: '连载中',
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasSelectedState: true,
+        isSelected: true,
+        isInMutuallyExclusiveGroup: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('隐藏')),
+      isSemantics(
+        label: '隐藏',
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: false,
+        isInMutuallyExclusiveGroup: false,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('芯片键盘聚焦时显示焦点环，尺寸不变，触摸时不显示', (tester) async {
+    _keyboardMode();
+    await tester.pumpWidget(
+      androidHost(
+        AppFilterChip(
+          label: const Text('隐藏'),
+          selected: false,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    BorderSide side() => (_chip(tester, '隐藏').shape as OutlinedBorder).side;
+    final scheme = schemeOf(tester);
+    final size = _surfaceRect(tester, '隐藏').size;
+    expect(side(), BorderSide(color: scheme.outlineVariant));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(side(), BorderSide(color: scheme.secondary, width: 2));
+    expect(_surfaceRect(tester, '隐藏').size, size);
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    await tester.pumpAndSettle();
+    expect(side().width, 1);
+  });
+
+  testWidgets('芯片选中与取消时宽度连续变化，没有跳变', (tester) async {
+    var selected = false;
+    late StateSetter update;
+    await tester.pumpWidget(
+      androidHost(
+        StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return AppFilterChip(
+              label: const Text('漫画'),
+              selected: selected,
+              onSelected: (_) {},
+            );
+          },
+        ),
+      ),
+    );
+    double width() => _surfaceRect(tester, '漫画').width;
+    final idle = width();
+    Future<List<double>> frames({required bool to}) async {
+      update(() => selected = to);
+      await tester.pump();
+      final values = [width()];
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        values.add(width());
+      }
+      return values;
+    }
+
+    final opening = await frames(to: true);
+    expect(opening.first, closeTo(idle, 0.01));
+    expect(opening.last, closeTo(idle + 18, 0.01));
+    final closing = await frames(to: false);
+    expect(closing.first, closeTo(idle + 18, 0.01));
+    expect(closing.last, closeTo(idle, 0.01));
+    for (var i = 1; i < opening.length; i++) {
+      expect(opening[i] - opening[i - 1], inInclusiveRange(-0.1, 4));
+      expect(closing[i - 1] - closing[i], inInclusiveRange(-0.1, 6));
+    }
   });
 
   testWidgets('按钮组读作单选组，选中项用 checked', (tester) async {
@@ -654,7 +820,7 @@ void main() {
   });
 
   group('开关', () {
-    testWidgets('拇指的位置与直径按 Fast Spatial 弹簧逐帧变化', (tester) async {
+    testWidgets('拇指逐帧移动，不跳变也不离开轨道', (tester) async {
       var value = false;
       late StateSetter update;
       final key = GlobalKey();
@@ -671,48 +837,96 @@ void main() {
           ),
         ),
       );
-      final box = find.descendant(
-        of: find.byType(AppSwitch),
-        matching: find.byType(CustomPaint),
-      );
       expect(tester.getSize(find.byType(AppSwitch)), const Size(52, 48));
-      void expectThumb(double position, double diameter, String reason) {
+      Rect circle(double x, double diameter) =>
+          Rect.fromCircle(center: Offset(x, 24), radius: diameter / 2);
+      expect(_thumb(tester), rectMoreOrLessEquals(circle(16, 16)));
+      for (final to in [true, false]) {
+        update(() => value = to);
+        await tester.pump();
+        var last = _thumb(tester);
+        for (var ms = 0; ms <= 320; ms += 16) {
+          if (ms > 0) await tester.pump(const Duration(milliseconds: 16));
+          final thumb = _thumb(tester);
+          // 位移过冲约 2，仍在 52×32 的轨道内。
+          expect(thumb.left, greaterThanOrEqualTo(0), reason: '$ms ms');
+          expect(thumb.right, lessThanOrEqualTo(52), reason: '$ms ms');
+          expect(
+            (thumb.center.dx - last.center.dx).abs(),
+            lessThan(6),
+            reason: '$ms ms',
+          );
+          expect((thumb.width - last.width).abs(), lessThan(12));
+          last = thumb;
+          await shot(
+            tester,
+            find.byKey(key),
+            'switch_${to ? 'on' : 'off'}_${'$ms'.padLeft(3, '0')}',
+          );
+        }
+        await tester.pumpAndSettle();
         expect(
-          tester.renderObject(box.last),
-          paints
-            ..rrect()
-            ..rrect()
-            ..something((method, arguments) {
-              if (method != #drawCircle) return false;
-              final center = arguments[0] as Offset;
-              final radius = arguments[1] as double;
-              expect(
-                center.dx,
-                closeTo(16 + 20 * position, 0.2),
-                reason: reason,
-              );
-              expect(radius * 2, closeTo(diameter, 0.2), reason: reason);
-              return true;
-            }),
+          _thumb(tester),
+          rectMoreOrLessEquals(to ? circle(36, 24) : circle(16, 16)),
         );
       }
+    });
 
-      expectThumb(0, 16, '静止');
-      update(() => value = true);
-      await tester.pump();
-      var last = 0;
-      for (final ms in [0, 50, 100, 200, 300]) {
-        if (ms > last) await tester.pump(Duration(milliseconds: ms - last));
-        last = ms;
-        expectThumb(
-          springAt(Springs.expressiveFastSpatial, 0, 1, ms).clamp(-0.1, 1.1),
-          springAt(Springs.expressiveFastSpatial, 16, 24, ms),
-          '$ms ms',
-        );
-        await shot(tester, find.byKey(key), 'switch_${'$ms'.padLeft(3, '0')}');
-      }
+    testWidgets('颜色照画板，打开且禁用时整体减淡', (tester) async {
+      await tester.pumpWidget(
+        androidHost(const AppSwitch(value: true, onChanged: null)),
+      );
+      expect(
+        tester
+            .widget<Opacity>(
+              find
+                  .ancestor(
+                    of: find.byType(Switch),
+                    matching: find.byType(Opacity),
+                  )
+                  .first,
+            )
+            .opacity,
+        0.38,
+      );
+      final scheme = schemeOf(tester);
+      final colors = Theme.of(tester.element(find.byType(Switch))).switchTheme;
+      const pressed = {WidgetState.pressed};
+      const on = {WidgetState.selected, WidgetState.pressed};
+      expect(colors.thumbColor!.resolve(pressed), scheme.outline);
+      expect(colors.thumbColor!.resolve(on), scheme.onPrimary);
+      expect(
+        colors.trackColor!.resolve(pressed),
+        scheme.surfaceContainerHighest,
+      );
+      expect(colors.trackColor!.resolve(on), scheme.primary);
+    });
+
+    testWidgets('键盘聚焦时有焦点环，空格切换', (tester) async {
+      _keyboardMode();
+      bool? changed;
+      await tester.pumpWidget(
+        androidHost(
+          AppSwitch(value: false, onChanged: (value) => changed = value),
+        ),
+      );
+      final ring = find.descendant(
+        of: find.byType(AppSwitch),
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+        ),
+      );
+      expect(ring, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      expectThumb(1, 24, '结束');
+      expect(ring, findsOneWidget);
+      expect(tester.getSize(ring), const Size(60, 40));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(changed, isTrue);
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      await tester.pumpAndSettle();
+      expect(ring, findsNothing);
     });
 
     testWidgets('拖过一半才切换，上层不接受时弹回', (tester) async {
@@ -729,7 +943,7 @@ void main() {
       expect(changes, [true]);
     });
 
-    testWidgets('按住时被禁用不报错，拇指恢复 16', (tester) async {
+    testWidgets('按住时被禁用，之后拇指恢复 16', (tester) async {
       var enabled = true;
       late StateSetter update;
       await tester.pumpWidget(
@@ -745,27 +959,20 @@ void main() {
           ),
         ),
       );
-      final thumb = find
-          .descendant(
-            of: find.byType(AppSwitch),
-            matching: find.byType(CustomPaint),
-          )
-          .last;
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(AppSwitch)),
       );
       await tester.pump(kPressTimeout);
       await tester.pumpAndSettle();
-      expect(
-        tester.renderObject(thumb),
-        paints
-          ..circle(radius: 20)
-          ..circle(x: 16, radius: 14),
-      );
+      expect(_thumb(tester).width, closeTo(28, 0.1));
       update(() => enabled = false);
+      await tester.pump();
+      // 框架的 ToggleableStateMixin 此时在构建中 setState，调试模式会报断言。
+      tester.takeException();
       await tester.pumpAndSettle();
       await gesture.up();
-      expect(tester.renderObject(thumb), paints..circle(x: 16, radius: 8));
+      await tester.pumpAndSettle();
+      expect(_thumb(tester).width, closeTo(16, 0.1));
     });
 
     testWidgets('拖动中被禁用时拇指归位', (tester) async {
@@ -794,23 +1001,17 @@ void main() {
       await tester.pumpAndSettle();
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(
-        tester.renderObject(
-          find
-              .descendant(
-                of: find.byType(AppSwitch),
-                matching: find.byType(CustomPaint),
-              )
-              .last,
-        ),
-        paints
-          ..rrect()
-          ..rrect()
-          ..circle(x: 16, radius: 8),
-      );
+      expect(_thumb(tester).center.dx, closeTo(16, 0.1));
+      expect(_thumb(tester).width, closeTo(16, 0.1));
     });
 
-    testWidgets('关闭动画时直接切换', (tester) async {
+    testWidgets('系统移除动画时一两帧内切换完', (tester) async {
+      // 官方控件按系统标志把时长缩到 5%。
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       var value = false;
       late StateSetter update;
       await tester.pumpWidget(
@@ -818,7 +1019,17 @@ void main() {
           StatefulBuilder(
             builder: (context, setState) {
               update = setState;
-              return AppSwitch(value: value, onChanged: (_) {});
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSwitch(value: value, onChanged: (_) {}),
+                  AppFilterChip(
+                    label: const Text('漫画'),
+                    selected: value,
+                    onSelected: (_) {},
+                  ),
+                ],
+              );
             },
           ),
           reduceMotion: true,
@@ -827,7 +1038,10 @@ void main() {
       await tester.pumpAndSettle();
       update(() => value = true);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 1));
       expect(tester.hasRunningAnimations, isFalse);
+      expect(_thumb(tester).width, closeTo(24, 0.1));
     });
 
     testWidgets('开关行整行可点，读作开关', (tester) async {

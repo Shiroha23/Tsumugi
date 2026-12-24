@@ -146,7 +146,7 @@ void main() {
       theme.pageTransitionsTheme.builders[TargetPlatform.android],
       isA<PredictiveBackPageTransitionsBuilder>(),
     );
-    // 开关、按钮组、芯片是自己实现的，见 android_controls_test.dart。
+    // 开关、按钮组、芯片见 android_controls_test.dart。
     var invoked = false;
     await tester.pumpWidget(
       AppPlatformStyleScope(

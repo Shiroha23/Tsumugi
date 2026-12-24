@@ -661,8 +661,9 @@ class _ConnectedButtonState extends State<_ConnectedButton> {
   }
 }
 
-/// 筛选芯片（android.md §4.3）：外观高 32，占位高 48（触控区）。
-class _MaterialChip extends StatelessWidget {
+/// 筛选芯片（android.md §4.3）：官方 [FilterChip]，外观高 32，占位高 48（触控区）。
+/// 这里补上单选组语义、焦点环、状态层和画板的内边距。
+class _MaterialChip extends StatefulWidget {
   const _MaterialChip({
     required this.label,
     required this.selected,
@@ -682,114 +683,129 @@ class _MaterialChip extends StatelessWidget {
   final Widget? avatar;
 
   @override
+  State<_MaterialChip> createState() => _MaterialChipState();
+}
+
+class _MaterialChipState extends State<_MaterialChip> with _KeyboardHighlight {
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final enabled = onTap != null;
-    final check = selected && showCheckmark;
+    final enabled = widget.onTap != null;
+    final selected = widget.selected;
+    final check = selected && widget.showCheckmark;
+    final avatar = widget.avatar;
+    final leading = check || avatar != null;
+    // 禁用时官方控件会把文字与图标减淡到 0.38，这里给原色。
     final foreground = !enabled
-        ? scheme.onSurface.withValues(alpha: 0.38)
+        ? scheme.onSurface
         : selected
         ? scheme.onSecondaryContainer
         : scheme.onSurfaceVariant;
-    final leading = check
-        ? const Icon(Icons.check_rounded)
-        : avatar == null
-        ? null
-        : AppIcons.widget(context, avatar!);
-    return _MinTapTarget(
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          enabled: enabled,
-          selected: selected,
-          inMutuallyExclusiveGroup: mutuallyExclusive ? true : null,
-          child: _TapSurface(
-            color: !selected
-                ? Colors.transparent
-                : enabled
-                ? scheme.secondaryContainer
-                : scheme.onSurface.withValues(alpha: 0.12),
-            foreground: foreground,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: selected
-                  ? BorderSide.none
-                  : BorderSide(
-                      color: enabled
-                          ? scheme.outlineVariant
-                          : scheme.onSurface.withValues(alpha: 0.12),
-                    ),
-            ),
-            onTap: onTap,
-            child: IconTheme.merge(
-              data: IconThemeData(size: 18, color: foreground),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 32),
-                child: _SpringTo(
-                  target: leading == null ? 0 : 1,
-                  spring: Springs.expressiveDefaultEffects,
-                  builder: (context, value) {
-                    final t = value.clamp(0.0, 1.0);
-                    return Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        14 - 6 * t,
-                        4,
-                        dropdown ? 8 : 14,
-                        4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (t > 0)
-                            ClipRect(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                widthFactor: t,
-                                child: Opacity(
-                                  opacity: t,
-                                  child: Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      end: 6,
-                                    ),
-                                    // 收起过程中保留对勾，直到宽度归零。
-                                    child:
-                                        leading ??
-                                        const Icon(Icons.check_rounded),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          Flexible(
-                            child: DefaultTextStyle(
-                              style: theme.textTheme.labelLarge!.copyWith(
-                                color: foreground,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              child: label,
-                            ),
-                          ),
-                          if (dropdown) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.keyboard_arrow_down_rounded),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+    final fill = !selected
+        ? Colors.transparent
+        : enabled
+        ? scheme.secondaryContainer
+        : scheme.onSurface.withValues(alpha: 0.12);
+    final icons = IconThemeData(size: 18, color: foreground);
+    final chip = TweenAnimationBuilder<double>(
+      // 图标区宽 24、图标 18：文字左侧由 14 变为图标左 8、右 6，与图标区一起动。
+      tween: Tween(end: leading ? 3 : 9),
+      duration: Duration(milliseconds: leading ? 150 : 75),
+      // 与官方对勾区展开、收起的曲线一致，宽度才不会来回变。
+      curve: leading ? Curves.fastOutSlowIn : Curves.fastOutSlowIn.flipped,
+      builder: (context, start, _) => FilterChip(
+        selected: selected,
+        onSelected: enabled ? (_) => widget.onTap!() : null,
+        showCheckmark: widget.showCheckmark,
+        checkmarkColor: foreground,
+        avatar: check || avatar == null
+            ? null
+            : AppIcons.widget(context, avatar),
+        iconTheme: icons,
+        padding: EdgeInsetsDirectional.fromSTEB(
+          5,
+          4,
+          widget.dropdown ? 8 : 14,
+          4,
+        ),
+        labelPadding: EdgeInsetsDirectional.only(start: start),
+        labelStyle: theme.textTheme.labelLarge!.copyWith(color: foreground),
+        // 默认按下时抬高 1，规范与画板都没有这层阴影。
+        pressElevation: 0,
+        shape: const _ChipBorder(),
+        backgroundColor: fill,
+        selectedColor: fill,
+        disabledColor: fill,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (_keyboard && states.contains(WidgetState.focused)) {
+            return _focusRing(context);
+          }
+          if (selected) return BorderSide.none;
+          return BorderSide(
+            color: enabled
+                ? scheme.outlineVariant
+                // 官方芯片把描边画两遍，两遍 0.062 叠加后是 0.12。
+                : scheme.onSurface.withValues(alpha: 0.062),
+          );
+        }),
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        label: IconTheme.merge(
+          data: icons,
+          child: DefaultTextStyle.merge(
+            overflow: TextOverflow.ellipsis,
+            child: !widget.dropdown
+                ? widget.label
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Flexible(child: widget.label),
+                      const Icon(Icons.keyboard_arrow_down_rounded),
+                    ],
+                  ),
           ),
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: widget.mutuallyExclusive ? true : null,
+        // 官方芯片没有状态层参数，从主题取；未选中时要透出下方的底色。
+        child: Theme(
+          data: theme.copyWith(
+            canvasColor: Colors.transparent,
+            hoverColor: foreground.withValues(alpha: 0.08),
+            focusColor: foreground.withValues(alpha: 0.1),
+            highlightColor: foreground.withValues(alpha: 0.1),
+            splashColor: foreground.withValues(alpha: 0.1),
+          ),
+          child: chip,
         ),
       ),
     );
   }
 }
 
-/// 开关（android.md §4.3）：轨道 52×32，拇指 16 / 24，按下或拖动时 28，不带图标。
-/// 移动与缩放用 Fast Spatial 弹簧（Compose `Switch.kt`）。
+/// 圆角 8、描边不占布局空间的外形：官方芯片会按描边宽度加大，
+/// 使有描边、有焦点环时的尺寸与选中时不同。
+class _ChipBorder extends RoundedRectangleBorder {
+  const _ChipBorder({super.side})
+    : super(borderRadius: const BorderRadius.all(Radius.circular(8)));
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  _ChipBorder copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) => _ChipBorder(side: side ?? this.side);
+}
+
+/// 开关（android.md §4.3）：官方 [Switch]，颜色在主题里设置。
+/// 这里补上触感、焦点环，以及打开且禁用时的整体减淡。
 class _MaterialSwitch extends StatefulWidget {
   const _MaterialSwitch({
     required this.value,
@@ -800,7 +816,7 @@ class _MaterialSwitch extends StatefulWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  /// 整行可点的开关行由行本身取得焦点。
+  /// 整行可点的开关行由行本身取得焦点并读作开关。
   final bool focusable;
 
   @override
@@ -808,252 +824,52 @@ class _MaterialSwitch extends StatefulWidget {
 }
 
 class _MaterialSwitchState extends State<_MaterialSwitch>
-    with TickerProviderStateMixin {
-  static const _travel = 20.0;
-
-  late final _position = AnimationController.unbounded(
-    vsync: this,
-    value: widget.value ? 1 : 0,
-  );
-  late final _diameter = AnimationController.unbounded(
-    vsync: this,
-    value: _targetDiameter,
-  );
-  bool _pressed = false;
-  bool _dragging = false;
-  bool _hovered = false;
+    with _KeyboardHighlight {
   bool _focused = false;
-
-  bool get _enabled => widget.onChanged != null;
-
-  double get _targetDiameter => _enabled && (_pressed || _dragging)
-      ? 28
-      : widget.value
-      ? 24
-      : 16;
-
-  double _aim = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _aim = _targetDiameter;
-  }
-
-  void _resize() {
-    if (_aim == _targetDiameter) return;
-    _aim = _targetDiameter;
-    _springTo(context, _diameter, _aim, Springs.expressiveFastSpatial);
-  }
-
-  void _settle() => _springTo(
-    context,
-    _position,
-    widget.value ? 1 : 0,
-    Springs.expressiveFastSpatial,
-  );
-
-  @override
-  void didUpdateWidget(_MaterialSwitch oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 拖动中被禁用时不会再收到手势结束，在这里归位。
-    final interrupted = !_enabled && _dragging;
-    if (!_enabled) _pressed = _dragging = false;
-    if (interrupted || oldWidget.value != widget.value && !_dragging) {
-      _settle();
-    }
-    _resize();
-  }
-
-  @override
-  void dispose() {
-    _position.dispose();
-    _diameter.dispose();
-    super.dispose();
-  }
-
-  // 被禁用时手势识别器在构建阶段回调取消；状态已在 didUpdateWidget 里清掉，直接返回。
-  void _press(bool value) {
-    if (value == _pressed) return;
-    setState(() => _pressed = value);
-    _resize();
-  }
-
-  void _change(bool value) {
-    if (!_enabled || value == widget.value) return;
-    _selectionFeedback(context);
-    widget.onChanged!(value);
-  }
-
-  void _dragUpdate(DragUpdateDetails details) {
-    final sign = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
-    _position.value = (_position.value + sign * details.delta.dx / _travel)
-        .clamp(0.0, 1.0);
-  }
-
-  void _dragEnd() {
-    if (!_dragging) return;
-    setState(() => _dragging = false);
-    _change(_position.value > 0.5);
-    _resize();
-    // 上层可能不接受这次改变，等它重建后回到实际的值。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_dragging) _settle();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final toggle = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: !widget.focusable,
-      onTapDown: _enabled ? (_) => _press(true) : null,
-      onTapUp: _enabled ? (_) => _press(false) : null,
-      onTapCancel: _enabled ? () => _press(false) : null,
-      onTap: _enabled ? () => _change(!widget.value) : null,
-      onHorizontalDragStart: _enabled
-          ? (_) {
-              setState(() => _dragging = true);
-              _resize();
-            }
-          : null,
-      onHorizontalDragUpdate: _enabled ? _dragUpdate : null,
-      onHorizontalDragEnd: _enabled ? (_) => _dragEnd() : null,
-      onHorizontalDragCancel: _enabled && _dragging ? _dragEnd : null,
-      child: CustomPaint(
-        size: const Size(52, kMinInteractiveDimension),
-        painter: _SwitchPainter(
-          position: _position,
-          diameter: _diameter,
-          scheme: scheme,
-          enabled: _enabled,
-          layer: !_enabled
-              ? 0
-              : _pressed || _dragging || _focused
-              ? 0.1
-              : _hovered
-              ? 0.08
-              : 0,
-          ring: _focused ? scheme.secondary : null,
-          rtl: Directionality.of(context) == TextDirection.rtl,
-        ),
+    final onChanged = widget.onChanged;
+    final toggle = Opacity(
+      opacity: onChanged == null && widget.value ? 0.38 : 1,
+      child: Switch(
+        value: widget.value,
+        onChanged: onChanged == null
+            ? null
+            : (value) {
+                _selectionFeedback(context);
+                onChanged(value);
+              },
+        onFocusChange: (value) => setState(() => _focused = value),
+        // 默认左右各留 4，画板的宽度就是轨道的 52。
+        padding: EdgeInsets.zero,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
     );
-    if (!widget.focusable) return toggle;
-    return FocusableActionDetector(
-      enabled: _enabled,
-      mouseCursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
-      onShowHoverHighlight: (value) => setState(() => _hovered = value),
-      onShowFocusHighlight: (value) => setState(() => _focused = value),
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) => _change(!widget.value),
-        ),
-      },
-      child: Semantics(toggled: widget.value, enabled: _enabled, child: toggle),
+    if (!widget.focusable) {
+      return ExcludeFocus(child: ExcludeSemantics(child: toggle));
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        toggle,
+        if (_focused && _keyboard)
+          Positioned.fill(
+            left: -4,
+            top: 4,
+            right: -4,
+            bottom: 4,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: StadiumBorder(side: _focusRing(context)),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
-}
-
-class _SwitchPainter extends CustomPainter {
-  _SwitchPainter({
-    required this.position,
-    required this.diameter,
-    required this.scheme,
-    required this.enabled,
-    required this.layer,
-    required this.ring,
-    required this.rtl,
-  }) : super(repaint: Listenable.merge([position, diameter]));
-
-  final Animation<double> position;
-  final Animation<double> diameter;
-  final ColorScheme scheme;
-  final bool enabled;
-  final double layer;
-  final Color? ring;
-  final bool rtl;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = position.value.clamp(0.0, 1.0);
-    Color mix(Color off, Color on) => Color.lerp(off, on, t)!;
-    final track = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: size.center(Offset.zero), width: 52, height: 32),
-      const Radius.circular(16),
-    );
-    // 禁用：关着时用令牌的各部分透明度，开着时整个开关减淡到 0.38（画板 A5）。
-    final fill = mix(
-      enabled
-          ? scheme.surfaceContainerHighest
-          : scheme.surfaceContainerHighest.withValues(alpha: 0.12),
-      scheme.primary,
-    );
-    final outline = mix(
-      enabled ? scheme.outline : scheme.onSurface.withValues(alpha: 0.12),
-      scheme.primary,
-    );
-    final thumb = mix(
-      enabled ? scheme.outline : scheme.onSurface.withValues(alpha: 0.38),
-      scheme.onPrimary,
-    );
-    if (!enabled) {
-      canvas.saveLayer(
-        track.outerRect,
-        Paint()..color = Color.fromRGBO(0, 0, 0, 1 - 0.62 * t),
-      );
-    }
-    canvas
-      ..drawRRect(track, Paint()..color = fill)
-      ..drawRRect(
-        track.deflate(1),
-        Paint()
-          ..color = outline
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    // 弹簧允许拇指越过终点一点，但不离开轨道。
-    final offset = 16 + 20 * position.value.clamp(-0.1, 1.1);
-    final center = Offset(
-      track.left + (rtl ? 52 - offset : offset),
-      track.center.dy,
-    );
-    if (layer > 0) {
-      canvas.drawCircle(
-        center,
-        20,
-        Paint()
-          ..color = mix(
-            scheme.onSurface,
-            scheme.primary,
-          ).withValues(alpha: layer),
-      );
-    }
-    canvas.drawCircle(
-      center,
-      math.max(0, diameter.value) / 2,
-      Paint()..color = thumb,
-    );
-    if (!enabled) canvas.restore();
-    if (ring case final color?) {
-      canvas.drawRRect(
-        track.inflate(3),
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SwitchPainter old) =>
-      old.scheme != scheme ||
-      old.enabled != enabled ||
-      old.layer != layer ||
-      old.ring != ring ||
-      old.rtl != rtl;
 }
 
 /// 列表行在键盘聚焦时画焦点环。

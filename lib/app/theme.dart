@@ -477,6 +477,23 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
       extendedPadding: const EdgeInsetsDirectional.only(start: 16, end: 20),
       extendedTextStyle: text.titleMedium,
     ),
+    // 画板的拇指在按下、悬停时不变色；打开且禁用时由控件整体减淡。
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : states.contains(WidgetState.disabled)
+            ? disabled
+            : scheme.outline,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.surfaceContainerHighest.withValues(
+                alpha: states.contains(WidgetState.disabled) ? 0.12 : 1,
+              ),
+      ),
+    ),
     chipTheme: ChipThemeData(
       backgroundColor: Colors.transparent,
       side: BorderSide(color: scheme.outlineVariant),

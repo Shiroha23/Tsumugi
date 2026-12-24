@@ -268,7 +268,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 ### 4.6 实现来源
 
 官方 `material_ui` 有的控件用官方的；没有的优先用第三方包 `material_3_expressive`（选型见 architecture.md §4.8.1）；包达不到本文要求的才自行实现。
-以下按 1.2.5 的源码与逐帧截图核对（2026-12-24）：
+以下按第三方包 1.2.5、`material_ui` 1.13.0 的源码与逐帧截图核对（2026-12-24）：
 
 | 控件 | 来源 | 说明 |
 |---|---|---|
@@ -278,9 +278,9 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 | 短导航栏 | 第三方包 | 未选中项在悬停、按下、获得焦点时，包显示整块 `secondaryContainer`，不是只叠一层状态层；没有参数可改。选中时图标与文字颜色直接切换，没有过渡。包另加的图标缩放已关掉 |
 | 导航轨 | 第三方包；展开、收起的动画自行实现 | 状态颜色同短导航栏。包要等宽度到位才一次换成展开的内容，所以收起与展开各用一个固定的导航轨，由本应用改变宽度并淡出淡入。临时展开用独立的路由：包在页面内拦截返回键，在二级页上会先退出页面，而不是先收起导航轨 |
 | 下拉刷新 | 官方 `RefreshIndicator` 的手势 + 包的加载指示器 | 包的下拉刷新会把内容往下推，关不掉；画板 A2-5 是浮在内容上方 |
-| 开关 | 自行实现 | 包的拇指按下时直接变成 28，没有弹簧动画 |
+| 开关 | `material_ui` 的 `Switch` | 颜色在主题里设置，外面补触感、焦点环和打开且禁用时的整体减淡。移动用官方的 `easeOutBack` 曲线、300 ms，不是 Fast Spatial 弹簧；移动途中拇指先拉长成 34×22 的胶囊形再收圆 |
 | 连接式按钮组 | 自行实现 | `material_ui` 没有这个控件。第三方包的分段触控区不足 48、不读作单选组，文字放大时也不会变高 |
-| 筛选芯片 | 自行实现 | 包的芯片触控区只有 32 高，对勾出现时没有动画 |
+| 筛选芯片 | `material_ui` 的 `FilterChip` | 外面补单选组语义、焦点环、状态层颜色和画板的内边距，去掉按下时的阴影。对勾由官方控件逐笔画出，150 ms；不是图标字体，线条略粗，文字放大时随之变大 |
 
 ## 5. 页面
 
@@ -481,7 +481,8 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 |---|---|---|
 | 按钮按下时的圆角变化 | Default Effects（源码注明有意不用空间弹簧，避免回弹） | Compose `Button.kt` |
 | 按钮组选中项变全圆角、按下时内角变化 | Fast Spatial | Compose `ToggleButton.kt` |
-| 开关拇指的移动与缩放（16 → 24，按下时 28） | Fast Spatial | Compose `Switch.kt` |
+| 开关拇指的移动与缩放（16 → 24，按下时 28） | 用官方控件的动画：300 ms、`easeOutBack`（Compose 为 Fast Spatial，差异见 §4.6） | `material_ui` `switch.dart` |
+| 芯片选中时对勾出现、文字右移 | 用官方控件的动画：150 ms、`fastOutSlowIn`；取消时约 75 ms | `material_ui` `chip.dart` |
 | 导航指示器出现（横向展开） | Default Spatial；颜色用 Default Effects | Compose `NavigationItem.kt` |
 | 导航轨常驻展开、收起时的宽度 | Default Spatial | Compose `WideNavigationRail.kt` |
 | 导航轨临时展开、收起时的宽度 | Fast Spatial；遮罩用 Default Effects | Compose `WideNavigationRail.kt` |
