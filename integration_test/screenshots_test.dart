@@ -403,26 +403,44 @@ void registerScreenshots({bool layoutOnly = false}) {
           _item('com.example.novel', 'e', '白昼航线', MediaType.novel),
           _item('com.example.comic', 'f', '猫与图书馆', MediaType.comic),
         ];
-        await tester.runAsync(() async {
-          final library = LibraryRepository(app.db);
-          final history = HistoryRepository(app.db);
-          for (final i in items) {
-            await library.add(i);
-          }
-          await history.recordProgress(
+        // 两条记录相隔一天，避免同一时刻写入时顺序不固定。
+        Future<void> seedHistory() async {
+          final now = DateTime.now();
+          HistoryRepository history(Duration ago) =>
+              HistoryRepository(app.db, clock: () => now.subtract(ago));
+          await history(const Duration(hours: 26)).recordProgress(
             items[1],
             unitId: 'c3',
             unitTitle: '第 3 章',
             page: 7,
             pageCount: 10,
           );
-          await history.recordProgress(
+          await history(const Duration(minutes: 90)).recordProgress(
             items[0],
             unitId: 'c12',
             unitTitle: '第 12 话',
             page: 8,
             pageCount: 20,
           );
+        }
+
+        // 阅读器页面会改写进度，先离开再恢复成固定的记录。
+        Future<void> restoreHistory() async {
+          app.router.go('/library');
+          await tester.pumpAndSettle();
+          // 不能用 runAsync：阅读器退出时的写入排在测试时钟里，会互相等待。
+          var seeded = false;
+          unawaited(seedHistory().whenComplete(() => seeded = true));
+          while (!seeded) {
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+        }
+
+        await tester.runAsync(() async {
+          final library = LibraryRepository(app.db);
+          for (final i in items) {
+            await library.add(i);
+          }
         });
 
         final pages = {
@@ -490,6 +508,7 @@ void registerScreenshots({bool layoutOnly = false}) {
                       ).copyWith(platform: platform),
                     ),
             );
+            await restoreHistory();
             for (final page in pages.entries) {
               app.router.go(page.value);
               if (fluent && page.key == 'novel-reader') {
@@ -598,6 +617,7 @@ void registerScreenshots({bool layoutOnly = false}) {
               highContrast: true,
             ),
           );
+          await restoreHistory();
           await _shot(
             tester,
             'fluent-high-contrast-${contrastSize.width.toInt()}-library',
