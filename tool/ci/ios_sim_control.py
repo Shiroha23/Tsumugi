@@ -174,5 +174,6 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-print(f"ready on 127.0.0.1:{PORT} for {UDID}", flush=True)
-HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+if __name__ == "__main__":
+    print(f"ready on 127.0.0.1:{PORT} for {UDID}", flush=True)
+    HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

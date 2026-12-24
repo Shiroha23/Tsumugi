@@ -45,6 +45,22 @@ run_test() {
   (( code == 0 )) || { echo "::error::${prefix} 失败（退出码 ${code}）"; status=1; }
 }
 
+# 当普通应用运行，核对触摸与读屏（见 ios_native_controls_probe.py）。
+probe() {
+  local prefix="$1" udid="$2" app="build/ios/iphonesimulator/Runner.app"
+  if [[ ! -d "build/ios_native_controls_probe.app" ]]; then
+    flutter build ios --simulator --debug -t integration_test/native_controls/main.dart \
+      && cp -R "$app" "build/ios_native_controls_probe.app" || { status=1; return; }
+  fi
+  local bundle
+  bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "build/ios_native_controls_probe.app/Info.plist")"
+  xcrun simctl install "$udid" "build/ios_native_controls_probe.app"
+  python3 tool/ci/ios_native_controls_probe.py "$udid" "$out" "$port" "$prefix" "$bundle" \
+    2>&1 | tee "$out/$prefix-probe.log"
+  (( PIPESTATUS[0] == 0 )) || { echo "::error::${prefix} 探测失败"; status=1; }
+  xcrun simctl terminate "$udid" "$bundle" || true
+}
+
 IFS=';' read -ra entries <<< "$DEVICES"
 for entry in "${entries[@]}"; do
   prefix="${entry%%=*}"
@@ -58,6 +74,7 @@ for entry in "${entries[@]}"; do
   fi
   echo "::group::$prefix ($name, $udid)"
   boot "$udid"
+  probe "$prefix" "$udid"
   run_test "$prefix" "$udid"
   # 降低透明度在启动前就打开的情形：重启模拟器后只跑外观这一项。
   if [[ "$prefix" == iphone26 ]]; then
@@ -69,6 +86,7 @@ for entry in "${entries[@]}"; do
   xcrun simctl shutdown "$udid" || true
   echo "::endgroup::"
 done
+rm -rf "build/ios_native_controls_probe.app"
 # 登记随包组件的许可证时要用实际解析到的版本。
 find ios -name Package.resolved -exec cp {} "$out/Package.resolved" \;
 cp ios/Podfile.lock "$out/" 2>/dev/null || true
