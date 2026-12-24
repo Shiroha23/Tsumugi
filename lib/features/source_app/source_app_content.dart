@@ -92,7 +92,7 @@ class SourceAppContent extends StatelessWidget {
 
     Widget sectionSliver(int index) {
       final sliver = _sectionSliver(context, index);
-      return fluent && !_isCoverRow(context, page.definition.sections[index])
+      return fluent && !_isCoverRow(page.definition.sections[index])
           ? SliverPadding(padding: contentInsets, sliver: sliver)
           : sliver;
     }
@@ -194,13 +194,9 @@ class SourceAppContent extends StatelessWidget {
     return _refreshable(context, list);
   }
 
-  /// 与其他内容分区同页的网格与排行也用一行封面（windows.md §5.8、android.md §5.7）；
-  /// iOS 手机仍为多行。
-  bool _isCoverRow(BuildContext context, AppSection section) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
-        WindowClass.of(context) == WindowClass.compact) {
-      return section.type == AppSectionType.row;
-    }
+  /// 与其他内容分区同页的网格与排行也用一行封面，所有平台与宽度相同
+  /// （windows.md §5.8、android.md §5.7、ios.md §5.17）。
+  bool _isCoverRow(AppSection section) {
     final sections = page.definition.sections;
     return switch (section.type) {
       AppSectionType.row => true,
@@ -261,7 +257,7 @@ class SourceAppContent extends StatelessWidget {
     final theme = Theme.of(context);
     final config = section.switchConfig;
     final result = view.result;
-    final coverRow = _isCoverRow(context, section);
+    final coverRow = _isCoverRow(section);
     final gutter = coverRow ? fluentPageInsets(context).left : 12.0;
     final loading = result == null || result.isLoading;
     final header = <Widget>[
@@ -480,7 +476,7 @@ class SourceAppContent extends StatelessWidget {
               shape: shape,
               titleLines: titleLines,
             );
-      if (_isCoverRow(context, section)) {
+      if (_isCoverRow(section)) {
         return TouchCoverRow(
           limit: section.displayLimit,
           itemCount: items?.length,

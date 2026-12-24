@@ -158,7 +158,7 @@ void main() {
     _section('grid', title: '新作'),
   ];
 
-  testWidgets('手机首页：横幅 180，横排 104 宽，排行为行高 64 的卡片，网格多行', (tester) async {
+  testWidgets('手机首页：横幅 180，横排、排行与网格都是 104 宽的一行', (tester) async {
     final app = await _open(tester, _app(home), size: const Size(390, 2000));
 
     final banner = tester.getRect(find.byType(PageView));
@@ -174,14 +174,55 @@ void main() {
     expect(tester.getRect(dots.last).bottom, banner.bottom - 20);
     expect(tester.getRect(find.text('横幅0')).left, banner.left + 16);
 
-    expect(find.byType(TouchCoverRow), findsOneWidget);
-    final first = tester.getRect(_cover('row0'));
-    expect(first.width, 104);
-    expect(first.height, closeTo(139, .5));
-    expect(tester.getRect(_cover('row1')).left - first.right, 12);
+    expect(find.byType(TouchCoverRow), findsNWidgets(3));
+    expect(find.byType(SearchItemTile), findsNothing);
+    for (final type in ['row', 'ranking', 'grid']) {
+      final first = tester.getRect(_cover('${type}0'));
+      expect(first.left, 16);
+      expect(first.width, 104);
+      expect(first.height, closeTo(139, .5));
+      expect(tester.getRect(_cover('${type}1')).left - first.right, 12);
+    }
+    final card = find.widgetWithText(SearchItemCard, 'ranking0');
+    Finder text(String value) =>
+        find.descendant(of: card, matching: find.text(value));
+    expect(tester.widget<Text>(text('ranking0')).maxLines, 1);
+    final rank = tester.widget<Text>(text('1')).style!;
+    expect(rank.fontSize, 17);
+    expect(rank.color, AppColors.of(tester.element(card)).accent);
+    expect(
+      tester.getRect(text('ranking0')).left - tester.getRect(text('1')).right,
+      6,
+    );
+    expect(
+      tester.getSemantics(card).label,
+      allOf(contains('第 1 名'), contains('ranking0')),
+    );
+    await app.dispose(tester);
+  });
 
+  testWidgets('手机只有排行时为行高 64 的卡片，骨架为三行高的底；只有网格时为多行', (tester) async {
+    final gate = Completer<void>();
+    var app = await _open(
+      tester,
+      _app([_section('ranking', limit: 5), _section('links')]),
+      size: const Size(390, 2000),
+      settle: false,
+      onData: (request) async {
+        await gate.future;
+        return _data(request);
+      },
+    );
+    final skeleton = find.byWidgetPredicate(
+      (widget) => widget is SkeletonBox && widget.height == 192,
+    );
+    final box = tester.getRect(skeleton);
+    expect(box.width, 358);
+    gate.complete();
+    await tester.pumpAndSettle();
     final rows = find.byType(SearchItemTile);
     expect(rows, findsNWidgets(5));
+    expect(tester.getRect(rows.first).topLeft, box.topLeft);
     expect(tester.getSize(rows.first), const Size(358, 64));
     final accent = AppColors.of(tester.element(rows.first)).accent;
     for (final (rank, top) in [('3', true), ('4', false)]) {
@@ -202,6 +243,14 @@ void main() {
       allOf(contains('第 1 名'), contains('ranking0')),
     );
 
+    await app.dispose(tester);
+
+    app = await _open(
+      tester,
+      _app([_section('grid')]),
+      size: const Size(390, 2000),
+    );
+    expect(find.byType(TouchCoverRow), findsNothing);
     expect(
       tester.getRect(_cover('grid3')).top,
       greaterThan(tester.getRect(_cover('grid0')).bottom),
@@ -265,7 +314,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('骨架：横幅与横排同成品尺寸，排行为一块三行高的底', (tester) async {
+  testWidgets('骨架：横幅与封面行同成品尺寸，排行留出名次的位置', (tester) async {
     final gate = Completer<void>();
     final app = await _open(
       tester,
@@ -289,17 +338,20 @@ void main() {
           ),
     );
     final banner = box(358, 180);
-    final list = box(358, 192);
+    final ranked = find.byWidgetPredicate(
+      (widget) => widget is SearchItemCardSkeleton && widget.ranked,
+    );
+    expect(ranked, findsWidgets);
+    final rankedCover = tester.getRect(
+      find.descendant(of: ranked.first, matching: find.byType(SkeletonCover)),
+    );
     expect(find.text('人气排行'), findsOneWidget);
     final skeleton = tester.getRect(find.byType(SkeletonCover).first);
     gate.complete();
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(PageView)), banner);
     expect(tester.getRect(_cover('row0')), skeleton);
-    expect(
-      tester.getRect(find.byType(SearchItemTile).first).topLeft,
-      list.topLeft,
-    );
+    expect(tester.getRect(_cover('ranking0')), rankedCover);
     await app.dispose(tester);
   });
 
