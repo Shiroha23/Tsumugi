@@ -40,7 +40,7 @@ class SkeletonBox extends StatelessWidget {
               ? f.FluentTheme.of(context).resources.subtleFillColorSecondary
               : style == AppPlatformStyle.material
               ? Theme.of(context).colorScheme.surfaceContainerHighest
-              : card
+              : card || style == AppPlatformStyle.cupertino
               ? colors.card
               : colors.selected,
           borderRadius: BorderRadius.circular(corner),

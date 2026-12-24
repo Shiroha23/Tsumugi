@@ -31,6 +31,8 @@ abstract final class AppIcons {
         Icons.apps_rounded => WindowsIcons.all_apps,
         Icons.arrow_back || Icons.arrow_back_rounded => WindowsIcons.back,
         Icons.arrow_forward => WindowsIcons.forward,
+        Icons.arrow_downward_rounded => WindowsIcons.download,
+        Icons.arrow_outward_rounded => WindowsIcons.open_in_new_window,
         Icons.article_outlined ||
         Icons.description_outlined => WindowsIcons.page,
         Icons.block => WindowsIcons.blocked,
@@ -52,6 +54,7 @@ abstract final class AppIcons {
         Icons.copy => WindowsIcons.copy,
         Icons.delete ||
         Icons.delete_outline ||
+        Icons.delete_outline_rounded ||
         Icons.delete_rounded ||
         Icons.delete_sweep ||
         Icons.delete_sweep_outlined ||
@@ -113,6 +116,7 @@ abstract final class AppIcons {
         Icons.chevron_right ||
         Icons.chevron_right_rounded => WindowsIcons.chevron_right,
         Icons.keyboard_arrow_down_rounded => WindowsIcons.chevron_down,
+        Icons.keyboard_arrow_up_rounded => WindowsIcons.chevron_up,
         Icons.movie_outlined ||
         Icons.ondemand_video ||
         Icons.ondemand_video_rounded ||
@@ -124,9 +128,12 @@ abstract final class AppIcons {
         Icons.open_in_new ||
         Icons.open_in_new_rounded => WindowsIcons.open_in_new_window,
         Icons.contrast ||
+        Icons.contrast_rounded ||
         Icons.palette_outlined ||
         Icons.palette_rounded => WindowsIcons.contrast,
-        Icons.pause || Icons.pause_circle_outline => WindowsIcons.pause,
+        Icons.pause ||
+        Icons.pause_rounded ||
+        Icons.pause_circle_outline => WindowsIcons.pause,
         Icons.person ||
         Icons.person_outline ||
         Icons.person_outline_rounded ||
@@ -134,7 +141,8 @@ abstract final class AppIcons {
         Icons.photo_library_outlined => WindowsIcons.photo_collection,
         Icons.play_arrow ||
         Icons.play_arrow_outlined ||
-        Icons.play_arrow_rounded => WindowsIcons.play,
+        Icons.play_arrow_rounded ||
+        Icons.play_circle_outline_rounded => WindowsIcons.play,
         Icons.refresh || Icons.refresh_rounded => WindowsIcons.refresh,
         Icons.save_alt => WindowsIcons.save,
         Icons.sd_storage_outlined => WindowsIcons.hard_drive,
@@ -164,7 +172,7 @@ abstract final class AppIcons {
         Icons.subtitles || Icons.subtitles_off_outlined => WindowsIcons.cc,
         Icons.sync || Icons.sync_rounded => WindowsIcons.sync,
         Icons.text_format => WindowsIcons.font,
-        Icons.warning_amber => WindowsIcons.warning,
+        Icons.warning_amber || Icons.warning_rounded => WindowsIcons.warning,
         _ => icon,
       };
     }

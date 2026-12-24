@@ -15,7 +15,11 @@ import 'package:flutter/rendering.dart'
         RenderShiftedBox;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart'
-    show SemanticsBinding, SemanticsConfiguration, SemanticsRole;
+    show
+        CustomSemanticsAction,
+        SemanticsBinding,
+        SemanticsConfiguration,
+        SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart' as m3e;
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +44,7 @@ part 'app_selection_button.dart';
 part 'app_slider.dart';
 part 'app_switch.dart';
 part 'app_text_field.dart';
+part 'cupertino_controls.dart';
 part 'cupertino_groups.dart';
 part 'fluent_menu_motion.dart';
 part 'material_controls.dart';

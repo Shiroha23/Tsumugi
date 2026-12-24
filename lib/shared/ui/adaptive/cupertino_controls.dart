@@ -1,0 +1,223 @@
+part of 'adaptive.dart';
+
+// iOS 内容区里由 Flutter 绘制的小控件，规格见 docs/design/ios.md §4.1、§4.6。
+
+enum CupertinoActionStyle {
+  /// 高 50 的蓝底胶囊，每个视图最多一个。
+  prominent,
+
+  /// 高 30 的蓝底小胶囊：更新。
+  filled,
+
+  /// 高 30 的浅蓝底小胶囊：继续、安装、去验证。
+  tinted,
+
+  /// 蓝色文字：全部历史、重试。
+  plain,
+}
+
+/// 文字按钮。触控区至少 44 高，比胶囊高出的部分算在控件尺寸里。
+class CupertinoActionButton extends StatelessWidget {
+  const CupertinoActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.style = CupertinoActionStyle.plain,
+    this.alignment = Alignment.center,
+  });
+
+  final String label;
+
+  /// 文字比触控区窄时靠哪一侧。
+  final AlignmentGeometry alignment;
+  final VoidCallback? onPressed;
+  final CupertinoActionStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final large = style == CupertinoActionStyle.prominent;
+    final plain = style == CupertinoActionStyle.plain;
+    final tinted = style == CupertinoActionStyle.tinted;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: large || plain ? 17 : 15,
+        height: large || plain ? 22 / 17 : 20 / 15,
+        letterSpacing: 0,
+        fontWeight: plain ? FontWeight.w400 : FontWeight.w600,
+        color: plain || tinted ? colors.accent : colors.onAccent,
+      ),
+    );
+    return _CupertinoPressable(
+      onPressed: onPressed,
+      alignment: alignment,
+      child: plain
+          ? text
+          : Container(
+              constraints: BoxConstraints(minHeight: large ? 50 : 30),
+              padding: EdgeInsets.symmetric(
+                horizontal: large ? 24 : 14,
+                vertical: large ? 14 : 5,
+              ),
+              decoration: ShapeDecoration(
+                color: tinted
+                    ? colors.accent.withValues(alpha: dark ? .22 : .14)
+                    : colors.accent,
+                shape: const StadiumBorder(),
+              ),
+              child: text,
+            ),
+    );
+  }
+}
+
+/// 行尾的图标按钮：图标在 30 见方内，触控区 44。
+class CupertinoGlyphButton extends StatelessWidget {
+  const CupertinoGlyphButton({
+    super.key,
+    required this.label,
+    required IconData this.icon,
+    required this.onPressed,
+  });
+
+  /// 停止下载：直径 30 的圆环，中间 8 的方块。
+  const CupertinoGlyphButton.stop({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  }) : icon = null;
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.of(context).accent;
+    return _CupertinoPressable(
+      onPressed: onPressed,
+      child: Semantics(
+        label: label,
+        child: SizedBox.square(
+          dimension: 30,
+          child: icon == null
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accent, width: 2),
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+                )
+              : Icon(icon, size: 24, color: accent),
+        ),
+      ),
+    );
+  }
+}
+
+class _CupertinoPressable extends StatelessWidget {
+  const _CupertinoPressable({
+    required this.onPressed,
+    this.alignment = Alignment.center,
+    required this.child,
+  });
+
+  final VoidCallback? onPressed;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => c.CupertinoButton(
+    padding: EdgeInsets.zero,
+    minimumSize: const Size.square(44),
+    pressedOpacity: 0.35,
+    alignment: alignment,
+    onPressed: onPressed,
+    child: onPressed == null ? Opacity(opacity: 0.35, child: child) : child,
+  );
+}
+
+/// 行首 30 见方的彩色图标块。
+class CupertinoIconTile extends StatelessWidget {
+  const CupertinoIconTile({super.key, required this.icon, required this.color});
+
+  final IconData icon;
+
+  /// `AppleColors` 或 `CupertinoColors` 里的颜色，按当前外观取值。
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 30,
+    height: 30,
+    decoration: ShapeDecoration(
+      color: c.CupertinoDynamicColor.resolve(color, context),
+      shape: const RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+      ),
+    ),
+    child: Icon(icon, size: 20, color: Colors.white),
+  );
+}
+
+/// 区块标题：左侧标题，右侧可有「全部」一类的蓝色文字按钮。
+class CupertinoSectionHeader extends StatelessWidget {
+  const CupertinoSectionHeader({
+    super.key,
+    required this.title,
+    this.large = false,
+    this.actionLabel,
+    this.actionKey,
+    this.onAction,
+  });
+
+  final String title;
+
+  /// 「继续」用 22 号，其余区块 20 号。
+  final bool large;
+  final String? actionLabel;
+  final Key? actionKey;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: large ? type.sectionTitle : type.groupTitle,
+              ),
+            ),
+          ),
+          if (actionLabel case final label?)
+            CupertinoActionButton(
+              key: actionKey,
+              label: label,
+              alignment: AlignmentDirectional.centerEnd,
+              onPressed: onAction,
+            ),
+        ],
+      ),
+    );
+  }
+}

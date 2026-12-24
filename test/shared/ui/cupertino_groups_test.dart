@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoColors, CupertinoSwitch;
 import 'package:flutter/gestures.dart' show kPressTimeout;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,5 +256,154 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(taps, 1);
+  });
+
+  testWidgets('左滑先询问：取消滑回，确认后执行；读屏有同名操作', (tester) async {
+    var answer = false;
+    var asked = 0;
+    var deleted = 0;
+    await tester.pumpWidget(
+      _host(
+        CupertinoGroup(
+          children: [
+            CupertinoSwipeAction(
+              key: const ValueKey('row'),
+              confirm: () async {
+                asked++;
+                return answer;
+              },
+              onAction: () => deleted++,
+              child: CupertinoGroupRow(title: const Text('行'), onTap: () {}),
+            ),
+          ],
+        ),
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    final home = tester.getTopLeft(find.text('行'));
+    // 向右滑没有反应。
+    await tester.drag(find.text('行'), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(asked, 0);
+    await tester.drag(find.text('行'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect((asked, deleted), (1, 0));
+    expect(tester.getTopLeft(find.text('行')), home);
+    // 没划过阈值时不询问。
+    await tester.drag(find.text('行'), const Offset(-60, 0));
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    answer = true;
+    tester.semantics.customAction(
+      find.semantics.byLabel('行'),
+      const CustomSemanticsAction(label: '删除'),
+    );
+    await tester.pumpAndSettle();
+    expect((asked, deleted), (2, 1));
+    await tester.drag(find.text('行'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect((asked, deleted), (3, 2));
+    expect(find.text('行'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('长列表只构建可见的行；长按拖动排序，读屏可上移、下移', (tester) async {
+    final moves = <(int, int)>[];
+    final built = <int>{};
+    await tester.pumpWidget(
+      _host(
+        SizedBox(
+          height: 480,
+          child: CustomScrollView(
+            slivers: [
+              CupertinoSliverGroup(
+                title: '标题',
+                itemCount: 200,
+                onReorder: (from, to) => moves.add((from, to)),
+                itemBuilder: (_, i) {
+                  built.add(i);
+                  return CupertinoGroupRow(
+                    key: ValueKey(i),
+                    title: Text('第 $i 行'),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(built.length, lessThan(40));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('第 0 行')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 11));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(moves, [(0, 2)]);
+    tester.semantics.customAction(
+      find.semantics.byLabel('第 1 行'),
+      const CustomSemanticsAction(label: '上移'),
+    );
+    expect(moves.last, (1, 0));
+    semantics.dispose();
+  });
+
+  testWidgets('行尾按钮与整行是两个读屏元素', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        CupertinoGroup(
+          children: [
+            CupertinoGroupRow(
+              title: const Text('作品'),
+              trailing: CupertinoActionButton(
+                style: CupertinoActionStyle.tinted,
+                label: '继续',
+                onPressed: () {},
+              ),
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    for (final label in ['作品', '继续']) {
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+    }
+    // 胶囊高 30，触控区 44。
+    expect(
+      tester.getSize(find.byType(CupertinoActionButton)).height,
+      greaterThanOrEqualTo(44),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('点输入行的任何位置都能开始输入', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(
+        CupertinoGroup(
+          children: [CupertinoFieldRow(label: '地址', controller: controller)],
+        ),
+      ),
+    );
+    await tester.tap(find.text('地址'));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(find.byType(EditableText), 'example.com');
+    expect(controller.text, 'example.com');
   });
 }

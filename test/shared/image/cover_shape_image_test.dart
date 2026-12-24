@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,7 +105,9 @@ void main() {
     }
   }
 
-  testWidgets('Android / iOS 完整显示时空处为 card 底色', (tester) async {
+  testWidgets('完整显示时空处的底色：Android 为 card，iOS 为 tertiarySystemFill', (
+    tester,
+  ) async {
     for (final style in [
       AppPlatformStyle.material,
       AppPlatformStyle.cupertino,
@@ -118,7 +121,11 @@ void main() {
       expect(raw(tester).fit, BoxFit.contain);
       expect(
         cellColor(tester),
-        AppColors.of(tester.element(find.byType(CoverImage))).card,
+        style == AppPlatformStyle.material
+            ? AppColors.of(tester.element(find.byType(CoverImage))).card
+            : CupertinoColors.tertiarySystemFill.resolveFrom(
+                tester.element(find.byType(CoverImage)),
+              ),
       );
     }
   });
