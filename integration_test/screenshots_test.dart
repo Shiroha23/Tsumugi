@@ -32,6 +32,7 @@ import 'package:tsumugi/shared/ui/app_page.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/widgets/skeleton.dart';
 import 'package:tsumugi/shared/sync/providers.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
 import 'package:tsumugi/sources/model/app_structure.dart' show BannerItem;
@@ -552,6 +553,17 @@ void registerScreenshots({bool layoutOnly = false}) {
                   );
                 }
                 continue;
+              }
+              // 设备上图片加载要一会儿，等骨架消失再截。
+              if (device && page.key == 'source-app') {
+                await tester.pumpAndSettle();
+                for (
+                  var i = 0;
+                  i < 50 && find.byType(SkeletonBox).evaluate().isNotEmpty;
+                  i++
+                ) {
+                  await tester.pump(const Duration(milliseconds: 100));
+                }
               }
               await _shot(
                 tester,
