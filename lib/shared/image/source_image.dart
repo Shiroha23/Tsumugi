@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -340,6 +341,8 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         AppPlatformStyle.of(context) == AppPlatformStyle.fluent
         ? f.FluentTheme.of(context).resources.subtleFillColorSecondary
         : null;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     Widget placeholder(Widget child) => placeholderColor == null
         ? child
         : ColoredBox(color: placeholderColor, child: child);
@@ -363,7 +366,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
           ? borderRadius
           : placeholderRadius,
       child: Container(
-        color: placeholderColor == null
+        color: cupertino
+            // 半透明：封面也会放在与 card 同色的卡片和分组行里。
+            ? CupertinoColors.tertiarySystemFill.resolveFrom(context)
+            : placeholderColor == null
             ? colors.card
             : contained
             ? placeholderColor
@@ -395,7 +401,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
                     : null,
                 width: double.infinity,
                 height: double.infinity,
-                placeholder: SkeletonBox(radius: borderRadius.topLeft.x),
+                placeholder: cupertino
+                    ? const SizedBox.expand()
+                    : SkeletonBox(radius: borderRadius.topLeft.x),
                 errorWidget: (_, _, retry) => placeholder(
                   ImageErrorPlaceholder(
                     onRetry: () {

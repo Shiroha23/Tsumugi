@@ -1132,7 +1132,7 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
 
 网络层检测到挑战（如 403/503 + 特征）或源脚本主动请求时，弹出 WebView 让**用户手动**完成，
 完成后将 Cookie 回写到该源的 Cookie 域并重试请求。客户端不自动破解验证码，也不在 WebView 中
-自动填写、点击或注入任何脚本（唯一的脚本调用是读取 `navigator.userAgent`）。
+自动填写、点击或注入任何脚本（只执行两段只读脚本：读取 `navigator.userAgent`，以及源声明的网页存储键）。
 
 **WebView 选型（2026-11）：[`flutter_inappwebview`](https://pub.dev/packages/flutter_inappwebview) 6.2.0-beta.3（Apache-2.0）。**
 

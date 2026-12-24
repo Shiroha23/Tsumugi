@@ -59,21 +59,13 @@ class DownloadsPage extends ConsumerWidget {
         onClear: () => DownloadUsageTile._confirmClear(context, ref),
       );
     }
-    return AppPage(
-      title: '下载',
-      body: const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DownloadUsageTile(),
-          AppDivider(height: 1),
-          Expanded(child: DownloadsList()),
-        ],
-      ),
+    return CupertinoDownloadsPage(
+      onClear: () => DownloadUsageTile._confirmClear(context, ref),
     );
   }
 }
 
-/// 已下载内容的总占用与「清空」（architecture §4.5）。
+/// Windows 的存储卡：已下载内容的总占用（architecture §4.5）。
 class DownloadUsageTile extends ConsumerWidget {
   const DownloadUsageTile({super.key});
 
@@ -100,66 +92,46 @@ class DownloadUsageTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final total = ref.watch(downloadTotalBytesProvider);
     listenDownloadUsage(ref);
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final count = ref.watch(downloadItemsProvider).value?.length;
-      final usage = switch (total) {
-        AsyncData(:final value) => '已占用 ${formatBytes(value)}',
-        AsyncError() => '无法统计占用',
-        _ => '正在统计…',
-      };
-      final free = ref.watch(downloadFreeBytesProvider).value;
-      final used = total.value;
-      final theme = f.FluentTheme.of(context);
-      return f.Card(
-        key: const ValueKey('download-storage-overview'),
-        backgroundColor: theme.resources.cardBackgroundFillColorDefault,
-        borderRadius: BorderRadius.circular(4),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    count == null ? usage : '$usage · 共 $count 部',
-                    style: theme.typography.body,
+    final count = ref.watch(downloadItemsProvider).value?.length;
+    final usage = switch (total) {
+      AsyncData(:final value) => '已占用 ${formatBytes(value)}',
+      AsyncError() => '无法统计占用',
+      _ => '正在统计…',
+    };
+    final free = ref.watch(downloadFreeBytesProvider).value;
+    final used = total.value;
+    final theme = f.FluentTheme.of(context);
+    return f.Card(
+      key: const ValueKey('download-storage-overview'),
+      backgroundColor: theme.resources.cardBackgroundFillColorDefault,
+      borderRadius: BorderRadius.circular(4),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  count == null ? usage : '$usage · 共 $count 部',
+                  style: theme.typography.body,
+                ),
+              ),
+              if (free != null)
+                Text(
+                  '磁盘剩余 ${formatBytes(free)}',
+                  style: theme.typography.caption?.copyWith(
+                    color: theme.resources.textFillColorSecondary,
                   ),
                 ),
-                if (free != null)
-                  Text(
-                    '磁盘剩余 ${formatBytes(free)}',
-                    style: theme.typography.caption?.copyWith(
-                      color: theme.resources.textFillColorSecondary,
-                    ),
-                  ),
-              ],
-            ),
-            if (free != null && used != null) ...[
-              const SizedBox(height: 10),
-              // 下载占用相对于「已占用 + 磁盘剩余」（下载最多还能用到的空间）的比例。
-              AppProgressBar(
-                value: used + free == 0 ? 0 : used / (used + free),
-              ),
             ],
+          ),
+          if (free != null && used != null) ...[
+            const SizedBox(height: 10),
+            // 下载占用相对于「已占用 + 磁盘剩余」（下载最多还能用到的空间）的比例。
+            AppProgressBar(value: used + free == 0 ? 0 : used / (used + free)),
           ],
-        ),
-      );
-    }
-    return AppListTile(
-      leading: const Icon(Icons.sd_storage_outlined),
-      title: const Text('已下载内容'),
-      subtitle: Text(switch (total) {
-        AsyncData(:final value) => '占用 ${formatBytes(value)}',
-        AsyncError() => '无法统计占用',
-        _ => '正在统计…',
-      }),
-      trailing: AppButton(
-        variant: AppButtonVariant.text,
-        onPressed: total.value == null || total.value == 0
-            ? null
-            : () => _confirmClear(context, ref),
-        child: const Text('清空'),
+        ],
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -31,6 +32,9 @@ class HistoryPage extends ConsumerWidget {
     final insets = fluent
         ? fluentPageInsets(context).copyWith(top: 0)
         : EdgeInsets.zero;
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return _cupertinoPage(context, ref, history);
+    }
     return AppPage(
       title: '历史',
       actions: [
@@ -45,8 +49,8 @@ class HistoryPage extends ConsumerWidget {
           )
         else if (hasItems)
           AppPageAction(
-            label: material ? '清除全部历史' : '清空历史',
-            icon: material ? Icons.delete_outline : Icons.delete_sweep_outlined,
+            label: '清除全部历史',
+            icon: Icons.delete_outline,
             onPressed: () => _confirmClear(context, ref),
           ),
       ],
@@ -61,22 +65,17 @@ class HistoryPage extends ConsumerWidget {
           padding: insets,
           child: const EmptyState(icon: Icons.history, message: '还没有阅读记录'),
         ),
-        AsyncData(:final value) when fluent => _FluentHistoryList(value),
         AsyncData(:final value) when material => _MaterialHistoryList(
           value,
           onRemove: (p) => _removeWithUndo(context, ref, p),
         ),
+        AsyncData(:final value) => _FluentHistoryList(value),
         AsyncError(:final error) when material => MaterialStatusView(
           icon: Icons.error_outline,
           title: '历史加载失败',
           description: '$error',
         ),
         AsyncLoading() when material => const _MaterialHistorySkeleton(),
-        AsyncData(:final value) => ListView.builder(
-          padding: _historyPadding,
-          itemCount: value.length,
-          itemBuilder: (context, i) => _HistoryTile(progress: value[i]),
-        ),
         AsyncError(:final error) => Padding(
           padding: insets,
           child: EmptyState(
@@ -93,6 +92,56 @@ class HistoryPage extends ConsumerWidget {
           ),
         ),
       },
+    );
+  }
+
+  /// iOS 历史（ios.md §5.4）：按日分组，行高 72。
+  Widget _cupertinoPage(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<ItemProgress>> history,
+  ) {
+    final groups = _groupByDay(history.value ?? const [], alwaysYear: false);
+    return CupertinoGroupedPage.slivers(
+      title: '历史',
+      top: 4,
+      gap: 12,
+      actions: [
+        if (groups.isNotEmpty)
+          AppPageAction(
+            label: '清除全部历史',
+            icon: Icons.delete_outline_rounded,
+            onPressed: () => _confirmClear(context, ref),
+          ),
+      ],
+      status: switch (history) {
+        AsyncData() when groups.isEmpty => const CupertinoStatusView(
+          icon: Icons.history_rounded,
+          title: '还没有阅读记录',
+          description: '读过或看过的内容会按日期列在这里。',
+        ),
+        AsyncError(:final error) => CupertinoStatusView(
+          icon: Icons.error_outline_rounded,
+          title: '历史加载失败',
+          description: '$error',
+        ),
+        _ => null,
+      },
+      slivers: [
+        if (!history.hasValue)
+          const SliverToBoxAdapter(child: CupertinoSkeletonGroup())
+        else
+          for (final (i, (label, items)) in groups.indexed)
+            CupertinoSliverGroup(
+              title: label,
+              footer: i == groups.length - 1 ? '向左轻扫可删除单条记录。' : null,
+              itemCount: items.length,
+              itemBuilder: (_, i) => _HistoryTile(
+                key: ValueKey('${items[i].sourceId}\n${items[i].itemId}'),
+                progress: items[i],
+              ),
+            ),
+      ],
     );
   }
 
@@ -115,24 +164,30 @@ class HistoryPage extends ConsumerWidget {
   }
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final style = AppPlatformStyle.of(context);
+    final material = style == AppPlatformStyle.material;
+    final cupertino = style == AppPlatformStyle.cupertino;
     final ok = await showAppDialog<bool>(
       context: context,
       icon: material ? Icons.delete_outline : null,
-      title: Text(material ? '清除全部历史？' : '清空历史'),
+      title: Text(
+        material
+            ? '清除全部历史？'
+            : cupertino
+            ? '清除全部历史记录？'
+            : '清空历史',
+      ),
       content: Text(
         material
             ? '所有阅读与观看记录都会删除，收藏和下载不受影响。此操作无法撤销。'
+            : cupertino
+            ? '阅读进度会一起清除，此操作不可撤销。'
             : '确定清空全部阅读历史与进度吗？此操作不可撤销。',
       ),
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
-          label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-              ? '清除全部'
-              : material
-              ? '清除'
-              : '清空',
+          label: style == AppPlatformStyle.fluent ? '清除全部' : '清除',
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -282,7 +337,7 @@ class _FluentHistoryList extends StatelessWidget {
 }
 
 class _HistoryTile extends ConsumerWidget {
-  const _HistoryTile({required this.progress, this.onRemove});
+  const _HistoryTile({super.key, required this.progress, this.onRemove});
 
   final ItemProgress progress;
 
@@ -310,12 +365,11 @@ class _HistoryTile extends ConsumerWidget {
           icon: Icons.play_arrow,
           onPressed: () => open,
         ),
-        if (fluent)
-          AppDialogAction(
-            label: '查看详情',
-            icon: Icons.open_in_new,
-            onPressed: () => openDetail,
-          ),
+        AppDialogAction(
+          label: '查看详情',
+          icon: Icons.open_in_new,
+          onPressed: () => openDetail,
+        ),
         AppDialogAction(
           label: '删除记录',
           icon: Icons.close,
@@ -389,30 +443,39 @@ class _HistoryTile extends ConsumerWidget {
         ),
       );
     }
-    return AppActionRegion(
-      onContextMenu: showActions,
-      child: AppListTile(
-        leading: SizedBox(
-          width: _historyCoverWidth,
-          child: CoverImage(
-            sourceId: p.item.sourceId,
+    final source = findInstalledSource(
+      ref.watch(installedSourcesProvider()).value ?? [],
+      p.sourceId,
+    )?.name;
+    return CupertinoSwipeAction(
+      key: ValueKey('history-${p.sourceId}-${p.itemId}'),
+      onAction: remove,
+      child: AppActionRegion(
+        onContextMenu: showActions,
+        child: CupertinoGroupRow(
+          minHeight: 72,
+          leading: CoverImage(
+            width: 40,
+            borderRadius: BorderRadius.circular(6),
+            sourceId: p.sourceId,
             url: p.item.cover,
             headers: p.item.coverHeaders,
           ),
+          title: Text(
+            p.item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            [?source, fluentHistoryProgressLabel(p)].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          value: _clock(p.updatedAt),
+          valueSize: 15,
+          onTap: open,
+          onLongPress: showActions,
         ),
-        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${progressLabel(p)} · ${relativeTime(p.updatedAt, DateTime.now())}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: AppIconButton(
-          label: '删除记录',
-          icon: const Icon(Icons.close),
-          onPressed: remove,
-        ),
-        onTap: open,
-        onLongPress: showActions,
       ),
     );
   }

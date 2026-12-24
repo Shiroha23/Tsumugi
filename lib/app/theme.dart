@@ -300,7 +300,7 @@ ThemeData buildTheme(
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.accent,
       linearTrackColor: c.selected,
-      linearMinHeight: 3,
+      linearMinHeight: 4,
       borderRadius: const BorderRadius.all(Radius.circular(2)),
     ),
     navigationBarTheme: NavigationBarThemeData(

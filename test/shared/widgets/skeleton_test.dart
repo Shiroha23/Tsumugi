@@ -42,7 +42,7 @@ void main() {
         initial.color,
         material
             ? Theme.of(context).colorScheme.surfaceContainerHighest
-            : AppColors.of(context).selected,
+            : AppColors.of(context).card,
       );
       expect(initial.borderRadius, BorderRadius.circular(material ? 12 : 10));
       expect(initial.boxShadow, isNull);

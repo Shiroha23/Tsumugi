@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -259,14 +260,18 @@ class SearchItemGridSkeleton extends StatelessWidget {
 
 const _gridPadding = 12.0;
 
-/// 封面网格四周的留白；安卓的左右与页面边距一致。
+/// 封面网格四周的留白；安卓与 iOS 的左右与页面边距一致。
 EdgeInsets searchItemGridInsets(BuildContext context) =>
-    AppPlatformStyle.of(context) == AppPlatformStyle.material
-    ? materialPageInsets(
+    switch (AppPlatformStyle.of(context)) {
+      AppPlatformStyle.material => materialPageInsets(
         context,
         besideRail: false,
-      ).copyWith(top: _gridPadding, bottom: 24)
-    : const EdgeInsets.all(_gridPadding);
+      ).copyWith(top: _gridPadding, bottom: 24),
+      AppPlatformStyle.cupertino => cupertinoPageInsets(
+        context,
+      ).copyWith(top: _gridPadding, bottom: 30),
+      AppPlatformStyle.fluent => const EdgeInsets.all(_gridPadding),
+    };
 
 double gridColumnWidth(double width, int columns, double gap) =>
     math.max(0.0, (width - (columns - 1) * gap) / columns);
@@ -290,7 +295,7 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
     mainAxisSpacing: 18,
     mainAxisExtent:
         columnWidth / shape.aspectRatio +
-        SearchItemCard.fluentTitleGap +
+        SearchItemCard.titleGap +
         SearchItemCard.titleHeight(context),
   );
 }
@@ -320,7 +325,41 @@ SliverGridDelegateWithFixedCrossAxisCount materialCoverGrid(
     mainAxisSpacing: compact ? 14 : 16,
     mainAxisExtent:
         gridColumnWidth(width, columns, gap) / shape.aspectRatio +
-        SearchItemCard.titleGapOf(context) +
+        SearchItemCard.titleGap +
+        SearchItemCard.titleHeight(context),
+  );
+}
+
+/// iOS 的封面网格（ios.md §2），[width] 为去掉左右边距后的宽度。
+SliverGridDelegateWithFixedCrossAxisCount cupertinoCoverGrid(
+  BuildContext context,
+  double width, {
+  CoverShape shape = CoverShape.portrait,
+}) {
+  final window = WindowClass.of(context);
+  final compact = window == WindowClass.compact;
+  final landscape = shape == CoverShape.landscape;
+  final gap = compact ? 12.0 : 16.0;
+  // 每列占用的宽度，已含列距。
+  final step = switch (window) {
+    WindowClass.compact => landscape ? 160 + gap : 110.0,
+    _ when landscape => 236.0,
+    WindowClass.medium => 176.0,
+    WindowClass.expanded => 132.0,
+  };
+  // 字号放大后减少列数（§8）。
+  final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(13) / 13);
+  final columns = math.max(
+    compact || landscape ? 2 : 3,
+    ((width + gap) / (step * scale)).floor(),
+  );
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: gap,
+    mainAxisSpacing: compact ? 16 : 20,
+    mainAxisExtent:
+        gridColumnWidth(width, columns, gap) / shape.aspectRatio +
+        SearchItemCard.titleGap +
         SearchItemCard.titleHeight(context),
   );
 }
@@ -334,27 +373,17 @@ SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
     0.0,
     viewportWidth - searchItemGridInsets(context).horizontal,
   );
-  switch (AppPlatformStyle.of(context)) {
-    case AppPlatformStyle.fluent:
-      return fluentCoverGrid(context, width, shape: shape);
-    case AppPlatformStyle.material:
-      return materialCoverGrid(context, width, shape: shape);
-    case AppPlatformStyle.cupertino:
-  }
-  final compact = WindowClass.of(context) == WindowClass.compact;
-  final minWidth = shape == CoverShape.landscape
-      ? (compact ? 160 : 220)
-      : (compact ? 104 : 140);
-  const gap = 8.0;
-  final columns = math.max(2, (width / minWidth).floor());
-  final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
-  return SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: columns,
-    crossAxisSpacing: gap,
-    mainAxisSpacing: gap,
-    mainAxisExtent:
-        columnWidth / shape.aspectRatio +
-        SearchItemCard.titleGap +
-        SearchItemCard.titleHeight(context),
-  );
+  return switch (AppPlatformStyle.of(context)) {
+    AppPlatformStyle.fluent => fluentCoverGrid(context, width, shape: shape),
+    AppPlatformStyle.material => materialCoverGrid(
+      context,
+      width,
+      shape: shape,
+    ),
+    AppPlatformStyle.cupertino => cupertinoCoverGrid(
+      context,
+      width,
+      shape: shape,
+    ),
+  };
 }

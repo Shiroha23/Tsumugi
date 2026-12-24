@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,16 +55,18 @@ void main() {
           ),
         ),
       );
-      final entry = find.widgetWithText(AppListTile, '视频');
+      final ios = platform == TargetPlatform.iOS;
+      final entry = find.widgetWithText(
+        ios ? CupertinoGroupRow : AppListTile,
+        '视频',
+      );
       if (platform != TargetPlatform.windows) {
         expect(entry, findsOneWidget);
         expect(
           find.descendant(
             of: entry,
             matching: find.byIcon(
-              platform != TargetPlatform.iOS
-                  ? Icons.smart_display_rounded
-                  : Icons.smart_display_outlined,
+              ios ? Icons.play_arrow_rounded : Icons.smart_display_rounded,
             ),
           ),
           findsOneWidget,
@@ -113,11 +116,15 @@ void main() {
       final tile = find.widgetWithText(AppSwitchTile, '后台继续播放');
       expect(tester.widget<AppSwitchTile>(tile).value, isTrue);
       expect(session.permissionRequests, 0);
-      await tester.tap(tile);
+      // iOS 只有开关能点（ios.md §4.2）。
+      final target = platform == TargetPlatform.iOS
+          ? find.byType(CupertinoSwitch)
+          : tile;
+      await tester.tap(target);
       await tester.pumpAndSettle();
       expect((await store.load()).backgroundPlayback, isFalse);
       expect(session.permissionRequests, 0);
-      await tester.tap(tile);
+      await tester.tap(target);
       await tester.pumpAndSettle();
       expect((await store.load()).backgroundPlayback, isTrue);
       expect(

@@ -3,6 +3,8 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sources/runtime/source_error_text.dart';
+import '../theme/app_tokens.dart';
+import '../theme/cupertino_tokens.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
@@ -25,6 +27,7 @@ class SourceErrorView extends ConsumerStatefulWidget {
     this.onRetry,
     this.onVerified,
     this.compact = false,
+    this.compactMessage,
   });
 
   final Object error;
@@ -38,6 +41,9 @@ class SourceErrorView extends ConsumerStatefulWidget {
 
   /// 紧凑模式：用于搜索结果分组内的一行。
   final bool compact;
+
+  /// iOS 紧凑模式的文字，代替按错误生成的说明。
+  final String? compactMessage;
 
   @override
   ConsumerState<SourceErrorView> createState() => _SourceErrorViewState();
@@ -76,7 +82,6 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final info = describeSourceError(widget.error);
     final onRetry = widget.onRetry;
     final verify = info.needsVerification && widget.sourceId != null;
-    final detail = info.detail;
     final description = info.description;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final title = Text(info.needsVerification ? '需要验证' : '加载失败');
@@ -181,83 +186,60 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
               top: 150,
             );
     }
-    final scheme = Theme.of(context).colorScheme;
-    final actions = [
-      if (info.needsVerification && widget.sourceId != null)
-        AppButton(
-          variant: AppButtonVariant.text,
-          icon: const Icon(Icons.verified_user_outlined),
-          onPressed: _verifying ? null : _openVerification,
-          child: const Text('打开验证页'),
-        ),
-      if (onRetry != null)
-        AppButton(
-          variant: AppButtonVariant.text,
-          icon: const Icon(Icons.refresh),
-          onPressed: onRetry,
-          child: const Text('重试'),
-        ),
-    ];
-    final icon = AppIcon(
-      info.needsVerification ? Icons.gpp_maybe_outlined : Icons.error_outline,
-      color: scheme.error,
-    );
-
     if (widget.compact) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-        child: Row(
-          children: [
-            icon,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(info.title),
-                  if (detail != null)
-                    Text(
-                      detail,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                ],
-              ),
-            ),
-            ...actions,
-          ],
+      final warn = AppleColors.orange.resolveFrom(context);
+      final button = verify
+          ? ('去验证', _verifying ? null : _openVerification)
+          : onRetry == null
+          ? null
+          : ('重试', onRetry);
+      return CupertinoCard(
+        child: CupertinoGroupRow(
+          minHeight: 54,
+          trailingInset: 12,
+          leading: info.needsVerification
+              ? null
+              : Icon(Icons.warning_rounded, size: 22, color: warn),
+          title: Text(
+            widget.compactMessage ??
+                switch (info.title) {
+                  '需要验证' => '需要在网页中完成验证',
+                  '需要登录' => '需要在网页中登录',
+                  final title when info.needsVerification => title,
+                  _ => '加载失败：$description',
+                },
+            // 详情可能是源脚本抛出的长文本。
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.of(context).body,
+          ),
+          trailing: button == null
+              ? null
+              : CupertinoActionButton(
+                  style: CupertinoActionStyle.tinted,
+                  label: button.$1,
+                  onPressed: button.$2,
+                ),
         ),
       );
     }
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon.icon, size: 48, color: scheme.error),
-            const SizedBox(height: 12),
-            Text(info.title, style: Theme.of(context).textTheme.titleMedium),
-            if (detail != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                detail,
-                textAlign: TextAlign.center,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-            ],
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, children: actions),
-            ],
-          ],
-        ),
-      ),
+    return CupertinoStatusView(
+      icon: info.needsVerification
+          ? Icons.gpp_maybe_outlined
+          : Icons.error_outline_rounded,
+      title: info.needsVerification ? info.title : '加载失败',
+      description: description,
+      screenTop: 270,
+      actions: [
+        if (verify)
+          CupertinoActionButton(
+            style: CupertinoActionStyle.prominent,
+            label: '打开验证页',
+            onPressed: _verifying ? null : _openVerification,
+          ),
+        if (onRetry != null)
+          CupertinoActionButton(label: '重试', onPressed: onRetry),
+      ],
     );
   }
 }

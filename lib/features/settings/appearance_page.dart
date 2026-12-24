@@ -7,7 +7,7 @@ import '../../shared/appearance/system_accent.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/ui/fluent_layout.dart';
-import 'cupertino_settings_page.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import 'fluent_settings_page.dart';
 import 'material_settings_page.dart';
 
@@ -64,7 +64,7 @@ class AppearancePage extends ConsumerWidget {
       );
     }
     // iOS 固定用系统蓝，没有强调色选项（ios.md §5.12）。
-    return CupertinoSettingsPage(
+    return CupertinoGroupedPage(
       title: '外观',
       children: [
         CupertinoGroup(

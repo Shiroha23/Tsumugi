@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
+import '../theme/app_tokens.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/platform_style.dart';
 import '../ui/fluent_layout.dart';
@@ -76,6 +77,64 @@ class MaterialStatusView extends StatelessWidget {
   }
 }
 
+/// iOS 的空状态与出错页（docs/design/ios.md §4.6）：图标 48、标题 22 Bold、说明 15，
+/// 间距 10。图标顶部距屏幕顶 [screenTop]；高度不够时居中，再不够时可滚动。
+class CupertinoStatusView extends StatelessWidget {
+  const CupertinoStatusView({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.description,
+    this.actions = const [],
+    this.screenTop = 290,
+    this.top,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? description;
+  final List<Widget> actions;
+  final double screenTop;
+
+  /// 上方还有其他内容时，图标到本区域顶部的距离，代替 [screenTop]。
+  final double? top;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
+    final colors = AppColors.of(context);
+    return FluentEmptyPosition(
+      top:
+          top ??
+          screenTop - MediaQuery.viewPaddingOf(context).top - kToolbarHeight,
+      centerWhenShort: true,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            Icon(icon, size: 48, color: colors.textSecondary),
+            Text(title, textAlign: TextAlign.center, style: type.sectionTitle),
+            if (description case final description?)
+              Text(
+                description,
+                textAlign: TextAlign.center,
+                style: type.body.copyWith(color: colors.textSecondary),
+              ),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(children: actions),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -130,34 +189,22 @@ class EmptyState extends StatelessWidget {
         ),
       );
     }
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      // 没有单独的说明时，首个换行之后的文字是说明。
-      final split = description == null ? message.indexOf('\n') : -1;
-      return MaterialStatusView(
-        icon: icon,
-        title: split < 0 ? message : message.substring(0, split),
-        description: split < 0 ? description : message.substring(split + 1),
-        actions: [?action],
-      );
-    }
-    final color = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon, size: 56, color: color),
-            const SizedBox(height: 12),
-            Text(
-              description == null ? message : '$message\n$description',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: color),
-            ),
-            ?action,
-          ],
-        ),
-      ),
-    );
+    // 没有单独的说明时，首个换行之后的文字是说明。
+    final split = description == null ? message.indexOf('\n') : -1;
+    final title = split < 0 ? message : message.substring(0, split);
+    final details = split < 0 ? description : message.substring(split + 1);
+    return AppPlatformStyle.of(context) == AppPlatformStyle.material
+        ? MaterialStatusView(
+            icon: icon,
+            title: title,
+            description: details,
+            actions: [?action],
+          )
+        : CupertinoStatusView(
+            icon: icon,
+            title: title,
+            description: details,
+            actions: [?action],
+          );
   }
 }

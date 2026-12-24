@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -23,32 +27,24 @@ import '../comic/reader/reader_route.dart';
 import '../me/me_routes.dart';
 import '../novel/novel_routes.dart';
 import '../settings/fluent_settings_page.dart';
+import '../sources/labels.dart';
 import '../video/video_routes.dart';
 import 'download_routes.dart';
 
+part 'cupertino_downloads.dart';
 part 'material_downloads.dart';
 
-/// 「我的 › 下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
+/// Windows「下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
 class DownloadsList extends ConsumerWidget {
   const DownloadsList({super.key});
-
-  static const _padding = EdgeInsets.symmetric(vertical: 8);
-  static const _coverWidth = 42.0;
 
   static bool get _iosHint => defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    final insets = fluent
-        ? fluentPageInsets(context).copyWith(top: 0)
-        : EdgeInsets.zero;
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     final items = ref.watch(downloadItemsProvider);
     final units = ref.watch(allDownloadUnitsProvider).value ?? const [];
-    final sources = {
-      for (final s in ref.watch(installedSourcesProvider()).value ?? const [])
-        s.id: s,
-    };
     return switch (items) {
       AsyncData(:final value) when value.isEmpty => Padding(
         padding: insets,
@@ -57,71 +53,12 @@ class DownloadsList extends ConsumerWidget {
           message: '还没有下载的内容',
         ),
       ),
-      AsyncData(:final value) when fluent => _fluentList(
+      AsyncData(:final value) => _fluentList(
         context,
         ref,
         value,
         units,
         insets,
-      ),
-      AsyncData(:final value) => ListView.builder(
-        padding: _padding,
-        itemCount: value.length + (_iosHint ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (_iosHint && index == 0) {
-            // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
-            return _backgroundHint(context);
-          }
-          final i = index - (_iosHint ? 1 : 0);
-          final d = value[i];
-          final mine = [
-            for (final u in units)
-              if (u.sourceId == d.sourceId && u.itemId == d.itemId) u,
-          ];
-          final done = mine.where((u) => u.status == DownloadStatus.done);
-          final source = sources[d.sourceId];
-          void open() =>
-              context.push(DownloadRoutes.item(d.sourceId, d.itemId));
-          void showActions([Offset? position]) => runAppContextAction(
-            context: context,
-            title: d.item.title,
-            position: position,
-            actions: [
-              AppDialogAction(
-                label: '打开',
-                icon: Icons.open_in_new,
-                onPressed: () => open,
-              ),
-            ],
-          );
-          return AppActionRegion(
-            onContextMenu: showActions,
-            child: AppListTile(
-              leading: SizedBox(
-                width: _coverWidth,
-                child: CoverImage(
-                  sourceId: d.sourceId,
-                  url: d.item.cover,
-                  headers: d.item.coverHeaders,
-                ),
-              ),
-              title: Text(
-                d.item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${source?.name ?? '源已删除'} · 已下载 ${done.length} / ${mine.length} '
-                '${d.item.mediaType == MediaType.video ? '集' : '章'}'
-                '${_summary(mine)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: open,
-              onLongPress: showActions,
-            ),
-          );
-        },
       ),
       AsyncError(:final error) => Padding(
         padding: insets,
@@ -131,10 +68,9 @@ class DownloadsList extends ConsumerWidget {
         ),
       ),
       _ => SkeletonList(
-        header: _iosHint ? _backgroundHint(context) : null,
-        padding: insets + _padding,
+        padding: insets + const EdgeInsets.symmetric(vertical: 8),
         tile: const SkeletonTile(
-          leading: SkeletonCover(width: _coverWidth),
+          leading: SkeletonCover(width: 42),
           subtitleLines: 1,
         ),
       ),
@@ -271,16 +207,6 @@ class DownloadsList extends ConsumerWidget {
     );
   }
 
-  // iOS 在后台继续下载的时间有限（architecture §4.5.1）。
-  Widget _backgroundHint(BuildContext context) => AppListTile(
-    dense: true,
-    leading: const Icon(Icons.info_outline),
-    title: Text(
-      'iOS 上切到后台约 30 秒后下载会暂停，回到应用时自动继续。',
-      style: Theme.of(context).textTheme.bodySmall,
-    ),
-  );
-
   static String _summary(List<DownloadUnit> units) {
     if (units.any((u) => u.status == DownloadStatus.running)) return ' · 下载中';
     if (units.any((u) => u.pausesSource)) return ' · 已暂停（需要处理）';
@@ -309,24 +235,7 @@ class DownloadItemPage extends ConsumerWidget {
     String title, {
     DownloadUnit? unit,
   }) async {
-    final ok = await showAppDialog<bool>(
-      context: context,
-      title: const Text('删除下载'),
-      content: Text(
-        unit == null
-            ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
-            : '确定删除「${unit.title}」的下载吗？',
-      ),
-      actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
-        AppDialogAction(
-          label: '删除',
-          onPressed: () => true,
-          isDestructive: true,
-        ),
-      ],
-    );
-    if (ok != true) return;
+    if (!await _askDelete(context, title, unit: unit)) return;
     final manager = ref.read(downloadManagerProvider);
     if (unit == null) {
       await manager.deleteItem(sourceId, itemId);
@@ -335,6 +244,30 @@ class DownloadItemPage extends ConsumerWidget {
       await manager.deleteUnit(unit);
     }
   }
+
+  static Future<bool> _askDelete(
+    BuildContext context,
+    String title, {
+    DownloadUnit? unit,
+  }) async =>
+      await showAppDialog<bool>(
+        context: context,
+        title: const Text('删除下载'),
+        content: Text(
+          unit == null
+              ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
+              : '确定删除「${unit.title}」的下载吗？',
+        ),
+        actions: [
+          AppDialogAction(label: '取消', onPressed: () => false),
+          AppDialogAction(
+            label: '删除',
+            onPressed: () => true,
+            isDestructive: true,
+          ),
+        ],
+      ) ??
+      false;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -372,13 +305,6 @@ class DownloadItemPage extends ConsumerWidget {
             }),
       onDelete: () => _confirmDelete(context, ref, title, unit: u),
     );
-
-    Iterable<Widget> rows() sync* {
-      if (pausing != null) yield _SourcePausedBanner(unit: pausing);
-      for (final u in units) {
-        yield unitRow(u);
-      }
-    }
 
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       AppPageAction action(String label, VoidCallback onPressed) =>
@@ -447,12 +373,13 @@ class DownloadItemPage extends ConsumerWidget {
         row: unitRow,
       );
     }
-    return AppPage(
+    return _CupertinoDownloadItemPage(
       title: title,
+      units: units,
+      loading: loading,
+      pausing: pausing,
       actions: actions,
-      body: loading
-          ? const SkeletonList(tile: SkeletonTile(subtitleLines: 1))
-          : ListView(children: [...rows(), const SizedBox(height: 24)]),
+      row: unitRow,
     );
   }
 }
@@ -482,6 +409,20 @@ class _SourcePausedBanner extends ConsumerWidget {
           ),
         );
       }
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        return CupertinoCard(
+          child: CupertinoGroupRow(
+            trailingInset: 12,
+            title: Text('源不可用，该源的下载已暂停', style: AppTypography.of(context).body),
+            subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
+            trailing: CupertinoActionButton(
+              style: CupertinoActionStyle.tinted,
+              label: '继续',
+              onPressed: resume,
+            ),
+          ),
+        );
+      }
       return AppCard(
         margin: const EdgeInsets.all(12),
         child: AppListTile(
@@ -501,16 +442,13 @@ class _SourcePausedBanner extends ConsumerWidget {
       sourceId: unit.sourceId,
       onRetry: resume,
       compact: true,
+      compactMessage: '该源的下载已暂停，完成验证 / 登录后自动继续',
     );
     return switch (AppPlatformStyle.of(context)) {
-      AppPlatformStyle.fluent => errorView,
+      AppPlatformStyle.fluent || AppPlatformStyle.cupertino => errorView,
       // 安卓的错误提示自带卡片底色。
       AppPlatformStyle.material => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: errorView,
-      ),
-      AppPlatformStyle.cupertino => AppCard(
-        margin: const EdgeInsets.all(12),
         child: errorView,
       ),
     };
@@ -534,11 +472,16 @@ class _UnitTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final manager = ref.read(downloadManagerProvider);
     final u = unit;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final status = switch (u.status) {
       DownloadStatus.done => '已下载',
       DownloadStatus.running => [
         '下载中',
-        if (u.totalFiles > 1) ' ${u.completedFiles} / ${u.totalFiles}',
+        if (u.totalFiles > 1)
+          cupertino
+              ? ' · ${u.completedFiles}/${u.totalFiles} 页'
+              : ' ${u.completedFiles} / ${u.totalFiles}',
         if (u.bytes > 0) ' · ${formatBytes(u.bytes)}',
       ].join(),
       DownloadStatus.queued => '排队中',
@@ -684,50 +627,35 @@ class _UnitTile extends ConsumerWidget {
         ),
       );
     }
-    return AppActionRegion(
-      onContextMenu: showActions,
-      child: AppListTile(
-        title: title,
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(subtitle),
-            if (showProgress)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: AppProgressBar(value: u.completedFiles / u.totalFiles),
-              ),
-          ],
-        ),
-        onTap: onOpen,
-        onLongPress: showActions,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (pause)
-              AppIconButton(
-                label: '暂停',
-                icon: const Icon(Icons.pause),
-                onPressed: pauseUnit,
-              ),
-            if (resume)
-              AppIconButton(
-                label: '继续',
-                icon: const Icon(Icons.play_arrow),
-                onPressed: resumeUnit,
-              ),
-            if (retry)
-              AppIconButton(
-                label: '重试',
-                icon: const Icon(Icons.refresh),
-                onPressed: resumeUnit,
-              ),
-            AppIconButton(
-              label: '删除',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: onDelete,
-            ),
-          ],
+    return CupertinoSwipeAction(
+      key: ValueKey('download-unit-${u.unitId}'),
+      confirm: () => DownloadItemPage._askDelete(context, u.title, unit: u),
+      onAction: () => manager.deleteUnit(u),
+      child: AppActionRegion(
+        onContextMenu: showActions,
+        child: CupertinoGroupRow(
+          minHeight: 64,
+          trailingInset: pause || resume || retry ? 9 : 16,
+          title: title,
+          subtitle: _CupertinoDownloadState(
+            text: subtitle,
+            error: retry,
+            progress: showProgress ? u.completedFiles / u.totalFiles : null,
+          ),
+          trailing: pause
+              ? CupertinoGlyphButton.stop(label: '暂停', onPressed: pauseUnit)
+              : resume || retry
+              ? CupertinoGlyphButton(
+                  label: resume ? '继续' : '重试',
+                  icon: resume
+                      ? Icons.play_circle_outline_rounded
+                      : Icons.refresh_rounded,
+                  onPressed: resumeUnit,
+                )
+              : null,
+          disclosure: onOpen != null,
+          onTap: onOpen,
+          onLongPress: showActions,
         ),
       ),
     );

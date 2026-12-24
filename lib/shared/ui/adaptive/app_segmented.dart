@@ -246,13 +246,15 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     assert(segments.length >= 2);
     final colors = AppColors.of(context);
     final enabled = onChanged != null;
+    final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    // 深色取 `cupertino_ui` 的 CupertinoSlidingSegmentedControl 滑块色。
     final thumb = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF3A3A3A)
+        ? const Color(0xFF636366)
         : Colors.white;
     final selectedIndex = segments.indexWhere(
       (segment) => segment.value == selected,
     );
-    final verticalInset = (_controlTarget(context) - 36) / 2;
+    final verticalInset = (_controlTarget(context) - 32) / 2;
     return _withOpacity(
       enabled,
       Stack(
@@ -261,18 +263,20 @@ class AppSegmented<T extends Object> extends StatelessWidget {
             top: verticalInset,
             bottom: verticalInset,
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.selected,
-                borderRadius: BorderRadius.circular(10),
+              decoration: ShapeDecoration(
+                color: c.CupertinoColors.tertiarySystemFill.resolveFrom(
+                  context,
+                ),
+                shape: const StadiumBorder(),
               ),
             ),
           ),
           if (selectedIndex >= 0)
             Positioned.fill(
-              top: verticalInset + 3,
-              bottom: verticalInset + 3,
-              left: 3,
-              right: 3,
+              top: verticalInset + 2,
+              bottom: verticalInset + 2,
+              left: 2,
+              right: 2,
               child: AnimatedAlign(
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
@@ -286,16 +290,23 @@ class AppSegmented<T extends Object> extends StatelessWidget {
                   widthFactor: 1 / segments.length,
                   heightFactor: 1,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
+                    decoration: ShapeDecoration(
                       color: thumb,
-                      borderRadius: BorderRadius.circular(10),
+                      shape: const StadiumBorder(),
+                      shadows: const [
+                        BoxShadow(
+                          color: Color(0x1F000000),
+                          offset: Offset(0, 2),
+                          blurRadius: 6,
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Row(
               children: [
                 for (final segment in segments)
@@ -317,34 +328,33 @@ class AppSegmented<T extends Object> extends StatelessWidget {
                               tsumugiButtonStyle(
                                 colors,
                                 foreground: colors.text,
-                                radius: 10,
+                                radius: 16,
                               ).copyWith(
                                 minimumSize: const WidgetStatePropertyAll(
-                                  Size(0, 36),
+                                  Size(0, 32),
                                 ),
                                 padding: const WidgetStatePropertyAll(
                                   EdgeInsets.symmetric(
                                     horizontal: 4,
-                                    vertical: 6,
+                                    vertical: 4,
                                   ),
                                 ),
                                 visualDensity: VisualDensity.standard,
                                 tapTargetSize: _tapTargetSize(context),
-                                foregroundColor: WidgetStatePropertyAll(
-                                  segment.value == selected
-                                      ? colors.text
-                                      : colors.textSecondary,
-                                ),
                                 textStyle: WidgetStatePropertyAll(
                                   TextStyle(
-                                    fontSize: 14,
+                                    fontFamily: fontFamily,
+                                    fontSize: 13,
                                     fontWeight: segment.value == selected
-                                        ? FontWeight.w700
+                                        ? FontWeight.w600
                                         : FontWeight.w400,
                                   ),
                                 ),
                               ),
-                          child: segment.label,
+                          // 系统的分段控件不随动态字体放大。
+                          child: MediaQuery.withNoTextScaling(
+                            child: segment.label,
+                          ),
                         ),
                       ),
                     ),

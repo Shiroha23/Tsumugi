@@ -22,16 +22,11 @@ class CupertinoGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = AppTypography.of(context).supporting;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (title case final title?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Semantics(header: true, child: Text(title, style: note)),
-          ),
+        if (title case final title?) _CupertinoGroupTitle(title),
         ClipRSuperellipse(
           borderRadius: const BorderRadius.all(Radius.circular(22)),
           child: ColoredBox(
@@ -50,14 +45,361 @@ class CupertinoGroup extends StatelessWidget {
             ),
           ),
         ),
+        if (footer case final footer?) _CupertinoGroupFooter(footer),
+      ],
+    );
+  }
+}
+
+class _CupertinoGroupTitle extends StatelessWidget {
+  const _CupertinoGroupTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: AppTypography.of(context).supporting),
+    ),
+  );
+}
+
+class _CupertinoGroupFooter extends StatelessWidget {
+  const _CupertinoGroupFooter(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    child: Text(text, style: AppTypography.of(context).supporting),
+  );
+}
+
+/// 与 [CupertinoGroup] 同样外观的 sliver，只构建可见的行，用于可能很长的列表。
+class CupertinoSliverGroup extends StatelessWidget {
+  const CupertinoSliverGroup({
+    super.key,
+    this.title,
+    this.footer,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.onReorder,
+  });
+
+  final String? title;
+  final String? footer;
+  final int itemCount;
+
+  /// [onReorder] 非空时每行要有 key。
+  final IndexedWidgetBuilder itemBuilder;
+
+  /// 非空时可以长按拖动排序；参数是移动前后的序号。
+  final void Function(int from, int to)? onReorder;
+
+  Widget _item(BuildContext context, int index) {
+    final first = index == 0;
+    final last = index == itemCount - 1;
+    Widget item = itemBuilder(context, index);
+    final key = item.key;
+    if (onReorder case final onReorder?) {
+      // 读屏时长按拖动不好用，另给上移、下移两个操作。
+      item = _CupertinoRowActions(
+        actions: {
+          if (!first)
+            const CustomSemanticsAction(label: '上移'): () =>
+                onReorder(index, index - 1),
+          if (!last)
+            const CustomSemanticsAction(label: '下移'): () =>
+                onReorder(index, index + 1),
+        },
+        child: item,
+      );
+    }
+    item = _CupertinoGroupScope(last: last, child: item);
+    // 底色画在整组后面，这里只防止按下的底色超出圆角。
+    if (first || last) {
+      const radius = Radius.circular(22);
+      item = ClipRSuperellipse(
+        borderRadius: BorderRadius.vertical(
+          top: first ? radius : Radius.zero,
+          bottom: last ? radius : Radius.zero,
+        ),
+        child: item,
+      );
+    }
+    return onReorder == null
+        ? item
+        : ReorderableDelayedDragStartListener(
+            key: key,
+            index: index,
+            child: item,
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = c.CupertinoColors.secondarySystemGroupedBackground
+        .resolveFrom(context);
+    return SliverMainAxisGroup(
+      slivers: [
+        if (title case final title?)
+          SliverToBoxAdapter(child: _CupertinoGroupTitle(title)),
+        DecoratedSliver(
+          decoration: ShapeDecoration(
+            color: color,
+            shape: const RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.all(Radius.circular(22)),
+            ),
+          ),
+          sliver: onReorder == null
+              ? SliverList.builder(itemCount: itemCount, itemBuilder: _item)
+              : SliverReorderableList(
+                  itemCount: itemCount,
+                  itemBuilder: _item,
+                  onReorderItem: onReorder!,
+                  onReorderStart: (_) => HapticFeedback.mediumImpact(),
+                  proxyDecorator: (child, _, _) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color,
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x33000000), blurRadius: 12),
+                      ],
+                    ),
+                    child: child,
+                  ),
+                ),
+        ),
         if (footer case final footer?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(footer, style: note),
+          SliverToBoxAdapter(child: _CupertinoGroupFooter(footer)),
+      ],
+    );
+  }
+}
+
+/// 分组里的输入行：左侧字段名，右侧是右对齐的输入框。点行内任何位置都能开始输入。
+class CupertinoFieldRow extends StatefulWidget {
+  const CupertinoFieldRow({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.placeholder,
+    this.enabled = true,
+    this.obscureText = false,
+    this.keyboardType,
+    this.onChanged,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String? placeholder;
+  final bool enabled;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<CupertinoFieldRow> createState() => _CupertinoFieldRowState();
+}
+
+class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = MediaQuery.textScalerOf(context).scale(17) >= 28;
+    final field = Semantics(
+      label: widget.label,
+      child: c.CupertinoTextField.borderless(
+        controller: widget.controller,
+        focusNode: _focus,
+        enabled: widget.enabled,
+        obscureText: widget.obscureText,
+        keyboardType: widget.keyboardType,
+        autocorrect: false,
+        enableSuggestions: false,
+        placeholder: widget.placeholder,
+        placeholderStyle: TextStyle(
+          color: c.CupertinoColors.placeholderText.resolveFrom(context),
+        ),
+        padding: EdgeInsets.zero,
+        textAlign: stacked ? TextAlign.start : TextAlign.end,
+        style: TextStyle(
+          fontSize: 17,
+          height: 22 / 17,
+          // 画板为 #3C3C43，即 secondaryLabel 去掉透明度。
+          color: c.CupertinoColors.secondaryLabel
+              .resolveFrom(context)
+              .withValues(alpha: 1),
+        ),
+        onChanged: widget.onChanged,
+      ),
+    );
+    final label = ExcludeSemantics(child: Text(widget.label));
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: widget.enabled ? _focus.requestFocus : null,
+      child: CupertinoGroupRow(
+        title: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [label, field],
+              )
+            : Row(
+                spacing: 12,
+                children: [
+                  label,
+                  Expanded(child: field),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// 分组页加载时的占位：一组行，只有封面（或图标块）与两行文字的位置。
+class CupertinoSkeletonGroup extends StatelessWidget {
+  const CupertinoSkeletonGroup({
+    super.key,
+    this.rows = 8,
+    this.rowHeight = 72,
+    this.leading = const Size(40, 54),
+    this.leadingRadius = 6,
+  });
+
+  final int rows;
+  final double rowHeight;
+  final Size? leading;
+  final double leadingRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = c.CupertinoColors.tertiarySystemGroupedBackground.resolveFrom(
+      context,
+    );
+    Widget box(Size size, double radius) => Container(
+      width: size.width,
+      height: size.height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    return CupertinoGroup(
+      children: [
+        for (var i = 0; i < rows; i++)
+          CupertinoGroupRow(
+            minHeight: rowHeight,
+            leading: leading == null ? null : box(leading!, leadingRadius),
+            title: box(const Size(120, 14), 4),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: box(const Size(180, 10), 4),
+            ),
           ),
       ],
     );
   }
+}
+
+/// 可以向左轻扫删除的分组行（docs/design/ios.md §6）。同一操作还要出现在长按菜单里；
+/// 读屏时是这一行的自定义操作。[key] 要能区分列表里的各行。
+class CupertinoSwipeAction extends StatefulWidget {
+  const CupertinoSwipeAction({
+    required Key super.key,
+    this.label = '删除',
+    this.confirm,
+    required this.onAction,
+    required this.child,
+  });
+
+  final String label;
+
+  /// 非空时先询问，返回 false 则行滑回原处。
+  final Future<bool> Function()? confirm;
+  final VoidCallback onAction;
+  final Widget child;
+
+  @override
+  State<CupertinoSwipeAction> createState() => _CupertinoSwipeActionState();
+}
+
+class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
+  /// 已经滑走；数据源更新前先不占位置。
+  bool _gone = false;
+
+  Future<void> _run() async {
+    if (await widget.confirm?.call() ?? true) widget.onAction();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_gone) return const SizedBox.shrink();
+    return _CupertinoRowActions(
+      actions: {
+        ...?_CupertinoRowActions.maybeOf(context),
+        CustomSemanticsAction(label: widget.label): _run,
+      },
+      child: ClipRect(
+        child: Dismissible(
+          key: widget.key!,
+          direction: DismissDirection.endToStart,
+          confirmDismiss: widget.confirm == null
+              ? null
+              : (_) => widget.confirm!(),
+          onDismissed: (_) {
+            setState(() => _gone = true);
+            widget.onAction();
+          },
+          background: ColoredBox(
+            color: AppleColors.red.resolveFrom(context),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: ExcludeSemantics(
+                  child: Text(
+                    widget.label,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      height: 22 / 17,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// 内容页上的单行卡片：圆角 12，里面是一行 [CupertinoGroupRow]（§4.3「卡片行」）。
+class CupertinoCard extends StatelessWidget {
+  const CupertinoCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRSuperellipse(
+    borderRadius: const BorderRadius.all(Radius.circular(12)),
+    child: ColoredBox(
+      color: AppColors.of(context).card,
+      child: _CupertinoGroupScope(last: true, child: child),
+    ),
+  );
 }
 
 /// 行在分组里的位置：最后一行没有分隔线。
@@ -73,6 +415,23 @@ class _CupertinoGroupScope extends InheritedWidget {
   bool updateShouldNotify(_CupertinoGroupScope old) => old.last != last;
 }
 
+/// 行外层提供的读屏操作（排序、左滑）。读屏聚焦的是行自己的节点，
+/// 挂在外层节点上的操作读不到，所以由 [CupertinoGroupRow] 取用。
+class _CupertinoRowActions extends InheritedWidget {
+  const _CupertinoRowActions({required this.actions, required super.child});
+
+  final Map<CustomSemanticsAction, VoidCallback> actions;
+
+  static Map<CustomSemanticsAction, VoidCallback>? maybeOf(
+    BuildContext context,
+  ) => context
+      .dependOnInheritedWidgetOfExactType<_CupertinoRowActions>()
+      ?.actions;
+
+  @override
+  bool updateShouldNotify(_CupertinoRowActions old) => true;
+}
+
 /// 分组里的一行：前置图、标题与副标题、值、控件、披露箭头或对勾。
 class CupertinoGroupRow extends StatefulWidget {
   const CupertinoGroupRow({
@@ -81,6 +440,7 @@ class CupertinoGroupRow extends StatefulWidget {
     this.subtitle,
     this.leading,
     this.value,
+    this.valueSize = 17,
     this.trailing,
     this.disclosure = false,
     this.checked,
@@ -88,29 +448,42 @@ class CupertinoGroupRow extends StatefulWidget {
     this.onLongPress,
     this.enabled = true,
     this.minHeight = 48,
-  }) : _trailingInset = 16;
+    this.inset = 16,
+    this.trailingInset = 16,
+  }) : _merge = false;
 
   const CupertinoGroupRow._switch({
     required this.title,
     this.subtitle,
     required Widget this.trailing,
     required this.enabled,
-  }) : leading = null,
+  }) : _merge = true,
+       leading = null,
        value = null,
+       valueSize = 17,
        disclosure = false,
        checked = null,
        onTap = null,
        onLongPress = null,
        minHeight = 48,
-       // CupertinoSwitch 四周自带 4 的留白。
-       _trailingInset = 12;
+       inset = 16,
+       trailingInset = switchInset;
+
+  /// 整行合成一个开关。
+  final bool _merge;
+
+  /// 行尾是开关时的右内边距：CupertinoSwitch 四周自带 4 的留白。
+  static const switchInset = 12.0;
 
   final Widget title;
   final Widget? subtitle;
   final Widget? leading;
 
-  /// 右侧的值：17、次要色。辅助功能字号下换到标题下一行。
+  /// 右侧的值：次要色。辅助功能字号下换到标题下一行。
   final String? value;
+
+  /// 值的字号；历史的时间为 15。
+  final double valueSize;
   final Widget? trailing;
 
   /// 披露箭头，只用于进入下一级的行。
@@ -122,7 +495,12 @@ class CupertinoGroupRow extends StatefulWidget {
   final VoidCallback? onLongPress;
   final bool enabled;
   final double minHeight;
-  final double _trailingInset;
+
+  /// 左内边距。
+  final double inset;
+
+  /// 右内边距；行尾是触控区 44 的小图标时为 9，让图标右缘仍距边 16。
+  final double trailingInset;
 
   @override
   State<CupertinoGroupRow> createState() => _CupertinoGroupRowState();
@@ -158,10 +536,18 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
         ? null
         : Text(
             row.value!,
-            style: body.copyWith(color: colors.textSecondary),
+            style: body.copyWith(
+              fontSize: row.valueSize,
+              color: colors.textSecondary,
+            ),
             maxLines: stacked ? null : 1,
             overflow: stacked ? null : TextOverflow.ellipsis,
           );
+    // 行尾的按钮、开关与整行各有各的操作，读屏时分成两个元素。
+    final split = switch (row.trailing) {
+      null || Icon() || Text() => false,
+      _ => !row._merge,
+    };
     final grey4 = c.CupertinoColors.systemGrey4.resolveFrom(context);
 
     // 只淡化图与文字：控件禁用时自己会变淡，不能再叠一次。
@@ -170,7 +556,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
 
     Widget line(double width) => Container(
       constraints: BoxConstraints(minHeight: row.minHeight),
-      padding: EdgeInsetsDirectional.only(end: row._trailingInset),
+      padding: EdgeInsetsDirectional.only(end: row.trailingInset),
       decoration: BoxDecoration(
         border: last
             ? null
@@ -208,7 +594,10 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               constraints: BoxConstraints(maxWidth: width * 0.65),
               child: dim(value),
             ),
-          ?row.trailing,
+          if (split)
+            Semantics(container: true, child: row.trailing)
+          else
+            ?row.trailing,
           if (row.checked ?? false)
             Icon(Icons.check_rounded, size: 18, color: colors.accent),
           if (row.disclosure)
@@ -248,7 +637,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               ),
             )
           : null,
-      padding: const EdgeInsetsDirectional.only(start: 16),
+      padding: EdgeInsetsDirectional.only(start: row.inset),
       child: Row(
         spacing: 12,
         children: [
@@ -278,15 +667,16 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
         ),
       );
     }
-    return MergeSemantics(
-      child: Semantics(
-        button: onTap != null,
-        enabled: row.onTap == null ? null : row.enabled,
-        selected: row.checked,
-        inMutuallyExclusiveGroup: row.checked == null ? null : true,
-        child: result,
-      ),
+    final merged = Semantics(
+      container: split,
+      customSemanticsActions: _CupertinoRowActions.maybeOf(context),
+      button: onTap != null,
+      enabled: row.onTap == null ? null : row.enabled,
+      selected: row.checked,
+      inMutuallyExclusiveGroup: row.checked == null ? null : true,
+      child: result,
     );
+    return split ? merged : MergeSemantics(child: merged);
   }
 }
 

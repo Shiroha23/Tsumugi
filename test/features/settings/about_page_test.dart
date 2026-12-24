@@ -229,70 +229,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('显示版本、GPL-3.0 声明与源码地址', (tester) async {
+    testWidgets('iOS 显示版本与 GPL-3.0 声明', (tester) async {
       await pump(tester);
       expect(find.text('版本 1.2.3+4'), findsOneWidget);
       expect(find.textContaining('GPL-3.0-or-later'), findsOneWidget);
-      expect(find.text(sourceRepositoryUrl), findsOneWidget);
-      expect(find.text(releasesUrl), findsOneWidget);
     });
 
-    for (final fluent in [false, true]) {
-      testWidgets(fluent ? 'Fluent 复制源码地址并显示浮动提示' : '复制源码地址', (tester) async {
-        String? copied;
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copied = (call.arguments as Map)['text'] as String;
-            }
-            return null;
-          },
-        );
-        addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
-            null,
-          ),
-        );
-        await pump(tester, fluent: fluent);
-        await tester.tap(
-          fluent ? find.text('源码仓库') : findTooltip('复制地址').first,
-        );
-        if (fluent) {
-          await tester.pumpAndSettle();
-        } else {
-          await tester.pump();
-        }
-        expect(copied, sourceRepositoryUrl);
-        final message = find.text('已复制');
-        expect(message, findsOneWidget);
-        if (fluent) {
-          expect(
-            find.ancestor(of: message, matching: find.byType(f.FlyoutContent)),
-            findsOneWidget,
-          );
-        }
-      });
-    }
-
-    testWidgets('打开第三方许可证页', (tester) async {
-      LicenseRegistry.reset();
-      addTearDown(LicenseRegistry.reset);
-      LicenseRegistry.addLicense(
-        () => Stream.value(
-          const LicenseEntryWithLineBreaks(['FFmpeg'], 'license text'),
-        ),
-      );
-      await pump(tester);
-      await tester.tap(find.text('第三方许可证'));
-      await tester.pumpAndSettle();
-      expect(find.text('FFmpeg'), findsOneWidget);
-    });
-
-    testWidgets('安卓：链接用浏览器打开，失败时改为复制', (tester) async {
-      final opened = <Uri>[];
-      var fail = false;
+    testWidgets('Fluent 复制源码地址并显示浮动提示', (tester) async {
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -309,32 +252,67 @@ void main() {
           null,
         ),
       );
-      final app = AppHarness(
-        FakeFactory(),
-        style: AppPlatformStyle.material,
-        overrides: [
-          appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
-          openInBrowserProvider.overrideWithValue((uri) async {
-            if (fail) throw PlatformException(code: 'none');
-            opened.add(uri);
-          }),
-        ],
-      );
-      app.router.go(MeRoutes.about);
-      await app.pump(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('版本 1.2.3+4 · GPL-3.0-or-later'), findsOneWidget);
+      await pump(tester, fluent: true);
       await tester.tap(find.text('源码仓库'));
       await tester.pumpAndSettle();
-      expect(opened, [Uri.parse(sourceRepositoryUrl)]);
-      expect(copied, isNull);
-      fail = true;
-      await tester.tap(find.text('发布与原生组件源码包'));
-      await tester.pumpAndSettle();
-      expect(copied, releasesUrl);
-      expect(find.text('无法打开浏览器，已复制链接'), findsOneWidget);
-      await app.dispose(tester);
+      expect(copied, sourceRepositoryUrl);
+      final message = find.text('已复制');
+      expect(message, findsOneWidget);
+      expect(
+        find.ancestor(of: message, matching: find.byType(f.FlyoutContent)),
+        findsOneWidget,
+      );
     });
+
+    for (final style in [
+      AppPlatformStyle.material,
+      AppPlatformStyle.cupertino,
+    ]) {
+      testWidgets('${style.name}：链接用浏览器打开，失败时改为复制', (tester) async {
+        final opened = <Uri>[];
+        var fail = false;
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        final app = AppHarness(
+          FakeFactory(),
+          style: style,
+          overrides: [
+            appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
+            openInBrowserProvider.overrideWithValue((uri) async {
+              if (fail) throw PlatformException(code: 'none');
+              opened.add(uri);
+            }),
+          ],
+        );
+        app.router.go(MeRoutes.about);
+        await app.pump(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('源码仓库'));
+        await tester.pumpAndSettle();
+        expect(opened, [Uri.parse(sourceRepositoryUrl)]);
+        expect(copied, isNull);
+        fail = true;
+        await tester.tap(find.textContaining('原生组件源码包'));
+        await tester.pumpAndSettle();
+        expect(copied, releasesUrl);
+        expect(find.text('无法打开浏览器，已复制链接'), findsOneWidget);
+        await app.dispose(tester);
+      });
+    }
 
     testWidgets('安卓第三方许可证：列表、筛选与全文', (tester) async {
       LicenseRegistry.reset();
@@ -379,6 +357,38 @@ void main() {
       expect(find.text('2 条许可证'), findsOneWidget);
       expect(find.text('body one'), findsOneWidget);
       expect(find.byType(SelectionArea), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('iOS 第三方许可证：条数、筛选与全文', (tester) async {
+      LicenseRegistry.reset();
+      addTearDown(LicenseRegistry.reset);
+      LicenseRegistry.addLicense(
+        () => Stream.fromIterable(const [
+          LicenseEntryWithLineBreaks(['example_widgets'], 'body one'),
+          LicenseEntryWithLineBreaks([
+            'example_widgets',
+            'example_http',
+          ], 'Copyright B'),
+        ]),
+      );
+      final app = AppHarness(FakeFactory(), style: AppPlatformStyle.cupertino);
+      app.router.go(MeRoutes.about);
+      await app.pump(tester);
+      await tester.tap(find.text('第三方许可证'));
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.path, MeRoutes.licenses);
+      expect(find.text('1 条'), findsOneWidget);
+      expect(find.text('2 条'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('licenses-filter')),
+        'WIDGETS',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('example_http'), findsNothing);
+      await tester.tap(find.text('example_widgets'));
+      await tester.pumpAndSettle();
+      expect(find.text('body one'), findsOneWidget);
       await app.dispose(tester);
     });
 

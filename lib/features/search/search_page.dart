@@ -5,14 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/library/providers.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
-import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -85,13 +86,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void _submit() =>
       ref.read(sourceSearchControllerProvider.notifier).search(_text.text);
 
+  /// 有已启用源的类型。
+  Set<MediaType> _enabledTypes() => {
+    for (final s
+        in ref.watch(installedSourcesProvider()).value ??
+            const <InstalledSource>[])
+      if (s.enabled) s.type,
+  };
+
   Widget _materialView(SearchState state) {
-    final enabled = {
-      for (final s
-          in ref.watch(installedSourcesProvider()).value ??
-              const <InstalledSource>[])
-        if (s.enabled) s.type,
-    };
+    final enabled = _enabledTypes();
     final insets = materialPageInsets(context, besideRail: false);
     return AppSearchView(
       fieldKey: const ValueKey('search-field'),
@@ -160,6 +164,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         ),
       );
     }
+    return _cupertinoView(state);
+  }
+
+  /// iOS（ios.md §5.2、画板 2）。底部搜索框要用原生控件，定下来之前输入框在页面顶部。
+  Widget _cupertinoView(SearchState state) {
+    final enabled = _enabledTypes();
+    final insets = cupertinoPageInsets(context);
+    final search = ref.read(sourceSearchControllerProvider.notifier);
     return AppPage(
       title: '搜索',
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
@@ -167,13 +179,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           ? null
           : AppIconButton(
               label: '关闭',
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.close_rounded),
               onPressed: () => context.go('/library'),
             ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: insets,
             child: AppTextField(
               key: const ValueKey('search-field'),
               controller: _text,
@@ -181,38 +194,168 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               autofocus: !_hasInitialQuery,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
-              hintText: '输入关键词',
-              prefix: const AppIcon(Icons.search),
+              hintText: '搜索收藏和所有源',
+              prefix: const Icon(Icons.search_rounded),
               compact: true,
-              suffix: AppIconButton(
-                label: '搜索',
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: _submit,
+            ),
+          ),
+          // 只列有已启用源的类型；只有一种时不用筛选。
+          if (enabled.length > 1)
+            Padding(
+              padding: insets.copyWith(top: 6),
+              child: cupertinoSegmentedWidth(
+                context,
+                AppSegmented<Object>(
+                  segments: [
+                    const AppSegment(value: '全部', label: Text('全部')),
+                    for (final t in MediaType.values.where(enabled.contains))
+                      AppSegment(value: t, label: Text(t.label)),
+                  ],
+                  selected: state.type ?? '全部',
+                  onChanged: (value) =>
+                      search.setType(value is MediaType ? value : null),
+                ),
               ),
             ),
+          Expanded(child: _CupertinoResults(state: state)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 已加载完且没有结果的源折叠到末尾一行。
+bool _isEmptyGroup(SourceSearchGroup g) =>
+    !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
+
+class _CupertinoResults extends StatefulWidget {
+  const _CupertinoResults({required this.state});
+
+  final SearchState state;
+
+  @override
+  State<_CupertinoResults> createState() => _CupertinoResultsState();
+}
+
+class _CupertinoResultsState extends State<_CupertinoResults> {
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(_CupertinoResults old) {
+    super.didUpdateWidget(old);
+    if (old.state.keyword != widget.state.keyword) _expanded = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final insets = cupertinoPageInsets(context);
+    if (!state.started) {
+      return const SingleChildScrollView(
+        child: CupertinoStatusView(
+          icon: Icons.search_rounded,
+          title: '搜索收藏和所有源',
+          description: '输入关键词后，各个源的结果会分别列出。',
+          top: 96,
+        ),
+      );
+    }
+    final none = state.groups.where(_isEmptyGroup).toList();
+    return ListView(
+      padding: EdgeInsets.only(
+        top: 4,
+        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        _ShelfMatches(keyword: state.keyword, type: state.type),
+        if (state.groups.isEmpty)
+          CupertinoStatusView(
+            icon: Icons.extension_off_outlined,
+            title: '没有已启用的${state.type?.label ?? ''}源',
+            description: '在「源」页的「管理」里导入并启用。',
+            top: 64,
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                for (final t in MediaType.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: AppChoiceChip(
-                      label: Text(t.label),
-                      selected: state.type == t,
-                      onSelected: (_) => ref
-                          .read(sourceSearchControllerProvider.notifier)
-                          .setType(t),
-                    ),
-                  ),
-              ],
+        for (final group in state.groups)
+          if (!_isEmptyGroup(group))
+            _GroupSection(
+              group: group,
+              type: group.type,
+              keyword: state.keyword,
+            ),
+        if (none.isNotEmpty) ...[
+          Padding(
+            padding: insets.copyWith(top: 4),
+            child: _NoResultsToggle(
+              key: const ValueKey('search-no-results'),
+              count: none.length,
+              expanded: _expanded,
+              onTap: () => setState(() => _expanded = !_expanded),
             ),
           ),
-          const SizedBox(height: 8),
-          Expanded(child: _Results(state: state)),
+          if (_expanded)
+            Padding(
+              padding: insets,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  for (final g in none)
+                    Text(
+                      g.sourceName,
+                      key: ValueKey('search-group-${g.sourceId}'),
+                      style: AppTypography.of(context).body,
+                    ),
+                ],
+              ),
+            ),
         ],
+      ],
+    );
+  }
+}
+
+/// 「N 个源没有结果」：点开列出源名。
+class _NoResultsToggle extends StatelessWidget {
+  const _NoResultsToggle({
+    super.key,
+    required this.count,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.of(context).textSecondary;
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$count 个源没有结果',
+                  style: AppTypography.of(context).body.copyWith(color: color),
+                ),
+              ),
+              Icon(
+                expanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: color,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -235,9 +378,7 @@ class _MaterialResults extends StatelessWidget {
         top: 96,
       );
     }
-    bool empty(SourceSearchGroup g) =>
-        !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
-    final none = state.groups.where(empty).toList();
+    final none = state.groups.where(_isEmptyGroup).toList();
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
@@ -250,7 +391,7 @@ class _MaterialResults extends StatelessWidget {
             top: 64,
           ),
         for (final group in state.groups)
-          if (!empty(group))
+          if (!_isEmptyGroup(group))
             _GroupSection(
               group: group,
               type: group.type,
@@ -278,6 +419,7 @@ class _MaterialResults extends StatelessWidget {
   }
 }
 
+/// Windows 的结果列表。
 class _Results extends StatelessWidget {
   const _Results({required this.state});
 
@@ -285,9 +427,7 @@ class _Results extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final insets = AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? fluentPageInsets(context).copyWith(top: 0)
-        : EdgeInsets.zero;
+    final insets = fluentPageInsets(context).copyWith(top: 0);
     if (!state.started) {
       return Padding(
         padding: insets,
@@ -298,15 +438,13 @@ class _Results extends StatelessWidget {
       );
     }
     // 有结果、出错或仍在加载的源在前；已加载完且没有结果的源折叠到末尾一行。
-    bool empty(SourceSearchGroup g) =>
-        !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
     final shown = [
       for (final g in state.groups)
-        if (!empty(g)) g,
+        if (!_isEmptyGroup(g)) g,
     ];
     final none = [
       for (final g in state.groups)
-        if (empty(g)) g,
+        if (_isEmptyGroup(g)) g,
     ];
     return ListView(
       padding: insets.copyWith(bottom: 24),
@@ -359,7 +497,6 @@ class _ShelfMatches extends ConsumerWidget {
         if (e.item.title.toLowerCase().contains(needle)) e,
     ];
     if (matches.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return Column(
         key: const ValueKey('search-shelf'),
@@ -395,20 +532,19 @@ class _ShelfMatches extends ConsumerWidget {
         ),
       );
     }
-    return Column(
+    return Padding(
       key: const ValueKey('search-shelf'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            '收藏中（${matches.length}）',
-            style: theme.textTheme.titleSmall,
-          ),
-        ),
-        for (final entry in matches) _ShelfMatchTile(entry: entry),
-        const AppDivider(height: 1),
-      ],
+      padding: cupertinoPageInsets(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CupertinoSectionHeader(title: '收藏中'),
+          for (final (i, entry) in matches.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ShelfMatchTile(entry: entry),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -459,8 +595,6 @@ class _ShelfMatchTile extends ConsumerWidget {
       );
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      final page = progress?.page;
-      final count = progress?.pageCount;
       return AppCardRow(
         key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
         leading: CoverImage(
@@ -471,13 +605,7 @@ class _ShelfMatchTile extends ConsumerWidget {
           headers: item.coverHeaders,
         ),
         title: item.title,
-        subtitle: [
-          item.mediaType.label,
-          if (progress != null)
-            page != null && count != null && count > 0
-                ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
-                : fluentHistoryProgressLabel(progress),
-        ].join(' · '),
+        subtitle: _mobileSubtitle(progress),
         trailing: progress == null
             ? null
             : AppButton(
@@ -489,28 +617,49 @@ class _ShelfMatchTile extends ConsumerWidget {
         onTap: () => openFromLibrary(context, ref, item),
       );
     }
-    return AppListTile(
-      key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
-      leading: SizedBox(
-        width: 36,
-        child: CoverImage(
+    return CupertinoCard(
+      child: CupertinoGroupRow(
+        key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
+        minHeight: 74,
+        inset: 10,
+        trailingInset: 10,
+        leading: CoverImage(
+          width: 40,
+          borderRadius: BorderRadius.circular(6),
           sourceId: item.sourceId,
           url: item.cover,
           headers: item.coverHeaders,
         ),
+        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          _mobileSubtitle(progress),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: progress == null
+            ? null
+            : CupertinoActionButton(
+                style: CupertinoActionStyle.tinted,
+                label: '继续',
+                onPressed: () =>
+                    openFromLibrary(context, ref, item, progress: progress),
+              ),
+        onTap: () => openFromLibrary(context, ref, item),
       ),
-      title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: progress == null ? null : Text(progressLabel(progress)),
-      onTap: () => openFromLibrary(context, ref, item),
-      trailing: progress == null
-          ? null
-          : AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: () =>
-                  openFromLibrary(context, ref, item, progress: progress),
-              child: const Text('继续'),
-            ),
     );
+  }
+
+  /// 「小说 · 第 3 章 · 72%」。
+  String _mobileSubtitle(ItemProgress? progress) {
+    final page = progress?.page;
+    final count = progress?.pageCount;
+    return [
+      entry.item.mediaType.label,
+      if (progress != null)
+        page != null && count != null && count > 0
+            ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
+            : fluentHistoryProgressLabel(progress),
+    ].join(' · ');
   }
 }
 
@@ -528,7 +677,6 @@ class _GroupSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final error = group.error;
     final shape = watchCoverShape(ref, group.sourceId);
     void retry() => ref
@@ -614,42 +762,21 @@ class _GroupSection extends ConsumerWidget {
         ],
       );
     }
+    final insets = cupertinoPageInsets(context);
     return Column(
       key: ValueKey('search-group-${group.sourceId}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: 4),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  group.sourceName,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              if (error != null && group.items.isEmpty && !group.loading)
-                AppIcon(
-                  Icons.error_outline,
-                  size: 18,
-                  color: theme.colorScheme.error,
-                ),
-              if (group.loading && group.items.isEmpty)
-                const AppButton(
-                  variant: AppButtonVariant.text,
-                  onPressed: null,
-                  child: SkeletonLine(width: 40),
-                )
-              else if (group.items.isNotEmpty)
-                AppButton(
-                  variant: AppButtonVariant.text,
-                  key: ValueKey('search-all-${group.sourceId}'),
-                  onPressed: () => context.push(
-                    SourceHomeRoutes.path(group.sourceId, search: keyword),
-                  ),
-                  child: const Text('全部 ›'),
-                ),
-            ],
+          padding: insets,
+          child: CupertinoSectionHeader(
+            title: group.sourceName,
+            actionKey: ValueKey('search-all-${group.sourceId}'),
+            actionLabel: group.items.isEmpty ? null : '全部',
+            onAction: () => context.push(
+              SourceHomeRoutes.path(group.sourceId, search: keyword),
+            ),
           ),
         ),
         if (group.loading || group.items.isNotEmpty)
@@ -660,13 +787,15 @@ class _GroupSection extends ConsumerWidget {
             shape: shape,
           ),
         if (error != null)
-          SourceErrorView(
-            error: error,
-            sourceId: group.sourceId,
-            onRetry: retry,
-            compact: true,
+          Padding(
+            padding: insets.copyWith(top: group.items.isEmpty ? 0 : 12),
+            child: SourceErrorView(
+              error: error,
+              sourceId: group.sourceId,
+              onRetry: retry,
+              compact: true,
+            ),
           ),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -684,9 +813,6 @@ class _CardRow extends StatelessWidget {
   final List<SearchItem> items;
   final MediaType type;
   final CoverShape shape;
-
-  static const _gap = 8.0;
-  static const _padding = 16.0;
 
   /// 手机：封面宽 104（横版 200）、间距 10 的横滑一行；更宽时为一行网格，
   /// 列宽与封面网格相同，其余经「全部」查看。
@@ -706,7 +832,7 @@ class _CardRow extends StatelessWidget {
       return SizedBox(
         height:
             width / shape.aspectRatio +
-            SearchItemCard.titleGapOf(context) +
+            SearchItemCard.titleGap +
             SearchItemCard.titleHeight(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
@@ -775,59 +901,49 @@ class _CardRow extends StatelessWidget {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _material(context);
     }
-    final compact = WindowClass.of(context) == WindowClass.compact;
-    final cardWidth = shape == CoverShape.landscape
-        ? (compact ? 176.0 : 224.0)
-        : (compact ? 104.0 : 132.0);
-    final height =
-        cardWidth / shape.aspectRatio +
-        SearchItemCard.titleGap +
-        SearchItemCard.titleHeight(context);
-    final itemCount = items.isEmpty ? 8 : items.length;
-    Widget card(int index) => SizedBox(
-      width: cardWidth,
-      child: items.isEmpty
-          ? SearchItemCardSkeleton(shape: shape)
-          : SearchItemCard(
-              sourceId: sourceId,
-              item: items[index],
-              type: type,
-              shape: shape,
-            ),
-    );
+    return _cupertino(context);
+  }
 
-    if (compact) {
+  /// 手机：封面宽 104（横版 200）、间距 12；iPad 的列宽与封面网格相同。
+  /// 都是横滑一行，全部条目都能滑到。
+  Widget _cupertino(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final insets = cupertinoPageInsets(context);
+      final compact = WindowClass.of(context) == WindowClass.compact;
+      final double cardWidth;
+      final double gap;
+      if (compact) {
+        cardWidth = shape == CoverShape.landscape ? 200 : 104;
+        gap = 12;
+      } else {
+        final width = constraints.maxWidth - insets.horizontal;
+        final grid = cupertinoCoverGrid(context, width, shape: shape);
+        gap = grid.crossAxisSpacing;
+        cardWidth = gridColumnWidth(width, grid.crossAxisCount, gap);
+      }
       return SizedBox(
-        height: height,
+        height:
+            cardWidth / shape.aspectRatio +
+            SearchItemCard.titleGap +
+            SearchItemCard.titleHeight(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: _padding),
-          itemCount: itemCount,
-          separatorBuilder: (_, _) => const SizedBox(width: _gap),
-          itemBuilder: (_, i) => card(i),
+          padding: insets,
+          itemCount: items.isEmpty ? (compact ? 3 : 8) : items.length,
+          separatorBuilder: (_, _) => SizedBox(width: gap),
+          itemBuilder: (_, i) => SizedBox(
+            width: cardWidth,
+            child: items.isEmpty
+                ? SearchItemCardSkeleton(shape: shape)
+                : SearchItemCard(
+                    sourceId: sourceId,
+                    item: items[i],
+                    type: type,
+                    shape: shape,
+                  ),
+          ),
         ),
       );
-    }
-    // 一行网格：放得下几张就显示几张，其余经「全部 ›」查看。
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth - 2 * _padding;
-        final columns = ((width + _gap) / (cardWidth + _gap)).floor().clamp(
-          1,
-          itemCount,
-        );
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _padding),
-          child: SizedBox(
-            height: height,
-            child: Row(
-              spacing: _gap,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (var i = 0; i < columns; i++) card(i)],
-            ),
-          ),
-        );
-      },
-    );
-  }
+    },
+  );
 }
