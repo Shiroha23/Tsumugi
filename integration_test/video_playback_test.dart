@@ -29,6 +29,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/player_options.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -398,7 +399,7 @@ void main() {
       }
     }
 
-    bool playing() => find.byType(CircularProgressIndicator).evaluate().isEmpty;
+    bool playing() => find.byType(AppProgressRing).evaluate().isEmpty;
     Future<UnitProgress?> unit(String id) => container
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);

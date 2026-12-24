@@ -332,7 +332,7 @@ void main() {
       subtitlePrefs.values[_sourceId] = const SubtitleLabel('zh');
       router.push(VideoRoutes.player(_sourceId, _itemId, _ep1));
       bool playing() =>
-          find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+          find.byType(AppProgressRing).evaluate().isEmpty &&
           _found(findTooltip('字幕'));
       await _pumpUntil(tester, playing, reason: '离线开始播放');
       expect(find.textContaining('出错'), findsNothing);
