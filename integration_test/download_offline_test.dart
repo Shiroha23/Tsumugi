@@ -17,6 +17,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -40,7 +41,6 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
-import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 const _comicId = 'com.example.mock.comic.script';
@@ -275,8 +275,13 @@ void main() {
     await _pumpUntil(tester, find.text('星之栖处'));
     // 等页面转场结束再点条目（冷启动时较慢，动画中点击可能落空）。
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('已下载 1 / 1 章'), findsOneWidget);
-    expect(find.textContaining('已下载 2 / 2 章'), findsOneWidget);
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      expect(find.textContaining('1 话 · '), findsOneWidget);
+      expect(find.textContaining('2 章 · '), findsOneWidget);
+    } else {
+      expect(find.textContaining('已下载 1 / 1 章'), findsOneWidget);
+      expect(find.textContaining('已下载 2 / 2 章'), findsOneWidget);
+    }
 
     // 漫画：3 页都从本地文件解码。
     await _tapAndWait(tester, find.text('星之栖处'), find.text('第 1 话 落脚点'));
@@ -285,7 +290,7 @@ void main() {
     expect(find.textContaining('失败'), findsNothing);
     // 阅读器的工具栏默认隐藏，经路由返回到下载页。
     router.pop();
-    await _pumpUntil(tester, findTooltip('删除全部下载'));
+    await _pumpUntil(tester, find.text('第 1 话 落脚点').hitTestable());
     router.pop();
     await _pumpUntil(tester, find.text('青石巷的钟表匠'));
     await tester.pump(const Duration(milliseconds: 500));

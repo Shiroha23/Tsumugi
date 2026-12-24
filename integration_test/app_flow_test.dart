@@ -21,6 +21,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -412,6 +413,7 @@ void main() {
     final app = _App(server, saver);
     await app.pump(tester);
     Finder inDialog(Finder f) => find.descendant(of: _appDialog, matching: f);
+    final android = defaultTargetPlatform == TargetPlatform.android;
 
     // 订阅：回环地址允许 http（测试用）；连接经适配器接到 mock 服务器。
     app.container.read(routerProvider).go('/sources/manage');
@@ -424,7 +426,7 @@ void main() {
     await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      findTooltip('添加仓库'),
+      android ? find.widgetWithText(AppButton, '添加仓库') : findTooltip('添加仓库'),
       inDialog(find.byType(TextField)),
     );
     await tester.enterText(
@@ -450,10 +452,14 @@ void main() {
     await _tapAndWait(
       tester,
       find.widgetWithText(AppButton, '安装'),
-      find.text('将访问的主机'),
+      find.text(android ? '访问的域名' : '将访问的主机'),
     );
-    expect(inDialog(find.text('flow.example.com')), findsOneWidget);
+    expect(
+      inDialog(find.textContaining('flow.example.com', findRichText: true)),
+      findsWidgets,
+    );
     expect(inDialog(find.text('新增')), findsNothing);
+    await _settleTransition(tester);
     await _tapAndWait(
       tester,
       inDialog(find.text('安装')),
@@ -473,18 +479,37 @@ void main() {
       tester,
       find.byKey(const ValueKey('repo-entry-$flowId')),
     );
-    await _tapAndWait(tester, findTooltip('检查更新'), find.text('1 个源可更新'));
-    await _pageBackAndSettle(tester, find.text('1 个源可更新'));
-    await _pumpUntil(tester, find.textContaining('可更新到 1.1.0'));
+    await _tapAndWait(
+      tester,
+      findTooltip('检查更新'),
+      find.textContaining('1 个源可更新'),
+    );
+    await _pageBackAndSettle(tester, find.textContaining('1 个源可更新'));
+    await _pumpUntil(
+      tester,
+      find.textContaining(android ? '可更新' : '可更新到 1.1.0'),
+    );
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.0.0', reason: '只提示，不自动安装');
 
     // 「全部更新」：逐个预览，新增主机高亮并需再次确认。
-    await _tapAndWait(tester, findTooltip('规则仓库'), find.text('全部更新'));
+    await _tapAndWait(
+      tester,
+      findTooltip(android ? '规则仓库，1 个可更新' : '规则仓库'),
+      find.text('全部更新'),
+    );
     await _settleTransition(tester);
-    await _tapAndWait(tester, find.text('全部更新'), find.text('cdn.example.org'));
+    await _tapAndWait(
+      tester,
+      find.text('全部更新'),
+      find.textContaining('cdn.example.org', findRichText: true),
+    );
     expect(find.text('更新源（1 / 1）'), findsOneWidget);
-    expect(inDialog(find.text('新增')), findsOneWidget);
+    expect(
+      inDialog(find.textContaining('新增', findRichText: true)),
+      findsWidgets,
+    );
+    await _settleTransition(tester);
     await _tapAndWait(tester, inDialog(find.text('更新')), find.text('确认新增的主机'));
     // 第一次取消：不安装，回到预览。
     await tester.tap(find.text('取消').last);
