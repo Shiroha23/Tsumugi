@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
+import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../fluent_settings_page.dart';
+import '../material_settings_page.dart';
 import 'pending_source_dialog.dart';
 
 /// 设置 → WebDAV 同步（architecture §4.6）：服务器配置、立即同步、自动同步开关、最近的错误、待安装的源。
@@ -28,6 +30,18 @@ class SyncSettingsPage extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: _ServerForm(status: status),
           ),
+          if (status.configured && status.pending.isNotEmpty)
+            _PendingSources(status: status),
+          const _Notice(),
+        ],
+      );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return MaterialSettingsPage(
+        title: 'WebDAV 同步',
+        children: [
+          if (status.configured) _MaterialSyncStatus(status: status),
+          _ServerForm(status: status),
           if (status.configured && status.pending.isNotEmpty)
             _PendingSources(status: status),
           const _Notice(),
@@ -247,13 +261,25 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       );
     }
 
+    // 安卓的页面已带左右边距，字段间距 10（画板 A1-17）。
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final gap = SizedBox(height: material ? 10 : 12);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: material
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('服务器', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
+          if (material)
+            const AppGroupTitle(
+              '服务器',
+              padding: EdgeInsets.fromLTRB(4, 14, 4, 10),
+            )
+          else ...[
+            Text('服务器', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+          ],
           field(
             'WebDAV 地址',
             AppTextField(
@@ -266,7 +292,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
               helperText: '只支持 https',
             ),
           ),
-          const SizedBox(height: 12),
+          gap,
           field(
             '用户名',
             AppTextField(
@@ -276,7 +302,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
               labelText: '用户名',
             ),
           ),
-          const SizedBox(height: 12),
+          gap,
           field(
             '密码',
             AppTextField(
@@ -290,7 +316,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                   : '保存在系统的安全存储中',
             ),
           ),
-          const SizedBox(height: 12),
+          gap,
           field(
             '远端目录',
             AppTextField(
@@ -300,83 +326,113 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
               labelText: '远端目录',
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (!fluent)
-                AppButton(
-                  onPressed: _busy ? null : _save,
-                  child: const Text('保存'),
+          gap,
+          if (material)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    AppButton(
+                      variant: AppButtonVariant.outlined,
+                      onPressed: _busy ? null : _test,
+                      child: const Text('测试连接'),
+                    ),
+                    AppButton(
+                      onPressed: _busy ? null : _save,
+                      child: const Text('保存'),
+                    ),
+                  ],
                 ),
-              AppButton(
-                variant: AppButtonVariant.secondary,
-                onPressed: _busy ? null : _test,
-                icon: fluent && _busy && _testingConnection
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: AppProgressRing(strokeWidth: 2),
-                      )
-                    : null,
-                child: const Text('测试连接'),
-              ),
-              if (fluent)
+                if (configured)
+                  AppButton(
+                    variant: AppButtonVariant.dangerText,
+                    onPressed: _busy ? null : _clear,
+                    child: const Text('删除配置'),
+                  ),
+              ],
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!fluent)
+                  AppButton(
+                    onPressed: _busy ? null : _save,
+                    child: const Text('保存'),
+                  ),
                 AppButton(
-                  onPressed: _busy ? null : _save,
-                  child: const Text('保存'),
+                  variant: AppButtonVariant.secondary,
+                  onPressed: _busy ? null : _test,
+                  icon: fluent && _busy && _testingConnection
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: AppProgressRing(strokeWidth: 2),
+                        )
+                      : null,
+                  child: const Text('测试连接'),
                 ),
-              if (configured)
-                AppButton(
-                  variant: fluent
-                      ? AppButtonVariant.dangerText
-                      : AppButtonVariant.text,
-                  onPressed: _busy ? null : _clear,
-                  child: const Text('删除配置'),
-                ),
-              if (connectionMessage != null)
-                Builder(
-                  builder: (context) {
-                    final theme = f.FluentTheme.of(context);
-                    final color = _messageIsError
-                        ? theme.resources.systemFillColorCritical
-                        : theme.resources.systemFillColorSuccess;
-                    return Semantics(
-                      liveRegion: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: [
-                          Icon(
-                            _messageIsError
-                                ? f.WindowsIcons.error
-                                : f.WindowsIcons.check_mark,
-                            color: color,
-                            size: 16,
-                          ),
-                          Flexible(
-                            child: Text(
-                              connectionMessage,
-                              style: theme.typography.caption?.copyWith(
-                                color: color,
+                if (fluent)
+                  AppButton(
+                    onPressed: _busy ? null : _save,
+                    child: const Text('保存'),
+                  ),
+                if (configured)
+                  AppButton(
+                    variant: fluent
+                        ? AppButtonVariant.dangerText
+                        : AppButtonVariant.text,
+                    onPressed: _busy ? null : _clear,
+                    child: const Text('删除配置'),
+                  ),
+                if (connectionMessage != null)
+                  Builder(
+                    builder: (context) {
+                      final theme = f.FluentTheme.of(context);
+                      final color = _messageIsError
+                          ? theme.resources.systemFillColorCritical
+                          : theme.resources.systemFillColorSuccess;
+                      return Semantics(
+                        liveRegion: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            Icon(
+                              _messageIsError
+                                  ? f.WindowsIcons.error
+                                  : f.WindowsIcons.check_mark,
+                              color: color,
+                              size: 16,
+                            ),
+                            Flexible(
+                              child: Text(
+                                connectionMessage,
+                                style: theme.typography.caption?.copyWith(
+                                  color: color,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
           if (_message case final m? when connectionMessage == null) ...[
             const SizedBox(height: 8),
-            Text(
-              m,
-              style: TextStyle(
-                color: _messageIsError
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.primary,
+            Semantics(
+              liveRegion: material,
+              child: Text(
+                m,
+                style: TextStyle(
+                  color: _messageIsError
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
               ),
             ),
           ],
@@ -391,6 +447,88 @@ String _formatTime(int ms) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
+
+/// 「今天 21:40」「昨天 09:16」；更早的给出日期。
+String _friendlyTime(int ms) {
+  final t = DateTime.fromMillisecondsSinceEpoch(ms);
+  final now = DateTime.now();
+  final clock = _formatTime(ms).substring(11);
+  final day = DateTime(t.year, t.month, t.day);
+  if (day == DateTime(now.year, now.month, now.day)) return '今天 $clock';
+  if (day == DateTime(now.year, now.month, now.day - 1)) return '昨天 $clock';
+  return _formatTime(ms);
+}
+
+/// 安卓的同步状态（画板 A1-17）：状态卡片、出错说明与「自动同步」开关。
+class _MaterialSyncStatus extends ConsumerWidget {
+  const _MaterialSyncStatus({required this.status});
+
+  final SyncStatus status;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(syncRunningProvider).value ?? false;
+    final service = ref.read(syncServiceProvider);
+    Future<void> sync() async {
+      try {
+        await service.sync();
+      } on SyncException {
+        // 错误显示在下方的卡片里。
+      }
+    }
+
+    const when = '启动、回到前台、以及本地有改动后 2 分钟内';
+    final last = status.lastSyncAt;
+    final attempt = status.lastAttemptAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        AppInfoCard(
+          icon: Icons.sync,
+          title: last == null ? '尚未同步' : '上次同步：${_friendlyTime(last)}',
+          message: status.enabled ? '$when自动同步。' : '自动同步已关闭。',
+          actions: [
+            AppButton(
+              onPressed: running ? null : sync,
+              child: Text(running ? '正在同步…' : '立即同步'),
+            ),
+          ],
+        ),
+        if (status.lastError case final error?)
+          AppInfoCard(
+            error: true,
+            icon: Icons.error_outline,
+            title: '同步失败',
+            message: [
+              error,
+              if (attempt != null) '最近一次尝试：${_friendlyTime(attempt)}',
+            ].join('\n'),
+          ),
+        if (status.conditionalUnsupported)
+          const AppInfoCard(
+            icon: Icons.warning_amber,
+            title: '服务器不支持并发保护',
+            message: _conditionalUnsupported,
+          ),
+        AppSettingsGroup(
+          children: [
+            AppSwitchTile(
+              title: const Text('自动同步'),
+              subtitle: const Text(when),
+              value: status.enabled,
+              onChanged: (v) => service.store.setEnabled(v),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+const _conditionalUnsupported =
+    '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
+    '删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。';
 
 class _SyncControls extends ConsumerWidget {
   const _SyncControls({required this.status});
@@ -491,10 +629,7 @@ class _SyncControls extends ConsumerWidget {
             setting: true,
             leading: Icon(Icons.warning_amber),
             title: Text('服务器不支持并发保护'),
-            subtitle: Text(
-              '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
-              '删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。',
-            ),
+            subtitle: Text(_conditionalUnsupported),
           ),
       ],
     );
@@ -512,6 +647,9 @@ class _PendingSources extends ConsumerWidget {
     final service = ref.read(syncServiceProvider);
     final active = status.pending.where((p) => !p.dismissed).toList();
     final dismissed = status.pending.where((p) => p.dismissed).toList();
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _material(context, service, active, dismissed);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -564,16 +702,78 @@ class _PendingSources extends ConsumerWidget {
       ],
     );
   }
+
+  Widget _material(
+    BuildContext context,
+    SyncService service,
+    List<PendingSource> active,
+    List<PendingSource> dismissed,
+  ) {
+    Widget row(PendingSource p, String subtitle, List<Widget> buttons) =>
+        AppListTile(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          title: Text(p.name),
+          subtitle: Text(subtitle, style: AppTypography.of(context).supporting),
+          trailing: Wrap(spacing: 4, children: buttons),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppGroupTitle('待安装的源'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            '其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。',
+            style: _noteStyle(context),
+          ),
+        ),
+        AppSettingsGroup(
+          children: [
+            for (final p in active)
+              row(p, '${p.isUpdate ? '更新' : '新源'} · ${p.version}', [
+                AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: () => service.dismissPending(p),
+                  child: const Text('忽略'),
+                ),
+                AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => showPendingSourceDialog(context, p),
+                  child: const Text('预览'),
+                ),
+              ]),
+            for (final p in dismissed)
+              row(p, '已忽略 · ${p.version}', [
+                AppButton(
+                  variant: AppButtonVariant.text,
+                  onPressed: () => service.dismissPending(p, dismissed: false),
+                  child: const Text('恢复'),
+                ),
+              ]),
+          ],
+        ),
+      ],
+    );
+  }
 }
+
+/// 说明文字（安卓：13、行高 1.5）。
+TextStyle _noteStyle(BuildContext context) =>
+    AppTypography.of(context).supporting.copyWith(height: 1.5);
 
 class _Notice extends StatelessWidget {
   const _Notice();
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final style = material
+        ? _noteStyle(context)
+        : Theme.of(context).textTheme.bodySmall;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: material
+          ? const EdgeInsets.only(top: 10)
+          : const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

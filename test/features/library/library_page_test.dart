@@ -122,8 +122,11 @@ void main() {
     expect(find.byType(SkeletonBox), findsNothing);
     expect(find.text('作品 a'), findsOneWidget);
     expect(find.text('作品 b'), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(Card)), cardPosition);
-    expect(tester.getSize(find.byType(Card)), cardSize);
+    final recentCard = find.byKey(
+      const ValueKey('continue-com.example.comic-b'),
+    );
+    expect(tester.getTopLeft(recentCard), cardPosition);
+    expect(tester.getSize(recentCard), cardSize);
     final cover = find.descendant(
       of: find.byKey(const ValueKey('shelf-com.example.comic-a')),
       matching: find.byType(CoverImage),
@@ -324,7 +327,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('长按和右键都可打开取消收藏的确认框', (tester) async {
+  testWidgets('长按和右键都可取消收藏，直接移出并可撤销', (tester) async {
     await tester.runAsync(() => library.add(item('a')));
     await pumpPage(tester);
 
@@ -332,11 +335,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消收藏'));
     await tester.pumpAndSettle();
-    expect(find.text('取消收藏'), findsOneWidget);
-    // 取消不移出。
-    await tester.tap(find.text('取消'));
+    expect(find.text('还没有收藏'), findsOneWidget);
+    expect(find.text('已取消收藏「作品 a」'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
     await tester.pumpAndSettle();
     expect(find.text('作品 a'), findsOneWidget);
+    expect(
+      await tester.runAsync(() => library.contains('com.example.comic', 'a')),
+      isTrue,
+    );
 
     final mouse = await tester.createGesture(
       kind: PointerDeviceKind.mouse,
@@ -347,8 +354,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('取消收藏'), findsOneWidget);
     await tester.tap(find.text('取消收藏'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '确认取消收藏'));
     await tester.pumpAndSettle();
     expect(find.text('还没有收藏'), findsOneWidget);
     expect(find.text('已取消收藏「作品 a」'), findsOneWidget);
@@ -400,7 +405,7 @@ void main() {
     expect(find.text('全部历史'), findsOneWidget);
     final card = find.byKey(const ValueKey('continue-com.example.comic-a'));
     expect(
-      find.descendant(of: card, matching: find.text('第 3 话 · 第 12/20 页')),
+      find.descendant(of: card, matching: find.text('第 3 话 · 60%')),
       findsOneWidget,
     );
     expect(
@@ -438,6 +443,28 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('删除唯一一条历史后仍给出「撤销」', (tester) async {
+    await tester.runAsync(
+      () => history.recordProgress(
+        item('a'),
+        unitId: 'c3',
+        unitTitle: '第 3 话',
+        page: 11,
+        pageCount: 20,
+      ),
+    );
+    await pumpPage(tester, page: const HistoryPage());
+    await tester.longPress(find.text('作品 a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有阅读记录'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('第 3 话 · 第 12/20 页'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('历史页列出最近阅读与进度，可删除与清空', (tester) async {
     await tester.runAsync(() async {
       await history.recordProgress(
@@ -458,24 +485,34 @@ void main() {
 
     expect(find.text('作品 a'), findsOneWidget);
     expect(find.textContaining('第 3 话 · 第 12/20 页'), findsOneWidget);
-    expect(find.textContaining('刚刚'), findsNWidgets(2));
+    expect(find.text('今天'), findsOneWidget);
 
     await tester.tap(find.text('作品 a'));
     await tester.pumpAndSettle();
     expect(opened.single.$2?.unitId, 'c3');
 
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(ListTile, '作品 b'),
-        matching: findTooltip('删除记录'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('作品 b'), findsNothing);
+    Future<void> removeB() async {
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, '作品 b'),
+          matching: findTooltip('更多'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除记录'));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(findTooltip('清空历史'));
+    await removeB();
+    expect(find.text('作品 b'), findsNothing);
+    await tester.tap(find.text('撤销'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '清空'));
+    expect(find.text('作品 b'), findsOneWidget);
+
+    await tester.tap(findTooltip('清除全部历史'));
+    await tester.pumpAndSettle();
+    expect(find.text('清除全部历史？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '清除'));
     await tester.pumpAndSettle();
     expect(find.text('还没有阅读记录'), findsOneWidget);
     await unmount(tester);

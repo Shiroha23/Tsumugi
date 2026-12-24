@@ -1,12 +1,16 @@
 import '../../shared/ui/adaptive/adaptive.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/download/providers.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
+import '../downloads/downloads_view.dart' show formatBytes;
 import '../settings/fluent_settings_page.dart';
+import '../settings/material_settings_page.dart';
 import 'me_routes.dart';
 
 /// 「我的」：记录（历史、下载）与设置（architecture §4.7）。原设置页并入这里。
@@ -45,6 +49,9 @@ class MePage extends StatelessWidget {
           ),
         ],
       );
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return const _MaterialMePage();
     }
     return AppPage(
       largeTitle: true,
@@ -97,6 +104,61 @@ class MePage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 安卓「我的」（android.md §5.8、画板 A1-11）。
+class _MaterialMePage extends ConsumerWidget {
+  const _MaterialMePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final downloads = ref.watch(downloadItemsProvider).value?.length;
+    final bytes = ref.watch(downloadTotalBytesProvider).value;
+    Widget row(IconData icon, String title, String subtitle, String route) =>
+        AppListTile(
+          leading: Icon(AppIcons.of(context, icon)),
+          title: Text(title),
+          subtitle: Text(subtitle),
+          onTap: () => context.push(route),
+        );
+    return MaterialSettingsPage(
+      title: '我的',
+      largeTitle: true,
+      children: [
+        const AppGroupTitle('记录', padding: EdgeInsets.fromLTRB(4, 4, 4, 8)),
+        AppSettingsGroup(
+          children: [
+            row(Icons.history, '历史', '最近阅读与观看的进度', MeRoutes.history),
+            row(
+              Icons.download_outlined,
+              '下载',
+              downloads == null || downloads == 0
+                  ? '还没有下载'
+                  : [
+                      '已下载 $downloads 部',
+                      if (bytes != null) '占用 ${formatBytes(bytes)}',
+                    ].join(' · '),
+              MeRoutes.downloads,
+            ),
+          ],
+        ),
+        AppSettingsGroup(
+          title: '设置',
+          children: [
+            row(Icons.contrast, '外观', '主题与颜色', MeRoutes.appearance),
+            row(
+              Icons.smart_display_outlined,
+              '视频',
+              '后台播放与锁屏控制',
+              MeRoutes.video,
+            ),
+            row(Icons.sync, 'WebDAV 同步', '在多台设备间同步收藏、进度与源', MeRoutes.sync),
+            row(Icons.info_outline, '关于 Tsumugi', '版本、许可证与源码', MeRoutes.about),
+          ],
+        ),
+      ],
     );
   }
 }

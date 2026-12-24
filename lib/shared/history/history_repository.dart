@@ -287,6 +287,28 @@ class HistoryRepository {
     }
   });
 
+  /// 同 [removeHistory]，返回把删掉的历史与各章进度放回去的操作；没有记录时返回 null。
+  /// 期间又有新进度时保留新的。
+  Future<Future<void> Function()?> removeHistoryWithUndo(
+    String sourceId,
+    String itemId,
+  ) => _db.transaction(() async {
+    final item = await _itemQuery(sourceId, itemId).getSingleOrNull();
+    if (item == null) return null;
+    final units =
+        await (_db.select(_units)..where(
+              (t) => t.sourceId.equals(sourceId) & t.itemId.equals(itemId),
+            ))
+            .get();
+    await removeHistory(sourceId, itemId);
+    return () => _db.transaction(() async {
+      await _db.into(_items).insert(item, mode: InsertMode.insertOrIgnore);
+      for (final unit in units) {
+        await _db.into(_units).insert(unit, mode: InsertMode.insertOrIgnore);
+      }
+    });
+  });
+
   /// 清空全部历史与进度。
   Future<void> clearHistory() => _db.transaction(() async {
     await _db.delete(_items).go();

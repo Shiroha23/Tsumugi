@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/media_session/media_session.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/platform_style.dart';
+import 'material_settings_page.dart';
 import '../../shared/video/video_settings.dart';
 
 /// 「视频」设置（Android / iOS 的后台播放开关）。Windows 不提供这一页
@@ -57,6 +59,28 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return MaterialSettingsPage(
+        title: '视频',
+        children: [
+          const AppGroupTitle('播放', padding: EdgeInsets.fromLTRB(4, 0, 4, 8)),
+          AppSettingsGroup(
+            children: [
+              AppSwitchTile(
+                title: const Text('后台继续播放'),
+                subtitle: const Text(
+                  '切到后台或锁屏时继续播放声音，并在锁屏和通知栏显示播放控件。下次打开播放页时生效。',
+                ),
+                value: _settings?.backgroundPlayback ?? false,
+                onChanged: _settings == null || _saving
+                    ? null
+                    : _setBackgroundPlayback,
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     return AppPage(
       title: '视频',
       body: ListView(

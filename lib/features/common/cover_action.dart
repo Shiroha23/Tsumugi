@@ -42,6 +42,7 @@ class CoverAction extends StatelessWidget {
     this.actions,
     this.borderRadius,
     this.fluentCard = false,
+    this.sheet,
   });
 
   final String label;
@@ -51,13 +52,19 @@ class CoverAction extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool fluentCard;
 
+  /// 安卓长按面板头部的作品信息；没有时标题用 [label]。
+  final ({String title, String? subtitle, Widget? cover})? sheet;
+
   @override
   Widget build(BuildContext context) {
     final corners =
         borderRadius ?? BorderRadius.circular(AppTokens.coverRadius(context));
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     void showActions([Offset? position]) => runAppContextAction(
       context: context,
-      title: label,
+      title: material ? sheet?.title ?? label : label,
+      subtitle: sheet?.subtitle,
+      leading: sheet?.cover,
       position: position,
       actions:
           actions ??

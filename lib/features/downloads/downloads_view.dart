@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/download/providers.dart';
 import '../../shared/image/source_image.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -23,6 +25,8 @@ import '../novel/novel_routes.dart';
 import '../settings/fluent_settings_page.dart';
 import '../video/video_routes.dart';
 import 'download_routes.dart';
+
+part 'material_downloads.dart';
 
 /// 「我的 › 下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
 class DownloadsList extends ConsumerWidget {
@@ -76,14 +80,8 @@ class DownloadsList extends ConsumerWidget {
           ];
           final done = mine.where((u) => u.status == DownloadStatus.done);
           final source = sources[d.sourceId];
-          void open() => context.push(
-            DownloadRoutes.item(
-              d.sourceId,
-              d.itemId,
-              inShell:
-                  AppPlatformStyle.of(context) == AppPlatformStyle.material,
-            ),
-          );
+          void open() =>
+              context.push(DownloadRoutes.item(d.sourceId, d.itemId));
           void showActions([Offset? position]) => runAppContextAction(
             context: context,
             title: d.item.title,
@@ -413,27 +411,45 @@ class DownloadItemPage extends ConsumerWidget {
       );
     }
 
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final actions = [
+      if (active)
+        AppPageAction(
+          label: '全部暂停',
+          icon: Icons.pause,
+          onPressed: () => manager.pauseItem(sourceId, itemId),
+        ),
+      if (resumable)
+        AppPageAction(
+          label: '全部继续',
+          icon: Icons.play_arrow,
+          onPressed: () => manager.resumeItem(sourceId, itemId),
+        ),
+      AppPageAction(
+        label: '删除全部下载',
+        icon: Icons.delete_outline,
+        overflow: material,
+        onPressed: () => _confirmDelete(context, ref, title),
+      ),
+    ];
+    if (material) {
+      return _MaterialDownloadItemPage(
+        title: title,
+        unitLabel: switch (item?.item.mediaType) {
+          MediaType.video => '集',
+          MediaType.novel => '章',
+          _ => '话',
+        },
+        units: units,
+        loading: loading,
+        pausing: pausing,
+        actions: actions,
+        row: unitRow,
+      );
+    }
     return AppPage(
       title: title,
-      actions: [
-        if (active)
-          AppPageAction(
-            label: '全部暂停',
-            icon: Icons.pause,
-            onPressed: () => manager.pauseItem(sourceId, itemId),
-          ),
-        if (resumable)
-          AppPageAction(
-            label: '全部继续',
-            icon: Icons.play_arrow,
-            onPressed: () => manager.resumeItem(sourceId, itemId),
-          ),
-        AppPageAction(
-          label: '删除全部下载',
-          icon: Icons.delete_outline,
-          onPressed: () => _confirmDelete(context, ref, title),
-        ),
-      ],
+      actions: actions,
       body: loading
           ? const SkeletonList(tile: SkeletonTile(subtitleLines: 1))
           : ListView(children: [...rows(), const SizedBox(height: 24)]),
@@ -617,6 +633,57 @@ class _UnitTile extends ConsumerWidget {
         child: GestureDetector(onLongPress: showActions, child: row),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return AppActionRegion(
+        onContextMenu: showActions,
+        child: AppListTile(
+          padding: _rowPadding,
+          gap: 8,
+          title: title,
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                subtitle,
+                style: AppTypography.of(context).supporting.copyWith(
+                  color: retry ? Theme.of(context).colorScheme.error : null,
+                ),
+              ),
+              if (showProgress)
+                Container(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: AppProgressBar(value: u.completedFiles / u.totalFiles),
+                ),
+            ],
+          ),
+          onTap: onOpen,
+          onLongPress: showActions,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (pause || resume || retry)
+                AppIconButton(
+                  label: pause ? '暂停' : (resume ? '继续' : '重试'),
+                  variant: AppIconButtonVariant.tonal,
+                  icon: Icon(
+                    pause
+                        ? Icons.pause
+                        : (resume ? Icons.play_arrow : Icons.refresh),
+                  ),
+                  onPressed: pause ? pauseUnit : resumeUnit,
+                ),
+              AppIconButton(
+                label: '删除',
+                variant: AppIconButtonVariant.small,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: onDelete,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return AppActionRegion(
       onContextMenu: showActions,
       child: AppListTile(
@@ -677,6 +744,17 @@ class _UnitTile extends ConsumerWidget {
     },
   };
 }
+
+/// 只在 unit 增删或状态变化时重新统计占用（下载中的进度更新不触发全目录扫描）。
+void listenDownloadUsage(WidgetRef ref) => ref.listen(
+  allDownloadUnitsProvider.select(
+    (v) => {
+      for (final u in v.value ?? const <DownloadUnit>[])
+        '${u.sourceId}\n${u.itemId}\n${u.unitId}': u.status,
+    }.toString(),
+  ),
+  (_, _) => ref.invalidate(downloadTotalBytesProvider),
+);
 
 /// 字节数的简短显示：`512 B` / `1.2 MB`。
 String formatBytes(int bytes) {

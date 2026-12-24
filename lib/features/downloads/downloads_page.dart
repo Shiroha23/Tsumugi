@@ -54,6 +54,11 @@ class DownloadsPage extends ConsumerWidget {
         ),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return MaterialDownloadsPage(
+        onClear: () => DownloadUsageTile._confirmClear(context, ref),
+      );
+    }
     return AppPage(
       title: '下载',
       body: const Column(
@@ -94,16 +99,7 @@ class DownloadUsageTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final total = ref.watch(downloadTotalBytesProvider);
-    // 只在 unit 增删或状态变化时重新统计占用（下载中的进度更新不触发全目录扫描）。
-    ref.listen(
-      allDownloadUnitsProvider.select(
-        (v) => {
-          for (final u in v.value ?? const <DownloadUnit>[])
-            '${u.sourceId}\n${u.itemId}\n${u.unitId}': u.status,
-        }.toString(),
-      ),
-      (_, _) => ref.invalidate(downloadTotalBytesProvider),
-    );
+    listenDownloadUsage(ref);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final count = ref.watch(downloadItemsProvider).value?.length;
       final usage = switch (total) {

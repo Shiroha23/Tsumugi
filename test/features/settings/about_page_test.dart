@@ -11,10 +11,14 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/about/about_page.dart';
 import 'package:tsumugi/features/settings/about/fluent_licenses_page.dart';
 import 'package:tsumugi/features/settings/about/native_licenses.dart';
+import 'package:tsumugi/shared/webview/open_in_browser.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
+import '../../sources/runtime/runtime_support.dart';
 import '../../tooltip_finder.dart';
+import '../app_harness.dart';
 
 /// 直接从仓库的 `assets/` 读取，验证引用的许可证文件确实存在。
 class _DiskBundle extends CachingAssetBundle {
@@ -216,7 +220,10 @@ void main() {
                   style: AppPlatformStyle.fluent,
                   child: f.FluentApp(home: AboutPage()),
                 )
-              : const MaterialApp(home: AboutPage()),
+              : const AppPlatformStyleScope(
+                  style: AppPlatformStyle.cupertino,
+                  child: MaterialApp(home: AboutPage()),
+                ),
         ),
       );
       await tester.pumpAndSettle();
@@ -281,6 +288,98 @@ void main() {
       await tester.tap(find.text('第三方许可证'));
       await tester.pumpAndSettle();
       expect(find.text('FFmpeg'), findsOneWidget);
+    });
+
+    testWidgets('安卓：链接用浏览器打开，失败时改为复制', (tester) async {
+      final opened = <Uri>[];
+      var fail = false;
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final app = AppHarness(
+        FakeFactory(),
+        style: AppPlatformStyle.material,
+        overrides: [
+          appVersionProvider.overrideWith((ref) async => '1.2.3+4'),
+          openInBrowserProvider.overrideWithValue((uri) async {
+            if (fail) throw PlatformException(code: 'none');
+            opened.add(uri);
+          }),
+        ],
+      );
+      app.router.go(MeRoutes.about);
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('版本 1.2.3+4 · GPL-3.0-or-later'), findsOneWidget);
+      await tester.tap(find.text('源码仓库'));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse(sourceRepositoryUrl)]);
+      expect(copied, isNull);
+      fail = true;
+      await tester.tap(find.text('发布与原生组件源码包'));
+      await tester.pumpAndSettle();
+      expect(copied, releasesUrl);
+      expect(find.text('无法打开浏览器，已复制链接'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('安卓第三方许可证：列表、筛选与全文', (tester) async {
+      LicenseRegistry.reset();
+      addTearDown(LicenseRegistry.reset);
+      LicenseRegistry.addLicense(
+        () => Stream.fromIterable(const [
+          LicenseEntryWithLineBreaks([
+            'example_widgets',
+          ], 'Copyright A\n\nbody one'),
+          LicenseEntryWithLineBreaks([
+            'example_widgets',
+            'example_http',
+          ], 'Copyright B'),
+        ]),
+      );
+      final app = AppHarness(FakeFactory(), style: AppPlatformStyle.material);
+      app.router.go(MeRoutes.about);
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('第三方许可证'));
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.path, MeRoutes.licenses);
+      expect(find.byType(LicensePage), findsNothing);
+      expect(
+        tester.getSize(find.widgetWithText(AppListTile, 'example_http')).height,
+        56,
+      );
+      await tester.tap(findTooltip('筛选'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('licenses-filter')),
+        'HTTP',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('example_widgets'), findsNothing);
+      expect(find.text('example_http'), findsOneWidget);
+      // 关闭筛选后恢复全部。
+      await tester.tap(findTooltip('关闭筛选'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('example_widgets'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 条许可证'), findsOneWidget);
+      expect(find.text('body one'), findsOneWidget);
+      expect(find.byType(SelectionArea), findsOneWidget);
+      await app.dispose(tester);
     });
 
     testWidgets('Fluent 第三方许可证是应用内页面：列表、筛选与全文', (tester) async {

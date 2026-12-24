@@ -11,12 +11,13 @@ import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../me/me_routes.dart';
 import '../fluent_settings_page.dart';
+import 'material_about_page.dart';
 
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
 const sourceRepositoryUrl = 'https://github.com/Shiroha23/Tsumugi';
 const releasesUrl = '$sourceRepositoryUrl/releases';
 
-const _legalese =
+const aboutLegalese =
     'Copyright © Tsumugi contributors\n'
     '本程序是自由软件，按 GNU 通用公共许可证第 3 版或（按你的选择）任何更新版本'
     '（GPL-3.0-or-later）发布，不提供任何担保。';
@@ -35,6 +36,9 @@ class AboutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return const MaterialAboutPage();
+    }
     final version = ref.watch(appVersionProvider).value;
     final theme = Theme.of(context);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -75,7 +79,7 @@ class AboutPage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              _legalese,
+              aboutLegalese,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -103,7 +107,7 @@ class AboutPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(_legalese, style: theme.textTheme.bodyMedium),
+                Text(aboutLegalese, style: theme.textTheme.bodyMedium),
               ],
             ),
           ),
@@ -128,7 +132,7 @@ class AboutPage extends ConsumerWidget {
               context: context,
               applicationName: 'Tsumugi',
               applicationVersion: version,
-              applicationLegalese: _legalese,
+              applicationLegalese: aboutLegalese,
             ),
           ),
         ],

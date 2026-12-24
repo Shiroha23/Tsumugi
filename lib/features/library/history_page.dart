@@ -6,7 +6,9 @@ import '../../shared/history/providers.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -25,6 +27,7 @@ class HistoryPage extends ConsumerWidget {
     final history = ref.watch(recentHistoryProvider());
     final hasItems = history.value?.isNotEmpty ?? false;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final insets = fluent
         ? fluentPageInsets(context).copyWith(top: 0)
         : EdgeInsets.zero;
@@ -42,17 +45,33 @@ class HistoryPage extends ConsumerWidget {
           )
         else if (hasItems)
           AppPageAction(
-            label: '清空历史',
-            icon: Icons.delete_sweep_outlined,
+            label: material ? '清除全部历史' : '清空历史',
+            icon: material ? Icons.delete_outline : Icons.delete_sweep_outlined,
             onPressed: () => _confirmClear(context, ref),
           ),
       ],
       body: switch (history) {
+        AsyncData(:final value) when value.isEmpty && material =>
+          const MaterialStatusView(
+            icon: Icons.history,
+            title: '还没有阅读记录',
+            description: '读过或看过的内容会按日期列在这里。',
+          ),
         AsyncData(:final value) when value.isEmpty => Padding(
           padding: insets,
           child: const EmptyState(icon: Icons.history, message: '还没有阅读记录'),
         ),
         AsyncData(:final value) when fluent => _FluentHistoryList(value),
+        AsyncData(:final value) when material => _MaterialHistoryList(
+          value,
+          onRemove: (p) => _removeWithUndo(context, ref, p),
+        ),
+        AsyncError(:final error) when material => MaterialStatusView(
+          icon: Icons.error_outline,
+          title: '历史加载失败',
+          description: '$error',
+        ),
+        AsyncLoading() when material => const _MaterialHistorySkeleton(),
         AsyncData(:final value) => ListView.builder(
           padding: _historyPadding,
           itemCount: value.length,
@@ -77,16 +96,42 @@ class HistoryPage extends ConsumerWidget {
     );
   }
 
+  /// [context] 必须是页面的：删掉的那一行（或整个列表）可能先于提示被卸载。
+  Future<void> _removeWithUndo(
+    BuildContext context,
+    WidgetRef ref,
+    ItemProgress p,
+  ) async {
+    final undo = await ref
+        .read(historyRepositoryProvider)
+        .removeHistoryWithUndo(p.sourceId, p.itemId);
+    if (undo == null || !context.mounted) return;
+    showAppMessage(
+      context,
+      replace: true,
+      content: const Text('已删除 1 条记录'),
+      action: (label: '撤销', onPressed: undo),
+    );
+  }
+
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('清空历史'),
-      content: const Text('确定清空全部阅读历史与进度吗？此操作不可撤销。'),
+      icon: material ? Icons.delete_outline : null,
+      title: Text(material ? '清除全部历史？' : '清空历史'),
+      content: Text(
+        material
+            ? '所有阅读与观看记录都会删除，收藏和下载不受影响。此操作无法撤销。'
+            : '确定清空全部阅读历史与进度吗？此操作不可撤销。',
+      ),
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
           label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
               ? '清除全部'
+              : material
+              ? '清除'
               : '清空',
           onPressed: () => true,
           isDestructive: true,
@@ -100,6 +145,105 @@ class HistoryPage extends ConsumerWidget {
 const _historyPadding = EdgeInsets.symmetric(vertical: 8);
 const _historyCoverWidth = 42.0;
 
+/// 按本地日期分组，保持原有顺序；今天、昨天之外给出日期。
+List<(String, List<ItemProgress>)> _groupByDay(
+  List<ItemProgress> items, {
+  required bool alwaysYear,
+}) {
+  DateTime day(DateTime t) {
+    final local = t.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+
+  final now = DateTime.now();
+  final today = day(now);
+  final yesterday = DateTime(now.year, now.month, now.day - 1);
+  final groups = <DateTime, List<ItemProgress>>{};
+  for (final item in items) {
+    (groups[day(item.updatedAt)] ??= []).add(item);
+  }
+  String label(DateTime d) {
+    if (d == today) return '今天';
+    if (d == yesterday) return '昨天';
+    final year = alwaysYear || d.year != now.year ? '${d.year} 年 ' : '';
+    return '$year${d.month} 月 ${d.day} 日';
+  }
+
+  return [for (final entry in groups.entries) (label(entry.key), entry.value)];
+}
+
+String _clock(DateTime time) {
+  final local = time.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(local.hour)}:${two(local.minute)}';
+}
+
+/// 安卓历史（android.md §5.8、画板 A1-12）：日期小标题与高 72 的行。
+class _MaterialHistoryList extends StatelessWidget {
+  const _MaterialHistoryList(this.items, {required this.onRemove});
+
+  final List<ItemProgress> items;
+  final ValueChanged<ItemProgress> onRemove;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      for (final (label, items) in _groupByDay(items, alwaysYear: false)) ...[
+        SliverPadding(
+          padding: materialPageInsets(context),
+          sliver: SliverToBoxAdapter(
+            child: AppGroupTitle(
+              label,
+              padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
+            ),
+          ),
+        ),
+        SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (context, i) => _HistoryTile(
+            progress: items[i],
+            onRemove: () => onRemove(items[i]),
+          ),
+        ),
+      ],
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ],
+  );
+}
+
+class _MaterialHistorySkeleton extends StatelessWidget {
+  const _MaterialHistorySkeleton();
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+    padding: materialPageInsets(context).copyWith(top: 36),
+    itemCount: 8,
+    itemBuilder: (_, _) => const SizedBox(
+      height: _materialRowHeight,
+      child: Row(
+        spacing: 16,
+        children: [
+          SkeletonBox(width: _materialCoverWidth, height: 54, radius: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                SkeletonBox(width: 120, height: 16),
+                SkeletonBox(width: 180, height: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+const _materialRowHeight = 72.0;
+const _materialCoverWidth = 40.0;
+
 class _FluentHistoryList extends StatelessWidget {
   const _FluentHistoryList(this.items);
 
@@ -107,40 +251,18 @@ class _FluentHistoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    DateTime day(DateTime t) {
-      final local = t.toLocal();
-      return DateTime(local.year, local.month, local.day);
-    }
-
-    final now = DateTime.now();
-    final today = day(now);
-    final yesterday = DateTime(now.year, now.month, now.day - 1);
-    final groups = <DateTime, List<ItemProgress>>{};
-    for (final item in items) {
-      (groups[day(item.updatedAt)] ??= []).add(item);
-    }
+    final groups = _groupByDay(items, alwaysYear: true);
     final slivers = <Widget>[
-      for (final entry in groups.entries) ...[
+      for (final (i, (label, items)) in groups.indexed) ...[
         SliverPadding(
-          padding: EdgeInsets.only(
-            top: entry.key == groups.keys.first ? 0 : 16,
-            bottom: 8,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: FluentGroupHeading(
-              entry.key == today
-                  ? '今天'
-                  : entry.key == yesterday
-                  ? '昨天'
-                  : '${entry.key.year} 年 ${entry.key.month} 月 ${entry.key.day} 日',
-            ),
-          ),
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 16, bottom: 8),
+          sliver: SliverToBoxAdapter(child: FluentGroupHeading(label)),
         ),
         SliverList.builder(
-          itemCount: entry.value.length,
+          itemCount: items.length,
           itemBuilder: (context, index) => Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: _HistoryTile(progress: entry.value[index]),
+            child: _HistoryTile(progress: items[index]),
           ),
         ),
       ],
@@ -160,9 +282,12 @@ class _FluentHistoryList extends StatelessWidget {
 }
 
 class _HistoryTile extends ConsumerWidget {
-  const _HistoryTile({required this.progress});
+  const _HistoryTile({required this.progress, this.onRemove});
 
   final ItemProgress progress;
+
+  /// 安卓由页面删除并给出「撤销」。
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -170,6 +295,9 @@ class _HistoryTile extends ConsumerWidget {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     void open() => openFromLibrary(context, ref, p.item, progress: p);
     void openDetail() => openFromLibrary(context, ref, p.item);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _material(context, ref, open, openDetail);
+    }
     void remove() =>
         ref.read(historyRepositoryProvider).removeHistory(p.sourceId, p.itemId);
     void showActions([Offset? position]) => runAppContextAction(
@@ -202,9 +330,6 @@ class _HistoryTile extends ConsumerWidget {
         ref.watch(installedSourcesProvider()).value ?? [],
         p.sourceId,
       )?.name;
-      final local = p.updatedAt.toLocal();
-      final time =
-          '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
       return AppActionRegion(
         onContextMenu: showActions,
         child: FluentCardRow(
@@ -246,7 +371,7 @@ class _HistoryTile extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
           trailing: Text(
-            time,
+            _clock(p.updatedAt),
             style: theme.typography.caption?.copyWith(
               color: theme.resources.textFillColorSecondary,
             ),
@@ -285,6 +410,104 @@ class _HistoryTile extends ConsumerWidget {
           label: '删除记录',
           icon: const Icon(Icons.close),
           onPressed: remove,
+        ),
+        onTap: open,
+        onLongPress: showActions,
+      ),
+    );
+  }
+
+  Widget _material(
+    BuildContext context,
+    WidgetRef ref,
+    VoidCallback open,
+    VoidCallback openDetail,
+  ) {
+    final p = progress;
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final source = findInstalledSource(
+      ref.watch(installedSourcesProvider()).value ?? [],
+      p.sourceId,
+    )?.name;
+    final subtitle = [?source, fluentHistoryProgressLabel(p)].join(' · ');
+    final remove = onRemove!;
+    final insets = materialPageInsets(context);
+    Widget cover() => CoverImage(
+      width: _materialCoverWidth,
+      borderRadius: BorderRadius.circular(8),
+      sourceId: p.sourceId,
+      url: p.item.cover,
+      headers: p.item.coverHeaders,
+    );
+    final actions = <AppDialogAction<VoidCallback>>[
+      AppDialogAction(
+        label: '继续',
+        icon: Icons.play_arrow,
+        onPressed: () => open,
+      ),
+      AppDialogAction(
+        label: '详情',
+        icon: Icons.info_outline,
+        onPressed: () => openDetail,
+      ),
+      AppDialogAction(
+        label: '删除记录',
+        icon: Icons.delete_outline,
+        isDestructive: true,
+        onPressed: () => remove,
+      ),
+    ];
+    void showActions([Offset? position]) => runAppContextAction(
+      context: context,
+      title: p.item.title,
+      subtitle: subtitle,
+      leading: cover(),
+      position: position,
+      actions: actions,
+    );
+    return AppActionRegion(
+      onContextMenu: showActions,
+      child: AppListTile(
+        minTileHeight: _materialRowHeight,
+        // 行尾按钮右侧留 8（画板），比文字的边距小一半。
+        padding: EdgeInsets.only(left: insets.left, right: insets.right / 2),
+        gap: 16,
+        leading: cover(),
+        title: Text(p.item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.of(context).supporting,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Text(
+              _clock(p.updatedAt),
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            AppMenuButton<VoidCallback>(
+              tooltip: '更多',
+              small: true,
+              items: [
+                AppMenuItem(
+                  value: openDetail,
+                  label: '详情',
+                  icon: Icons.info_outline,
+                ),
+                AppMenuItem(
+                  value: remove,
+                  label: '删除记录',
+                  icon: Icons.delete_outline,
+                  isDestructive: true,
+                ),
+              ],
+              onSelected: (action) => action(),
+            ),
+          ],
         ),
         onTap: open,
         onLongPress: showActions,

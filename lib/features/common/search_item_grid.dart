@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -178,7 +179,7 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.all(searchItemGridPadding),
+                  padding: searchItemGridInsets(context),
                   sliver: _gridSliver(
                     context,
                     constraints.maxWidth - insets.horizontal,
@@ -247,7 +248,7 @@ class SearchItemGridSkeleton extends StatelessWidget {
         shape: shape,
       );
       return GridView.builder(
-        padding: const EdgeInsets.all(searchItemGridPadding),
+        padding: searchItemGridInsets(context),
         gridDelegate: delegate,
         itemCount: delegate.crossAxisCount * 3,
         itemBuilder: (_, _) => SearchItemCardSkeleton(shape: shape),
@@ -256,7 +257,16 @@ class SearchItemGridSkeleton extends StatelessWidget {
   );
 }
 
-const searchItemGridPadding = 12.0;
+const _gridPadding = 12.0;
+
+/// 封面网格四周的留白；安卓的左右与页面边距一致。
+EdgeInsets searchItemGridInsets(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.material
+    ? materialPageInsets(
+        context,
+        besideRail: false,
+      ).copyWith(top: _gridPadding, bottom: 24)
+    : const EdgeInsets.all(_gridPadding);
 
 double gridColumnWidth(double width, int columns, double gap) =>
     math.max(0.0, (width - (columns - 1) * gap) / columns);
@@ -285,24 +295,57 @@ SliverGridDelegateWithFixedCrossAxisCount fluentCoverGrid(
   );
 }
 
+/// 安卓的封面网格（android.md §2），[width] 为去掉左右边距后的宽度。
+SliverGridDelegateWithFixedCrossAxisCount materialCoverGrid(
+  BuildContext context,
+  double width, {
+  CoverShape shape = CoverShape.portrait,
+}) {
+  final window = MediaQuery.sizeOf(context).width;
+  final compact = window < WindowClass.mediumMinWidth;
+  final landscape = shape == CoverShape.landscape;
+  final minWidth = landscape
+      ? (compact ? 160 : 220)
+      : (window < WindowClass.expandedMinWidth ? 104 : 140);
+  final gap = compact ? 10.0 : 12.0;
+  // 360 宽的手机按最小列宽只放得下 2 列，仍保持 3 列。
+  final minColumns = !landscape && compact && window >= 360 ? 3 : 2;
+  final columns = math.max(
+    minColumns,
+    ((width + gap) / (minWidth + gap)).floor(),
+  );
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: gap,
+    mainAxisSpacing: compact ? 14 : 16,
+    mainAxisExtent:
+        gridColumnWidth(width, columns, gap) / shape.aspectRatio +
+        SearchItemCard.titleGapOf(context) +
+        SearchItemCard.titleHeight(context),
+  );
+}
+
 SliverGridDelegateWithFixedCrossAxisCount searchItemGridDelegate(
   BuildContext context,
   double viewportWidth, {
   CoverShape shape = CoverShape.portrait,
 }) {
-  if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-    return fluentCoverGrid(
-      context,
-      viewportWidth - 2 * searchItemGridPadding,
-      shape: shape,
-    );
+  final width = math.max(
+    0.0,
+    viewportWidth - searchItemGridInsets(context).horizontal,
+  );
+  switch (AppPlatformStyle.of(context)) {
+    case AppPlatformStyle.fluent:
+      return fluentCoverGrid(context, width, shape: shape);
+    case AppPlatformStyle.material:
+      return materialCoverGrid(context, width, shape: shape);
+    case AppPlatformStyle.cupertino:
   }
   final compact = WindowClass.of(context) == WindowClass.compact;
   final minWidth = shape == CoverShape.landscape
       ? (compact ? 160 : 220)
       : (compact ? 104 : 140);
   const gap = 8.0;
-  final width = math.max(0.0, viewportWidth - 2 * searchItemGridPadding);
   final columns = math.max(2, (width / minWidth).floor());
   final columnWidth = math.max(0.0, (width - (columns - 1) * gap) / columns);
   return SliverGridDelegateWithFixedCrossAxisCount(

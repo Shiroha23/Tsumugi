@@ -27,9 +27,9 @@ class SearchItemCard extends ConsumerWidget {
   static const fluentTitleGap = 6.0;
 
   static double titleGapOf(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-      ? fluentTitleGap
-      : titleGap;
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? titleGap
+      : fluentTitleGap;
 
   static double titleHeight(BuildContext context) {
     var style = DefaultTextStyle.of(context).style

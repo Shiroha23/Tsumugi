@@ -516,7 +516,7 @@ class SourceAppContent extends StatelessWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             // 有标题或切换行时由它们留出 10 的间距，网格不再另加顶部内边距。
-            padding: const EdgeInsets.all(searchItemGridPadding).copyWith(
+            padding: searchItemGridInsets(context).copyWith(
               top:
                   fluent &&
                       (section.title != null ||

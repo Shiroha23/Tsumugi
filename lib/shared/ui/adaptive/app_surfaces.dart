@@ -19,6 +19,8 @@ class AppListTile extends StatelessWidget {
     this.minTileHeight,
     this.titleAlignment,
     this.setting = false,
+    this.padding,
+    this.gap,
   });
   final Widget? title;
   final Widget? subtitle;
@@ -36,6 +38,13 @@ class AppListTile extends StatelessWidget {
   final double? minTileHeight;
   final bool setting;
   final ListTileTitleAlignment? titleAlignment;
+
+  /// 行的内边距；默认按各平台的列表行。
+  final EdgeInsetsGeometry? padding;
+
+  /// 安卓分组行里各部分的间距，默认 16。
+  final double? gap;
+
   @override
   Widget build(BuildContext context) {
     if (_fluent(context) && setting) {
@@ -68,6 +77,9 @@ class AppListTile extends StatelessWidget {
           onTap: onTap,
           onLongPress: onLongPress,
           enabled: enabled,
+          padding: padding,
+          gap: gap ?? 16,
+          minHeight: minTileHeight ?? 0,
         );
       }
       return _FocusRingTile(shape: shape, builder: _tile);
@@ -117,6 +129,7 @@ class AppListTile extends StatelessWidget {
         selectedColor: selectedColor,
         minTileHeight: minTileHeight,
         titleAlignment: titleAlignment,
+        contentPadding: padding,
       );
 }
 
@@ -359,8 +372,10 @@ void showAppMessage(
   required Widget content,
   Duration? duration,
   bool replace = false,
+  ({String label, VoidCallback onPressed})? action,
 }) {
   if (_fluent(context)) {
+    assert(action == null, 'Windows 的提示没有操作按钮');
     _showFluentMessage(
       context,
       content,
@@ -374,6 +389,11 @@ void showAppMessage(
     SnackBar(
       content: content,
       duration: duration ?? const Duration(seconds: 4),
+      // 默认带操作的提示条不会自动消失；这里仍按时长消失，读屏开启时框架会保留它。
+      persist: false,
+      action: action == null
+          ? null
+          : SnackBarAction(label: action.label, onPressed: action.onPressed),
     ),
   );
 }

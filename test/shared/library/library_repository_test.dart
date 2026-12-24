@@ -55,6 +55,24 @@ void main() {
     expect(await repo.contains('com.example.comic', 'a'), isFalse);
   });
 
+  test('removeWithUndo 原样放回；期间重新收藏时保留新的', () async {
+    expect(await repo.removeWithUndo('com.example.comic', 'a'), isNull);
+    await repo.add(item('a'), category: '追更');
+    final before = (await repo.get('com.example.comic', 'a'))!;
+    now = now.add(const Duration(days: 1));
+    var undo = (await repo.removeWithUndo('com.example.comic', 'a'))!;
+    expect(await repo.contains('com.example.comic', 'a'), isFalse);
+    await undo();
+    final after = (await repo.get('com.example.comic', 'a'))!;
+    expect(after.addedAt, before.addedAt);
+    expect(after.category, '追更');
+
+    undo = (await repo.removeWithUndo('com.example.comic', 'a'))!;
+    await repo.add(item('a', title: '新标题'));
+    await undo();
+    expect((await repo.get('com.example.comic', 'a'))!.item.title, '新标题');
+  });
+
   test('re-adding keeps addedAt and category, refreshes metadata', () async {
     await repo.add(item('a'), category: '追更');
     final added = now;

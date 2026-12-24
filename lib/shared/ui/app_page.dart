@@ -5,6 +5,7 @@ import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
 import 'fluent_layout.dart';
 import 'platform_style.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/window_class.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
@@ -32,6 +33,7 @@ class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
     this.title,
+    this.subtitle,
     this.titleWidget,
     this.actions = const [],
     this.leading,
@@ -60,6 +62,7 @@ class AppPage extends StatelessWidget {
     this.floatingActionButton,
     this.toolbarHeight,
   }) : search = null,
+       subtitle = null,
        refreshEnabled = true,
        onRefresh = null,
        body = null,
@@ -69,6 +72,9 @@ class AppPage extends StatelessWidget {
        fluentTitleSelector = null;
 
   final String? title;
+
+  /// 标题下的第二行，只在安卓显示（android.md §3：标题 18、副标题 13）。
+  final String? subtitle;
 
   /// 搜索框、源标题和加载骨架。
   final Widget? titleWidget;
@@ -104,7 +110,23 @@ class AppPage extends StatelessWidget {
         );
 
   Widget _materialFrame(BuildContext context) {
-    final heading = titleWidget ?? (title == null ? null : Text(title!));
+    final heading =
+        titleWidget ??
+        switch ((title, subtitle)) {
+          (final title?, final subtitle?) => AppPageTitle(title, subtitle),
+          (final title?, _) => Text(title),
+          _ => null,
+        };
+    // 返回按钮占 56，标题紧接其后；没有按钮时与下方的分组小标题对齐。
+    final hasLeading =
+        leading != null ||
+        !largeTitle &&
+            (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final titleSpacing = hasLeading
+        ? 0.0
+        : WindowClass.of(context) == WindowClass.compact
+        ? 20.0
+        : 12.0;
     final buttons = _buttons();
     Widget refresh(Widget child) => onRefresh == null
         ? child
@@ -122,6 +144,7 @@ class AppPage extends StatelessWidget {
               pinned: true,
               automaticallyImplyLeading: !largeTitle,
               title: heading,
+              titleSpacing: titleSpacing,
               leading: leading,
               actions: buttons,
               bottom: bottom,
@@ -146,6 +169,7 @@ class AppPage extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: !largeTitle,
         title: heading,
+        titleSpacing: titleSpacing,
         leading: leading,
         actions: buttons,
         bottom: bottom,
@@ -387,6 +411,34 @@ class AppPage extends StatelessWidget {
           : body,
     );
   }
+}
+
+/// 安卓带副标题的标题（android.md §3）：标题 18，副标题 13。
+class AppPageTitle extends StatelessWidget {
+  const AppPageTitle(this.title, this.subtitle, {super.key});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 18, height: 1.33),
+      ),
+      Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.of(context).supporting,
+      ),
+    ],
+  );
 }
 
 /// 安卓手机的顶层页：固定的搜索栏在上，内容在下。

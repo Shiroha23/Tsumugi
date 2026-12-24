@@ -119,6 +119,7 @@ abstract final class AppIcons {
         Icons.music_note_rounded => WindowsIcons.music_note,
         Icons.open_in_new ||
         Icons.open_in_new_rounded => WindowsIcons.open_in_new_window,
+        Icons.contrast ||
         Icons.palette_outlined ||
         Icons.palette_rounded => WindowsIcons.contrast,
         Icons.pause || Icons.pause_circle_outline => WindowsIcons.pause,

@@ -139,7 +139,8 @@ void main() {
         tester,
       ) async {
         for (final style in [
-          AppPlatformStyle.material,
+          // 安卓 840 起按最小列宽 140 / 220 计算，见下一组。
+          if (window < 840) AppPlatformStyle.material,
           AppPlatformStyle.cupertino,
         ]) {
           final grid = await delegate(
@@ -150,6 +151,30 @@ void main() {
           );
           expect(grid.crossAxisCount, columns, reason: '$style');
         }
+      });
+    }
+
+    // 列距 10 / 12，最小列宽 104 / 140，横版 160 / 220（android.md §2.3）。
+    for (final (window, shape, columns, gap) in [
+      (320.0, CoverShape.portrait, 2, 10.0),
+      (360.0, CoverShape.portrait, 3, 10.0),
+      (599.0, CoverShape.portrait, 5, 10.0),
+      (720.0, CoverShape.portrait, 6, 12.0),
+      (720.0, CoverShape.landscape, 3, 12.0),
+      (1000.0, CoverShape.portrait, 6, 12.0),
+      (1000.0, CoverShape.landscape, 4, 12.0),
+    ]) {
+      testWidgets('Android 宽 $window ${shape.name} 为 $columns 列', (
+        tester,
+      ) async {
+        final grid = await delegate(
+          tester,
+          AppPlatformStyle.material,
+          window,
+          (context) => materialCoverGrid(context, window - 32, shape: shape),
+        );
+        expect(grid.crossAxisCount, columns);
+        expect(grid.crossAxisSpacing, gap);
       });
     }
   });

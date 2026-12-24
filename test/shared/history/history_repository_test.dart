@@ -150,6 +150,29 @@ void main() {
     expect(await repo.isUnitRead(_src, 'b', 'c1'), isTrue);
   });
 
+  test('removeHistoryWithUndo 放回历史与各章进度；期间的新进度保留', () async {
+    expect(await repo.removeHistoryWithUndo(_src, 'a'), isNull);
+    Future<void> read(String unit) => repo.recordProgress(
+      item('a'),
+      unitId: unit,
+      unitTitle: unit,
+      markRead: true,
+    );
+    await read('c1');
+    await read('c2');
+    var undo = (await repo.removeHistoryWithUndo(_src, 'a'))!;
+    expect(await repo.isUnitRead(_src, 'a', 'c1'), isFalse);
+    await undo();
+    expect((await repo.latestProgress(_src, 'a'))!.unitId, 'c2');
+    expect(await repo.isUnitRead(_src, 'a', 'c1'), isTrue);
+
+    undo = (await repo.removeHistoryWithUndo(_src, 'a'))!;
+    await read('c3');
+    await undo();
+    expect((await repo.latestProgress(_src, 'a'))!.unitId, 'c3');
+    expect(await repo.isUnitRead(_src, 'a', 'c1'), isTrue);
+  });
+
   test('clearHistory removes everything', () async {
     await repo.recordProgress(item('a'), unitId: 'c1', unitTitle: '1');
     await repo.setUnitRead(_src, 'x', 'c1', read: true);

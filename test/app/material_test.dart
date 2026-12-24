@@ -63,7 +63,8 @@ void main() {
       app.router.go('/me/appearance');
       await app.pump(tester, app: const TsumugiApp());
       final swatch = find.byKey(const ValueKey('appearance-accent-red'));
-      expect(swatch, findsNothing);
+      // 使用壁纸颜色时色块仍显示，但不可点（画板 A1-15）。
+      expect(tester.widget<AppSwatchButton>(swatch).onTap, isNull);
       expect(find.byType(AppSegmented<ThemeMode>), findsOneWidget);
       // 按钮组选中项不加对勾（android.md §9.1）。
       expect(find.byIcon(Icons.check), findsNothing);
@@ -73,6 +74,8 @@ void main() {
       );
       await tester.tap(find.text('使用壁纸颜色'));
       await tester.pumpAndSettle();
+      expect(tester.widget<AppSwatchButton>(swatch).onTap, isNotNull);
+      expect(tester.widget<AppSwatchButton>(swatch).selected, isTrue);
       expect(
         Theme.of(tester.element(swatch)).colorScheme.primary,
         ColorScheme.fromSeed(seedColor: AccentColor.red.light).primary,

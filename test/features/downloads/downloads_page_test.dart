@@ -15,6 +15,7 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../tooltip_finder.dart';
 import '../app_harness.dart';
 
 void main() {
@@ -220,6 +221,116 @@ void main() {
     expect(find.widgetWithText(FluentCardRow, '第 400 话'), findsOneWidget);
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Android 下载列表：存储卡、分组、暂停按钮与空状态', (tester) async {
+    const source = 'com.example.download';
+    final now = DateTime(2026, 12, 17);
+    DownloadItem item(String title) => DownloadItem(
+      item: LibraryItem(
+        sourceId: source,
+        itemId: title,
+        title: title,
+        mediaType: MediaType.comic,
+      ),
+      detail: null,
+      createdAt: now,
+      updatedAt: now,
+    );
+    DownloadUnit unit(String title, int i, DownloadStatus status) =>
+        DownloadUnit(
+          sourceId: source,
+          itemId: title,
+          unitId: 'c$i',
+          title: '第 $i 话',
+          groupName: '',
+          index: i,
+          status: status,
+          completedFiles: 1,
+          totalFiles: 2,
+          bytes: 1024,
+          errorCode: null,
+          queueOrder: i,
+          updatedAt: now,
+        );
+    const names = ['下载中作品', '已下载作品', '已暂停作品'];
+    var empty = false;
+    final app = AppHarness(
+      FakeFactory(),
+      style: AppPlatformStyle.material,
+      overrides: [
+        downloadItemsProvider.overrideWith(
+          (ref) => Stream.value([if (!empty) ...names.map(item)]),
+        ),
+        allDownloadUnitsProvider.overrideWith(
+          (ref) => Stream.value([
+            if (!empty) ...[
+              unit(names[0], 1, DownloadStatus.done),
+              unit(names[0], 2, DownloadStatus.running),
+              unit(names[1], 1, DownloadStatus.done),
+              unit(names[2], 1, DownloadStatus.paused),
+            ],
+          ]),
+        ),
+        downloadTotalBytesProvider.overrideWith((ref) async => 1024),
+        downloadFreeBytesProvider.overrideWith((ref) async => 3072),
+      ],
+    );
+    app.router.go(MeRoutes.downloads);
+    await app.pump(tester, size: const Size(390, 900));
+    await tester.pumpAndSettle();
+
+    final storage = find.byKey(const ValueKey('download-storage-overview'));
+    Finder inStorage(Finder f) => find.descendant(of: storage, matching: f);
+    expect(inStorage(find.text('已占用 1.0 KB · 共 3 部')), findsOneWidget);
+    expect(inStorage(find.text('剩余 3.0 KB')), findsOneWidget);
+    expect(
+      tester
+          .widget<AppProgressBar>(inStorage(find.byType(AppProgressBar)))
+          .value,
+      .25,
+    );
+    double y(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(y('正在下载'), lessThan(y(names[0])));
+    expect(y(names[0]), lessThan(y('已下载')));
+    expect(y('已下载'), lessThan(y(names[1])));
+    expect(y(names[1]), lessThan(y('未完成')));
+    expect(y('未完成'), lessThan(y(names[2])));
+
+    Finder row(String name) => find.widgetWithText(AppListTile, name);
+    final active = find.descendant(
+      of: row(names[0]),
+      matching: find.byType(AppProgressBar),
+    );
+    // 已完成 1 话，另一话完成一半：(1 + 0.5) / 2。
+    expect(tester.widget<AppProgressBar>(active).value, .75);
+    expect(find.text('下载中 · 已完成 1/2 话'), findsOneWidget);
+    expect(
+      find.descendant(of: row(names[0]), matching: findTooltip('暂停')),
+      findsOneWidget,
+    );
+    expect(find.text('1 话 · 1.0 KB'), findsOneWidget);
+    expect(findTooltip('全部暂停'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
+  testWidgets('Android 没有下载时说明怎样开始下载', (tester) async {
+    final app = AppHarness(
+      FakeFactory(),
+      style: AppPlatformStyle.material,
+      overrides: [
+        downloadItemsProvider.overrideWith((ref) => Stream.value([])),
+        allDownloadUnitsProvider.overrideWith((ref) => Stream.value([])),
+        downloadTotalBytesProvider.overrideWith((ref) async => 0),
+      ],
+    );
+    app.router.go(MeRoutes.downloads);
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('还没有下载'), findsOneWidget);
+    expect(findTooltip('全部暂停'), findsNothing);
+    expect(findTooltip('更多'), findsNothing);
+    await app.dispose(tester);
+  });
 
   testWidgets('Android 下载章节继续使用 AppListTile', (tester) async {
     final app = _itemApp(AppPlatformStyle.material);

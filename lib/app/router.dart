@@ -19,6 +19,7 @@ import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../features/settings/about/about_page.dart';
 import '../features/settings/about/fluent_licenses_page.dart';
+import '../features/settings/about/material_about_page.dart';
 import '../features/settings/appearance_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
@@ -206,23 +207,29 @@ GoRouter router(Ref ref) {
                   pageBuilder: (_, state) =>
                       _page(state, const AboutPage(), inFrame: fluent),
                   routes: [
-                    if (fluent)
+                    if (fluent || style == AppPlatformStyle.material)
                       GoRoute(
                         path: MeRoutes.licensesPattern,
                         pageBuilder: (_, state) => _page(
                           state,
-                          const FluentLicensesPage(),
-                          inFrame: true,
+                          fluent
+                              ? const FluentLicensesPage()
+                              : const MaterialLicensesPage(),
+                          inFrame: fluent,
                         ),
                         routes: [
                           GoRoute(
                             path: MeRoutes.licensePattern,
                             pageBuilder: (_, state) => _page(
                               state,
-                              FluentLicenseDetailPage(
-                                package: state.pathParameters['package']!,
-                              ),
-                              inFrame: true,
+                              fluent
+                                  ? FluentLicenseDetailPage(
+                                      package: state.pathParameters['package']!,
+                                    )
+                                  : MaterialLicenseDetailPage(
+                                      package: state.pathParameters['package']!,
+                                    ),
+                              inFrame: fluent,
                             ),
                           ),
                         ],

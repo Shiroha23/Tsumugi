@@ -87,6 +87,18 @@ class LibraryRepository {
   Future<bool> remove(String sourceId, String itemId) async =>
       await (_db.delete(_t)..where((t) => _key(t, sourceId, itemId))).go() > 0;
 
+  /// 同 [remove]，返回把这一行原样放回去的操作；条目不在书架时返回 null。
+  /// 期间又重新收藏过时，放回操作什么也不做。
+  Future<Future<void> Function()?> removeWithUndo(
+    String sourceId,
+    String itemId,
+  ) => _db.transaction(() async {
+    final row = await _get(sourceId, itemId).getSingleOrNull();
+    if (row == null) return null;
+    await remove(sourceId, itemId);
+    return () => _db.into(_t).insert(row, mode: InsertMode.insertOrIgnore);
+  });
+
   /// 已在书架时刷新元数据（详情页拿到新标题 / 封面时调用）；不在书架时什么也不做。
   Future<void> updateMetadata(LibraryItem item) =>
       (_db.update(_t)..where((t) => _key(t, item.sourceId, item.itemId))).write(

@@ -534,6 +534,7 @@ class AppMenuButton<T> extends StatelessWidget {
     this.onOpenChanged,
     this.icon,
     this.child,
+    this.small = false,
   });
 
   final String tooltip;
@@ -542,6 +543,9 @@ class AppMenuButton<T> extends StatelessWidget {
   final ValueChanged<bool>? onOpenChanged;
   final Widget? icon;
   final Widget? child;
+
+  /// 安卓列表行尾的小按钮（40，图标 20）。
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -568,6 +572,9 @@ class AppMenuButton<T> extends StatelessWidget {
                   label: tooltip,
                   icon: icon ?? const Icon(Icons.more_vert_rounded),
                   onPressed: toggle,
+                  variant: small
+                      ? AppIconButtonVariant.small
+                      : AppIconButtonVariant.standard,
                 )
               : Tooltip(
                   message: tooltip,

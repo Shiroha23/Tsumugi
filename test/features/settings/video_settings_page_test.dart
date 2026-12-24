@@ -55,14 +55,13 @@ void main() {
         ),
       );
       final entry = find.widgetWithText(AppListTile, '视频');
-      if (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS) {
+      if (platform != TargetPlatform.windows) {
         expect(entry, findsOneWidget);
         expect(
           find.descendant(
             of: entry,
             matching: find.byIcon(
-              platform == TargetPlatform.android
+              platform != TargetPlatform.iOS
                   ? Icons.smart_display_rounded
                   : Icons.smart_display_outlined,
             ),

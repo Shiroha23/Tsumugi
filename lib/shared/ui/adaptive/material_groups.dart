@@ -77,15 +77,20 @@ class AppSettingsGroup extends StatelessWidget {
 
 /// 分组小标题：14 Medium、primary。
 class AppGroupTitle extends StatelessWidget {
-  const AppGroupTitle(this.title, {super.key});
+  const AppGroupTitle(
+    this.title, {
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(4, 14, 4, 8),
+  });
 
   final String title;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      padding: padding,
       child: Semantics(
         header: true,
         child: Text(
@@ -93,6 +98,68 @@ class AppGroupTitle extends StatelessWidget {
           style: theme.textTheme.titleSmall?.copyWith(
             color: theme.colorScheme.primary,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 区块标题与右侧的文字按钮（「继续 · 全部历史」「本周热门 · 更多」），高 48。
+/// 文字左右与 [insets] 对齐，按钮的内边距伸到边距里。只用于安卓页面。
+class AppSectionHeader extends StatelessWidget {
+  const AppSectionHeader({
+    super.key,
+    required this.title,
+    this.style,
+    this.insets = EdgeInsets.zero,
+    this.trailing,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+
+  /// 默认 16 Medium。
+  final TextStyle? style;
+  final EdgeInsets insets;
+
+  /// 放在标题与文字按钮之间。
+  final Widget? trailing;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  static const _buttonPadding = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = actionLabel;
+    return Padding(
+      padding: insets.copyWith(
+        right: action == null
+            ? insets.right
+            : math.max(0, insets.right - _buttonPadding),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: style ?? AppTypography.of(context).groupTitle,
+                ),
+              ),
+            ),
+            ?trailing,
+            if (action != null)
+              AppButton(
+                variant: AppButtonVariant.text,
+                onPressed: onAction,
+                child: Text(action),
+              ),
+          ],
         ),
       ),
     );
@@ -110,6 +177,8 @@ class _GroupRow extends StatelessWidget {
     this.onLongPress,
     this.enabled = true,
     this.padding,
+    this.gap = 16,
+    this.minHeight = 0,
   });
 
   final OutlinedBorder shape;
@@ -121,6 +190,8 @@ class _GroupRow extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool enabled;
   final EdgeInsetsGeometry? padding;
+  final double gap;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -134,11 +205,12 @@ class _GroupRow extends StatelessWidget {
       shape: shape,
       onTap: enabled ? onTap : null,
       onLongPress: enabled ? onLongPress : null,
-      child: Padding(
+      child: Container(
+        constraints: BoxConstraints(minHeight: minHeight),
         padding:
             padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
-          spacing: 16,
+          spacing: gap,
           children: [
             if (leading case final leading?)
               IconTheme.merge(
@@ -182,6 +254,47 @@ class _GroupRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 设置里的颜色色块：44×44、圆角 14，触控区 48；选中时加对勾。只用于安卓页面。
+class AppSwatchButton extends StatelessWidget {
+  const AppSwatchButton({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.foreground,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final Color foreground;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    inMutuallyExclusiveGroup: true,
+    checked: selected,
+    button: true,
+    enabled: onTap != null,
+    child: _MinTapTarget(
+      child: _TapSurface(
+        color: color,
+        foreground: foreground,
+        shape: _rounded(14),
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 44,
+          child: selected
+              ? Icon(Icons.check_rounded, size: 24, color: foreground)
+              : null,
+        ),
+      ),
+    ),
+  );
 }
 
 /// 页面里的说明卡片：图标、标题、正文与下方按钮。只用于安卓页面。
