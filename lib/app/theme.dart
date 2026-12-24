@@ -1,11 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/appearance/system_accent.dart';
-import '../shared/theme/accent_contrast.dart';
 import '../shared/theme/app_tokens.dart';
+import '../shared/theme/cupertino_tokens.dart';
 import '../shared/theme/material_slider.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
 import '../shared/ui/fluent_control_motion.dart';
@@ -84,36 +85,18 @@ ThemeData buildTheme(
     return _materialTheme(scheme, colors);
   }
   final dark = brightness == Brightness.dark;
-  final normal = AppColors.resolve(brightness, accent);
-  final contrastText = dark ? Colors.white : Colors.black;
-  final contrastDivider = dark
-      ? const Color(0xFFA6A6A6)
-      : const Color(0xFF767676);
-  var c = highContrast
-      ? normal.copyWith(
-          highContrast: true,
-          background: dark ? Colors.black : Colors.white,
-          text: contrastText,
-          textSecondary: contrastText,
-          divider: contrastDivider,
-          coverHairline: contrastDivider,
-        )
-      : normal;
-  var inverseAccent = dark ? accent.light : accent.dark;
-  if (customAccent != null) {
-    final lightAccent = adjustAccentContrast(
-      customAccent.light,
-      Brightness.light,
-    );
-    final darkAccent = adjustAccentContrast(customAccent.dark, Brightness.dark);
-    c = c.copyWith(
-      accent: dark ? darkAccent : lightAccent,
-      onAccent: !dark && contrastRatio(lightAccent, Colors.white) < 4.5
-          ? Colors.black
-          : c.onAccent,
-    );
-    inverseAccent = dark ? lightAccent : darkAccent;
-  }
+  // iOS 不提供强调色选项，[accent] 与 [customAccent] 不起作用（ios.md §1.1）。
+  final c = AppColors.cupertino(brightness, highContrast: highContrast);
+  final error = AppleColors.resolve(
+    AppleColors.red,
+    brightness,
+    highContrast: highContrast,
+  );
+  final inverseAccent = AppleColors.resolve(
+    AppleColors.blue,
+    dark ? Brightness.light : Brightness.dark,
+    highContrast: highContrast,
+  );
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
@@ -129,8 +112,8 @@ ThemeData buildTheme(
     onSecondaryContainer: c.text,
     tertiary: c.accent,
     onTertiary: c.onAccent,
-    error: dark ? const Color(0xFFFF6369) : const Color(0xFFD93036),
-    onError: dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF),
+    error: error,
+    onError: Colors.white,
     errorContainer: dark ? const Color(0xFF3B1517) : const Color(0xFFFDECEC),
     onErrorContainer: c.text,
     surface: c.background,
@@ -142,10 +125,8 @@ ThemeData buildTheme(
     surfaceContainerHigh: c.field,
     surfaceContainerHighest: c.selected,
     outline: highContrast
-        ? c.divider
-        : dark
-        ? const Color(0xFF5C5C5C)
-        : const Color(0xFF9A9A9A),
+        ? c.textSecondary
+        : AppleColors.resolve(CupertinoColors.systemGrey3, brightness),
     outlineVariant: c.divider,
     inverseSurface: c.text,
     onInverseSurface: c.background,
@@ -281,7 +262,7 @@ ThemeData buildTheme(
           platform: const AppPageTransitionsBuilder(),
       },
     ),
-    extensions: [c, AppTypography.from(c)],
+    extensions: [c, AppTypography.cupertino(c)],
     textTheme: text.copyWith(
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),

@@ -84,6 +84,18 @@ class AppListTile extends StatelessWidget {
       }
       return _FocusRingTile(shape: shape, builder: _tile);
     }
+    if (_CupertinoGroupScope.maybeOf(context) != null) {
+      return CupertinoGroupRow(
+        title: title ?? const SizedBox.shrink(),
+        subtitle: subtitle,
+        leading: leading,
+        trailing: trailing,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        enabled: enabled,
+        minHeight: minTileHeight ?? 48,
+      );
+    }
     return _fluent(context)
         ? GestureDetector(
             onLongPress: enabled ? onLongPress : null,

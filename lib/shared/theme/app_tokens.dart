@@ -1,7 +1,9 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoColors, CupertinoDynamicColor;
 import 'package:material_ui/material_ui.dart';
 
-import '../appearance/appearance_preferences.dart';
 import '../ui/platform_style.dart';
+import 'cupertino_tokens.dart';
 
 abstract final class AppTokens {
   static double cardRadius(BuildContext context) =>
@@ -15,7 +17,7 @@ abstract final class AppTokens {
       ? 12
       : AppPlatformStyle.of(context) == AppPlatformStyle.fluent
       ? 4
-      : 8;
+      : 10;
 }
 
 /// 界面的灰阶与强调色（architecture §4.8「配色」）。界面本身只有黑白灰，
@@ -37,35 +39,29 @@ class AppColors extends ThemeExtension<AppColors> {
     this.highContrast = false,
   });
 
-  factory AppColors.resolve(Brightness brightness, AccentColor accent) =>
-      switch (brightness) {
-        Brightness.light => AppColors(
-          background: const Color(0xFFFFFFFF),
-          sidebar: const Color(0xFFFAFAFA),
-          card: const Color(0xFFF5F5F5),
-          field: const Color(0xFFF2F2F2),
-          selected: const Color(0xFFEDEDED),
-          divider: const Color(0xFFE3E3E3),
-          text: const Color(0xFF141414),
-          textSecondary: const Color(0xFF6B6B6B),
-          accent: accent.light,
-          onAccent: const Color(0xFFFFFFFF),
-          coverHairline: const Color(0x14000000),
-        ),
-        Brightness.dark => AppColors(
-          background: const Color(0xFF111111),
-          sidebar: const Color(0xFF151515),
-          card: const Color(0xFF1B1B1B),
-          field: const Color(0xFF1F1F1F),
-          selected: const Color(0xFF262626),
-          divider: const Color(0xFF2C2C2C),
-          text: const Color(0xFFF0F0F0),
-          textSecondary: const Color(0xFF9A9A9A),
-          accent: accent.dark,
-          onAccent: const Color(0xFF111111),
-          coverHairline: const Color(0x1AFFFFFF),
-        ),
-      };
+  /// iOS 的语义色（docs/design/ios.md §1.1）。强调色固定为系统蓝。
+  factory AppColors.cupertino(
+    Brightness brightness, {
+    bool highContrast = false,
+  }) {
+    Color resolve(CupertinoDynamicColor color) =>
+        AppleColors.resolve(color, brightness, highContrast: highContrast);
+    return AppColors(
+      background: resolve(CupertinoColors.systemBackground),
+      sidebar: resolve(CupertinoColors.systemBackground),
+      card: resolve(CupertinoColors.secondarySystemBackground),
+      field: resolve(CupertinoColors.secondarySystemBackground),
+      selected: resolve(CupertinoColors.systemGrey5),
+      divider: resolve(CupertinoColors.separator),
+      text: resolve(CupertinoColors.label),
+      textSecondary: resolve(AppleColors.secondaryLabel),
+      accent: resolve(AppleColors.blue),
+      onAccent: CupertinoColors.white,
+      // iOS 的封面没有描边（§4.3）。
+      coverHairline: Colors.transparent,
+      highContrast: highContrast,
+    );
+  }
 
   /// 页面背景。
   final Color background;
@@ -100,10 +96,8 @@ class AppColors extends ThemeExtension<AppColors> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return theme.extension<AppColors>() ??
-        AppColors.resolve(
-          theme.brightness,
-          AccentColor.blue,
-        ).copyWith(accent: scheme.primary, onAccent: scheme.onPrimary);
+        AppColors.cupertino(theme.brightness)
+            .copyWith(accent: scheme.primary, onAccent: scheme.onPrimary);
   }
 
   @override
@@ -170,28 +164,30 @@ class AppTypography extends ThemeExtension<AppTypography> {
     this._supporting,
   });
 
-  factory AppTypography.from(AppColors colors) => AppTypography(
-    pageTitle: TextStyle(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-      height: 1.3,
-      color: colors.text,
-    ),
-    groupTitle: TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
-      height: 1.4,
-      color: colors.text,
-    ),
-    coverTitle: TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w500,
-      height: 1.35,
-      color: colors.text,
-    ),
-    body: TextStyle(fontSize: 14, height: 1.6, color: colors.text),
-    caption: TextStyle(fontSize: 12, height: 1.4, color: colors.textSecondary),
-  );
+  /// iOS 的 Dynamic Type 文本样式，Large 档（docs/design/ios.md §1.3）。
+  /// 字距不设：HIG 的字距表只针对 SF Pro，界面以中文为主（本项目决定）。
+  factory AppTypography.cupertino(AppColors colors) {
+    TextStyle style(
+      double size,
+      double line, [
+      FontWeight weight = FontWeight.w400,
+      Color? color,
+    ]) => TextStyle(
+      fontSize: size,
+      height: line / size,
+      fontWeight: weight,
+      color: color ?? colors.text,
+    );
+    return AppTypography(
+      pageTitle: style(22, 28, FontWeight.w700),
+      sectionTitle: style(22, 28, FontWeight.w700),
+      groupTitle: style(20, 25, FontWeight.w700),
+      coverTitle: style(13, 18),
+      body: style(15, 20),
+      supporting: style(13, 18, FontWeight.w400, colors.textSecondary),
+      caption: style(12, 16, FontWeight.w400, colors.textSecondary),
+    );
+  }
 
   final TextStyle? display;
 
@@ -221,7 +217,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
   static AppTypography of(BuildContext context) =>
       Theme.of(context).extension<AppTypography>() ??
-      AppTypography.from(AppColors.of(context));
+      AppTypography.cupertino(AppColors.of(context));
 
   @override
   AppTypography copyWith({

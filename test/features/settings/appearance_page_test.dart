@@ -6,6 +6,7 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/appearance/system_accent.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
@@ -72,137 +73,111 @@ void main() {
     }
   });
 
-  testWidgets('外观 changes and saves the theme mode and accent', (tester) async {
+  testWidgets('iOS 外观为主题勾选列表，没有强调色选项', (tester) async {
     final app = AppHarness(
       FakeFactory(),
       style: AppPlatformStyle.cupertino,
       overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
     );
+    final semantics = tester.ensureSemantics();
     try {
       app.router.go(MeRoutes.root);
       await app.pump(tester, app: const TsumugiApp());
       await tester.tap(find.text('外观'));
       await tester.pumpAndSettle();
       expect(app.router.state.uri.path, MeRoutes.appearance);
+      expect(find.text('强调色'), findsNothing);
+      expect(find.byKey(switchKey), findsNothing);
+      expect(
+        find.byKey(const ValueKey('appearance-accent-blue')),
+        findsNothing,
+      );
+      void expectSelected(String label) {
+        for (final other in ['自动', '浅色', '深色']) {
+          expect(
+            tester.getSemantics(find.text(other)),
+            isSemantics(
+              label: other,
+              isButton: true,
+              isSelected: other == label,
+              hasSelectedState: true,
+              isInMutuallyExclusiveGroup: true,
+              hasTapAction: true,
+            ),
+          );
+        }
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      }
 
+      expectSelected('自动');
       await tester.tap(find.text('深色'));
       await tester.pumpAndSettle();
-      final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
-      expect(materialApp.themeMode, ThemeMode.dark);
+      expectSelected('深色');
       expect(
-        app.container.read(appearanceSettingsProvider).themeMode,
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark,
       );
       expect(
         (await app.appearancePreferences.load()).themeMode,
         ThemeMode.dark,
       );
-
-      final swatch = find.byKey(const ValueKey('appearance-accent-teal'));
-      expect(
-        Theme.of(tester.element(swatch)).colorScheme.primary,
-        AccentColor.blue.dark,
-      );
-      await tester.tap(swatch);
-      await tester.pumpAndSettle();
-      expect(
-        Theme.of(tester.element(swatch)).colorScheme.primary,
-        AccentColor.teal.dark,
-      );
-      expect((await app.appearancePreferences.load()).accent, AccentColor.teal);
     } finally {
+      semantics.dispose();
       await app.dispose(tester);
     }
   });
 
-  testWidgets('外观 toggles and saves the system accent', (tester) async {
+  testWidgets('安卓外观切换并保存壁纸颜色与预设颜色', (tester) async {
+    final wallpaper = (
+      light: ColorScheme.fromSeed(seedColor: fakeAccent.light),
+      dark: ColorScheme.fromSeed(
+        seedColor: fakeAccent.light,
+        brightness: Brightness.dark,
+      ),
+    );
     final app = AppHarness(
       FakeFactory(),
-      style: AppPlatformStyle.cupertino,
+      style: AppPlatformStyle.material,
       overrides: [
         repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
         systemAccentProvider.overrideWith((ref) async => fakeAccent),
+        wallpaperSchemesProvider.overrideWith((ref) async => wallpaper),
+        initialAppearanceProvider.overrideWithValue(
+          const AppearancePreferences(followSystemAccent: false),
+        ),
       ],
     );
     try {
       app.router.go(MeRoutes.appearance);
       await app.pump(tester, app: const TsumugiApp());
       final swatch = find.byKey(const ValueKey('appearance-accent-teal'));
-      final tile = find.byKey(switchKey);
-      final row = find.ancestor(of: swatch, matching: find.byType(Opacity));
-      Color lightAccent() => tester
+      Color primary() => tester
           .widget<MaterialApp>(find.byType(MaterialApp))
           .theme!
           .colorScheme
           .primary;
-      Color darkAccent() => tester
-          .widget<MaterialApp>(find.byType(MaterialApp))
-          .darkTheme!
-          .colorScheme
-          .primary;
-
-      expect(find.text('使用系统的强调色（Android 为壁纸色）'), findsOneWidget);
+      final preset = primary();
       await tester.tap(swatch);
       await tester.pumpAndSettle();
-      expect(lightAccent(), AccentColor.teal.light);
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
+      final teal = primary();
+      expect(teal, isNot(preset));
+      expect((await app.appearancePreferences.load()).accent, AccentColor.teal);
 
-      expect(lightAccent(), fakeAccent.light);
-      expect(darkAccent(), fakeAccent.dark);
+      await tester.tap(find.byKey(switchKey));
+      await tester.pumpAndSettle();
+      expect(primary(), wallpaper.light.primary);
       expect(
         (await app.appearancePreferences.load()).followSystemAccent,
         isTrue,
       );
-      expect(tester.widget<Opacity>(row).opacity, 0.4);
-      expect(tester.widget<InkWell>(swatch).onTap, isNull);
-      expect(find.text('正在使用系统强调色。'), findsOneWidget);
+      expect(tester.widget<AppSwatchButton>(swatch).onTap, isNull);
 
-      await tester.tap(tile);
+      await tester.tap(find.byKey(switchKey));
       await tester.pumpAndSettle();
-      expect(lightAccent(), AccentColor.teal.light);
-      expect(darkAccent(), AccentColor.teal.dark);
-      expect(
-        (await app.appearancePreferences.load()).followSystemAccent,
-        isFalse,
-      );
-      expect(tester.widget<Opacity>(row).opacity, 1);
-      expect(tester.widget<InkWell>(swatch).onTap, isNotNull);
+      expect(primary(), teal);
+      expect(tester.widget<AppSwatchButton>(swatch).onTap, isNotNull);
     } finally {
       await app.dispose(tester);
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
-
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
-    testWidgets('外观 hides an unavailable system accent on $platform', (
-      tester,
-    ) async {
-      final app = AppHarness(
-        FakeFactory(),
-        style: AppPlatformStyle.cupertino,
-        overrides: [
-          repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
-          initialAppearanceProvider.overrideWithValue(
-            const AppearancePreferences(followSystemAccent: true),
-          ),
-          systemAccentProvider.overrideWith(
-            (ref) async => platform == TargetPlatform.iOS ? fakeAccent : null,
-          ),
-        ],
-      );
-      try {
-        app.router.go(MeRoutes.appearance);
-        await app.pump(tester, app: const TsumugiApp());
-        expect(find.byKey(switchKey), findsNothing);
-        final swatch = find.byKey(const ValueKey('appearance-accent-blue'));
-        expect(tester.widget<InkWell>(swatch).onTap, isNotNull);
-        expect(
-          Theme.of(tester.element(swatch)).colorScheme.primary,
-          AccentColor.blue.light,
-        );
-      } finally {
-        await app.dispose(tester);
-      }
-    }, variant: TargetPlatformVariant({platform}));
-  }
 }

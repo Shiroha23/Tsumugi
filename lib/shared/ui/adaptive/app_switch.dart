@@ -32,14 +32,8 @@ class AppSwitch extends StatelessWidget {
     }
     return MergeSemantics(
       child: Semantics(
-        enabled: onChanged != null,
-        toggled: value,
         label: semanticLabel,
-        child: _TsumugiSwitchButton(
-          value: value,
-          onChanged: onChanged,
-          child: _SwitchTrack(value, onChanged),
-        ),
+        child: _cupertinoSwitch(context, value, onChanged),
       ),
     );
   }
@@ -136,24 +130,31 @@ class AppSwitchTile extends StatelessWidget {
         ),
       );
     }
-    final row = ListTile(
-      enabled: onChanged != null,
-      textColor: onChanged == null ? AppColors.of(context).text : null,
-      title: title,
-      subtitle: subtitle,
-      contentPadding: contentPadding,
-      minTileHeight: _controlTarget(context),
-      trailing: _SwitchTrack(value, onChanged),
-    );
-    return MergeSemantics(
-      child: Semantics(
+    final toggle = _cupertinoSwitch(context, value, onChanged);
+    if (_CupertinoGroupScope.maybeOf(context) != null) {
+      // 系统设置里点行没有反应，只有开关能点；读屏时整行合成一个开关。
+      return CupertinoGroupRow._switch(
+        title: title,
+        subtitle: subtitle,
+        trailing: toggle,
         enabled: onChanged != null,
-        toggled: value,
-        child: _TsumugiSwitchButton(
-          value: value,
-          onChanged: onChanged,
-          child: row,
-        ),
+      );
+    }
+    return MergeSemantics(
+      child: ListTile(
+        enabled: onChanged != null,
+        title: title,
+        subtitle: subtitle,
+        contentPadding: contentPadding,
+        minTileHeight: _controlTarget(context),
+        onTap: onChanged == null
+            ? null
+            : () {
+                _selectionFeedback(context);
+                onChanged!(!value);
+              },
+        // 键盘只停在行上，不再停一次开关。
+        trailing: ExcludeFocus(child: toggle),
       ),
     );
   }
@@ -210,85 +211,4 @@ class _FluentSwitchFadeState extends State<_FluentSwitchFade>
   @override
   Widget build(BuildContext context) =>
       FadeTransition(opacity: _fade, child: widget.child);
-}
-
-class _TsumugiSwitchButton extends StatelessWidget {
-  const _TsumugiSwitchButton({
-    required this.value,
-    required this.onChanged,
-    required this.child,
-  });
-
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return _withOpacity(
-      onChanged != null,
-      TextButton(
-        isSemanticButton: false,
-        onPressed: onChanged == null
-            ? null
-            : () {
-                _selectionFeedback(context);
-                onChanged!(!value);
-              },
-        style: tsumugiButtonStyle(colors, foreground: colors.text).copyWith(
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          minimumSize: WidgetStatePropertyAll(const Size(44, 36)),
-          visualDensity: VisualDensity.standard,
-          tapTargetSize: _tapTargetSize(context),
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _SwitchTrack extends StatelessWidget {
-  const _SwitchTrack(this.value, this.onChanged);
-
-  static const _width = 44.0;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    excludeFromSemantics: true,
-    onHorizontalDragEnd: onChanged == null
-        ? null
-        : (details) {
-            final pastCenter = details.localPosition.dx >= _width / 2;
-            final next = Directionality.of(context) == TextDirection.ltr
-                ? pastCenter
-                : !pastCenter;
-            if (next == value) return;
-            _selectionFeedback(context);
-            onChanged!(next);
-          },
-    child: AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 150),
-      width: _width,
-      height: 26,
-      padding: const EdgeInsets.all(3),
-      alignment: value
-          ? AlignmentDirectional.centerEnd
-          : AlignmentDirectional.centerStart,
-      decoration: BoxDecoration(
-        color: value
-            ? AppColors.of(context).accent
-            : tsumugiSwitchOff(Theme.of(context).brightness),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: const DecoratedBox(
-        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: SizedBox.square(dimension: 20),
-      ),
-    ),
-  );
 }

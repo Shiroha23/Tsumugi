@@ -44,7 +44,7 @@ void main() {
             ? Theme.of(context).colorScheme.surfaceContainerHighest
             : AppColors.of(context).selected,
       );
-      expect(initial.borderRadius, BorderRadius.circular(material ? 12 : 8));
+      expect(initial.borderRadius, BorderRadius.circular(material ? 12 : 10));
       expect(initial.boxShadow, isNull);
       await tester.pump(const Duration(milliseconds: 600));
       expect(decoration(), initial);

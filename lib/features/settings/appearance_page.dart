@@ -4,11 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/appearance/appearance_preferences.dart';
 import '../../shared/appearance/system_accent.dart';
-import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/ui/fluent_layout.dart';
+import 'cupertino_settings_page.dart';
 import 'fluent_settings_page.dart';
 import 'material_settings_page.dart';
 
@@ -18,7 +17,6 @@ class AppearancePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final prefs = ref.watch(appearanceSettingsProvider);
     final settings = ref.read(appearanceSettingsProvider.notifier);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -55,119 +53,38 @@ class AppearancePage extends ConsumerWidget {
         ],
       );
     }
-    final systemAccent = supportsSystemAccent(Theme.of(context).platform)
-        ? ref.watch(systemAccentProvider).asData?.value
-        : null;
-    final usingSystemAccent = prefs.followSystemAccent && systemAccent != null;
-    if (material) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      final systemAccent = supportsSystemAccent(Theme.of(context).platform)
+          ? ref.watch(systemAccentProvider).asData?.value
+          : null;
       return _MaterialAppearance(
         prefs: prefs,
         settings: settings,
         wallpaperAvailable: systemAccent != null,
       );
     }
-    final colors = AppColors.of(context);
-    final type = AppTypography.of(context);
-    final pageInset = MediaQuery.sizeOf(context).width < 600 ? 16.0 : 24.0;
-    return AppPage(
+    // iOS 固定用系统蓝，没有强调色选项（ios.md §5.12）。
+    return CupertinoSettingsPage(
       title: '外观',
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(pageInset, 8, pageInset, 24),
-        children: [
-          Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...[
-                    _GroupLabel('主题', style: type.caption),
-                    AppSegmented<ThemeMode>(
-                      key: const ValueKey('appearance-theme-mode'),
-                      segments: const [
-                        AppSegment(
-                          value: ThemeMode.system,
-                          label: Text('跟随系统'),
-                        ),
-                        AppSegment(value: ThemeMode.light, label: Text('浅色')),
-                        AppSegment(value: ThemeMode.dark, label: Text('深色')),
-                      ],
-                      selected: prefs.themeMode,
-                      onChanged: (s) => settings.setThemeMode(s),
-                    ),
-                  ],
-                  if (AppPlatformStyle.of(context) !=
-                      AppPlatformStyle.fluent) ...[
-                    const SizedBox(height: 20),
-                    _GroupLabel('强调色', style: type.caption),
-                    DecoratedBox(
-                      key: const ValueKey('appearance-accent-card'),
-                      decoration: BoxDecoration(
-                        color: colors.card,
-                        borderRadius: BorderRadius.circular(
-                          AppTokens.cardRadius(context),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 「跟随系统颜色」与色块同在一张卡片里，行间分隔线（§4.8 设置页分组）。
-                          if (systemAccent != null) ...[
-                            AppSwitchTile(
-                              key: const ValueKey(
-                                'appearance-follow-system-accent',
-                              ),
-                              title: const Text('跟随系统颜色'),
-                              subtitle: const Text('使用系统的强调色（Android 为壁纸色）'),
-                              value: prefs.followSystemAccent,
-                              onChanged: settings.setFollowSystemAccent,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                            ),
-                            AppDivider(height: 1, color: colors.divider),
-                          ],
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            child: Opacity(
-                              opacity: usingSystemAccent ? 0.4 : 1,
-                              child: Wrap(
-                                spacing: 12,
-                                runSpacing: 12,
-                                children: [
-                                  for (final accent in AccentColor.values)
-                                    _AccentSwatch(
-                                      accent: accent,
-                                      selected: prefs.accent == accent,
-                                      onTap: usingSystemAccent
-                                          ? null
-                                          : () => settings.setAccent(accent),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      usingSystemAccent
-                          ? '正在使用系统强调色。'
-                          : '强调色用于进度条、链接、主按钮和开关的开启状态。',
-                      style: type.caption,
-                    ),
-                  ],
-                ],
+      children: [
+        CupertinoGroup(
+          key: const ValueKey('appearance-theme-mode'),
+          title: '主题',
+          footer: '「自动」跟随系统的浅色与深色外观。',
+          children: [
+            for (final (mode, label) in const [
+              (ThemeMode.system, '自动'),
+              (ThemeMode.light, '浅色'),
+              (ThemeMode.dark, '深色'),
+            ])
+              CupertinoGroupRow(
+                title: Text(label),
+                checked: prefs.themeMode == mode,
+                onTap: () => settings.setThemeMode(mode),
               ),
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -278,84 +195,6 @@ class _MaterialSwatch extends StatelessWidget {
         foreground: swatch.onPrimary,
         selected: selected,
         onTap: onTap,
-      ),
-    );
-  }
-}
-
-class _GroupLabel extends StatelessWidget {
-  const _GroupLabel(this.text, {required this.style});
-
-  final String text;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(text, style: style),
-  );
-}
-
-class _AccentSwatch extends StatelessWidget {
-  const _AccentSwatch({
-    required this.accent,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AccentColor accent;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.resolve(Theme.of(context).brightness, accent);
-    return Semantics(
-      label: accent.label,
-      selected: selected,
-      button: true,
-      enabled: onTap != null,
-      child: InkWell(
-        key: ValueKey('appearance-accent-${accent.name}'),
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: colors.accent,
-                  shape: BoxShape.circle,
-                  border: selected
-                      ? Border.all(
-                          color: colors.text,
-                          width: 2,
-                          strokeAlign: BorderSide.strokeAlignOutside,
-                        )
-                      : null,
-                ),
-                child: selected
-                    ? Icon(Icons.check, size: 16, color: colors.onAccent)
-                    : null,
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  accent.label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colors.text,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

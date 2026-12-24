@@ -110,7 +110,8 @@ abstract final class AppIcons {
         Icons.more_vert ||
         Icons.more_vert_rounded ||
         Icons.more_horiz => WindowsIcons.more,
-        Icons.chevron_right => WindowsIcons.chevron_right,
+        Icons.chevron_right ||
+        Icons.chevron_right_rounded => WindowsIcons.chevron_right,
         Icons.keyboard_arrow_down_rounded => WindowsIcons.chevron_down,
         Icons.movie_outlined ||
         Icons.ondemand_video ||
