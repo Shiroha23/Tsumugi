@@ -3,6 +3,8 @@ import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EFocusInteraction;
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -407,8 +409,20 @@ void main() {
     expect(group.height, 48);
     expect(surface.height, 40);
     expect(surface.top - group.top, 4);
+    // 外观上下各 4 的留白也可点，并落在对应的那一项。
     await tester.tapAt(Offset(surface.center.dx, group.top + 1));
+    await tester.pumpAndSettle();
     expect(picked, 1);
+    picked = null;
+    await tester.tapAt(Offset(surface.center.dx, group.bottom - 1));
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+    picked = null;
+    await tester.tapAt(
+      Offset(_surfaceRect(tester, '甲').center.dx, group.top + 1),
+    );
+    await tester.pumpAndSettle();
+    expect(picked, isNull); // 已选中的项再点不回调
   });
 
   testWidgets('芯片读作可选的按钮，单选组的另读作单选', (tester) async {
@@ -526,6 +540,26 @@ void main() {
     }
   });
 
+  testWidgets('按钮组可以放在询问固有宽度的对话框里', (tester) async {
+    await tester.pumpWidget(
+      androidHost(
+        AlertDialog(
+          content: AppSegmented<int>(
+            segments: const [
+              AppSegment(value: 0, label: Text('TXT')),
+              AppSegment(value: 1, label: Text('EPUB')),
+            ],
+            selected: 0,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // 没有被缩小。
+    expect(_surfaceRect(tester, 'EPUB').height, 40);
+  });
+
   testWidgets('按钮组读作单选组，选中项用 checked', (tester) async {
     final handle = tester.ensureSemantics();
     int? picked;
@@ -593,13 +627,15 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    final rect = _surfaceRect(tester, '纵向滚动');
-    expect(rect.height, greaterThanOrEqualTo(48));
-    // 变高后选中项仍是全圆角。
-    expect(
-      _radius(_surface(tester, '纵向滚动').shape!, rect.size, left: true),
-      closeTo(rect.height / 2, 0.6),
-    );
+    // 按钮组高度不变，文字缩小到完整放下。
+    for (final label in ['从右向左翻页', '纵向滚动']) {
+      final item = _surfaceRect(tester, label);
+      final text = tester.getRect(find.text(label));
+      expect(item.height, 40);
+      expect(text.left, greaterThanOrEqualTo(item.left + 7.9));
+      expect(text.right, lessThanOrEqualTo(item.right - 7.9));
+      expect(text.height, lessThanOrEqualTo(40));
+    }
   });
 
   testWidgets('键盘焦点显示 secondary 焦点环，触摸时不显示', (tester) async {
@@ -656,6 +692,117 @@ void main() {
     expect(side(), BorderSide(color: schemeOf(tester).secondary, width: 2));
   });
 
+  testWidgets('按钮组的项键盘聚焦时在边缘内画焦点环，空格选中', (tester) async {
+    _keyboardMode();
+    // 包的焦点状态是全局单例，监听会随上一个测试一起清掉。
+    M3EFocusInteraction.resetForTest();
+    int? picked;
+    await tester.pumpWidget(
+      androidHost(
+        AppSegmented<int>(
+          segments: const [
+            AppSegment(value: 0, label: Text('甲')),
+            AppSegment(value: 1, label: Text('乙')),
+          ],
+          selected: 0,
+          onChanged: (value) => picked = value,
+        ),
+      ),
+    );
+    final scheme = schemeOf(tester);
+    final ring = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).border ==
+              Border.all(color: scheme.secondary, width: 2),
+    );
+    expect(ring, findsNothing);
+    final before = _surfaceRect(tester, '乙');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ring), _surfaceRect(tester, '乙'));
+    expect(_surfaceRect(tester, '乙'), before);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+  });
+
+  testWidgets('方向键能在按钮组内移动，也能移出按钮组', (tester) async {
+    _keyboardMode();
+    final below = FocusNode();
+    addTearDown(below.dispose);
+    await tester.pumpWidget(
+      androidHost(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppSegmented<int>(
+              segments: const [
+                AppSegment(value: 0, label: Text('甲')),
+                AppSegment(value: 1, label: Text('乙')),
+              ],
+              selected: 0,
+              onChanged: (_) {},
+            ),
+            TextButton(
+              focusNode: below,
+              onPressed: noop,
+              child: const Text('下方'),
+            ),
+          ],
+        ),
+      ),
+    );
+    Rect focused() => primaryFocus!.rect;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(focused().center.dx, _surfaceRect(tester, '甲').center.dx);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(focused().center.dx, _surfaceRect(tester, '乙').center.dx);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(below.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('移除动画时按钮组一两帧内切换完', (tester) async {
+    var selected = 0;
+    late StateSetter update;
+    await tester.pumpWidget(
+      androidHost(
+        StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return AppSegmented<int>(
+              segments: const [
+                AppSegment(value: 0, label: Text('线路 1')),
+                AppSegment(value: 1, label: Text('线路 2')),
+              ],
+              selected: selected,
+              onChanged: (_) {},
+            );
+          },
+        ),
+        reduceMotion: true,
+      ),
+    );
+    update(() => selected = 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      _radius(
+        _surface(tester, '线路 2').shape!,
+        _surfaceRect(tester, '线路 2').size,
+        left: true,
+      ),
+      closeTo(20, 0.6),
+    );
+    expect(_surface(tester, '线路 2').color, schemeOf(tester).primary);
+  });
+
   testWidgets('按住时被禁用，恢复后按钮组不停在按下外形', (tester) async {
     var enabled = true;
     late StateSetter update;
@@ -688,6 +835,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(radius(), closeTo(4, 0.6));
     update(() => enabled = false);
+    // 包在这时于构建中通知状态变化，调试模式会报断言；应用里没有会被禁用的按钮组。
+    await tester.pump();
+    tester.takeException();
     await tester.pumpAndSettle();
     await gesture.up();
     update(() => enabled = true);

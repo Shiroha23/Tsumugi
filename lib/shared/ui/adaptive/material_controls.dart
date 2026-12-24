@@ -186,7 +186,6 @@ class _TapSurface extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.onLongPress,
-    this.onPressedChanged,
   });
 
   final Color color;
@@ -196,7 +195,6 @@ class _TapSurface extends StatefulWidget {
   final OutlinedBorder shape;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
-  final ValueChanged<bool>? onPressedChanged;
   final Widget child;
 
   @override
@@ -214,7 +212,6 @@ class _TapSurfaceState extends State<_TapSurface> with _KeyboardHighlight {
     child: InkWell(
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      onHighlightChanged: widget.onPressedChanged,
       onFocusChange: (value) => setState(() => _focused = value),
       customBorder: widget.shape,
       overlayColor: _stateLayer(widget.foreground),
@@ -250,33 +247,51 @@ WidgetStateProperty<Color?> _stateLayer(Color color) =>
 ///
 /// 占位也随之变大：高 32 的芯片上下各多 8，外层间距要相应减少。
 class _MinTapTarget extends SingleChildRenderObjectWidget {
-  const _MinTapTarget({required super.child});
+  const _MinTapTarget({this.intrinsicWidth, required super.child});
+
+  /// 子组件用了 [LayoutBuilder]、无法询问固有尺寸时（例如放在对话框里）代它回答的宽度。
+  final double? intrinsicWidth;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderMinTapTarget();
+      _RenderMinTapTarget(intrinsicWidth);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMinTapTarget renderObject,
+  ) => renderObject.intrinsicWidth = intrinsicWidth;
 }
 
 class _RenderMinTapTarget extends RenderShiftedBox {
-  _RenderMinTapTarget() : super(null);
+  _RenderMinTapTarget(this._intrinsicWidth) : super(null);
 
   static const _min = kMinInteractiveDimension;
 
+  double? _intrinsicWidth;
+  set intrinsicWidth(double? value) {
+    if (value == _intrinsicWidth) return;
+    _intrinsicWidth = value;
+    markNeedsLayout();
+  }
+
   @override
   double computeMinIntrinsicWidth(double height) =>
-      math.max(_min, super.computeMinIntrinsicWidth(height));
+      math.max(_min, _intrinsicWidth ?? super.computeMinIntrinsicWidth(height));
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
-      math.max(_min, super.computeMaxIntrinsicWidth(height));
+      math.max(_min, _intrinsicWidth ?? super.computeMaxIntrinsicWidth(height));
 
   @override
-  double computeMinIntrinsicHeight(double width) =>
-      math.max(_min, super.computeMinIntrinsicHeight(width));
+  double computeMinIntrinsicHeight(double width) => _intrinsicWidth != null
+      ? _min
+      : math.max(_min, super.computeMinIntrinsicHeight(width));
 
   @override
-  double computeMaxIntrinsicHeight(double width) =>
-      math.max(_min, super.computeMaxIntrinsicHeight(width));
+  double computeMaxIntrinsicHeight(double width) => _intrinsicWidth != null
+      ? _min
+      : math.max(_min, super.computeMaxIntrinsicHeight(width));
 
   Size _sizeFor(BoxConstraints constraints, Size child) =>
       constraints.constrain(
@@ -312,12 +327,16 @@ class _RenderMinTapTarget extends RenderShiftedBox {
     if (super.hitTest(result, position: position)) return true;
     final child = this.child;
     if (child == null || !size.contains(position)) return false;
-    // 落在外观之外、触控区之内的点击，视为点在子组件中心。
-    final center = child.size.center(Offset.zero);
+    // 落在外观之外、触控区之内的点击，视为点在子组件里最近的位置。
+    final offset = (child.parentData! as BoxParentData).offset;
+    final nearest = Offset(
+      (position.dx - offset.dx).clamp(1, child.size.width - 1),
+      (position.dy - offset.dy).clamp(1, child.size.height - 1),
+    );
     return result.addWithRawTransform(
-      transform: MatrixUtils.forceToPoint(center),
-      position: center,
-      hitTest: (result, position) => child.hitTest(result, position: center),
+      transform: MatrixUtils.forceToPoint(nearest),
+      position: nearest,
+      hitTest: (result, position) => child.hitTest(result, position: nearest),
     );
   }
 }
@@ -418,96 +437,8 @@ class _RenderExpandedTapArea extends RenderProxyBox {
   }
 }
 
-/// 连接式按钮组的一项：外侧圆角始终为全圆角，内侧圆角为 [inner]。
-class _ConnectedBorder extends OutlinedBorder {
-  const _ConnectedBorder({
-    required this.first,
-    required this.last,
-    required this.inner,
-    required this.full,
-    super.side,
-  });
-
-  final bool first;
-  final bool last;
-
-  /// 内侧圆角，等于 [full] 时为全圆角。
-  final double inner;
-
-  /// 标称高度对应的全圆角。文字放大使控件变高时，全圆角随实际高度变化。
-  final double full;
-
-  RRect _rrect(Rect rect, TextDirection? direction) {
-    final half = rect.shortestSide / 2;
-    final value = inner <= 8
-        ? inner
-        : 8 + (inner - 8) / (full - 8) * (half - 8);
-    final corner = Radius.circular(value.clamp(0.0, half));
-    final outer = Radius.circular(half);
-    final ltr = direction != TextDirection.rtl;
-    final left = (ltr ? first : last) ? outer : corner;
-    final right = (ltr ? last : first) ? outer : corner;
-    return RRect.fromRectAndCorners(
-      rect,
-      topLeft: left,
-      bottomLeft: left,
-      topRight: right,
-      bottomRight: right,
-    );
-  }
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  _ConnectedBorder copyWith({BorderSide? side}) => _ConnectedBorder(
-    first: first,
-    last: last,
-    inner: inner,
-    full: full,
-    side: side ?? this.side,
-  );
-
-  @override
-  ShapeBorder scale(double t) => _ConnectedBorder(
-    first: first,
-    last: last,
-    inner: inner * t,
-    full: full * t,
-    side: side.scale(t),
-  );
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(_rrect(rect, textDirection).deflate(side.strokeInset));
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(_rrect(rect, textDirection));
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (side.style == BorderStyle.none) return;
-    canvas.drawRRect(
-      _rrect(rect, textDirection).deflate(side.width / 2),
-      side.toPaint(),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is _ConnectedBorder &&
-      other.first == first &&
-      other.last == last &&
-      other.inner == inner &&
-      other.full == full &&
-      other.side == side;
-
-  @override
-  int get hashCode => Object.hash(first, last, inner, full, side);
-}
-
-/// 连接式按钮组（android.md §4.3）：单选，选中项变为全圆角并填充 `primary`。
+/// 连接式按钮组（android.md §4.3）：第三方包的 [m3e.M3EButtonGroup]，外观高 40，占位高 48。
+/// 这里补上单选组语义、触控区、大字号时的缩小适配和「移除动画」。
 class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
   const _ConnectedButtonGroup({
     required this.segments,
@@ -522,140 +453,92 @@ class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
   final bool expand;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-    spacing: 2,
-    children: [
-      for (final (index, segment) in segments.indexed)
-        Flexible(
-          fit: expand ? FlexFit.tight : FlexFit.loose,
-          child: _ConnectedButton(
-            first: index == 0,
-            last: index == segments.length - 1,
-            selected: segment.value == selected,
-            onTap: onChanged == null
-                ? null
-                : () {
-                    if (segment.value == selected) return;
-                    _selectionFeedback(context);
-                    onChanged!(segment.value);
-                  },
-            label: segment.label,
+  Widget build(BuildContext context) => _MinTapTarget(
+    intrinsicWidth: kMinInteractiveDimension * segments.length,
+    // 包在组内拦掉了方向键，焦点会出不来；这里改回默认的移动方式。
+    child: Actions(
+      actions: {
+        DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
+          onInvoke: (intent) => ReadingOrderTraversalPolicy().inDirection(
+            primaryFocus!,
+            intent.direction,
           ),
         ),
-    ],
+      },
+      // 包在宽度有限时总是撑满，不撑满时让它按内容取宽。
+      child: expand
+          ? LayoutBuilder(
+              builder: (context, box) => _group(
+                context,
+                (box.maxWidth - 2 * (segments.length - 1)) / segments.length,
+              ),
+            )
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _group(context, double.infinity),
+            ),
+    ),
   );
-}
 
-class _ConnectedButton extends StatefulWidget {
-  const _ConnectedButton({
-    required this.first,
-    required this.last,
-    required this.selected,
-    required this.onTap,
-    required this.label,
-  });
-
-  final bool first;
-  final bool last;
-  final bool selected;
-  final VoidCallback? onTap;
-  final Widget label;
-
-  @override
-  State<_ConnectedButton> createState() => _ConnectedButtonState();
-}
-
-class _ConnectedButtonState extends State<_ConnectedButton> {
-  static const _minHeight = 40.0;
-  static const _verticalPadding = 6.0;
-
-  bool _pressed = false;
-
-  @override
-  void didUpdateWidget(_ConnectedButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 按住时被禁用，InkWell 会在构建阶段回调松开，那时不能再 setState。
-    if (widget.onTap == null) _pressed = false;
-  }
-
-  void _press(bool value) {
-    if (value != _pressed) setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  /// [maxWidth] 为每项的宽度上限，文字放不下时缩小。
+  Widget _group(BuildContext context, double maxWidth) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final enabled = widget.onTap != null;
-    final selected = widget.selected;
-    // 全圆角为半高；文字放大后按钮变高，圆角随之变大。
-    final label = theme.textTheme.labelLarge!;
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(label.fontSize!) * label.height!;
-    final full = math.max(_minHeight, lineHeight + 2 * _verticalPadding) / 2;
-    final disabledText = scheme.onSurface.withValues(alpha: 0.38);
-    return _MinTapTarget(
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          enabled: enabled,
-          checked: selected,
-          inMutuallyExclusiveGroup: true,
-          child: _SpringTo(
-            // 按下时内角 4，优先于选中（Compose `ToggleButton.kt`）。
-            target: _pressed
-                ? 4
-                : selected
-                ? full
-                : 8,
-            spring: Springs.expressiveFastSpatial,
-            builder: (context, inner) => _SpringTo(
-              target: selected ? 1 : 0,
-              spring: Springs.expressiveDefaultEffects,
-              builder: (context, t) {
-                Color mix(Color a, Color b) =>
-                    Color.lerp(a, b, t.clamp(0.0, 1.0))!;
-                final foreground = enabled
-                    ? mix(scheme.onSurface, scheme.onPrimary)
-                    : disabledText;
-                return _TapSurface(
-                  color: enabled
-                      ? mix(scheme.surfaceContainerHigh, scheme.primary)
-                      : scheme.onSurface.withValues(alpha: 0.1),
-                  foreground: foreground,
-                  shape: _ConnectedBorder(
-                    first: widget.first,
-                    last: widget.last,
-                    inner: inner,
-                    full: full,
-                  ),
-                  onTap: widget.onTap,
-                  onPressedChanged: _press,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: _minHeight),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: _verticalPadding,
+    final text = theme.textTheme.labelLarge!;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return m3e.M3ETheme(
+      data: m3e.M3EThemeData.fromMaterial(theme).copyWith(
+        // 负的间距让焦点环画在边缘以内。
+        focusRingTheme: m3e.M3EFocusRingTheme(color: scheme.secondary, gap: -2),
+      ),
+      child: m3e.M3EButtonGroup(
+        type: m3e.M3EButtonGroupType.connected,
+        selectedIndex: segments.indexWhere((s) => s.value == selected),
+        selectionRequired: true,
+        onSelectedIndexChanged: (index) {
+          _selectionFeedback(context);
+          onChanged?.call(segments[index!].value);
+        },
+        decoration: m3e.M3EButtonDecoration.styleFrom(
+          backgroundColor: scheme.surfaceContainerHigh,
+          foregroundColor: scheme.onSurface,
+          selectedBackgroundColor: scheme.primary,
+          selectedForegroundColor: scheme.onPrimary,
+          disabledBackgroundColor: scheme.onSurface.withValues(alpha: 0.1),
+          disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
+          animationDuration: still ? Duration.zero : null,
+          motion: still
+              ? const m3e.M3EButtonMotion(stiffness: 1e7, damping: 1)
+              : const m3e.M3EButtonMotion(stiffness: 800, damping: 0.6),
+        ),
+        actions: [
+          for (final segment in segments)
+            m3e.M3EButtonGroupAction(
+              enabled: onChanged != null,
+              // 放在 label 里时包会在屏外多摆一份来量宽度。
+              // 包不采用传入的字号（固定 12）与内边距，在这里给。
+              // 包只在外层标「已选中」；标在文字上才会并入按钮，一次读完整。
+              icon: Semantics(
+                checked: segment.value == selected,
+                inMutuallyExclusiveGroup: true,
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  padding: EdgeInsets.symmetric(horizontal: expand ? 8 : 16),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(
+                        fontSize: text.fontSize,
+                        height: text.height,
+                        letterSpacing: text.letterSpacing,
                       ),
-                      child: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: DefaultTextStyle(
-                          style: label.copyWith(color: foreground),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          child: widget.label,
-                        ),
-                      ),
+                      child: segment.label,
                     ),
                   ),
-                );
-              },
+                ),
+              ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
