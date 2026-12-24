@@ -17,6 +17,7 @@ Finder findTooltip(String message) => find.byWidgetPredicate(
 Finder findAction(String label) => find.byWidgetPredicate(
   (widget) =>
       widget is AppIconButton && widget.label == label ||
+      widget is CupertinoRoundButton && widget.label == label ||
       widget is AppButton &&
           widget.child is Text &&
           (widget.child as Text).data == label,

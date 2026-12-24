@@ -87,7 +87,21 @@ class CupertinoSliverGroup extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     this.onReorder,
-  });
+  }) : _card = false;
+
+  /// 内容页（白底）上的长列表：外观同 [CupertinoCard]。
+  const CupertinoSliverGroup.card({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  }) : _card = true,
+       title = null,
+       footer = null,
+       onReorder = null;
+
+  final bool _card;
+
+  Radius get _radius => Radius.circular(_card ? 12 : 22);
 
   final String? title;
   final String? footer;
@@ -121,7 +135,7 @@ class CupertinoSliverGroup extends StatelessWidget {
     item = _CupertinoGroupScope(last: last, child: item);
     // 底色画在整组后面，这里只防止按下的底色超出圆角。
     if (first || last) {
-      const radius = Radius.circular(22);
+      final radius = _radius;
       item = ClipRSuperellipse(
         borderRadius: BorderRadius.vertical(
           top: first ? radius : Radius.zero,
@@ -141,8 +155,11 @@ class CupertinoSliverGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = c.CupertinoColors.secondarySystemGroupedBackground
-        .resolveFrom(context);
+    final color = _card
+        ? AppColors.of(context).card
+        : c.CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
+            context,
+          );
     return SliverMainAxisGroup(
       slivers: [
         if (title case final title?)
@@ -150,8 +167,8 @@ class CupertinoSliverGroup extends StatelessWidget {
         DecoratedSliver(
           decoration: ShapeDecoration(
             color: color,
-            shape: const RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.all(Radius.circular(22)),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.all(_radius),
             ),
           ),
           sliver: onReorder == null

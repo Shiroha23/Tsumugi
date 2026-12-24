@@ -445,12 +445,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
       final cover = find.byType(CoverImage);
       // 图片到达前后封面左上角不动。
-      expect(tester.getRect(cover).topLeft, skeleton.topLeft);
+      // iOS 手机的封面居中，比例变化时中线不动。
+      final centered = style == AppPlatformStyle.cupertino && window < 600;
+      Offset anchor(Rect rect) => centered ? rect.topCenter : rect.topLeft;
+      expect(anchor(tester.getRect(cover)), anchor(skeleton));
       if (cached) expect(tester.getSize(cover), skeleton.size);
       await decodeImages(tester);
       await tester.pumpAndSettle();
       final loaded = tester.getRect(cover);
-      expect(loaded.topLeft, skeleton.topLeft);
+      expect(anchor(loaded), anchor(skeleton));
       if (style == AppPlatformStyle.fluent && loaded.size == skeleton.size) {
         expect(tester.getTopLeft(find.text('雾灯岛纪事')), heading);
       }
@@ -525,23 +528,43 @@ void main() {
       expect(portrait, const Size(92, 123));
     });
 
-    for (final style in [
-      AppPlatformStyle.material,
-      AppPlatformStyle.cupertino,
+    for (final (style, window, portrait, landscape, square) in const [
+      (
+        AppPlatformStyle.material,
+        390.0,
+        Size(112, 149),
+        Size(160, 90),
+        Size(132, 132),
+      ),
+      // docs/design/ios.md §5.3 的表：手机与 iPad。
+      (
+        AppPlatformStyle.cupertino,
+        390.0,
+        Size(132, 176),
+        Size(256, 144),
+        Size(176, 176),
+      ),
+      (
+        AppPlatformStyle.cupertino,
+        1280.0,
+        Size(160, 213),
+        Size(320, 180),
+        Size(213, 213),
+      ),
     ]) {
       for (final (declared, image, before, after) in [
-        (null, '300x400', const Size(112, 149), const Size(112, 149)),
-        ('landscape', '640x360', const Size(160, 90), const Size(160, 90)),
-        ('square', '400x400', const Size(132, 132), const Size(132, 132)),
-        (null, '640x360', const Size(112, 149), const Size(160, 90)),
+        (null, '300x400', portrait, portrait),
+        ('landscape', '640x360', landscape, landscape),
+        ('square', '400x400', square, square),
+        (null, '640x360', portrait, landscape),
       ]) {
-        testWidgets('$style 声明 $declared 图片 $image', (tester) async {
+        testWidgets('$style $window 声明 $declared 图片 $image', (tester) async {
           final (skeleton, loaded) = await open(
             tester,
             style,
             declared: declared,
             image: image,
-            window: 390,
+            window: window,
           );
           expect(skeleton.width, before.width);
           expect(skeleton.height, closeTo(before.height, .01));

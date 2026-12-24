@@ -351,6 +351,9 @@ class AppTextLink extends StatefulWidget {
     required this.onTap,
   });
 
+  /// iOS 上文字上下多出的触控区，布局时要从相邻间距里扣掉。
+  static const linkInset = 4.0;
+
   final String label;
   final String? semanticLabel;
   final VoidCallback onTap;
@@ -365,6 +368,23 @@ class _AppTextLinkState extends State<AppTextLink> with _KeyboardHighlight {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (!_material(context)) {
+      // iOS：样式沿用所在的文字；上下各留 4，触控区高 28（HIG 的最小值）。
+      return Semantics(
+        link: true,
+        child: c.CupertinoButton(
+          padding: const EdgeInsets.symmetric(vertical: AppTextLink.linkInset),
+          minimumSize: Size.zero,
+          pressedOpacity: 0.35,
+          onPressed: widget.onTap,
+          child: Text(
+            widget.label,
+            semanticsLabel: widget.semanticLabel,
+            style: DefaultTextStyle.of(context).style,
+          ),
+        ),
+      );
+    }
     return _ExpandedTapArea(
       child: Semantics(
         link: true,

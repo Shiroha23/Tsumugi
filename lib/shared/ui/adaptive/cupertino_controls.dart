@@ -24,9 +24,13 @@ class CupertinoActionButton extends StatelessWidget {
     required this.onPressed,
     this.style = CupertinoActionStyle.plain,
     this.alignment = Alignment.center,
+    this.expand = false,
   });
 
   final String label;
+
+  /// 胶囊占满可用宽度。
+  final bool expand;
 
   /// 文字比触控区窄时靠哪一侧。
   final AlignmentGeometry alignment;
@@ -58,6 +62,7 @@ class CupertinoActionButton extends StatelessWidget {
       child: plain
           ? text
           : Container(
+              width: expand ? double.infinity : null,
               constraints: BoxConstraints(minHeight: large ? 50 : 30),
               padding: EdgeInsets.symmetric(
                 horizontal: large ? 24 : 14,
@@ -69,8 +74,47 @@ class CupertinoActionButton extends StatelessWidget {
                     : colors.accent,
                 shape: const StadiumBorder(),
               ),
-              child: text,
+              child: expand
+                  ? Center(widthFactor: 1, heightFactor: 1, child: text)
+                  : text,
             ),
+    );
+  }
+}
+
+/// 主按钮旁边直径 50 的着色圆钮：收藏、下载（§5.3）。
+class CupertinoRoundButton extends StatelessWidget {
+  const CupertinoRoundButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  static const size = 50.0;
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.of(context).accent;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return _CupertinoPressable(
+      onPressed: onPressed,
+      child: Semantics(
+        label: label,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: ShapeDecoration(
+            color: accent.withValues(alpha: dark ? .22 : .14),
+            shape: const CircleBorder(),
+          ),
+          child: Icon(icon, size: 24, color: accent),
+        ),
+      ),
     );
   }
 }

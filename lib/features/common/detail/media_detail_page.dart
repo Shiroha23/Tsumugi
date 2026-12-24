@@ -1,6 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        ContainerBoxParentData,
+        ContainerRenderObjectMixin,
+        RenderBoxContainerDefaultsMixin;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +20,9 @@ import '../../../shared/history/providers.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/app_icons.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/cupertino_layout.dart';
+import '../../../shared/ui/cupertino_motion.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
@@ -35,10 +45,8 @@ import '../../source_home/source_home_routes.dart';
 import '../../video/player/video_playlist.dart' show formatPlaybackPosition;
 import 'media_detail_provider.dart';
 
+part 'cupertino_media_detail.dart';
 part 'material_media_detail.dart';
-
-/// 详情页改为左右两栏的最小内容宽度（窗口 ≥ 960 且带侧栏时，architecture §4.7）。
-const detailTwoColumnMinWidth = 720.0;
 
 /// 由章节 id 得到阅读器地址。[resume] 为该章节的最新进度（从“上次读到”的章节继续时），否则为 null。
 typedef ReaderLocationBuilder = String Function(
@@ -117,12 +125,17 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     final title = async.value?.detail.title ?? widget.preview?.title ?? '';
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final cupertino = !fluent && !material;
     return switch (async) {
       AsyncData(:final value) => _buildDetail(context, value),
       AsyncError(:final error) => AppPage(
-        inlineBar: !fluent,
+        inlineBar: material,
         leading: _fallbackBack(context),
-        title: title.isEmpty && fluent ? '详情' : title,
+        title: cupertino
+            ? null
+            : title.isEmpty && fluent
+            ? '详情'
+            : title,
         body: Padding(
           padding: fluent
               ? fluentPageInsets(context).copyWith(top: 0)
@@ -142,34 +155,26 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
           watchCoverShape(ref, widget.sourceId),
         ),
       ),
-      _ => _layout(
-        appBarTitle: title.isEmpty
-            ? const SkeletonLine(width: 144)
-            : Text(title),
-        header: fluent
-            ? _fluentLoadingHeader(context, title)
-            : _loadingHeader(context),
-        loading: true,
-        unitsHeader: fluent
-            ? _fluentUnitsHeading(context)
-            : _unitsHeading(
-                const SkeletonLine(width: 92),
-                const AppButton(
-                  variant: AppButtonVariant.text,
-                  onPressed: null,
-                  child: SkeletonLine(width: 48),
-                ),
-              ),
+      _ when fluent => _fluentLayout(
+        header: _fluentLoadingHeader(context, title),
+        unitsHeader: _fluentUnitsHeading(context),
         unitCount: 12,
-        unitTile: (_, _) => const SkeletonTile(),
+        unitTile: (_, _) => const SkeletonBox(radius: 4),
+      ),
+      _ => _CupertinoDetailSkeleton(
+        title: title,
+        cover: _cupertinoCoverSize(
+          _previewAspectRatio,
+          watchCoverShape(ref, widget.sourceId),
+          pad: WindowClass.of(context) != WindowClass.compact,
+        ),
       ),
     };
   }
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
     final detail = data.detail;
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    final groups = _groupsOf(detail);
+    final groups = unitGroupsOf(detail);
     final index = groups.isEmpty ? 0 : _group.clamp(0, groups.length - 1);
     final units = groups.isEmpty ? const <Unit>[] : groups[index].units;
     final ordered = _descending ? units.reversed.toList() : units;
@@ -195,57 +200,69 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
         ? preview.coverHeaders
         : data.sourceHeaders;
 
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _MaterialDetail(
-        sourceId: widget.sourceId,
-        detail: detail,
-        coverHeaders: coverHeaders,
-        coverShape: watchCoverShape(ref, widget.sourceId),
-        leading: _fallbackBack(context),
-        actions: _actions(detail, coverHeaders),
-        menu:
-            widget.extraActions?.call(context, detail, coverHeaders) ??
-            const [],
-        groups: groups,
-        group: index,
-        onGroup: (i) => setState(() => _group = i),
-        units: ordered,
-        descending: _descending,
-        onToggleOrder: () => setState(() => _descending = !_descending),
-        progress: progress,
-        read: readUnits,
-        downloads: downloaded,
-        onOpen: (unit) => context.push(
-          widget.readerLocation(
-            unit.id,
-            progress?.unitId == unit.id ? progress : null,
-          ),
+    final style = AppPlatformStyle.of(context);
+    if (style != AppPlatformStyle.fluent) {
+      final coverShape = watchCoverShape(ref, widget.sourceId);
+      final actions = _actions(detail, coverHeaders);
+      final menu =
+          widget.extraActions?.call(context, detail, coverHeaders) ?? const [];
+      void onGroup(int i) => setState(() => _group = i);
+      void onToggleOrder() => setState(() => _descending = !_descending);
+      // 打开上次读到的章节时从记录的位置继续。
+      void onOpen(Unit unit) => context.push(
+        widget.readerLocation(
+          unit.id,
+          progress?.unitId == unit.id ? progress : null,
         ),
       );
+      return style == AppPlatformStyle.material
+          ? _MaterialDetail(
+              sourceId: widget.sourceId,
+              detail: detail,
+              coverHeaders: coverHeaders,
+              coverShape: coverShape,
+              leading: _fallbackBack(context),
+              actions: actions,
+              menu: menu,
+              groups: groups,
+              group: index,
+              onGroup: onGroup,
+              units: ordered,
+              descending: _descending,
+              onToggleOrder: onToggleOrder,
+              progress: progress,
+              read: readUnits,
+              downloads: downloaded,
+              onOpen: onOpen,
+            )
+          : _CupertinoDetail(
+              sourceId: widget.sourceId,
+              detail: detail,
+              coverHeaders: coverHeaders,
+              coverShape: coverShape,
+              actions: actions,
+              menu: menu,
+              groups: groups,
+              group: index,
+              onGroup: onGroup,
+              units: ordered,
+              descending: _descending,
+              onToggleOrder: onToggleOrder,
+              progress: progress,
+              read: readUnits,
+              downloads: downloaded,
+              onOpen: onOpen,
+            );
     }
 
     final header = _Header(
       coverShape: watchCoverShape(ref, widget.sourceId),
       sourceId: widget.sourceId,
-      itemId: widget.itemId,
       detail: detail,
       coverHeaders: coverHeaders,
       actions: _actions(detail, coverHeaders),
     );
-    final unitsHeader = fluent
-        ? _fluentUnitsHeading(context, count: units.length)
-        : _unitsHeading(
-            Text(
-              '章节（${units.length}）',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            AppButton(
-              variant: AppButtonVariant.text,
-              icon: const Icon(Icons.swap_vert),
-              child: Text(_descending ? '倒序' : '正序'),
-              onPressed: () => setState(() => _descending = !_descending),
-            ),
-          );
+    final unitsHeader = _fluentUnitsHeading(context, count: units.length);
     final groupChips = groups.length > 1
         ? SliverToBoxAdapter(
             child: SingleChildScrollView(
@@ -282,96 +299,69 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       void open() => context.push(
         widget.readerLocation(unit.id, current ? progress : null),
       );
-      if (fluent) {
-        final theme = f.FluentTheme.of(context);
-        final status = current
-            ? progress?.page == null
-                  ? '上次读到'
-                  : '读到第 ${progress!.page! + 1} 页'
-            : downloaded[unit.id] == DownloadStatus.done
-            ? '已下载'
-            : null;
-        return Semantics(
-          selected: current,
-          child: f.HoverButton(
-            onPressed: open,
-            builder: (context, states) => Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                Container(
-                  height: 36,
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: current || states.isHovered
-                        ? theme.resources.subtleFillColorSecondary
-                        : theme.resources.cardBackgroundFillColorDefault,
-                  ),
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          unit.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+      final theme = f.FluentTheme.of(context);
+      final status = current
+          ? progress?.page == null
+                ? '上次读到'
+                : '读到第 ${progress!.page! + 1} 页'
+          : downloaded[unit.id] == DownloadStatus.done
+          ? '已下载'
+          : null;
+      return Semantics(
+        selected: current,
+        child: f.HoverButton(
+          onPressed: open,
+          builder: (context, states) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Container(
+                height: 36,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: current || states.isHovered
+                      ? theme.resources.subtleFillColorSecondary
+                      : theme.resources.cardBackgroundFillColorDefault,
+                ),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        unit.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      if (status != null)
-                        Text(
-                          status,
-                          style: theme.typography.caption?.copyWith(
-                            color: muted,
-                          ),
-                        )
-                      else ...[
-                        ?download,
-                        ?mark,
-                      ],
+                    ),
+                    if (status != null)
+                      Text(
+                        status,
+                        style: theme.typography.caption?.copyWith(color: muted),
+                      )
+                    else ...[
+                      ?download,
+                      ?mark,
                     ],
+                  ],
+                ),
+              ),
+              if (current)
+                Container(
+                  width: 3,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: theme.accentColor.normal,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                if (current)
-                  Container(
-                    width: 3,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: theme.accentColor.normal,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
-        );
-      }
-      return AppListTile(
-        title: Text(
-          unit.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: read && !current ? TextStyle(color: muted) : null,
-        ),
-        subtitle: unit.updatedAt == null
-            ? null
-            : Text(unit.updatedAt!, maxLines: 1),
-        trailing: download == null
-            ? mark
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [download, ?mark],
-              ),
-        // 打开上次读到的章节时从记录的页码继续。
-        onTap: () => context.push(
-          widget.readerLocation(unit.id, current ? progress : null),
         ),
       );
     }
 
-    return _layout(
-      appBarTitle: Text(detail.title),
+    return _fluentLayout(
       header: header,
       unitsHeader: unitsHeader,
       groupChips: groupChips,
@@ -389,13 +379,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     readerLocation: widget.readerLocation,
     progressLabel: widget.progressLabel,
     extraActions: widget.extraActions,
-  );
-
-  Widget _unitsHeading(Widget title, Widget action) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-      child: Row(children: [title, const Spacer(), action]),
-    ),
   );
 
   Widget _fluentUnitsHeading(BuildContext context, {int? count}) =>
@@ -486,166 +469,61 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     );
   }
 
-  Widget _loadingHeader(BuildContext context) {
-    final size = _coverSize(
-      _previewAspectRatio,
-      watchCoverShape(ref, widget.sourceId),
-    );
-    return Padding(
-      padding: _Header.padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SkeletonCover(width: size.width, aspectRatio: size.aspectRatio),
-              const SizedBox(width: 16),
-              Expanded(
-                child: DefaultTextStyle(
-                  style: Theme.of(context).textTheme.titleLarge!,
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SkeletonLine(width: 180),
-                      SizedBox(height: 4),
-                      SkeletonLine(width: 96),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              SkeletonBox(width: 104, height: 48, radius: 10),
-              SkeletonBox(width: 104, height: 48, radius: 10),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _layout({
-    required Widget appBarTitle,
+  Widget _fluentLayout({
     required Widget header,
     required Widget unitsHeader,
     Widget? groupChips,
     required int unitCount,
     required IndexedWidgetBuilder unitTile,
-    bool loading = false,
   }) {
+    // 与窗口宽度有关的取值要随布局更新。
     return LayoutBuilder(
-      builder: (context, constraints) {
-        if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-          final insets = fluentPageInsets(context);
-          final columns = switch (fluentPaneMode(context)) {
-            f.PaneDisplayMode.expanded => 4,
-            f.PaneDisplayMode.compact => 3,
-            _ => 2,
-          };
-          final captionBack =
-              WindowCaptionScope.maybeOf(context)?.hasBack ?? false;
-          return Scaffold(
-            body: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: insets.copyWith(bottom: 24),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      if (!captionBack &&
-                          (ModalRoute.canPopOf(context) ?? false))
-                        SliverToBoxAdapter(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppIconButton(
-                              label: '返回',
-                              icon: const Icon(Icons.arrow_back),
-                              onPressed: () => context.pop(),
-                            ),
+      builder: (context, _) {
+        final insets = fluentPageInsets(context);
+        final columns = switch (fluentPaneMode(context)) {
+          f.PaneDisplayMode.expanded => 4,
+          f.PaneDisplayMode.compact => 3,
+          _ => 2,
+        };
+        final captionBack =
+            WindowCaptionScope.maybeOf(context)?.hasBack ?? false;
+        return Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: insets.copyWith(bottom: 24),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    if (!captionBack && (ModalRoute.canPopOf(context) ?? false))
+                      SliverToBoxAdapter(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppIconButton(
+                            label: '返回',
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: () => context.pop(),
                           ),
                         ),
-                      SliverToBoxAdapter(child: header),
-                      unitsHeader,
-                      ?groupChips,
-                      if (unitCount == 0)
-                        const SliverToBoxAdapter(
-                          child: AppListTile(title: Text('没有章节')),
-                        )
-                      else
-                        SliverGrid.builder(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                crossAxisSpacing: 4,
-                                mainAxisSpacing: 4,
-                                mainAxisExtent: 36,
-                              ),
-                          itemCount: unitCount,
-                          itemBuilder: loading
-                              ? (_, _) => const SkeletonBox(radius: 4)
-                              : unitTile,
+                      ),
+                    SliverToBoxAdapter(child: header),
+                    unitsHeader,
+                    ?groupChips,
+                    if (unitCount == 0)
+                      const SliverToBoxAdapter(
+                        child: AppListTile(title: Text('没有章节')),
+                      )
+                    else
+                      SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: 4,
+                          mainAxisSpacing: 4,
+                          mainAxisExtent: 36,
                         ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        final twoColumns = constraints.maxWidth >= detailTwoColumnMinWidth;
-        final unitList = unitCount == 0
-            ? const SliverToBoxAdapter(child: AppListTile(title: Text('没有章节')))
-            : twoColumns
-            ? SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 360,
-                    mainAxisExtent: 72,
-                  ),
-                  itemCount: unitCount,
-                  itemBuilder: unitTile,
-                ),
-              )
-            : SliverList.builder(itemCount: unitCount, itemBuilder: unitTile);
-        const bottom = SliverPadding(padding: EdgeInsets.only(bottom: 24));
-        if (!twoColumns) {
-          return AppPage.sliver(
-            titleWidget: appBarTitle,
-            slivers: [
-              SliverToBoxAdapter(child: header),
-              unitsHeader,
-              ?groupChips,
-              unitList,
-              bottom,
-            ],
-          );
-        }
-        // 宽：左栏封面、信息与操作，右栏章节多列（architecture §4.7）。
-        return AppPage(
-          inlineBar: true,
-          titleWidget: appBarTitle,
-          body: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                key: const ValueKey('detail-info-column'),
-                width: 360,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: header,
-                ),
-              ),
-              const AppVerticalDivider(width: 1),
-              Expanded(
-                child: CustomScrollView(
-                  key: const ValueKey('detail-units-column'),
-                  slivers: [unitsHeader, ?groupChips, unitList, bottom],
+                        itemCount: unitCount,
+                        itemBuilder: unitTile,
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -654,9 +532,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       },
     );
   }
-
-  /// 有 `groups`（多线路）时按线路展示，否则把 `units` 视为唯一一组。
-  static List<UnitGroup> _groupsOf(Detail detail) => unitGroupsOf(detail);
 
   /// 章节列表上的下载状态：已下载 / 排队或下载中；其他状态不标。
   static Widget? _downloadMark(DownloadStatus? status, Color muted) =>
@@ -753,11 +628,8 @@ Widget _fluentHeader({
 );
 
 class _Header extends ConsumerStatefulWidget {
-  static const padding = EdgeInsets.fromLTRB(16, 8, 16, 0);
-
   const _Header({
     required this.sourceId,
-    required this.itemId,
     required this.detail,
     required this.coverHeaders,
     required this.coverShape,
@@ -765,7 +637,6 @@ class _Header extends ConsumerStatefulWidget {
   });
 
   final String sourceId;
-  final String itemId;
   final Detail detail;
   final Headers? coverHeaders;
 
@@ -783,127 +654,50 @@ class _HeaderState extends ConsumerState<_Header> {
   @override
   Widget build(BuildContext context) {
     final detail = widget.detail;
-    final theme = Theme.of(context);
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     final status = _statusLabel(detail.status);
     final description = detail.description?.trim();
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final fluent = f.FluentTheme.of(context);
-      final metadata = fluent.typography.caption?.copyWith(
-        color: fluent.resources.textFillColorSecondary,
-      );
-      final sourceName = ref.watch(
-        installedSourcesProvider().select(
-          (sources) => findInstalledSource(
-            sources.value ?? const [],
-            widget.sourceId,
-          )?.name,
-        ),
-      );
-      return _fluentHeader(
-        cover: (available) => CoverImage(
-          sourceId: widget.sourceId,
-          url: detail.cover,
-          headers: widget.coverHeaders,
-          sizeOf: (aspectRatio) =>
-              _fluentCoverSize(aspectRatio, widget.coverShape, available),
-          borderRadius: BorderRadius.circular(_fluentCoverRadius),
-        ),
-        info: [
-          AppSelectableText(detail.title, style: fluent.typography.title),
-          if (detail.author != null || sourceName != null || status != null)
-            Text(
-              [?detail.author, ?sourceName, ?status].join(' · '),
-              style: metadata,
-            ),
-          if (detail.updatedAt case final updated?)
-            Text('更新于 $updated', style: metadata),
-          if (detail.tags.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final tag in detail.tags)
-                  AppChip(label: Text(tag, style: fluent.typography.caption)),
-              ],
-            ),
-          ..._fluentDescription(description),
-        ],
-        actions: widget.actions,
-      );
-    }
-
-    return Padding(
-      padding: _Header.padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final fluent = f.FluentTheme.of(context);
+    final metadata = fluent.typography.caption?.copyWith(
+      color: fluent.resources.textFillColorSecondary,
+    );
+    final sourceName = ref.watch(
+      installedSourcesProvider().select(
+        (sources) => findInstalledSource(
+          sources.value ?? const [],
+          widget.sourceId,
+        )?.name,
+      ),
+    );
+    return _fluentHeader(
+      cover: (available) => CoverImage(
+        sourceId: widget.sourceId,
+        url: detail.cover,
+        headers: widget.coverHeaders,
+        sizeOf: (aspectRatio) =>
+            _fluentCoverSize(aspectRatio, widget.coverShape, available),
+        borderRadius: BorderRadius.circular(_fluentCoverRadius),
+      ),
+      info: [
+        AppSelectableText(detail.title, style: fluent.typography.title),
+        if (detail.author != null || sourceName != null || status != null)
+          Text(
+            [?detail.author, ?sourceName, ?status].join(' · '),
+            style: metadata,
+          ),
+        if (detail.updatedAt case final updated?)
+          Text('更新于 $updated', style: metadata),
+        if (detail.tags.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
             children: [
-              CoverImage(
-                sourceId: widget.sourceId,
-                url: detail.cover,
-                headers: widget.coverHeaders,
-                sizeOf: (aspectRatio) =>
-                    _coverSize(aspectRatio, widget.coverShape),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppSelectableText(
-                      detail.title,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    if (detail.author case final author?) ...[
-                      const SizedBox(height: 4),
-                      Text(author, style: muted),
-                    ],
-                    if (status != null) ...[
-                      const SizedBox(height: 8),
-                      AppChip(
-                        label: Text(status),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                    if (detail.updatedAt case final updated?) ...[
-                      const SizedBox(height: 4),
-                      Text('更新于 $updated', style: muted),
-                    ],
-                  ],
-                ),
-              ),
+              for (final tag in detail.tags)
+                AppChip(label: Text(tag, style: fluent.typography.caption)),
             ],
           ),
-          if (detail.tags.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final t in detail.tags)
-                  AppChip(label: Text(t), visualDensity: VisualDensity.compact),
-              ],
-            ),
-          ],
-          if (description != null && description.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: Text(
-                description,
-                maxLines: _expanded ? null : 4,
-                overflow: _expanded ? null : TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-          if (detail.links.isNotEmpty) _links(),
-          const SizedBox(height: 12),
-          widget.actions,
-        ],
-      ),
+        ..._fluentDescription(description),
+      ],
+      actions: widget.actions,
     );
   }
 
@@ -923,6 +717,16 @@ class _HeaderState extends ConsumerState<_Header> {
     if (widget.detail.links.isNotEmpty) _links(),
   ];
 }
+
+/// 当前章节里的位置：漫画为页码，视频为时间。
+String? _progressPosition(ItemProgress p) =>
+    switch ((p.item.mediaType, p.page, p.position)) {
+      (MediaType.comic, final page?, _) => '第 ${page + 1} 页',
+      (MediaType.video, _, final ms?) when ms > 0 => formatPlaybackPosition(
+        Duration(milliseconds: ms),
+      ),
+      _ => null,
+    };
 
 String? _statusLabel(SeriesStatus status) => switch (status) {
   SeriesStatus.ongoing => '连载中',
@@ -1029,6 +833,10 @@ class _Actions extends ConsumerWidget {
       await repo.remove(sourceId, itemId);
     } else {
       await repo.add(_item);
+      if (context.mounted &&
+          AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        unawaited(HapticFeedback.successNotification());
+      }
     }
   }
 
@@ -1038,9 +846,6 @@ class _Actions extends ConsumerWidget {
     final inLibrary = inLibraryAsync.value ?? false;
     final progress = ref.watch(itemProgressProvider(sourceId, itemId)).value;
     final first = readingOrder(detail).firstOrNull;
-    final muted = TextStyle(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
 
     final VoidCallback? read = switch ((progress, first)) {
       (final p?, _) => () => context.push(readerLocation(p.unitId, p)),
@@ -1050,6 +855,35 @@ class _Actions extends ConsumerWidget {
 
     final play = mediaType == MediaType.video;
     final canDownload = unitGroupsOf(detail).any((g) => g.units.isNotEmpty);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return _cupertinoActionRow(
+        context,
+        primary: CupertinoActionButton(
+          style: CupertinoActionStyle.prominent,
+          expand: WindowClass.of(context) == WindowClass.compact,
+          label: progress == null
+              ? (play ? '播放' : '开始阅读')
+              : '${play ? '继续播放' : '继续阅读'} · ${progress.unitTitle}',
+          onPressed: read,
+        ),
+        others: [
+          CupertinoRoundButton(
+            label: inLibrary ? '取消收藏' : '收藏',
+            icon: inLibrary
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
+            onPressed: inLibraryAsync.hasValue
+                ? () => _toggleLibrary(context, ref, inLibrary)
+                : null,
+          ),
+          CupertinoRoundButton(
+            label: '下载',
+            icon: Icons.download_rounded,
+            onPressed: canDownload ? () => _download(context) : null,
+          ),
+        ],
+      );
+    }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return Row(
         spacing: 8,
@@ -1099,94 +933,34 @@ class _Actions extends ConsumerWidget {
         ),
     ];
 
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return Wrap(
-        key: const ValueKey('detail-fluent-actions'),
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          AppButton(
-            onPressed: read,
-            child: Text(
-              progress == null
-                  ? (play ? '开始播放' : '开始阅读')
-                  : '${play ? '继续播放' : '继续阅读'} · ${progress.unitTitle}',
-            ),
-          ),
-          AppButton(
-            variant: AppButtonVariant.secondary,
-            icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
-            onPressed: inLibraryAsync.hasValue
-                ? () => _toggleLibrary(context, ref, inLibrary)
-                : null,
-            child: Text(inLibrary ? '已收藏' : '收藏'),
-          ),
-          AppButton(
-            variant: AppButtonVariant.secondary,
-            icon: const Icon(Icons.download_outlined),
-            onPressed: canDownload ? () => _download(context) : null,
-            child: const Text('下载'),
-          ),
-          ...extra,
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      key: const ValueKey('detail-fluent-actions'),
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            AppButton(
-              variant: AppButtonVariant.secondary,
-              icon: Icon(
-                AppIcons.of(
-                  context,
-                  inLibrary ? Icons.bookmark : Icons.bookmark_border,
-                ),
-              ),
-              onPressed: inLibraryAsync.hasValue
-                  ? () => _toggleLibrary(context, ref, inLibrary)
-                  : null,
-              child: Text(inLibrary ? '取消收藏' : '收藏'),
-            ),
-            AppButton(
-              icon: Icon(
-                mediaType == MediaType.video
-                    ? Icons.play_arrow
-                    : Icons.menu_book,
-              ),
-              onPressed: read,
-              child: Text(switch ((mediaType, progress != null)) {
-                (MediaType.video, true) => '继续播放',
-                (MediaType.video, false) => '开始播放',
-                (_, true) => '继续阅读',
-                (_, false) => '开始阅读',
-              }),
-            ),
-            if (mediaType == MediaType.comic ||
-                mediaType == MediaType.novel ||
-                mediaType == MediaType.video)
-              AppButton(
-                variant: AppButtonVariant.secondary,
-                icon: const Icon(Icons.download_outlined),
-                onPressed: canDownload ? () => _download(context) : null,
-                child: const Text('下载'),
-              ),
-            ...extra,
-          ],
-        ),
-        if (progress != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            progressLabel(progress),
-            style: muted,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        AppButton(
+          onPressed: read,
+          child: Text(
+            progress == null
+                ? (play ? '开始播放' : '开始阅读')
+                : '${play ? '继续播放' : '继续阅读'} · ${progress.unitTitle}',
           ),
-        ],
+        ),
+        AppButton(
+          variant: AppButtonVariant.secondary,
+          icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
+          onPressed: inLibraryAsync.hasValue
+              ? () => _toggleLibrary(context, ref, inLibrary)
+              : null,
+          child: Text(inLibrary ? '已收藏' : '收藏'),
+        ),
+        AppButton(
+          variant: AppButtonVariant.secondary,
+          icon: const Icon(Icons.download_outlined),
+          onPressed: canDownload ? () => _download(context) : null,
+          child: const Text('下载'),
+        ),
+        ...extra,
       ],
     );
   }

@@ -12,16 +12,7 @@ const _tagsBesideCover = 4;
 
 /// 主按钮第二行：「第 12 话 · 第 9 页」「第 3 集 · 12:34」。
 String _materialProgress(ItemProgress p) =>
-    [p.unitTitle, ?_materialPosition(p)].join(' · ');
-
-String? _materialPosition(ItemProgress p) =>
-    switch ((p.item.mediaType, p.page, p.position)) {
-      (MediaType.comic, final page?, _) => '第 ${page + 1} 页',
-      (MediaType.video, _, final ms?) when ms > 0 => formatPlaybackPosition(
-        Duration(milliseconds: ms),
-      ),
-      _ => null,
-    };
+    [p.unitTitle, ?_progressPosition(p)].join(' · ');
 
 TextStyle _materialTitleStyle(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall!.copyWith(height: 30 / 24);
@@ -432,7 +423,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
   String? _position(Unit unit) {
     if (!_isCurrent(unit)) return null;
     final progress = widget.progress!;
-    final position = _materialPosition(progress);
+    final position = _progressPosition(progress);
     if (progress.item.mediaType == MediaType.video) {
       return position == null ? '上次看到' : '看到 $position';
     }
