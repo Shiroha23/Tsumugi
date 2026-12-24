@@ -1,11 +1,9 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart'
-    show Brightness, ColorScheme, TargetPlatform;
+    show Brightness, Color, ColorScheme, TargetPlatform;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../theme/accent_contrast.dart';
 
 bool supportsSystemAccent(TargetPlatform platform) =>
     !kIsWeb &&
@@ -32,6 +30,8 @@ final wallpaperSchemesProvider = FutureProvider<WallpaperSchemes?>((ref) async {
     return null;
   }
 });
+
+typedef AccentColorPair = ({Color light, Color dark});
 
 /// 首次查询时读取系统颜色，当前会话内复用。
 final systemAccentProvider = FutureProvider<AccentColorPair?>((ref) async {

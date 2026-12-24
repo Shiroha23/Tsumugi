@@ -1,5 +1,7 @@
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
@@ -10,6 +12,7 @@ import 'package:tsumugi/app/page_transition.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/appearance/system_accent.dart';
+import 'package:tsumugi/shared/theme/cupertino_tokens.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 void main() {
@@ -96,45 +99,77 @@ void main() {
       expect(theme.extension<AppTypography>(), isNotNull);
     });
 
-    test('$brightness uses the chosen accent as scheme primary', () {
+    test('$brightness iOS 固定用系统蓝，不受强调色与系统强调色影响', () {
+      final colors = AppColors.cupertino(brightness);
+      expect(
+        colors.accent,
+        brightness == Brightness.light
+            ? const Color(0xFF0088FF)
+            : const Color(0xFF0091FF),
+      );
       for (final accent in AccentColor.values) {
         final theme = buildTheme(
           brightness,
           style: AppPlatformStyle.cupertino,
           accent: accent,
+          customAccent: (light: Colors.teal, dark: Colors.teal),
         );
-        expect(
-          theme.colorScheme.primary,
-          brightness == Brightness.light ? accent.light : accent.dark,
-        );
+        expect(theme.colorScheme.primary, colors.accent);
+        expect(theme.extension<AppColors>()!.accent, colors.accent);
       }
     });
 
-    test('$brightness uses the custom accent pair in the theme', () {
-      const custom = (light: Color(0xFF008574), dark: Color(0xFF8BE3D9));
-      final dark = brightness == Brightness.dark;
-      final expected = dark ? custom.dark : custom.light;
-      final theme = buildTheme(
+    test('$brightness iOS 增强对比度时的文字对比度', () {
+      final colors = AppColors.cupertino(brightness, highContrast: true);
+      final red = AppleColors.resolve(
+        AppleColors.red,
         brightness,
-        style: AppPlatformStyle.cupertino,
-        customAccent: custom,
+        highContrast: true,
       );
-      final defaults = buildTheme(
+      final grouped = AppleColors.resolve(
+        CupertinoColors.systemGroupedBackground,
+        brightness,
+        highContrast: true,
+      );
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance(), lb = b.computeLuminance();
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
+      }
+
+      for (final background in [colors.background, colors.card, grouped]) {
+        expect(contrast(colors.text, background), greaterThanOrEqualTo(4.5));
+        // HIG 给的 systemGray 在它自己的浅色 systemGray6 上是 4.40（ios.md §8）。
+        expect(
+          contrast(colors.textSecondary, background),
+          greaterThanOrEqualTo(background == colors.background ? 4.5 : 4.4),
+        );
+      }
+      // 强调色与红字按 §8 的表只核对内容页背景。
+      for (final text in [colors.accent, red]) {
+        expect(contrast(text, colors.background), greaterThanOrEqualTo(4.5));
+      }
+    });
+
+    test('$brightness iOS 字阶为 Dynamic Type 的 Large 档', () {
+      final type = buildTheme(
         brightness,
         style: AppPlatformStyle.cupertino,
-      ).extension<AppColors>()!;
-      expect(theme.colorScheme.primary, expected);
+      ).extension<AppTypography>()!;
       expect(
-        theme.colorScheme.inversePrimary,
-        dark ? custom.light : custom.dark,
+        [
+          for (final style in [
+            type.pageTitle,
+            type.sectionTitle,
+            type.groupTitle,
+            type.body,
+            type.supporting,
+            type.coverTitle,
+            type.caption,
+          ])
+            (style.fontSize, (style.fontSize! * style.height!).round()),
+        ],
+        [(22, 28), (22, 28), (20, 25), (15, 20), (13, 18), (13, 18), (12, 16)],
       );
-      final colors = theme.extension<AppColors>()!;
-      expect(colors.accent, expected);
-      expect(colors.background, defaults.background);
-      expect(colors.sidebar, defaults.sidebar);
-      expect(colors.card, defaults.card);
-      expect(colors.divider, defaults.divider);
-      expect(theme.progressIndicatorTheme.color, expected);
     });
 
     test('$brightness uses gray selection and keeps the chip label color', () {
