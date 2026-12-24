@@ -208,6 +208,55 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('收起的导航轨与底栏一样保留各分支打开的页面', (tester) async {
+    final app = await _open(tester, _medium);
+    app.router.go('/me/appearance');
+    await tester.pumpAndSettle();
+    await tester.tap(_item(SidebarItem.library));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/library');
+    await tester.tap(_item(SidebarItem.settings));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/me/appearance');
+    // 再点一次回到「我的」。
+    await tester.tap(_item(SidebarItem.settings));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/me');
+    await app.dispose(tester);
+  });
+
+  testWidgets('临时展开时改变窗口宽度，导航轨随之关闭', (tester) async {
+    for (final size in [_phone, _wide]) {
+      final app = await _open(tester, _medium);
+      await tester.tap(_open48);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppAdaptiveRail), findsNWidgets(2));
+      tester.view.physicalSize = size * tester.view.devicePixelRatio;
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(AppAdaptiveRail),
+        size == _phone ? findsNothing : findsOneWidget,
+      );
+      expect(app.router.state.uri.path, '/library');
+      await app.dispose(tester);
+    }
+  });
+
+  testWidgets('导航轨搜索栏里的方向键移动光标', (tester) async {
+    final app = await _open(tester, _wide);
+    final field = find.byKey(const ValueKey('sidebar-search'));
+    await tester.enterText(field, '星之');
+    final editable = tester.state<EditableTextState>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(editable.textEditingValue.selection.baseOffset, 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(editable.textEditingValue.selection.baseOffset, 1);
+    expect(editable.widget.focusNode.hasFocus, isTrue);
+    await app.dispose(tester);
+  });
+
   testWidgets('≥ 840：展开的导航轨，尺寸、顺序与选中的源', (tester) async {
     final app = await _open(tester, _wide);
     expect(_railWidth(tester), 280);
@@ -288,6 +337,23 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.byType(SearchPage), findsOneWidget);
+    // 已在搜索页时不再叠一层，焦点回到搜索框。
+    final pages = app.router.routerDelegate.currentConfiguration.matches.length;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.byType(AppRailSearchButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+      app.router.routerDelegate.currentConfiguration.matches,
+      hasLength(pages),
+    );
+    expect(
+      tester
+          .state<EditableTextState>(find.byType(EditableText).hitTestable())
+          .widget
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
     app.router.go('/source/$_a');
     await tester.pumpAndSettle();
     expect(_railWidth(tester), 96);

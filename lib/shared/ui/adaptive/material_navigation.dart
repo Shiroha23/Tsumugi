@@ -332,7 +332,7 @@ class AppRailSearchField extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = theme.textTheme.bodyMedium;
-    return SearchBar(
+    final bar = SearchBar(
       controller: controller,
       focusNode: focusNode,
       hintText: hintText,
@@ -352,6 +352,8 @@ class AppRailSearchField extends StatelessWidget {
         style?.copyWith(color: scheme.onSurfaceVariant),
       ),
     );
+    // 包的导航轨把方向键用于切换导航项，会先于输入框收到按键；在这里先交给输入框。
+    return DefaultTextEditingShortcuts(child: bar);
   }
 }
 

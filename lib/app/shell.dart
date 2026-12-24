@@ -176,6 +176,7 @@ class MaterialShell extends StatelessWidget {
             AppSidebar(
               location: location,
               searchFocus: focus,
+              onSelectRoot: goBranch,
               onSelect: (item) => switch (item) {
                 SidebarItem.library => goBranch(0),
                 SidebarItem.sources => goBranch(1),

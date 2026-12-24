@@ -151,7 +151,7 @@ class _SidebarFrameState extends State<SidebarFrame> {
     // 安卓的导航轨可以收起，这时没有搜索框可聚焦。
     void focusSearch() => _searchFocus.context?.mounted ?? false
         ? _searchFocus.requestFocus()
-        : context.push(SearchRoutes.path);
+        : openSearchPage(context, widget.location);
     return CallbackShortcuts(
       bindings: {
         if (expanded) ...{

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/explore/explore_controller.dart';
 import '../features/explore/explore_preferences.dart';
 import '../features/me/me_routes.dart';
+import '../features/search/search_page.dart' show SearchFieldFocus;
 import '../features/search/search_routes.dart';
 import '../features/source_home/source_home_routes.dart';
 import '../features/sources/sources_launcher_page.dart' show SourceMonogram;
@@ -71,6 +72,15 @@ List<InstalledSource> _recentlyOpenedSources(WidgetRef ref) =>
       ref.watch(exploreSettingsProvider).value?.recent ?? const [],
     );
 
+/// 打开搜索页；已在搜索页时把焦点移回搜索框，不叠加多层搜索页。
+void openSearchPage(BuildContext context, String location) {
+  if (location == SearchRoutes.path) {
+    SearchFieldFocus.request();
+  } else {
+    context.push(SearchRoutes.path);
+  }
+}
+
 /// 安卓 ≥ 840 时用户是否收起了导航轨；只在本次运行内有效。
 final railCollapsedProvider = NotifierProvider<RailCollapsed, bool>(
   RailCollapsed.new,
@@ -130,6 +140,7 @@ class AppSidebar extends ConsumerStatefulWidget {
     required this.location,
     this.searchFocus,
     this.onSelect,
+    this.onSelectRoot,
     this.content = const SizedBox.shrink(),
   });
 
@@ -141,6 +152,9 @@ class AppSidebar extends ConsumerStatefulWidget {
   final FocusNode? searchFocus;
 
   final ValueChanged<SidebarItem>? onSelect;
+
+  /// 安卓收起的导航轨选中第几个顶层分支；缺省时按 [onSelect] 处理。
+  final ValueChanged<int>? onSelectRoot;
 
   static const width = 240.0;
   static const fluentWidth = 280.0;
@@ -290,7 +304,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   AppRailContent _collapsedRail() => (
     search: AppRailSearchButton(
-      onPressed: () => context.push(SearchRoutes.path),
+      onPressed: () => openSearchPage(context, widget.location),
     ),
     sections: [(title: null, destinations: _railDestinations(_railRoots))],
     selectedIndex: switch (sidebarSelection(widget.location)) {
@@ -300,7 +314,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       SidebarItem.settings || SidebarItem.history || SidebarItem.downloads => 2,
       null => null,
     },
-    onDestinationSelected: (i) => _select(_railRoots[i]),
+    // 与底部导航栏一样切换分支，保留各分支打开的页面。
+    onDestinationSelected: (i) => switch (widget.onSelectRoot) {
+      final select? => select(i),
+      null => _select(_railRoots[i]),
+    },
   );
 
   AppRailContent _expandedRail(
@@ -366,6 +384,14 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   void _openModalRail() => showAppModalRail(
     context: context,
     builder: (context) {
+      // 窗口变宽或变窄后不再需要临时展开；变窄时本侧栏已经移除，不能再使用它的状态。
+      if (WindowClass.of(context) != WindowClass.medium) {
+        final route = ModalRoute.of(context)!;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (route.isActive) route.navigator?.removeRoute(route);
+        });
+        return const SizedBox.shrink();
+      }
       void close() => Navigator.of(context).pop();
       return Consumer(
         builder: (context, ref, _) => AppAdaptiveRail(
