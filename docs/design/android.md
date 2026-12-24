@@ -89,7 +89,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 | 列表副文字、封面标题、元数据 | 13 | 无对应字阶（见 §9） |
 | 导航标签、进度文字、浮动标签、说明文字 | 12 | `labelMedium` 12 / 16 / Medium；说明文字为 `bodySmall` 12 / 16 |
 
-字阶数值出自 `TypeScaleTokens`。
+字阶数值出自 `TypeScaleTokens`。详情页作品名（24 / 30）和简介、许可证正文（14 / 21）的行高例外，见 §9.2。
 
 ### 1.4 形状、间距、尺寸
 
@@ -512,6 +512,8 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 导航栏选中标签 | `NavigationBarTokens`：`secondary`、Medium | `onSurface`、600 | 照画板 |
 | 顶栏副标题 | `AppBarSmallTokens.SubtitleFont` = `labelMedium` 12 | 13 `onSurfaceVariant` | 照画板 |
 | 列表副文字、封面标题 | 字阶没有 13（`bodySmall` 12、`bodyMedium` 14） | 13 | 照画板，用 `bodyMedium` 改字号 |
+| 详情页作品名的行高 | `headlineSmall` 24 / 32 | 24 / 30 | 照画板，只用于详情页；对话框等其余 24 的标题仍为 24 / 32 |
+| 简介、许可证正文的行高 | `bodyMedium` 14 / 20 | 14 / 21 | 照画板，只用于这两处；其余 14 的正文仍为 14 / 20 |
 | 扩展 FAB 的文字 | `ExtendedFabSmallTokens`：`labelLarge` 14 | 16 Medium | 照画板 |
 | 描边按钮的文字色 | `OutlinedButtonTokens`：`onSurfaceVariant` | `primary` | 照画板 |
 | 搜索视图的分隔线 | `SearchViewTokens.DividerColor` = `outline` | `outlineVariant` | 照画板 |
