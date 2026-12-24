@@ -57,6 +57,21 @@ class AppListTile extends StatelessWidget {
         onPressed: enabled ? onTap : null,
       );
     }
+    if (_material(context)) {
+      if (_GroupPosition.maybeShapeOf(context) case final shape?) {
+        return _GroupRow(
+          shape: shape,
+          title: title ?? const SizedBox.shrink(),
+          subtitle: subtitle,
+          leading: leading,
+          trailing: trailing,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          enabled: enabled,
+        );
+      }
+      return _FocusRingTile(shape: shape, builder: _tile);
+    }
     return _fluent(context)
         ? GestureDetector(
             onLongPress: enabled ? onLongPress : null,
@@ -81,24 +96,28 @@ class AppListTile extends StatelessWidget {
               ),
             ),
           )
-        : ListTile(
-            title: title,
-            subtitle: subtitle,
-            leading: leading,
-            trailing: trailing,
-            onTap: onTap,
-            onLongPress: onLongPress,
-            enabled: enabled,
-            selected: selected,
-            isThreeLine: isThreeLine,
-            dense: dense,
-            shape: shape,
-            selectedTileColor: selectedTileColor,
-            selectedColor: selectedColor,
-            minTileHeight: minTileHeight,
-            titleAlignment: titleAlignment,
-          );
+        : _tile(shape, null);
   }
+
+  Widget _tile(ShapeBorder? shape, ValueChanged<bool>? onFocusChange) =>
+      ListTile(
+        title: title,
+        subtitle: subtitle,
+        leading: leading,
+        trailing: trailing,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        onFocusChange: onFocusChange,
+        enabled: enabled,
+        selected: selected,
+        isThreeLine: isThreeLine,
+        dense: dense,
+        shape: shape,
+        selectedTileColor: selectedTileColor,
+        selectedColor: selectedColor,
+        minTileHeight: minTileHeight,
+        titleAlignment: titleAlignment,
+      );
 }
 
 class AppDivider extends StatelessWidget {
@@ -221,6 +240,8 @@ class AppProgressRing extends StatelessWidget {
           activeColor: color,
           strokeWidth: strokeWidth ?? 4.5,
         )
+      : value == null && _material(context)
+      ? _LoadingIndicator(color: color ?? Theme.of(context).colorScheme.primary)
       : CircularProgressIndicator(
           value: value,
           color: color,
@@ -231,10 +252,14 @@ class AppProgressRing extends StatelessWidget {
 class AppProgressBar extends StatelessWidget {
   const AppProgressBar({super.key, this.value, this.minHeight});
   final double? value;
+
+  /// 只影响 iOS；Windows 与安卓的高度由各自规范定。
   final double? minHeight;
   @override
   Widget build(BuildContext context) => _fluent(context)
       ? FluentProgressBar(value: value)
+      : _material(context)
+      ? _MaterialProgressBar(value: value)
       : LinearProgressIndicator(value: value, minHeight: minHeight);
 }
 
@@ -587,10 +612,14 @@ class AppRefreshIndicator extends StatefulWidget {
   const AppRefreshIndicator({
     super.key,
     this.indicatorKey,
+    this.enabled = true,
     required this.onRefresh,
     required this.child,
   });
   final GlobalKey<RefreshIndicatorState>? indicatorKey;
+
+  /// 为假时不响应下拉，但保留子组件的状态。
+  final bool enabled;
   final RefreshCallback onRefresh;
   final Widget child;
   @override
@@ -599,11 +628,24 @@ class AppRefreshIndicator extends StatefulWidget {
 
 class _AppRefreshIndicatorState extends State<AppRefreshIndicator> {
   bool refreshing = false;
+
+  bool _accepts(ScrollNotification notification) =>
+      widget.enabled && defaultScrollNotificationPredicate(notification);
+
   @override
   Widget build(BuildContext context) {
+    if (_material(context)) {
+      return _MaterialRefresh(
+        indicatorKey: widget.indicatorKey,
+        enabled: widget.enabled,
+        onRefresh: widget.onRefresh,
+        child: widget.child,
+      );
+    }
     if (!_fluent(context)) {
       return RefreshIndicator(
         key: widget.indicatorKey,
+        notificationPredicate: _accepts,
         onRefresh: widget.onRefresh,
         child: widget.child,
       );
@@ -613,6 +655,7 @@ class _AppRefreshIndicatorState extends State<AppRefreshIndicator> {
       children: [
         RefreshIndicator.noSpinner(
           key: widget.indicatorKey,
+          notificationPredicate: _accepts,
           onRefresh: widget.onRefresh,
           onStatusChange: (status) {
             final active = status == RefreshIndicatorStatus.refresh;

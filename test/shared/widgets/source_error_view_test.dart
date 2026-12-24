@@ -207,14 +207,14 @@ void main() {
     expect(retries, 1);
 
     await pump(tester, SourceCallTimeoutException(const Duration(seconds: 30)));
-    expect(find.text('请求超时'), findsOneWidget);
+    expect(find.textContaining('请求超时'), findsOneWidget);
     expect(find.text('打开验证页'), findsNothing);
     expect(find.text('重试'), findsOneWidget);
   });
 
   testWidgets('suspended source shows a clear message (#29)', (tester) async {
     await pump(tester, const SourceSuspendedException('示例源'));
-    expect(find.text('「示例源」暂时不可用'), findsOneWidget);
+    expect(find.textContaining('「示例源」暂时不可用'), findsOneWidget);
     expect(find.text('打开验证页'), findsNothing);
   });
 }

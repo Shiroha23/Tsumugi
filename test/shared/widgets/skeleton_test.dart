@@ -1,17 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/shared/theme/app_tokens.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/skeleton.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
-    testWidgets('关闭动效时骨架保持主题灰阶与尺寸 ($brightness)', (tester) async {
+  for (final (brightness, style) in [
+    for (final brightness in Brightness.values)
+      for (final style in [
+        AppPlatformStyle.material,
+        AppPlatformStyle.cupertino,
+      ])
+        (brightness, style),
+  ]) {
+    testWidgets('关闭动效时骨架保持主题灰阶与尺寸 ($brightness, $style)', (tester) async {
+      final material = style == AppPlatformStyle.material;
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(brightness: brightness),
-          home: const MediaQuery(
-            data: MediaQueryData(disableAnimations: true),
-            child: Center(child: SkeletonCover(width: 90)),
+          home: AppPlatformStyleScope(
+            style: style,
+            child: const MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: Center(child: SkeletonCover(width: 90)),
+            ),
           ),
         ),
       );
@@ -25,8 +37,14 @@ void main() {
       BoxDecoration decoration() =>
           tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
       final initial = decoration();
-      expect(initial.color, AppColors.of(tester.element(cover)).selected);
-      expect(initial.borderRadius, BorderRadius.circular(8));
+      final context = tester.element(cover);
+      expect(
+        initial.color,
+        material
+            ? Theme.of(context).colorScheme.surfaceContainerHighest
+            : AppColors.of(context).selected,
+      );
+      expect(initial.borderRadius, BorderRadius.circular(material ? 12 : 8));
       expect(initial.boxShadow, isNull);
       await tester.pump(const Duration(milliseconds: 600));
       expect(decoration(), initial);

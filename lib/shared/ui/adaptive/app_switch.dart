@@ -66,29 +66,50 @@ class AppSwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_material(context)) {
+      final toggle = _MaterialSwitch(
+        value: value,
+        onChanged: onChanged,
+        focusable: false,
+      );
+      final onTap = onChanged == null
+          ? null
+          : () {
+              _selectionFeedback(context);
+              onChanged!(!value);
+            };
+      final groupShape = _GroupPosition.maybeShapeOf(context);
       return MergeSemantics(
         child: Semantics(
           toggled: value,
-          child: Material(
-            type: MaterialType.transparency,
-            child: ListTile(
-              enabled: onChanged != null,
-              title: title,
-              subtitle: subtitle,
-              contentPadding: contentPadding,
-              onTap: onChanged == null
-                  ? null
-                  : () {
-                      _selectionFeedback(context);
-                      onChanged!(!value);
-                    },
-              trailing: _MaterialSwitch(
-                value: value,
-                onChanged: onChanged,
-                focusable: false,
-              ),
-            ),
-          ),
+          child: groupShape != null
+              ? _GroupRow(
+                  shape: groupShape,
+                  title: title,
+                  subtitle: subtitle,
+                  leading: settingIcon == null ? null : Icon(settingIcon),
+                  enabled: onChanged != null,
+                  onTap: onTap,
+                  // 开关自身占 48 高，行的上下内边距相应减小。
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  trailing: toggle,
+                )
+              : Material(
+                  type: MaterialType.transparency,
+                  child: _FocusRingTile(
+                    builder: (_, onFocusChange) => ListTile(
+                      enabled: onChanged != null,
+                      title: title,
+                      subtitle: subtitle,
+                      contentPadding: contentPadding,
+                      onTap: onTap,
+                      onFocusChange: onFocusChange,
+                      trailing: toggle,
+                    ),
+                  ),
+                ),
         ),
       );
     }

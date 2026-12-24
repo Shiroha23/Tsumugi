@@ -41,29 +41,43 @@ class FluentEmptyPosition extends SingleChildRenderObjectWidget {
     super.key,
     required Widget super.child,
     this.top = fluentEmptyIconTop,
+    this.centerWhenShort = false,
   });
 
   final double top;
 
+  /// 高度不够时让内容居中，而不是贴着底边（安卓的空状态）。
+  final bool centerWhenShort;
+
   @override
   RenderShiftedBox createRenderObject(BuildContext context) =>
-      _EmptyLayout(top);
+      _EmptyLayout(top, centerWhenShort);
 
   @override
   void updateRenderObject(BuildContext context, RenderShiftedBox renderObject) {
-    (renderObject as _EmptyLayout).top = top;
+    (renderObject as _EmptyLayout)
+      ..top = top
+      ..centerWhenShort = centerWhenShort;
   }
 }
 
 // SliverFillRemaining queries the child's intrinsic height before laying it out.
 class _EmptyLayout extends RenderShiftedBox {
-  _EmptyLayout(this._top) : super(null);
+  _EmptyLayout(this._top, this._centerWhenShort) : super(null);
 
   double _top;
 
   set top(double value) {
     if (value == _top) return;
     _top = value;
+    markNeedsLayout();
+  }
+
+  bool _centerWhenShort;
+
+  set centerWhenShort(bool value) {
+    if (value == _centerWhenShort) return;
+    _centerWhenShort = value;
     markNeedsLayout();
   }
 
@@ -90,9 +104,10 @@ class _EmptyLayout extends RenderShiftedBox {
     final childSize = content?.size ?? Size.zero;
     size = _viewportSize(constraints, childSize);
     if (content != null) {
+      final spare = size.height - childSize.height;
       (content.parentData! as BoxParentData).offset = Offset(
         (size.width - childSize.width) / 2,
-        _top.clamp(0.0, size.height - childSize.height),
+        _top.clamp(0.0, _centerWhenShort ? spare / 2 : spare),
       );
     }
   }

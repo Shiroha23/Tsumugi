@@ -480,9 +480,18 @@ class _SourcePausedBanner extends ConsumerWidget {
       onRetry: resume,
       compact: true,
     );
-    return fluent
-        ? errorView
-        : AppCard(margin: const EdgeInsets.all(12), child: errorView);
+    return switch (AppPlatformStyle.of(context)) {
+      AppPlatformStyle.fluent => errorView,
+      // 安卓的错误提示自带卡片底色。
+      AppPlatformStyle.material => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: errorView,
+      ),
+      AppPlatformStyle.cupertino => AppCard(
+        margin: const EdgeInsets.all(12),
+        child: errorView,
+      ),
+    };
   }
 }
 

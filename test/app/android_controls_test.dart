@@ -1,44 +1,13 @@
 // 安卓控件（docs/design/android.md §4、§7）的尺寸、颜色角色、语义与逐帧动画。
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/gestures.dart' show kPressTimeout;
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
-import 'package:tsumugi/shared/ui/platform_style.dart';
 
-/// 非空时把控件页与动画帧写成 PNG，供人工对照画板 A5。
-const _shotDir = String.fromEnvironment('SHOT_DIR');
-
-ThemeData _theme(Brightness brightness) => buildTheme(
-  brightness,
-  style: AppPlatformStyle.material,
-).copyWith(platform: TargetPlatform.android);
-
-Widget _host(
-  Widget child, {
-  Brightness brightness = Brightness.light,
-  bool reduceMotion = false,
-  double textScale = 1,
-}) => MaterialApp(
-  debugShowCheckedModeBanner: false,
-  theme: _theme(brightness),
-  home: MediaQuery(
-    data: MediaQueryData(
-      disableAnimations: reduceMotion,
-      textScaler: TextScaler.linear(textScale),
-    ),
-    child: Scaffold(body: Center(child: child)),
-  ),
-);
-
-ColorScheme _scheme(WidgetTester tester) =>
-    Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+import 'android_test_host.dart';
 
 /// 标签所在按钮的底色容器。
 Material _surface(WidgetTester tester, String label) => tester.widget(
@@ -59,21 +28,6 @@ double _radius(ShapeBorder shape, Size size, {required bool left}) {
     if (path.contains(Offset(left ? x : size.width - x, 0.001))) return x;
   }
   return size.width / 2;
-}
-
-double _spring(SpringDescription spring, double from, double to, int ms) =>
-    SpringSimulation(spring, from, to, 0).x(ms / 1000);
-
-Future<void> _shot(WidgetTester tester, Finder finder, String name) async {
-  if (_shotDir.isEmpty) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(finder);
-  await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 2);
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final file = File('$_shotDir/$name.png');
-    await file.create(recursive: true);
-    await file.writeAsBytes(data!.buffer.asUint8List());
-  });
 }
 
 void main() {
@@ -295,7 +249,7 @@ void main() {
       addTearDown(tester.view.reset);
       final key = GlobalKey();
       await tester.pumpWidget(
-        _host(
+        androidHost(
           SingleChildScrollView(
             child: RepaintBoundary(
               key: key,
@@ -306,9 +260,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _shot(tester, find.byKey(key), 'controls_${brightness.name}');
+      await shot(tester, find.byKey(key), 'controls_${brightness.name}');
 
-      final scheme = _scheme(tester);
+      final scheme = schemeOf(tester);
       expect(_surfaceRect(tester, '继续阅读').height, 40);
       expect(_surface(tester, '继续阅读').color, scheme.primary);
       expect(_surface(tester, '继续').color, scheme.secondaryContainer);
@@ -364,7 +318,7 @@ void main() {
   testWidgets('触控目标至少 48，点在芯片外观之外也有效', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
-      _host(
+      androidHost(
         AppChoiceChip(
           label: const Text('漫画'),
           selected: false,
@@ -384,7 +338,7 @@ void main() {
     final handle = tester.ensureSemantics();
     int? picked;
     await tester.pumpWidget(
-      _host(
+      androidHost(
         AppSegmented<int>(
           segments: const [
             AppSegment(value: 0, label: Text('甲')),
@@ -413,7 +367,7 @@ void main() {
 
   testWidgets('文字放大到 200% 时按钮组与芯片不溢出', (tester) async {
     await tester.pumpWidget(
-      _host(
+      androidHost(
         SizedBox(
           width: 328,
           child: Column(
@@ -459,12 +413,12 @@ void main() {
           FocusHighlightStrategy.automatic,
     );
     await tester.pumpWidget(
-      _host(AppButton(onPressed: noop, child: const Text('保存'))),
+      androidHost(AppButton(onPressed: noop, child: const Text('保存'))),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
     BorderSide side() => (_surface(tester, '保存').shape! as OutlinedBorder).side;
-    expect(side(), BorderSide(color: _scheme(tester).secondary, width: 2));
+    expect(side(), BorderSide(color: schemeOf(tester).secondary, width: 2));
     FocusManager.instance.highlightStrategy =
         FocusHighlightStrategy.alwaysTouch;
     await tester.pumpAndSettle();
@@ -479,7 +433,7 @@ void main() {
           FocusHighlightStrategy.automatic,
     );
     await tester.pumpWidget(
-      _host(
+      androidHost(
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [AppSlider(value: .5, onChanged: (_) {})],
@@ -502,14 +456,14 @@ void main() {
     expect(side(), BorderSide.none);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(side(), BorderSide(color: _scheme(tester).secondary, width: 2));
+    expect(side(), BorderSide(color: schemeOf(tester).secondary, width: 2));
   });
 
   testWidgets('按住时被禁用，恢复后按钮组不停在按下外形', (tester) async {
     var enabled = true;
     late StateSetter update;
     await tester.pumpWidget(
-      _host(
+      androidHost(
         StatefulBuilder(
           builder: (context, setState) {
             update = setState;
@@ -554,7 +508,7 @@ void main() {
     var variant = AppButtonVariant.primary;
     late StateSetter update;
     await tester.pumpWidget(
-      _host(
+      androidHost(
         StatefulBuilder(
           builder: (context, setState) {
             update = setState;
@@ -578,7 +532,7 @@ void main() {
 
   testWidgets('按钮按下：圆角按 Default Effects 弹簧变为 8', (tester) async {
     await tester.pumpWidget(
-      _host(
+      androidHost(
         SizedBox(
           width: 120,
           child: AppButton(onPressed: noop, child: const Text('保存')),
@@ -617,7 +571,7 @@ void main() {
     late StateSetter update;
     final key = GlobalKey();
     await tester.pumpWidget(
-      _host(
+      androidHost(
         RepaintBoundary(
           key: key,
           child: StatefulBuilder(
@@ -654,22 +608,18 @@ void main() {
       };
       if (step > 0) await tester.pump(Duration(milliseconds: step));
       // 过冲超过全圆角时按半高截断。
-      final expected = _spring(
+      final expected = springAt(
         Springs.expressiveFastSpatial,
         8,
         20,
         ms,
       ).clamp(0.0, 20.0);
       expect(radius(), closeTo(expected, 0.8), reason: '$ms ms');
-      await _shot(
-        tester,
-        find.byKey(key),
-        'segmented_${'$ms'.padLeft(3, '0')}',
-      );
+      await shot(tester, find.byKey(key), 'segmented_${'$ms'.padLeft(3, '0')}');
     }
     await tester.pumpAndSettle();
     expect(radius(), closeTo(20, 0.6));
-    expect(_surface(tester, '线路 2').color, _scheme(tester).primary);
+    expect(_surface(tester, '线路 2').color, schemeOf(tester).primary);
   });
 
   group('开关', () {
@@ -678,7 +628,7 @@ void main() {
       late StateSetter update;
       final key = GlobalKey();
       await tester.pumpWidget(
-        _host(
+        androidHost(
           RepaintBoundary(
             key: key,
             child: StatefulBuilder(
@@ -724,11 +674,11 @@ void main() {
         if (ms > last) await tester.pump(Duration(milliseconds: ms - last));
         last = ms;
         expectThumb(
-          _spring(Springs.expressiveFastSpatial, 0, 1, ms).clamp(-0.1, 1.1),
-          _spring(Springs.expressiveFastSpatial, 16, 24, ms),
+          springAt(Springs.expressiveFastSpatial, 0, 1, ms).clamp(-0.1, 1.1),
+          springAt(Springs.expressiveFastSpatial, 16, 24, ms),
           '$ms ms',
         );
-        await _shot(tester, find.byKey(key), 'switch_${'$ms'.padLeft(3, '0')}');
+        await shot(tester, find.byKey(key), 'switch_${'$ms'.padLeft(3, '0')}');
       }
       await tester.pumpAndSettle();
       expectThumb(1, 24, '结束');
@@ -737,7 +687,7 @@ void main() {
     testWidgets('拖过一半才切换，上层不接受时弹回', (tester) async {
       final changes = <bool>[];
       await tester.pumpWidget(
-        _host(AppSwitch(value: false, onChanged: changes.add)),
+        androidHost(AppSwitch(value: false, onChanged: changes.add)),
       );
       final start = tester.getCenter(find.byType(AppSwitch));
       await tester.dragFrom(start, const Offset(26, 0));
@@ -752,7 +702,7 @@ void main() {
       var enabled = true;
       late StateSetter update;
       await tester.pumpWidget(
-        _host(
+        androidHost(
           StatefulBuilder(
             builder: (context, setState) {
               update = setState;
@@ -791,7 +741,7 @@ void main() {
       var enabled = true;
       late StateSetter update;
       await tester.pumpWidget(
-        _host(
+        androidHost(
           StatefulBuilder(
             builder: (context, setState) {
               update = setState;
@@ -833,7 +783,7 @@ void main() {
       var value = false;
       late StateSetter update;
       await tester.pumpWidget(
-        _host(
+        androidHost(
           StatefulBuilder(
             builder: (context, setState) {
               update = setState;
@@ -853,7 +803,7 @@ void main() {
       final handle = tester.ensureSemantics();
       bool? changed;
       await tester.pumpWidget(
-        _host(
+        androidHost(
           AppSwitchTile(
             title: const Text('自动同步'),
             value: true,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/features/comic/reader/reader_page_image.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/image/source_image_loader.dart';
@@ -56,9 +57,8 @@ class _SteppedImageClient implements SourceHttpClient {
 const _url = 'http://img.example.com/pages/1.png';
 const _source = 'com.example.comic';
 
-double? _indicatorValue(WidgetTester tester) => tester
-    .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
-    .value;
+double? _indicatorValue(WidgetTester tester) =>
+    tester.widget<AppProgressRing>(find.byType(AppProgressRing)).value;
 
 /// 进度事件经加载器 → chunk 流 → ImageStream 异步传到组件，多 pump 一帧再断言。
 Future<void> _pumpChunk(WidgetTester tester) async {
@@ -68,7 +68,7 @@ Future<void> _pumpChunk(WidgetTester tester) async {
 
 /// 图片解码要在真实异步中进行：交替让出真实时间与 pump，直到占位消失。
 Future<void> _settleDecode(WidgetTester tester, {Finder? placeholder}) async {
-  final loading = placeholder ?? find.byType(CircularProgressIndicator);
+  final loading = placeholder ?? find.byType(AppProgressRing);
   for (var i = 0; i < 20; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -221,7 +221,7 @@ void main() {
 
     client.finish(png1x1);
     await _settleDecode(tester);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppProgressRing), findsNothing);
   });
 
   testWidgets('SourceImage：没有总长度时退回不确定进度', (tester) async {
@@ -259,7 +259,7 @@ void main() {
     client.progress(250, 1000);
     await _pumpChunk(tester);
     expect(tester.getSize(placeholder), size);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppProgressRing), findsNothing);
 
     client.finish(png1x1);
     await _settleDecode(tester, placeholder: placeholder);
@@ -292,7 +292,7 @@ void main() {
 
     client.finish(png1x1);
     await _settleDecode(tester);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppProgressRing), findsNothing);
     expect(find.byType(RawImage), findsOneWidget);
   });
 

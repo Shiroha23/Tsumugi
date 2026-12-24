@@ -24,7 +24,13 @@ class SkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
+    // 安卓：高 16 以内的是文字骨架，全圆角。
+    final corner =
+        style == AppPlatformStyle.material && (height ?? double.infinity) <= 16
+        ? height! / 2
+        : radius;
     final box = SizedBox(
       width: width,
       height: height,
@@ -32,10 +38,12 @@ class SkeletonBox extends StatelessWidget {
         decoration: BoxDecoration(
           color: fluent
               ? f.FluentTheme.of(context).resources.subtleFillColorSecondary
+              : style == AppPlatformStyle.material
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
               : card
               ? colors.card
               : colors.selected,
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(corner),
         ),
       ),
     );
@@ -100,9 +108,7 @@ class SkeletonCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final box = SkeletonBox(
-      radius: AppPlatformStyle.of(context) == AppPlatformStyle.fluent ? 4 : 8,
-    );
+    final box = SkeletonBox(radius: AppTokens.coverRadius(context));
     return SizedBox(
       width: width,
       child: aspectRatio == null

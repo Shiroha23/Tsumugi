@@ -68,7 +68,8 @@ abstract final class AppIcons {
         Icons.download_done_rounded => WindowsIcons.completed,
         Icons.drag_handle => WindowsIcons.gripper_bar_horizontal,
         Icons.edit || Icons.edit_rounded => WindowsIcons.edit,
-        Icons.error_outline => WindowsIcons.error_badge,
+        Icons.error_outline ||
+        Icons.error_outline_rounded => WindowsIcons.error_badge,
         Icons.extension ||
         Icons.extension_outlined ||
         Icons.extension_rounded => WindowsIcons.puzzle,

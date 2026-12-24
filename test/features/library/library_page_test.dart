@@ -404,11 +404,8 @@ void main() {
     );
     expect(
       tester
-          .widget<LinearProgressIndicator>(
-            find.descendant(
-              of: card,
-              matching: find.byType(LinearProgressIndicator),
-            ),
+          .widget<AppProgressBar>(
+            find.descendant(of: card, matching: find.byType(AppProgressBar)),
           )
           .value,
       closeTo(0.6, 1e-9),

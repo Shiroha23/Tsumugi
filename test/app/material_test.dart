@@ -254,7 +254,7 @@ void main() {
     showAppActionSheet<void>(context: context, actions: []);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).enableDrag,
       isTrue,
     );
   });

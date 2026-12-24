@@ -210,7 +210,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
   - 开：`primary` 轨道，拇指 24 `onPrimary`，**不带图标**（用户确认，2026-12-22）。
   - 关：`surfaceContainerHighest` 轨道、2 px `outline` 描边，拇指 16 `outline`。
   - 按下时拇指 28。
-  - 禁用：轨道 0.12；关着时拇指 0.38，开着时拇指为 `surface`、不透明度 1。
+  - 禁用：关着时轨道与描边 0.12、拇指 0.38；开着时整个开关（`primary` 轨道和 `onPrimary` 拇指）不透明度 0.38（画板 A5，§9.2）。
 - **单选 / 复选**：单选图标 20，选中用 `primary`。复选框 18、圆角 2，描边 2；选中时用 `primary` 底、`onPrimary` 对勾。
 - **滑块**（Expressive，阅读器用；用户确认，2026-12-23，§9.1 第 1 项）：
   - 轨道高 16、全圆角，已选段 `primary`，未选段 `secondaryContainer`。
@@ -509,6 +509,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 按钮组还是分段按钮 | MDC `ButtonGroup.md`、`ToggleButtonGroup.md`：Expressive 更新起弃用分段按钮，改用连接式按钮组 | 连接式按钮组 | 连接式按钮组 |
 | 按钮组选中项的对勾 | 规范未要求加对勾 | 原有对勾，已移除 | 不加（用户确认，2026-12-22） |
 | 开关选中时拇指里的图标 | 令牌有图标规格（16），是否显示由使用方决定 | 原有对勾，已移除 | 不带图标（用户确认，2026-12-22） |
+| 禁用且打开的开关 | `SwitchTokens`、MDC：轨道 `onSurface` 0.12，拇指 `surface`、不透明度 1 | `primary` 轨道和 `onPrimary` 拇指，整体 0.38 | 照画板（2026-12-24） |
 | 滚动后的搜索栏颜色 | Compose `appBarWithSearchColors` 默认 `AppBarTokens.SearchOnScrollContainerColor` = `surfaceContainerHighest`；MDC Views 的 `AppBarWithSearch` 静止时为 `surfaceContainer` | 静止 `surfaceContainerHigh`，滚动后 `surfaceContainerHighest` | **照 Compose**（用户确认，2026-12-22） |
 | 卡片颜色与圆角 | `FilledCardTokens`：`surfaceContainerHighest`、圆角 12 | `surfaceContainer`、圆角 16 | 照画板 |
 | 设置分组 | `ListTokens`：分组圆角 16，相接处 4，间距 2，分段项底色 `surface` | 首尾圆角 20，相接处 4，间距 2，`surfaceContainer` | 照画板 |
@@ -593,7 +594,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 连接式按钮组：高 40、间距 2、内角 8、按下时内角 4、选中全圆角 | Compose `ConnectedButtonGroupSmallTokens`、`ButtonGroup.kt`（`ButtonGroupDefaults`） |
 | 分段按钮弃用 | MDC `docs/components/ButtonGroup.md`、`ToggleButtonGroup.md` |
 | 筛选芯片 | Compose `FilterChipTokens` |
-| 开关 | Compose `SwitchTokens`；禁用时的拇指颜色见 MDC `m3_comp_switch_disabled_selected_handle_color` |
+| 开关 | Compose `SwitchTokens`；禁用且打开时的样式见画板 A5 |
 | 滑块（Expressive） | Compose `SliderTokens`；停止点颜色另见 MDC `m3_comp_slider_inactive_stop_indicator_container_color` |
 | 复选、单选 | Compose `CheckboxTokens`、`RadioButtonTokens` |
 | 填充式输入框 | Compose `FilledTextFieldTokens`、`TextFieldDefaults`（`MinHeight` 56） |

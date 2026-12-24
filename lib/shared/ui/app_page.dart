@@ -102,10 +102,8 @@ class AppPage extends StatelessWidget {
     final buttons = _buttons();
     Widget refresh(Widget child) => onRefresh == null
         ? child
-        : RefreshIndicator(
-            notificationPredicate: (notification) =>
-                refreshEnabled &&
-                defaultScrollNotificationPredicate(notification),
+        : AppRefreshIndicator(
+            enabled: refreshEnabled,
             onRefresh: onRefresh!,
             child: child,
           );

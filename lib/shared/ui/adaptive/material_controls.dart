@@ -185,6 +185,7 @@ class _TapSurface extends StatefulWidget {
     required this.shape,
     required this.onTap,
     required this.child,
+    this.onLongPress,
     this.onPressedChanged,
   });
 
@@ -194,6 +195,7 @@ class _TapSurface extends StatefulWidget {
   final Color foreground;
   final OutlinedBorder shape;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final ValueChanged<bool>? onPressedChanged;
   final Widget child;
 
@@ -211,6 +213,7 @@ class _TapSurfaceState extends State<_TapSurface> with _KeyboardHighlight {
     animationDuration: Duration.zero,
     child: InkWell(
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       onHighlightChanged: widget.onPressedChanged,
       onFocusChange: (value) => setState(() => _focused = value),
       customBorder: widget.shape,
@@ -884,18 +887,26 @@ class _SwitchPainter extends CustomPainter {
       Rect.fromCenter(center: size.center(Offset.zero), width: 52, height: 32),
       const Radius.circular(16),
     );
-    final Color fill;
-    final Color outline;
-    final Color thumb;
-    if (enabled) {
-      fill = mix(scheme.surfaceContainerHighest, scheme.primary);
-      outline = mix(scheme.outline, scheme.primary);
-      thumb = mix(scheme.outline, scheme.onPrimary);
-    } else {
-      final faint = scheme.onSurface.withValues(alpha: 0.12);
-      fill = mix(scheme.surfaceContainerHighest.withValues(alpha: 0.12), faint);
-      outline = mix(faint, faint.withValues(alpha: 0));
-      thumb = mix(scheme.onSurface.withValues(alpha: 0.38), scheme.surface);
+    // 禁用：关着时用令牌的各部分透明度，开着时整个开关减淡到 0.38（画板 A5）。
+    final fill = mix(
+      enabled
+          ? scheme.surfaceContainerHighest
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.12),
+      scheme.primary,
+    );
+    final outline = mix(
+      enabled ? scheme.outline : scheme.onSurface.withValues(alpha: 0.12),
+      scheme.primary,
+    );
+    final thumb = mix(
+      enabled ? scheme.outline : scheme.onSurface.withValues(alpha: 0.38),
+      scheme.onPrimary,
+    );
+    if (!enabled) {
+      canvas.saveLayer(
+        track.outerRect,
+        Paint()..color = Color.fromRGBO(0, 0, 0, 1 - 0.62 * t),
+      );
     }
     canvas
       ..drawRRect(track, Paint()..color = fill)
@@ -928,6 +939,7 @@ class _SwitchPainter extends CustomPainter {
       math.max(0, diameter.value) / 2,
       Paint()..color = thumb,
     );
+    if (!enabled) canvas.restore();
     if (ring case final color?) {
       canvas.drawRRect(
         track.inflate(3),
@@ -946,6 +958,41 @@ class _SwitchPainter extends CustomPainter {
       old.layer != layer ||
       old.ring != ring ||
       old.rtl != rtl;
+}
+
+/// 列表行在键盘聚焦时画焦点环。
+class _FocusRingTile extends StatefulWidget {
+  const _FocusRingTile({this.shape, required this.builder});
+
+  final ShapeBorder? shape;
+  final Widget Function(ShapeBorder? shape, ValueChanged<bool> onFocusChange)
+  builder;
+
+  @override
+  State<_FocusRingTile> createState() => _FocusRingTileState();
+}
+
+class _FocusRingTileState extends State<_FocusRingTile>
+    with _KeyboardHighlight {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: ShapeDecoration(
+      shape:
+          switch (widget.shape) {
+            final OutlinedBorder shape => shape,
+            _ => const RoundedRectangleBorder(),
+          }.copyWith(
+            side: _focused && _keyboard ? _focusRing(context) : BorderSide.none,
+          ),
+    ),
+    child: widget.builder(
+      widget.shape,
+      (value) => setState(() => _focused = value),
+    ),
+  );
 }
 
 /// 滑块外框：触控区至少高 48；主题去掉了手柄光晕，键盘聚焦时改画焦点环。

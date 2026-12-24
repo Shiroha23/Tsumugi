@@ -12,7 +12,7 @@ import 'package:flutter/rendering.dart'
         RenderPhysicalShape,
         RenderShiftedBox;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart' show SemanticsBinding;
+import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +37,8 @@ part 'app_switch.dart';
 part 'app_text_field.dart';
 part 'fluent_menu_motion.dart';
 part 'material_controls.dart';
+part 'material_groups.dart';
+part 'material_progress.dart';
 
 bool _material(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;

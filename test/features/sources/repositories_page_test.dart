@@ -327,7 +327,7 @@ void main() {
     await tester.tap(findTooltip('规则仓库'));
     await tester.pumpAndSettle();
     final empty = find.byType(EmptyState);
-    expect(find.text('还没有订阅任何仓库\n仓库只是分发渠道，只订阅你信任的仓库'), findsOneWidget);
+    expect(find.text('仓库只是分发渠道，只订阅你信任的仓库'), findsOneWidget);
     expect(
       find.descendant(of: empty, matching: find.text('添加仓库')),
       findsNothing,

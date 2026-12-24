@@ -210,7 +210,7 @@ void main() {
     await app.pump(tester);
     app.router.go('/sources');
     await tester.pumpAndSettle();
-    expect(find.text('还没有启用的源\n导入一个源，或从规则仓库安装'), findsOneWidget);
+    expect(find.text('导入一个源，或从规则仓库安装'), findsOneWidget);
     expect(find.text('仅支持搜索', findRichText: true), findsNothing);
     await tester.tap(find.widgetWithText(AppButton, '浏览规则仓库'));
     await tester.pumpAndSettle();

@@ -1,0 +1,518 @@
+part of 'adaptive.dart';
+
+// 安卓的设置分组、信息卡片与底部面板，规格见 docs/design/android.md §4.6、§4.7。
+
+/// 一行在分组里的位置，决定它的圆角：首尾 20，相接处 4。
+class _GroupPosition extends InheritedWidget {
+  const _GroupPosition({
+    required this.first,
+    required this.last,
+    required super.child,
+  });
+
+  final bool first;
+  final bool last;
+
+  static OutlinedBorder? maybeShapeOf(BuildContext context) {
+    final position = context
+        .dependOnInheritedWidgetOfExactType<_GroupPosition>();
+    if (position == null) return null;
+    Radius corner(bool outer) => Radius.circular(outer ? 20 : 4);
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: corner(position.first),
+        bottom: corner(position.last),
+      ),
+    );
+  }
+
+  @override
+  bool updateShouldNotify(_GroupPosition old) =>
+      old.first != first || old.last != last;
+}
+
+/// 分组里的第 [index] 行（共 [count] 行），供 SliverList 按需构建。
+/// 其中的 [AppListTile] 与 [AppSwitchTile] 在安卓上画成分组行；其他平台原样显示。
+class AppGroupItem extends StatelessWidget {
+  const AppGroupItem({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.child,
+  });
+
+  final int index;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_material(context)) return child;
+    final last = index == count - 1;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 2),
+      child: _GroupPosition(first: index == 0, last: last, child: child),
+    );
+  }
+}
+
+/// 设置分组：可带小标题，各行间距 2。
+class AppSettingsGroup extends StatelessWidget {
+  const AppSettingsGroup({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (title case final title?) AppGroupTitle(title),
+      for (final (index, child) in children.indexed)
+        AppGroupItem(index: index, count: children.length, child: child),
+    ],
+  );
+}
+
+/// 分组小标题：14 Medium、primary。
+class AppGroupTitle extends StatelessWidget {
+  const AppGroupTitle(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({
+    required this.shape,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.onLongPress,
+    this.enabled = true,
+    this.padding,
+  });
+
+  final OutlinedBorder shape;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool enabled;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    Color tone(Color color) =>
+        enabled ? color : scheme.onSurface.withValues(alpha: 0.38);
+    return _TapSurface(
+      color: scheme.surfaceContainer,
+      foreground: scheme.onSurface,
+      shape: shape,
+      onTap: enabled ? onTap : null,
+      onLongPress: enabled ? onLongPress : null,
+      child: Padding(
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          spacing: 16,
+          children: [
+            if (leading case final leading?)
+              IconTheme.merge(
+                data: IconThemeData(
+                  size: 24,
+                  color: tone(scheme.onSurfaceVariant),
+                ),
+                child: leading,
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  DefaultTextStyle(
+                    style: text.bodyLarge!.copyWith(
+                      color: tone(scheme.onSurface),
+                    ),
+                    child: title,
+                  ),
+                  if (subtitle case final subtitle?)
+                    DefaultTextStyle(
+                      style: text.bodyMedium!.copyWith(
+                        color: tone(scheme.onSurfaceVariant),
+                      ),
+                      child: subtitle,
+                    ),
+                ],
+              ),
+            ),
+            if (trailing case final trailing?)
+              IconTheme.merge(
+                data: IconThemeData(
+                  size: 20,
+                  color: tone(scheme.onSurfaceVariant),
+                ),
+                child: trailing,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 页面里的说明卡片：图标、标题、正文与下方按钮。只用于安卓页面。
+class AppInfoCard extends StatelessWidget {
+  const AppInfoCard({
+    super.key,
+    required this.icon,
+    this.title,
+    this.message,
+    this.actions = const [],
+    this.error = false,
+    this.messageMaxLines,
+  });
+
+  final IconData icon;
+  final String? title;
+  final String? message;
+  final int? messageMaxLines;
+  final List<Widget> actions;
+
+  /// 出错时用 errorContainer。
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final foreground = error
+        ? scheme.onErrorContainer
+        : scheme.onSecondaryContainer;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: error ? scheme.errorContainer : scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, size: 22, color: foreground),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title case final title?)
+                    Text(
+                      title,
+                      style: text.titleMedium?.copyWith(color: foreground),
+                    ),
+                  if (title != null && message != null)
+                    const SizedBox(height: 4),
+                  if (message case final message?)
+                    Text(
+                      message,
+                      maxLines: messageMaxLines,
+                      overflow: messageMaxLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: foreground),
+                    ),
+                  if (actions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Wrap(spacing: 8, children: actions),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 底部面板：进入用 Default Spatial 弹簧，退出用 Fast Effects，遮罩用 Default Effects。
+/// 弹簧越过终点的部分被截掉，面板不会离开屏幕底边。
+class _MaterialSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _MaterialSheetRoute({
+    required super.builder,
+    required super.capturedThemes,
+    required super.isScrollControlled,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+    required super.modalBarrierColor,
+    required this.reduceMotion,
+    super.constraints,
+  }) : super(
+         showDragHandle: false,
+         // 内容很高时停在状态栏之下。
+         useSafeArea: true,
+         sheetAnimationStyle: reduceMotion
+             ? AnimationStyle.noAnimation
+             : const AnimationStyle(
+                 curve: Curves.linear,
+                 reverseCurve: Curves.linear,
+               ),
+       );
+
+  final bool reduceMotion;
+  late final AnimationController _scrim;
+
+  @override
+  AnimationController createAnimationController() {
+    _scrim = AnimationController(vsync: navigator!);
+    return super.createAnimationController();
+  }
+
+  @override
+  Simulation? createSimulation({required bool forward}) => reduceMotion
+      ? null
+      : SpringSimulation(
+          forward
+              ? Springs.expressiveDefaultSpatial
+              : Springs.expressiveFastEffects,
+          controller!.value,
+          forward ? 1 : 0,
+          controller!.velocity,
+          snapToEnd: true,
+        );
+
+  void _fadeScrim(double target) {
+    if (reduceMotion) {
+      _scrim.value = target;
+    } else {
+      _scrim.animateWith(
+        SpringSimulation(
+          Springs.expressiveDefaultEffects,
+          _scrim.value,
+          target,
+          0,
+          snapToEnd: true,
+        ),
+      );
+    }
+  }
+
+  @override
+  TickerFuture didPush() {
+    _fadeScrim(1);
+    return super.didPush();
+  }
+
+  @override
+  bool didPop(T? result) {
+    _fadeScrim(0);
+    return super.didPop(result);
+  }
+
+  // 遮罩的透明度由 _scrim 决定，路由自身的动画不再影响颜色。
+  @override
+  Curve get barrierCurve => const Threshold(0);
+
+  @override
+  Widget buildModalBarrier() =>
+      FadeTransition(opacity: _scrim, child: super.buildModalBarrier());
+
+  @override
+  void dispose() {
+    _scrim.dispose();
+    super.dispose();
+  }
+}
+
+Future<T?> _showMaterialSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required bool isScrollControlled,
+  BoxConstraints? constraints,
+}) {
+  final navigator = Navigator.of(context);
+  final labels = MaterialLocalizations.of(context);
+  return navigator.push(
+    _MaterialSheetRoute<T>(
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _SheetHandle(),
+          Flexible(child: builder(context)),
+        ],
+      ),
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      isScrollControlled: isScrollControlled,
+      constraints: constraints,
+      barrierLabel: labels.scrimLabel,
+      barrierOnTapHint: labels.scrimOnTapHint(labels.bottomSheetLabel),
+      modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+    ),
+  );
+}
+
+/// 拖动条：32×4，上 22 下 18（画板 A2-9），读屏时可点它关闭面板。
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    container: true,
+    button: true,
+    onTap: () => Navigator.of(context).maybePop(),
+    child: Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 18),
+      child: Container(
+        width: 32,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Theme.of(context).bottomSheetTheme.dragHandleColor,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 操作面板的内容：可选的头部（封面或图标、标题、副文字）与操作行。
+class _MaterialActionSheet<T> extends StatelessWidget {
+  const _MaterialActionSheet({
+    required this.title,
+    required this.subtitle,
+    required this.leading,
+    required this.actions,
+  });
+
+  final Widget? title;
+  final Widget? subtitle;
+  final Widget? leading;
+  final List<AppDialogAction<T>> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title case final title?) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    ?leading,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          DefaultTextStyle(
+                            style: text.bodyLarge!.copyWith(
+                              color: scheme.onSurface,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            child: title,
+                          ),
+                          if (subtitle case final subtitle?)
+                            DefaultTextStyle(
+                              style: AppTypography.of(context).supporting,
+                              child: subtitle,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+            ],
+            for (final action in actions) _SheetActionRow(action: action),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetActionRow<T> extends StatelessWidget {
+  const _SheetActionRow({required this.action});
+
+  final AppDialogAction<T> action;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final activate = action._activate(context);
+    Color tone(Color color) => activate == null
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : action.isDestructive
+        ? scheme.error
+        : color;
+    return _TapSurface(
+      color: Colors.transparent,
+      foreground: tone(scheme.onSurface),
+      shape: const RoundedRectangleBorder(),
+      onTap: activate,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Row(
+            spacing: 16,
+            children: [
+              if (action.icon case final icon?)
+                Icon(icon, size: 24, color: tone(scheme.onSurfaceVariant)),
+              Expanded(
+                child: Text(
+                  action.label,
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(color: tone(scheme.onSurface)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

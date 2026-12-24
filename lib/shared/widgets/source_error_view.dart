@@ -8,6 +8,7 @@ import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
 import '../ui/platform_style.dart';
+import 'empty_state.dart';
 
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
 ///
@@ -75,18 +76,18 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
   Widget build(BuildContext context) {
     final info = describeSourceError(widget.error);
     final onRetry = widget.onRetry;
+    final verify = info.needsVerification && widget.sourceId != null;
+    final detail = info.detail;
+    final description = info.needsVerification
+        ? switch (info.code) {
+            SourceErrorCode.loginRequired => '站点要求登录，请打开验证页手动登录后重试。',
+            _ when info.title != '需要验证' && detail != null => detail,
+            _ => '站点要求人机验证，请打开验证页手动完成后重试。',
+          }
+        : detail == null || detail.isEmpty
+        ? info.title
+        : '${info.title}：$detail';
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final verify = info.needsVerification && widget.sourceId != null;
-      final detail = info.detail;
-      final description = info.needsVerification
-          ? switch (info.code) {
-              SourceErrorCode.loginRequired => '站点要求登录，请打开验证页手动登录后重试。',
-              _ when info.title != '需要验证' && detail != null => detail,
-              _ => '站点要求人机验证，请打开验证页手动完成后重试。',
-            }
-          : detail == null || detail.isEmpty
-          ? info.title
-          : '${info.title}：$detail';
       final title = Text(info.needsVerification ? '需要验证' : '加载失败');
       final message = DefaultTextStyle.merge(
         style: const TextStyle(fontWeight: FontWeight.w400),
@@ -147,6 +148,47 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
         ),
       );
     }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      final heading = info.needsVerification ? info.title : '加载失败';
+      final buttons = [
+        if (verify)
+          AppButton(
+            onPressed: _verifying ? null : _openVerification,
+            child: const Text('打开验证页'),
+          ),
+        if (onRetry != null)
+          AppButton(
+            variant: verify
+                ? AppButtonVariant.outlined
+                : AppButtonVariant.primary,
+            onPressed: onRetry,
+            child: const Text('重试'),
+          ),
+      ];
+      final icon = info.needsVerification
+          ? Icons.gpp_maybe_outlined
+          : Icons.error_outline_rounded;
+      return widget.compact
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AppInfoCard(
+                icon: icon,
+                title: heading,
+                message: description,
+                // 详情可能是源脚本抛出的长文本。
+                messageMaxLines: 4,
+                error: !info.needsVerification,
+                actions: buttons,
+              ),
+            )
+          : MaterialStatusView(
+              icon: icon,
+              title: heading,
+              description: description,
+              actions: buttons,
+              top: 150,
+            );
+    }
     final scheme = Theme.of(context).colorScheme;
     final actions = [
       if (info.needsVerification && widget.sourceId != null)
@@ -168,7 +210,6 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       info.needsVerification ? Icons.gpp_maybe_outlined : Icons.error_outline,
       color: scheme.error,
     );
-    final detail = info.detail;
 
     if (widget.compact) {
       return Padding(

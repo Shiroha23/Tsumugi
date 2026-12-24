@@ -44,24 +44,27 @@ Future<T?> showAppDialog<T>({
   Widget? title,
   Widget? content,
   List<AppDialogAction<T>>? actions,
+  IconData? icon,
   WidgetBuilder? builder,
   bool barrierDismissible = true,
 }) {
   assert(
     builder == null
         ? title != null && content != null && actions != null
-        : title == null && content == null && actions == null,
+        : title == null && content == null && actions == null && icon == null,
+  );
+  Widget standard(BuildContext _) => AppDialog<T>(
+    icon: icon,
+    title: title!,
+    content: content!,
+    actions: actions!,
   );
   if (_fluent(context)) {
-    final dialogBuilder =
-        builder ??
-        (_) =>
-            AppDialog<T>(title: title!, content: content!, actions: actions!);
     final navigator = Navigator.of(context, rootNavigator: true);
     return navigator.push(
       _FluentControlDialogRoute<T>(
         context: context,
-        builder: dialogBuilder,
+        builder: builder ?? standard,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
         barrierColor: f.FluentTheme.of(context).resources.smokeFillColorDefault,
         barrierDismissible: barrierDismissible,
@@ -75,10 +78,7 @@ Future<T?> showAppDialog<T>({
     animationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder:
-        builder ??
-        (_) =>
-            AppDialog<T>(title: title!, content: content!, actions: actions!),
+    builder: builder ?? standard,
   );
 }
 
@@ -164,11 +164,14 @@ class _FluentControlDialogRoute<T> extends f.FluentDialogRoute<T> {
 class AppDialog<T> extends StatelessWidget {
   const AppDialog({
     super.key,
+    this.icon,
     required this.title,
     required this.content,
     required this.actions,
   });
 
+  /// 标题上方的图标，只在安卓显示；有图标时标题居中。
+  final IconData? icon;
   final Widget title;
   final Widget content;
   final List<AppDialogAction<T>> actions;
@@ -205,6 +208,7 @@ class AppDialog<T> extends StatelessWidget {
     }
     if (_material(context)) {
       return AlertDialog(
+        icon: icon == null ? null : Icon(icon, size: 24),
         title: title,
         content: content,
         scrollable: true,
@@ -250,12 +254,28 @@ class AppDialog<T> extends StatelessWidget {
   }
 }
 
+/// 安卓的面板没有「取消」行（下滑或点遮罩关闭）；[subtitle] 与 [leading] 只在安卓的头部显示。
 Future<T?> showAppActionSheet<T>({
   required BuildContext context,
   Widget? title,
+  Widget? subtitle,
+  Widget? leading,
   required List<AppDialogAction<T>> actions,
   AppDialogAction<T>? cancel,
 }) {
+  if (_material(context)) {
+    return showAppSheet<T>(
+      context: context,
+      // 操作行较多时不受默认的 9/16 高度限制。
+      isScrollControlled: true,
+      builder: (_) => _MaterialActionSheet<T>(
+        title: title,
+        subtitle: subtitle,
+        leading: leading,
+        actions: actions,
+      ),
+    );
+  }
   final cancelAction =
       cancel ?? AppDialogAction<T>(label: '取消', onPressed: () => null);
   return showAppSheet<T>(
@@ -290,12 +310,20 @@ Future<T?> showAppActionSheet<T>({
 Future<T?> showAppContextActions<T>({
   required BuildContext context,
   required Widget title,
+  Widget? subtitle,
+  Widget? leading,
   required List<AppDialogAction<T>> actions,
   Offset? position,
 }) async {
   if (position == null) {
     if (_material(context)) HapticFeedback.mediumImpact();
-    return showAppActionSheet(context: context, title: title, actions: actions);
+    return showAppActionSheet(
+      context: context,
+      title: title,
+      subtitle: subtitle,
+      leading: leading,
+      actions: actions,
+    );
   }
   final overlay =
       Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
@@ -319,12 +347,16 @@ Future<T?> showAppContextActions<T>({
 Future<void> runAppContextAction({
   required BuildContext context,
   required String title,
+  String? subtitle,
+  Widget? leading,
   required List<AppDialogAction<VoidCallback>> actions,
   Offset? position,
 }) async {
   final action = await showAppContextActions(
     context: context,
     title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle),
+    leading: leading,
     actions: actions,
     position: position,
   );
@@ -612,26 +644,14 @@ class _PopupActionButton<T> extends StatelessWidget {
       );
     }
     if (_material(context)) {
-      final color = action.isDestructive
-          ? Theme.of(context).colorScheme.error
-          : null;
-      final activate = action._activate(context);
-      return row
-          ? ListTile(
-              enabled: activate != null,
-              onTap: activate,
-              textColor: color,
-              iconColor: color,
-              leading: action.icon == null
-                  ? null
-                  : Icon(AppIcons.of(context, action.icon)),
-              title: Text(action.label),
-            )
-          : TextButton(
-              onPressed: activate,
-              style: TextButton.styleFrom(foregroundColor: color),
-              child: _actionLabel(action),
-            );
+      return AppButton(
+        onPressed: action._activate(context),
+        variant: action.isDestructive
+            ? AppButtonVariant.dangerText
+            : AppButtonVariant.text,
+        icon: action.icon == null ? null : Icon(action.icon),
+        child: Text(action.label),
+      );
     }
     final foreground = switch ((row, action.isDestructive, action.isDefault)) {
       (true, true, _) => tsumugiDestructive,
@@ -702,14 +722,10 @@ Future<T?> showAppSheet<T>({
     );
   }
   if (_material(context)) {
-    return showModalBottomSheet<T>(
+    return _showMaterialSheet<T>(
       context: context,
       isScrollControlled: isScrollControlled,
       constraints: constraints,
-      showDragHandle: true,
-      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-          ? AnimationStyle.noAnimation
-          : null,
       builder: builder,
     );
   }
