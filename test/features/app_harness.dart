@@ -26,11 +26,13 @@ import '../sources/runtime/runtime_support.dart';
 class AppHarness {
   AppHarness(
     this.factory, {
+    MemoryReaderPreferencesStore? readerPreferences,
     MemoryNovelReaderPreferencesStore? novelPreferences,
     MemoryExplorePreferencesStore? explorePreferences,
     this.style,
     this.overrides = const [],
-  }) : novelPreferences =
+  }) : readerPreferences = readerPreferences ?? MemoryReaderPreferencesStore(),
+       novelPreferences =
            novelPreferences ?? MemoryNovelReaderPreferencesStore(),
        explorePreferences =
            explorePreferences ?? MemoryExplorePreferencesStore();
@@ -43,6 +45,8 @@ class AppHarness {
 
   /// 「打开验证页」不启动真实 WebView。
   final verification = FakeSourceVerification();
+
+  final MemoryReaderPreferencesStore readerPreferences;
 
   /// 小说阅读器偏好（内存）。
   final MemoryNovelReaderPreferencesStore novelPreferences;
@@ -65,9 +69,7 @@ class AppHarness {
       diskImageCacheProvider.overrideWithValue(const NoDiskImageCache()),
       imageHttpClientsProvider.overrideWithValue(const _NoImageClients()),
       // 阅读器偏好默认存文件（path_provider），测试中用内存。
-      readerPreferencesStoreProvider.overrideWithValue(
-        MemoryReaderPreferencesStore(),
-      ),
+      readerPreferencesStoreProvider.overrideWithValue(readerPreferences),
       sourceVerificationProvider.overrideWithValue(verification),
       novelReaderPreferencesStoreProvider.overrideWithValue(novelPreferences),
       explorePreferencesStoreProvider.overrideWithValue(explorePreferences),

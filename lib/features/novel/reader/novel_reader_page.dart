@@ -18,7 +18,9 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
+import '../../common/open_detail.dart';
 import '../../common/reading_order.dart';
+import '../novel_routes.dart';
 import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
 import 'novel_reader_providers.dart';
@@ -198,6 +200,21 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         widget.onProgress ?? ref.read(novelReaderProgressSinkProvider);
     sink(progress);
   }
+
+  final _detailNavigation = DetailNavigation();
+
+  void _openDetail() => _detailNavigation.open(
+    context,
+    location: NovelRoutes.detail(_sourceId, widget.itemId),
+    pattern: NovelRoutes.detailPattern,
+    sourceId: _sourceId,
+    itemId: widget.itemId,
+    prepare: () {
+      // 滚动更新和停止时都已即时计算字符位置。
+      _report();
+      return ref.read(novelReaderProgressRecorderProvider).flush();
+    },
+  );
 
   void _retryChapters() =>
       ref.invalidate(novelReaderDetailProvider(_sourceId, widget.itemId));
@@ -632,6 +649,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       });
       return WindowCaptionContent(
         title: title.isEmpty ? '小说阅读' : title,
+        onDetail: _openDetail,
         onSettings: toggleSettings,
         settingsSelected: _readerPane != null,
         child: Scaffold(
@@ -657,9 +675,19 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                           style: TextStyle(color: theme.foreground),
                         ),
                       ),
+                      if (MediaQuery.sizeOf(context).width >=
+                          windowDetailMinWidth) ...[
+                        WindowCaptionButton(
+                          label: '详情',
+                          onPressed: _openDetail,
+                          foreground: theme.foreground,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       WindowReadingSettingsButton(
                         onPressed: toggleSettings,
                         selected: _readerPane != null,
+                        foreground: theme.foreground,
                       ),
                     ],
                   ),
@@ -765,7 +793,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                                         ),
                                         Expanded(
                                           child: pane == _ReaderPane.settings
-                                              ? const _SettingsSheet()
+                                              ? _SettingsSheet(
+                                                  onMouseModeSelected:
+                                                      _focusNode.requestFocus,
+                                                )
                                               : _Contents(
                                                   chapters: chapters,
                                                   current: chapters.indexWhere(
@@ -1511,7 +1542,9 @@ class _ContentsState extends State<_Contents> {
 }
 
 class _SettingsSheet extends ConsumerWidget {
-  const _SettingsSheet();
+  const _SettingsSheet({this.onMouseModeSelected});
+
+  final VoidCallback? onMouseModeSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1666,7 +1699,27 @@ class _SettingsSheet extends ConsumerWidget {
                   NovelReaderMode.paged,
                   NovelReaderMode.scroll,
                 ])
-                  f.RadioButton(value: mode, content: Text(mode.label)),
+                  Listener(
+                    onPointerUp: (event) {
+                      if (event.kind != PointerDeviceKind.mouse ||
+                          mode == prefs.mode ||
+                          onMouseModeSelected == null) {
+                        return;
+                      }
+                      // 单选项在这之后才处理抬起事件；确实选中了才把焦点还给阅读区。
+                      Future.microtask(() {
+                        if (context.mounted &&
+                            ref.read(novelReaderSettingsProvider).value?.mode ==
+                                mode) {
+                          onMouseModeSelected!();
+                        }
+                      });
+                    },
+                    child: f.RadioButton(
+                      value: mode,
+                      content: Text(mode.label),
+                    ),
+                  ),
               ],
             ),
           ),

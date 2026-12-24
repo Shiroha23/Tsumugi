@@ -23,7 +23,9 @@ class FluentVideoControls extends StatefulWidget {
     this.onPrevious,
     this.onNext,
     this.subtitle,
-    required this.options,
+    this.options = const [],
+    this.subtitleBuilder,
+    this.optionsBuilder,
     this.fullscreen,
   });
 
@@ -37,6 +39,9 @@ class FluentVideoControls extends StatefulWidget {
   final VoidCallback? onNext;
   final Widget? subtitle;
   final List<Widget> options;
+  final Widget? Function(ValueChanged<bool> onMenuOpenChanged)? subtitleBuilder;
+  final List<Widget> Function(ValueChanged<bool> onMenuOpenChanged)?
+  optionsBuilder;
 
   /// 是否全屏；为 null 时读 media_kit 的全屏状态（全屏路由里的控件为 true）。
   final bool? fullscreen;
@@ -49,6 +54,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   final _volumeFlyout = f.FlyoutController();
   bool _hovered = false;
   bool _keyboardFocus = false;
+  bool _menuOpen = false;
   double? _scrub;
   Timer? _hideTimer;
 
@@ -85,6 +91,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   }
 
   void _reveal() {
+    if (_menuOpen) return;
     if (!_hovered || _keyboardFocus) {
       setState(() {
         _hovered = true;
@@ -95,6 +102,16 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     _hideTimer = Timer(const Duration(seconds: 3), () {
       if (mounted && _hovered) setState(() => _hovered = false);
     });
+  }
+
+  void _onMenuOpenChanged(bool open) {
+    if (!mounted) return;
+    setState(() => _menuOpen = open);
+    if (open) {
+      _hideTimer?.cancel();
+    } else {
+      _reveal();
+    }
   }
 
   void _adjustVolume(int step) {
@@ -181,12 +198,17 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         valueListenable: widget.playback,
         builder: (context, state, _) {
           final visible =
-              _hovered || _keyboardFocus || !state.playing || _scrub != null;
+              _menuOpen ||
+              _hovered ||
+              _keyboardFocus ||
+              !state.playing ||
+              _scrub != null;
           return MouseRegion(
             cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
             onEnter: (_) => _reveal(),
             onHover: (_) => _reveal(),
             onExit: (_) {
+              if (_menuOpen) return;
               _hideTimer?.cancel();
               if (_hovered) setState(() => _hovered = false);
             },
@@ -323,6 +345,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     final fullscreen = widget.fullscreen ?? isFullscreen(context);
     final options = [
       ...widget.options,
+      ...?widget.optionsBuilder?.call(_onMenuOpenChanged),
       _volume(),
       // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
       AppIconButton(
@@ -336,6 +359,8 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         onPressed: widget.onFullscreen,
       ),
     ];
+    final subtitle =
+        widget.subtitleBuilder?.call(_onMenuOpenChanged) ?? widget.subtitle;
     final isContrast = MediaQuery.highContrastOf(context);
     final light = theme.brightness == Brightness.light && !isContrast;
     final resources = light || isContrast
@@ -391,7 +416,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 4,
-                  children: [transport, ?widget.subtitle, ...options],
+                  children: [transport, ?subtitle, ...options],
                 )
               else
                 SizedBox(
@@ -401,7 +426,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: widget.subtitle,
+                          child: subtitle,
                         ),
                       ),
                       transport,

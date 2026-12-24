@@ -148,6 +148,96 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('详情与设置在各窗口宽度下更新标题栏点击区域', (tester) async {
+    var taps = 0;
+    final showDetail = ValueNotifier(true);
+    addTearDown(showDetail.dispose);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+        GoRoute(
+          path: '/reader',
+          builder: (_, _) => ValueListenableBuilder(
+            valueListenable: showDetail,
+            builder: (_, visible, _) => WindowCaptionContent(
+              title: visible ? '纸船经过了很多扇门' * 20 : '纸船',
+              onDetail: visible ? () => taps++ : null,
+              onSettings: () {},
+              child: const SizedBox(),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    router.push('/reader');
+    await tester.pumpAndSettle();
+    final content = tester.element(find.byType(WindowCaptionContent));
+    WindowCaptionScope.maybeOf(content)!.paneToggle!.value = (
+      toggle: () {},
+      dismiss: () => false,
+    );
+
+    final back = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
+    final menu = find.widgetWithIcon(
+      f.IconButton,
+      f.WindowsIcons.global_nav_button,
+    );
+    final detail = find.widgetWithText(WindowCaptionButton, '详情');
+    final settings = find.byType(WindowReadingSettingsButton);
+    void checkRects(List<Finder> buttons) {
+      final rects = buttons.map(tester.getRect);
+      expect(calls.lastWhere((call) => call.method == 'setCaption').arguments, {
+        'height': 32.0,
+        'interactiveRects': [
+          for (final r in rects) [r.left, r.top, r.right, r.bottom],
+        ],
+      });
+      expect(rects.every((r) => r.height == 32 && r.top == 0), isTrue);
+    }
+
+    for (final width in [1280.0, 600.0, 400.0, 360.0, 400.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(settings).right, width - 138);
+      checkRects([
+        back,
+        if (menu.evaluate().isNotEmpty) menu,
+        if (width >= 400) detail,
+        settings,
+      ]);
+      if (width >= 400) {
+        expect(tester.getRect(settings).left - tester.getRect(detail).right, 8);
+        final title = find.text('纸船经过了很多扇门' * 20);
+        expect(tester.getRect(detail).left - tester.getRect(title).right, 16);
+        await tester.tap(detail);
+        await tester.pumpAndSettle();
+      } else {
+        expect(detail, findsNothing);
+      }
+    }
+    expect(taps, 4);
+    showDetail.value = false;
+    await tester.pumpAndSettle();
+    expect(detail, findsNothing);
+    checkRects([back, menu, settings]);
+    router.pop();
+    await tester.pumpAndSettle();
+    checkRects([menu]);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets(
     'caption registers the visible back button and clears it on pop',
     (tester) async {

@@ -53,7 +53,7 @@ class VideoProgressRecorder {
   final _pending = <(String, String), VideoPlaybackProgress>{};
   final _timers = <(String, String), Timer>{};
 
-  void report(VideoPlaybackProgress p, {bool immediate = false}) {
+  Future<void>? report(VideoPlaybackProgress p, {bool immediate = false}) {
     final key = (p.item.sourceId, p.item.itemId);
     if (_pending[key] case final prev? when prev.unitId != p.unitId) {
       _cancel(key);
@@ -69,14 +69,14 @@ class VideoProgressRecorder {
         last == null ||
         now.difference(last) >= interval) {
       _cancel(key);
-      _write(key, p);
-      return;
+      return _write(key, p);
     }
     _pending[key] = p;
     _timers[key] ??= Timer(interval - now.difference(last), () {
       _timers.remove(key);
       if (_pending.remove(key) case final p?) _write(key, p);
     });
+    return null;
   }
 
   /// 立即写入所有待写的进度。
@@ -96,18 +96,18 @@ class VideoProgressRecorder {
     _pending.remove(key);
   }
 
-  void _write((String, String) key, VideoPlaybackProgress p) {
+  Future<void> _write((String, String) key, VideoPlaybackProgress p) {
     _lastWrite[key] = _now();
     _lastWritten[key] = p;
-    history
-        .recordProgress(
-          p.item,
-          unitId: p.unitId,
-          unitTitle: p.unitTitle,
-          position: p.finished ? 0 : p.position.inMilliseconds,
-          markRead: p.finished,
-        )
-        .ignore();
+    final write = history.recordProgress(
+      p.item,
+      unitId: p.unitId,
+      unitTitle: p.unitTitle,
+      position: p.finished ? 0 : p.position.inMilliseconds,
+      markRead: p.finished,
+    );
+    write.ignore();
+    return write;
   }
 }
 
