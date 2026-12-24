@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../shared/sync/webdav_client.dart';
 import '../../../shared/theme/app_tokens.dart';
+import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/friendly_time.dart';
@@ -56,27 +57,32 @@ class SyncSettingsPage extends ConsumerWidget {
         ],
       );
     }
-    return AppPage(
+    return CupertinoGroupedPage(
       title: 'WebDAV 同步',
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          _ServerForm(status: status),
-          const AppDivider(),
-          if (status.configured) ...[
-            _SyncControls(status: status),
-            if (status.pending.isNotEmpty) ...[
-              const AppDivider(),
-              _PendingSources(status: status),
+      children: [
+        if (status.configured) ...[
+          _CupertinoSyncStatus(status: status),
+          CupertinoGroup(
+            children: [
+              AppSwitchTile(
+                title: const Text('自动同步'),
+                value: status.enabled,
+                onChanged: (v) =>
+                    ref.read(syncServiceProvider).store.setEnabled(v),
+              ),
             ],
-            const AppDivider(),
-          ],
-          const _Notice(),
+          ),
         ],
-      ),
+        // 首次保存后上方多出几组，有 key 才能留住表单的状态。
+        _ServerForm(key: const ValueKey('form'), status: status),
+        if (status.configured && status.pending.isNotEmpty)
+          _PendingSources(status: status),
+      ],
     );
   }
 }
+
+enum _FormAction { test, save, clear }
 
 class _ServerForm extends ConsumerStatefulWidget {
   const _ServerForm({super.key, required this.status});
@@ -98,7 +104,8 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   String? _message;
   final _messageKey = GlobalKey();
   bool _messageIsError = false;
-  bool _testingConnection = false;
+  _FormAction? _action;
+  bool get _testingConnection => _action == _FormAction.test;
   bool _seeded = false;
 
   @override
@@ -124,14 +131,11 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
 
   SyncService get _service => ref.read(syncServiceProvider);
 
-  Future<void> _run(
-    Future<String> Function() action, {
-    bool testingConnection = false,
-  }) async {
+  Future<void> _run(_FormAction kind, Future<String> Function() action) async {
     setState(() {
       _busy = true;
       _message = null;
-      _testingConnection = testingConnection;
+      _action = kind;
     });
     try {
       final ok = await action();
@@ -197,12 +201,12 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     );
   }
 
-  void _test() => _run(() async {
+  void _test() => _run(_FormAction.test, () async {
     await _service.testConnection(await _formConfig());
     return '连接成功';
-  }, testingConnection: true);
+  });
 
-  void _save() => _run(() async {
+  void _save() => _run(_FormAction.save, () async {
     await _service.configure(
       serverUrl: _url.text,
       username: _user.text.trim(),
@@ -217,10 +221,16 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   });
 
   Future<void> _clear() async {
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('删除同步配置？'),
-      content: const Text('将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。'),
+      title: Text(cupertino ? '删除 WebDAV 配置？' : '删除同步配置？'),
+      content: Text(
+        cupertino
+            ? '服务器地址、用户名和保存在钥匙串中的密码都会删除。'
+            : '将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。',
+      ),
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(
@@ -233,7 +243,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       ],
     );
     if (ok != true) return;
-    await _run(() async {
+    await _run(_FormAction.clear, () async {
       await _service.clearConfig();
       _url.clear();
       _user.clear();
@@ -243,8 +253,114 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     });
   }
 
+  /// 表单与已保存的配置不同，需要保存。
+  bool get _dirty {
+    final status = widget.status;
+    if (!status.configured) return _url.text.trim().isNotEmpty;
+    return _url.text.trim() != (status.serverUrl ?? '') ||
+        _user.text.trim() != (status.username ?? '') ||
+        _dir.text.trim() != (status.remoteDir ?? '') ||
+        _password.text.isNotEmpty;
+  }
+
+  /// iOS：「服务器」分组与下面的操作（ios.md §5.14）。结果显示在触发它的那一行。
+  Widget _cupertino(BuildContext context) {
+    final configured = widget.status.configured;
+    final accent = AppColors.of(context).accent;
+    final red = AppleColors.red.resolveFrom(context);
+    void edited(String _) => setState(() => _message = null);
+    CupertinoGroupRow action(
+      _FormAction kind,
+      String label,
+      Color color,
+      VoidCallback onTap,
+    ) {
+      final mine = _action == kind;
+      final error = mine && !_busy && _messageIsError ? _message : null;
+      return CupertinoGroupRow(
+        title: Text(label, style: TextStyle(color: color)),
+        subtitle: error == null
+            ? null
+            : Semantics(
+                liveRegion: true,
+                child: Text(error, style: TextStyle(color: red)),
+              ),
+        value: mine && !_busy && error == null ? _message : null,
+        trailing: mine && _busy
+            ? const SizedBox.square(
+                dimension: 20,
+                child: AppProgressRing(strokeWidth: 2),
+              )
+            : null,
+        enabled: !_busy,
+        onTap: onTap,
+      );
+    }
+
+    final showSave =
+        _dirty || (_action == _FormAction.save && (_busy || _message != null));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 20,
+      children: [
+        CupertinoGroup(
+          title: '服务器',
+          footer: '只支持 https。密码保存在钥匙串中。',
+          children: [
+            CupertinoFieldRow(
+              key: const ValueKey('sync-url'),
+              label: '地址',
+              controller: _url,
+              enabled: !_busy,
+              keyboardType: TextInputType.url,
+              placeholder: 'https://dav.example.com/',
+              onChanged: edited,
+            ),
+            CupertinoFieldRow(
+              key: const ValueKey('sync-user'),
+              label: '用户名',
+              controller: _user,
+              enabled: !_busy,
+              onChanged: edited,
+            ),
+            CupertinoFieldRow(
+              key: const ValueKey('sync-password'),
+              label: '密码',
+              controller: _password,
+              enabled: !_busy,
+              obscureText: true,
+              // 不填就沿用已保存的密码（仅限同一服务器与用户名）。
+              placeholder: configured ? '••••••••' : null,
+              onChanged: edited,
+            ),
+            CupertinoFieldRow(
+              key: const ValueKey('sync-dir'),
+              label: '远端目录',
+              controller: _dir,
+              enabled: !_busy,
+              onChanged: edited,
+            ),
+          ],
+        ),
+        CupertinoGroup(
+          footer:
+              '同步收藏、阅读进度与历史、已安装的源、规则仓库订阅；不同步 Cookie 与登录状态、已下载的文件、阅读器偏好。\n'
+              '同步文件不加密，能读取该目录的人都能看到你的收藏与阅读记录。',
+          children: [
+            if (showSave) action(_FormAction.save, '保存', accent, _save),
+            action(_FormAction.test, '测试连接', accent, _test),
+            if (configured) action(_FormAction.clear, '删除配置', red, _clear),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return _cupertino(context);
+    }
     final theme = Theme.of(context);
     final configured = widget.status.configured;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
@@ -382,15 +498,10 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (!fluent)
-                  AppButton(
-                    onPressed: _busy ? null : _save,
-                    child: const Text('保存'),
-                  ),
                 AppButton(
                   variant: AppButtonVariant.secondary,
                   onPressed: _busy ? null : _test,
-                  icon: fluent && _busy && _testingConnection
+                  icon: _busy && _testingConnection
                       ? const SizedBox.square(
                           dimension: 16,
                           child: AppProgressRing(strokeWidth: 2),
@@ -398,16 +509,13 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                       : null,
                   child: const Text('测试连接'),
                 ),
-                if (fluent)
-                  AppButton(
-                    onPressed: _busy ? null : _save,
-                    child: const Text('保存'),
-                  ),
+                AppButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('保存'),
+                ),
                 if (configured)
                   AppButton(
-                    variant: fluent
-                        ? AppButtonVariant.dangerText
-                        : AppButtonVariant.text,
+                    variant: AppButtonVariant.dangerText,
                     onPressed: _busy ? null : _clear,
                     child: const Text('删除配置'),
                   ),
@@ -543,10 +651,71 @@ class _MaterialSyncStatus extends ConsumerWidget {
   }
 }
 
+/// iOS 的同步状态：上次同步的时间、「立即同步」与最近的错误。
+class _CupertinoSyncStatus extends ConsumerWidget {
+  const _CupertinoSyncStatus({required this.status});
+
+  final SyncStatus status;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(syncRunningProvider).value ?? false;
+    final service = ref.read(syncServiceProvider);
+    Future<void> sync() async {
+      try {
+        await service.sync();
+      } on SyncException {
+        // 错误显示在本组里。
+      }
+    }
+
+    String time(int ms) =>
+        friendlyTime(DateTime.fromMillisecondsSinceEpoch(ms));
+    return CupertinoGroup(
+      footer: '启动、回到前台、以及本地有改动后 2 分钟内自动同步。',
+      children: [
+        CupertinoGroupRow(
+          title: const Text('上次同步'),
+          value: switch (status.lastSyncAt) {
+            final at? => time(at),
+            null => '尚未同步',
+          },
+        ),
+        if (status.lastError case final error?)
+          CupertinoGroupRow(
+            title: Text(
+              '同步失败：$error',
+              style: AppTypography.of(context).body
+                  .copyWith(color: AppleColors.red.resolveFrom(context)),
+            ),
+            subtitle: switch (status.lastAttemptAt) {
+              final at? => Text('最近一次尝试：${time(at)}'),
+              null => null,
+            },
+          ),
+        if (status.conditionalUnsupported)
+          CupertinoGroupRow(
+            title: Text('服务器不支持并发保护', style: AppTypography.of(context).body),
+            subtitle: const Text(_conditionalUnsupported),
+          ),
+        CupertinoGroupRow(
+          title: Text(
+            running ? '正在同步…' : '立即同步',
+            style: TextStyle(color: AppColors.of(context).accent),
+          ),
+          enabled: !running,
+          onTap: sync,
+        ),
+      ],
+    );
+  }
+}
+
 const _conditionalUnsupported =
     '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
     '删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。';
 
+/// Windows 的同步状态与「自动同步」开关。
 class _SyncControls extends ConsumerWidget {
   const _SyncControls({required this.status});
 
@@ -557,7 +726,6 @@ class _SyncControls extends ConsumerWidget {
     final theme = Theme.of(context);
     final running = ref.watch(syncRunningProvider).value ?? false;
     final service = ref.read(syncServiceProvider);
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     Future<void> sync() async {
       try {
         await service.sync();
@@ -571,28 +739,24 @@ class _SyncControls extends ConsumerWidget {
         : _formatTime(status.lastSyncAt!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: fluent ? 4 : 0,
+      spacing: 4,
       children: [
-        if (fluent)
-          FluentCardRow(
-            leading: const SizedBox(
-              width: 20,
-              child: Icon(Icons.sync, size: 16),
-            ),
-            title: Text('上次同步：$syncLabel'),
-            subtitle: Text(
-              status.enabled ? '启动、回到前台、以及本地有改动后 2 分钟内自动同步' : '自动同步已关闭',
-            ),
-            trailing: AppButton(
-              onPressed: running ? null : sync,
-              child: running
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: AppProgressRing(strokeWidth: 2),
-                    )
-                  : const Text('立即同步'),
-            ),
+        FluentCardRow(
+          leading: const SizedBox(width: 20, child: Icon(Icons.sync, size: 16)),
+          title: Text('上次同步：$syncLabel'),
+          subtitle: Text(
+            status.enabled ? '启动、回到前台、以及本地有改动后 2 分钟内自动同步' : '自动同步已关闭',
           ),
+          trailing: AppButton(
+            onPressed: running ? null : sync,
+            child: running
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: AppProgressRing(strokeWidth: 2),
+                  )
+                : const Text('立即同步'),
+          ),
+        ),
         AppSwitchTile(
           settingIcon: Icons.sync,
           title: const Text('自动同步'),
@@ -600,35 +764,6 @@ class _SyncControls extends ConsumerWidget {
           value: status.enabled,
           onChanged: (v) => service.store.setEnabled(v),
         ),
-        if (!fluent)
-          AppListTile(
-            setting: true,
-            leading: const Icon(Icons.history),
-            title: const Text('上次同步'),
-            subtitle: Text(
-              status.lastSyncAt == null
-                  ? '尚未同步'
-                  : _formatTime(status.lastSyncAt!),
-            ),
-            trailing: AppButton(
-              variant: AppButtonVariant.secondary,
-              onPressed: running
-                  ? null
-                  : () async {
-                      try {
-                        await service.sync();
-                      } on SyncException {
-                        // 错误显示在下方。
-                      }
-                    },
-              child: running
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: AppProgressRing(strokeWidth: 2),
-                    )
-                  : const Text('立即同步'),
-            ),
-          ),
         if (status.lastError case final error?)
           AppListTile(
             setting: true,
@@ -666,6 +801,45 @@ class _PendingSources extends ConsumerWidget {
     final dismissed = status.pending.where((p) => p.dismissed).toList();
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _material(context, service, active, dismissed);
+    }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return CupertinoGroup(
+        title: '待安装的源',
+        footer: '其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。',
+        children: [
+          for (final p in active)
+            CupertinoGroupRow(
+              minHeight: 60,
+              title: Text(p.name),
+              subtitle: Text('${p.isUpdate ? '更新' : '新源'} · ${p.version}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  CupertinoActionButton(
+                    label: '忽略',
+                    onPressed: () => service.dismissPending(p),
+                  ),
+                  CupertinoActionButton(
+                    style: CupertinoActionStyle.tinted,
+                    label: '预览',
+                    onPressed: () => showPendingSourceDialog(context, p),
+                  ),
+                ],
+              ),
+            ),
+          for (final p in dismissed)
+            CupertinoGroupRow(
+              minHeight: 60,
+              title: Text(p.name),
+              subtitle: Text('已忽略 · ${p.version}'),
+              trailing: CupertinoActionButton(
+                label: '恢复',
+                onPressed: () => service.dismissPending(p, dismissed: false),
+              ),
+            ),
+        ],
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

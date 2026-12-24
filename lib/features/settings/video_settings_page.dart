@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/media_session/media_session.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/platform_style.dart';
 import 'material_settings_page.dart';
 import '../../shared/video/video_settings.dart';
@@ -81,23 +81,22 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
         ],
       );
     }
-    return AppPage(
+    return CupertinoGroupedPage(
       title: '视频',
-      body: ListView(
-        children: [
-          AppSwitchTile(
-            settingIcon: Icons.smart_display_outlined,
-            title: const Text('后台继续播放'),
-            subtitle: const Text(
-              '切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和通知栏显示播放控件。下次打开播放页时生效。',
+      children: [
+        CupertinoGroup(
+          footer: '切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和控制中心显示播放控件。下次打开播放页时生效。',
+          children: [
+            AppSwitchTile(
+              title: const Text('后台继续播放'),
+              value: _settings?.backgroundPlayback ?? false,
+              onChanged: _settings == null || _saving
+                  ? null
+                  : _setBackgroundPlayback,
             ),
-            value: _settings?.backgroundPlayback ?? false,
-            onChanged: _settings == null || _saving
-                ? null
-                : _setBackgroundPlayback,
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

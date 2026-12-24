@@ -1,12 +1,15 @@
-import '../../shared/ui/adaptive/adaptive.dart';
-
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/appearance/appearance_preferences.dart';
 import '../../shared/download/providers.dart';
+import '../../shared/sync/providers.dart';
+import '../../shared/theme/cupertino_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
-import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/platform_style.dart';
 import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
 import '../settings/fluent_settings_page.dart';
@@ -20,9 +23,6 @@ class MePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    final platform = Theme.of(context).platform;
-    final mobile =
-        platform == TargetPlatform.android || platform == TargetPlatform.iOS;
     if (fluent) {
       return FluentSettingsPage(
         children: [
@@ -50,60 +50,98 @@ class MePage extends StatelessWidget {
         ],
       );
     }
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return const _MaterialMePage();
-    }
-    return AppPage(
-      largeTitle: true,
+    return AppPlatformStyle.of(context) == AppPlatformStyle.material
+        ? const _MaterialMePage()
+        : const _CupertinoMePage();
+  }
+}
+
+/// iOS「我的」（ios.md §5.11）：两组带彩色图标块的行。
+class _CupertinoMePage extends ConsumerWidget {
+  const _CupertinoMePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 外壳一直保留本页，下载增删后要重新统计。
+    listenDownloadUsage(ref);
+    final bytes = ref.watch(downloadTotalBytesProvider).value;
+    final theme = ref.watch(
+      appearanceSettingsProvider.select((prefs) => prefs.themeMode),
+    );
+    final sync = ref.watch(syncStatusProvider).value;
+    Widget row(
+      IconData icon,
+      Color color,
+      String title,
+      String route, [
+      String? value,
+    ]) => CupertinoGroupRow(
+      leading: CupertinoIconTile(icon: icon, color: color),
+      title: Text(title),
+      value: value,
+      disclosure: true,
+      onTap: () => context.push(route),
+    );
+    return CupertinoGroupedPage(
       title: '我的',
-      body: ListView(
-        children: [
-          const _GroupHeader('记录'),
-          AppListTile(
-            setting: true,
-            leading: Icon(AppIcons.of(context, Icons.history)),
-            title: const Text('历史'),
-            subtitle: const Text('最近阅读与观看的进度'),
-            onTap: () => context.push(MeRoutes.history),
-          ),
-          AppListTile(
-            setting: true,
-            leading: Icon(AppIcons.of(context, Icons.download_outlined)),
-            title: const Text('下载'),
-            subtitle: const Text('已下载的章节与占用空间'),
-            onTap: () => context.push(MeRoutes.downloads),
-          ),
-          const _GroupHeader('设置'),
-          AppListTile(
-            setting: true,
-            leading: Icon(AppIcons.of(context, Icons.palette_outlined)),
-            title: const Text('外观'),
-            subtitle: const Text('浅色、深色与强调色'),
-            onTap: () => context.push(MeRoutes.appearance),
-          ),
-          if (mobile)
-            AppListTile(
-              leading: Icon(AppIcons.of(context, Icons.smart_display_outlined)),
-              title: const Text('视频'),
-              subtitle: const Text('后台播放与锁屏控制'),
-              onTap: () => context.push(MeRoutes.video),
+      root: true,
+      children: [
+        CupertinoGroup(
+          children: [
+            row(
+              Icons.history_rounded,
+              AppleColors.indigo,
+              '历史',
+              MeRoutes.history,
             ),
-          AppListTile(
-            setting: true,
-            leading: Icon(AppIcons.of(context, Icons.sync)),
-            title: const Text('WebDAV 同步'),
-            subtitle: const Text('在多台设备间同步收藏、进度与源'),
-            onTap: () => context.push(MeRoutes.sync),
-          ),
-          AppListTile(
-            setting: true,
-            leading: Icon(AppIcons.of(context, Icons.info_outline)),
-            title: const Text('关于 Tsumugi'),
-            subtitle: const Text('版本、许可证与源码'),
-            onTap: () => context.push(MeRoutes.about),
-          ),
-        ],
-      ),
+            row(
+              Icons.download_rounded,
+              AppleColors.green,
+              '下载',
+              MeRoutes.downloads,
+              bytes == null || bytes == 0 ? null : formatBytes(bytes),
+            ),
+          ],
+        ),
+        CupertinoGroup(
+          children: [
+            row(
+              Icons.contrast_rounded,
+              AppleColors.blue,
+              '外观',
+              MeRoutes.appearance,
+              switch (theme) {
+                ThemeMode.system => '自动',
+                ThemeMode.light => '浅色',
+                ThemeMode.dark => '深色',
+              },
+            ),
+            row(
+              Icons.play_arrow_rounded,
+              AppleColors.orange,
+              '视频',
+              MeRoutes.video,
+            ),
+            row(
+              Icons.sync_rounded,
+              AppleColors.mint,
+              'WebDAV 同步',
+              MeRoutes.sync,
+              sync == null
+                  ? null
+                  : sync.configured && sync.enabled
+                  ? '开'
+                  : '关',
+            ),
+            row(
+              Icons.info_outline_rounded,
+              CupertinoColors.systemGrey,
+              '关于 Tsumugi',
+              MeRoutes.about,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -159,26 +197,6 @@ class _MaterialMePage extends ConsumerWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
     );
   }
 }
