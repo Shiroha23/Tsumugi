@@ -280,7 +280,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
 | 下拉刷新 | 官方 `RefreshIndicator` 的手势 + 包的加载指示器 | 包的下拉刷新会把内容往下推，关不掉；画板 A2-5 是浮在内容上方 |
 | 开关 | `material_ui` 的 `Switch` | 颜色在主题里设置，外面补触感、焦点环和打开且禁用时的整体减淡。移动用官方的 `easeOutBack` 曲线、300 ms，不是 Fast Spatial 弹簧；移动途中拇指先拉长成 34×22 的胶囊形再收圆 |
 | 连接式按钮组 | 第三方包 | `material_ui` 没有这个控件。外面补触控区（包只有 40）、单选组语义、14 号字与内边距（包固定用 12 号字）、放大文字时的缩小适配、「移除动画」和方向键移动焦点（包在组内拦掉了方向键）；焦点环改为画在边缘以内 |
-| 筛选芯片 | `material_ui` 的 `FilterChip` | 外面补单选组语义、焦点环、状态层颜色和画板的内边距，去掉按下时的阴影。对勾由官方控件逐笔画出，150 ms；不是图标字体，线条略粗，文字放大时随之变大。代码量没有比手写少（要抵消描边占尺寸、禁用时描边画两遍、宽度来回变），仍用官方控件，是为了让绘制和动画由官方维护（2026-12-24 决定） |
+| 筛选芯片 | 自行实现 | 官方 `FilterChip` 的对勾是逐笔画出的线条，比图标粗，文字放大时随之变大；Compose 的 `FilterChip` 用 18 的普通图标，横向展开并淡入。官方控件还要另写代码抵消描边占尺寸、禁用时描边画两遍、宽度来回变，代码更多。第三方包的芯片触控区只有 32 高，对勾出现时没有动画（用户确认自行实现，2026-12-24） |
 
 ## 5. 页面
 
@@ -485,7 +485,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 按钮按下时的圆角变化 | Default Effects（源码注明有意不用空间弹簧，避免回弹） | Compose `Button.kt` |
 | 按钮组选中项变全圆角、按下时内角变化 | Fast Spatial | Compose `ToggleButton.kt` |
 | 开关拇指的移动与缩放（16 → 24，按下时 28） | 用官方控件的动画：300 ms、`easeOutBack`（Compose 为 Fast Spatial，差异见 §4.6） | `material_ui` `switch.dart` |
-| 芯片选中时对勾出现、文字右移 | 用官方控件的动画：150 ms、`fastOutSlowIn`；取消时约 75 ms | `material_ui` `chip.dart` |
+| 芯片选中时对勾横向展开并淡入、文字右移；取消时反向 | Default Effects | Compose `Chip.kt`（`expandHorizontally` + `fadeIn`） |
 | 导航指示器出现（横向展开） | Default Spatial；颜色用 Default Effects | Compose `NavigationItem.kt` |
 | 导航轨常驻展开、收起时的宽度 | Default Spatial | Compose `WideNavigationRail.kt` |
 | 导航轨临时展开、收起时的宽度 | Fast Spatial；遮罩用 Default Effects | Compose `WideNavigationRail.kt` |

@@ -544,11 +544,10 @@ class _ConnectedButtonGroup<T extends Object> extends StatelessWidget {
   }
 }
 
-/// 筛选芯片（android.md §4.3）：官方 [FilterChip]，外观高 32，占位高 48（触控区）。
-/// 这里补上单选组语义、焦点环、状态层和画板的内边距。
+/// 筛选芯片（android.md §4.3）：外观高 32，占位高 48（触控区）。
 ///
 /// 只执行操作的芯片不传 [selected]，外观与未选中的相同。
-class _MaterialChip extends StatefulWidget {
+class _MaterialChip extends StatelessWidget {
   const _MaterialChip({
     required this.label,
     this.selected = false,
@@ -568,125 +567,112 @@ class _MaterialChip extends StatefulWidget {
   final Widget? avatar;
 
   @override
-  State<_MaterialChip> createState() => _MaterialChipState();
-}
-
-class _MaterialChipState extends State<_MaterialChip> with _KeyboardHighlight {
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final enabled = widget.onTap != null;
-    final selected = widget.selected;
-    final check = selected && widget.showCheckmark;
-    final avatar = widget.avatar;
-    final leading = check || avatar != null;
-    // 禁用时官方控件会把文字与图标减淡到 0.38，这里给原色。
+    final enabled = onTap != null;
+    final check = selected && showCheckmark;
     final foreground = !enabled
-        ? scheme.onSurface
+        ? scheme.onSurface.withValues(alpha: 0.38)
         : selected
         ? scheme.onSecondaryContainer
         : scheme.onSurfaceVariant;
-    final fill = !selected
-        ? Colors.transparent
-        : enabled
-        ? scheme.secondaryContainer
-        : scheme.onSurface.withValues(alpha: 0.12);
-    final icons = IconThemeData(size: 18, color: foreground);
-    final chip = TweenAnimationBuilder<double>(
-      // 图标区宽 24、图标 18：文字左侧由 14 变为图标左 8、右 6，与图标区一起动。
-      tween: Tween(end: leading ? 3 : 9),
-      duration: Duration(milliseconds: leading ? 150 : 75),
-      // 与官方对勾区展开、收起的曲线一致，宽度才不会来回变。
-      curve: leading ? Curves.fastOutSlowIn : Curves.fastOutSlowIn.flipped,
-      builder: (context, start, _) => FilterChip(
-        selected: selected,
-        onSelected: enabled ? (_) => widget.onTap!() : null,
-        showCheckmark: widget.showCheckmark,
-        checkmarkColor: foreground,
-        avatar: check || avatar == null
-            ? null
-            : AppIcons.widget(context, avatar),
-        iconTheme: icons,
-        padding: EdgeInsetsDirectional.fromSTEB(
-          5,
-          4,
-          widget.dropdown ? 8 : 14,
-          4,
-        ),
-        labelPadding: EdgeInsetsDirectional.only(start: start),
-        labelStyle: theme.textTheme.labelLarge!.copyWith(color: foreground),
-        // 默认按下时抬高 1，规范与画板都没有这层阴影。
-        pressElevation: 0,
-        shape: const _ChipBorder(),
-        backgroundColor: fill,
-        selectedColor: fill,
-        disabledColor: fill,
-        side: WidgetStateBorderSide.resolveWith((states) {
-          if (_keyboard && states.contains(WidgetState.focused)) {
-            return _focusRing(context);
-          }
-          if (selected) return BorderSide.none;
-          return BorderSide(
-            color: enabled
-                ? scheme.outlineVariant
-                // 官方芯片把描边画两遍，两遍 0.062 叠加后是 0.12。
-                : scheme.onSurface.withValues(alpha: 0.062),
-          );
-        }),
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        label: IconTheme.merge(
-          data: icons,
-          child: DefaultTextStyle.merge(
-            overflow: TextOverflow.ellipsis,
-            child: !widget.dropdown
-                ? widget.label
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [
-                      Flexible(child: widget.label),
-                      const Icon(Icons.keyboard_arrow_down_rounded),
-                    ],
-                  ),
+    final leading = check
+        ? const Icon(Icons.check_rounded)
+        : avatar == null
+        ? null
+        : AppIcons.widget(context, avatar!);
+    return _MinTapTarget(
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          enabled: enabled,
+          selected: selected,
+          inMutuallyExclusiveGroup: mutuallyExclusive ? true : null,
+          child: _TapSurface(
+            color: !selected
+                ? Colors.transparent
+                : enabled
+                ? scheme.secondaryContainer
+                : scheme.onSurface.withValues(alpha: 0.12),
+            foreground: foreground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: selected
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: enabled
+                          ? scheme.outlineVariant
+                          : scheme.onSurface.withValues(alpha: 0.12),
+                    ),
+            ),
+            onTap: onTap,
+            child: IconTheme.merge(
+              data: IconThemeData(size: 18, color: foreground),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child: _SpringTo(
+                  target: leading == null ? 0 : 1,
+                  spring: Springs.expressiveDefaultEffects,
+                  builder: (context, value) {
+                    final t = value.clamp(0.0, 1.0);
+                    return Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        14 - 6 * t,
+                        4,
+                        dropdown ? 8 : 14,
+                        4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (t > 0)
+                            ClipRect(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: t,
+                                // 不限定时会撑满父级的高度。
+                                heightFactor: 1,
+                                child: Opacity(
+                                  opacity: t,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 6,
+                                    ),
+                                    // 收起过程中保留对勾，直到宽度归零。
+                                    child:
+                                        leading ??
+                                        const Icon(Icons.check_rounded),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Flexible(
+                            child: DefaultTextStyle(
+                              style: theme.textTheme.labelLarge!.copyWith(
+                                color: foreground,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              child: label,
+                            ),
+                          ),
+                          if (dropdown) ...[
+                            const SizedBox(width: 6),
+                            const Icon(Icons.keyboard_arrow_down_rounded),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-    return MergeSemantics(
-      child: Semantics(
-        inMutuallyExclusiveGroup: widget.mutuallyExclusive ? true : null,
-        // 官方芯片没有状态层参数，从主题取；未选中时要透出下方的底色。
-        child: Theme(
-          data: theme.copyWith(
-            canvasColor: Colors.transparent,
-            hoverColor: foreground.withValues(alpha: 0.08),
-            focusColor: foreground.withValues(alpha: 0.1),
-            highlightColor: foreground.withValues(alpha: 0.1),
-            splashColor: foreground.withValues(alpha: 0.1),
-          ),
-          child: chip,
         ),
       ),
     );
   }
-}
-
-/// 圆角 8、描边不占布局空间的外形：官方芯片会按描边宽度加大，
-/// 使有描边、有焦点环时的尺寸与选中时不同。
-class _ChipBorder extends RoundedRectangleBorder {
-  const _ChipBorder({super.side})
-    : super(borderRadius: const BorderRadius.all(Radius.circular(8)));
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  _ChipBorder copyWith({
-    BorderSide? side,
-    BorderRadiusGeometry? borderRadius,
-  }) => _ChipBorder(side: side ?? this.side);
 }
 
 /// 开关（android.md §4.3）：官方 [Switch]，颜色在主题里设置。

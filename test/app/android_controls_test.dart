@@ -32,17 +32,6 @@ double _radius(ShapeBorder shape, Size size, {required bool left}) {
   return size.width / 2;
 }
 
-/// 芯片实际画出的底色与描边（官方芯片画在 Ink 上）。
-ShapeDecoration _chip(WidgetTester tester, String label) =>
-    tester
-            .widget<Ink>(
-              find
-                  .ancestor(of: find.text(label), matching: find.byType(Ink))
-                  .first,
-            )
-            .decoration!
-        as ShapeDecoration;
-
 /// 开关拇指当前画出的矩形：轨道、描边、光晕之后画的最后一个形状。
 Rect _thumb(WidgetTester tester) {
   Rect? last;
@@ -333,7 +322,7 @@ void main() {
         _surfaceRect(tester, '全部').width,
         tester.getSize(find.text('全部')).width + 46,
       );
-      expect(_chip(tester, '全部').color, scheme.secondaryContainer);
+      expect(_surface(tester, '全部').color, scheme.secondaryContainer);
       expect(_surfaceRect(tester, '全部').height, 32);
       expect(
         _surfaceRect(tester, '连载中').width,
@@ -484,60 +473,109 @@ void main() {
         ),
       ),
     );
-    BorderSide side() => (_chip(tester, '隐藏').shape as OutlinedBorder).side;
+    BorderSide ring() {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .ancestor(of: find.text('隐藏'), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      return ((box.decoration as ShapeDecoration).shape as OutlinedBorder).side;
+    }
+
     final scheme = schemeOf(tester);
     final size = _surfaceRect(tester, '隐藏').size;
-    expect(side(), BorderSide(color: scheme.outlineVariant));
+    expect(
+      (_surface(tester, '隐藏').shape! as OutlinedBorder).side,
+      BorderSide(color: scheme.outlineVariant),
+    );
+    expect(ring(), BorderSide.none);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(side(), BorderSide(color: scheme.secondary, width: 2));
+    expect(ring(), BorderSide(color: scheme.secondary, width: 2));
     expect(_surfaceRect(tester, '隐藏').size, size);
     FocusManager.instance.highlightStrategy =
         FocusHighlightStrategy.alwaysTouch;
     await tester.pumpAndSettle();
-    expect(side().width, 1);
+    expect(ring(), BorderSide.none);
   });
 
-  testWidgets('芯片选中与取消时宽度连续变化，没有跳变', (tester) async {
+  testWidgets('芯片的对勾按 Default Effects 弹簧逐帧展开并淡入，取消时反向', (tester) async {
     var selected = false;
     late StateSetter update;
+    final key = GlobalKey();
     await tester.pumpWidget(
       androidHost(
-        StatefulBuilder(
-          builder: (context, setState) {
-            update = setState;
-            return AppFilterChip(
-              label: const Text('漫画'),
-              selected: selected,
-              onSelected: (_) {},
-            );
-          },
+        RepaintBoundary(
+          key: key,
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              update = setState;
+              return AppFilterChip(
+                label: const Text('漫画'),
+                selected: selected,
+                onSelected: (_) {},
+              );
+            },
+          ),
         ),
       ),
     );
+    final check = find.byIcon(Icons.check_rounded);
     double width() => _surfaceRect(tester, '漫画').width;
     final idle = width();
-    Future<List<double>> frames({required bool to}) async {
+    expect(check, findsNothing);
+    for (final to in [true, false]) {
       update(() => selected = to);
       await tester.pump();
-      final values = [width()];
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 8));
-        values.add(width());
+      for (var ms = 0; ms <= 160; ms += 16) {
+        if (ms > 0) await tester.pump(const Duration(milliseconds: 16));
+        final t = springAt(
+          Springs.expressiveDefaultEffects,
+          to ? 0 : 1,
+          to ? 1 : 0,
+          ms,
+        ).clamp(0.0, 1.0);
+        expect(width(), closeTo(idle + 18 * t, 0.1), reason: '$to $ms ms');
+        expect(_surfaceRect(tester, '漫画').height, 32, reason: '$to $ms ms');
+        if (t > 0.01) {
+          final opacity = tester.widget<Opacity>(
+            find.ancestor(of: check, matching: find.byType(Opacity)).first,
+          );
+          expect(opacity.opacity, closeTo(t, 0.01), reason: '$to $ms ms');
+        }
+        await shot(
+          tester,
+          find.byKey(key),
+          'chip_${to ? 'on' : 'off'}_${'$ms'.padLeft(3, '0')}',
+        );
       }
-      return values;
+      await tester.pumpAndSettle();
+      expect(width(), closeTo(idle + (to ? 18 : 0), 0.01));
+      expect(check, to ? findsOneWidget : findsNothing);
     }
+  });
 
-    final opening = await frames(to: true);
-    expect(opening.first, closeTo(idle, 0.01));
-    expect(opening.last, closeTo(idle + 18, 0.01));
-    final closing = await frames(to: false);
-    expect(closing.first, closeTo(idle + 18, 0.01));
-    expect(closing.last, closeTo(idle, 0.01));
-    for (var i = 1; i < opening.length; i++) {
-      expect(opening[i] - opening[i - 1], inInclusiveRange(-0.1, 4));
-      expect(closing[i - 1] - closing[i], inInclusiveRange(-0.1, 6));
-    }
+  testWidgets('文字放大到 200% 时对勾仍为 18', (tester) async {
+    await tester.pumpWidget(
+      androidHost(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: AppFilterChip(
+              label: const Text('漫画'),
+              selected: true,
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byIcon(Icons.check_rounded)),
+      const Size.square(18),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('按钮组可以放在询问固有宽度的对话框里', (tester) async {
