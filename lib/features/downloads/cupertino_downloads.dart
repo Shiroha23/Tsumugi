@@ -1,0 +1,430 @@
+part of 'downloads_view.dart';
+
+// iOS 的下载页与某部作品的章节页（docs/design/ios.md §5.5、§5.6）。
+
+/// 「我的 › 下载」：存储卡、正在下载、已下载与未完成（已暂停、有失败）。
+class CupertinoDownloadsPage extends ConsumerWidget {
+  const CupertinoDownloadsPage({super.key, required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(downloadItemsProvider);
+    final units = ref.watch(allDownloadUnitsProvider).value ?? const [];
+    final manager = ref.read(downloadManagerProvider);
+    final byItem = <(String, String), List<DownloadUnit>>{};
+    for (final unit in units) {
+      (byItem[(unit.sourceId, unit.itemId)] ??= []).add(unit);
+    }
+    final active = <DownloadItem>[];
+    final done = <DownloadItem>[];
+    final other = <DownloadItem>[];
+    for (final item in items.value ?? const <DownloadItem>[]) {
+      final mine = byItem[(item.sourceId, item.itemId)] ?? const [];
+      (mine.any(_isActive)
+              ? active
+              : mine.isNotEmpty &&
+                    mine.every((u) => u.status == DownloadStatus.done)
+              ? done
+              : other)
+          .add(item);
+    }
+    return CupertinoGroupedPage.slivers(
+      title: '下载',
+      gap: 18,
+      actions: [
+        if (units.any(_isActive))
+          AppPageAction(
+            label: '全部暂停',
+            icon: Icons.pause_rounded,
+            onPressed: manager.pauseAll,
+          )
+        else if (units.any((u) => u.status == DownloadStatus.paused))
+          AppPageAction(
+            label: '全部继续',
+            icon: Icons.play_arrow_rounded,
+            onPressed: () async {
+              for (final item in items.value ?? const <DownloadItem>[]) {
+                await manager.resumeItem(item.sourceId, item.itemId);
+              }
+            },
+          ),
+        if (units.isNotEmpty)
+          AppPageAction(
+            label: '清空下载',
+            icon: Icons.delete_outline_rounded,
+            onPressed: onClear,
+          ),
+      ],
+      status: switch (items) {
+        AsyncData(:final value) when value.isEmpty => const CupertinoStatusView(
+          icon: Icons.download_rounded,
+          title: '还没有下载',
+          description: '在详情页点「下载」，选好章节后会显示在这里。',
+        ),
+        AsyncError(:final error) => CupertinoStatusView(
+          icon: Icons.error_outline_rounded,
+          title: '下载列表加载失败',
+          description: '$error',
+        ),
+        _ => null,
+      },
+      slivers: [
+        SliverToBoxAdapter(child: _CupertinoStorageCard(byItem)),
+        if (!items.hasValue)
+          const SliverToBoxAdapter(child: CupertinoSkeletonGroup())
+        else
+          for (final (title, group) in [
+            ('正在下载', active),
+            ('已下载', done),
+            ('未完成', other),
+          ])
+            if (group.isNotEmpty)
+              CupertinoSliverGroup(
+                title: title,
+                // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
+                footer: group == active && DownloadsList._iosHint
+                    ? '切到后台约 30 秒后下载会暂停，回到应用时自动继续。'
+                    : null,
+                itemCount: group.length,
+                itemBuilder: (_, i) => _CupertinoDownloadRow(
+                  key: ValueKey(
+                    'download-${group[i].sourceId}-${group[i].itemId}',
+                  ),
+                  item: group[i],
+                  units:
+                      byItem[(group[i].sourceId, group[i].itemId)] ?? const [],
+                ),
+              ),
+      ],
+    );
+  }
+}
+
+/// 存储卡：总占用、按类型分段的用量条与剩余空间。条的满量程为已占用加剩余。
+class _CupertinoStorageCard extends ConsumerWidget {
+  const _CupertinoStorageCard(this.units);
+
+  final Map<(String, String), List<DownloadUnit>> units;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    listenDownloadUsage(ref);
+    final total = ref.watch(downloadTotalBytesProvider);
+    final free = ref.watch(downloadFreeBytesProvider).value;
+    final used = total.value;
+    final bytes = <MediaType, int>{};
+    for (final item in ref.watch(downloadItemsProvider).value ?? const []) {
+      final size = (units[(item.sourceId, item.itemId)] ?? const [])
+          .where((u) => u.status == DownloadStatus.done)
+          .fold(0, (sum, u) => sum + u.bytes);
+      if (size > 0) {
+        bytes.update(
+          item.item.mediaType,
+          (v) => v + size,
+          ifAbsent: () => size,
+        );
+      }
+    }
+    final parts = [
+      for (final type in MediaType.values)
+        if (bytes[type] case final size?) (type, size),
+    ];
+    Color color(MediaType type) => switch (type) {
+      MediaType.comic => AppleColors.blue,
+      MediaType.novel => AppleColors.orange,
+      _ => AppleColors.indigo,
+    }.resolveFrom(context);
+    final type = AppTypography.of(context);
+    final body = type.body.copyWith(fontSize: 17, height: 22 / 17);
+    final device = MediaQuery.sizeOf(context).shortestSide < 600
+        ? 'iPhone'
+        : 'iPad';
+    final note = [
+      for (final (type, size) in parts) '${type.label} ${formatBytes(size)}',
+      if (free != null) '$device 剩余 ${formatBytes(free)}',
+    ].join(' · ');
+    // 按 KB 分配宽度，避免超出 flex 的整数范围。
+    int flex(int bytes) => (bytes / 1024).ceil();
+    return DecoratedBox(
+      key: const ValueKey('download-storage-overview'),
+      decoration: ShapeDecoration(
+        color: AppColors.of(context).card,
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 16,
+              children: [
+                Text('已占用', style: body),
+                Text(
+                  switch (total) {
+                    AsyncData(:final value) => formatBytes(value),
+                    AsyncError() => '无法统计占用',
+                    _ => '正在统计…',
+                  },
+                  style: body.copyWith(
+                    color: AppColors.of(context).textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            if (free != null && used != null)
+              ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: ColoredBox(
+                    color: AppColors.of(context).selected,
+                    child: SizedBox(
+                      height: 6,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (type, size) in parts)
+                            Expanded(
+                              flex: flex(size),
+                              child: ColoredBox(color: color(type)),
+                            ),
+                          // 半途的下载也占空间，没有归到某个类型的部分不着色。
+                          Spacer(
+                            flex: math.max(
+                              1,
+                              flex(
+                                used +
+                                    free -
+                                    parts.fold(0, (sum, p) => sum + p.$2),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (note.isNotEmpty) Text(note, style: type.supporting),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 行里的状态文字，下载中时下面有进度条；失败为系统红。
+class _CupertinoDownloadState extends StatelessWidget {
+  const _CupertinoDownloadState({
+    required this.text,
+    this.error = false,
+    this.progress,
+  });
+
+  final String text;
+  final bool error;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: error
+            ? TextStyle(color: AppleColors.red.resolveFrom(context))
+            : null,
+      ),
+      if (progress case final progress?)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: AppProgressBar(value: progress),
+        ),
+    ],
+  );
+}
+
+/// 一部作品：封面 40、标题、状态；正在下载时有进度条与停止按钮，否则行尾为 ›。
+class _CupertinoDownloadRow extends ConsumerWidget {
+  const _CupertinoDownloadRow({
+    super.key,
+    required this.item,
+    required this.units,
+  });
+
+  final DownloadItem item;
+  final List<DownloadUnit> units;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final manager = ref.read(downloadManagerProvider);
+    final active = units.any(_isActive);
+    final running = units
+        .where((u) => u.status == DownloadStatus.running)
+        .toList();
+    final done = units.where((u) => u.status == DownloadStatus.done).toList();
+    final label = switch (item.item.mediaType) {
+      MediaType.video => '集',
+      MediaType.novel => '章',
+      _ => '话',
+    };
+    final size = formatBytes(done.fold(0, (sum, u) => sum + u.bytes));
+    final partial = running.fold(
+      0.0,
+      (sum, u) =>
+          sum +
+          (u.totalFiles > 0
+              ? (u.completedFiles / u.totalFiles).clamp(0.0, 1.0)
+              : 0.0),
+    );
+    final state = DownloadsList._summary(units).replaceFirst(' · ', '');
+    final sources = ref.watch(installedSourcesProvider()).value;
+    final removed =
+        sources != null && sources.every((s) => s.id != item.sourceId);
+    final progress = running.isNotEmpty
+        ? '第 ${done.length + 1}/${units.length} $label'
+        : done.length == units.length
+        ? '${done.length} $label · $size'
+        : '$state · 已完成 ${done.length}/${units.length} $label';
+    void open() =>
+        context.push(DownloadRoutes.item(item.sourceId, item.itemId));
+    void pause() => manager.pauseItem(item.sourceId, item.itemId);
+    Future<bool> confirm() =>
+        DownloadItemPage._askDelete(context, item.item.title);
+    void delete() => manager.deleteItem(item.sourceId, item.itemId);
+    void showActions([Offset? position]) => runAppContextAction(
+      context: context,
+      title: item.item.title,
+      position: position,
+      actions: [
+        AppDialogAction(
+          label: '打开',
+          icon: Icons.open_in_new,
+          onPressed: () => open,
+        ),
+        if (active)
+          AppDialogAction(
+            label: '暂停',
+            icon: Icons.pause,
+            onPressed: () => pause,
+          ),
+        AppDialogAction(
+          label: '删除',
+          icon: Icons.delete_outline,
+          isDestructive: true,
+          onPressed: () => () async {
+            if (await confirm()) delete();
+          },
+        ),
+      ],
+    );
+    return CupertinoSwipeAction(
+      key: ValueKey('swipe-${item.sourceId}-${item.itemId}'),
+      confirm: confirm,
+      onAction: delete,
+      child: AppActionRegion(
+        onContextMenu: showActions,
+        child: CupertinoGroupRow(
+          minHeight: 72,
+          trailingInset: active ? 9 : 16,
+          leading: CoverImage(
+            width: 40,
+            borderRadius: BorderRadius.circular(6),
+            sourceId: item.sourceId,
+            url: item.item.cover,
+            headers: item.item.coverHeaders,
+          ),
+          title: Text(
+            item.item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: _CupertinoDownloadState(
+            // 删除源时可保留下载（architecture §4.5）。
+            text: removed ? '源已删除 · $progress' : progress,
+            progress: active ? (done.length + partial) / units.length : null,
+          ),
+          trailing: active
+              ? CupertinoGlyphButton.stop(label: '暂停', onPressed: pause)
+              : null,
+          disclosure: !active,
+          onTap: open,
+          onLongPress: showActions,
+        ),
+      ),
+    );
+  }
+}
+
+/// 某部作品的下载：分「未完成」「已下载」两组。章节可能很多，只构建可见的行。
+class _CupertinoDownloadItemPage extends StatelessWidget {
+  const _CupertinoDownloadItemPage({
+    required this.title,
+    required this.units,
+    required this.loading,
+    required this.pausing,
+    required this.actions,
+    required this.row,
+  });
+
+  final String title;
+  final List<DownloadUnit> units;
+  final bool loading;
+  final DownloadUnit? pausing;
+  final List<AppPageAction> actions;
+  final Widget Function(DownloadUnit unit) row;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = [
+      (
+        '未完成',
+        [
+          for (final u in units)
+            if (u.status != DownloadStatus.done) u,
+        ],
+      ),
+      (
+        '已下载',
+        [
+          for (final u in units)
+            if (u.status == DownloadStatus.done) u,
+        ],
+      ),
+    ].where((g) => g.$2.isNotEmpty).toList();
+    return CupertinoGroupedPage.slivers(
+      title: title,
+      actions: actions,
+      top: 8,
+      slivers: [
+        if (pausing case final unit?)
+          SliverToBoxAdapter(child: _SourcePausedBanner(unit: unit)),
+        if (loading)
+          const SliverToBoxAdapter(
+            child: CupertinoSkeletonGroup(rowHeight: 64, leading: null),
+          )
+        else
+          for (final (index, (label, units)) in groups.indexed)
+            CupertinoSliverGroup(
+              title: label,
+              footer: index == groups.length - 1
+                  ? '向左轻扫可删除。删除下载不影响阅读进度。'
+                  : null,
+              itemCount: units.length,
+              itemBuilder: (_, i) => KeyedSubtree(
+                key: ValueKey(units[i].unitId),
+                child: row(units[i]),
+              ),
+            ),
+      ],
+    );
+  }
+}
