@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/image/source_image.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -141,85 +142,87 @@ class MaterialRankTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final item = this.item;
     final scaler = MediaQuery.textScalerOf(context);
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 76),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: materialSourceGutter(context),
-            vertical: 6,
-          ),
-          child: Row(
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: scaler.scale(wideRank ? 34 : 22),
-                child: item == null
-                    ? const Center(child: SkeletonBox(width: 14, height: 14))
-                    : Text(
-                        '$rank',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: rank <= 3
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-              ),
-              if (item == null)
-                const SizedBox(
-                  width: 39,
-                  height: 52,
-                  child: SkeletonBox(radius: 8),
-                )
-              else
-                CoverImage(
-                  sourceId: sourceId,
-                  url: item.cover,
-                  headers: item.coverHeaders,
-                  width: 39,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              Expanded(
-                child: item == null
-                    ? const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 10,
-                        children: [
-                          SkeletonBox(width: 120, height: 10, radius: 5),
-                          SkeletonBox(width: 90, height: 10, radius: 5),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge,
+    return AppFocusRing(
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 76),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: materialSourceGutter(context),
+              vertical: 6,
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                SizedBox(
+                  width: scaler.scale(wideRank ? 34 : 22),
+                  child: item == null
+                      ? const Center(child: SkeletonBox(width: 14, height: 14))
+                      : Text(
+                          '$rank',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: rank <= 3
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                           ),
-                          if (item.subtitle case final subtitle?
-                              when subtitle.isNotEmpty)
+                        ),
+                ),
+                if (item == null)
+                  const SizedBox(
+                    width: 39,
+                    height: 52,
+                    child: SkeletonBox(radius: 8),
+                  )
+                else
+                  CoverImage(
+                    sourceId: sourceId,
+                    url: item.cover,
+                    headers: item.coverHeaders,
+                    width: 39,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                Expanded(
+                  child: item == null
+                      ? const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 10,
+                          children: [
+                            SkeletonBox(width: 120, height: 10, radius: 5),
+                            SkeletonBox(width: 90, height: 10, radius: 5),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
                             Text(
-                              subtitle,
+                              item.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 13,
-                                height: 1.4,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: theme.textTheme.bodyLarge,
                             ),
-                        ],
-                      ),
-              ),
-            ],
+                            if (item.subtitle case final subtitle?
+                                when subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -239,37 +242,40 @@ class MaterialSourceSearchEntry extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Semantics(
       button: true,
-      child: Material(
-        color: scheme.surfaceContainerHigh,
+      child: AppFocusRing(
         shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: SizedBox(
-              width: 300,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    Expanded(
-                      child: Text(
-                        '在此源中搜索',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+        child: Material(
+          color: scheme.surfaceContainerHigh,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: SizedBox(
+                width: 300,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      Expanded(
+                        child: Text(
+                          '在此源中搜索',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

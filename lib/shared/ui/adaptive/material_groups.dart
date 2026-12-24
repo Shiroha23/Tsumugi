@@ -1117,9 +1117,17 @@ class AppEpisodeCell extends StatelessWidget {
 
 /// 视频浮层等的显示与隐藏：Default Effects 淡入淡出；隐藏时不接收触摸，读屏也读不到。
 class AppFade extends StatelessWidget {
-  const AppFade({super.key, required this.visible, required this.child});
+  const AppFade({
+    super.key,
+    required this.visible,
+    this.removeHidden = false,
+    required this.child,
+  });
 
   final bool visible;
+
+  /// 完全淡出后从树上移除，不再占用布局与重建。
+  final bool removeHidden;
   final Widget child;
 
   @override
@@ -1132,8 +1140,9 @@ class AppFade extends StatelessWidget {
         child: _SpringTo(
           target: visible ? 1 : 0,
           spring: Springs.expressiveDefaultEffects,
-          builder: (context, value) =>
-              Opacity(opacity: value.clamp(0.0, 1.0), child: child),
+          builder: (context, value) => removeHidden && !visible && value <= 0
+              ? const SizedBox.shrink()
+              : Opacity(opacity: value.clamp(0.0, 1.0), child: child),
         ),
       ),
     ),

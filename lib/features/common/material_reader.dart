@@ -73,13 +73,23 @@ class MaterialReaderFrame extends StatelessWidget {
               Positioned.fill(
                 child: Theme(data: pageTheme, child: body),
               ),
-              if (badge case final badge? when !showControls)
-                Positioned(right: 12, bottom: 8, child: SafeArea(child: badge)),
-              if (showControls) ...[
+              if (badge case final badge?)
                 Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
+                  right: 12,
+                  bottom: 8,
+                  child: AppFade(
+                    visible: !showControls,
+                    removeHidden: true,
+                    child: SafeArea(child: badge),
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: AppFade(
+                  visible: showControls,
+                  removeHidden: true,
                   child: _TopBar(
                     title: title,
                     subtitle: subtitle,
@@ -87,8 +97,17 @@ class MaterialReaderFrame extends StatelessWidget {
                     onSettings: onSettings,
                   ),
                 ),
-                Positioned(left: 0, right: 0, bottom: 0, child: controls),
-              ],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AppFade(
+                  visible: showControls,
+                  removeHidden: true,
+                  child: controls,
+                ),
+              ),
             ],
           ),
         ),

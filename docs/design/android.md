@@ -504,7 +504,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 按钮按下时的圆角变化 | Default Effects（源码注明有意不用空间弹簧，避免回弹） | Compose `Button.kt` |
 | 按钮组选中项变全圆角、按下时内角变化 | Fast Spatial | Compose `ToggleButton.kt` |
 | 纸张色块选中时圆角 24 → 16、外框 0 → 3 | Fast Spatial（同按钮组） | 本文决定 |
-| 视频浮层的显示与隐藏 | 淡入淡出，Default Effects | 本文决定 |
+| 视频浮层、阅读器控件条与页码的显示与隐藏 | 淡入淡出，Default Effects | 本文决定 |
 | 小说面板在目录与阅读设置之间切换时的高度变化 | 300 ms、标准曲线 | 本文决定 |
 | 开关拇指的移动与缩放（16 → 24，按下时 28） | 用官方控件的动画：300 ms、`easeOutBack`（Compose 为 Fast Spatial，差异见 §4.6） | `material_ui` `switch.dart` |
 | 芯片选中时对勾横向展开并淡入、文字右移；取消时反向 | Default Effects | Compose `Chip.kt`（`expandHorizontally` + `fadeIn`） |
@@ -517,7 +517,8 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 | 对话框的进入与退出 | 沿用 `material_ui` 的默认转场（Compose 的对话框由系统窗口做动画，没有令牌） | 本文决定 |
 | 顶层页之间切换 | 淡出淡入（fade through）：450 ms、强调曲线；前 35% 旧页淡出，之后新页淡入并从 0.92 放大到 1 | MDC `MaterialFadeThrough`、`FadeThroughProvider` |
 | 进入详情和下级页 | 横向共享轴（shared axis X）：450 ms、强调曲线、位移 30；前 35% 旧页淡出，之后新页淡入 | MDC `MaterialSharedAxis`、`mtrl_transition_shared_axis_slide_distance` |
-| 预测性返回 | 手势中页面缩小并跟随手势；松手后完成或回弹 | 待核实 |
+| 预测性返回 | 手势中页面缩到 0.9 并跟随手指（左右各留 8）；松手后 400 ms 移出并淡出，取消时回弹 | Android 设计指南的「Predictive back」（shared element transition），用 `material_ui` 的 `PredictiveBackPageTransitionsBuilder` |
+| 源应用的标签、源主页的分类切换 | 新内容 150 ms 淡入 | 本文决定 |
 | 加载指示器 | 7 个形状循环变形（SoftBurst、Cookie9Sided、Pentagon、Pill、Sunny、Cookie4Sided、Oval），每 650 ms 换一个，弹簧 0.6 / 200；每次变形转 90°，另有 4666 ms 一圈的匀速旋转 | Compose `LoadingIndicator.kt` |
 
 旧的时长与曲线令牌（`MotionTokens`）只在需要固定时长时使用：

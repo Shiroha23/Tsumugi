@@ -103,14 +103,17 @@ class CoverAction extends StatelessWidget {
             : fluentCard
             ? null
             : resources.subtleFillColorSecondary,
-        child: InkWell(
-          excludeFromSemantics: true,
-          enableFeedback: false,
-          borderRadius: corners,
-          hoverColor: Colors.transparent,
-          onTap: onTap,
-          onLongPress: handleLongPress,
-          child: child,
+        child: AppFocusRing(
+          shape: RoundedRectangleBorder(borderRadius: corners),
+          child: InkWell(
+            excludeFromSemantics: true,
+            enableFeedback: false,
+            borderRadius: corners,
+            hoverColor: Colors.transparent,
+            onTap: onTap,
+            onLongPress: handleLongPress,
+            child: child,
+          ),
         ),
       ),
     );

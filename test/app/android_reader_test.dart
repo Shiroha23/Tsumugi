@@ -16,6 +16,8 @@ const _boundary = ValueKey('boundary');
 
 void main() {
   group('控件条', () {
+    final focusNode = FocusNode();
+    tearDownAll(focusNode.dispose);
     Future<List<double>> pump(
       WidgetTester tester, {
       double textScale = 1,
@@ -23,6 +25,7 @@ void main() {
       double systemBar = 0,
       Brightness brightness = Brightness.light,
       VoidCallback? onPrevious,
+      bool visible = true,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -40,10 +43,11 @@ void main() {
               child: MaterialReaderFrame(
                 background: Colors.black,
                 pageTheme: androidTheme(Brightness.dark),
-                focusNode: FocusNode(),
+                focusNode: focusNode,
                 onKeyEvent: (_, _) => KeyEventResult.ignored,
                 body: const SizedBox.expand(),
-                showControls: true,
+                showControls: visible,
+                badge: const Text('9/20'),
                 title: '星之栖处',
                 subtitle: '第 12 话',
                 onContents: () {},
@@ -97,6 +101,44 @@ void main() {
             .first,
       );
       expect(material.color, schemeOf(tester).surfaceContainerHigh);
+    });
+
+    testWidgets('显示与隐藏逐帧按 Default Effects 淡入淡出，淡出后从树上移除', (tester) async {
+      await pump(tester, visible: false);
+      final bar = find.byType(ReaderControlBar);
+      final badge = find.text('9/20');
+      double opacity(Finder finder) => tester
+          .widget<Opacity>(
+            find.ancestor(of: finder, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      expect(bar, findsNothing);
+      expect(opacity(badge), 1);
+
+      Future<void> check(double from, double to) async {
+        await tester.pump();
+        for (final ms in [16, 32, 64]) {
+          await tester.pump(Duration(milliseconds: ms == 64 ? 32 : 16));
+          final value = springAt(
+            Springs.expressiveDefaultEffects,
+            from,
+            to,
+            ms,
+          );
+          expect(opacity(bar), moreOrLessEquals(value, epsilon: 0.01));
+          expect(opacity(badge), moreOrLessEquals(1 - value, epsilon: 0.01));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester);
+      await check(0, 1);
+      expect(opacity(bar), 1);
+      expect(badge, findsNothing);
+      await pump(tester, visible: false);
+      expect(bar.hitTestable(), findsNothing);
+      await check(1, 0);
+      expect(bar, findsNothing);
     });
 
     testWidgets('系统手势条的留白加在下方', (tester) async {

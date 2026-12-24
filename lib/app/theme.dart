@@ -10,6 +10,7 @@ import '../shared/theme/material_slider.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
 import '../shared/ui/fluent_control_motion.dart';
 import '../shared/ui/platform_style.dart';
+import '../shared/widgets/material_page_motion.dart';
 import 'page_transition.dart';
 
 export '../shared/theme/app_tokens.dart';
@@ -589,7 +590,7 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)
-          platform: const PredictiveBackPageTransitionsBuilder(),
+          platform: const MaterialAxisPageTransitionsBuilder(),
       },
     ),
     extensions: [

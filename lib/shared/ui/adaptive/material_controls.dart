@@ -779,17 +779,46 @@ class _FocusRingTileState extends State<_FocusRingTile>
 }
 
 /// 滑块外框：触控区至少高 48；主题去掉了手柄光晕，键盘聚焦时改画焦点环。
-class _MaterialSliderFrame extends StatefulWidget {
+class _MaterialSliderFrame extends StatelessWidget {
   const _MaterialSliderFrame({required this.child});
 
   final Widget child;
 
   @override
-  State<_MaterialSliderFrame> createState() => _MaterialSliderFrameState();
+  Widget build(BuildContext context) => AppFocusRing(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    // Slider 不理会最小高度约束，只能给定高。
+    child: SizedBox(height: kMinInteractiveDimension, child: child),
+  );
 }
 
-class _MaterialSliderFrameState extends State<_MaterialSliderFrame>
-    with _KeyboardHighlight {
+/// 安卓：[child] 里有控件得到键盘焦点时，沿 [shape] 画焦点环。其他平台原样返回 [child]。
+class AppFocusRing extends StatelessWidget {
+  const AppFocusRing({
+    super.key,
+    this.shape = const RoundedRectangleBorder(),
+    required this.child,
+  });
+
+  final OutlinedBorder shape;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      _material(context) ? _FocusRing(shape: shape, child: child) : child;
+}
+
+class _FocusRing extends StatefulWidget {
+  const _FocusRing({required this.shape, required this.child});
+
+  final OutlinedBorder shape;
+  final Widget child;
+
+  @override
+  State<_FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<_FocusRing> with _KeyboardHighlight {
   bool _focused = false;
 
   @override
@@ -801,13 +830,11 @@ class _MaterialSliderFrameState extends State<_MaterialSliderFrame>
     child: DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+        shape: widget.shape.copyWith(
           side: _focused && _keyboard ? _focusRing(context) : BorderSide.none,
         ),
       ),
-      // Slider 不理会最小高度约束，只能给定高。
-      child: SizedBox(height: kMinInteractiveDimension, child: widget.child),
+      child: widget.child,
     ),
   );
 }

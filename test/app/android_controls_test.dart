@@ -8,6 +8,7 @@ import 'package:material_3_expressive/material_3_expressive.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import 'android_test_host.dart';
 
@@ -694,6 +695,47 @@ void main() {
         FocusHighlightStrategy.alwaysTouch;
     await tester.pumpAndSettle();
     expect(side().width, isNot(2));
+  });
+
+  testWidgets('自行实现的可点区域：键盘聚焦时画焦点环，触摸时与其他平台不画', (tester) async {
+    Widget host(AppPlatformStyle style) => MaterialApp(
+      theme: buildTheme(Brightness.light, style: style).copyWith(
+        platform: style == AppPlatformStyle.material
+            ? TargetPlatform.android
+            : TargetPlatform.iOS,
+      ),
+      home: Scaffold(
+        body: Center(
+          child: AppFocusRing(
+            shape: const StadiumBorder(),
+            child: InkWell(onTap: () {}, child: const Text('排行')),
+          ),
+        ),
+      ),
+    );
+    Finder ring() => find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.position == DecorationPosition.foreground &&
+          w.decoration is ShapeDecoration &&
+          (w.decoration as ShapeDecoration).shape is StadiumBorder &&
+          ((w.decoration as ShapeDecoration).shape as StadiumBorder).side ==
+              BorderSide(color: schemeOf(tester).secondary, width: 2),
+    );
+    await tester.pumpWidget(host(AppPlatformStyle.material));
+    expect(ring(), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring(), findsOneWidget);
+    await tester.tap(find.text('排行'));
+    await tester.pump();
+    expect(ring(), findsNothing);
+
+    await tester.pumpWidget(host(AppPlatformStyle.cupertino));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring(), findsNothing);
   });
 
   testWidgets('滑块触控区高 48，键盘聚焦时有焦点环', (tester) async {

@@ -34,6 +34,7 @@ import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/content_switch_fade.dart';
+import '../shared/widgets/material_page_motion.dart';
 import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'framed_page.dart';
@@ -83,7 +84,7 @@ GoRouter router(Ref ref) {
           );
         }
         if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-          return _MaterialBranches(
+          return MaterialBranchTransition(
             index: shell.currentIndex,
             branches: children,
           );
@@ -491,76 +492,4 @@ Widget _windowLayer(BuildContext context, Widget child) {
     builder: (context, child) =>
         WindowLayer(showSurface: animation.isCompleted, child: child!),
   );
-}
-
-// Keep each nested navigator mounted while the outgoing branch fades out.
-class _MaterialBranches extends StatefulWidget {
-  const _MaterialBranches({required this.index, required this.branches});
-  final int index;
-  final List<Widget> branches;
-  @override
-  State<_MaterialBranches> createState() => _MaterialBranchesState();
-}
-
-class _MaterialBranchesState extends State<_MaterialBranches>
-    with SingleTickerProviderStateMixin {
-  late final _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-    value: 1,
-  );
-  int? _previous;
-  @override
-  void didUpdateWidget(_MaterialBranches old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index) {
-      _previous = old.index;
-      _motion.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return AnimatedBuilder(
-      animation: _motion,
-      builder: (context, _) {
-        final t = reduce ? 1.0 : _motion.value;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            for (final (i, branch) in widget.branches.indexed)
-              Offstage(
-                offstage: i != widget.index && (i != _previous || t >= .35),
-                child: TickerMode(
-                  enabled: i == widget.index,
-                  child: ExcludeFocus(
-                    excluding: i != widget.index,
-                    child: IgnorePointer(
-                      ignoring: i != widget.index,
-                      child: Opacity(
-                        opacity: i == widget.index
-                            ? const Interval(
-                                .35,
-                                1,
-                                curve: Curves.easeOut,
-                              ).transform(t)
-                            : 1 - const Interval(0, .35).transform(t),
-                        child: branch,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
 }

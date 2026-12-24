@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../shared/image/source_image.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
@@ -441,7 +442,15 @@ class _BannerFrame extends StatelessWidget {
       return SizedBox(
         width: double.infinity,
         height: WindowClass.of(context) == WindowClass.compact ? 180 : 220,
-        child: ClipRRect(borderRadius: BorderRadius.circular(28), child: child),
+        child: AppFocusRing(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: child,
+          ),
+        ),
       );
     }
     final frame = ClipRRect(

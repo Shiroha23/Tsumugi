@@ -333,14 +333,17 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
       widget.actions,
       if (description.isNotEmpty) ...[
         const SizedBox(height: 14),
-        InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Text(
-            description,
-            maxLines: _expanded ? null : 3,
-            overflow: _expanded ? null : TextOverflow.ellipsis,
-            style: body.copyWith(height: 21 / 14),
+        AppFocusRing(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              description,
+              maxLines: _expanded ? null : 3,
+              overflow: _expanded ? null : TextOverflow.ellipsis,
+              style: body.copyWith(height: 21 / 14),
+            ),
           ),
         ),
       ],

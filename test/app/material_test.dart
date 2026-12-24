@@ -8,6 +8,7 @@ import 'package:tsumugi/shared/appearance/system_accent.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/app_page.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/widgets/material_page_motion.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
@@ -144,7 +145,7 @@ void main() {
     );
     expect(
       theme.pageTransitionsTheme.builders[TargetPlatform.android],
-      isA<PredictiveBackPageTransitionsBuilder>(),
+      isA<MaterialAxisPageTransitionsBuilder>(),
     );
     // 开关、按钮组、芯片见 android_controls_test.dart。
     var invoked = false;
