@@ -581,6 +581,12 @@ void main() {
         reason: '$shownAt',
       );
 
+      // 每集只有 6 秒，第三条出现时快播完了：重新打开一集，
+      // 免得换字幕与清晰度的途中自动切到下一集，把打开的菜单关掉。
+      await tester.pumpWidget(const SizedBox());
+      await pumpPage(tester, '/video/api/play/b/1');
+      await pumpUntil(tester, playing, reason: '重新打开后开始播放');
+
       // ASS：覆盖标签与绘图指令被去掉。
       await chooseSubtitle(tester, '日本語');
       await pumpUntil(
