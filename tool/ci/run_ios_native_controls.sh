@@ -67,4 +67,7 @@ for entry in "${entries[@]}"; do
   xcrun simctl shutdown "$udid" || true
   echo "::endgroup::"
 done
+# 登记随包组件的许可证时要用实际解析到的版本。
+find ios -name Package.resolved -exec cp {} "$out/Package.resolved" \;
+cp ios/Podfile.lock "$out/" 2>/dev/null || true
 exit "$status"

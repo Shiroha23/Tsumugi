@@ -393,9 +393,14 @@ Future<Map<String, Object>> _scrollTimings(
   };
 }
 
+/// 单个用例的上限。以前弹窗没关掉时一直等，任务超时后截图全丢。
+const _limit = Timeout(Duration(minutes: 5));
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  // 默认会丢掉设备上的触摸，嵌在 Flutter 里的原生视图也就收不到。
+  binding.shouldPropagateDevicePointerEvents = true;
 
   tearDownAll(() async {
     // 日志里原样留一份，供下载不到产物时查看。
@@ -418,7 +423,7 @@ void main() {
     await tester.runAsync(
       () => _host('/ui', {'key': 'appearance', 'value': 'light'}),
     );
-  });
+  }, timeout: _limit);
 
   testWidgets('真实触摸：回调与状态', (tester) async {
     final state = await _open(tester);
@@ -437,55 +442,7 @@ void main() {
     _report['touch_events'] = [...state.events];
     _report['switch_after_touch'] = state.enabled;
     expect(state.events, containsAll(<String>['switch false', 'primary']));
-  });
-
-  testWidgets('菜单、上下文菜单、警告框、操作表', (tester) async {
-    final state = await _open(tester);
-    await _touch(tester, find.byKey(const Key('menu')));
-    await _shot(tester, 'menu');
-    // 点菜单以外的地方关闭。
-    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
-    await _wait(tester);
-
-    state.scroll.jumpTo(200);
-    await _wait(tester);
-    await _touch(tester, find.byKey(const Key('context')), hold: 1);
-    await _shot(tester, 'context-menu');
-    await tester.runAsync(() => _host('/tap', {'x': '200', 'y': '90'}));
-    await _wait(tester);
-
-    final context = state.navigator.currentContext!;
-    if (!context.mounted) return;
-    final alert = CNAlert.show<bool>(
-      context: context,
-      title: '删除 WebDAV 配置？',
-      message: '服务器地址、用户名和保存在钥匙串中的密码都会删除。',
-      actions: const [
-        CNAlertAction(label: '取消', value: false, isCancel: true),
-        CNAlertAction(label: '删除', value: true, isDestructive: true),
-      ],
-    );
-    await _shot(tester, 'alert');
-    await tester.runAsync(() => _host('/tree', {'name': '$_device-alert'}));
-    await _tapLabel(tester, '取消');
-    _report['alert_result'] = '${(await alert)?.value}';
-
-    if (!context.mounted) return;
-    CNActionSheet.show<bool>(
-      context: context,
-      title: '清除全部历史记录？',
-      message: '阅读进度会一起清除，此操作不可撤销。',
-      cancelLabel: '取消',
-      anchorRect: tester.getRect(find.byKey(const Key('menu'))),
-      actions: const [
-        CNActionSheetAction(label: '清除', value: true, isDestructive: true),
-      ],
-    ).ignore();
-    await _shot(tester, 'action-sheet');
-    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
-    await _wait(tester);
-    _report['menu_events'] = [...state.events];
-  });
+  }, timeout: _limit);
 
   testWidgets('Flutter 页面转场与弹出层盖在原生视图上', (tester) async {
     final state = await _open(tester);
@@ -523,7 +480,7 @@ void main() {
     await _wait(tester);
     await tester.runAsync(() => _host('/record_stop'));
     await _shot(tester, 'after-sheet');
-  });
+  }, timeout: _limit);
 
   testWidgets('读屏：无障碍树与触摸浏览', (tester) async {
     final state = await _open(tester);
@@ -560,7 +517,7 @@ void main() {
       }
     }
     _report['accessibility_hits'] = hits;
-  });
+  }, timeout: _limit);
 
   testWidgets('辅助功能设置：增强对比度、降低透明度、粗体、大字号', (tester) async {
     await CNAccessibility.ensureInitialized();
@@ -607,14 +564,65 @@ void main() {
     await tester.runAsync(
       () => _host('/ui', {'key': 'content_size', 'value': 'large'}),
     );
-  });
+  }, timeout: _limit);
 
   testWidgets('滚动帧耗时：有与没有原生视图', (tester) async {
     final plain = await _open(tester, native: false);
     _report['scroll_plain'] = await _scrollTimings(tester, plain);
     final native = await _open(tester);
     _report['scroll_native'] = await _scrollTimings(tester, native);
-  });
+  }, timeout: _limit);
+
+  testWidgets('菜单、上下文菜单、警告框、操作表', (tester) async {
+    final state = await _open(tester);
+    await _touch(tester, find.byKey(const Key('menu')));
+    await _shot(tester, 'menu');
+    // 点菜单以外的地方关闭。
+    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
+    await _wait(tester);
+
+    state.scroll.jumpTo(200);
+    await _wait(tester);
+    await _touch(tester, find.byKey(const Key('context')), hold: 1);
+    await _shot(tester, 'context-menu');
+    await tester.runAsync(() => _host('/tap', {'x': '200', 'y': '90'}));
+    await _wait(tester);
+
+    final context = state.navigator.currentContext!;
+    if (!context.mounted) return;
+    final alert = CNAlert.show<bool>(
+      context: context,
+      title: '删除 WebDAV 配置？',
+      message: '服务器地址、用户名和保存在钥匙串中的密码都会删除。',
+      actions: const [
+        CNAlertAction(label: '取消', value: false, isCancel: true),
+        CNAlertAction(label: '删除', value: true, isDestructive: true),
+      ],
+    );
+    await _shot(tester, 'alert');
+    await tester.runAsync(() => _host('/tree', {'name': '$_device-alert'}));
+    await _tapLabel(tester, '取消');
+    // 没点到时不能一直等下去。
+    _report['alert_result'] = await alert
+        .then((result) => '${result?.value}')
+        .timeout(const Duration(seconds: 10), onTimeout: () => 'timeout');
+
+    if (!context.mounted) return;
+    CNActionSheet.show<bool>(
+      context: context,
+      title: '清除全部历史记录？',
+      message: '阅读进度会一起清除，此操作不可撤销。',
+      cancelLabel: '取消',
+      anchorRect: tester.getRect(find.byKey(const Key('menu'))),
+      actions: const [
+        CNActionSheetAction(label: '清除', value: true, isDestructive: true),
+      ],
+    ).ignore();
+    await _shot(tester, 'action-sheet');
+    await tester.runAsync(() => _host('/tap', {'x': '60', 'y': '600'}));
+    await _wait(tester);
+    _report['menu_events'] = [...state.events];
+  }, timeout: _limit);
 }
 
 /// 按标签点系统弹窗里的按钮：先在无障碍树里找到它的位置。

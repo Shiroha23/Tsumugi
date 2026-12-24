@@ -103,16 +103,28 @@ def access(q):
     return run("xcrun", "simctl", "spawn", UDID, "notifyutil", "-p", notification)
 
 
+def send(*command):
+    """AXe 在慢机器上可能来不及列出显示器而拒绝输入。它说明没有发出任何输入时才重试。"""
+    for attempt in range(5):
+        try:
+            return run(*command)
+        except RuntimeError as error:
+            if "No input was sent" not in str(error) or attempt == 4:
+                raise
+            print(f"retry {attempt + 1}: {error}", flush=True)
+            time.sleep(4)
+
+
 def tap(q):
     if "seconds" in q:
-        return run("axe", "touch", "-x", q["x"], "-y", q["y"], "--down", "--up",
-                   "--delay", q["seconds"], "--udid", UDID)
-    return run("axe", "tap", "-x", q["x"], "-y", q["y"], "--udid", UDID)
+        return send("axe", "touch", "-x", q["x"], "-y", q["y"], "--down", "--up",
+                    "--delay", q["seconds"], "--udid", UDID)
+    return send("axe", "tap", "-x", q["x"], "-y", q["y"], "--udid", UDID)
 
 
 def tap_label(q):
-    return run("axe", "tap", "--label", q["label"], "--wait-timeout", "5",
-               "--udid", UDID)
+    return send("axe", "tap", "--label", q["label"], "--wait-timeout", "5",
+                "--udid", UDID)
 
 
 def tree(q):
