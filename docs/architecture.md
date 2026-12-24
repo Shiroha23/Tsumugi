@@ -634,7 +634,12 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 
 - **库**：Flutter 官方 [`material_ui`](https://pub.dev/packages/material_ui)（flutter.dev，BSD-3-Clause；Flutter 3.47 起 Material 从框架拆出为此包，旧的 `package:flutter/material.dart` 已标记弃用），
   开启其 Material 3 Expressive 变体（`StyleVariant`）。截至 1.13.0 已有：Expressive 按钮（Filled / Tonal / Outlined / Elevated / Icon）、形状库与形状变形、Expressive 弹簧动效。
-  官方尚未提供的 Expressive 组件（加载指示器、按钮组、悬浮工具栏等）按规范自行实现在控件层，官方提供后替换；不引入社区的 Expressive 包（`material_3_expressive` 等无认证发布者，维护风险高）。
+- **官方尚未提供的 Expressive 组件**：优先用第三方包 [`material_3_expressive`](https://pub.dev/packages/material_3_expressive)，不自己重写（2026-12-24 用户决定，取代原先「不引入社区 Expressive 包」的决定）。
+  - 理由：组件覆盖全；支持 Windows / Android / iOS；读取现有的 `ColorScheme`，不用更换 `MaterialApp` 或主题；许可证为 MIT，内含的 AOSP（Apache-2.0）与 Flutter（BSD-3-Clause）代码都与 GPL-3.0 兼容。
+  - 风险：主要由一人维护，仓库 2026-07 才建立，小版本里有过破坏性改动。所以锁定精确版本 1.2.5，升级时重跑截图与动画测试；
+    只在控件层 `lib/shared/ui/adaptive/` 引用，页面不得直接 import（有测试检查）。官方 `material_ui` 提供同样的组件后再替换。
+  - 包的默认值不能当规范，参数一律按 `docs/design/android.md` 传入。包不识别系统的「移除动画」，不确定的进度会读成「0%」，这两点由控件层处理。
+  - 哪些控件用包、哪些仍自行实现及原因，见 `docs/design/android.md` §4.6。
 - **配色**：Material 3 色彩体系（`ColorScheme`，色调调色板 + surface container 层级）。Android 12+ 默认「使用壁纸颜色」（动态取色），可关闭并从预设种子色中选；深浅色跟随系统。
 - **字体**：系统字体（Roboto / 系统中文黑体），字号用 Material 3 Expressive 字阶（display / headline / title / body / label，含 emphasized 变体）。
 - **图标**：`material_ui` 自带的 Material Icons 圆角（rounded）变体，选中项填充；不引入第三方 Material Symbols 包（2026-12-14 决定）。
@@ -769,6 +774,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 | 包 | 版本 / 许可 | 平台 | 用途 |
 |---|---|---|---|
 | [`material_ui`](https://pub.dev/packages/material_ui) | 1.13.0 / BSD-3-Clause | 全部（Android 主用） | Material 3 / Expressive；取代框架内置的 Material |
+| [`material_3_expressive`](https://pub.dev/packages/material_3_expressive) | 1.2.5（锁定）/ MIT（含 Apache-2.0、BSD-3-Clause 移植代码） | 全部（只有 Android 使用） | 官方尚未提供的 Material 3 Expressive 组件（§4.8.1）；带入 `motor` 2.0.0、`material_new_shapes` 1.0.0、`fixed_ticker` 0.2.1，均为 MIT |
 | [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 / BSD-3-Clause | iOS | Cupertino 控件；取代框架内置的 Cupertino |
 | [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView`，通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版（见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)） |
 | [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons) | 1.1.273 / MIT | Windows | 补充图标（按需） |
@@ -800,7 +806,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 **已知差距**（随实现更新）
 
 - Flutter 绘制的控件不是系统像素级渲染；iOS 原生视图之外的部分（列表、内容区）由 Cupertino 绘制。
-- Android：官方 `material_ui` 尚未包含的 Expressive 组件为自行实现，官方提供后替换。
+- Android：官方 `material_ui` 尚未包含的 Expressive 组件用第三方包 `material_3_expressive`，包达不到要求的自行实现（§4.8.1），官方提供后替换。
 - Windows：Mica 只是随壁纸着色，不透出背后的窗口；Windows 10 上没有 Mica，回退为纯色底。
 
 ## 5. 关键流程

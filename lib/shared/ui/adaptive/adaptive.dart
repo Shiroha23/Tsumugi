@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsRole;
 import 'package:flutter/services.dart';
+import 'package:material_3_expressive/material_3_expressive.dart' as m3e;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_tokens.dart';

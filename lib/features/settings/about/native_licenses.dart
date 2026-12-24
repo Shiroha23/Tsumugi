@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 随安装包分发、但不在 Dart 包里的原生组件（architecture §6.4.1）。
+/// 随安装包分发、但 Flutter 不会自动收集许可证的组件：不在 Dart 包里的原生组件
+/// （architecture §6.4.1），以及 Dart 包附带的 `NOTICE`（Flutter 只收集 `LICENSE`）。
 ///
 /// Dart 包与 Flutter 引擎的许可证由 Flutter 自动收集进 [LicenseRegistry]；这里补上
 /// libmpv / FFmpeg 及其依赖、ANGLE、WebView2 SDK、QuickJS-ng 等原生库。许可证全文在
@@ -283,6 +284,15 @@ const nativeComponents = <NativeComponent>[
     note:
         'SQLite 为公有领域软件（https://sqlite.org/copyright.html），'
         '经 sqlite3 包随应用分发。',
+  ),
+  // ---- 附带 NOTICE 的 Dart 包 ----
+  NativeComponent(
+    name: 'material_3_expressive',
+    license: 'MIT AND BSD-3-Clause AND Apache-2.0',
+    versions: {_w: '1.2.5', _a: '1.2.5', _i: '1.2.5'},
+    source: 'https://pub.dev/packages/material_3_expressive',
+    licenseFiles: ['material_3_expressive.txt'],
+    note: '以下为该包的 NOTICE；含移植自 Android Open Source Project 与 Flutter 的代码。',
   ),
 ];
 
