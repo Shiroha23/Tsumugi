@@ -1070,9 +1070,7 @@ void main() {
     (const Size(600, 1600), true),
     (_fluentWindowSize, true),
   ]) {
-    testWidgets('安卓 ${size.width.toInt()} 宽的排行与网格${wide ? '改为一行' : '为多行'}', (
-      tester,
-    ) async {
+    testWidgets('安卓 ${size.width.toInt()} 宽的排行与网格都是一行封面', (tester) async {
       final app = await _open(
         tester,
         _app({
@@ -1087,56 +1085,62 @@ void main() {
         onData: (request) async =>
             _items(_ruleName(request).substring(1), count: 12),
       );
-      expect(find.byType(TouchCoverRow), findsNWidgets(wide ? 3 : 1));
-      expect(find.byType(GridView), wide ? findsNothing : findsOneWidget);
-      expect(
-        find.byType(MaterialRankTile),
-        wide ? findsNothing : findsNWidgets(10),
-      );
+      expect(find.byType(TouchCoverRow), findsNWidgets(3));
+      expect(find.byType(GridView), findsNothing);
+      expect(find.byType(MaterialRankTile), findsNothing);
       final row = find.byType(TouchCoverRow).first;
       final first = tester.getRect(_cover('横排0'));
       final second = tester.getRect(_cover('横排1'));
       final gutter = wide ? 24.0 : 16.0;
       expect(first.left - tester.getRect(row).left, gutter);
       expect(second.left - first.right, closeTo(wide ? 12 : 10, .01));
-      if (wide) {
-        // 三行的列逐列对齐。
-        for (final prefix in ['排行', '网格']) {
-          for (final i in [0, 1]) {
-            final cover = tester.getRect(_cover('$prefix$i'));
-            final reference = tester.getRect(_cover('横排$i'));
-            expect(cover.left, closeTo(reference.left, .01));
-            expect(cover.width, closeTo(reference.width, .01));
-          }
-        }
-        // 滑到末尾时最后一张对齐内容右边缘。
-        await tester.fling(row, const Offset(-3000, 0), 8000);
-        await tester.pumpAndSettle();
-        await tester.fling(row, const Offset(-3000, 0), 8000);
-        await tester.pumpAndSettle();
-        expect(
-          tester.getRect(row).right - tester.getRect(_cover('横排11')).right,
-          closeTo(gutter, .5),
-        );
-      } else {
+      if (!wide) {
         expect(first.width, 104);
+        expect(first.height, closeTo(139, .5));
+        // 名次与标题首行基线对齐；标题只有一行。
+        final card = _card('排行0');
+        Finder text(String value) =>
+            find.descendant(of: card, matching: find.text(value));
+        expect(tester.widget<Text>(text('排行0')).maxLines, 1);
+        expect(tester.widget<Text>(text('1')).style!.fontSize, 16);
         expect(
-          tester.getTopLeft(_card('网格11')).dy,
-          greaterThan(tester.getTopLeft(_card('网格0')).dy),
+          tester.getRect(text('排行0')).left - tester.getRect(text('1')).right,
+          6,
         );
       }
+      // 三行的列逐列对齐。
+      for (final prefix in ['排行', '网格']) {
+        for (final i in [0, 1]) {
+          final cover = tester.getRect(_cover('$prefix$i'));
+          final reference = tester.getRect(_cover('横排$i'));
+          expect(cover.left, closeTo(reference.left, .01));
+          expect(cover.width, closeTo(reference.width, .01));
+        }
+      }
+      // 滑到末尾时最后一张对齐内容右边缘。
+      await tester.fling(row, const Offset(-3000, 0), 8000);
+      await tester.pumpAndSettle();
+      await tester.fling(row, const Offset(-3000, 0), 8000);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(row).right - tester.getRect(_cover('横排11')).right,
+        closeTo(gutter, .5),
+      );
       await app.dispose(tester);
     });
   }
 
-  testWidgets('安卓宽屏只有排行或只有网格时不改为一行', (tester) async {
-    for (final type in ['ranking', 'grid']) {
+  testWidgets('安卓只有排行或只有网格时不改为一行', (tester) async {
+    for (final (size, type) in [
+      for (final size in [const Size(390, 844), _fluentWindowSize])
+        for (final type in ['ranking', 'grid']) (size, type),
+    ]) {
       final app = await _open(
         tester,
         _app({
           'home': _sections([_section('唯一', type: type)]),
         }),
-        size: _fluentWindowSize,
+        size: size,
         style: AppPlatformStyle.material,
         onData: (_) async => _items('条目', count: 12),
       );
@@ -2611,7 +2615,7 @@ void main() {
       },
     );
     expect(find.widgetWithText(AppActionChip, '题材'), findsOneWidget);
-    expect(find.widgetWithText(MaterialRankTile, '/ranking0'), findsOneWidget);
+    expect(find.widgetWithText(SearchItemCard, '/ranking0'), findsOneWidget);
     final rank = tester.widget<Text>(find.text('1'));
     expect(
       rank.style?.color,

@@ -194,15 +194,12 @@ class SourceAppContent extends StatelessWidget {
     return _refreshable(context, list);
   }
 
+  /// 与其他内容分区同页的网格与排行也用一行封面（windows.md §5.8、android.md §5.7）；
+  /// iOS 手机仍为多行。
   bool _isCoverRow(BuildContext context, AppSection section) {
-    switch (AppPlatformStyle.of(context)) {
-      case AppPlatformStyle.fluent:
-        break;
-      case AppPlatformStyle.material || AppPlatformStyle.cupertino:
-        // 手机的网格与排行仍为多行（android.md §5.7、ios.md §5.24）。
-        if (WindowClass.of(context) == WindowClass.compact) {
-          return section.type == AppSectionType.row;
-        }
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
+        WindowClass.of(context) == WindowClass.compact) {
+      return section.type == AppSectionType.row;
     }
     final sections = page.definition.sections;
     return switch (section.type) {
