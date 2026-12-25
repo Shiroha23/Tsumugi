@@ -7,6 +7,7 @@ import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/cupertino_large_title.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/empty_state.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -102,6 +103,9 @@ void main() {
     app.router.go(MeRoutes.history);
     await app.pump(tester, size: _phone);
     expect(find.text('今天'), findsOneWidget);
+    // 带返回按钮的页，标题在导航栏中间（ios.md §3.2）。
+    expect(tester.getCenter(find.text('历史')).dx, 195);
+    expect(find.byType(CupertinoLargeTitlePage), findsNothing);
     expect(tester.getSize(find.byType(CupertinoGroupRow)).height, 72);
     await tester.drag(find.text('星之栖处'), const Offset(-320, 0));
     await tester.pumpAndSettle();

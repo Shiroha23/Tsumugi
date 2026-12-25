@@ -138,7 +138,6 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     List<SourceUpdateAvailable> updates,
   ) => CupertinoGroupedPage.slivers(
     title: '规则仓库',
-    phoneLargeTitle: true,
     gap: 12,
     onRefresh: _refresh,
     actions: [

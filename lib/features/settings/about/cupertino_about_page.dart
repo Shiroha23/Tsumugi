@@ -138,7 +138,6 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
     ];
     return CupertinoGroupedPage.slivers(
       title: '第三方许可证',
-      phoneLargeTitle: true,
       gap: 12,
       status: licenses.hasError
           ? CupertinoStatusView(

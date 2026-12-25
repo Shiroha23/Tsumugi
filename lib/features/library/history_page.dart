@@ -105,8 +105,6 @@ class HistoryPage extends ConsumerWidget {
     return CupertinoGroupedPage.slivers(
       title: '历史',
       sidebarRoot: true,
-      phoneLargeTitle: true,
-      top: 4,
       gap: 12,
       actions: [
         if (groups.isNotEmpty)

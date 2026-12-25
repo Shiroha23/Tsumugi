@@ -69,15 +69,14 @@ void main() {
             ),
           ),
           home: CupertinoGroupedPage.slivers(
-            title: '历史',
-            root: !actions,
-            phoneLargeTitle: true,
+            title: '源',
+            root: true,
             onRefresh: onRefresh,
             actions: [
               if (actions)
                 AppPageAction(
                   icon: Icons.delete_outline_rounded,
-                  label: '清除',
+                  label: '管理',
                   onPressed: () {},
                 ),
             ],
@@ -110,7 +109,7 @@ void main() {
 
   final inline = find.byKey(const ValueKey('inline-title'));
   Finder large() =>
-      find.byWidgetPredicate((w) => w is Text && w.data == '历史').first;
+      find.byWidgetPredicate((w) => w is Text && w.data == '源').first;
   double firstRow(WidgetTester tester) =>
       tester.getTopLeft(find.byType(CupertinoGroupRow).first).dy;
 
@@ -245,7 +244,7 @@ void main() {
     expect(inline, findsOneWidget);
     await pump(tester, size: const Size(844, 390));
     // 横屏高度不足：标题在导航栏中间，没有大标题。
-    expect(tester.getCenter(find.text('历史')).dx, 422);
+    expect(tester.getCenter(find.text('源')).dx, 422);
     expect(tester.takeException(), isNull);
   });
 }

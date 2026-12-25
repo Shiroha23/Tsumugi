@@ -358,7 +358,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
   ) {
     if (repo == null) {
       return CupertinoGroupedPage.slivers(
-        phoneLargeTitle: true,
         title: '仓库详情',
         status: switch (repositories) {
           AsyncValue(value: _?) => const CupertinoStatusView(
@@ -409,7 +408,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       dividerBefore: divider,
     );
     return CupertinoGroupedPage.slivers(
-      phoneLargeTitle: true,
       title: repo.name,
       gap: 12,
       actions: [

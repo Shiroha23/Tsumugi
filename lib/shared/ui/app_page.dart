@@ -123,7 +123,7 @@ class AppPage extends StatelessWidget {
   /// iPad：侧边栏里有这一页的入口，侧边栏显示时不放返回按钮（ios.md §3.3）。
   final bool sidebarRoot;
 
-  /// iPhone：下级页也用大标题（ios.md §3.2）；根页的 [largeTitle] 已包含。
+  /// 只在 iPhone 上用大标题（ios.md §3.2）；[largeTitle] 已包含 iPhone。
   final bool phoneLargeTitle;
 
   /// iPad：大标题与 640 宽的分组列表对齐。
