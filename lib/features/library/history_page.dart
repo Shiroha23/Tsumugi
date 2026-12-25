@@ -104,6 +104,7 @@ class HistoryPage extends ConsumerWidget {
     final groups = _groupByDay(history.value ?? const [], alwaysYear: false);
     return CupertinoGroupedPage.slivers(
       title: '历史',
+      sidebarRoot: true,
       top: 4,
       gap: 12,
       actions: [

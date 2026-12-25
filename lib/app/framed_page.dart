@@ -1,5 +1,3 @@
-import '../shared/ui/adaptive/adaptive.dart';
-
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +7,6 @@ import '../shared/theme/app_tokens.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/app_route_page.dart';
 import '../shared/widgets/window_class.dart';
-import 'page_transition.dart';
 import 'sidebar.dart';
 import 'window_chrome.dart';
 
@@ -30,9 +27,9 @@ class FramedPage<T> extends AppRoutePage<T> {
 
   @override
   Route<T> createRoute(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-      ? AppPageRoute<T>(this)
-      : _FramedRoute<T>(this);
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? _FramedRoute<T>(this)
+      : AppPageRoute<T>(this);
 
   @override
   bool get fluentDrillIn =>
@@ -46,26 +43,7 @@ class _FramedRoute<T> extends AppPageRoute<T> {
   FramedPage<T> get _page => settings as FramedPage<T>;
   @override
   Widget buildContent(BuildContext context) =>
-      SidebarFrame(location: _page.location, route: this, child: _page.child);
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material ||
-        WindowClass.of(context) != WindowClass.expanded) {
-      return super.buildTransitions(
-        context,
-        animation,
-        secondaryAnimation,
-        child,
-      );
-    }
-    return child;
-  }
+      SidebarFrame(location: _page.location, child: _page.child);
 }
 
 /// Fluent uses one stationary pane and Layer around its content navigator.
@@ -117,15 +95,9 @@ class _FluentNavigationFrameState extends State<FluentNavigationFrame> {
 
 /// 宽屏时在 [child] 左侧加上侧栏，并让 `Command+K` 聚焦侧栏搜索框；其他宽度原样显示 [child]。
 class SidebarFrame extends StatefulWidget {
-  const SidebarFrame({
-    super.key,
-    required this.location,
-    required this.route,
-    required this.child,
-  });
+  const SidebarFrame({super.key, required this.location, required this.child});
 
   final String location;
-  final PageRoute<dynamic> route;
   final Widget child;
 
   @override
@@ -170,20 +142,11 @@ class _SidebarFrameState extends State<SidebarFrame> {
                   location: widget.location,
                   searchFocus: _searchFocus,
                 ),
-                if (AppPlatformStyle.of(context) != AppPlatformStyle.material)
-                  const AppVerticalDivider(width: 1),
               ],
               Expanded(
                 key: const ValueKey('framed-content'),
                 child: WindowLayer(
-                  child: Material(
-                    color: background,
-                    child: _FramedContent(
-                      expanded: expanded,
-                      route: widget.route,
-                      child: widget.child,
-                    ),
-                  ),
+                  child: Material(color: background, child: widget.child),
                 ),
               ),
             ],
@@ -192,27 +155,4 @@ class _SidebarFrameState extends State<SidebarFrame> {
       ),
     );
   }
-}
-
-class _FramedContent extends StatelessWidget {
-  const _FramedContent({
-    required this.expanded,
-    required this.route,
-    required this.child,
-  });
-
-  final bool expanded;
-  final PageRoute<dynamic> route;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.material
-      ? child
-      : AppPageTransitionsBuilder.buildContentTransition(
-          context,
-          route,
-          expanded ? route.animation! : kAlwaysCompleteAnimation,
-          child,
-        );
 }

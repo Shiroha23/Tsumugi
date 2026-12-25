@@ -10,6 +10,7 @@ import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
 import '../settings/fluent_settings_page.dart';
@@ -69,6 +70,7 @@ class _CupertinoMePage extends ConsumerWidget {
       appearanceSettingsProvider.select((prefs) => prefs.themeMode),
     );
     final sync = ref.watch(syncStatusProvider).value;
+    final sidebar = CupertinoPadScope.of(context)?.sidebar ?? false;
     Widget row(
       IconData icon,
       Color color,
@@ -83,26 +85,28 @@ class _CupertinoMePage extends ConsumerWidget {
       onTap: () => context.push(route),
     );
     return CupertinoGroupedPage(
-      title: '我的',
+      // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
+      title: sidebar ? '设置' : '我的',
       root: true,
       children: [
-        CupertinoGroup(
-          children: [
-            row(
-              Icons.history_rounded,
-              AppleColors.indigo,
-              '历史',
-              MeRoutes.history,
-            ),
-            row(
-              Icons.download_rounded,
-              AppleColors.green,
-              '下载',
-              MeRoutes.downloads,
-              bytes == null || bytes == 0 ? null : formatBytes(bytes),
-            ),
-          ],
-        ),
+        if (!sidebar)
+          CupertinoGroup(
+            children: [
+              row(
+                Icons.history_rounded,
+                AppleColors.indigo,
+                '历史',
+                MeRoutes.history,
+              ),
+              row(
+                Icons.download_rounded,
+                AppleColors.green,
+                '下载',
+                MeRoutes.downloads,
+                bytes == null || bytes == 0 ? null : formatBytes(bytes),
+              ),
+            ],
+          ),
         CupertinoGroup(
           children: [
             row(

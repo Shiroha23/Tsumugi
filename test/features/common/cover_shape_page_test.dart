@@ -356,7 +356,7 @@ void main() {
         for (final entry in shapes.entries)
           _manifest(id: entry.key, shape: entry.value),
       ]);
-      await app.pump(tester, size: const Size(1200, 1400));
+      await app.pump(tester, size: const Size(1200, 1100));
       app.router.go(SearchRoutes.location('虚构'));
       await tester.pumpAndSettle();
       for (final (id, ratio, iosColumns) in [
@@ -377,10 +377,10 @@ void main() {
           case AppPlatformStyle.fluent:
             break;
           case AppPlatformStyle.cupertino:
-            // 与封面网格同宽（ios.md §2）：侧边栏外 959，减去左右 32，列距 16。
+            // 与封面网格同宽（ios.md §2）：侧边栏外 860，减去左右 32，列距 16。
             expect(
               cover.width,
-              closeTo((959 - 64 - (iosColumns - 1) * 16) / iosColumns, .01),
+              closeTo((860 - 64 - (iosColumns - 1) * 16) / iosColumns, .01),
             );
           case AppPlatformStyle.material:
             // 与封面网格同宽：920 减去左右 24，竖版 5 列、横版 3 列，间距 12。

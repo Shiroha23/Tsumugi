@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoColors, CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +15,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     required this.title,
     this.actions = const [],
     this.root = false,
+    this.sidebarRoot = false,
     this.onRefresh,
     this.top = 16,
     this.gap = 20,
@@ -30,6 +29,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     required this.title,
     this.actions = const [],
     this.root = false,
+    this.sidebarRoot = false,
     this.onRefresh,
     this.status,
     this.top = 16,
@@ -43,6 +43,9 @@ class CupertinoGroupedPage extends StatelessWidget {
   /// 标签的根页（「我的」）：标题样式与其他根页一致，不居中。
   final bool root;
   final RefreshCallback? onRefresh;
+
+  /// 见 [AppPage.sidebarRoot]。
+  final bool sidebarRoot;
 
   /// 第一组上方与各组之间的间距。
   final double top;
@@ -102,14 +105,13 @@ class CupertinoGroupedPage extends StatelessWidget {
       child: AppPage(
         title: title,
         largeTitle: root,
+        grouped: true,
+        sidebarRoot: sidebarRoot,
         actions: actions,
         body: status == null
             ? LayoutBuilder(
                 builder: (context, box) {
-                  // iPad 上分组最宽 640，含左右各 32 的边距（§5.24）。
-                  final inset = box.maxWidth < 600
-                      ? 16.0
-                      : math.max(32.0, (box.maxWidth - 640) / 2 + 32);
+                  final inset = cupertinoGroupInset(box.maxWidth);
                   return CustomScrollView(
                     physics: physics,
                     slivers: [

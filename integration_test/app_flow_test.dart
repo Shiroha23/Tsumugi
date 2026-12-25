@@ -35,6 +35,7 @@ import 'package:tsumugi/features/comic/reader/reader_preferences.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
+import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/shared/export/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
@@ -266,7 +267,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await _pumpUntil(tester, find.text('星之栖处'));
     // 宽屏时侧栏也列出该源，只看内容区。
-    final content = find.byKey(const ValueKey('framed-content'));
+    final content = find.byType(SearchPage);
     expect(
       find.descendant(of: content, matching: find.text('Mock 漫画（脚本）')),
       findsOneWidget,

@@ -2365,7 +2365,6 @@ void main() {
         return _items(_ruleName(request), count: 6);
       },
     );
-    expect(find.byType(AppNavigationRail), findsNothing);
     expect(find.byType(AppNavigationBar), findsNothing);
     expect(calls.first, '/part0');
     expect(calls, isNot(contains('/part11')));

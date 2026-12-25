@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -32,6 +33,13 @@ class SourceHomePage extends ConsumerWidget {
     final searching = state.hasExplore && state.searching;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
 
+    final pad = CupertinoPadScope.of(context) != null;
+    final searchField = SourceSearchField(
+      autofocus: true,
+      keyword: state.keyword,
+      onSubmit: controller.search,
+    );
+
     void back() {
       if (searching) {
         controller.exitSearch();
@@ -59,12 +67,20 @@ class SourceHomePage extends ConsumerWidget {
                 icon: const Icon(Icons.arrow_back),
                 onPressed: back,
               ),
-        titleWidget: searching
-            ? SourceSearchField(
-                autofocus: true,
-                keyword: state.keyword,
-                onSubmit: controller.search,
+        sidebarRoot: !searching && !context.canPop(),
+        title: pad ? source?.name ?? '源主页' : null,
+        largeTitle: pad,
+        padSearch: pad && state.hasExplore
+            ? (
+                label: '在此源中搜索',
+                onTap: controller.enterSearch,
+                field: searching ? searchField : null,
               )
+            : null,
+        titleWidget: pad
+            ? null
+            : searching
+            ? searchField
             : SourceTitle(source: source),
         actions: [
           if (state.hasExplore && !searching)
@@ -73,7 +89,7 @@ class SourceHomePage extends ConsumerWidget {
               icon: Icons.refresh,
               onPressed: controller.reload,
             ),
-          if (state.hasExplore && !searching)
+          if (state.hasExplore && !searching && !pad)
             AppPageAction(
               label: '在此源中搜索',
               icon: Icons.search,

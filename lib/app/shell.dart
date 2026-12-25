@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/search/search_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
+import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
@@ -13,10 +14,8 @@ export 'sidebar.dart' show SidebarItem, sidebarSelection;
 
 /// 顶层导航外壳（architecture §4.7）：书架 · 源 · 我的。
 ///
-/// - 窄屏（< 600）：底部 [AppNavigationBar]。
-/// - 中等（600–839）：[AppNavigationRail]，图标 + 文字。
-/// - 宽屏（≥ 840）：展开的侧栏 [AppSidebar]。
-///
+/// - 安卓：[MaterialShell]，窄屏为底部导航栏，更宽时为导航轨。
+/// - iOS：手机为底部标签栏；iPad 的侧边栏与标签栏在外层的 `CupertinoPadFrame`。
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.shell, required this.location});
 
@@ -69,72 +68,35 @@ class _AppShellState extends State<AppShell> {
             focus: _searchFocus,
             goBranch: _goBranch,
           )
-        : switch (WindowClass.of(context)) {
-            WindowClass.compact => Scaffold(
-              // 内容从标签栏下面滚过，各页按安全区在末尾留白。
-              extendBody: true,
-              body: widget.shell,
-              bottomNavigationBar: _RootTabBar(
-                visible: const {
-                  '/library',
-                  '/sources',
-                  '/me',
-                }.contains(widget.location),
-                child: AppNavigationBar(
-                  selectedIndex: widget.shell.currentIndex,
-                  onDestinationSelected: _goBranch,
-                  onSearch: _openSearch,
-                  destinations: [
-                    for (final d in AppShell._destinations)
-                      AppNavigationDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selected),
-                        label: d.label,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            WindowClass.medium => Scaffold(
-              body: Row(
-                children: [
-                  AppNavigationRail(
-                    selectedIndex: widget.shell.currentIndex,
-                    onDestinationSelected: _goBranch,
-                    destinations: [
-                      for (final d in AppShell._destinations)
-                        AppNavigationDestination(
-                          icon: Icon(d.icon),
-                          selectedIcon: Icon(d.selected),
-                          label: d.label,
-                        ),
-                    ],
-                  ),
-                  const AppVerticalDivider(width: 1),
-                  Expanded(child: widget.shell),
+        // iPad 的导航在外层（ios.md §3.3）。这里没有共用的 Scaffold，提示条在
+        // 每个分支里各有一份、Hero 标签相同，打开下一页时会报错，所以不参与飞行。
+        : CupertinoPadScope.of(context) != null
+        ? HeroMode(enabled: false, child: widget.shell)
+        : Scaffold(
+            // 内容从标签栏下面滚过，各页按安全区在末尾留白。
+            extendBody: true,
+            body: widget.shell,
+            bottomNavigationBar: _RootTabBar(
+              visible: const {
+                '/library',
+                '/sources',
+                '/me',
+              }.contains(widget.location),
+              child: AppNavigationBar(
+                selectedIndex: widget.shell.currentIndex,
+                onDestinationSelected: _goBranch,
+                onSearch: _openSearch,
+                destinations: [
+                  for (final d in AppShell._destinations)
+                    AppNavigationDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selected),
+                      label: d.label,
+                    ),
                 ],
               ),
             ),
-            WindowClass.expanded => Scaffold(
-              body: Row(
-                children: [
-                  AppSidebar(
-                    location: widget.location,
-                    searchFocus: _searchFocus,
-                    onSelect: (item) => switch (item) {
-                      SidebarItem.library => _goBranch(0),
-                      SidebarItem.sources => _goBranch(1),
-                      SidebarItem.history => context.go('/me/history'),
-                      SidebarItem.downloads => context.go('/me/downloads'),
-                      SidebarItem.settings => _goBranch(2, reset: true),
-                    },
-                  ),
-                  const AppVerticalDivider(width: 1),
-                  Expanded(child: widget.shell),
-                ],
-              ),
-            ),
-          };
+          );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openSearch,

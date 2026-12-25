@@ -32,6 +32,7 @@ class CupertinoDownloadsPage extends ConsumerWidget {
     }
     return CupertinoGroupedPage.slivers(
       title: '下载',
+      sidebarRoot: true,
       gap: 18,
       actions: [
         if (units.any(_isActive))

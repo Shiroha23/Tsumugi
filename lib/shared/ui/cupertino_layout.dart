@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../widgets/window_class.dart';
@@ -10,6 +12,10 @@ EdgeInsets cupertinoPageInsets(BuildContext context) => EdgeInsets.symmetric(
     WindowClass.expanded => 32,
   },
 );
+
+/// 分组列表的左右边距：iPad 上分组最宽 640，含左右各 32 的边距（§5.24）。
+double cupertinoGroupInset(double width) =>
+    width < 600 ? 16 : math.max(32, (width - 640) / 2 + 32);
 
 /// 有下拉刷新的滚动视图：内容不足一屏也能拉动，并回弹。
 const cupertinoRefreshPhysics = BouncingScrollPhysics(

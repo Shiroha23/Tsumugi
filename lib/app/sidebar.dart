@@ -156,7 +156,6 @@ class AppSidebar extends ConsumerStatefulWidget {
   /// 安卓收起的导航轨选中第几个顶层分支；缺省时按 [onSelect] 处理。
   final ValueChanged<int>? onSelectRoot;
 
-  static const width = 240.0;
   static const fluentWidth = 280.0;
   static const fluentCompactWidth = 48.0;
 
@@ -410,470 +409,288 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isFluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    final location = isFluent ? _fluentSelectionLocation() : widget.location;
-    final selected = sidebarSelection(location, fluent: isFluent);
-    final selectedSource = sidebarSourceOf(location);
-    final sources = ref.watch(exploreSourcesProvider).value ?? const [];
-
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _materialRail(context, _recentlyOpenedSources(ref));
     }
-    if (isFluent) {
-      final mode = fluentPaneMode(context);
-      final fluent = f.FluentTheme.of(context);
-      final reduce = MediaQuery.disableAnimationsOf(context);
-      _useReducedPane = reduce && mode != f.PaneDisplayMode.expanded;
-      final indicatorColor = fluent.accentColor.defaultBrushFor(
-        fluent.brightness,
-      );
-      final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
-      final toggleInCaption =
-          captionToggle != null && mode != f.PaneDisplayMode.expanded;
-      final current = ModalRoute.isCurrentOf(context) ?? true;
-      if (captionToggle != null) {
-        _captionToggle = captionToggle;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !captionToggle.attached) return;
-          if (current && toggleInCaption) {
-            captionToggle.value = _captionActions;
-          } else if (captionToggle.value == _captionActions) {
-            captionToggle.value = null;
-          }
-        });
-      }
-      final entries = fluentSidebarSources(sources, sidebarSourceLimit);
-      int? index;
-      Key? selection;
-      final anchorKeys = <Key>{};
-      const iconColumnInset = 4.0;
-      const iconColumnWidth =
-          AppSidebar.fluentCompactWidth - 2 * iconColumnInset;
-      const titleStart = iconColumnInset + iconColumnWidth + 4;
-      // Fluent's 6 px item margins leave a 36 px slot with the same center
-      // as the 40 px icon column. Use that slot in both pane states.
-      const itemMargin = 6.0;
-      const iconSlotWidth =
-          iconColumnWidth - 2 * (itemMargin - iconColumnInset);
-      var count = 0;
-      f.PaneItem paneItem(
-        String id,
-        String letter,
-        String label,
-        Widget icon,
-        bool active,
-        VoidCallback invoke,
-      ) {
-        final key = ValueKey('sidebar-$id');
-        if (active) {
-          index = count;
-          selection = key;
-        }
-        anchorKeys.add(key);
-        _indicatorAnchors.putIfAbsent(key, GlobalKey.new);
-        count++;
-        void activate() {
-          _view.currentState?.closePane();
-          invoke();
-        }
+    final location = _fluentSelectionLocation();
+    final selected = sidebarSelection(location, fluent: true);
+    final selectedSource = sidebarSourceOf(location);
+    final sources = ref.watch(exploreSourcesProvider).value ?? const [];
 
-        return f.PaneItem(
-          key: key,
-          body: const SizedBox.shrink(),
-          title: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: active
-                ? fluent.typography.bodyStrong
-                : fluent.typography.body,
-          ),
-          icon: KeyTipScope.wrap(context, letter, activate, icon),
-          contentBuilder: (_, data) => ConstrainedBox(
-            key: key,
-            constraints: const BoxConstraints(minHeight: 36),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: iconSlotWidth,
-                  child: Center(child: data.icon),
-                ),
-                if (data.displayMode != f.PaneDisplayMode.compact)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: titleStart - itemMargin - iconSlotWidth,
-                      ),
-                      child: data.title!,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          onTap: activate,
-        );
-      }
-
-      f.PaneItem fixed(
-        SidebarItem value,
-        String letter,
-        String label,
-        IconData icon,
-      ) => paneItem(
-        value.name,
-        letter,
-        label,
-        Icon(AppIcons.of(context, icon), size: 16, semanticLabel: label),
-        value == selected,
-        () => _select(value),
-      );
-      final items = <f.NavigationPaneItem>[
-        fixed(SidebarItem.library, 'L', '收藏', Icons.bookmark_border),
-        fixed(SidebarItem.history, 'H', '历史', Icons.history),
-        fixed(SidebarItem.downloads, 'D', '下载', Icons.download_outlined),
-        f.PaneItemWidgetAdapter(
-          applyPadding: false,
-          child: f.Divider(
-            key: const ValueKey('sidebar-source-separator'),
-            style: f.DividerThemeData(
-              thickness: 1,
-              horizontalMargin: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: fluent.resources.dividerStrokeColorDefault,
-              ),
-            ),
-          ),
-        ),
-        for (final (i, source) in entries.indexed)
-          paneItem(
-            'source-${source.id}',
-            'QWERTYUI'[i],
-            source.name,
-            FluentSourceIcon(
-              source.name,
-              size: 20,
-              backgroundColor: fluent.resources.subtleFillColorSecondary,
-            ),
-            selectedSource == source.id,
-            () => _openSource(source.id),
-          ),
-      ];
-      final footer = [
-        fixed(SidebarItem.sources, 'S', '源管理', Icons.apps_outlined),
-        fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
-      ];
-      _indicatorAnchors.removeWhere((key, _) => !anchorKeys.contains(key));
-      final base = WindowCaptionScope.maybeOf(context)?.mica == true
-          ? Colors.transparent
-          : fluent.resources.solidBackgroundFillColorBase;
-      return f.FluentTheme(
-        data: fluent.copyWith(
-          scaffoldBackgroundColor: base,
-          visualDensity: const f.VisualDensity(vertical: -1),
-        ),
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-                _openSearch,
-          },
-          child: f.NavigationPaneTheme(
-            data: FluentSidebarPaneTheme(
-              backgroundColor: base,
-              view: _view,
-              reduce: reduce,
-            ),
-            child: FluentSidebarIndicator(
-              anchors: _indicatorAnchors,
-              selection: reduce ? null : selection,
-              scroll: _paneScroll,
-              color: indicatorColor,
-              child: f.NavigationView(
-                key: _view,
-                compactPaneUsesOverlay: true,
-                contentShape: const RoundedRectangleBorder(),
-                onOpenSearch: _openSearch,
-                paneBodyBuilder: (_, _) => Focus(
-                  autofocus: true,
-                  onKeyEvent: (_, event) {
-                    // NavigationView consumes Escape even when no pane is open.
-                    if (_view.currentState?.isMinimalPaneOpen == true ||
-                        _view.currentState?.compactOverlayOpen == true) {
-                      return KeyEventResult.ignored;
-                    }
-                    final router = GoRouter.maybeOf(context);
-                    return router == null
-                        ? KeyEventResult.ignored
-                        : BackNavigation.handleEscape(router, event);
-                  },
-                  child: f.FluentTheme(data: fluent, child: widget.content),
-                ),
-                pane: f.NavigationPane(
-                  displayMode: mode,
-                  customPane: _useReducedPane
-                      ? FluentReducedMotionPane(onOpenSearch: _openSearch)
-                      : null,
-                  scrollController: _paneScroll,
-                  indicator: FluentSidebarIndicatorAnchor(
-                    anchors: _indicatorAnchors,
-                    reduce: reduce,
-                    color: indicatorColor,
-                  ),
-                  selected: index,
-                  items: items,
-                  footerItems: footer,
-                  toggleable: mode != f.PaneDisplayMode.expanded,
-                  toggleButton:
-                      toggleInCaption || mode == f.PaneDisplayMode.expanded
-                      ? null
-                      : KeyTipScope.wrap(
-                          context,
-                          'Z',
-                          _togglePane,
-                          const f.PaneToggleButton(),
-                        ),
-                  size: const f.NavigationPaneSize(
-                    openWidth: AppSidebar.fluentWidth,
-                    compactWidth: AppSidebar.fluentCompactWidth,
-                  ),
-                  autoSuggestBoxReplacement: const f.Tooltip(
-                    message: '搜索（Ctrl+K）',
-                    child: Icon(
-                      f.WindowsIcons.search,
-                      size: 16,
-                      semanticLabel: '搜索',
-                    ),
-                  ),
-                  autoSuggestBox: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): _clear,
-                      const SingleActivator(LogicalKeyboardKey.enter): () =>
-                          _submit(_search.text),
-                      const SingleActivator(
-                        LogicalKeyboardKey.numpadEnter,
-                      ): () =>
-                          _submit(_search.text),
-                    },
-                    child: f.TextBox(
-                      key: const ValueKey('sidebar-search'),
-                      controller: _search,
-                      focusNode: _focus,
-                      placeholder: '搜索收藏和所有源',
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: _submit,
-                      suffix: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ValueListenableBuilder(
-                            valueListenable: _search,
-                            builder: (context, value, _) => value.text.isEmpty
-                                ? const SizedBox.shrink()
-                                : f.IconButton(
-                                    icon: const Icon(
-                                      f.WindowsIcons.chrome_close,
-                                      size: 10,
-                                      semanticLabel: '清除搜索',
-                                    ),
-                                    onPressed: () {
-                                      _search.clear();
-                                      _focus.requestFocus();
-                                    },
-                                  ),
-                          ),
-                          f.Tooltip(
-                            message: '搜索（Ctrl+K）',
-                            child: f.IconButton(
-                              icon: const Icon(
-                                f.WindowsIcons.search,
-                                size: 16,
-                                semanticLabel: '搜索',
-                              ),
-                              onPressed: () => _submit(_search.text),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    final ordered = _recentlyOpenedSources(ref);
-    Widget item(
-      SidebarItem value,
-      IconData icon,
-      IconData selectedIcon,
-      String label,
-    ) => _SidebarTile(
-      key: ValueKey('sidebar-${value.name}'),
-      leading: Icon(selected == value ? selectedIcon : icon),
-      label: label,
-      selected: selected == value,
-      onTap: () => _select(value),
+    final mode = fluentPaneMode(context);
+    final fluent = f.FluentTheme.of(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    _useReducedPane = reduce && mode != f.PaneDisplayMode.expanded;
+    final indicatorColor = fluent.accentColor.defaultBrushFor(
+      fluent.brightness,
     );
+    final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
+    final toggleInCaption =
+        captionToggle != null && mode != f.PaneDisplayMode.expanded;
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (captionToggle != null) {
+      _captionToggle = captionToggle;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !captionToggle.attached) return;
+        if (current && toggleInCaption) {
+          captionToggle.value = _captionActions;
+        } else if (captionToggle.value == _captionActions) {
+          captionToggle.value = null;
+        }
+      });
+    }
+    final entries = fluentSidebarSources(sources, sidebarSourceLimit);
+    int? index;
+    Key? selection;
+    final anchorKeys = <Key>{};
+    const iconColumnInset = 4.0;
+    const iconColumnWidth = AppSidebar.fluentCompactWidth - 2 * iconColumnInset;
+    const titleStart = iconColumnInset + iconColumnWidth + 4;
+    // Fluent's 6 px item margins leave a 36 px slot with the same center
+    // as the 40 px icon column. Use that slot in both pane states.
+    const itemMargin = 6.0;
+    const iconSlotWidth = iconColumnWidth - 2 * (itemMargin - iconColumnInset);
+    var count = 0;
+    f.PaneItem paneItem(
+      String id,
+      String letter,
+      String label,
+      Widget icon,
+      bool active,
+      VoidCallback invoke,
+    ) {
+      final key = ValueKey('sidebar-$id');
+      if (active) {
+        index = count;
+        selection = key;
+      }
+      anchorKeys.add(key);
+      _indicatorAnchors.putIfAbsent(key, GlobalKey.new);
+      count++;
+      void activate() {
+        _view.currentState?.closePane();
+        invoke();
+      }
 
-    return Material(
-      color: WindowCaptionScope.maybeOf(context) == null
-          ? scheme.surfaceContainerLow
-          : Colors.transparent,
-      child: SizedBox(
-        width: AppSidebar.width,
-        child: SafeArea(
-          right: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      return f.PaneItem(
+        key: key,
+        body: const SizedBox.shrink(),
+        title: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: active ? fluent.typography.bodyStrong : fluent.typography.body,
+        ),
+        icon: KeyTipScope.wrap(context, letter, activate, icon),
+        contentBuilder: (_, data) => ConstrainedBox(
+          key: key,
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): _clear,
-                  },
-                  child: AppTextField(
-                    key: const ValueKey('sidebar-search'),
-                    controller: _search,
-                    focusNode: _focus,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _submit,
-                    hintText: '搜索',
-                    compact: true,
-                    prefix: const Icon(Icons.search, size: 20),
-                    suffix: Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          'Ctrl K',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+              SizedBox(
+                width: iconSlotWidth,
+                child: Center(child: data.icon),
+              ),
+              if (data.displayMode != f.PaneDisplayMode.compact)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: titleStart - itemMargin - iconSlotWidth,
                     ),
+                    child: data.title!,
                   ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    item(
-                      SidebarItem.library,
-                      Icons.bookmark_border,
-                      Icons.bookmark,
-                      '收藏',
-                    ),
-                    item(
-                      SidebarItem.history,
-                      Icons.history,
-                      Icons.history,
-                      '历史',
-                    ),
-                    item(
-                      SidebarItem.downloads,
-                      Icons.download_outlined,
-                      Icons.download,
-                      '下载',
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 16, 16, 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '源',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          AppButton(
-                            variant: AppButtonVariant.text,
-                            key: const ValueKey('sidebar-manage'),
-                            onPressed: () => context.go(SourcesRoutes.manage),
-                            child: const Text('管理'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final source in ordered.take(sidebarSourceLimit))
-                      _SidebarTile(
-                        key: ValueKey('sidebar-source-${source.id}'),
-                        leading: SourceMonogram(name: source.name, size: 24),
-                        label: source.name,
-                        selected: selectedSource == source.id,
-                        onTap: () => _openSource(source.id),
-                      ),
-                    _SidebarTile(
-                      key: const ValueKey('sidebar-sources'),
-                      leading: Icon(
-                        selected == SidebarItem.sources
-                            ? Icons.apps
-                            : Icons.apps_outlined,
-                      ),
-                      label: ordered.isEmpty ? '全部源' : '全部源（${ordered.length}）',
-                      selected: selected == SidebarItem.sources,
-                      onTap: () => _select(SidebarItem.sources),
-                    ),
-                  ],
-                ),
-              ),
-              item(
-                SidebarItem.settings,
-                Icons.settings_outlined,
-                Icons.settings,
-                '设置',
-              ),
-              const SizedBox(height: 12),
             ],
           ),
         ),
-      ),
+        onTap: activate,
+      );
+    }
+
+    f.PaneItem fixed(
+      SidebarItem value,
+      String letter,
+      String label,
+      IconData icon,
+    ) => paneItem(
+      value.name,
+      letter,
+      label,
+      Icon(AppIcons.of(context, icon), size: 16, semanticLabel: label),
+      value == selected,
+      () => _select(value),
     );
-  }
-}
-
-class _SidebarTile extends StatelessWidget {
-  const _SidebarTile({
-    super.key,
-    required this.leading,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Widget leading;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: AppSelectionButton(
-        selected: selected,
-        onPressed: onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          spacing: 12,
-          children: [
-            SizedBox(
-              width: 24,
-              child: Center(child: AppIcons.widget(context, leading)),
+    final items = <f.NavigationPaneItem>[
+      fixed(SidebarItem.library, 'L', '收藏', Icons.bookmark_border),
+      fixed(SidebarItem.history, 'H', '历史', Icons.history),
+      fixed(SidebarItem.downloads, 'D', '下载', Icons.download_outlined),
+      f.PaneItemWidgetAdapter(
+        applyPadding: false,
+        child: f.Divider(
+          key: const ValueKey('sidebar-source-separator'),
+          style: f.DividerThemeData(
+            thickness: 1,
+            horizontalMargin: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 6,
             ),
-            Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            decoration: BoxDecoration(
+              color: fluent.resources.dividerStrokeColorDefault,
             ),
-          ],
+          ),
+        ),
+      ),
+      for (final (i, source) in entries.indexed)
+        paneItem(
+          'source-${source.id}',
+          'QWERTYUI'[i],
+          source.name,
+          FluentSourceIcon(
+            source.name,
+            size: 20,
+            backgroundColor: fluent.resources.subtleFillColorSecondary,
+          ),
+          selectedSource == source.id,
+          () => _openSource(source.id),
+        ),
+    ];
+    final footer = [
+      fixed(SidebarItem.sources, 'S', '源管理', Icons.apps_outlined),
+      fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
+    ];
+    _indicatorAnchors.removeWhere((key, _) => !anchorKeys.contains(key));
+    final base = WindowCaptionScope.maybeOf(context)?.mica == true
+        ? Colors.transparent
+        : fluent.resources.solidBackgroundFillColorBase;
+    return f.FluentTheme(
+      data: fluent.copyWith(
+        scaffoldBackgroundColor: base,
+        visualDensity: const f.VisualDensity(vertical: -1),
+      ),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              _openSearch,
+        },
+        child: f.NavigationPaneTheme(
+          data: FluentSidebarPaneTheme(
+            backgroundColor: base,
+            view: _view,
+            reduce: reduce,
+          ),
+          child: FluentSidebarIndicator(
+            anchors: _indicatorAnchors,
+            selection: reduce ? null : selection,
+            scroll: _paneScroll,
+            color: indicatorColor,
+            child: f.NavigationView(
+              key: _view,
+              compactPaneUsesOverlay: true,
+              contentShape: const RoundedRectangleBorder(),
+              onOpenSearch: _openSearch,
+              paneBodyBuilder: (_, _) => Focus(
+                autofocus: true,
+                onKeyEvent: (_, event) {
+                  // NavigationView consumes Escape even when no pane is open.
+                  if (_view.currentState?.isMinimalPaneOpen == true ||
+                      _view.currentState?.compactOverlayOpen == true) {
+                    return KeyEventResult.ignored;
+                  }
+                  final router = GoRouter.maybeOf(context);
+                  return router == null
+                      ? KeyEventResult.ignored
+                      : BackNavigation.handleEscape(router, event);
+                },
+                child: f.FluentTheme(data: fluent, child: widget.content),
+              ),
+              pane: f.NavigationPane(
+                displayMode: mode,
+                customPane: _useReducedPane
+                    ? FluentReducedMotionPane(onOpenSearch: _openSearch)
+                    : null,
+                scrollController: _paneScroll,
+                indicator: FluentSidebarIndicatorAnchor(
+                  anchors: _indicatorAnchors,
+                  reduce: reduce,
+                  color: indicatorColor,
+                ),
+                selected: index,
+                items: items,
+                footerItems: footer,
+                toggleable: mode != f.PaneDisplayMode.expanded,
+                toggleButton:
+                    toggleInCaption || mode == f.PaneDisplayMode.expanded
+                    ? null
+                    : KeyTipScope.wrap(
+                        context,
+                        'Z',
+                        _togglePane,
+                        const f.PaneToggleButton(),
+                      ),
+                size: const f.NavigationPaneSize(
+                  openWidth: AppSidebar.fluentWidth,
+                  compactWidth: AppSidebar.fluentCompactWidth,
+                ),
+                autoSuggestBoxReplacement: const f.Tooltip(
+                  message: '搜索（Ctrl+K）',
+                  child: Icon(
+                    f.WindowsIcons.search,
+                    size: 16,
+                    semanticLabel: '搜索',
+                  ),
+                ),
+                autoSuggestBox: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): _clear,
+                    const SingleActivator(LogicalKeyboardKey.enter): () =>
+                        _submit(_search.text),
+                    const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                        _submit(_search.text),
+                  },
+                  child: f.TextBox(
+                    key: const ValueKey('sidebar-search'),
+                    controller: _search,
+                    focusNode: _focus,
+                    placeholder: '搜索收藏和所有源',
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _submit,
+                    suffix: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder(
+                          valueListenable: _search,
+                          builder: (context, value, _) => value.text.isEmpty
+                              ? const SizedBox.shrink()
+                              : f.IconButton(
+                                  icon: const Icon(
+                                    f.WindowsIcons.chrome_close,
+                                    size: 10,
+                                    semanticLabel: '清除搜索',
+                                  ),
+                                  onPressed: () {
+                                    _search.clear();
+                                    _focus.requestFocus();
+                                  },
+                                ),
+                        ),
+                        f.Tooltip(
+                          message: '搜索（Ctrl+K）',
+                          child: f.IconButton(
+                            icon: const Icon(
+                              f.WindowsIcons.search,
+                              size: 16,
+                              semanticLabel: '搜索',
+                            ),
+                            onPressed: () => _submit(_search.text),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

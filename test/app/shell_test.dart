@@ -696,7 +696,6 @@ void main() {
 
   testWidgets('宽屏：侧栏含搜索框、历史与下载，按地址选中', (tester) async {
     final app = await _pump(tester, _expanded);
-    expect(find.byType(AppNavigationRail), findsNothing);
     expect(find.byType(AppNavigationBar), findsNothing);
     expect(find.byKey(const ValueKey('sidebar-search')), findsOneWidget);
     // 宽屏时搜索框在侧栏，页面内不再显示搜索入口。
@@ -1085,7 +1084,6 @@ void main() {
                 ? f.PaneDisplayMode.compact
                 : f.PaneDisplayMode.minimal,
           );
-          expect(find.byType(AppNavigationRail), findsNothing);
           expect(find.byType(AppNavigationBar), findsNothing);
         }
         await app.dispose(tester);
