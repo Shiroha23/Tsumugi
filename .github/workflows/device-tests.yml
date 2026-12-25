@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       ios_native_controls:
-        description: 只跑 iOS 原生控件小样（integration_test/ios_native_controls_test.dart），产出模拟器截图
+        description: 只核对 iOS 的系统控件（integration_test/native_controls/main.dart），产出模拟器截图
         type: boolean
         default: false
 
