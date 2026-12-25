@@ -133,7 +133,7 @@ jobs:
           retention-days: 7
 
   # iOS 原生控件小样（architecture §4.8.3）：截图取模拟器的整屏画面，含系统合成的液态玻璃。
-  # iOS 26 用 macos-26（390 宽的 iPhone 与 820 宽的 iPad），旧系统回退用 macos-15 自带的 iOS 18 运行时。
+  # iOS 26 用 macos-26（390 宽的 iPhone、820 宽与 1000 宽以上的 iPad），旧系统回退用 macos-15 自带的 iOS 18 运行时。
   ios-native-controls:
     name: iOS native controls (${{ matrix.name }})
     if: ${{ inputs.ios_native_controls }}
@@ -150,7 +150,7 @@ jobs:
             runner: macos-26
             xcode: "26.6"
             runtime: iOS-26-5
-            devices: "ipad26=iPad (A16)"
+            devices: "ipad26=iPad (A16);ipad26-wide=iPad Pro 13-inch"
           - name: iOS 18
             runner: macos-15
             xcode: "26.3"

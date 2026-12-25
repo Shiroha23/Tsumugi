@@ -17,7 +17,10 @@ import json, sys
 runtime, name = sys.argv[1:]
 for key, devices in json.load(sys.stdin)["devices"].items():
     if key.endswith("." + runtime):
-        print(next((d["udid"] for d in devices if d["name"] == name), ""))
+        # 没有同名的就取名称以此开头的，芯片代号随 Xcode 变化。
+        match = [d for d in devices if d["name"] == name] or [
+            d for d in devices if d["name"].startswith(name)]
+        print(match[0]["udid"] if match else "")
 ' "$RUNTIME" "$1"
 }
 

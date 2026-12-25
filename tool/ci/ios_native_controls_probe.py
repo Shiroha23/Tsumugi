@@ -51,14 +51,18 @@ FALLBACK = {
 }
 
 
+def fallback(text):
+    return None if IPAD else FALLBACK.get(text)
+
+
 def center(found, text):
     """标签以 text 开头的元素中，取第一个有大小的；完全相同的优先。
 
-    标签栏的名称与页面标题相同，取最靠下的一个。
+    标签栏的名称与页面标题相同：iPhone 取最靠下的一个，iPad 的导航在上方，取最靠上的。
     """
     matches = [n for n in found if label(n).startswith(text)]
     if text in TABS:
-        matches.sort(key=lambda n: -((n.get("frame") or {}).get("y") or 0))
+        matches.sort(key=lambda n: (1 if IPAD else -1) * ((n.get("frame") or {}).get("y") or 0))
         matches = matches[:1]
     for node in sorted(matches, key=lambda n: label(n) != text):
         frame = node.get("frame") or {}
@@ -90,7 +94,7 @@ def wait_for(text, timeout=20):
 def step(name, target, expected, seconds=0.15):
     """点按标签为 target 的元素，等到出现 expected，截图。"""
     found = attempt(tree)
-    point = FALLBACK.get(target) if isinstance(found, str) else center(found, target)
+    point = fallback(target) if isinstance(found, str) else center(found, target)
     if point is None:
         ok, sent = False, f"没有找到「{target}」"
     else:
@@ -108,7 +112,7 @@ def step(name, target, expected, seconds=0.15):
 def hits(when, texts):
     found = attempt(lambda: tree(f"{when}-tree"))
     for text in texts:
-        point = FALLBACK.get(text) if isinstance(found, str) else center(found, text)
+        point = fallback(text) if isinstance(found, str) else center(found, text)
         key = f"{text}@{when}"
         if point is None:
             report["hits"][key] = "not in tree"
@@ -139,7 +143,47 @@ def shot(name):
 launch()
 shot("library")
 if IPAD:
-    attempt(lambda: tree("library-tree"))
+    # 模拟器只能竖屏：820 宽时侧边栏浮在内容上，13 英寸的 iPad 上与内容并排（ios.md §3.3）。
+    hits("library", ["显示侧边栏", *TABS])
+    step("tab-sources", "源", "管理")
+    step("tab-source-app", "示例漫画", "源菜单")
+    hits("tab-source-app", ["显示侧边栏", "返回", "源菜单"])
+    step("source-menu", "源菜单", "清除 Cookie")
+    step("alert", "清除 Cookie", "取消")
+    step("alert-closed", "取消", "本周热门")
+    step("tab-me", "我的", "WebDAV")
+    step("tab-history", "历史", "清除全部历史")
+    step("tab-history-back", "返回", "WebDAV")
+    step("tab-search", "搜索", "搜索收藏和所有源")
+
+    launch()
+    step("sidebar", "显示侧边栏", "隐藏侧边栏")
+    hits("sidebar", ["隐藏侧边栏", "搜索", "收藏", "示例漫画", "源管理", "历史", "设置"])
+    step("sidebar-hidden", "隐藏侧边栏", "显示侧边栏")
+
+    def pick(name, target, expected):
+        # 浮在内容上的侧边栏选中一项后会收起，先展开。
+        found = attempt(tree)
+        if not isinstance(found, str) and center(found, "隐藏侧边栏") is None:
+            step(f"{name}-open", "显示侧边栏", "隐藏侧边栏")
+        step(name, target, expected)
+
+    pick("sidebar-source", "示例漫画", "本周热门")
+    report["swipe"] = attempt(lambda: sim.send(
+        "axe", "swipe", "--start-x", "780", "--start-y", "560", "--end-x", "560",
+        "--end-y", "560", "--udid", sim.UDID))
+    time.sleep(2)
+    shot("sidebar-swiped")
+    pick("sidebar-history", "历史", "清除全部历史")
+    pick("sidebar-settings", "设置", "WebDAV")
+
+    launch()
+    attempt(lambda: sim.ui({"key": "appearance", "value": "dark"}))
+    time.sleep(2)
+    shot("dark-library")
+    step("dark-sidebar", "显示侧边栏", "隐藏侧边栏")
+    pick("dark-source", "示例漫画", "本周热门")
+    attempt(lambda: sim.ui({"key": "appearance", "value": "light"}))
 else:
     hits("library", TABS)
     report["swipe"] = attempt(lambda: sim.send(
