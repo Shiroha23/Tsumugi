@@ -337,7 +337,9 @@ class _CupertinoDownloadRow extends ConsumerWidget {
           minHeight: 72,
           trailingInset: active ? 9 : 16,
           leading: CoverImage(
-            width: 40,
+            width: 56,
+            aspectRatio: 1,
+            blurFill: true,
             borderRadius: BorderRadius.circular(6),
             sourceId: item.sourceId,
             url: item.item.cover,

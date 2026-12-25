@@ -223,6 +223,30 @@ void main() {
     expect(raw(tester).fit, BoxFit.cover);
   });
 
+  testWidgets('blurFill：完整显示时空处是模糊的同一张图，方图不加', (tester) async {
+    Widget cell(String size) => CoverImage(
+      sourceId: _source,
+      url: coverUrl(size),
+      width: 56,
+      aspectRatio: 1,
+      blurFill: true,
+    );
+    final blur = find.byType(ImageFiltered);
+    for (final size in ['300x400', '640x360']) {
+      await pump(tester, cell(size), style: AppPlatformStyle.material);
+      await decodeImages(tester);
+      expect(tester.getSize(find.byType(CoverImage)), const Size.square(56));
+      expect(blur, findsOneWidget);
+      final images = tester.widgetList<RawImage>(find.byType(RawImage));
+      expect(images.map((i) => i.fit), [BoxFit.cover, BoxFit.contain]);
+    }
+    expect(loader.loads, 2);
+    await pump(tester, cell('400x400'), style: AppPlatformStyle.material);
+    await decodeImages(tester);
+    expect(blur, findsNothing);
+    expect(raw(tester).fit, BoxFit.cover);
+  });
+
   testWidgets('sizeOf 在 IntrinsicHeight 里随图片取尺寸，超出限值时完整显示', (tester) async {
     final ratios = <double?>[];
     Widget cover(String size) => IntrinsicHeight(

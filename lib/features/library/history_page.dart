@@ -279,7 +279,11 @@ class _MaterialHistorySkeleton extends StatelessWidget {
       child: Row(
         spacing: 16,
         children: [
-          SkeletonBox(width: _materialCoverWidth, height: 54, radius: 8),
+          SkeletonBox(
+            width: _materialCoverSize,
+            height: _materialCoverSize,
+            radius: 8,
+          ),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -298,7 +302,7 @@ class _MaterialHistorySkeleton extends StatelessWidget {
 }
 
 const _materialRowHeight = 72.0;
-const _materialCoverWidth = 40.0;
+const _materialCoverSize = 56.0;
 
 class _FluentHistoryList extends StatelessWidget {
   const _FluentHistoryList(this.items);
@@ -456,7 +460,9 @@ class _HistoryTile extends ConsumerWidget {
         child: CupertinoGroupRow(
           minHeight: 72,
           leading: CoverImage(
-            width: 40,
+            width: 56,
+            aspectRatio: 1,
+            blurFill: true,
             borderRadius: BorderRadius.circular(6),
             sourceId: p.sourceId,
             url: p.item.cover,
@@ -498,7 +504,9 @@ class _HistoryTile extends ConsumerWidget {
     final remove = onRemove!;
     final insets = materialPageInsets(context);
     Widget cover() => CoverImage(
-      width: _materialCoverWidth,
+      width: _materialCoverSize,
+      aspectRatio: 1,
+      blurFill: true,
       borderRadius: BorderRadius.circular(8),
       sourceId: p.sourceId,
       url: p.item.cover,

@@ -277,7 +277,7 @@ class CupertinoSkeletonGroup extends StatelessWidget {
     super.key,
     this.rows = 8,
     this.rowHeight = 72,
-    this.leading = const Size(40, 54),
+    this.leading = const Size.square(56),
     this.leadingRadius = 6,
   });
 

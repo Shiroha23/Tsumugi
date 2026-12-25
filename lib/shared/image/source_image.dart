@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -224,6 +226,7 @@ class CoverImage extends ConsumerStatefulWidget {
     this.borderRadius,
     this.expand = false,
     this.alwaysFill = false,
+    this.blurFill = false,
     this.outlined = true,
     this.sizeOf,
   });
@@ -242,6 +245,9 @@ class CoverImage extends ConsumerStatefulWidget {
 
   /// 无论图片是什么比例都铺满裁切（横幅）。
   final bool alwaysFill;
+
+  /// 完整显示时，空处用同一张图铺满并模糊，代替底色（列表里的方格小封面）。
+  final bool blurFill;
 
   /// 沿 [borderRadius] 描一圈细边。
   final bool outlined;
@@ -330,6 +336,37 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     _failed = true;
   }
 
+  /// 模糊的底与前景是同一张图，只解码一次；前景的位置不变，出现底时不重新加载。
+  Widget _blurFill(bool contained, ImageRef cover, Widget child) {
+    if (!widget.blurFill) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (contained)
+          RepaintBoundary(
+            key: const ValueKey('cover-blur'),
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(
+                sigmaX: 8,
+                sigmaY: 8,
+                tileMode: TileMode.clamp,
+              ),
+              child: SourceImage(
+                sourceId: widget.sourceId,
+                image: cover,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                placeholder: const SizedBox.expand(),
+                errorWidget: (_, _, _) => const SizedBox.expand(),
+              ),
+            ),
+          ),
+        KeyedSubtree(key: const ValueKey('cover-image'), child: child),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -360,6 +397,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
             // 格子按图片取尺寸时，只有比例超出限值才对不上（容许取整的误差）。
             : (cellRatio / imageRatio - 1).abs() > .02);
 
+    final cover = ImageRef(url: url ?? '', headers: widget.headers);
     final image = ClipRRect(
       // 完整显示时由格子裁圆角，图片自身不加。
       borderRadius: placeholderColor == null || contained
@@ -389,29 +427,33 @@ class _CoverImageState extends ConsumerState<CoverImage> {
                   ),
                 ),
               )
-            : SourceImage(
-                sourceId: widget.sourceId,
-                image: ImageRef(url: url, headers: widget.headers),
-                fit: contained ? BoxFit.contain : BoxFit.cover,
-                imageBorderRadius:
-                    !contained &&
-                        placeholderColor != null &&
-                        borderRadius != placeholderRadius
-                    ? borderRadius
-                    : null,
-                width: double.infinity,
-                height: double.infinity,
-                placeholder: cupertino
-                    ? const SizedBox.expand()
-                    : SkeletonBox(radius: borderRadius.topLeft.x),
-                errorWidget: (_, _, retry) => placeholder(
-                  ImageErrorPlaceholder(
-                    onRetry: () {
-                      retry();
-                      setState(() => _resolve(force: true));
-                    },
-                    compact: true,
-                    color: colors.textSecondary,
+            : _blurFill(
+                contained,
+                cover,
+                SourceImage(
+                  sourceId: widget.sourceId,
+                  image: cover,
+                  fit: contained ? BoxFit.contain : BoxFit.cover,
+                  imageBorderRadius:
+                      !contained &&
+                          placeholderColor != null &&
+                          borderRadius != placeholderRadius
+                      ? borderRadius
+                      : null,
+                  width: double.infinity,
+                  height: double.infinity,
+                  placeholder: cupertino
+                      ? const SizedBox.expand()
+                      : SkeletonBox(radius: borderRadius.topLeft.x),
+                  errorWidget: (_, _, retry) => placeholder(
+                    ImageErrorPlaceholder(
+                      onRetry: () {
+                        retry();
+                        setState(() => _resolve(force: true));
+                      },
+                      compact: true,
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ),
               ),

@@ -186,7 +186,7 @@ class _MaterialStorageCard extends ConsumerWidget {
   }
 }
 
-/// 一部作品：封面 40、标题、状态；正在下载时有进度条与暂停按钮，否则行尾为 ›。
+/// 一部作品：方形封面 56、标题、状态；正在下载时有进度条与暂停按钮，否则行尾为 ›。
 class _MaterialDownloadRow extends ConsumerWidget {
   const _MaterialDownloadRow({
     super.key,
@@ -230,7 +230,9 @@ class _MaterialDownloadRow extends ConsumerWidget {
     // 删除源时可保留下载（architecture §4.5）。
     final subtitle = removed ? '源已删除 · $progress' : progress;
     Widget cover() => CoverImage(
-      width: 40,
+      width: 56,
+      aspectRatio: 1,
+      blurFill: true,
       borderRadius: BorderRadius.circular(8),
       sourceId: item.sourceId,
       url: item.item.cover,

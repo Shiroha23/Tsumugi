@@ -360,9 +360,7 @@ SliverGridDelegateWithFixedCrossAxisCount materialCoverGrid(
   final window = MediaQuery.sizeOf(context).width;
   final compact = window < WindowClass.mediumMinWidth;
   final landscape = shape == CoverShape.landscape;
-  final minWidth = landscape
-      ? (compact ? 160 : 220)
-      : (compact ? 104 : 120);
+  final minWidth = landscape ? (compact ? 160 : 220) : (compact ? 104 : 120);
   final gap = compact ? 10.0 : 12.0;
   // 360 宽的手机按最小列宽只放得下 2 列，仍保持 3 列。
   final minColumns = !landscape && compact && window >= 360 ? 3 : 2;
