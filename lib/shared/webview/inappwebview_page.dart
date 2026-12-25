@@ -471,9 +471,11 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     // iOS：成功不提示；有问题时留在页面里说明一次，再点「完成」照常关闭（ios.md §5.23）。
     if (mounted && AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       final nothingRead = count.cookies <= 0 && count.loginValues <= 0;
-      if (!_resultExplained && (nothingRead || _storageWarning != null)) {
+      if (!_resultExplained && (nothingRead || finalWarning != null)) {
         setState(() {
           _resultExplained = true;
+          // 只看最后一次读取：之前失败、现在已读全的不再警告。
+          _storageWarning = finalWarning;
           _finishing = false;
           _saving = false;
         });
