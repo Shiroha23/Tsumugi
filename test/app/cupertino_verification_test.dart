@@ -341,6 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SourceWebViewPage), findsNothing);
     expect((result?.completed, saved), (true, 1));
+    expect(find.byType(SnackBar), findsNothing);
   }, skip: Platform.isWindows);
 
   testWidgets('保存失败：在页面里写明原因，可以再点「完成」', (tester) async {
@@ -359,6 +360,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SourceWebViewPage), findsNothing);
     expect((result?.completed, attempts), (true, 2));
+  }, skip: Platform.isWindows);
+
+  testWidgets('没有读到任何内容：在页面里说明一次，再点「完成」关闭；全程没有提示条', (tester) async {
+    await pump(
+      tester,
+      onComplete: (_, _) async => (cookies: 0, loginValues: 0),
+    );
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('没有读取到任何 Cookie'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_created, 1);
+    await shot(tester, '没有读到内容');
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceWebViewPage), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(result?.completed, isTrue);
   }, skip: Platform.isWindows);
 
   testWidgets('刷新重新加载网页；系统的返回等于取消', (tester) async {

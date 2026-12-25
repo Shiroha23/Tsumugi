@@ -283,6 +283,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   /// iOS：上一次点「完成」没有成功的原因。
   String? _problem;
 
+  /// iOS：已经说明过没有读到内容或读取不完整，再点「完成」直接关闭。
+  bool _resultExplained = false;
+
   /// 当前主框架停在白名单外的页面上（未经 shouldOverrideUrlLoading 就开始加载的情况）。
   bool _offList = false;
 
@@ -463,6 +466,25 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
         );
       }
+      return;
+    }
+    // iOS：成功不提示；有问题时留在页面里说明一次，再点「完成」照常关闭（ios.md §5.23）。
+    if (mounted && AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      final nothingRead = count.cookies <= 0 && count.loginValues <= 0;
+      if (!_resultExplained && (nothingRead || _storageWarning != null)) {
+        setState(() {
+          _resultExplained = true;
+          _finishing = false;
+          _saving = false;
+        });
+        _showProblem(
+          nothingRead
+              ? '没有读取到任何 Cookie 或登录令牌，可能还没有完成验证或登录。再点一次「完成」可直接关闭。'
+              : 'Cookie 已同步，但登录令牌没有完整读取。再点一次「完成」可直接关闭。',
+        );
+        return;
+      }
+      await _close(outcome);
       return;
     }
     final messages = [
