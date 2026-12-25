@@ -56,7 +56,13 @@ class _FakeController extends Fake implements iaw.InAppWebViewController {
   Future<dynamic> evaluateJavascript({
     required String source,
     iaw.ContentWorld? contentWorld,
-  }) async => null;
+  }) async => source.contains('localStorage') ? storage : null;
+
+  /// 读取 localStorage 的结果；null 为读取失败。
+  String? storage;
+
+  @override
+  Future<iaw.WebUri?> getUrl() async => iaw.WebUri('https://example.com/login');
 }
 
 class _FakeWebView extends iaw.PlatformInAppWebViewWidget {
@@ -133,6 +139,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     String? doneWhen,
+    List<String> loginStorageKeys = const [],
     bool native = false,
     CompletionHandler? onComplete,
   }) async {
@@ -175,6 +182,7 @@ void main() {
                 baseUrl: url,
                 policy: HostPolicy(baseUrl: url),
                 doneWhenUrlMatches: doneWhen,
+                loginStorageKeys: loginStorageKeys,
               ),
               onComplete:
                   onComplete ?? (_, _) async => (cookies: 1, loginValues: 0),
@@ -341,6 +349,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SourceWebViewPage), findsNothing);
     expect((result?.completed, saved), (true, 1));
+    expect(find.byType(SnackBar), findsNothing);
   }, skip: Platform.isWindows);
 
   testWidgets('保存失败：在页面里写明原因，可以再点「完成」', (tester) async {
@@ -360,6 +369,47 @@ void main() {
     expect(find.byType(SourceWebViewPage), findsNothing);
     expect((result?.completed, attempts), (true, 2));
   }, skip: Platform.isWindows);
+
+  testWidgets('没有读到任何内容：在页面里说明一次，再点「完成」关闭；全程没有提示条', (tester) async {
+    await pump(
+      tester,
+      onComplete: (_, _) async => (cookies: 0, loginValues: 0),
+    );
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('没有读取到任何 Cookie'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_created, 1);
+    await shot(tester, '没有读到内容');
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceWebViewPage), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(result?.completed, isTrue);
+  }, skip: Platform.isWindows);
+
+  for (final recovered in [true, false]) {
+    testWidgets('登录令牌先读取失败，点「完成」时${recovered ? '已读全：直接关闭' : '仍失败：说明一次'}', (
+      tester,
+    ) async {
+      await pump(tester, loginStorageKeys: ['token']);
+      final url = iaw.WebUri('https://example.com/login');
+      _params.onLoadStart!(controller, url);
+      _params.onLoadStop!(controller, url);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('读取网页存储失败'), findsOneWidget);
+      if (recovered) controller.storage = '{"token":"abc"}';
+      await tester.tap(find.text('完成'));
+      await tester.pumpAndSettle();
+      if (!recovered) {
+        expect(find.textContaining('登录令牌没有完整读取'), findsOneWidget);
+        await tester.tap(find.text('完成'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(SourceWebViewPage), findsNothing);
+      expect(result?.completed, isTrue);
+    }, skip: Platform.isWindows);
+  }
 
   testWidgets('刷新重新加载网页；系统的返回等于取消', (tester) async {
     await pump(tester);
