@@ -46,6 +46,8 @@ class CupertinoPreviewMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 封面的占位色是半透明的，浮起后不垫底色会透出下面的内容。
+    final backdrop = c.CupertinoColors.systemBackground.resolveFrom(context);
     if (AppNativeControls.of(context)) {
       final native = _nativeMenu([
         for (final action in actions) _menuItem(action),
@@ -53,7 +55,9 @@ class CupertinoPreviewMenu extends StatelessWidget {
       return n.CNContextMenu(
         showsPreview: true,
         previewCornerRadius: borderRadius.topLeft.x,
-        previewBuilder: preview == null ? null : (_) => preview!,
+        previewBuilder: preview == null
+            ? null
+            : (_) => ColoredBox(color: backdrop, child: preview),
         previewSize: previewSize,
         items: native.entries,
         onSelected: (path) =>
@@ -80,10 +84,19 @@ class CupertinoPreviewMenu extends StatelessWidget {
             ),
         ],
         child: Builder(
-          builder: (context) => IgnorePointer(
-            ignoring: ModalRoute.of(context) is PopupRoute,
-            child: ConstrainedBox(constraints: constraints, child: child),
-          ),
+          builder: (context) {
+            final lifted = ModalRoute.of(context) is PopupRoute;
+            return IgnorePointer(
+              ignoring: lifted,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: lifted ? backdrop : null,
+                  borderRadius: borderRadius,
+                ),
+                child: ConstrainedBox(constraints: constraints, child: child),
+              ),
+            );
+          },
         ),
       ),
     );
