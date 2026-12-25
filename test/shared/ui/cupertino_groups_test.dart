@@ -9,6 +9,7 @@ import 'package:tsumugi/app/app.dart' show appLocalizations;
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/theme/cupertino_tokens.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 Widget _host(
@@ -123,7 +124,7 @@ void main() {
       expect(color(), isSameColorAs(pressed));
       await gesture.up();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 125));
+      await tester.pump(CupertinoMotion.highlight ~/ 2);
       if (reduceMotion) {
         expect(color()!.a, 0);
       } else {
@@ -407,5 +408,64 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
     await tester.enterText(find.byType(EditableText), 'example.com');
     expect(controller.text, 'example.com');
+  });
+
+  testWidgets('滑走后下面的行用弹簧补位，补完才执行操作', (tester) async {
+    var deleted = 0;
+    await tester.pumpWidget(
+      _host(
+        CupertinoGroup(
+          children: [
+            CupertinoSwipeAction(
+              key: const ValueKey('row'),
+              onAction: () => deleted++,
+              child: CupertinoGroupRow(title: const Text('第一行'), onTap: () {}),
+            ),
+            const CupertinoGroupRow(title: Text('第二行')),
+          ],
+        ),
+      ),
+    );
+    double top() => tester.getTopLeft(find.text('第二行')).dy;
+    final start = top();
+    final height = tester.getSize(find.byType(CupertinoSwipeAction)).height;
+    await tester.drag(find.text('第一行'), const Offset(-600, 0));
+    for (var i = 0; i < 40 && find.text('第一行').evaluate().isNotEmpty; i++) {
+      expect(top(), start);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(top(), start);
+    await tester.pump(const Duration(milliseconds: 100));
+    // 弹簧 0.3 s 在 100 ms 时还剩 38%。
+    expect(start - top(), closeTo(height * .62, 1));
+    expect(deleted, 0);
+    await tester.pumpAndSettle();
+    expect(start - top(), closeTo(height, .1));
+    expect(deleted, 1);
+  });
+
+  testWidgets('减弱动态效果时滑走后直接补位，操作只执行一次', (tester) async {
+    var deleted = 0;
+    await tester.pumpWidget(
+      _host(
+        reduceMotion: true,
+        StatefulBuilder(
+          builder: (context, setState) => CupertinoGroup(
+            children: [
+              CupertinoSwipeAction(
+                key: const ValueKey('row'),
+                // 与真实页面一样，操作会让列表重建。
+                onAction: () => setState(() => deleted++),
+                child: const CupertinoGroupRow(title: Text('第一行')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.drag(find.text('第一行'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(deleted, 1);
+    expect(tester.getSize(find.byType(CupertinoSwipeAction)).height, 0);
   });
 }

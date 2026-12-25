@@ -339,8 +339,8 @@ class CupertinoSwipeAction extends StatefulWidget {
 }
 
 class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
-  /// 已经滑走；数据源更新前先不占位置。
-  bool _gone = false;
+  /// 滑走时的行高。此后各行补位，补完才执行操作；数据源更新前不占位置。
+  double? _gone;
 
   Future<void> _run() async {
     if (await widget.confirm?.call() ?? true) widget.onAction();
@@ -348,7 +348,16 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
 
   @override
   Widget build(BuildContext context) {
-    if (_gone) return const SizedBox.shrink();
+    if (_gone == 0) return const SizedBox.shrink();
+    if (_gone case final height?) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: height, end: 0),
+        duration: CupertinoMotion.delete.settle,
+        curve: CupertinoMotion.delete,
+        onEnd: widget.onAction,
+        builder: (_, height, _) => SizedBox(height: height),
+      );
+    }
     final outer = _CupertinoRowActions.maybeOf(context);
     return _CupertinoRowActions(
       actions: outer != null && outer.actions == null
@@ -361,9 +370,11 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
           confirmDismiss: widget.confirm == null
               ? null
               : (_) => widget.confirm!(),
+          resizeDuration: null,
           onDismissed: (_) {
-            setState(() => _gone = true);
-            widget.onAction();
+            final still = MediaQuery.disableAnimationsOf(context);
+            setState(() => _gone = still ? 0 : this.context.size!.height);
+            if (still) widget.onAction();
           },
           background: ColoredBox(
             color: AppleColors.red.resolveFrom(context),
@@ -665,10 +676,11 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
         : LayoutBuilder(builder: (_, box) => line(box.maxWidth));
 
     Widget result = AnimatedContainer(
-      // 按下立即变色，松开后淡出（§7；淡出时长待在模拟器上核实）。
+      // 按下立即变色，松开后淡出（§7）。
       duration: pressed || MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 250),
+          : CupertinoMotion.highlight,
+      curve: Curves.easeInOut,
       color: pressed ? grey4 : grey4.withValues(alpha: 0),
       foregroundDecoration: _focused
           ? BoxDecoration(
