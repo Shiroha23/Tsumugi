@@ -23,6 +23,10 @@ on:
         description: 只跑 iOS 原生控件小样（integration_test/ios_native_controls_test.dart），产出模拟器截图
         type: boolean
         default: false
+      ios_motion:
+        description: 只读出 iOS 系统动画的参数（tool/ci/ios_motion）
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -46,7 +50,7 @@ env:
 jobs:
   android:
     name: Android emulator
-    if: ${{ !inputs.ios_native_controls }}
+    if: ${{ !inputs.ios_native_controls && !inputs.ios_motion }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -91,7 +95,7 @@ jobs:
 
   ios:
     name: iOS simulator
-    if: ${{ !inputs.ios_native_controls }}
+    if: ${{ !inputs.ios_native_controls && !inputs.ios_motion }}
     runs-on: macos-latest
     timeout-minutes: 75
     steps:
@@ -193,4 +197,46 @@ jobs:
         with:
           name: ios-native-controls-${{ matrix.name }}
           path: build/ios_native_controls/
+          retention-days: 14
+
+  ios-motion:
+    name: iOS motion (${{ matrix.runtime }})
+    if: ${{ inputs.ios_motion }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            xcode: "26.6"
+            runtime: iOS-26-5
+            device: iPhone 17e
+          - runner: macos-15
+            xcode: "26.3"
+            runtime: iOS-18-6
+            device: iPhone 16e
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      AXE_VERSION: 2.3.0
+      AXE_SHA256: 30ce35792b98bf65374383ff68c764a55241402b4948f8bf660b156ddcb0357a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.xcode }}.app"
+      - name: Install AXe
+        run: |
+          curl -fsSL -o axe.tar.gz "https://github.com/cameroncooke/AXe/releases/download/v${AXE_VERSION}/AXe-macOS-v${AXE_VERSION}-universal.tar.gz"
+          echo "${AXE_SHA256}  axe.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/axe" && tar xzf axe.tar.gz -C "$RUNNER_TEMP/axe" && rm axe.tar.gz
+          bin="$(find "$RUNNER_TEMP/axe" -type f -name axe -perm -u+x | head -1)"
+          dirname "$bin" >> "$GITHUB_PATH"
+          "$bin" swipe --help
+      - env:
+          RUNTIME: ${{ matrix.runtime }}
+          DEVICE: ${{ matrix.device }}
+        run: tool/ci/run_ios_motion.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-motion-${{ matrix.runtime }}
+          path: build/ios_motion/
           retention-days: 14
