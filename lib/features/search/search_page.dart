@@ -9,6 +9,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -175,7 +176,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return AppPage(
       title: '搜索',
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
-      leading: context.canPop()
+      // iPad 的侧边栏与标签栏一直都在，不用关闭。
+      sidebarRoot: true,
+      leading: context.canPop() || CupertinoPadScope.of(context) != null
           ? null
           : AppIconButton(
               label: '关闭',
@@ -921,21 +924,23 @@ class _CardRow extends StatelessWidget {
             cardWidth / shape.aspectRatio +
             SearchItemCard.titleGap +
             SearchItemCard.titleHeight(context),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: insets,
-          itemCount: items.isEmpty ? (compact ? 3 : 8) : items.length,
-          separatorBuilder: (_, _) => SizedBox(width: gap),
-          itemBuilder: (_, i) => SizedBox(
-            width: cardWidth,
-            child: items.isEmpty
-                ? SearchItemCardSkeleton(shape: shape)
-                : SearchItemCard(
-                    sourceId: sourceId,
-                    item: items[i],
-                    type: type,
-                    shape: shape,
-                  ),
+        child: CupertinoPadBleed(
+          builder: (context, bleed) => ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: insets.copyWith(left: insets.left + bleed),
+            itemCount: items.isEmpty ? (compact ? 3 : 8) : items.length,
+            separatorBuilder: (_, _) => SizedBox(width: gap),
+            itemBuilder: (_, i) => SizedBox(
+              width: cardWidth,
+              child: items.isEmpty
+                  ? SearchItemCardSkeleton(shape: shape)
+                  : SearchItemCard(
+                      sourceId: sourceId,
+                      item: items[i],
+                      type: type,
+                      shape: shape,
+                    ),
+            ),
           ),
         ),
       );

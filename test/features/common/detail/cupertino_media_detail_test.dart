@@ -242,13 +242,17 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await tester.pump();
-      // 换设置会重建页面，简介回到收起。
+      // 换设置不重建页面，简介仍是展开的。
+      expect(tester.getSize(text).height, to);
+      await app.dispose(tester);
+
+      final reduced = await open(tester, size: size);
       expect(tester.getSize(text).height, closeTo(from, .01));
       await tester.tap(text);
       await tester.pump();
       expect(box, findsNothing);
       expect(tester.getSize(text).height, to);
-      await app.dispose(tester);
+      await reduced.dispose(tester);
     });
   }
 

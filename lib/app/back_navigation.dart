@@ -23,17 +23,20 @@ class BackRouteObserver extends NavigatorObserver {
   AppPageRoute<dynamic>? activePage(GoRouter router) {
     final root = router.routerDelegate.navigatorKey.currentState;
     if (root == null) return null;
-    final rootTop = _topRoutes[root];
-    if (rootTop is AppPageRoute) return rootTop;
+    return _descend(root, router.routerDelegate.currentConfiguration.matches);
+  }
 
-    final matches = router.routerDelegate.currentConfiguration.matches;
+  AppPageRoute<dynamic>? _descend(
+    NavigatorState navigator,
+    List<RouteMatchBase> matches,
+  ) {
+    final top = _topRoutes[navigator];
+    if (top is AppPageRoute) return top;
     if (matches.lastOrNull case final ShellRouteMatch shell) {
-      final branch = shell.navigatorKey.currentState;
-      // 根导航器上的弹层打开时，分支手势不可返回其下方的页面。
-      if (branch != null && ModalRoute.of(branch.context) == rootTop) {
-        if (_topRoutes[branch] case final AppPageRoute<dynamic> page) {
-          return page;
-        }
+      final inner = shell.navigatorKey.currentState;
+      // 外层导航器上的弹层打开时，手势不可返回其下方的页面。
+      if (inner != null && ModalRoute.of(inner.context) == top) {
+        return _descend(inner, shell.matches);
       }
     }
     return null;

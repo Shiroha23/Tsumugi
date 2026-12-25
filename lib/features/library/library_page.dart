@@ -12,6 +12,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -128,7 +129,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     return _cupertinoPage(context, all, entries, types, type);
   }
 
-  /// iOS 收藏（ios.md §5.1）。搜索入口在标签栏改为原生控件之前仍留在页面顶部。
+  /// iOS 收藏（ios.md §5.1）。搜索入口在标签栏或侧边栏。
   Widget _cupertinoPage(
     BuildContext context,
     AsyncValue<List<LibraryEntry>> all,
@@ -177,10 +178,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       title: '收藏',
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
+          clipBehavior: cupertinoPadClip(context),
           slivers: [
-            // iPhone 的搜索在标签栏右侧。
-            if (WindowClass.of(context) == WindowClass.medium)
-              const SliverToBoxAdapter(child: SearchEntry()),
             if (!empty) ...[
               const SliverToBoxAdapter(child: _ContinueSection()),
               SliverPadding(
@@ -578,16 +577,18 @@ class _ContinueSection extends ConsumerWidget {
         const SizedBox(height: 6),
         SizedBox(
           height: height,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: insets,
-            itemCount: recent?.length ?? 4,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => SizedBox(
-              width: 190,
-              child: recent == null
-                  ? const SkeletonBox(radius: 12, card: true)
-                  : _ContinueCard(progress: recent[i]),
+          child: CupertinoPadBleed(
+            builder: (context, bleed) => ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: insets.copyWith(left: insets.left + bleed),
+              itemCount: recent?.length ?? 4,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) => SizedBox(
+                width: 190,
+                child: recent == null
+                    ? const SkeletonBox(radius: 12, card: true)
+                    : _ContinueCard(progress: recent[i]),
+              ),
             ),
           ),
         ),

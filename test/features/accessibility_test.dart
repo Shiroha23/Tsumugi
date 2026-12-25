@@ -114,7 +114,8 @@ void main() {
           expect(tester.takeException(), isNull, reason: route);
           expect(find.text(visibleText), findsWidgets, reason: route);
           if (route == '/source/$_sourceId' &&
-              platform != TargetPlatform.windows) {
+              platform != TargetPlatform.windows &&
+              size.width < 600) {
             final title = find.byType(SourceTitle);
             final toolbar = find.ancestor(
               of: title,

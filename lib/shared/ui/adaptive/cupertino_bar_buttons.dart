@@ -52,8 +52,8 @@ class NativeBarButtons extends StatelessWidget {
   final List<AppBarItem> items;
   final double toolbarHeight;
 
-  static const _margin = 16.0;
-  static const leadingWidth = _margin + 44 + 8;
+  static const margin = 16.0;
+  static const leadingWidth = margin + 44 + 8;
 
   /// 角标在 iOS 26 的工具栏上画不出来，数量改写在文字里；只有图标的按钮改为「更新 · N」。
   static String? _title(AppBarItem item) => switch (item) {
@@ -64,8 +64,8 @@ class NativeBarButtons extends StatelessWidget {
   static bool _isText(AppBarItem item) => _title(item) != null;
 
   static double trailingWidth(BuildContext context, List<AppBarItem> items) {
-    if (items.isEmpty) return _margin;
-    var width = _margin + 8;
+    if (items.isEmpty) return margin;
+    var width = margin + 8;
     for (final (index, item) in items.indexed) {
       if (index > 0 && (_isText(item) || _isText(items[index - 1]))) {
         width += 12;
@@ -145,6 +145,28 @@ class CupertinoBarButton extends StatelessWidget {
 
   final AppBarItem item;
 
+  static const _maxScale = 1.3;
+
+  /// 一排按钮的宽度，与 [build] 的尺寸一致。
+  static double rowWidth(BuildContext context, List<AppBarItem> items) {
+    var width = 0.0;
+    for (final item in items) {
+      if (item.text case final text? when item.menu == null) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: const TextStyle(fontSize: 17)),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: _maxScale),
+        )..layout();
+        width += math.max(44, painter.width + 20);
+        painter.dispose();
+      } else {
+        width += 48;
+      }
+    }
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final blue = AppleColors.blue.resolveFrom(context);
@@ -169,7 +191,7 @@ class CupertinoBarButton extends StatelessWidget {
       return badge(
         // 导航栏里的文字按钮，字号最多放大到 1.3 倍，给标题留位置。
         MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
+          maxScaleFactor: _maxScale,
           child: c.CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             minimumSize: const Size.square(44),
