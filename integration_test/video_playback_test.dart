@@ -381,8 +381,16 @@ void main() {
     }) => tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          home: VideoPlayerPage(sourceId: source, itemId: item, unitId: unitId),
+        // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
+        child: AppNativeControlsScope(
+          enabled: false,
+          child: MaterialApp(
+            home: VideoPlayerPage(
+              sourceId: source,
+              itemId: item,
+              unitId: unitId,
+            ),
+          ),
         ),
       ),
     );
