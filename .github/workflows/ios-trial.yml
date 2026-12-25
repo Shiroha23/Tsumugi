@@ -29,7 +29,12 @@ jobs:
       - run: flutter pub get
       # 去掉 SDK 里没有的选中图标接口；把搜索框旁的关闭按钮算进可点范围。
       - name: Patch uikit_tab_bar
-        run: patch -p1 -d "$PUB_CACHE/hosted/pub.dev/uikit_tab_bar-0.5.1" < integration_test/native_controls/uikit_tab_bar.patch
+        run: |
+          # 缓存里可能是上次改过的包，先换回原版。
+          p="$PUB_CACHE/hosted/pub.dev/uikit_tab_bar-0.5.1"
+          rm -rf "$p"
+          flutter pub get
+          patch -p1 -d "$p" < integration_test/native_controls/uikit_tab_bar.patch
       - run: dart run build_runner build
       - run: flutter build ios --release --no-codesign -t integration_test/native_controls/search_trial.dart
       - name: Package unsigned IPA
