@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app/app.dart';
+import 'app/binding.dart';
 import 'features/settings/about/native_licenses.dart';
 import 'shared/appearance/appearance_preferences.dart';
 import 'shared/webview/providers.dart';
@@ -10,7 +11,7 @@ import 'sources/registry/providers.dart';
 import 'sources/runtime/no_retry.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding.ensureInitialized();
   // 视频播放（libmpv，architecture §6.4）。
   MediaKit.ensureInitialized();
   // 原生组件（libmpv / FFmpeg 等）的许可证，「关于 → 第三方许可证」中显示（architecture §6.4.1）。
