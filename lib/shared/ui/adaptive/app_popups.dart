@@ -39,6 +39,7 @@ class AppDialogAction<T> {
   }
 }
 
+/// [actionSheet] 为 true 时 iOS 改用操作表（清空这类操作，ios.md §4.7）。
 /// [sheet] 为 true 时安卓改用底部面板，内容须为 [AppDialog.sheet] 的 [AppDialog]。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
@@ -49,6 +50,7 @@ Future<T?> showAppDialog<T>({
   WidgetBuilder? builder,
   bool barrierDismissible = true,
   bool sheet = false,
+  bool actionSheet = false,
 }) {
   assert(
     builder == null
@@ -80,6 +82,26 @@ Future<T?> showAppDialog<T>({
       isScrollControlled: true,
       dismissible: barrierDismissible,
       builder: builder ?? standard,
+    );
+  }
+  if (_cupertino(context) && builder == null) {
+    if (actionSheet) {
+      return _showCupertinoActionSheet<T>(
+        context,
+        title: title,
+        message: content,
+        actions: [
+          for (final action in actions!)
+            if (action.label != '取消') action,
+        ],
+        cancel: actions.firstWhere((action) => action.label == '取消'),
+      );
+    }
+    return _showCupertinoAlert<T>(
+      context,
+      title: title!,
+      content: content!,
+      actions: actions!,
     );
   }
   return showDialog<T>(
@@ -180,7 +202,11 @@ class AppDialog<T> extends StatelessWidget {
     required this.content,
     required this.actions,
     this.sheet = false,
+    this.alert = false,
   });
+
+  /// iOS 画成警告框；用于内容很少、只是多了一个输入框的流程。
+  final bool alert;
 
   /// 安卓画成底部面板的内容，与 [showAppDialog] 的 `sheet` 一起用。
   final bool sheet;
@@ -241,6 +267,13 @@ class AppDialog<T> extends StatelessWidget {
         actions: [
           for (final action in actions) _PopupActionButton(action: action),
         ],
+      );
+    }
+    if (alert) {
+      return _CupertinoAlert<T>(
+        title: title,
+        content: content,
+        actions: actions,
       );
     }
     final colors = AppColors.of(context);
@@ -304,31 +337,11 @@ Future<T?> showAppActionSheet<T>({
   }
   final cancelAction =
       cancel ?? AppDialogAction<T>(label: '取消', onPressed: () => null);
-  return showAppSheet<T>(
-    context: context,
-    builder: (context) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (title != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: DefaultTextStyle(
-                  style: Theme.of(context).textTheme.titleMedium!,
-                  child: title,
-                ),
-              ),
-            for (final action in actions)
-              _PopupActionButton(action: action, row: true),
-            const AppDivider(height: 1),
-            _PopupActionButton(action: cancelAction, row: true),
-          ],
-        ),
-      ),
-    ),
+  return _showCupertinoActionSheet<T>(
+    context,
+    title: title,
+    actions: actions,
+    cancel: cancelAction,
   );
 }
 
@@ -472,58 +485,7 @@ Future<T?> showAppMenu<T>({
     });
     return result.future;
   }
-  final theme = Theme.of(context);
-  final colors = AppColors.of(context);
-  return showMenu<T>(
-    context: context,
-    position: position,
-    popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
-    semanticLabel: '操作菜单',
-    elevation: 0,
-    shadowColor: Colors.transparent,
-    surfaceTintColor: Colors.transparent,
-    color: tsumugiSurface(colors, theme.brightness),
-    shape: RoundedRectangleBorder(
-      borderRadius: const BorderRadius.all(Radius.circular(10)),
-      side: BorderSide(color: colors.divider),
-    ),
-    items: [
-      for (final item in items) ...[
-        if (item.dividerBefore) const PopupMenuDivider(),
-        PopupMenuItem<T>(
-          value: item.value,
-          height: _controlTarget(context),
-          child: IconTheme.merge(
-            data: IconThemeData(
-              color: item.isDestructive ? theme.colorScheme.error : colors.text,
-            ),
-            child: Builder(
-              builder: (context) => DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: IconTheme.of(context).color,
-                  fontWeight: item.selected ? FontWeight.w700 : null,
-                ),
-                child: Semantics(
-                  selected: item.selected,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 12,
-                    children: [
-                      if (item.selected || item.icon != null)
-                        Icon(item.selected ? Icons.check : item.icon, size: 20),
-                      Flexible(child: Text(item.label)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ],
-  );
+  return _showCupertinoMenu(context, position, items);
 }
 
 List<Widget> _menuItems<T>(
@@ -689,10 +651,9 @@ class AppMenuChip<T> extends StatelessWidget {
 }
 
 class _PopupActionButton<T> extends StatelessWidget {
-  const _PopupActionButton({required this.action, this.row = false});
+  const _PopupActionButton({required this.action});
 
   final AppDialogAction<T> action;
-  final bool row;
 
   @override
   Widget build(BuildContext context) {
@@ -719,17 +680,13 @@ class _PopupActionButton<T> extends StatelessWidget {
         child: Text(action.label),
       );
     }
-    final foreground = switch ((row, action.isDestructive, action.isDefault)) {
-      (true, true, _) => tsumugiDestructive,
-      (_, true, _) => Colors.white,
-      (false, false, true) => colors.onAccent,
-      _ => colors.text,
-    };
-    final background = switch ((row, action.isDestructive, action.isDefault)) {
-      (true, _, _) => Colors.transparent,
-      (_, true, _) => tsumugiDestructive,
-      (_, _, true) => colors.accent,
-      _ => colors.selected,
+    final (foreground, background) = switch (action) {
+      AppDialogAction(isDestructive: true) => (
+        Colors.white,
+        tsumugiDestructive,
+      ),
+      AppDialogAction(isDefault: true) => (colors.onAccent, colors.accent),
+      _ => (colors.text, colors.selected),
     };
     return TextButton(
       onPressed: action._activate(context),
@@ -739,28 +696,18 @@ class _PopupActionButton<T> extends StatelessWidget {
             foreground: foreground,
             background: background,
           ).copyWith(
-            padding: WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: row ? 24 : 16, vertical: 8),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
             minimumSize: const WidgetStatePropertyAll(Size(36, 36)),
-            alignment: row
-                ? AlignmentDirectional.centerStart
-                : Alignment.center,
+            alignment: Alignment.center,
             visualDensity: VisualDensity.standard,
             tapTargetSize: _tapTargetSize(context),
             textStyle: const WidgetStatePropertyAll(
               TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
             ),
           ),
-      child: row && action.icon != null
-          ? Row(
-              spacing: 16,
-              children: [
-                Icon(action.icon, size: 20),
-                Flexible(child: Text(action.label)),
-              ],
-            )
-          : _actionLabel(action),
+      child: _actionLabel(action),
     );
   }
 }

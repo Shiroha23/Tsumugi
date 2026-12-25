@@ -91,7 +91,7 @@ class AppListTile extends StatelessWidget {
         leading: leading,
         trailing: trailing,
         onTap: onTap,
-        onLongPress: onLongPress,
+        onLongPress: onLongPress == null ? null : (_) => onLongPress!(),
         enabled: enabled,
         minHeight: minTileHeight ?? 48,
       );

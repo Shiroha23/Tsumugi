@@ -115,6 +115,13 @@ class SearchItemCard extends ConsumerWidget {
         onTap ??
         () =>
             openSearchItem(context, sourceId: sourceId, type: type, item: item),
+    previewShape: shape,
+    preview: CoverImage(
+      sourceId: sourceId,
+      url: item.cover,
+      headers: item.coverHeaders,
+      expand: true,
+    ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
