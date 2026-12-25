@@ -216,6 +216,21 @@ class SourceAppPage extends ConsumerWidget {
           : ContentSwitchFade(selection: tab, child: content);
     }
 
+    final bottomTabs = showTabs && !topTabs
+        ? AppNavigationBar(
+            selectedIndex: selected,
+            onDestinationSelected: (index) => controller.selectTab(keys[index]),
+            destinations: [
+              for (final entry in tabs)
+                AppNavigationDestination(
+                  icon: Icon(_tabIcon(entry.icon)),
+                  selectedIcon: Icon(_tabIcon(entry.icon, selected: true)),
+                  label: entry.title,
+                ),
+            ],
+          )
+        : null;
+
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
@@ -351,34 +366,22 @@ class SourceAppPage extends ConsumerWidget {
                 index: searching ? 1 : 0,
                 sizing: StackFit.expand,
                 children: [
-                  Column(
-                    children: [
-                      Expanded(
-                        child: Row(children: [Expanded(child: tabContent())]),
-                      ),
-                      if (showTabs && !topTabs) ...[
-                        // 安卓的底栏靠底色区分，没有分隔线。
-                        if (AppPlatformStyle.of(context) !=
-                            AppPlatformStyle.material)
-                          const AppDivider(height: 1),
-                        AppNavigationBar(
-                          selectedIndex: selected,
-                          onDestinationSelected: (index) =>
-                              controller.selectTab(keys[index]),
-                          destinations: [
-                            for (final entry in tabs)
-                              AppNavigationDestination(
-                                icon: Icon(_tabIcon(entry.icon)),
-                                selectedIcon: Icon(
-                                  _tabIcon(entry.icon, selected: true),
-                                ),
-                                label: entry.title,
-                              ),
-                          ],
+                  if (cupertino)
+                    // 内容从标签栏下面滚过（ios.md §3.1）。
+                    Scaffold(
+                      extendBody: true,
+                      body: tabContent(),
+                      bottomNavigationBar: bottomTabs,
+                    )
+                  else
+                    Column(
+                      children: [
+                        Expanded(
+                          child: Row(children: [Expanded(child: tabContent())]),
                         ),
+                        ?bottomTabs,
                       ],
-                    ],
-                  ),
+                    ),
                   if (searching)
                     SourceSearchResults(
                       sourceId: source.id,

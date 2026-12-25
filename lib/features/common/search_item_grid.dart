@@ -182,9 +182,10 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
                 SliverFillRemaining(hasScrollBody: false, child: placeholder)
               else if (widget.list && cupertino)
                 SliverPadding(
-                  padding: searchItemGridInsets(
-                    context,
-                  ).copyWith(top: 0, bottom: loading || error != null ? 0 : 30),
+                  padding: searchItemGridInsets(context).copyWith(
+                    top: 0,
+                    bottom: loading || error != null ? 0 : null,
+                  ),
                   sliver: initialLoading
                       ? const SliverToBoxAdapter(
                           child: SkeletonBox(height: 384, radius: 12),
@@ -315,9 +316,10 @@ EdgeInsets searchItemGridInsets(BuildContext context) =>
         context,
         besideRail: false,
       ).copyWith(top: _gridPadding, bottom: 24),
-      AppPlatformStyle.cupertino => cupertinoPageInsets(
-        context,
-      ).copyWith(top: _gridPadding, bottom: 30),
+      AppPlatformStyle.cupertino => cupertinoPageInsets(context).copyWith(
+        top: _gridPadding,
+        bottom: 30 + MediaQuery.paddingOf(context).bottom,
+      ),
       AppPlatformStyle.fluent => const EdgeInsets.all(_gridPadding),
     };
 

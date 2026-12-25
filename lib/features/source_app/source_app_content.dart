@@ -116,7 +116,12 @@ class SourceAppContent extends StatelessWidget {
             sectionSliver(index),
           if (AppPlatformStyle.of(context) == AppPlatformStyle.material)
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          if (cupertino) const SliverToBoxAdapter(child: SizedBox(height: 30)),
+          if (cupertino)
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 30 + MediaQuery.paddingOf(context).bottom,
+              ),
+            ),
         ],
       ),
     );

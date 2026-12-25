@@ -105,10 +105,10 @@ class SourcesLauncherPage extends ConsumerWidget {
 bool _material(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;
 
-/// iOS 的搜索入口随内容滚动；安卓固定在页面顶部，宽屏在侧栏。
+/// iPad 竖屏的搜索入口随内容滚动。iPhone 在标签栏，宽屏在侧栏；安卓固定在页面顶部。
 bool _searchInPage(BuildContext context) =>
     AppPlatformStyle.of(context) != AppPlatformStyle.material &&
-    WindowClass.of(context) != WindowClass.expanded;
+    WindowClass.of(context) == WindowClass.medium;
 
 class _Body extends ConsumerWidget {
   const _Body({
@@ -229,7 +229,11 @@ class _Body extends ConsumerWidget {
           ),
         if (plain.isNotEmpty)
           SliverToBoxAdapter(child: _SearchOnlyGroup(sources: plain)),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: 24 + (material ? 0 : MediaQuery.paddingOf(context).bottom),
+          ),
+        ),
       ],
     );
   }
