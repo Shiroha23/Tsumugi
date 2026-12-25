@@ -22,11 +22,13 @@ jobs:
       # 换包名与名称，装上后不会覆盖正式的 Tsumugi。
       - name: Use a separate app identity
         run: |
-          sed -i '' 's/io\.github\.tsumugi\.tsumugi;/io.github.tsumugi.tsumugi.trial;/' ios/Runner.xcodeproj/project.pbxproj
-          plutil -replace CFBundleDisplayName -string "玻璃试用" ios/Runner/Info.plist
+          sed -i '' 's/io\.github\.tsumugi\.tsumugi;/io.github.tsumugi.tsumugi.trial2;/' ios/Runner.xcodeproj/project.pbxproj
+          plutil -replace CFBundleDisplayName -string "搜索试用" ios/Runner/Info.plist
+          # uikit_tab_bar 要求 iOS 15.6 起。
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.6;/' ios/Runner.xcodeproj/project.pbxproj
       - run: flutter pub get
       - run: dart run build_runner build
-      - run: flutter build ios --release --no-codesign -t integration_test/native_controls/trial.dart
+      - run: flutter build ios --release --no-codesign -t integration_test/native_controls/search_trial.dart
       - name: Package unsigned IPA
         run: |
           plutil -p build/ios/iphoneos/Runner.app/Info.plist | grep -E "CFBundle(Identifier|DisplayName)|DTSDKName"
@@ -34,9 +36,9 @@ jobs:
           plutil -extract DTSDKName raw build/ios/iphoneos/Runner.app/Info.plist | grep -E "^iphoneos(2[6-9])"
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr tsumugi-glass-trial-unsigned.ipa Payload
+          zip -qr tsumugi-search-trial-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: tsumugi-glass-trial
-          path: tsumugi-glass-trial-unsigned.ipa
+          name: tsumugi-search-trial
+          path: tsumugi-search-trial-unsigned.ipa
           retention-days: 14
