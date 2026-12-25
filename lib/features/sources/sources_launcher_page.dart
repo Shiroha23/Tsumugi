@@ -100,11 +100,6 @@ class SourcesLauncherPage extends ConsumerWidget {
 bool _material(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;
 
-/// iPad 竖屏的搜索入口随内容滚动。iPhone 在标签栏，宽屏在侧栏；安卓固定在页面顶部。
-bool _searchInPage(BuildContext context) =>
-    AppPlatformStyle.of(context) != AppPlatformStyle.material &&
-    WindowClass.of(context) == WindowClass.medium;
-
 class _Body extends ConsumerWidget {
   const _Body({
     required this.launchable,
@@ -118,7 +113,6 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final searchInPage = _searchInPage(context);
     if (launchable.isEmpty && searchOnly.isEmpty) {
       if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
         return CustomScrollView(
@@ -128,7 +122,6 @@ class _Body extends ConsumerWidget {
       }
       return CustomScrollView(
         slivers: [
-          if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
           const SliverFillRemaining(
             hasScrollBody: false,
             child: _EmptyLauncher(),
@@ -155,7 +148,6 @@ class _Body extends ConsumerWidget {
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return CustomScrollView(
       slivers: [
-        if (searchInPage) const SliverToBoxAdapter(child: SearchEntry()),
         if (material) SliverToBoxAdapter(child: _materialTop(context)),
         if (types.length > 1 && !material)
           SliverPadding(
@@ -246,8 +238,6 @@ class _LauncherSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomScrollView(
     slivers: [
-      if (_searchInPage(context))
-        const SliverToBoxAdapter(child: SearchEntry()),
       if (_material(context)) SliverToBoxAdapter(child: _materialTop(context)),
       _SourceGrid(
         count: 18,

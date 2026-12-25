@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/engine/declarative/template.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/platform_style.dart';
@@ -83,6 +84,7 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
                   }
                 },
               ),
+        sidebarRoot: !context.canPop(),
         titleWidget: const SourceTitle(source: null),
         body: const SearchItemGridSkeleton(),
       );
@@ -176,6 +178,7 @@ class SourceAppPage extends ConsumerWidget {
     final alignTitle =
         rail && !(ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
     final canSearch = supportsSourceSearch(source.manifest!);
+    final pad = CupertinoPadScope.of(context) != null;
 
     Widget tabContent() {
       final content = IndexedStack(
@@ -231,6 +234,11 @@ class SourceAppPage extends ConsumerWidget {
           )
         : null;
 
+    final searchField = SourceSearchField(
+      autofocus: true,
+      keyword: view.keyword,
+      onSubmit: controller.search,
+    );
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
@@ -247,12 +255,21 @@ class SourceAppPage extends ConsumerWidget {
               ),
         autoSizeFluentHeader: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
-        titleWidget: searching && !fluent
-            ? SourceSearchField(
-                autofocus: true,
-                keyword: view.keyword,
-                onSubmit: controller.search,
+        sidebarRoot: !searching && !context.canPop(),
+        // iPad：源名是大标题，搜索框在右上角（ios.md §3.3）。
+        title: pad ? source.name : null,
+        largeTitle: pad,
+        padSearch: pad && canSearch
+            ? (
+                label: '在此源中搜索',
+                onTap: controller.enterSearch,
+                field: searching ? searchField : null,
               )
+            : null,
+        titleWidget: pad
+            ? null
+            : searching && !fluent
+            ? searchField
             : Padding(
                 padding: EdgeInsetsDirectional.only(start: alignTitle ? 12 : 0),
                 child: SourceTitle(source: source),
@@ -309,7 +326,7 @@ class SourceAppPage extends ConsumerWidget {
             AppPageAction.custom(
               MaterialSourceSearchEntry(onTap: controller.enterSearch),
             )
-          else if (!fluent && !searching && canSearch)
+          else if (!fluent && !pad && !searching && canSearch)
             AppPageAction(
               label: '在此源中搜索',
               icon: Icons.search,

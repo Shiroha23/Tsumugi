@@ -39,6 +39,7 @@ import '../shared/widgets/content_switch_fade.dart';
 import '../shared/widgets/material_page_motion.dart';
 import '../sources/model/common.dart';
 import 'back_navigation.dart';
+import 'cupertino_pad_frame.dart';
 import 'framed_page.dart';
 import 'shell.dart';
 import 'single_shell_host.dart';
@@ -65,7 +66,10 @@ GoRouter router(Ref ref) {
   final style = ref.watch(routerPlatformStyleProvider);
   final fluent = style == AppPlatformStyle.fluent;
   final material = style == AppPlatformStyle.material;
-  final fullWindowKey = fluent ? rootKey : null;
+  final cupertino = style == AppPlatformStyle.cupertino;
+  // Windows 的导航窗格与 iPad 的侧边栏固定不动，页面在内层导航器里切换；
+  // 阅读器与播放页盖住整个窗口。
+  final fullWindowKey = fluent || cupertino ? rootKey : null;
   final contentRoutes = <RouteBase>[
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
@@ -411,7 +415,7 @@ GoRouter router(Ref ref) {
     routes: fluent
         ? [
             ShellRoute(
-              navigatorKey: ref.watch(fluentContentNavigatorKeyProvider),
+              navigatorKey: ref.watch(contentNavigatorKeyProvider),
               pageBuilder: (_, state, navigator) => AppRoutePage<void>(
                 key: state.pageKey,
                 child: navigator,
@@ -419,6 +423,17 @@ GoRouter router(Ref ref) {
                   location: state.uri.path,
                   child: content,
                 ),
+              ),
+              routes: contentRoutes,
+            ),
+          ]
+        : cupertino
+        ? [
+            ShellRoute(
+              navigatorKey: ref.watch(contentNavigatorKeyProvider),
+              pageBuilder: (_, state, navigator) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: CupertinoPadFrame(child: navigator),
               ),
               routes: contentRoutes,
             ),

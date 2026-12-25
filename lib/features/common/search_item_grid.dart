@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -388,12 +389,15 @@ SliverGridDelegateWithFixedCrossAxisCount cupertinoCoverGrid(
 }) {
   final window = WindowClass.of(context);
   final compact = window == WindowClass.compact;
+  final pad = CupertinoPadScope.of(context);
   final landscape = shape == CoverShape.landscape;
   final gap = compact ? 12.0 : 16.0;
   // 每列占用的宽度，已含列距。
   final step = switch (window) {
     WindowClass.compact => landscape ? 160 + gap : 110.0,
     _ when landscape => 236.0,
+    // iPad 按有没有侧边栏，不按宽度；切换途中逐帧过渡，列数不会先减后增。
+    _ when pad != null => 176 - 44 * pad.inset / CupertinoPadScope.contentStart,
     WindowClass.medium => 176.0,
     WindowClass.expanded => 132.0,
   };

@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/cover_shape.dart';
@@ -94,23 +95,25 @@ class _TouchCoverRowState extends State<TouchCoverRow>
               cardWidth / shape.aspectRatio +
               SearchItemCard.titleGap +
               SearchItemCard.titleHeight(context, lines: lines),
-          child: ListView.builder(
-            controller: _scroll,
-            primary: false,
-            scrollDirection: Axis.horizontal,
-            physics: loading ? const NeverScrollableScrollPhysics() : null,
-            // 多建一屏，让焦点可以移到视口之外的下一张。
-            scrollCacheExtent: const ScrollCacheExtent.viewport(1),
-            // 固定步长，尾端内边距扣除末张自带的列距。
-            padding: EdgeInsetsDirectional.only(
-              start: gutter,
-              end: gutter - gap,
-            ),
-            itemExtent: step,
-            itemCount: count.clamp(0, widget.limit),
-            itemBuilder: (context, index) => Padding(
-              padding: EdgeInsetsDirectional.only(end: gap),
-              child: widget.itemBuilder(context, index, lines),
+          child: CupertinoPadBleed(
+            builder: (context, bleed) => ListView.builder(
+              controller: _scroll,
+              primary: false,
+              scrollDirection: Axis.horizontal,
+              physics: loading ? const NeverScrollableScrollPhysics() : null,
+              // 多建一屏，让焦点可以移到视口之外的下一张。
+              scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+              // 固定步长，尾端内边距扣除末张自带的列距。
+              padding: EdgeInsetsDirectional.only(
+                start: gutter + bleed,
+                end: gutter - gap,
+              ),
+              itemExtent: step,
+              itemCount: count.clamp(0, widget.limit),
+              itemBuilder: (context, index) => Padding(
+                padding: EdgeInsetsDirectional.only(end: gap),
+                child: widget.itemBuilder(context, index, lines),
+              ),
             ),
           ),
         );

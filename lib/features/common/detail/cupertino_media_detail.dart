@@ -84,6 +84,13 @@ class _CupertinoDetailFrame extends StatelessWidget {
     final insets = cupertinoPageInsets(context);
     final type = AppTypography.of(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final width =
+        MediaQuery.sizeOf(context).width -
+        (CupertinoPadScope.of(context)?.inset ?? 0);
+    // 字号放大后减少章节的列数（§8）。
+    final columns = _cupertinoLargeText(context)
+        ? math.max(1, width ~/ 400)
+        : 3;
     final info = DefaultTextStyle.merge(
       style: type.body.copyWith(color: AppColors.of(context).textSecondary),
       textAlign: compact ? TextAlign.center : null,
@@ -190,7 +197,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
                   )
                 : SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
+                      crossAxisCount: columns,
                       crossAxisSpacing: 8,
                       mainAxisSpacing: 8,
                       // 一行标题加上下各 13；大字号时右侧的文字在标题下一行。

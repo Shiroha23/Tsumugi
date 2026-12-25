@@ -25,8 +25,9 @@ part 'providers.g.dart';
 GlobalKey<NavigatorState> rootNavigatorKey(Ref ref) =>
     GlobalKey<NavigatorState>(debugLabel: 'root');
 
-final fluentContentNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
-  (ref) => GlobalKey<NavigatorState>(debugLabel: 'fluent-content'),
+/// 固定的导航窗格（Windows）或侧边栏（iPad）里面的内容导航器。
+final contentNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => GlobalKey<NavigatorState>(debugLabel: 'content'),
 );
 
 /// 根 ScaffoldMessenger（`MaterialApp.scaffoldMessengerKey`），用于 `tsumugi.ui.toast`。
@@ -75,7 +76,7 @@ SourceVerification sourceVerification(Ref ref) => RegistrySourceVerification(
 @Riverpod(keepAlive: true)
 ScriptUi webViewScriptUi(Ref ref) {
   final navigator = ref.watch(rootNavigatorKeyProvider);
-  final fluentContentNavigator = ref.watch(fluentContentNavigatorKeyProvider);
+  final fluentContentNavigator = ref.watch(contentNavigatorKeyProvider);
   return WebViewScriptUi(
     verifier: ref.watch(sourceVerifierProvider),
     isForeground: ref.watch(appInForegroundProvider),

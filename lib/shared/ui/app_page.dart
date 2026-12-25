@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
+import 'cupertino_layout.dart';
+import 'cupertino_pad.dart';
 import 'fluent_layout.dart';
 import 'platform_style.dart';
 import '../theme/app_tokens.dart';
@@ -61,6 +65,9 @@ class AppPage extends StatelessWidget {
     this.autoSizeFluentHeader = false,
     this.fluentCaptionBackOnly = false,
     this.fluentTitleSelector,
+    this.sidebarRoot = false,
+    this.grouped = false,
+    this.padSearch,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -74,6 +81,9 @@ class AppPage extends StatelessWidget {
     this.floatingActionButton,
     this.toolbarHeight,
   }) : search = null,
+       sidebarRoot = false,
+       grouped = false,
+       padSearch = null,
        subtitle = null,
        refreshEnabled = true,
        onRefresh = null,
@@ -107,6 +117,15 @@ class AppPage extends StatelessWidget {
   final bool autoSizeFluentHeader;
   final bool fluentCaptionBackOnly;
 
+  /// iPad：侧边栏里有这一页的入口，侧边栏显示时不放返回按钮（ios.md §3.3）。
+  final bool sidebarRoot;
+
+  /// iPad：大标题与 640 宽的分组列表对齐。
+  final bool grouped;
+
+  /// iPad：导航栏右侧的搜索入口；[field] 非空时正在搜索，原地换成输入框。
+  final ({String label, VoidCallback onTap, Widget? field})? padSearch;
+
   /// Places the selector inside the title's trailing space.
   final Widget? fluentTitleSelector;
   final RefreshCallback? onRefresh;
@@ -125,6 +144,7 @@ class AppPage extends StatelessWidget {
   /// 导航栏按钮的外观见 docs/design/ios.md §3.2。
   Widget _cupertinoFrame(BuildContext context) {
     final native = AppNativeControls.of(context);
+    final pad = CupertinoPadScope.of(context);
     final more = [
       for (final action in actions)
         if (action.overflow && action.onPressed != null)
@@ -147,6 +167,7 @@ class AppPage extends StatelessWidget {
         AppBarItem(label: '更多', icon: Icons.more_horiz, menu: more),
     ];
     final leadingItem = switch (leading) {
+      _ when sidebarRoot && (pad?.sidebar ?? false) => null,
       final AppIconButton button => AppBarItem.fromButton(button),
       _
           when !largeTitle &&
@@ -158,6 +179,7 @@ class AppPage extends StatelessWidget {
         ),
       _ => null,
     };
+    if (pad != null) return _padFrame(context, pad, leadingItem, items, native);
     final height = toolbarHeight ?? kToolbarHeight;
     final heading = titleWidget ?? (title == null ? null : Text(title!));
     Widget? leadingSlot;
@@ -218,6 +240,213 @@ class AppPage extends StatelessWidget {
               ],
             )
           : content,
+    );
+  }
+
+  /// iPad 的页面框架（ios.md §3.3）：导航栏一行，大标题在它下面。
+  Widget _padFrame(
+    BuildContext context,
+    CupertinoPadScope pad,
+    AppBarItem? leadingItem,
+    List<AppBarItem> items,
+    bool native,
+  ) {
+    final theme = Theme.of(context);
+    final insets = cupertinoPageInsets(context);
+    final width = MediaQuery.sizeOf(context).width - pad.inset;
+    // 有标签栏时，中间是标签栏，最左是展开侧边栏的按钮。
+    final start =
+        insets.left + (pad.sidebar ? 0 : CupertinoPadScope.toggleExtent);
+    final side = pad.sidebar
+        ? double.infinity
+        : (width - pad.tabsWidth) / 2 - 12;
+    double itemsWidth(List<AppBarItem> items) => items.isEmpty
+        ? 0
+        : native
+        ? NativeBarButtons.trailingWidth(context, items) -
+              NativeBarButtons.margin
+        : CupertinoBarButton.rowWidth(context, items) + 8;
+    final search = padSearch;
+    final roomy =
+        side - insets.right - itemsWidth(items) >=
+        CupertinoBarSearchEntry.width;
+    final barItems = [
+      if (search != null && search.field == null && !roomy)
+        AppBarItem(
+          label: search.label,
+          icon: Icons.search,
+          onPressed: search.onTap,
+        ),
+      ...items,
+    ];
+    final trailing = insets.right + itemsWidth(barItems);
+    final leadingEnd = leadingItem == null ? start : start + 44 + 12;
+    final heading = titleWidget ?? (title == null ? null : Text(title!));
+    final scaler = MediaQuery.textScalerOf(context);
+    const titleSize = 34.0;
+    final titleHeight = largeTitle && heading != null
+        ? scaler.scale(titleSize) * 41 / titleSize + 8
+        : 0.0;
+    final below = search?.field != null && !roomy
+        ? PreferredSize(
+            preferredSize: const Size.fromHeight(52),
+            child: Padding(
+              padding: insets.copyWith(bottom: 8),
+              child: search!.field,
+            ),
+          )
+        : bottom;
+    final inline = largeTitle || heading == null
+        ? null
+        : Semantics(
+            header: true,
+            child: DefaultTextStyle.merge(
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: 17,
+                height: 22 / 17,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: heading,
+              ),
+            ),
+          );
+    final margin = math.max(leadingEnd, trailing);
+    final bar = PreferredSize(
+      preferredSize: Size.fromHeight(
+        CupertinoPadScope.barHeight +
+            titleHeight +
+            (below?.preferredSize.height ?? 0),
+      ),
+      child: Material(
+        color: theme.appBarTheme.backgroundColor,
+        child: Padding(
+          padding: EdgeInsets.only(left: pad.inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: CupertinoPadScope.barHeight,
+                  child: Stack(
+                    children: [
+                      if (inline != null)
+                        pad.sidebar
+                            ? Positioned.fill(
+                                left: margin,
+                                right: margin,
+                                child: Center(child: inline),
+                              )
+                            : Positioned(
+                                left: leadingEnd,
+                                width: math.max(0, side - leadingEnd),
+                                top: 0,
+                                bottom: 0,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: inline,
+                                ),
+                              ),
+                      if (native)
+                        Positioned.fill(
+                          left: start - NativeBarButtons.margin,
+                          right: insets.right - NativeBarButtons.margin,
+                          child: MediaQuery.removePadding(
+                            context: context,
+                            removeTop: true,
+                            child: NativeBarButtons(
+                              leading: leadingItem,
+                              items: barItems,
+                              toolbarHeight: CupertinoPadScope.barHeight,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        if (leadingItem != null)
+                          Positioned(
+                            left: start,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: CupertinoBarButton(leadingItem),
+                            ),
+                          ),
+                        Positioned(
+                          right: insets.right,
+                          top: 0,
+                          bottom: 0,
+                          child: Row(
+                            children: [
+                              for (final item in barItems)
+                                CupertinoBarButton(item),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (search != null && roomy)
+                        Positioned(
+                          right: trailing,
+                          width: CupertinoBarSearchEntry.width,
+                          top: 0,
+                          bottom: 0,
+                          child: Center(
+                            child:
+                                search.field ??
+                                CupertinoBarSearchEntry(
+                                  label: search.label,
+                                  onTap: search.onTap,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (titleHeight > 0)
+                  Container(
+                    height: titleHeight,
+                    alignment: Alignment.topLeft,
+                    padding: grouped
+                        ? EdgeInsets.symmetric(
+                            horizontal: cupertinoGroupInset(width),
+                          )
+                        : insets,
+                    child: Semantics(
+                      header: true,
+                      child: DefaultTextStyle.merge(
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: titleSize,
+                          height: 41 / titleSize,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: heading!,
+                      ),
+                    ),
+                  ),
+                if (below != null)
+                  SizedBox(height: below.preferredSize.height, child: below),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Scaffold(
+      appBar: bar,
+      floatingActionButton: floatingActionButton,
+      body: Padding(
+        padding: EdgeInsets.only(left: pad.inset),
+        child: slivers == null ? body! : CustomScrollView(slivers: slivers!),
+      ),
     );
   }
 

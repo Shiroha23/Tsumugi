@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/platform_style.dart';
@@ -103,6 +104,7 @@ class SourceAppContent extends StatelessWidget {
       context,
       CustomScrollView(
         primary: false,
+        clipBehavior: cupertinoPadClip(context),
         physics: cupertino
             ? cupertinoRefreshPhysics
             : const AlwaysScrollableScrollPhysics(),
