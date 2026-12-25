@@ -143,7 +143,7 @@ void main() {
         tester,
       ) async {
         for (final style in [
-          // 安卓更宽时按最小列宽 140 / 220 计算，见下一组。
+          // 安卓更宽时按最小列宽 120 / 220 计算，见下一组。
           if (window < 600) AppPlatformStyle.material,
           AppPlatformStyle.cupertino,
         ]) {
@@ -158,14 +158,30 @@ void main() {
       });
     }
 
-    // 列距 10 / 12，最小列宽 104 / 140，横版 160 / 220（android.md §2.3）。
+    testWidgets('安卓平板横竖屏的封面大小接近', (tester) async {
+      final sizes = <double>[];
+      // 1163×776 的平板：横屏减去展开的导航轨 280，左右边距各 24。
+      for (final (window, width) in [(776.0, 728.0), (1163.0, 835.0)]) {
+        final grid = await delegate(
+          tester,
+          AppPlatformStyle.material,
+          window,
+          (context) => materialCoverGrid(context, width),
+        );
+        sizes.add(gridColumnWidth(width, grid.crossAxisCount, 12));
+      }
+      expect(sizes[0], closeTo(136, .1));
+      expect(sizes[1], closeTo(129.2, .1));
+    });
+
+    // 列距 10 / 12，最小列宽手机 104、平板 120，横版 160 / 220（android.md §2.3）。
     for (final (window, shape, columns, gap) in [
       (320.0, CoverShape.portrait, 2, 10.0),
       (360.0, CoverShape.portrait, 3, 10.0),
       (599.0, CoverShape.portrait, 5, 10.0),
-      (720.0, CoverShape.portrait, 6, 12.0),
+      (720.0, CoverShape.portrait, 5, 12.0),
       (720.0, CoverShape.landscape, 3, 12.0),
-      (1000.0, CoverShape.portrait, 6, 12.0),
+      (1000.0, CoverShape.portrait, 7, 12.0),
       (1000.0, CoverShape.landscape, 4, 12.0),
     ]) {
       testWidgets('Android 宽 $window ${shape.name} 为 $columns 列', (
@@ -383,8 +399,8 @@ void main() {
               closeTo((860 - 64 - (iosColumns - 1) * 16) / iosColumns, .01),
             );
           case AppPlatformStyle.material:
-            // 与封面网格同宽：920 减去左右 24，竖版 5 列、横版 3 列，间距 12。
-            final columns = id == 'com.example.l' ? 3 : 5;
+            // 与封面网格同宽：920 减去左右 24，竖版 6 列、横版 3 列，间距 12。
+            final columns = id == 'com.example.l' ? 3 : 6;
             expect(
               cover.width,
               closeTo((920 - 48 - (columns - 1) * 12) / columns, .01),

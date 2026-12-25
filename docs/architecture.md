@@ -897,7 +897,7 @@ UI(explore) → exploreSources（已启用、清单可用、提供分类或声�
   - 不提供发现页的源：正文直接是源内搜索框与结果网格。
   - 源内搜索：只对本源调用 `search(keyword, page)`，受 `searchTimeoutProvider` 限时，结果逐页追加；
     搜索状态与分类列表状态分开，退出搜索回到原分类且保留已加载的页与滚动位置。
-- 封面网格：封面 3:4（源声明了其他比例时见 §4.8.4「封面比例」），最小列宽窄屏 104、宽屏 140（Android 从窗口宽 840 起用 140，600–839 仍为 104，因此 720 宽时排 5 列，见 `design/android.md` §2；iOS / iPadOS 的列数见 `design/ios.md` §2），标题最多两行；滚动接近底部时自动加载下一页，翻页失败保留已加载条目并在末尾显示「重试」。
+- 封面网格：封面 3:4（源声明了其他比例时见 §4.8.4「封面比例」），最小列宽窄屏 104、宽屏 140（Android 宽屏一律为 120，横竖屏大小接近，见 `design/android.md` §2；iOS / iPadOS 的列数见 `design/ios.md` §2），标题最多两行；滚动接近底部时自动加载下一页，翻页失败保留已加载条目并在末尾显示「重试」。
   卡片是新的共用组件 `SearchItemCard`（`features/common/`，与 `SearchItemTile` 并列，复用 `CoverImage` 与 `openSearchItem`），
   以后搜索页、发现页改为网格时直接复用。
 - 条目点击按类型打开详情（`openSearchItem`）；出错用 `SourceErrorView`
