@@ -44,6 +44,12 @@ def label(node):
 
 TABS = ["收藏", "源", "我的", "搜索"]
 
+# 取不到无障碍树时按位置点按（iPhone 17e，390×844，iOS 26 的布局，ios.md §3.1、§3.2）。
+FALLBACK = {
+    "收藏": (67, 792), "源": (160, 792), "我的": (253, 792), "搜索": (338, 792),
+    "返回": (38, 75), "源菜单": (352, 75), "管理": (345, 75), "清除全部历史": (352, 75),
+}
+
 
 def center(found, text):
     """标签以 text 开头的元素中，取第一个有大小的；完全相同的优先。
@@ -82,11 +88,9 @@ def wait_for(text, timeout=20):
 
 
 def step(name, target, expected, seconds=0.15):
-    """点按 target（标签文字或坐标），等到出现 expected，截图。"""
+    """点按标签为 target 的元素，等到出现 expected，截图。"""
     found = attempt(tree)
-    point = target
-    if isinstance(target, str):
-        point = None if isinstance(found, str) else center(found, target)
+    point = FALLBACK.get(target) if isinstance(found, str) else center(found, target)
     if point is None:
         ok, sent = False, f"没有找到「{target}」"
     else:
@@ -102,9 +106,9 @@ def step(name, target, expected, seconds=0.15):
 
 
 def hits(when, texts):
-    found = tree(f"{when}-tree")
+    found = attempt(lambda: tree(f"{when}-tree"))
     for text in texts:
-        point = center(found, text)
+        point = FALLBACK.get(text) if isinstance(found, str) else center(found, text)
         key = f"{text}@{when}"
         if point is None:
             report["hits"][key] = "not in tree"
@@ -124,6 +128,7 @@ def launch():
     sim.run("xcrun", "simctl", "launch", sim.UDID, BUNDLE)
     if not wait_for("示例作品", 60):
         failed.append("launch")
+        report["launch"] = attempt(lambda: len(tree()))
     time.sleep(3)
 
 
