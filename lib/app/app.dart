@@ -18,6 +18,7 @@ import 'access_keys.dart';
 import 'app_scroll_behavior.dart';
 import 'app_shortcuts.dart';
 import 'back_navigation.dart';
+import 'reduce_motion.dart';
 import 'router.dart';
 import 'theme.dart';
 import 'window_chrome.dart';
@@ -131,7 +132,11 @@ class TsumugiApp extends ConsumerWidget {
           : kThemeAnimationDuration,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
-      builder: frame,
+      builder: style == AppPlatformStyle.cupertino
+          ? (context, child) => ReduceMotion(
+              child: Builder(builder: (context) => frame(context, child)),
+            )
+          : frame,
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
