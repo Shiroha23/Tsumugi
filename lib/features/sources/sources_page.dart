@@ -191,15 +191,12 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         await ref.read(installedSourcesProvider().future);
       },
       actions: [
-        AppPageAction.custom(
-          AppIconButton(
+        AppPageAction.bar(
+          AppBarItem(
             onPressed: _openRepositories,
             label: updates > 0 ? '规则仓库，$updates 个可更新' : '规则仓库',
-            icon: Badge(
-              isLabelVisible: updates > 0,
-              label: Text('$updates'),
-              child: const AppIcon(Icons.inventory_2_outlined),
-            ),
+            icon: Icons.inventory_2_outlined,
+            badge: updates,
           ),
         ),
         AppPageAction(onPressed: _import, label: '导入源', icon: Icons.add),

@@ -34,6 +34,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
@@ -106,12 +107,18 @@ class _App {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: Consumer(
-          builder: (context, ref, _) {
-            // 与 TsumugiApp 一样在启动时创建下载队列。
-            ref.watch(downloadManagerProvider);
-            return MaterialApp.router(routerConfig: ref.watch(routerProvider));
-          },
+        // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
+        child: AppNativeControlsScope(
+          enabled: false,
+          child: Consumer(
+            builder: (context, ref, _) {
+              // 与 TsumugiApp 一样在启动时创建下载队列。
+              ref.watch(downloadManagerProvider);
+              return MaterialApp.router(
+                routerConfig: ref.watch(routerProvider),
+              );
+            },
+          ),
         ),
       ),
     );

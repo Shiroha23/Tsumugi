@@ -1,0 +1,207 @@
+part of 'adaptive.dart';
+
+/// 导航栏上的一个按钮（ios.md §3.2）。
+class AppBarItem {
+  const AppBarItem({
+    required this.label,
+    this.icon,
+    this.text,
+    this.badge = 0,
+    this.busy = false,
+    this.onPressed,
+    this.menu,
+  }) : assert(icon != null || text != null);
+
+  /// 导航栏的 `leading` 仍由各平台共用的 [AppIconButton] 声明。
+  AppBarItem.fromButton(AppIconButton button)
+    : this(
+        label: button.label,
+        icon: _iconOf(button.icon),
+        onPressed: button.onPressed,
+      );
+
+  /// 读屏的名称。
+  final String label;
+  final IconData? icon;
+
+  /// 有值时显示文字而不是图标。
+  final String? text;
+
+  /// 大于 0 时提示有几个可更新。
+  final int badge;
+
+  /// 正在进行：不可点；旧系统把图标换成活动指示器，系统工具栏里只变灰。
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  /// 非空时点按展开菜单，不用 [onPressed]。
+  final List<AppMenuItem<VoidCallback>>? menu;
+}
+
+/// iOS 26 导航栏的按钮：返回与右侧按钮合在一个系统工具栏里，叠在导航栏上，
+/// 标题两侧用 [leadingWidth] 与 [trailingWidth] 留出位置。
+class NativeBarButtons extends StatelessWidget {
+  const NativeBarButtons({
+    super.key,
+    this.leading,
+    this.items = const [],
+    required this.toolbarHeight,
+  });
+
+  final AppBarItem? leading;
+  final List<AppBarItem> items;
+  final double toolbarHeight;
+
+  static const _margin = 16.0;
+  static const leadingWidth = _margin + 44 + 8;
+
+  /// 角标在 iOS 26 的工具栏上画不出来，数量改写在文字里；只有图标的按钮改为「更新 · N」。
+  static String? _title(AppBarItem item) => switch (item) {
+    AppBarItem(:final text, badge: > 0) => '${text ?? '更新'} · ${item.badge}',
+    AppBarItem(:final text) => text,
+  };
+
+  static bool _isText(AppBarItem item) => _title(item) != null;
+
+  static double trailingWidth(BuildContext context, List<AppBarItem> items) {
+    if (items.isEmpty) return _margin;
+    var width = _margin + 8;
+    for (final (index, item) in items.indexed) {
+      if (index > 0 && (_isText(item) || _isText(items[index - 1]))) {
+        width += 12;
+      }
+      if (_title(item) case final title?) {
+        final painter = TextPainter(
+          text: TextSpan(text: title, style: const TextStyle(fontSize: 17)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        width += painter.width + 32;
+        painter.dispose();
+      } else {
+        width += 44;
+      }
+    }
+    return width;
+  }
+
+  n.CNToolbarItem _item(String id, AppBarItem item) {
+    final title = _title(item);
+    final icon = title == null ? item.icon : null;
+    if (item.menu case final menu?) {
+      final native = _nativeMenu(menu);
+      return n.CNToolbarMenu(
+        id: id,
+        label: title ?? item.label,
+        icon: _symbol(icon),
+        customIcon: _glyph(icon),
+        enabled: menu.isNotEmpty,
+        items: native.entries,
+        onSelected: (path) => menu[native.indices[path.single]].value(),
+      );
+    }
+    return n.CNToolbarButton(
+      id: id,
+      label: title ?? item.label,
+      icon: _symbol(icon),
+      customIcon: _glyph(icon),
+      enabled: item.onPressed != null && !item.busy,
+      onPressed: item.onPressed,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (leading == null && items.isEmpty) return const SizedBox.shrink();
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: toolbarHeight,
+          child: Center(
+            child: n.CNToolbar(
+              tint: AppColors.of(context).text,
+              items: [
+                if (leading case final leading?) _item('leading', leading),
+                const n.CNToolbarSpace.flexible(),
+                for (final (index, item) in items.indexed) ...[
+                  // 文字按钮单独成一个胶囊，相邻的图标由系统合在一起。
+                  if (index > 0 && (_isText(item) || _isText(items[index - 1])))
+                    n.CNToolbarSpace.fixed(id: 'gap-$index'),
+                  _item('item-$index', item),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 26 以下导航栏的按钮：系统蓝的图标或文字，没有底色。
+class CupertinoBarButton extends StatelessWidget {
+  const CupertinoBarButton(this.item, {super.key});
+
+  final AppBarItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final blue = AppleColors.blue.resolveFrom(context);
+    Widget badge(Widget child, Offset? offset) => Badge(
+      isLabelVisible: item.badge > 0,
+      label: Text('${item.badge}'),
+      offset: offset,
+      child: child,
+    );
+    if (item.menu case final menu?) {
+      return IconTheme.merge(
+        data: IconThemeData(color: blue),
+        child: AppMenuButton<VoidCallback>(
+          tooltip: item.label,
+          icon: Icon(item.icon),
+          items: menu,
+          onSelected: (action) => action(),
+        ),
+      );
+    }
+    if (item.text case final text?) {
+      return badge(
+        // 导航栏里的文字按钮，字号最多放大到 1.3 倍，给标题留位置。
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: c.CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size.square(44),
+            onPressed: item.onPressed,
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 17,
+                color: item.onPressed == null ? null : blue,
+              ),
+            ),
+          ),
+        ),
+        const Offset(-6, 4),
+      );
+    }
+    return IconTheme.merge(
+      data: IconThemeData(color: blue),
+      child: AppIconButton(
+        label: item.label,
+        icon: item.busy
+            ? const c.CupertinoActivityIndicator()
+            : badge(
+                Icon(
+                  item.icon == Icons.arrow_back
+                      ? Icons.arrow_back_ios_new_rounded
+                      : item.icon,
+                ),
+                null,
+              ),
+        onPressed: item.busy ? null : item.onPressed,
+      ),
+    );
+  }
+}

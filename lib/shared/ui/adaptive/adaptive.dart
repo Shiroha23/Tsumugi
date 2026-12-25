@@ -47,6 +47,7 @@ part 'app_selection_button.dart';
 part 'app_slider.dart';
 part 'app_switch.dart';
 part 'app_text_field.dart';
+part 'cupertino_bar_buttons.dart';
 part 'cupertino_controls.dart';
 part 'cupertino_groups.dart';
 part 'cupertino_native.dart';

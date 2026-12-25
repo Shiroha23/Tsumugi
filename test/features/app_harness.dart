@@ -13,6 +13,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
@@ -30,6 +31,7 @@ class AppHarness {
     MemoryNovelReaderPreferencesStore? novelPreferences,
     MemoryExplorePreferencesStore? explorePreferences,
     this.style,
+    this.nativeControls = false,
     this.overrides = const [],
   }) : readerPreferences = readerPreferences ?? MemoryReaderPreferencesStore(),
        novelPreferences =
@@ -39,6 +41,9 @@ class AppHarness {
 
   final FakeFactory factory;
   final AppPlatformStyle? style;
+
+  /// iOS 26 的系统控件；测试里由控件包的 Flutter 回退代替显示。
+  final bool nativeControls;
 
   /// 额外的 provider 覆盖（追加在默认覆盖之后）。
   final List<Override> overrides;
@@ -116,7 +121,13 @@ class AppHarness {
         container: container,
         child: style == null
             ? root
-            : AppPlatformStyleScope(style: style!, child: root),
+            : AppPlatformStyleScope(
+                style: style!,
+                child: AppNativeControlsScope(
+                  enabled: nativeControls,
+                  child: root,
+                ),
+              ),
       ),
     );
     await tester.pumpAndSettle();
