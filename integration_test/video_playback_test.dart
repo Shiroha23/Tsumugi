@@ -557,7 +557,18 @@ void main() {
         () => find.textContaining('加载失败').evaluate().isNotEmpty,
         reason: '失败提示',
       );
-      expect(subtitleText(tester), '');
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // 没有提示条，原因写在字幕的位置（ios.md §4.6）；菜单里选中的是「关闭」。
+        expect(subtitleText(tester), contains('加载失败'));
+        final menu = tester.widget<AppMenuButton<Object?>>(
+          find.byWidgetPredicate(
+            (w) => w is AppMenuButton && w.tooltip == '字幕',
+          ),
+        );
+        expect(menu.items.singleWhere((item) => item.selected).label, '关闭');
+      } else {
+        expect(subtitleText(tester), '');
+      }
       expect(subtitlePrefs.values[sourceId], const SubtitleLabel('简体中文（GBK）'));
 
       // HLS 流自带的字幕轨：不交给 libmpv，由字幕层经代理会话取分片（#84）。这里是播放中途才选中：

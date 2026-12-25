@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -19,6 +21,8 @@ import 'package:tsumugi/sources/source.dart';
 
 import '../test/core/network/mock_support.dart' show mockLoginToken;
 import 'test_mock.dart';
+
+bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -86,26 +90,52 @@ void main() {
             },
           ),
     );
-    final complete = find.widgetWithText(AppButton, '完成');
+    // iOS 的「完成」是导航栏按钮（docs/design/ios.md §5.23）。
+    final complete = find.widgetWithText(
+      _ios ? CupertinoButton : AppButton,
+      '完成',
+    );
+    bool enabled() => switch (tester.widget(complete)) {
+      AppButton(:final onPressed) => onPressed != null,
+      CupertinoButton(:final onPressed) => onPressed != null,
+      _ => false,
+    };
     await until(
       tester,
       () =>
           error != null ||
           (find.text(loadedTitle).evaluate().isNotEmpty &&
               complete.evaluate().isNotEmpty &&
-              tester.widget<AppButton>(complete).onPressed != null),
+              enabled()),
     );
     expect(error, isNull);
     await tester.tap(complete);
-    await until(tester, () => completed != null || error != null);
+    // iOS 什么都没读到时留在页面里说明一次，再点「完成」才关闭。
+    final nothingRead = find.textContaining('没有读取到任何 Cookie');
+    await until(
+      tester,
+      () =>
+          completed != null ||
+          error != null ||
+          _ios && nothingRead.evaluate().isNotEmpty,
+    );
+    if (completed == null && error == null) {
+      expect(session.loginValues, isEmpty);
+      await tester.tap(complete);
+      await until(tester, () => completed != null || error != null);
+    }
     expect(error, isNull);
     expect(completed, isTrue);
   }
 
   Future<void> mount(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(
-      navigatorKey: navigator,
-      home: const Scaffold(body: Text('登录测试')),
+    // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
+    AppNativeControlsScope(
+      enabled: false,
+      child: MaterialApp(
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('登录测试')),
+      ),
     ),
   );
 
@@ -136,7 +166,8 @@ void main() {
       '令牌写入完成',
     );
     expect(session.loginValues, {'access_token': mockLoginToken});
-    expect(find.text('已保存 1 个登录令牌'), findsOneWidget);
+    // iOS 成功不弹提示条，页面关闭即可（ios.md §4.6）。
+    expect(find.text('已保存 1 个登录令牌'), _ios ? findsNothing : findsOneWidget);
     final result = await tester.runAsync(() => source.search('', 1));
     expect(result?.items.single.title, '已登录');
   });
@@ -204,7 +235,13 @@ void main() {
     expect(find.text('起始页'), findsOneWidget);
     expect(find.text('返回起始页'), findsNothing);
     expect(outsideRequests, 0);
-    await tester.tap(find.text('知道了'));
+    await tester.tap(
+      _ios
+          ? find.byWidgetPredicate(
+              (w) => w is CupertinoGlyphButton && w.label == '关闭提示',
+            )
+          : find.text('知道了'),
+    );
     await tester.pump();
     expect(notice, findsNothing);
     await tester.tap(
