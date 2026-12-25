@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
@@ -69,10 +70,14 @@ class _TouchCoverRowState extends State<TouchCoverRow>
         final double cardWidth;
         final double gap;
         if (compact) {
-          cardWidth = shape == CoverShape.landscape ? 200 : 104;
-          gap = AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
-              ? 12
-              : 10;
+          final cupertino =
+              AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+          final width = shape == CoverShape.landscape ? 200.0 : 104.0;
+          // iOS 的辅助功能字号下加宽，标题才放得下（ios.md §8）。
+          cardWidth = cupertino && cupertinoLargeText(context)
+              ? width * 1.5
+              : width;
+          gap = cupertino ? 12 : 10;
         } else {
           final grid = searchItemGridDelegate(
             context,

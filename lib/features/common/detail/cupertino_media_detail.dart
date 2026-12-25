@@ -18,10 +18,6 @@ Size _cupertinoCoverSize(
   },
 );
 
-/// 辅助功能字号（AX1 起 Body 为 28）：横排放不下的内容改为上下排。
-bool _cupertinoLargeText(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(17) >= 28;
-
 /// 主按钮与两个圆钮。手机上主按钮占满剩余宽，iPad 上按文字取宽。
 Widget _cupertinoActionRow(
   BuildContext context, {
@@ -29,7 +25,7 @@ Widget _cupertinoActionRow(
   required List<Widget> others,
 }) {
   final row = Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: others);
-  if (_cupertinoLargeText(context)) {
+  if (cupertinoLargeText(context)) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -88,9 +84,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
         MediaQuery.sizeOf(context).width -
         (CupertinoPadScope.of(context)?.inset ?? 0);
     // 字号放大后减少章节的列数（§8）。
-    final columns = _cupertinoLargeText(context)
-        ? math.max(1, width ~/ 400)
-        : 3;
+    final columns = cupertinoLargeText(context) ? math.max(1, width ~/ 400) : 3;
     final info = DefaultTextStyle.merge(
       style: type.body.copyWith(color: AppColors.of(context).textSecondary),
       textAlign: compact ? TextAlign.center : null,
@@ -204,7 +198,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
                       mainAxisExtent:
                           26 +
                           scaler.scale(17) * 22 / 17 +
-                          (_cupertinoLargeText(context)
+                          (cupertinoLargeText(context)
                               ? 2 + scaler.scale(13) * 22 / 17
                               : 0),
                     ),

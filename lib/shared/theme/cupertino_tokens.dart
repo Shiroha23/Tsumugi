@@ -60,6 +60,13 @@ abstract final class AppleColors {
     darkHighContrastColor: CupertinoColors.systemGrey.darkHighContrastColor,
   );
 
+  /// 系统蓝、红等颜色上的文字与图标。深色外观开启增强对比度时这些颜色变浅，
+  /// 白字只有 2.15 : 1，改用黑色（§8）。
+  static Color onColor(Brightness brightness, {required bool highContrast}) =>
+      highContrast && brightness == Brightness.dark
+      ? CupertinoColors.black
+      : CupertinoColors.white;
+
   /// 生成主题时还没有 context，按外观直接取值。
   static Color resolve(
     CupertinoDynamicColor color,

@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/app.dart' show appLocalizations;
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/shared/theme/cupertino_tokens.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -16,6 +17,7 @@ Widget _host(
   double textScale = 1,
   bool reduceMotion = false,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizations,
   theme: buildTheme(
     brightness,
     style: AppPlatformStyle.cupertino,

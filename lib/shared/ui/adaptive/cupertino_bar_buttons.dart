@@ -172,7 +172,10 @@ class CupertinoBarButton extends StatelessWidget {
     final blue = AppleColors.blue.resolveFrom(context);
     Widget badge(Widget child, Offset? offset) => Badge(
       isLabelVisible: item.badge > 0,
-      label: Text('${item.badge}'),
+      // 数量已写进按钮的读法；角标不随字号放大。
+      label: ExcludeSemantics(
+        child: Text('${item.badge}', textScaler: TextScaler.noScaling),
+      ),
       offset: offset,
       child: child,
     );
@@ -198,6 +201,9 @@ class CupertinoBarButton extends StatelessWidget {
             onPressed: item.onPressed,
             child: Text(
               text,
+              semanticsLabel: item.badge > 0
+                  ? '$text，${item.badge} 个可更新'
+                  : null,
               style: TextStyle(
                 fontSize: 17,
                 color: item.onPressed == null ? null : blue,

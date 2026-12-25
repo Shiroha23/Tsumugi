@@ -46,8 +46,9 @@ class CupertinoActionButton extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Text(
       label,
-      maxLines: 1,
+      maxLines: cupertinoLargeText(context) ? 2 : 1,
       overflow: TextOverflow.ellipsis,
+      textAlign: plain ? null : TextAlign.center,
       style: TextStyle(
         fontSize: large || plain ? 17 : 15,
         height: large || plain ? 22 / 17 : 20 / 15,
@@ -278,7 +279,7 @@ class CupertinoIconTile extends StatelessWidget {
         borderRadius: BorderRadius.all(Radius.circular(8)),
       ),
     ),
-    child: Icon(icon, size: 20, color: Colors.white),
+    child: Icon(icon, size: 20, color: AppColors.of(context).onAccent),
   );
 }
 
@@ -304,29 +305,37 @@ class CupertinoSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: large ? type.sectionTitle : type.groupTitle),
+    );
+    final stacked = cupertinoLargeText(context);
+    final action = switch (actionLabel) {
+      null => null,
+      final label => CupertinoActionButton(
+        key: actionKey,
+        label: label,
+        alignment: stacked
+            ? AlignmentDirectional.centerStart
+            : AlignmentDirectional.centerEnd,
+        onPressed: onAction,
+      ),
+    };
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        spacing: 12,
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: large ? type.sectionTitle : type.groupTitle,
-              ),
+      child: stacked
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [heading, ?action],
+            )
+          : Row(
+              spacing: 12,
+              children: [
+                Expanded(child: heading),
+                ?action,
+              ],
             ),
-          ),
-          if (actionLabel case final label?)
-            CupertinoActionButton(
-              key: actionKey,
-              label: label,
-              alignment: AlignmentDirectional.centerEnd,
-              onPressed: onAction,
-            ),
-        ],
-      ),
     );
   }
 }

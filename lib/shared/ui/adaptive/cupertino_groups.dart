@@ -117,19 +117,8 @@ class CupertinoSliverGroup extends StatelessWidget {
     final last = index == itemCount - 1;
     Widget item = itemBuilder(context, index);
     final key = item.key;
-    if (onReorder case final onReorder?) {
-      // 读屏时长按拖动不好用，另给上移、下移两个操作。
-      item = _CupertinoRowActions(
-        actions: {
-          if (!first)
-            const CustomSemanticsAction(label: '上移'): () =>
-                onReorder(index, index - 1),
-          if (!last)
-            const CustomSemanticsAction(label: '下移'): () =>
-                onReorder(index, index + 1),
-        },
-        child: item,
-      );
+    if (onReorder != null) {
+      item = _CupertinoRowActions(actions: null, child: item);
     }
     item = _CupertinoGroupScope(last: last, child: item);
     // 底色画在整组后面，这里只防止按下的底色超出圆角。
@@ -231,7 +220,7 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
 
   @override
   Widget build(BuildContext context) {
-    final stacked = MediaQuery.textScalerOf(context).scale(17) >= 28;
+    final stacked = cupertinoLargeText(context);
     final field = Semantics(
       label: widget.label,
       child: c.CupertinoTextField.borderless(
@@ -360,11 +349,11 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
   @override
   Widget build(BuildContext context) {
     if (_gone) return const SizedBox.shrink();
+    final outer = _CupertinoRowActions.maybeOf(context);
     return _CupertinoRowActions(
-      actions: {
-        ...?_CupertinoRowActions.maybeOf(context),
-        CustomSemanticsAction(label: widget.label): _run,
-      },
+      actions: outer != null && outer.actions == null
+          ? null
+          : {CustomSemanticsAction(label: widget.label): _run},
       child: ClipRect(
         child: Dismissible(
           key: widget.key!,
@@ -385,10 +374,10 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
                 child: ExcludeSemantics(
                   child: Text(
                     widget.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 17,
                       height: 22 / 17,
-                      color: Colors.white,
+                      color: AppColors.of(context).onAccent,
                     ),
                   ),
                 ),
@@ -434,18 +423,19 @@ class _CupertinoGroupScope extends InheritedWidget {
   bool updateShouldNotify(_CupertinoGroupScope old) => old.last != last;
 }
 
-/// 行外层提供的读屏操作（排序、左滑）。读屏聚焦的是行自己的节点，
+/// 行外层提供的读屏操作（左滑）。读屏聚焦的是行自己的节点，
 /// 挂在外层节点上的操作读不到，所以由 [CupertinoGroupRow] 取用。
+///
+/// 可排序的列表里 [actions] 为 null：SliverReorderableList 给每项包了一个带
+/// 「上移」「下移」等操作的读屏元素，行自己不能再带自定义操作，否则并不进去，
+/// 会多停一个没有名字的元素。这样的行左滑能做的事从点行打开的菜单里做。
 class _CupertinoRowActions extends InheritedWidget {
   const _CupertinoRowActions({required this.actions, required super.child});
 
-  final Map<CustomSemanticsAction, VoidCallback> actions;
+  final Map<CustomSemanticsAction, VoidCallback>? actions;
 
-  static Map<CustomSemanticsAction, VoidCallback>? maybeOf(
-    BuildContext context,
-  ) => context
-      .dependOnInheritedWidgetOfExactType<_CupertinoRowActions>()
-      ?.actions;
+  static _CupertinoRowActions? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CupertinoRowActions>();
 
   @override
   bool updateShouldNotify(_CupertinoRowActions old) => true;
@@ -567,8 +557,15 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final pressed = _pressed && (onTap != null || onLongPress != null);
     final body = TextStyle(fontSize: 17, height: 22 / 17, color: colors.text);
     final last = _CupertinoGroupScope.maybeOf(context)?.last ?? true;
-    // 辅助功能字号从 AX1 起，Body 为 28（HIG「Typography」）。
-    final stacked = MediaQuery.textScalerOf(context).scale(17) >= 28;
+    final stacked = cupertinoLargeText(context);
+    // 辅助功能字号下，文字与文字按钮换到标题下一行，标题也不再截断（§8）。
+    final below =
+        stacked &&
+        (row.trailing is Text || row.trailing is CupertinoActionButton);
+    Widget full(Widget child) =>
+        stacked && child is Text && child.maxLines != null && child.data != null
+        ? Text(child.data!, key: child.key, style: child.style)
+        : child;
     final value = row.value == null
         ? null
         : Text(
@@ -616,13 +613,17 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    DefaultTextStyle.merge(style: body, child: row.title),
+                    DefaultTextStyle.merge(style: body, child: full(row.title)),
                     if (row.subtitle case final subtitle?)
                       DefaultTextStyle.merge(
                         style: AppTypography.of(context).supporting,
-                        child: subtitle,
+                        child: full(subtitle),
                       ),
                     if (stacked) ?value,
+                    if (below)
+                      split
+                          ? Semantics(container: true, child: row.trailing)
+                          : row.trailing!,
                   ],
                 ),
               ),
@@ -633,10 +634,11 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               constraints: BoxConstraints(maxWidth: width * 0.65),
               child: dim(value),
             ),
-          if (split)
-            Semantics(container: true, child: row.trailing)
-          else
-            ?row.trailing,
+          if (!below)
+            if (split)
+              Semantics(container: true, child: row.trailing)
+            else
+              ?row.trailing,
           if (row.checked ?? false)
             Icon(Icons.check_rounded, size: 18, color: colors.accent),
           if (row.disclosure)
@@ -709,16 +711,20 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
         ),
       );
     }
+    final outer = _CupertinoRowActions.maybeOf(context);
+    final reorderable = outer != null && outer.actions == null;
     final merged = Semantics(
-      container: split,
-      customSemanticsActions: _CupertinoRowActions.maybeOf(context),
+      // 可以左滑或排序的行外面已有一个读屏元素（列表项），并进去，
+      // 否则会多停一个没有名字的元素。
+      container: split && outer == null,
+      customSemanticsActions: outer?.actions,
       button: onTap != null,
       enabled: row.onTap == null ? null : row.enabled,
       selected: row.checked,
       inMutuallyExclusiveGroup: row.checked == null ? null : true,
       child: result,
     );
-    return split ? merged : MergeSemantics(child: merged);
+    return split || reorderable ? merged : MergeSemantics(child: merged);
   }
 }
 
