@@ -62,6 +62,9 @@ class _NativeTabBar extends StatelessWidget {
   static const _margin = 21.0;
   static const _height = 62.0;
 
+  /// 控件包在胶囊上方给选中效果留的空位。
+  static const _top = 14.0;
+
   @override
   Widget build(BuildContext context) {
     Widget node({
@@ -106,7 +109,7 @@ class _NativeTabBar extends StatelessWidget {
         Positioned(
           left: _margin,
           right: _margin,
-          top: 0,
+          top: _top,
           height: _height,
           child: Row(
             children: [

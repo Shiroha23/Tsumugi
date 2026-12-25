@@ -222,8 +222,8 @@ void main() {
                 .evaluate())
           tester.getRect(find.byWidget(node.widget)),
       ];
-      expect(rects.first, Rect.fromLTWH(21, top, 348 / 4, 62));
-      expect(rects.last, Rect.fromLTWH(282, top, 348 / 4, 62));
+      expect(rects.first, Rect.fromLTWH(21, top + 14, 348 / 4, 62));
+      expect(rects.last, Rect.fromLTWH(282, top + 14, 348 / 4, 62));
 
       final hit = tester.hitTestOnBinding(rects.first.center);
       final native = tester.renderObject(find.byType(CNTabBar));
