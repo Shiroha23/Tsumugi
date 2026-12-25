@@ -51,15 +51,14 @@ class SourcesLauncherPage extends ConsumerWidget {
         launchable.isLoading || searchOnly.isLoading || preferences.isLoading;
 
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
-    Widget badge(Widget child, Offset offset) => Badge(
-      isLabelVisible: updates > 0,
-      label: Text('$updates'),
-      offset: offset,
-      child: child,
-    );
     final manage = AppIconButton(
       label: updates > 0 ? '源管理，$updates 个可更新' : '源管理',
-      icon: badge(const Icon(Icons.tune), const Offset(8, -8)),
+      icon: Badge(
+        isLabelVisible: updates > 0,
+        label: Text('$updates'),
+        offset: const Offset(8, -8),
+        child: const Icon(Icons.tune),
+      ),
       onPressed: () => context.push(SourcesRoutes.manage),
     );
 
@@ -76,19 +75,15 @@ class SourcesLauncherPage extends ConsumerWidget {
       actions: [
         if (material)
           AppPageAction.custom(manage)
-        else ...[
-          AppPageAction.custom(
-            badge(
-              AppButton(
-                variant: AppButtonVariant.text,
-                onPressed: () => context.push(SourcesRoutes.manage),
-                child: const Text('管理'),
-              ),
-              const Offset(-4, 4),
+        else
+          AppPageAction.bar(
+            AppBarItem(
+              label: '源管理',
+              text: '管理',
+              badge: updates,
+              onPressed: () => context.push(SourcesRoutes.manage),
             ),
           ),
-          AppPageAction.custom(const SizedBox(width: 8)),
-        ],
       ],
       body: loading
           ? const _LauncherSkeleton()

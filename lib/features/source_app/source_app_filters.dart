@@ -71,18 +71,15 @@ class SourceAppFilters extends StatelessWidget {
     final hidden = _inSheet(context, page);
     if (hidden.isEmpty) return null;
     final changed = hidden.where((filter) => filter.changed).length;
-    return AppPageAction.custom(
-      // 导航栏里的文字按钮，字号最多放大到 1.3 倍，给源名留位置。
-      MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.3,
-        child: CupertinoActionButton(
-          label: changed == 0 ? '筛选' : '筛选 · $changed',
-          onPressed: () => SourceAppFilters(
-            page: page,
-            controller: controller,
-            instance: instance,
-          ).openSheet(context),
-        ),
+    return AppPageAction.bar(
+      AppBarItem(
+        label: '筛选',
+        text: changed == 0 ? '筛选' : '筛选 · $changed',
+        onPressed: () => SourceAppFilters(
+          page: page,
+          controller: controller,
+          instance: instance,
+        ).openSheet(context),
       ),
     );
   }

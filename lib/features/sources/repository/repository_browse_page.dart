@@ -413,12 +413,11 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       gap: 12,
       actions: [
         if (repo.entries.isNotEmpty)
-          AppPageAction.custom(
-            AppMenuButton<VoidCallback>(
-              tooltip: '筛选',
-              icon: const Icon(Icons.filter_list_rounded),
-              onSelected: (change) => change(),
-              items: [
+          AppPageAction.bar(
+            AppBarItem(
+              label: '筛选',
+              icon: Icons.filter_list_rounded,
+              menu: [
                 item('全部类型', type == null, () => _type = null),
                 for (final t in MediaType.values)
                   if (types.contains(t))

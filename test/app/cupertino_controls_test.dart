@@ -1,0 +1,655 @@
+// iOS 的标签栏、导航栏按钮与弹出层在两条路径上的行为：iOS 26 起的系统控件，
+// 更早系统由 Flutter 绘制（docs/design/ios.md §3.1、§3.2、§4.7、§8）。
+import 'package:cupertino_native_better/cupertino_native_better.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as c;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/common/cover_action.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/app_page.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+
+import '../features/app_harness.dart';
+import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
+
+Widget _host(Widget child, {required bool native}) => AppNativeControlsScope(
+  enabled: native,
+  child: MaterialApp(
+    theme: buildTheme(
+      Brightness.light,
+      style: AppPlatformStyle.cupertino,
+    ).copyWith(platform: TargetPlatform.iOS),
+    home: child,
+  ),
+);
+
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+const _destinations = [
+  AppNavigationDestination(
+    icon: Icon(Icons.bookmark_border),
+    selectedIcon: Icon(Icons.bookmark),
+    label: '收藏',
+  ),
+  AppNavigationDestination(
+    icon: Icon(Icons.extension_outlined),
+    selectedIcon: Icon(Icons.extension),
+    label: '源',
+  ),
+  AppNavigationDestination(
+    icon: Icon(Icons.person_outline),
+    selectedIcon: Icon(Icons.person),
+    label: '我的',
+  ),
+];
+
+/// 记录发给系统的调用，并按顺序回答。
+List<MethodCall> _mock(String name, List<Object?> replies) {
+  final calls = <MethodCall>[];
+  final channel = MethodChannel(name);
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call);
+    return replies[calls.length - 1];
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return calls;
+}
+
+void main() {
+  testWidgets('不是 iOS 26 时缺省用 Flutter 绘制的控件；其他平台不受开关影响', (tester) async {
+    bool? enabled;
+    Widget probe() => Builder(
+      builder: (context) {
+        enabled = AppNativeControls.of(context);
+        return const SizedBox();
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          Brightness.light,
+          style: AppPlatformStyle.cupertino,
+        ).copyWith(platform: TargetPlatform.iOS),
+        home: probe(),
+      ),
+    );
+    expect(enabled, isFalse);
+    await tester.pumpWidget(_host(probe(), native: true));
+    expect(enabled, isTrue);
+    for (final style in [AppPlatformStyle.fluent, AppPlatformStyle.material]) {
+      await tester.pumpWidget(
+        AppNativeControlsScope(
+          enabled: true,
+          child: AppPlatformStyleScope(style: style, child: probe()),
+        ),
+      );
+      expect(enabled, isFalse, reason: '$style');
+    }
+  });
+
+  group('标签栏', () {
+    testWidgets('旧系统：贴边高 50，搜索是第 4 个标签', (tester) async {
+      _phone(tester);
+      final taps = <int>[];
+      var searches = 0;
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            bottomNavigationBar: AppNavigationBar(
+              selectedIndex: 0,
+              onDestinationSelected: taps.add,
+              onSearch: () => searches++,
+              destinations: _destinations,
+            ),
+          ),
+          native: false,
+        ),
+      );
+      expect(find.byType(CNTabBar), findsNothing);
+      expect(tester.getSize(find.byType(c.CupertinoTabBar)).height, 50);
+      await tester.tap(find.text('我的'));
+      await tester.tap(find.text('搜索'));
+      expect(taps, [2]);
+      expect(searches, 1);
+    });
+
+    testWidgets('iOS 26：系统标签栏，搜索独立，图标为 SF Symbols', (tester) async {
+      _phone(tester);
+      final taps = <int>[];
+      var searches = 0;
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            bottomNavigationBar: AppNavigationBar(
+              selectedIndex: 1,
+              onDestinationSelected: taps.add,
+              onSearch: () => searches++,
+              destinations: _destinations,
+            ),
+          ),
+          native: true,
+        ),
+      );
+      expect(find.byType(c.CupertinoTabBar), findsNothing);
+      final bar = tester.widget<CNTabBar>(find.byType(CNTabBar));
+      expect(bar.currentIndex, 1);
+      expect(
+        [
+          for (final item in bar.items)
+            (item.icon?.name, item.activeIcon?.name),
+        ],
+        [
+          ('bookmark', 'bookmark.fill'),
+          ('square.stack.3d.up', 'square.stack.3d.up.fill'),
+          ('person', 'person.fill'),
+        ],
+      );
+      bar.onTap(2);
+      expect(taps, [2]);
+      bar.searchItem!.onSearchActiveChanged!(true);
+      expect(searches, 1);
+      expect(bar.searchController!.isActive, isFalse, reason: '选中项回到原来的标签');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('iOS 26：读屏由 Flutter 语义节点提供，位置对应各标签，触摸仍落到系统控件', (tester) async {
+      _phone(tester);
+      final handle = tester.ensureSemantics();
+      final taps = <int>[];
+      var searches = 0;
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            extendBody: true,
+            body: ListView(children: const [SizedBox(height: 3000)]),
+            bottomNavigationBar: AppNavigationBar(
+              selectedIndex: 0,
+              onDestinationSelected: taps.add,
+              onSearch: () => searches++,
+              destinations: _destinations,
+            ),
+          ),
+          native: true,
+        ),
+      );
+      const labels = [
+        '收藏，第 1 个标签，共 4 个',
+        '源，第 2 个标签，共 4 个',
+        '我的，第 3 个标签，共 4 个',
+        '搜索，第 4 个标签，共 4 个',
+      ];
+      SemanticsFinder at(String label) => find.semantics.byLabel(label);
+      for (final (index, label) in labels.indexed) {
+        expect(
+          at(label),
+          isSemantics(
+            isButton: true,
+            isSelected: index == 0,
+            hasTapAction: true,
+          ),
+        );
+      }
+      // 系统标签栏自己的元素不再读一遍。
+      expect(find.semantics.byLabel('收藏'), findsNothing);
+      for (final label in labels) {
+        tester.semantics.tap(at(label));
+      }
+      expect(taps, [0, 1, 2]);
+      expect(searches, 1);
+
+      final top = tester.getTopLeft(find.byType(CNTabBar)).dy;
+      final rects = [
+        for (final node
+            in find
+                .descendant(
+                  of: find.byType(AppNavigationBar),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && w.properties.button == true,
+                  ),
+                )
+                .evaluate())
+          tester.getRect(find.byWidget(node.widget)),
+      ];
+      expect(rects.first, Rect.fromLTWH(21, top, 278 / 3, 62));
+      expect(rects.last, Rect.fromLTWH(307, top, 62, 62));
+
+      final hit = tester.hitTestOnBinding(rects.first.center);
+      final native = tester.renderObject(find.byType(CNTabBar));
+      expect(
+        hit.path.map((entry) => entry.target),
+        contains(
+          predicate((Object? target) {
+            var node = target is RenderObject ? target : null;
+            while (node != null && node != native) {
+              node = node.parent;
+            }
+            return node != null;
+          }),
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('进入下级页时移出，返回时移入；末尾按标签栏的高度留白', (tester) async {
+      for (final native in [false, true]) {
+        final app = AppHarness(
+          FakeFactory(FakeSource.new),
+          style: AppPlatformStyle.cupertino,
+          nativeControls: native,
+        );
+        app.router.go(MeRoutes.root);
+        await app.pump(tester, size: const Size(390, 844));
+        final bar = find.byType(AppNavigationBar);
+        final height = tester.getSize(bar).height;
+        final rest = tester.getTopLeft(bar).dy;
+        expect(rest, 844 - height);
+        expect(
+          MediaQuery.paddingOf(tester.element(find.text('历史'))).bottom,
+          height,
+        );
+        app.router.go(MeRoutes.history);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 125));
+        expect(tester.getTopLeft(bar).dy, closeTo(rest + height / 2, 1));
+        await tester.pump(const Duration(milliseconds: 125));
+        await tester.pumpAndSettle();
+        expect(bar, findsNothing);
+        app.router.go(MeRoutes.root);
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(bar).dy, rest);
+        await app.dispose(tester);
+      }
+    });
+  });
+
+  group('导航栏按钮', () {
+    Widget page({required bool native, List<String>? log}) => _host(
+      Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => AppPage(
+                  title: '规则仓库',
+                  actions: [
+                    AppPageAction.bar(
+                      AppBarItem(
+                        label: '源管理',
+                        text: '管理',
+                        badge: 2,
+                        onPressed: () => log?.add('管理'),
+                      ),
+                    ),
+                    AppPageAction(
+                      label: '添加',
+                      icon: Icons.add,
+                      onPressed: () => log?.add('添加'),
+                    ),
+                    AppPageAction(
+                      label: '分享',
+                      icon: Icons.share,
+                      overflow: true,
+                      onPressed: () => log?.add('分享'),
+                    ),
+                  ],
+                  body: const Text('内容'),
+                ),
+              ),
+            ),
+            child: const Text('打开'),
+          ),
+        ),
+      ),
+      native: native,
+    );
+
+    testWidgets('旧系统：蓝色图标与文字，触控区不小于 44', (tester) async {
+      _phone(tester);
+      final log = <String>[];
+      await tester.pumpWidget(page(native: false, log: log));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CNToolbar), findsNothing);
+      for (final button in tester.widgetList(find.byType(CupertinoBarButton))) {
+        final size = tester.getSize(find.byWidget(button));
+        expect(size.shortestSide, greaterThanOrEqualTo(44));
+      }
+      expect(tester.getCenter(find.text('规则仓库')).dy, 28);
+      await tester.tap(find.text('管理'));
+      await tester.tap(findTooltip('添加'));
+      await tester.tap(findTooltip('更多'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('分享'));
+      await tester.pumpAndSettle();
+      expect(log, ['管理', '添加', '分享']);
+      await tester.tap(findTooltip('返回'));
+      await tester.pumpAndSettle();
+      expect(find.text('内容'), findsNothing);
+    });
+
+    testWidgets('iOS 26：一页一个系统工具栏，返回在左，文字与图标分成两组', (tester) async {
+      _phone(tester);
+      final log = <String>[];
+      await tester.pumpWidget(page(native: true, log: log));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final bar = tester.widget<CNToolbar>(find.byType(CNToolbar));
+      final [back, space, manage, gap, add, more] = bar.items;
+      expect((space as CNToolbarSpace).flexible, isTrue);
+      expect((gap as CNToolbarSpace).flexible, isFalse);
+      expect(
+        ((back as CNToolbarButton).label, back.icon?.name),
+        ('返回', 'chevron.backward'),
+      );
+      // 系统工具栏不显示角标，数量写进文字。
+      expect(
+        ((manage as CNToolbarButton).label, manage.icon),
+        ('管理 · 2', null),
+      );
+      expect(((add as CNToolbarButton).label, add.icon?.name), ('添加', 'plus'));
+      manage.onPressed!();
+      add.onPressed!();
+      (more as CNToolbarMenu).onSelected!([0]);
+      expect(more.label, '更多');
+      expect(log, ['管理', '添加', '分享']);
+
+      // 标题不与两侧的系统按钮重叠。
+      final title = tester.getRect(find.text('规则仓库'));
+      expect(title.left, greaterThanOrEqualTo(NativeBarButtons.leadingWidth));
+      final context = tester.element(find.byType(AppPage));
+      final trailing = NativeBarButtons.trailingWidth(context, const [
+        AppBarItem(label: '源管理', text: '管理', badge: 2),
+        AppBarItem(label: '添加', icon: Icons.add),
+        AppBarItem(label: '更多', icon: Icons.more_horiz),
+      ]);
+      expect(title.right, lessThanOrEqualTo(390 - trailing));
+      back.onPressed!();
+      await tester.pumpAndSettle();
+      expect(find.text('内容'), findsNothing);
+    });
+
+    testWidgets('iOS 26：只有图标的按钮有可更新的项目时改为文字', (tester) async {
+      _phone(tester);
+      for (final (badge, label, symbol) in [
+        (0, '规则仓库', 'shippingbox'),
+        (3, '更新 · 3', null),
+      ]) {
+        await tester.pumpWidget(
+          _host(
+            AppPage(
+              title: '源管理',
+              actions: [
+                AppPageAction.bar(
+                  AppBarItem(
+                    label: '规则仓库',
+                    icon: Icons.inventory_2_outlined,
+                    badge: badge,
+                    onPressed: () {},
+                  ),
+                ),
+              ],
+              body: const SizedBox(),
+            ),
+            native: true,
+          ),
+        );
+        final button =
+            tester.widget<CNToolbar>(find.byType(CNToolbar)).items.last
+                as CNToolbarButton;
+        expect((button.label, button.icon?.name), (label, symbol));
+      }
+    });
+  });
+
+  group('弹出层', () {
+    Widget button(Future<void> Function(BuildContext) open, bool native) =>
+        _host(
+          Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => open(context),
+                  child: const Text('打开'),
+                ),
+              ),
+            ),
+          ),
+          native: native,
+        );
+
+    testWidgets('iOS 26：确认框、操作表与菜单交给系统，返回所选操作的结果', (tester) async {
+      final alerts = _mock('cn_alert', [
+        {'index': 1},
+        null,
+      ]);
+      bool? confirmed;
+      await tester.pumpWidget(
+        button(
+          (context) async => confirmed = await showAppDialog<bool>(
+            context: context,
+            title: const Text('删除源'),
+            content: const Text('不可撤销'),
+            actions: [
+              AppDialogAction(label: '取消', onPressed: () => false),
+              AppDialogAction(
+                label: '删除',
+                isDestructive: true,
+                onPressed: () => true,
+              ),
+            ],
+          ),
+          true,
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(confirmed, isTrue);
+      final payload = alerts.single.arguments as Map;
+      expect((payload['title'], payload['message']), ('删除源', '不可撤销'));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(confirmed, isNull);
+
+      final sheets = _mock('cn_action_sheet', [0]);
+      await tester.pumpWidget(
+        button(
+          (context) async => confirmed = await showAppDialog<bool>(
+            context: context,
+            actionSheet: true,
+            title: const Text('清空下载'),
+            content: const Text('不可撤销'),
+            actions: [
+              AppDialogAction(label: '取消', onPressed: () => false),
+              AppDialogAction(
+                label: '清空',
+                isDestructive: true,
+                onPressed: () => true,
+              ),
+            ],
+          ),
+          true,
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(confirmed, isTrue);
+      expect(sheets, hasLength(1));
+
+      // 分隔线也占一个序号，选中的仍是第二项。
+      final menus = _mock('cn_context_menu', [
+        [2],
+      ]);
+      String? picked;
+      await tester.pumpWidget(
+        button((context) async {
+          picked = await showAppMenu<String>(
+            context: context,
+            position: const RelativeRect.fromLTRB(100, 200, 100, 200),
+            items: const [
+              AppMenuItem(value: 'a', label: '全部'),
+              AppMenuItem(value: 'b', label: '中文', dividerBefore: true),
+            ],
+          );
+        }, true),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(picked, 'b');
+      expect(menus.single.method, 'show');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iOS 26：内容里有开关等控件的确认框仍由 Flutter 绘制', (tester) async {
+      await tester.pumpWidget(
+        button(
+          (context) => showAppDialog<void>(
+            context: context,
+            title: const Text('删除源'),
+            content: const Column(children: [Text('不可撤销')]),
+            actions: [AppDialogAction(label: '取消', onPressed: () {})],
+          ),
+          true,
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(find.byType(c.CupertinoAlertDialog), findsOneWidget);
+    });
+
+    testWidgets('旧系统：清空类操作用操作表，取消返回其结果', (tester) async {
+      bool? confirmed;
+      await tester.pumpWidget(
+        button(
+          (context) async => confirmed = await showAppDialog<bool>(
+            context: context,
+            actionSheet: true,
+            title: const Text('清空下载'),
+            content: const Text('不可撤销'),
+            actions: [
+              AppDialogAction(label: '取消', onPressed: () => false),
+              AppDialogAction(label: '清空', onPressed: () => true),
+            ],
+          ),
+          false,
+        ),
+      );
+      for (final (label, result) in [('清空', true), ('取消', false)]) {
+        await tester.tap(find.text('打开'));
+        await tester.pumpAndSettle();
+        expect(find.byType(c.CupertinoActionSheet), findsOneWidget);
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(confirmed, result);
+      }
+    });
+
+    testWidgets('长按列表行：菜单从手指处展开；读屏触发时从行的中间展开', (tester) async {
+      _phone(tester);
+      final positions = <Offset>[];
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            body: ListView(
+              children: [
+                CupertinoGroup(
+                  children: [
+                    CupertinoGroupRow(
+                      title: const Text('示例'),
+                      onTap: () {},
+                      onLongPress: positions.add,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          native: false,
+        ),
+      );
+      final handle = tester.ensureSemantics();
+      final row = find.byType(CupertinoGroupRow);
+      final at = tester.getTopLeft(row) + const Offset(200, 10);
+      await tester.longPressAt(at);
+      tester.semantics.longPress(find.semantics.byLabel('示例'));
+      expect(positions, [at, tester.getCenter(row)]);
+      handle.dispose();
+    });
+
+    testWidgets('长按封面：iOS 26 用带预览的系统菜单，点按仍打开', (tester) async {
+      final log = <String>[];
+      Widget cover(bool native) => _host(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 100,
+              height: 150,
+              child: CoverAction(
+                label: '星之栖处',
+                onTap: () => log.add('打开'),
+                preview: const ColoredBox(color: Colors.red),
+                actions: [
+                  AppDialogAction(
+                    label: '取消收藏',
+                    icon: Icons.delete_outline,
+                    isDestructive: true,
+                    onPressed: () =>
+                        () => log.add('取消收藏'),
+                  ),
+                ],
+                child: const ColoredBox(color: Colors.blue),
+              ),
+            ),
+          ),
+        ),
+        native: native,
+      );
+      await tester.pumpWidget(cover(true));
+      final menu = tester.widget<CNContextMenu>(find.byType(CNContextMenu));
+      expect(
+        (menu.showsPreview, menu.previewSize),
+        (true, const Size(176, 235)),
+      );
+      final item = menu.items.single as CNPopupMenuItem;
+      expect(
+        (item.label, item.icon?.name, item.isDestructive),
+        ('取消收藏', 'trash', true),
+      );
+      menu.onSelected([0]);
+      await tester.tap(find.byType(CoverAction));
+      expect(log, ['取消收藏', '打开']);
+
+      log.clear();
+      await tester.pumpWidget(cover(false));
+      expect(find.byType(CNContextMenu), findsNothing);
+      await tester.tap(find.byType(CoverAction));
+      await tester.pumpAndSettle();
+      final press = await tester.startGesture(
+        tester.getCenter(find.byType(CoverAction)),
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await press.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('取消收藏'));
+      await tester.pumpAndSettle();
+      expect(log, ['打开', '取消收藏']);
+    });
+  });
+
+  test('没有对应 SF Symbol 的图标返回 null', () {
+    expect(sfSymbolName(Icons.arrow_back), 'chevron.backward');
+    expect(sfSymbolName(Icons.ac_unit), isNull);
+  });
+}

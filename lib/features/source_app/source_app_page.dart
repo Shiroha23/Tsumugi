@@ -316,22 +316,13 @@ class SourceAppPage extends ConsumerWidget {
               onPressed: controller.enterSearch,
             ),
           if (!fluent)
-            AppPageAction.custom(
-              SourceMenu(
-                source: source,
-                // 触屏用下拉刷新，「刷新」放在菜单里（画板 A1-9、ios.md §5.17）。
-                onRefresh: !searching && tab != null
-                    ? () async {
-                        // iOS 的菜单是一层路由，关闭后的下一帧本页才重新可见，
-                        // 此前的刷新会被控制器忽略。
-                        if (cupertino) {
-                          await WidgetsBinding.instance.endOfFrame;
-                        }
-                        await controller.refresh(tab);
-                      }
-                    : null,
-              ),
-            ),
+            SourceMenu(
+              source: source,
+              // 触屏用下拉刷新，「刷新」放在菜单里（画板 A1-9、ios.md §5.17）。
+              onRefresh: !searching && tab != null
+                  ? () => controller.refresh(tab)
+                  : null,
+            ).pageAction(context, ref),
         ],
         fluentTitleSelector: fluent && showTabs && !searching
             ? Padding(

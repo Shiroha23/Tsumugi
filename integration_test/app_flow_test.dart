@@ -141,9 +141,13 @@ class _App {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: Consumer(
-          builder: (context, ref, _) =>
-              MaterialApp.router(routerConfig: ref.watch(routerProvider)),
+        // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
+        child: AppNativeControlsScope(
+          enabled: false,
+          child: Consumer(
+            builder: (context, ref, _) =>
+                MaterialApp.router(routerConfig: ref.watch(routerProvider)),
+          ),
         ),
       ),
     );
@@ -195,7 +199,11 @@ Future<void> _tapAndWait(
 
 /// 返回上一页，等转场动画结束（iOS 的返回转场较长，动画中点击会落空）。
 Future<void> _pageBackAndSettle(WidgetTester tester, Finder leaving) async {
-  await tester.pageBack();
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    await tester.tap(findTooltip('返回').last);
+  } else {
+    await tester.pageBack();
+  }
   await _pumpUntilGone(tester, leaving);
   await _settleTransition(tester);
 }

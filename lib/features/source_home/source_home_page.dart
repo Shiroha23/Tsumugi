@@ -80,15 +80,11 @@ class SourceHomePage extends ConsumerWidget {
               onPressed: controller.enterSearch,
             ),
           if (source != null && source.isUsable)
-            AppPageAction.custom(
-              SourceMenu(
-                source: source,
-                // Windows 的源主页面没有返回箭头，由菜单退出搜索（同源应用）。
-                onExitSearch: fluent && searching
-                    ? controller.exitSearch
-                    : null,
-              ),
-            ),
+            SourceMenu(
+              source: source,
+              // Windows 的源主页面没有返回箭头，由菜单退出搜索（同源应用）。
+              onExitSearch: fluent && searching ? controller.exitSearch : null,
+            ).pageAction(context, ref),
         ],
         body: switch (state.installed) {
           AsyncError(:final error) => SourceErrorView(
