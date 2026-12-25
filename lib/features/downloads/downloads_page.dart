@@ -72,6 +72,7 @@ class DownloadUsageTile extends ConsumerWidget {
   static Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final ok = await showAppDialog<bool>(
       context: context,
+      actionSheet: true,
       title: const Text('清空下载'),
       content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
       actions: [

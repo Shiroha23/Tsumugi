@@ -64,9 +64,7 @@ String? sfSymbolName(IconData icon) => switch (icon) {
   Icons.login || Icons.public => 'globe',
   Icons.menu_book || Icons.menu_book_rounded => 'book.fill',
   Icons.menu_book_outlined => 'book',
-  Icons.more_horiz ||
-  Icons.more_vert ||
-  Icons.more_vert_rounded => 'ellipsis',
+  Icons.more_horiz || Icons.more_vert || Icons.more_vert_rounded => 'ellipsis',
   Icons.music_note => 'music.note',
   Icons.music_note_outlined => 'music.note',
   Icons.ondemand_video => 'play.rectangle',

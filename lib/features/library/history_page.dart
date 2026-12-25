@@ -169,6 +169,7 @@ class HistoryPage extends ConsumerWidget {
     final cupertino = style == AppPlatformStyle.cupertino;
     final ok = await showAppDialog<bool>(
       context: context,
+      actionSheet: true,
       icon: material ? Icons.delete_outline : null,
       title: Text(
         material

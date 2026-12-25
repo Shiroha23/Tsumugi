@@ -636,6 +636,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
     final index = _index;
     final theme = Theme.of(context);
     return AppDialog<SubscribedRepository>(
+      alert: true,
       title: Text(index == null ? '添加仓库' : '订阅仓库'),
       content: SizedBox(
         width: 480,

@@ -915,6 +915,12 @@ class _ShelfTile extends ConsumerWidget {
     final progress = ref
         .watch(itemProgressProvider(item.sourceId, item.itemId))
         .value;
+    final cover = CoverImage(
+      sourceId: item.sourceId,
+      url: item.cover,
+      headers: item.coverHeaders,
+      expand: true,
+    );
     return CoverAction(
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       label: [
@@ -951,13 +957,9 @@ class _ShelfTile extends ConsumerWidget {
           onPressed: () => onRemove,
         ),
       ],
+      preview: cover,
       child: _ShelfTileLayout(
-        cover: CoverImage(
-          sourceId: item.sourceId,
-          url: item.cover,
-          headers: item.coverHeaders,
-          expand: true,
-        ),
+        cover: cover,
         title: ExcludeSemantics(
           child: Text(
             item.title,

@@ -191,16 +191,25 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      await tester.longPress(
-        find.byKey(const ValueKey('shelf-$_sourceId-shelf-item')),
-      );
+      final cover = find.byKey(const ValueKey('shelf-$_sourceId-shelf-item'));
+      final press = await tester.startGesture(tester.getCenter(cover));
+      // iOS 的预览菜单要按住 0.8 秒。
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await press.up();
       await tester.pumpAndSettle();
       expect(find.text('取消收藏'), findsOneWidget);
       expect(
         feedback,
         platform == TargetPlatform.windows
             ? isEmpty
-            : ['HapticFeedbackType.mediumImpact'],
+            : [
+                // iOS 的预览菜单用系统同样的强震动。
+                platform == TargetPlatform.iOS
+                    ? 'HapticFeedbackType.heavyImpact'
+                    : 'HapticFeedbackType.mediumImpact',
+              ],
       );
       await app.dispose(tester);
     });

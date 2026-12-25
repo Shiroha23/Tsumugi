@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDialogAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
@@ -147,7 +148,7 @@ void main() {
     expect(await ids(), hasLength(3));
     await tester.drag(find.text('源乙'), const Offset(-320, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, '删除'));
     await tester.pumpAndSettle();
     expect(await ids(), ['源丙', '源甲']);
     expect(find.text('源乙'), findsNothing);
@@ -175,7 +176,7 @@ void main() {
       () => app.registry.setEnabled('com.example.b', false),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, '删除'));
     await tester.pumpAndSettle();
     expect(manager.deleted, ['com.example.a']);
     expect(find.text('源甲'), findsNothing);
