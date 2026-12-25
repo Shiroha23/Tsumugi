@@ -237,6 +237,41 @@ void main() {
     await app.dispose(tester);
   }, variant: ios);
 
+  for (final native in [false, true]) {
+    testWidgets('从「源」标签进入源：源菜单可点，返回源启动台（${native ? 'iOS 26' : '旧系统'}）', (
+      tester,
+    ) async {
+      final app = await _open(tester, size: _portrait, native: native);
+      await tester.tap(_tab(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('示例漫画'));
+      await tester.pumpAndSettle();
+      expect(_path(app), SourceHomeRoutes.path(_a));
+      if (native) {
+        // 测试的手势到不了系统工具栏，直接调用按钮的回调。
+        final bar = tester.widget<NativeBarButtons>(
+          find.byType(NativeBarButtons).last,
+        );
+        final menu = bar.items.singleWhere((item) => item.label == '源菜单').menu!;
+        expect(menu.map((item) => item.label), contains('清除 Cookie 与登录状态'));
+        expect(bar.leading!.label, '返回');
+        bar.leading!.onPressed!();
+      } else {
+        await tester.tap(findTooltip('源菜单'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('清除 Cookie 与登录状态'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        expect(_path(app), SourceHomeRoutes.path(_a));
+        await tester.tap(findTooltip('返回'));
+      }
+      await tester.pumpAndSettle();
+      expect(_path(app), SourcesRoutes.launcher);
+      await app.dispose(tester);
+    }, variant: ios);
+  }
+
   testWidgets('放不下并排时侧边栏浮在内容上，点外面或选中一项就收起', (tester) async {
     final app = await _open(tester, size: _portrait);
     await tester.tap(_show);
