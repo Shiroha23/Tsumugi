@@ -51,6 +51,13 @@ const _destinations = [
   ),
 ];
 
+/// 旧系统展开后的预览底色。
+bool _isBackdrop(Widget widget) => switch (widget) {
+  DecoratedBox(decoration: BoxDecoration(:final color?, borderRadius: _?)) =>
+    color.toARGB32() == 0xFFFFFFFF,
+  _ => false,
+};
+
 /// 记录发给系统的调用，并按顺序回答。
 List<MethodCall> _mock(String name, List<Object?> replies) {
   final calls = <MethodCall>[];
@@ -648,6 +655,62 @@ void main() {
     });
   });
 
+  for (final native in [true, false]) {
+    testWidgets('长按封面的预览不透明（${native ? 'iOS 26' : '旧系统'}）', (tester) async {
+      _phone(tester);
+
+      const translucent = ColoredBox(color: Color(0x1F767680));
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            backgroundColor: Colors.red,
+            body: Center(
+              child: SizedBox(
+                width: 110,
+                height: 150,
+                child: CoverAction(
+                  label: '星之栖处',
+                  onTap: () {},
+                  preview: translucent,
+                  child: translucent,
+                ),
+              ),
+            ),
+          ),
+          native: native,
+        ),
+      );
+      Finder shown;
+      if (native) {
+        final menu = tester.widget<CNContextMenu>(find.byType(CNContextMenu));
+        final preview = Builder(builder: menu.previewBuilder!);
+        await tester.pumpWidget(_host(preview, native: true));
+        shown = find.byWidget(preview);
+      } else {
+        // 没有展开时不加底色，封面也会放在别的底色上。
+        expect(find.byWidgetPredicate(_isBackdrop), findsNothing);
+        final press = await tester.startGesture(
+          tester.getCenter(find.byType(CoverAction)),
+        );
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await press.up();
+        await tester.pumpAndSettle();
+        shown = find.byWidgetPredicate(_isBackdrop);
+      }
+      expect(shown, findsOneWidget);
+      final boundary = tester.renderObject(shown);
+      expect(
+        boundary,
+        paints..something((method, args) {
+          final paint = args.whereType<Paint>().firstOrNull;
+          return paint != null && paint.color.a == 1;
+        }),
+      );
+    });
+  }
+
   testWidgets('旧系统：菜单收起途中，外面的按钮可以点；打开时点外面只收起菜单', (tester) async {
     _phone(tester);
     var taps = 0;
@@ -689,6 +752,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(selected, [2], reason: '选中即生效，不等收起动画');
     expect(find.text('第二项'), findsOneWidget);
+    await tester.tap(find.text('第一项'), warnIfMissed: false);
+    await tester.pump();
+    expect(selected, [2], reason: '收起途中再点选项不再生效');
     await tester.tap(find.text('别的按钮'));
     await tester.pumpAndSettle();
     expect(taps, 1);

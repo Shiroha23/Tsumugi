@@ -108,6 +108,7 @@ class CupertinoStatusView extends StatelessWidget {
           top ??
           screenTop - MediaQuery.viewPaddingOf(context).top - kToolbarHeight,
       centerWhenShort: true,
+      reserveTop: top != null,
       child: SingleChildScrollView(
         primary: false,
         padding: const EdgeInsets.symmetric(horizontal: 32),

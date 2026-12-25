@@ -298,7 +298,22 @@ void main() {
     app.router.go('/search');
     await app.pump(tester, size: _phone);
     expect(find.text('输入关键词后，各个源的结果会分别列出。'), findsOneWidget);
+    // 高 44 的胶囊，没有描边；空状态的图标与它隔开 96。
+    final field = find.byKey(const ValueKey('search-field'));
+    expect(tester.getSize(field).height, 44);
+    expect(
+      tester.getTopLeft(find.byIcon(Icons.search_rounded).last).dy -
+          tester.getBottomLeft(field).dy,
+      greaterThanOrEqualTo(96),
+    );
     await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
+    await tester.pump();
+    final clear = find.bySemanticsLabel('清除文本');
+    expect(clear, findsOneWidget);
+    await tester.tap(clear);
+    await tester.pump();
+    expect(clear, findsNothing);
+    await tester.enterText(field, '星');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('星之栖处'), findsOneWidget);
@@ -316,6 +331,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 个源没有结果'), findsNothing);
     await app.dispose(tester);
+  });
+
+  testWidgets('滚动内容里的空状态也空出上方的距离', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: ListView(
+          children: const [
+            CupertinoStatusView(icon: Icons.search, title: '空', top: 64),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byIcon(Icons.search)).dy, 64);
   });
 
   testWidgets('WebDAV：修改后才出现「保存」', (tester) async {

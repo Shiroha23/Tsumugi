@@ -47,7 +47,9 @@ abstract final class AppIcons {
         Icons.category_outlined ||
         Icons.category_rounded => WindowsIcons.tiles,
         Icons.check || Icons.check_rounded => WindowsIcons.accept,
-        Icons.clear || Icons.clear_rounded => WindowsIcons.clear,
+        Icons.clear ||
+        Icons.clear_rounded ||
+        Icons.cancel_rounded => WindowsIcons.clear,
         Icons.close || Icons.close_rounded => WindowsIcons.cancel,
         Icons.code => WindowsIcons.code,
         Icons.content_paste => WindowsIcons.paste,

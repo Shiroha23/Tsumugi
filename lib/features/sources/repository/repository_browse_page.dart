@@ -455,10 +455,9 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           ),
         if (repo.entries.isNotEmpty)
           SliverToBoxAdapter(
-            child: AppTextField(
+            child: CupertinoSearchField(
               key: const ValueKey('repository-filter'),
               hintText: '在此仓库中搜索',
-              prefix: const Icon(Icons.search_rounded),
               onChanged: (value) =>
                   setState(() => _query = value.trim().toLowerCase()),
             ),

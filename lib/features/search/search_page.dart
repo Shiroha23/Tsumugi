@@ -190,16 +190,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: insets,
-            child: AppTextField(
+            child: CupertinoSearchField(
               key: const ValueKey('search-field'),
               controller: _text,
               focusNode: _fieldFocus,
               autofocus: !_hasInitialQuery,
-              textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
               hintText: '搜索收藏和所有源',
-              prefix: const Icon(Icons.search_rounded),
-              compact: true,
             ),
           ),
           // 只列有已启用源的类型；只有一种时不用筛选。
@@ -254,13 +251,11 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
     final state = widget.state;
     final insets = cupertinoPageInsets(context);
     if (!state.started) {
-      return const SingleChildScrollView(
-        child: CupertinoStatusView(
-          icon: Icons.search_rounded,
-          title: '搜索收藏和所有源',
-          description: '输入关键词后，各个源的结果会分别列出。',
-          top: 96,
-        ),
+      return const CupertinoStatusView(
+        icon: Icons.search_rounded,
+        title: '搜索收藏和所有源',
+        description: '输入关键词后，各个源的结果会分别列出。',
+        top: 96,
       );
     }
     final none = state.groups.where(_isEmptyGroup).toList();
