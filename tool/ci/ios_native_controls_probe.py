@@ -208,7 +208,7 @@ else:
     step("action-sheet", "清除全部历史", "取消")
 
     launch()
-    step("cover-menu", "示例作品 2", "取消收藏", seconds=1.5)
+    step("cover-menu", "示例作品 10", "取消收藏", seconds=1.5)
     launch()
     step("search", "搜索", "返回")
 

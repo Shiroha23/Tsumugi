@@ -117,7 +117,11 @@ Future<T?> _showCupertinoMenu<T>(
   }
   final controller = MenuController();
   final result = Completer<T?>();
+<<<<<<< HEAD
   T? selected;
+=======
+  var closing = false;
+>>>>>>> ios-native-batch
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (context) => Positioned.fromRect(
@@ -127,19 +131,39 @@ Future<T?> _showCupertinoMenu<T>(
         type: MaterialType.transparency,
         child: c.CupertinoMenuAnchor(
           controller: controller,
+<<<<<<< HEAD
           consumeOutsideTaps: true,
+=======
+          // 打开时点外面只收起菜单；已经在收起时，外面的按钮照常可点。
+          consumeOutsideTaps: !closing,
+          onAnimationStatusChanged: (status) {
+            if (status == AnimationStatus.reverse) {
+              closing = true;
+              entry.markNeedsBuild();
+            }
+          },
+>>>>>>> ios-native-batch
           useRootOverlay: true,
           onClose: () => WidgetsBinding.instance.addPostFrameCallback((_) {
             entry.remove();
             entry.dispose();
+<<<<<<< HEAD
             result.complete(selected);
+=======
+            if (!result.isCompleted) result.complete(null);
+>>>>>>> ios-native-batch
           }),
           menuChildren: [
             for (final item in items) ...[
               if (item.dividerBefore) const c.CupertinoMenuDivider(),
               c.CupertinoMenuItem(
                 isDestructiveAction: item.isDestructive,
+<<<<<<< HEAD
                 onPressed: () => selected = item.value,
+=======
+                // 选中即生效，不等收起动画。
+                onPressed: () => result.complete(item.value),
+>>>>>>> ios-native-batch
                 leading: item.selected
                     ? const Icon(Icons.check_rounded, size: 18)
                     : null,

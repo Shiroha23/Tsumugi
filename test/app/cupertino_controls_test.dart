@@ -648,6 +648,56 @@ void main() {
     });
   });
 
+<<<<<<< HEAD
+=======
+  testWidgets('旧系统：菜单收起途中，外面的按钮可以点；打开时点外面只收起菜单', (tester) async {
+    _phone(tester);
+    var taps = 0;
+    final selected = <int>[];
+    await tester.pumpWidget(
+      _host(
+        AppPage(
+          title: '页面',
+          actions: const [],
+          body: Column(
+            children: [
+              AppMenuButton<int>(
+                tooltip: '字幕',
+                items: const [
+                  AppMenuItem(value: 1, label: '第一项'),
+                  AppMenuItem(value: 2, label: '第二项'),
+                ],
+                onSelected: selected.add,
+              ),
+              const SizedBox(height: 400),
+              AppButton(onPressed: () => taps++, child: const Text('别的按钮')),
+            ],
+          ),
+        ),
+        native: false,
+      ),
+    );
+    await tester.tap(findTooltip('字幕'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('别的按钮'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(taps, 0);
+    expect(find.text('第一项'), findsNothing);
+
+    await tester.tap(findTooltip('字幕'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('第二项'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(selected, [2], reason: '选中即生效，不等收起动画');
+    expect(find.text('第二项'), findsOneWidget);
+    await tester.tap(find.text('别的按钮'));
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    expect(selected, [2]);
+  });
+
+>>>>>>> ios-native-batch
   test('没有对应 SF Symbol 的图标返回 null', () {
     expect(sfSymbolName(Icons.arrow_back), 'chevron.backward');
     expect(sfSymbolName(Icons.ac_unit), isNull);
