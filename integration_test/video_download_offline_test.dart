@@ -367,18 +367,13 @@ void main() {
       );
       await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
+      expect(find.text('HLS Chinese（内嵌）'), findsWidgets);
+      final menu = tester.widget<AppMenuButton<Object?>>(
+        find.byWidgetPredicate((w) => w is AppMenuButton && w.tooltip == '字幕'),
+      );
       expect(
-        tester
-            .widget<CheckedPopupMenuItem<Object?>>(
-              find.ancestor(
-                of: find.text('HLS Chinese（内嵌）'),
-                matching: find.byWidgetPredicate(
-                  (w) => w is CheckedPopupMenuItem,
-                ),
-              ),
-            )
-            .checked,
-        isTrue,
+        menu.items.singleWhere((item) => item.selected).label,
+        'HLS Chinese（内嵌）',
       );
       await tester.tapAt(const Offset(5, 5)); // 关闭菜单
       await tester.pumpAndSettle();
