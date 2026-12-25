@@ -552,6 +552,39 @@ void main() {
     });
   }
 
+  for (final style in [AppPlatformStyle.material, AppPlatformStyle.cupertino]) {
+    for (final origin in [MeRoutes.history, Routes.library]) {
+      testWidgets('${style.name} 从 $origin 进播放页有返回按钮，点了回到详情', (tester) async {
+        final app = await _open(
+          tester,
+          MediaType.video,
+          style: style,
+          origin: origin,
+        );
+        try {
+          // 手机上收藏与历史都先进详情，再点剧集播放。
+          await tester.tap(find.text(_title).first);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(_unitTitle).last);
+          await tester.pumpAndSettle();
+          expect(find.byType(VideoPlayerPage), findsOneWidget);
+          final back = find.byType(BackButton).hitTestable();
+          expect(back, findsOneWidget);
+          await tester.tap(back);
+          await tester.pumpAndSettle();
+          expect(find.byType(VideoPlayerPage), findsNothing);
+          expect(
+            app.router.state.uri.toString(),
+            _detailLocation(MediaType.video),
+          );
+        } finally {
+          await app.dispose(tester);
+          await tester.pump(const Duration(seconds: 1));
+        }
+      });
+    }
+  }
+
   testWidgets('封面鼠标、键盘和右键菜单进入详情，且只入栈一次', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = await _open(tester, MediaType.comic);
