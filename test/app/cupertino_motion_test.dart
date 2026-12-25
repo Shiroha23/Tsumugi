@@ -59,6 +59,29 @@ double _opacity(WidgetTester tester, Finder page) => tester
     .fold(1, (value, fade) => value * fade.opacity.value);
 
 void main() {
+  // 模拟器上逐帧量得的剩余位移：（毫秒，比例）。
+  for (final (name, spring, frames) in [
+    (
+      'iOS 26.5 推入',
+      CupertinoMotion.push,
+      [(97, .379), (162, .133), (229, .043), (296, .013)],
+    ),
+    (
+      'iOS 18.6 推入',
+      CupertinoMotion.modal,
+      [(68, .646), (135, .294), (201, .117), (268, .044)],
+    ),
+    ('iOS 26.5 全屏模态', CupertinoMotion.modal, [(93, .494), (161, .209)]),
+  ]) {
+    test('$name 与系统的逐帧位置一致', () {
+      for (final (ms, left) in frames) {
+        expect(1 - spring.simulation().x(ms / 1000), closeTo(left, .015));
+        final t = ms * 1000 / spring.settle.inMicroseconds;
+        expect(1 - spring.transform(t), closeTo(left, .015));
+      }
+    });
+  }
+
   testWidgets('切换标签直接换内容，没有淡入', (tester) async {
     Future<void> show(int tab) => tester.pumpWidget(
       MaterialApp(

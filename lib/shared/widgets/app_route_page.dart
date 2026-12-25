@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/adaptive/adaptive.dart' show AppNativeControls;
 import '../ui/cupertino_motion.dart';
 import '../ui/platform_style.dart';
 import 'fluent_page_motion.dart';
@@ -78,7 +79,10 @@ class AppPageRoute<T> extends PageRoute<T>
     final velocity = _releaseVelocity == 0
         ? animation.velocity
         : -_releaseVelocity;
-    return CupertinoMotion.page(
+    final spring = fullscreenDialog || !AppNativeControls.of(navigator!.context)
+        ? CupertinoMotion.modal
+        : CupertinoMotion.push;
+    return spring.simulation(
       from: animation.value,
       to: forward ? 1 : 0,
       velocity: velocity,

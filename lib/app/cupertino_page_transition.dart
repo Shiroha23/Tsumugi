@@ -11,7 +11,7 @@ class CupertinoPageMotionBuilder extends PageTransitionsBuilder {
   const CupertinoPageMotionBuilder();
 
   @override
-  Duration get transitionDuration => CupertinoMotion.settle;
+  Duration get transitionDuration => CupertinoMotion.modal.settle;
 
   @override
   Widget buildTransitions<T>(

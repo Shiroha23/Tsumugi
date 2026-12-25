@@ -10,6 +10,7 @@ import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/app_page.dart';
+import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../features/app_harness.dart';
@@ -267,9 +268,20 @@ void main() {
         );
         app.router.go(MeRoutes.history);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 125));
-        expect(tester.getTopLeft(bar).dy, closeTo(rest + height / 2, 1));
-        await tester.pump(const Duration(milliseconds: 125));
+        await tester.pump(const Duration(milliseconds: 100));
+        // 上下不动：iOS 26 淡出，旧系统随旧页左移。
+        expect(tester.getTopLeft(bar).dy, rest);
+        expect(
+          tester.getTopLeft(bar).dx,
+          native ? 0 : inExclusiveRange(-390 * CupertinoMotion.parallax, 0),
+        );
+        final fade = find.ancestor(of: bar, matching: find.byType(Opacity));
+        if (native) {
+          expect(
+            tester.widget<Opacity>(fade.first).opacity,
+            inExclusiveRange(0, 1),
+          );
+        }
         await tester.pumpAndSettle();
         expect(bar, findsNothing);
         app.router.go(MeRoutes.root);
