@@ -21,7 +21,6 @@ import 'package:tsumugi/shared/media_session/media_session_channel.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
-import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
@@ -408,10 +407,7 @@ void main() {
     expect(player.state.playing, isFalse);
     _setBackground(tester, false);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      find.byType(Platform.isAndroid ? VideoPlayerError : SourceErrorView),
-      findsOneWidget,
-    );
+    expect(find.byType(VideoPlayerError), findsOneWidget);
     expect(find.text('打开验证页'), findsOneWidget);
     expect(contents, ['1', '2']);
   });

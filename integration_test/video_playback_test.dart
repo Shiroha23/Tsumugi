@@ -14,10 +14,9 @@
 //
 // （profile 模式要用 flutter drive；`flutter test ... -d <设备>` 只支持 debug 模式。）
 
-import 'dart:io';
-
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -406,13 +405,13 @@ void main() {
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
 
-    /// 当前清晰度：安卓写在「更多」菜单里，其他平台直接显示在按钮上。
+    /// 当前清晰度：安卓与 iOS 写在「更多」菜单里，Windows 直接显示在按钮上。
     Future<void> expectQuality(
       WidgetTester tester,
       String label, {
       String? reason,
     }) async {
-      if (!Platform.isAndroid) {
+      if (defaultTargetPlatform == TargetPlatform.windows) {
         expect(find.text(label), findsOneWidget, reason: reason);
         return;
       }
@@ -424,12 +423,12 @@ void main() {
     }
 
     Future<void> chooseQuality(WidgetTester tester, String label) async {
-      if (Platform.isAndroid) {
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        await tester.tap(findTooltip('清晰度'));
+      } else {
         await tester.tap(findTooltip('更多'));
         await tester.pumpAndSettle();
         await tester.tap(find.textContaining('清晰度 · '));
-      } else {
-        await tester.tap(findTooltip('清晰度'));
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
