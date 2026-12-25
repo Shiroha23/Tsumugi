@@ -24,7 +24,7 @@ class CupertinoSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final body = AppTypography.of(context).body;
-    return c.CupertinoSearchTextField(
+    final field = c.CupertinoSearchTextField(
       controller: controller,
       focusNode: focusNode,
       autofocus: autofocus,
@@ -38,9 +38,22 @@ class CupertinoSearchField extends StatelessWidget {
       // 图标 20 与上下各 12 撑出 44；字号放大时跟着变高。
       padding: const EdgeInsetsDirectional.fromSTEB(8, 11, 8, 11),
       prefixInsets: const EdgeInsetsDirectional.fromSTEB(14, 12, 0, 12),
-      suffixInsets: const EdgeInsetsDirectional.fromSTEB(0, 12, 14, 12),
+      suffixInsets: EdgeInsets.zero,
       prefixIcon: const Icon(Icons.search_rounded),
-      suffixIcon: const Icon(Icons.cancel_rounded, semanticLabel: '清除文本'),
+      suffixIcon: const _ClearIcon(Icons.cancel_rounded, semanticLabel: '清除文本'),
     );
+    // 有内容时占位文字不显示，读屏仍要知道这是什么输入框。
+    return Semantics(label: hintText, child: field);
   }
+}
+
+/// 库里按钮的触控区只有图标大小，把留白算进图标，触控区为 46 × 44。
+class _ClearIcon extends Icon {
+  const _ClearIcon(super.icon, {super.semanticLabel});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 14, 12),
+    child: super.build(context),
+  );
 }

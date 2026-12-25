@@ -16,6 +16,7 @@ import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/cupertino_layout.dart';
 import '../shared/ui/cupertino_motion.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/widgets/app_route_page.dart';
 import 'sidebar.dart';
 
 /// 用户对侧边栏的切换，横屏与竖屏各记一个；没有切换过时为 null。只在本次运行内有效。
@@ -104,8 +105,8 @@ class CupertinoPadFrame extends ConsumerWidget {
         ref.read(padSidebarProvider.notifier).show(value, landscape: landscape);
     // 浮在内容上的侧边栏选完就收起。
     void pick(String location) {
-      if (!tiles) show(false);
-      context.go(location);
+      if (!tiles && open) show(false);
+      AppPageRoute.switchPages(() => context.go(location));
     }
 
     // 下级页不对应任何一项，沿页面栈找来时的那一项。
@@ -180,9 +181,9 @@ class CupertinoPadFrame extends ConsumerWidget {
                       null => null,
                     },
                     onSelect: (index) => switch (index) {
-                      0 => context.go('/library'),
-                      1 => context.go(SourcesRoutes.launcher),
-                      2 => context.go(MeRoutes.root),
+                      0 => pick('/library'),
+                      1 => pick(SourcesRoutes.launcher),
+                      2 => pick(MeRoutes.root),
                       _ => search(),
                     },
                   ),

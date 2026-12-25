@@ -274,14 +274,17 @@ class _SourceGrid extends StatelessWidget {
         ? materialPageInsets(context).copyWith(top: 20, bottom: 14)
         // 分段控件的触控区已在下方留 8。
         : cupertinoPageInsets(context).copyWith(top: 12, bottom: 20);
+    // iOS 的辅助功能字号下减少列数（ios.md §8）。
+    final large = !_material(context) && cupertinoLargeText(context);
+    final column = large ? MediaQuery.textScalerOf(context).scale(56) : 96;
     return SliverPadding(
       padding: insets,
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) => SliverGrid.builder(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: math.max(
-              4,
-              ((constraints.crossAxisExtent + 8) / (96 + 8)).floor(),
+              large ? 2 : 4,
+              ((constraints.crossAxisExtent + 8) / (column + 8)).floor(),
             ),
             mainAxisExtent: _SourceTile.extent(context),
             crossAxisSpacing: 8,

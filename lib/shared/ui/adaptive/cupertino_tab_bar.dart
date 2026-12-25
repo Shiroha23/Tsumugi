@@ -27,9 +27,13 @@ class _CupertinoNavigationBar extends StatelessWidget {
         onSearch: onSearch,
       );
     }
-    return c.CupertinoTabBar(
+    final colors = AppColors.of(context);
+    final bar = c.CupertinoTabBar(
       currentIndex: selectedIndex,
       iconSize: 26,
+      inactiveColor: colors.highContrast
+          ? colors.textSecondary
+          : c.CupertinoColors.inactiveGray,
       activeColor: AppleColors.blue.resolveFrom(context),
       onTap: (index) => index == destinations.length
           ? onSearch!()
@@ -48,6 +52,8 @@ class _CupertinoNavigationBar extends StatelessWidget {
           ),
       ],
     );
+    // 高度固定，文字不随字号放大，与 UITabBar 相同（§8）。
+    return MediaQuery.withNoTextScaling(child: bar);
   }
 }
 

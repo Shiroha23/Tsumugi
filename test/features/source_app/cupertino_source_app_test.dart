@@ -137,7 +137,7 @@ Future<AppHarness> _open(
   if (settle) {
     await tester.pumpAndSettle();
   } else {
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
@@ -456,7 +456,7 @@ void main() {
       find.byType(CustomScrollView).last,
       const Offset(0, -2000),
     );
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);

@@ -13,6 +13,10 @@ EdgeInsets cupertinoPageInsets(BuildContext context) => EdgeInsets.symmetric(
   },
 );
 
+/// 辅助功能字号（HIG「Typography」：AX1 起 Body 为 28）：横排放不下的内容改为上下排（§8）。
+bool cupertinoLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(17) >= 28;
+
 /// 分组列表的左右边距：iPad 上分组最宽 640，含左右各 32 的边距（§5.24）。
 double cupertinoGroupInset(double width) =>
     width < 600 ? 16 : math.max(32, (width - 640) / 2 + 32);

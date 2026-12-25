@@ -12,6 +12,7 @@ import '../shared/ui/adaptive/tsumugi_styles.dart';
 import '../shared/ui/fluent_control_motion.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/material_page_motion.dart';
+import 'cupertino_page_transition.dart';
 import 'page_transition.dart';
 
 export '../shared/theme/app_tokens.dart';
@@ -259,7 +260,7 @@ ThemeData buildTheme(
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)
-          platform: const AppPageTransitionsBuilder(),
+          platform: const CupertinoPageMotionBuilder(),
       },
     ),
     extensions: [c, AppTypography.cupertino(c)],

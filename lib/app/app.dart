@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,7 @@ import 'access_keys.dart';
 import 'app_scroll_behavior.dart';
 import 'app_shortcuts.dart';
 import 'back_navigation.dart';
+import 'reduce_motion.dart';
 import 'router.dart';
 import 'theme.dart';
 import 'window_chrome.dart';
@@ -60,7 +63,7 @@ class TsumugiApp extends ConsumerWidget {
       return f.FluentApp.router(
         title: 'Tsumugi',
         routerConfig: router,
-        localizationsDelegates: const [_MaterialLabels.delegate],
+        localizationsDelegates: appLocalizations,
         debugShowCheckedModeBanner: false,
         themeMode: mode,
         theme: buildFluentTheme(Brightness.light, accent, contrast),
@@ -91,7 +94,7 @@ class TsumugiApp extends ConsumerWidget {
         : null;
     return MaterialApp.router(
       title: 'Tsumugi',
-      localizationsDelegates: const [_MaterialLabels.delegate],
+      localizationsDelegates: appLocalizations,
       theme: buildTheme(
         Brightness.light,
         style: style,
@@ -129,17 +132,41 @@ class TsumugiApp extends ConsumerWidget {
           : kThemeAnimationDuration,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: router,
-      builder: frame,
+      builder: style == AppPlatformStyle.cupertino
+          ? (context, child) => ReduceMotion(
+              child: Builder(builder: (context) => frame(context, child)),
+            )
+          : frame,
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
   }
 }
 
+/// 控件库自带的英文读法与菜单文字换成中文。
+const appLocalizations = <LocalizationsDelegate<Object>>[
+  _Labels<MaterialLocalizations>(_MaterialLabels()),
+  _Labels<CupertinoLocalizations>(_CupertinoLabels()),
+  _Labels<WidgetsLocalizations>(_WidgetsLabels()),
+];
+
+class _Labels<T extends Object> extends LocalizationsDelegate<T> {
+  const _Labels(this.labels);
+
+  final T labels;
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<T> load(Locale locale) => SynchronousFuture(labels);
+
+  @override
+  bool shouldReload(_Labels<T> old) => false;
+}
+
 class _MaterialLabels extends DefaultMaterialLocalizations {
   const _MaterialLabels();
-
-  static const delegate = _MaterialLabelsDelegate();
 
   @override
   String get backButtonTooltip => '返回';
@@ -154,17 +181,63 @@ class _MaterialLabels extends DefaultMaterialLocalizations {
   String get popupMenuLabel => '操作菜单';
 }
 
-class _MaterialLabelsDelegate
-    extends LocalizationsDelegate<MaterialLocalizations> {
-  const _MaterialLabelsDelegate();
+class _CupertinoLabels extends DefaultCupertinoLocalizations {
+  const _CupertinoLabels();
 
   @override
-  bool isSupported(Locale locale) => true;
+  String tabSemanticsLabel({required int tabIndex, required int tabCount}) =>
+      '第 $tabIndex 个标签，共 $tabCount 个';
 
   @override
-  Future<MaterialLocalizations> load(Locale locale) =>
-      SynchronousFuture(const _MaterialLabels());
+  String get alertDialogLabel => '提醒';
 
   @override
-  bool shouldReload(_MaterialLabelsDelegate old) => false;
+  String get modalBarrierDismissLabel => '关闭弹层';
+
+  @override
+  String get menuDismissLabel => '关闭菜单';
+
+  @override
+  String get cancelButtonLabel => '取消';
+
+  @override
+  String get backButtonLabel => '返回';
+
+  @override
+  String get cutButtonLabel => '剪切';
+
+  @override
+  String get copyButtonLabel => '拷贝';
+
+  @override
+  String get pasteButtonLabel => '粘贴';
+
+  @override
+  String get selectAllButtonLabel => '全选';
+
+  @override
+  String get lookUpButtonLabel => '查询';
+
+  @override
+  String get searchWebButtonLabel => '搜索网页';
+
+  @override
+  String get shareButtonLabel => '共享…';
+}
+
+/// 只改排序操作的读法，其他文字各平台保持原样。
+class _WidgetsLabels extends DefaultWidgetsLocalizations {
+  const _WidgetsLabels();
+
+  @override
+  String get reorderItemUp => '上移';
+
+  @override
+  String get reorderItemDown => '下移';
+
+  @override
+  String get reorderItemToStart => '移到最前';
+
+  @override
+  String get reorderItemToEnd => '移到最后';
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,9 @@ import 'pending_origins.dart';
 import 'url_matcher.dart';
 import 'webview_models.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../theme/app_tokens.dart';
+import '../theme/cupertino_tokens.dart';
+import '../ui/cupertino_layout.dart';
 import '../ui/platform_style.dart';
 import '../ui/app_page.dart';
 import '../widgets/app_route_page.dart';
@@ -273,6 +277,12 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   /// 最近一次被阻止的主框架地址的主机。
   String? _blockedHost;
 
+  /// iOS：最近一次加载失败的地址与原因，重新加载时清除。
+  ({Uri url, String reason})? _loadError;
+
+  /// iOS：上一次点「完成」没有成功的原因。
+  String? _problem;
+
   /// 当前主框架停在白名单外的页面上（未经 shouldOverrideUrlLoading 就开始加载的情况）。
   bool _offList = false;
 
@@ -410,11 +420,14 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       return;
     }
     if (_offList) {
-      showAppMessage(context, content: Text('当前页面不在源的白名单内，请先返回'));
+      _showProblem('当前页面不在源的白名单内，请先返回');
       return;
     }
     // 完成期间停止提交加载读取，保证最后一次读取替换待执行项后不会再被替换。
-    setState(() => _finishing = true);
+    setState(() {
+      _finishing = true;
+      _problem = null;
+    });
     final finalWarning = await _loginStorage.capture(_live);
     _showStorageWarning(finalWarning);
     if (!mounted || _finished || _closing) return;
@@ -446,11 +459,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           _finishing = false;
           _saving = false;
         });
-        showAppMessage(
-          context,
-          content: Text(
-            '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
-          ),
+        _showProblem(
+          '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
         );
       }
       return;
@@ -472,17 +482,76 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     await _close(WebViewOutcome.cancelled);
   }
 
-  Future<void> _backToStart() async {
-    if (!await _allowMainFrameNavigation(_req.url)) return;
+  Future<void> _backToStart() => _load(_req.url);
+
+  Future<void> _load(Uri url) async {
+    if (!await _allowMainFrameNavigation(url)) return;
     await _controller?.loadUrl(
-      urlRequest: iaw.URLRequest(url: iaw.WebUri.uri(_req.url)),
+      urlRequest: iaw.URLRequest(url: iaw.WebUri.uri(url)),
     );
+  }
+
+  /// 完成时的问题，页面留着：iOS 写在页面里（docs/design/ios.md §5.23），其他平台用提示条。
+  /// 不用警告框：网页可能同时跳到完成地址而自动关闭页面，那时会先关掉警告框。
+  void _showProblem(String text) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      setState(() => _problem = text);
+    } else {
+      showAppMessage(context, content: Text(text));
+    }
+  }
+
+  /// 插件对 `URLError` 以外的错误给出的说明：`domain=<域>, code=<码>, <系统的说明>`。
+  static final _nativeError = RegExp(
+    r'^domain=([^,]*), code=(-?\d+), ?(.*)$',
+    dotAll: true,
+  );
+
+  /// iOS 的主框架加载失败。用户取消的加载，以及被客户端阻止的跳转
+  /// （`WebKitErrorDomain` 102「加载被中断」）不算失败。
+  void _onLoadError(
+    iaw.WebResourceRequest request,
+    iaw.WebResourceError error,
+  ) {
+    final native = _nativeError.firstMatch(error.description);
+    final interrupted = switch ((native?.group(1), native?.group(2))) {
+      ('WebKitErrorDomain', '102') || ('NSURLErrorDomain', '-999') => true,
+      _ => false,
+    };
+    final reason = (native?.group(3) ?? error.description).trim();
+    if (!mounted ||
+        _finished ||
+        _closing ||
+        !(request.isForMainFrame ?? true) ||
+        error.type == iaw.WebResourceErrorType.CANCELLED ||
+        interrupted) {
+      return;
+    }
+    setState(
+      () => _loadError = (
+        url: request.url,
+        reason: reason.isEmpty ? '网页无法打开' : _short(reason),
+      ),
+    );
+  }
+
+  /// iOS 的网页对话框由系统警告框显示：写明来自哪个网站，按钮用中文；回答只由用户给出。
+  static String _dialogMessage(Uri? url, String? message) {
+    final text = message ?? '';
+    final from = switch (url?.host) {
+      final host? when host.isNotEmpty => '「${_short(host)}」的网页显示：',
+      _ => '网页显示：',
+    };
+    // 内容由网页控制，可能极长。
+    return '$from\n${text.length > 1000 ? '${text.substring(0, 1000)}…' : text}';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final host = (_current ?? _req.url).host;
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final Widget webView = Stack(
       children: [
         iaw.InAppWebView(
@@ -512,7 +581,35 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                 ? iaw.NavigationActionPolicy.ALLOW
                 : iaw.NavigationActionPolicy.CANCEL;
           },
-          onLoadStart: (c, url) => _onMainFrameUrl(url),
+          onLoadStart: (c, url) {
+            if (_loadError != null && mounted) {
+              setState(() => _loadError = null);
+            }
+            _onMainFrameUrl(url);
+          },
+          onReceivedError: cupertino
+              ? (c, request, error) => _onLoadError(request, error)
+              : null,
+          onJsAlert: cupertino
+              ? (c, request) async => iaw.JsAlertResponse(
+                  message: _dialogMessage(request.url, request.message),
+                  confirmButtonTitle: '好',
+                )
+              : null,
+          onJsConfirm: cupertino
+              ? (c, request) async => iaw.JsConfirmResponse(
+                  message: _dialogMessage(request.url, request.message),
+                  confirmButtonTitle: '好',
+                  cancelButtonTitle: '取消',
+                )
+              : null,
+          onJsPrompt: cupertino
+              ? (c, request) async => iaw.JsPromptResponse(
+                  message: _dialogMessage(request.url, request.message),
+                  confirmButtonTitle: '好',
+                  cancelButtonTitle: '取消',
+                )
+              : null,
           onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),
           onUpdateVisitedHistory: (c, url, _) => _onMainFrameUrl(url),
           onTitleChanged: (c, title) {
@@ -527,7 +624,10 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
             if (mounted) setState(() => _progress = p);
           },
         ),
-        if (_offList &&
+        if (cupertino) ...[
+          if (_offList || _loadError != null)
+            Positioned.fill(child: _cupertinoStatus()),
+        ] else if (_offList &&
             AppPlatformStyle.of(context) == AppPlatformStyle.material)
           Positioned.fill(
             child: ColoredBox(
@@ -576,96 +676,174 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _buildMaterial(context, host, webView);
     }
+    return _buildCupertino(context, host, webView);
+  }
+
+  /// iOS 网页区的出错样式：已离开白名单，或加载失败。
+  Widget _cupertinoStatus() {
+    final error = _loadError;
+    return ColoredBox(
+      color: CupertinoColors.systemGroupedBackground.resolveFrom(context),
+      child: _offList || error == null
+          ? CupertinoStatusView(
+              icon: Icons.block,
+              title: '已停止加载',
+              description: '该页面不在源的白名单内。',
+              top: _statusTop,
+              actions: [
+                CupertinoActionButton(label: '返回起始页', onPressed: _backToStart),
+              ],
+            )
+          : CupertinoStatusView(
+              icon: Icons.error_outline_rounded,
+              title: '加载失败',
+              description: error.reason,
+              top: _statusTop,
+              actions: [
+                CupertinoActionButton(
+                  label: '重试',
+                  onPressed: () => _load(error.url),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// 图标距屏幕顶约 270（§4.6）：网页区从约 174 开始。
+  static const _statusTop = 96.0;
+
+  /// iOS（docs/design/ios.md §5.23，画板 `iOS-Final-1 / 2` 第 23 页）。
+  Widget _buildCupertino(BuildContext context, String host, Widget webView) {
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    final background = CupertinoColors.systemGroupedBackground.resolveFrom(
+      context,
+    );
+    final busy = !_ready || _finishing || _closing;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _cancel();
       },
-      child: Scaffold(
-        appBar: AppBar(
+      child: Theme(
+        data: theme.copyWith(
+          scaffoldBackgroundColor: background,
+          appBarTheme: theme.appBarTheme.copyWith(
+            backgroundColor: background,
+            centerTitle: true,
+          ),
+        ),
+        child: AppPage(
+          toolbarHeight: 52,
           leading: AppIconButton(
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close_rounded),
             label: '取消',
             onPressed: _saving || _closing ? null : _cancel,
           ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _req.title ?? _pageTitle ?? '验证 / 登录',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                host,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+          titleWidget: _CupertinoTitle(
+            _req.title ?? _pageTitle ?? '验证 / 登录',
+            host,
           ),
           actions: [
-            AppIconButton(
-              icon: const Icon(Icons.refresh),
-              label: '刷新',
-              onPressed: !_ready || _finishing || _closing
-                  ? null
-                  : () => _controller?.reload(),
-            ),
-            AppButton(
-              variant: AppButtonVariant.text,
-              onPressed: !_ready || _finishing || _closing ? null : _finish,
-              child: Text(_finishing ? '同步中…' : '完成'),
+            AppPageAction.bar(
+              AppBarItem(
+                label: '完成',
+                text: _finishing ? '同步中…' : '完成',
+                prominent: true,
+                onPressed: busy ? null : _finish,
+              ),
             ),
           ],
-          bottom: _progress > 0 && _progress < 100
-              ? PreferredSize(
-                  preferredSize: const Size.fromHeight(2),
-                  child: AppProgressBar(value: _progress / 100, minHeight: 2),
-                )
-              : null,
-        ),
-        body: Column(
-          children: [
-            Material(
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _req.doneWhenUrlMatches == null
-                            ? '请在下方页面中手动完成验证或登录，然后点右上角「完成」。'
-                            : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
-                        style: theme.textTheme.bodySmall,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final notices = [
+                // 放在最前：空间小时说明卡片会把它挤出可见区。
+                if (_problem case final problem?)
+                  Semantics(
+                    liveRegion: true,
+                    child: _CupertinoNotice(
+                      icon: Icons.warning_amber_rounded,
+                      iconColor: AppleColors.orange.resolveFrom(context),
+                      message: problem,
+                      action: CupertinoGlyphButton(
+                        icon: Icons.close_rounded,
+                        label: '关闭提示',
+                        onPressed: () => setState(() => _problem = null),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            if (_storageWarning case final warning?)
-              Text(warning, style: theme.textTheme.bodySmall),
-            if (_blockedHost case final blocked?)
-              MaterialBanner(
-                leading: Icon(Icons.block, color: theme.colorScheme.error),
-                content: Text('已阻止跳转到白名单外的地址：$blocked'),
-                actions: [
-                  AppButton(
-                    variant: AppButtonVariant.text,
-                    onPressed: () => setState(() => _blockedHost = null),
-                    child: const Text('知道了'),
                   ),
+                if (_blockedHost case final blocked?)
+                  Semantics(
+                    liveRegion: true,
+                    child: _CupertinoNotice(
+                      icon: Icons.warning_amber_rounded,
+                      iconColor: AppleColors.orange.resolveFrom(context),
+                      message: '已阻止跳转到白名单外的地址：$blocked',
+                      action: CupertinoGlyphButton(
+                        icon: Icons.close_rounded,
+                        label: '关闭提示',
+                        onPressed: () => setState(() => _blockedHost = null),
+                      ),
+                    ),
+                  ),
+                if (!keyboard || constraints.maxHeight >= 360)
+                  _CupertinoNotice(
+                    icon: Icons.info_outline_rounded,
+                    iconColor: colors.accent,
+                    message: _req.doneWhenUrlMatches == null
+                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
+                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                    action: CupertinoGlyphButton(
+                      icon: Icons.refresh_rounded,
+                      label: '刷新',
+                      onPressed: busy ? null : () => _controller?.reload(),
+                    ),
+                  ),
+                if (_storageWarning case final warning?)
+                  Semantics(
+                    liveRegion: true,
+                    child: _CupertinoNotice(
+                      icon: Icons.warning_amber_rounded,
+                      iconColor: AppleColors.orange.resolveFrom(context),
+                      message: warning,
+                    ),
+                  ),
+              ];
+              final inset = cupertinoGroupInset(constraints.maxWidth);
+              return Column(
+                children: [
+                  // 始终保留这一格与下面的空隙，网页的位置在树中不变、不会重建。
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight / 2,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: EdgeInsets.fromLTRB(inset, 4, inset, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 8,
+                        children: notices,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    height: 8,
+                    alignment: Alignment.bottomCenter,
+                    child: _progress > 0 && _progress < 100
+                        ? LinearProgressIndicator(
+                            value: _progress / 100,
+                            minHeight: 4,
+                            semanticsLabel: '页面加载进度',
+                          )
+                        : null,
+                  ),
+                  Expanded(child: webView),
                 ],
-              ),
-            Expanded(child: webView),
-          ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -972,4 +1150,93 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       ),
     );
   }
+}
+
+/// iOS 导航栏里居中的两行：标题 17 Semibold、域名 12。
+class _CupertinoTitle extends StatelessWidget {
+  const _CupertinoTitle(this.title, this.host);
+
+  final String title;
+  final String host;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.body.copyWith(
+              fontSize: 17,
+              height: 22 / 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            host,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.caption,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// iOS 网页上方的说明与提示卡片。
+class _CupertinoNotice extends StatelessWidget {
+  const _CupertinoNotice({
+    required this.icon,
+    required this.iconColor,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String message;
+
+  /// 右端的图标按钮，触控区 44。
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
+        context,
+      ),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 4, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: AppTypography.of(context).body
+                        .copyWith(fontSize: 13, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (action case final action?)
+          Padding(padding: const EdgeInsets.only(right: 4), child: action),
+      ],
+    ),
+  );
 }

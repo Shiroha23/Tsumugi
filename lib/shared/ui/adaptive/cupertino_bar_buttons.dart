@@ -10,6 +10,7 @@ class AppBarItem {
     this.busy = false,
     this.onPressed,
     this.menu,
+    this.prominent = false,
   }) : assert(icon != null || text != null);
 
   /// 导航栏的 `leading` 仍由各平台共用的 [AppIconButton] 声明。
@@ -36,6 +37,9 @@ class AppBarItem {
 
   /// 非空时点按展开菜单，不用 [onPressed]。
   final List<AppMenuItem<VoidCallback>>? menu;
+
+  /// 这一页的主操作：iOS 26 为系统蓝底的按钮，旧系统为加粗的文字。
+  final bool prominent;
 }
 
 /// iOS 26 导航栏的按钮：返回与右侧按钮合在一个系统工具栏里，叠在导航栏上，
@@ -84,7 +88,7 @@ class NativeBarButtons extends StatelessWidget {
     return width;
   }
 
-  n.CNToolbarItem _item(String id, AppBarItem item) {
+  n.CNToolbarItem _item(BuildContext context, String id, AppBarItem item) {
     final title = _title(item);
     final icon = title == null ? item.icon : null;
     if (item.menu case final menu?) {
@@ -105,6 +109,10 @@ class NativeBarButtons extends StatelessWidget {
       icon: _symbol(icon),
       customIcon: _glyph(icon),
       enabled: item.onPressed != null && !item.busy,
+      style: item.prominent
+          ? n.CNToolbarItemStyle.prominent
+          : n.CNToolbarItemStyle.plain,
+      tint: item.prominent ? AppColors.of(context).accent : null,
       onPressed: item.onPressed,
     );
   }
@@ -122,13 +130,14 @@ class NativeBarButtons extends StatelessWidget {
             child: n.CNToolbar(
               tint: AppColors.of(context).text,
               items: [
-                if (leading case final leading?) _item('leading', leading),
+                if (leading case final leading?)
+                  _item(context, 'leading', leading),
                 const n.CNToolbarSpace.flexible(),
                 for (final (index, item) in items.indexed) ...[
                   // 文字按钮单独成一个胶囊，相邻的图标由系统合在一起。
                   if (index > 0 && (_isText(item) || _isText(items[index - 1])))
                     n.CNToolbarSpace.fixed(id: 'gap-$index'),
-                  _item('item-$index', item),
+                  _item(context, 'item-$index', item),
                 ],
               ],
             ),
@@ -147,13 +156,18 @@ class CupertinoBarButton extends StatelessWidget {
 
   static const _maxScale = 1.3;
 
+  static TextStyle _textStyle(AppBarItem item) => TextStyle(
+    fontSize: 17,
+    fontWeight: item.prominent ? FontWeight.w600 : null,
+  );
+
   /// 一排按钮的宽度，与 [build] 的尺寸一致。
   static double rowWidth(BuildContext context, List<AppBarItem> items) {
     var width = 0.0;
     for (final item in items) {
       if (item.text case final text? when item.menu == null) {
         final painter = TextPainter(
-          text: TextSpan(text: text, style: const TextStyle(fontSize: 17)),
+          text: TextSpan(text: text, style: _textStyle(item)),
           textDirection: TextDirection.ltr,
           textScaler: MediaQuery.textScalerOf(context)
               .clamp(maxScaleFactor: _maxScale),
@@ -172,7 +186,10 @@ class CupertinoBarButton extends StatelessWidget {
     final blue = AppleColors.blue.resolveFrom(context);
     Widget badge(Widget child, Offset? offset) => Badge(
       isLabelVisible: item.badge > 0,
-      label: Text('${item.badge}'),
+      // 数量已写进按钮的读法；角标不随字号放大。
+      label: ExcludeSemantics(
+        child: Text('${item.badge}', textScaler: TextScaler.noScaling),
+      ),
       offset: offset,
       child: child,
     );
@@ -198,10 +215,11 @@ class CupertinoBarButton extends StatelessWidget {
             onPressed: item.onPressed,
             child: Text(
               text,
-              style: TextStyle(
-                fontSize: 17,
-                color: item.onPressed == null ? null : blue,
-              ),
+              semanticsLabel: item.badge > 0
+                  ? '$text，${item.badge} 个可更新'
+                  : null,
+              style: _textStyle(item)
+                  .copyWith(color: item.onPressed == null ? null : blue),
             ),
           ),
         ),

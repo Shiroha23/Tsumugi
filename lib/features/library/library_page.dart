@@ -560,7 +560,15 @@ class _ContinueSection extends ConsumerWidget {
     final insets = cupertinoPageInsets(context);
     final text = MediaQuery.textScalerOf(context);
     // 上下内边距 20 + 封面 64；文字放大后按文字高度撑开。
-    final height = 20 + math.max<double>(64, text.scale(20 + 18) + 3 + 8);
+    final lines = text.scale(20).ceil() + text.scale(18).ceil();
+    final height = 20 + math.max<double>(64, lines + 3 + 8);
+    // 辅助功能字号下加宽，否则标题只剩一两个字（§8）。
+    final cardWidth = cupertinoLargeText(context)
+        ? math.min(
+            420.0,
+            MediaQuery.sizeOf(context).width - insets.horizontal - 24,
+          )
+        : 190.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -584,7 +592,7 @@ class _ContinueSection extends ConsumerWidget {
               itemCount: recent?.length ?? 4,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) => SizedBox(
-                width: 190,
+                width: cardWidth,
                 child: recent == null
                     ? const SkeletonBox(radius: 12, card: true)
                     : _ContinueCard(progress: recent[i]),

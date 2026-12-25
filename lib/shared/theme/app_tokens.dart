@@ -56,7 +56,7 @@ class AppColors extends ThemeExtension<AppColors> {
       text: resolve(CupertinoColors.label),
       textSecondary: resolve(AppleColors.secondaryLabel),
       accent: resolve(AppleColors.blue),
-      onAccent: CupertinoColors.white,
+      onAccent: AppleColors.onColor(brightness, highContrast: highContrast),
       // iOS 的封面没有描边（§4.3）。
       coverHairline: Colors.transparent,
       highContrast: highContrast,
