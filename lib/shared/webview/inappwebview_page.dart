@@ -501,26 +501,36 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     }
   }
 
-  /// iOS 的主框架加载失败。用户取消的加载，以及被客户端阻止的跳转（WebKit 报「加载被中断」，
-  /// 插件把它归为未知错误，只能从说明里的错误域分辨）不算失败。
+  /// 插件对 `URLError` 以外的错误给出的说明：`domain=<域>, code=<码>, <系统的说明>`。
+  static final _nativeError = RegExp(
+    r'^domain=([^,]*), code=(-?\d+), ?(.*)$',
+    dotAll: true,
+  );
+
+  /// iOS 的主框架加载失败。用户取消的加载，以及被客户端阻止的跳转
+  /// （`WebKitErrorDomain` 102「加载被中断」）不算失败。
   void _onLoadError(
     iaw.WebResourceRequest request,
     iaw.WebResourceError error,
   ) {
+    final native = _nativeError.firstMatch(error.description);
+    final interrupted = switch ((native?.group(1), native?.group(2))) {
+      ('WebKitErrorDomain', '102') || ('NSURLErrorDomain', '-999') => true,
+      _ => false,
+    };
+    final reason = (native?.group(3) ?? error.description).trim();
     if (!mounted ||
         _finished ||
         _closing ||
         !(request.isForMainFrame ?? true) ||
         error.type == iaw.WebResourceErrorType.CANCELLED ||
-        error.description.startsWith('domain=WebKitErrorDomain')) {
+        interrupted) {
       return;
     }
     setState(
       () => _loadError = (
         url: request.url,
-        reason: error.description.isEmpty
-            ? '网页无法打开'
-            : _short(error.description),
+        reason: reason.isEmpty ? '网页无法打开' : _short(reason),
       ),
     );
   }

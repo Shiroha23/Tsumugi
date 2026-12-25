@@ -390,6 +390,25 @@ void main() {
     expect(_created, 1);
   });
 
+  for (final (description, reason) in const [
+    ('domain=WebKitErrorDomain, code=101, 无法显示此网址', '无法显示此网址'),
+    ('domain=WebKitErrorDomain, code=1020, 内容被阻止', '内容被阻止'),
+    ('domain=NSURLErrorDomain, code=-1009, 似乎已断开与互联网的连接。', '似乎已断开与互联网的连接。'),
+    ('domain=WebKitErrorDomain, code=101, ', '网页无法打开'),
+    ('', '网页无法打开'),
+  ]) {
+    testWidgets('插件给出的说明「$description」：只显示原因', (tester) async {
+      await pump(tester);
+      fail(iaw.WebResourceErrorType.UNKNOWN, description);
+      await tester.pump();
+      expect(find.text('加载失败'), findsOneWidget);
+      expect(find.text(reason), findsOneWidget);
+      expect(find.text('重试').hitTestable(), findsOneWidget);
+      expect(find.textContaining('domain='), findsNothing);
+      expect(find.textContaining('code='), findsNothing);
+    });
+  }
+
   testWidgets('重试打开失败的地址', (tester) async {
     await pump(tester);
     fail(iaw.WebResourceErrorType.TIMEOUT, '请求超时。');
@@ -401,10 +420,12 @@ void main() {
 
   testWidgets('取消的加载、被客户端阻止的跳转、子框架出错都不算失败', (tester) async {
     await pump(tester);
-    fail(
-      iaw.WebResourceErrorType.UNKNOWN,
+    for (final description in [
       'domain=WebKitErrorDomain, code=102, Frame load interrupted',
-    );
+      'domain=NSURLErrorDomain, code=-999, 已取消',
+    ]) {
+      fail(iaw.WebResourceErrorType.UNKNOWN, description);
+    }
     fail(iaw.WebResourceErrorType.CANCELLED, '已取消');
     _params.onReceivedError!(
       controller,
