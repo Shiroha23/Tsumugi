@@ -182,6 +182,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     return CupertinoGroupedPage.slivers(
       title: '源管理',
       sidebarRoot: true,
+      phoneLargeTitle: true,
       gap: 12,
       onRefresh: () async {
         ref.invalidate(installedSourcesProvider());

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
+import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
 import 'fluent_layout.dart';
@@ -67,6 +68,7 @@ class AppPage extends StatelessWidget {
     this.fluentTitleSelector,
     this.sidebarRoot = false,
     this.grouped = false,
+    this.phoneLargeTitle = false,
     this.padSearch,
   }) : slivers = null;
   const AppPage.sliver({
@@ -83,6 +85,7 @@ class AppPage extends StatelessWidget {
   }) : search = null,
        sidebarRoot = false,
        grouped = false,
+       phoneLargeTitle = false,
        padSearch = null,
        subtitle = null,
        refreshEnabled = true,
@@ -119,6 +122,9 @@ class AppPage extends StatelessWidget {
 
   /// iPad：侧边栏里有这一页的入口，侧边栏显示时不放返回按钮（ios.md §3.3）。
   final bool sidebarRoot;
+
+  /// iPhone：下级页也用大标题（ios.md §3.2）；根页的 [largeTitle] 已包含。
+  final bool phoneLargeTitle;
 
   /// iPad：大标题与 640 宽的分组列表对齐。
   final bool grouped;
@@ -180,8 +186,21 @@ class AppPage extends StatelessWidget {
       _ => null,
     };
     if (pad != null) return _padFrame(context, pad, leadingItem, items, native);
-    final height = toolbarHeight ?? kToolbarHeight;
     final heading = titleWidget ?? (title == null ? null : Text(title!));
+    if ((largeTitle || phoneLargeTitle) &&
+        heading != null &&
+        slivers == null &&
+        bottom == null &&
+        CupertinoLargeTitlePage.fits(context)) {
+      return CupertinoLargeTitlePage(
+        title: heading,
+        leading: leadingItem,
+        items: items,
+        floatingActionButton: floatingActionButton,
+        body: body!,
+      );
+    }
+    final height = toolbarHeight ?? kToolbarHeight;
     Widget? leadingSlot;
     var buttons = <Widget>[];
     if (native) {

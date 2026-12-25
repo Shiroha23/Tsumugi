@@ -138,6 +138,7 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
     ];
     return CupertinoGroupedPage.slivers(
       title: '第三方许可证',
+      phoneLargeTitle: true,
       gap: 12,
       status: licenses.hasError
           ? CupertinoStatusView(
@@ -157,7 +158,6 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
                 'Tsumugi 使用的开源组件及其许可证，按包名排序。',
                 style: AppTypography.of(context).supporting,
               ),
-              // 画板在屏幕底部，等导航换成原生搜索控件时再移下去。
               CupertinoSearchField(
                 key: const ValueKey('licenses-filter'),
                 hintText: '搜索包名',

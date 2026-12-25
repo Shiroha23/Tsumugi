@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 
 import '../theme/app_tokens.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/cupertino_large_title.dart';
 import '../ui/platform_style.dart';
 import '../ui/fluent_layout.dart';
 
@@ -106,7 +107,9 @@ class CupertinoStatusView extends StatelessWidget {
     return FluentEmptyPosition(
       top:
           top ??
-          screenTop - MediaQuery.viewPaddingOf(context).top - kToolbarHeight,
+          screenTop -
+              (CupertinoContentTop.of(context) ??
+                  MediaQuery.viewPaddingOf(context).top + kToolbarHeight),
       centerWhenShort: true,
       reserveTop: top != null,
       child: SingleChildScrollView(

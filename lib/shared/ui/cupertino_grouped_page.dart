@@ -16,6 +16,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.actions = const [],
     this.root = false,
     this.sidebarRoot = false,
+    this.phoneLargeTitle = false,
     this.onRefresh,
     this.top = 16,
     this.gap = 20,
@@ -30,6 +31,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.actions = const [],
     this.root = false,
     this.sidebarRoot = false,
+    this.phoneLargeTitle = false,
     this.onRefresh,
     this.status,
     this.top = 16,
@@ -46,6 +48,9 @@ class CupertinoGroupedPage extends StatelessWidget {
 
   /// 见 [AppPage.sidebarRoot]。
   final bool sidebarRoot;
+
+  /// 见 [AppPage.phoneLargeTitle]。
+  final bool phoneLargeTitle;
 
   /// 第一组上方与各组之间的间距。
   final double top;
@@ -107,6 +112,7 @@ class CupertinoGroupedPage extends StatelessWidget {
         largeTitle: root,
         grouped: true,
         sidebarRoot: sidebarRoot,
+        phoneLargeTitle: phoneLargeTitle,
         actions: actions,
         body: status == null
             ? LayoutBuilder(
