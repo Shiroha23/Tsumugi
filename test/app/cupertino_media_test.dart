@@ -112,9 +112,10 @@ void main() {
       final glass = find.byType(CupertinoGlass);
       final rects = [for (var i = 0; i < 4; i++) tester.getRect(glass.at(i))];
       expect(rects[0], const Rect.fromLTWH(16, 58, 44, 44));
-      expect(rects[1].top, 58);
-      expect(rects[1].height, 44);
-      expect(rects[2], const Rect.fromLTWH(390 - 16 - 88, 58, 88, 44));
+      expect(rects[1], const Rect.fromLTWH(390 - 16 - 88, 58, 88, 44));
+      expect(rects[2].top, 58);
+      expect(rects[2].height, 44);
+      expect(rects[2].center.dx, 195);
       expect(rects[3], const Rect.fromLTRB(16, 844 - 90, 374, 844 - 34));
       for (final label in ['返回', '目录', '阅读设置', '上一章', '下一章']) {
         expect(tester.getSize(findTooltip(label)), const Size(44, 44));

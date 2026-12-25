@@ -162,51 +162,55 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
     );
   }
 
-  Widget _topBar(BuildContext context) => Row(
-    spacing: 8,
+  /// 标题在屏幕正中，两侧各让出较宽一侧（目录与设置，88）的位置。
+  Widget _topBar(BuildContext context) => Stack(
+    alignment: Alignment.center,
     children: [
-      CupertinoGlass(
-        style: widget.glass,
-        child: CupertinoControlIcon(
-          label: '返回',
-          icon: Icons.arrow_back_ios_new_rounded,
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
-      Expanded(
-        child: Center(
-          child: widget.title.isEmpty && widget.subtitle.isEmpty
-              ? null
-              : CupertinoGlass(
-                  style: widget.glass,
-                  child: _ReaderTitle(
-                    widget.title,
-                    widget.subtitle,
-                    secondary: widget.glass == CupertinoGlassStyle.light
-                        ? CupertinoColors.systemGrey
-                        : Colors.white.withValues(alpha: .8),
-                  ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          CupertinoGlass(
+            style: widget.glass,
+            child: CupertinoControlIcon(
+              label: '返回',
+              icon: Icons.arrow_back_ios_new_rounded,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          CupertinoGlass(
+            style: widget.glass,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CupertinoControlIcon(
+                  label: '目录',
+                  icon: Icons.format_list_bulleted_rounded,
+                  onPressed: widget.onContents,
                 ),
-        ),
-      ),
-      CupertinoGlass(
-        style: widget.glass,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CupertinoControlIcon(
-              label: '目录',
-              icon: Icons.format_list_bulleted_rounded,
-              onPressed: widget.onContents,
+                CupertinoControlIcon(
+                  label: '阅读设置',
+                  icon: widget.settingsIcon,
+                  onPressed: widget.onSettings,
+                ),
+              ],
             ),
-            CupertinoControlIcon(
-              label: '阅读设置',
-              icon: widget.settingsIcon,
-              onPressed: widget.onSettings,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
+      if (widget.title.isNotEmpty || widget.subtitle.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 88 + 8),
+          child: CupertinoGlass(
+            style: widget.glass,
+            child: _ReaderTitle(
+              widget.title,
+              widget.subtitle,
+              secondary: widget.glass == CupertinoGlassStyle.light
+                  ? CupertinoColors.systemGrey
+                  : Colors.white.withValues(alpha: .8),
+            ),
+          ),
+        ),
     ],
   );
 }
