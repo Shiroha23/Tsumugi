@@ -72,10 +72,11 @@ void openLibraryItem(
         extra: resume ? progress.unitTitle : null,
       );
     case MediaType.music:
-      showAppMessage(
+      showAppProblem(
         context,
         replace: true,
-        content: Text('${item.mediaType.label}尚未支持'),
+        title: '还不支持${item.mediaType.label}',
+        message: '${item.mediaType.label}尚未支持',
       );
   }
 }
@@ -89,7 +90,12 @@ void openFromLibrary(
 }) {
   final open = ref.read(openItemProvider);
   if (open == null) {
-    showAppMessage(context, replace: true, content: Text('详情页暂不可用'));
+    showAppProblem(
+      context,
+      replace: true,
+      title: '详情页暂不可用',
+      message: '详情页暂不可用',
+    );
     return;
   }
   open(context, item, progress: progress);

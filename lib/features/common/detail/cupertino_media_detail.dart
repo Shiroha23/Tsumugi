@@ -604,9 +604,18 @@ class _CupertinoDetail extends ConsumerWidget {
   String? _note(Unit unit, {required bool current, required bool grid}) {
     if (current) {
       final position = _progressPosition(progress!);
-      return progress!.item.mediaType == MediaType.video
-          ? (position == null ? '上次看到' : '看到 $position')
-          : (position == null ? '上次读到' : '读到$position');
+      return [
+        progress!.item.mediaType == MediaType.video
+            ? (position == null ? '上次看到' : '看到 $position')
+            : (position == null ? '上次读到' : '读到$position'),
+        // 加入下载后没有别的提示。
+        if (!grid &&
+            const {
+              DownloadStatus.queued,
+              DownloadStatus.running,
+            }.contains(downloads[unit.id]))
+          '下载中',
+      ].join(' · ');
     }
     return switch (downloads[unit.id]) {
       DownloadStatus.done => '已下载',

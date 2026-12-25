@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/manifest.dart';
@@ -75,6 +76,8 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
   /// 不合法的项（如文本超过 [maxSettingTextLength] 个 UTF-16 码元）：key → 提示。
   final _errors = <String, String>{};
 
+  String? _problem;
+
   Future<void> _save() async {
     _errors
       ..clear()
@@ -87,7 +90,10 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
       setState(() {});
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _problem = null;
+    });
     try {
       final saved = await ref.read(sourceRegistryProvider).setSettings(
         widget.source.id,
@@ -96,14 +102,23 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
       if (!mounted) return;
       if (!saved) {
         setState(() => _saving = false);
-        showAppMessage(context, content: Text('源不可用，设置未保存'));
+        _showProblem('源不可用，设置未保存');
         return;
       }
       Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showAppMessage(context, content: Text('保存设置失败：$e'));
+      _showProblem('保存设置失败：$e');
+    }
+  }
+
+  /// iOS 写在对话框里（ios.md §4.6）。
+  void _showProblem(String text) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      setState(() => _problem = text);
+    } else {
+      showAppMessage(context, content: Text(text));
     }
   }
 
@@ -183,6 +198,16 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
                 child: _buildItem(s),
               ),
             const SizedBox(height: 8),
+            if (_problem case final problem?) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  problem,
+                  style: TextStyle(color: AppleColors.red.resolveFrom(context)),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Text('保存后从下一次请求起生效。', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),

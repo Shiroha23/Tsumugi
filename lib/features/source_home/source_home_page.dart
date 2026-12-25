@@ -78,7 +78,7 @@ class SourceHomePage extends ConsumerWidget {
               )
             : null,
         titleWidget: pad
-            ? null
+            ? SourceTitle(source: source, large: true)
             : searching
             ? searchField
             : SourceTitle(source: source),

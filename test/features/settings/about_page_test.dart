@@ -310,6 +310,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(copied, releasesUrl);
         expect(find.text('无法打开浏览器，已复制链接'), findsOneWidget);
+        // iOS 没有提示条，写在这一行里。
+        expect(
+          find.byType(SnackBar),
+          style == AppPlatformStyle.cupertino ? findsNothing : findsOneWidget,
+        );
         await app.dispose(tester);
       });
     }

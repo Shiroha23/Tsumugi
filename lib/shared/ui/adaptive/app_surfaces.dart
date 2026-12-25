@@ -419,6 +419,37 @@ class AppMessageScope extends StatelessWidget {
       _material(context) ? ScaffoldMessenger(child: child) : child;
 }
 
+/// 操作成功的提示。iOS 没有提示条，由界面自己的变化表示（ios.md §4.6）。
+void showAppSuccess(BuildContext context, {required Widget content}) {
+  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) return;
+  showAppMessage(context, replace: true, content: content);
+}
+
+/// 没有合适的位置写明、又要用户处理的问题：iOS 用警告框（ios.md §4.6），
+/// 其他平台用提示条显示 [message]。
+void showAppProblem(
+  BuildContext context, {
+  required String title,
+  String? detail,
+  required String message,
+  bool replace = false,
+}) {
+  if (AppPlatformStyle.of(context) != AppPlatformStyle.cupertino) {
+    showAppMessage(context, replace: replace, content: Text(message));
+    return;
+  }
+  unawaited(
+    showAppDialog<void>(
+      context: context,
+      title: Text(title),
+      content: detail == null
+          ? null
+          : Text(detail, textAlign: TextAlign.center),
+      actions: [AppDialogAction(label: '好', isDefault: true, onPressed: () {})],
+    ),
+  );
+}
+
 void showAppMessage(
   BuildContext context, {
   required Widget content,

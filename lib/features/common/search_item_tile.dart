@@ -28,7 +28,11 @@ void openSearchItem(
     case MediaType.video:
       context.push(VideoRoutes.detail(sourceId, item.id), extra: item);
     case MediaType.music:
-      showAppMessage(context, content: Text('${type.label}详情页尚未实现'));
+      showAppProblem(
+        context,
+        title: '还不支持${type.label}',
+        message: '${type.label}详情页尚未实现',
+      );
   }
 }
 

@@ -7,6 +7,7 @@ import '../../sources/model/source_settings.dart';
 import '../../sources/registry/installed_source.dart';
 import '../../sources/runtime/source_error_text.dart';
 import '../../sources/session/source_sessions.dart';
+import 'cleared_sessions.dart';
 import 'source_settings_dialog.dart';
 
 /// 「源」页与源主页共用的源菜单动作。
@@ -41,31 +42,36 @@ class SourceActions {
     if (ok != true) return;
     await ref.read(sourceSessionsProvider).clear(source.id);
     if (!context.mounted) return;
-    showAppMessage(
-      context,
-      replace: true,
-      content: Text('已清除「${source.name}」的 Cookie 与登录状态'),
-    );
+    ref.read(clearedSessionsProvider.notifier).add(source.id);
+    showAppSuccess(context, content: Text('已清除「${source.name}」的 Cookie 与登录状态'));
   }
 
   Future<void> openSettings(InstalledSource source) async {
     final saved = await showSourceSettingsDialog(context, source);
     if (saved != true || !context.mounted) return;
-    _showSnack('已保存「${source.name}」的设置，下一次请求时生效');
+    showAppSuccess(context, content: Text('已保存「${source.name}」的设置，下一次请求时生效'));
   }
 
   /// 「登录 / 打开网页」：在 WebView 中打开清单的 `loginUrl`（architecture §5.3）。
   Future<void> openLogin(InstalledSource source) async {
     try {
-      await ref.read(sourceVerificationProvider).openLoginPage(source.id);
+      final done = await ref
+          .read(sourceVerificationProvider)
+          .openLoginPage(source.id);
+      if (done && context.mounted) {
+        ref.read(clearedSessionsProvider.notifier).remove(source.id);
+      }
     } on Object catch (e) {
       if (!context.mounted) return;
       final info = describeSourceError(e);
-      _showSnack('无法打开登录页：${info.detail ?? info.title}');
+      final reason = info.detail ?? info.title;
+      showAppProblem(
+        context,
+        replace: true,
+        title: '无法打开登录页',
+        detail: reason,
+        message: '无法打开登录页：$reason',
+      );
     }
-  }
-
-  void _showSnack(String message) {
-    showAppMessage(context, replace: true, content: Text(message));
   }
 }

@@ -455,7 +455,10 @@ void main() {
     await _tapAndWait(
       tester,
       inDialog(find.text('订阅')),
-      find.text('已订阅「流程测试仓库」'),
+      // iOS 成功不弹提示条，看列表自己的变化（ios.md §4.6）。
+      find.text(
+        defaultTargetPlatform == TargetPlatform.iOS ? '已订阅' : '已订阅「流程测试仓库」',
+      ),
     );
     await _pumpUntilGone(tester, _appDialog);
 
@@ -480,7 +483,11 @@ void main() {
     await _tapAndWait(
       tester,
       inDialog(find.text('安装')),
-      find.text('已安装「流程测试漫画」1.0.0'),
+      find.text(
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? '已安装'
+            : '已安装「流程测试漫画」1.0.0',
+      ),
     );
     await _pumpUntil(tester, find.text('已安装'));
     var installed = await tester.runAsync(() => app.registry.get(flowId));
@@ -538,7 +545,12 @@ void main() {
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.0.0');
     await _tapAndWait(tester, inDialog(find.text('更新')), find.text('确认并更新'));
-    await _tapAndWait(tester, find.text('确认并更新'), find.text('已更新 1 个源'));
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await tester.tap(find.text('确认并更新'));
+      await _pumpUntilGone(tester, find.text('全部更新'));
+    } else {
+      await _tapAndWait(tester, find.text('确认并更新'), find.text('已更新 1 个源'));
+    }
     installed = await tester.runAsync(() => app.registry.get(flowId));
     expect(installed!.version, '1.1.0');
     expect(installed.manifest!.allowedHosts, contains('cdn.example.org'));

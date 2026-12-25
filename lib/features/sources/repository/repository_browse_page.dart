@@ -59,9 +59,8 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       entry: entry,
     );
     if (result == RepositoryInstallResult.installed && mounted) {
-      showAppMessage(
+      showAppSuccess(
         context,
-        replace: true,
         content: Text('已安装「${entry.name}」${entry.version}'),
       );
     }

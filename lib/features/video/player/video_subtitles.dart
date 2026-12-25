@@ -188,9 +188,29 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
   SubtitleDocument? _document;
   bool _showEmbedded = false;
   String _embedded = '';
+  String? _notice;
+  Timer? _noticeTimer;
+
+  /// iOS：字幕加载失败的原因写在字幕的位置（ios.md §4.6），5 s 后消失，
+  /// 改选字幕时立即消失。
+  void showNotice(String text) {
+    _noticeTimer?.cancel();
+    _notice = text;
+    _noticeTimer = Timer(const Duration(seconds: 5), () {
+      _notice = null;
+      _update();
+    });
+    _update();
+  }
+
+  void _clearNotice() {
+    _noticeTimer?.cancel();
+    _notice = null;
+  }
 
   /// 显示外挂字幕 [document]。
   void showDocument(SubtitleDocument document) {
+    _clearNotice();
     _document = document;
     _showEmbedded = false;
     _update();
@@ -198,6 +218,7 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
 
   /// 显示内嵌轨的文字。
   void showEmbedded() {
+    _clearNotice();
     _document = null;
     _showEmbedded = true;
     _update();
@@ -205,6 +226,7 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
 
   /// 不显示（关闭，或外挂字幕加载中）。
   void hide() {
+    _clearNotice();
     _document = null;
     _showEmbedded = false;
     _update();
@@ -212,7 +234,9 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
 
   void _update() {
     final text = _showEmbedded ? _embedded.trim() : '';
-    final next = _showEmbedded
+    final next = _notice != null
+        ? [SubtitleCue(Duration.zero, Duration.zero, _notice!)]
+        : _showEmbedded
         ? [if (text.isNotEmpty) SubtitleCue(Duration.zero, Duration.zero, text)]
         : _document?.cuesAt(playback.value.position) ?? const <SubtitleCue>[];
     if (!listEquals(value, next)) value = List.unmodifiable(next);
@@ -220,6 +244,7 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
 
   @override
   void dispose() {
+    _noticeTimer?.cancel();
     playback.removeListener(_update);
     _subscription.cancel().ignore();
     super.dispose();

@@ -1,20 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/registry/providers.dart';
+import '../sources/cleared_sessions.dart';
 import '../sources/labels.dart';
 import '../sources/source_actions.dart';
 import '../sources/source_monogram.dart';
 
-class SourceTitle extends StatelessWidget {
-  const SourceTitle({super.key, required this.source});
+class SourceTitle extends ConsumerWidget {
+  const SourceTitle({super.key, required this.source, this.large = false});
 
   final InstalledSource? source;
+
+  /// iPad 的大标题：只有源名，状态写在右侧。
+  final bool large;
 
   static double toolbarHeightOf(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -33,7 +38,7 @@ class SourceTitle extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final source = this.source;
     if (source == null) return const Text('源主页');
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -70,6 +75,25 @@ class SourceTitle extends StatelessWidget {
         ],
       );
     }
+    final cleared = ref.watch(clearedSessionsProvider).contains(source.id);
+    if (large) {
+      if (!cleared) return Text(source.name);
+      return Row(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Flexible(child: Text(source.name)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              ClearedSessions.label,
+              style: AppTypography.of(context).supporting,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         AppIcon(source.type.icon),
@@ -80,11 +104,14 @@ class SourceTitle extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
-                source.type.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium,
+              Semantics(
+                liveRegion: cleared,
+                child: Text(
+                  cleared ? ClearedSessions.label : source.type.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
               ),
             ],
           ),

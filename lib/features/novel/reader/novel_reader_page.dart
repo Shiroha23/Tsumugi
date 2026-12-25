@@ -281,7 +281,15 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     _openChapter(prev, position: toEnd ? -1 : 0);
   }
 
+  /// iOS 没有提示条（ios.md §4.6）：首末章由不可点的按钮与末页表示；章节列表
+  /// 取不到时显示控件，状态写在章节名的位置（[readerChapterStatus]）。
   void _toast(String message) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      if (_detail is! AsyncData && !_showToolbar) {
+        setState(() => _showToolbar = true);
+      }
+      return;
+    }
     showAppMessage(
       context,
       replace: true,
@@ -934,7 +942,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       onKeyEvent: _onKey,
       showControls: showToolbar,
       title: detail.value?.title ?? '',
-      subtitle: unit?.title ?? '',
+      subtitle: unit?.title ?? readerChapterStatus(detail),
       settingsIcon: Icons.format_size_rounded,
       onContents: () => _showContents(chapters),
       onSettings: () async {

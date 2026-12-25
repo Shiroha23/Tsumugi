@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/export/export_models.dart' show ExportRange, unitGroupsOf;
 import '../../shared/library/library_item.dart';
@@ -43,6 +44,9 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
   int _start = 0;
   int _end = 0;
   bool _busy = false;
+
+  /// iOS：所选的都已下载或在队列中。
+  bool _nothingNew = false;
 
   late final List<UnitGroup> _groups = unitGroupsOf(widget.detail);
 
@@ -112,7 +116,10 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
     final selected = range.select(widget.detail);
     final group = _groups[_group];
     final indexOf = {for (final (i, u) in group.units.indexed) u.id: i};
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _nothingNew = false;
+    });
     final n = await ref.read(downloadManagerProvider).enqueue(
       widget.item,
       widget.detail,
@@ -126,7 +133,16 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           ),
       ],
     );
-    if (mounted) Navigator.of(context).pop(n);
+    if (!mounted) return;
+    if (n == 0 && AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      // iOS 没有提示条，留在对话框里说明，可以改选范围。
+      setState(() {
+        _busy = false;
+        _nothingNew = true;
+      });
+      return;
+    }
+    Navigator.of(context).pop(n);
   }
 
   @override
@@ -183,6 +199,16 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
             ],
             if (_video) ..._qualityPicker(theme),
             const SizedBox(height: 8),
+            if (_nothingNew) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _video ? '所选剧集都已下载或已在队列中。' : '所选章节都已下载或已在队列中。',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(
               _video
                   ? '将下载 $count 集（已下载的剧集跳过），用于应用内离线播放。'

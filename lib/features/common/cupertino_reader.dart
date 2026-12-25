@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
@@ -11,6 +12,13 @@ import '../../sources/model/common.dart';
 import 'cupertino_media_controls.dart';
 
 // iOS 漫画与小说阅读器共用的部分（docs/design/ios.md §5.21、§5.22）。
+
+/// 不知道当前章节名时写在它的位置：章节列表还没取到，或取不到。
+String readerChapterStatus(AsyncValue<Object?> chapters) => switch (chapters) {
+  AsyncData() => '',
+  AsyncError() => '章节列表加载失败，点目录重试',
+  _ => '正在获取章节列表…',
+};
 
 /// 阅读器的骨架：正文铺满，控件显示时上方三个、下方一条浮动控件，状态栏一起变化。
 class CupertinoReaderFrame extends StatefulWidget {

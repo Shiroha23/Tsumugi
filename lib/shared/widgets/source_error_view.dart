@@ -52,10 +52,25 @@ class SourceErrorView extends ConsumerStatefulWidget {
 class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
   bool _verifying = false;
 
+  /// iOS：打不开验证页的原因，写在说明下面（ios.md §4.6）。
+  String? _problem;
+
+  @override
+  void didUpdateWidget(SourceErrorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sourceId != widget.sourceId ||
+        oldWidget.error != widget.error) {
+      _problem = null;
+    }
+  }
+
   Future<void> _openVerification() async {
     final sourceId = widget.sourceId;
     if (sourceId == null || _verifying) return;
-    setState(() => _verifying = true);
+    setState(() {
+      _verifying = true;
+      _problem = null;
+    });
     try {
       final done = await ref
           .read(sourceVerificationProvider)
@@ -67,10 +82,12 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     } on Object catch (e) {
       if (mounted) {
         final info = describeSourceError(e);
-        showAppMessage(
-          context,
-          content: Text('无法打开验证页：${info.detail ?? info.title}'),
-        );
+        final text = '无法打开验证页：${info.detail ?? info.title}';
+        if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+          setState(() => _problem = text);
+        } else {
+          showAppMessage(context, content: Text(text));
+        }
       }
     } finally {
       if (mounted) setState(() => _verifying = false);
@@ -213,6 +230,16 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
             overflow: TextOverflow.ellipsis,
             style: AppTypography.of(context).body,
           ),
+          subtitle: _problem == null
+              ? null
+              : Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _problem!,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
           trailing: button == null
               ? null
               : CupertinoActionButton(
@@ -228,7 +255,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
           ? Icons.gpp_maybe_outlined
           : Icons.error_outline_rounded,
       title: info.needsVerification ? info.title : '加载失败',
-      description: description,
+      description: [description, ?_problem].join('\n'),
       screenTop: 270,
       actions: [
         if (verify)

@@ -900,6 +900,28 @@ void main() {
     expect(position.pixels, closeTo(width / 0.7 + 4, 0.01));
   });
 
+  testWidgets('iOS 不弹提示条：章节列表取不到时写在章节名的位置，末章不提示', (tester) async {
+    const ios = TargetPlatform.iOS;
+    source.failFirstDetail = true;
+    await open(tester, platform: ios);
+    // 控件默认隐藏；末页再翻要换章时才需要章节列表。
+    for (var i = 0; i < 3; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(source.detailCalls, greaterThan(1), reason: '再翻即重试');
+    expect(find.text('第1话'), findsWidgets, reason: '重试成功后显示章节名');
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, unitId: 'c3', platform: ios);
+    for (var i = 0; i < 6; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('已经是最后一章'), findsOneWidget, reason: '末页');
+  });
+
   testWidgets('toolbar slider jumps to a page', (tester) async {
     await open(tester, unitId: 'c3');
     final size = screen(tester);

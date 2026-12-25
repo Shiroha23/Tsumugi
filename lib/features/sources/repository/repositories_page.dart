@@ -48,9 +48,11 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
 
   RepositoryService get _service => ref.read(repositoryServiceProvider);
 
-  void _showSnack(String message) {
-    showAppMessage(context, replace: true, content: Text(message));
-  }
+  /// iOS：检查更新整个失败的原因；单个仓库的写在它自己那一行。
+  String? _problem;
+
+  void _showSuccess(String message) =>
+      showAppSuccess(context, content: Text(message));
 
   Future<void> _add() async {
     final added = await showAppDialog<SubscribedRepository>(
@@ -58,14 +60,20 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
       barrierDismissible: false,
       builder: (_) => const AddRepositoryDialog(),
     );
-    if (added != null && mounted) _showSnack('已订阅「${added.name}」');
+    if (added != null && mounted) _showSuccess('已订阅「${added.name}」');
   }
 
   Future<void> _refresh() async {
     try {
       await _service.refreshAll();
+      if (mounted && _problem != null) setState(() => _problem = null);
     } on Object catch (e) {
-      if (mounted) _showSnack('检查更新失败：$e');
+      if (!mounted) return;
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        setState(() => _problem = '检查更新失败：$e');
+      } else {
+        showAppMessage(context, replace: true, content: Text('检查更新失败：$e'));
+      }
     }
   }
 
@@ -98,7 +106,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
 
   Future<void> _unsubscribe(SubscribedRepository repo) async {
     await _service.unsubscribe(repo.url);
-    if (mounted) _showSnack('已退订「${repo.name}」');
+    if (mounted) _showSuccess('已退订「${repo.name}」');
   }
 
   /// 逐个弹出预览，不批量跳过确认。
@@ -121,7 +129,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     } finally {
       if (mounted) setState(() => _updating = false);
     }
-    if (mounted) _showSnack('已更新 $done 个源');
+    if (mounted) _showSuccess('已更新 $done 个源');
   }
 
   /// iOS（ios.md §5.9、画板 9）。
@@ -166,6 +174,26 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
       _ => null,
     },
     slivers: [
+      if (_problem case final problem?)
+        SliverToBoxAdapter(
+          child: CupertinoGroup(
+            children: [
+              CupertinoGroupRow(
+                title: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    problem,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppleColors.red.resolveFrom(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       if (updates.isNotEmpty)
         SliverToBoxAdapter(
           child: CupertinoGroup(

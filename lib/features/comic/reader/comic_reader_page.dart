@@ -337,7 +337,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     _openChapter(prev, page: toLastPage ? -1 : 0);
   }
 
+  /// iOS 没有提示条（ios.md §4.6）：首末章由不可点的按钮与末页表示；章节列表
+  /// 取不到时显示控件，状态写在章节名的位置（[readerChapterStatus]）。
   void _toast(String message) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      if (_detail is! AsyncData && !_showToolbar) {
+        setState(() => _showToolbar = true);
+      }
+      return;
+    }
     showAppMessage(
       context,
       replace: true,
@@ -884,7 +892,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
       showControls: _showToolbar || chapter.hasError || images?.isEmpty == true,
       title: detail.value?.title ?? '',
-      subtitle: unit?.title ?? '',
+      subtitle: unit?.title ?? readerChapterStatus(detail),
       settingsIcon: Icons.tune_rounded,
       onContents: _showContents,
       onSettings: () => showCupertinoGroupedSheet<void>(

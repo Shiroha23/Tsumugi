@@ -20,6 +20,7 @@ import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
 import '../../sources/session/source_sessions.dart';
 import '../source_home/source_home_routes.dart';
+import 'cleared_sessions.dart';
 import 'import_source_dialog.dart';
 import 'labels.dart';
 import 'repository/repositories_page.dart';
@@ -58,11 +59,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
   Future<void> _import() async {
     final installed = await showImportSourceDialog(context);
     if (installed == null || !mounted) return;
-    showAppMessage(
-      context,
-      replace: true,
-      content: Text('已安装「${installed.name}」'),
-    );
+    showAppSuccess(context, content: Text('已安装「${installed.name}」'));
   }
 
   Future<void> _confirmRemove(InstalledSource source) async {
@@ -139,12 +136,11 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
       entry: update.entry,
     );
     if (result == RepositoryInstallResult.installed && mounted) {
-      _showSnack('已更新「${update.entry.name}」到 ${update.entry.version}');
+      showAppSuccess(
+        context,
+        content: Text('已更新「${update.entry.name}」到 ${update.entry.version}'),
+      );
     }
-  }
-
-  void _showSnack(String message) {
-    showAppMessage(context, replace: true, content: Text(message));
   }
 
   void _reorder(MediaType type, List<InstalledSource> group, int from, int to) {
@@ -247,6 +243,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
 
   Widget _cupertinoRow(InstalledSource source) {
     final status = ref.watch(sourceRepositoryStatusProvider)[source.id];
+    final cleared = ref.watch(clearedSessionsProvider).contains(source.id);
     final m = source.manifest;
     void showActions([Offset? position]) =>
         _showActions(source, status, position);
@@ -270,7 +267,10 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            source.loadError ?? _sourceSubtitle(source, status),
+            source.loadError ??
+                (cleared
+                    ? ClearedSessions.label
+                    : _sourceSubtitle(source, status)),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: m == null

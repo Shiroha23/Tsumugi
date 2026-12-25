@@ -803,9 +803,8 @@ class _Actions extends ConsumerWidget {
   Future<void> _download(BuildContext context) async {
     final n = await showDownloadDialog(context, item: _item, detail: detail);
     if (n == null || !context.mounted) return;
-    showAppMessage(
+    showAppSuccess(
       context,
-      replace: true,
       content: Text(
         mediaType == MediaType.video
             ? (n == 0 ? '所选剧集都已下载或已在队列中' : '已加入下载队列（$n 集）')

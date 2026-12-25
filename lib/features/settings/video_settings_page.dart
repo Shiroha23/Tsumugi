@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/media_session/media_session.dart';
+import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/platform_style.dart';
@@ -21,6 +22,9 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
   VideoSettings? _settings;
   bool _saving = false;
 
+  /// iOS：上一次没有保存成功。
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +42,10 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
         enabled &&
         _settings?.backgroundPlayback == false &&
         Theme.of(context).platform == TargetPlatform.android;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     try {
       await ref.read(videoSettingsStoreProvider).save(settings);
       if (!mounted) return;
@@ -49,7 +56,10 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
             .requestNotificationPermission();
       }
     } on Object {
-      if (mounted) {
+      if (!mounted) return;
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        setState(() => _failed = true);
+      } else {
         showAppMessage(context, content: Text('无法保存视频设置'));
       }
     } finally {
@@ -89,6 +99,17 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
           children: [
             AppSwitchTile(
               title: const Text('后台继续播放'),
+              subtitle: _failed
+                  ? Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '无法保存，请再试一次',
+                        style: TextStyle(
+                          color: AppleColors.red.resolveFrom(context),
+                        ),
+                      ),
+                    )
+                  : null,
               value: _settings?.backgroundPlayback ?? false,
               onChanged: _settings == null || _saving
                   ? null

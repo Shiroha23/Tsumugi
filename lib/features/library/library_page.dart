@@ -83,11 +83,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         .read(libraryRepositoryProvider)
         .remove(entry.sourceId, entry.itemId);
     if (!mounted) return;
-    showAppMessage(
-      context,
-      replace: true,
-      content: Text('已取消收藏「${entry.item.title}」'),
-    );
+    showAppSuccess(context, content: Text('已取消收藏「${entry.item.title}」'));
   }
 
   @override

@@ -79,15 +79,25 @@ class CupertinoAboutPage extends ConsumerWidget {
 }
 
 /// 在浏览器中打开的链接，行尾为 ↗。
-class _LinkRow extends ConsumerWidget {
+class _LinkRow extends ConsumerStatefulWidget {
   const _LinkRow(this.title, this.url);
 
   final String title;
   final String url;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => CupertinoGroupRow(
-    title: Text(title),
+  ConsumerState<_LinkRow> createState() => _LinkRowState();
+}
+
+class _LinkRowState extends ConsumerState<_LinkRow> {
+  bool _copied = false;
+
+  @override
+  Widget build(BuildContext context) => CupertinoGroupRow(
+    title: Text(widget.title),
+    subtitle: _copied
+        ? Semantics(liveRegion: true, child: const Text('无法打开浏览器，已复制链接'))
+        : null,
     trailing: Icon(
       Icons.arrow_outward_rounded,
       size: 16,
@@ -95,13 +105,12 @@ class _LinkRow extends ConsumerWidget {
     ),
     onTap: () async {
       try {
-        await ref.read(openInBrowserProvider)(Uri.parse(url));
+        await ref.read(openInBrowserProvider)(Uri.parse(widget.url));
+        if (mounted && _copied) setState(() => _copied = false);
       } on Object {
         // 没有可用的浏览器时改为复制地址。
-        await Clipboard.setData(ClipboardData(text: url));
-        if (context.mounted) {
-          showAppMessage(context, content: const Text('无法打开浏览器，已复制链接'));
-        }
+        await Clipboard.setData(ClipboardData(text: widget.url));
+        if (mounted) setState(() => _copied = true);
       }
     },
   );

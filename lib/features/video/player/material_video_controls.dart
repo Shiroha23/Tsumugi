@@ -430,8 +430,14 @@ class VideoPlayerError extends ConsumerStatefulWidget {
 class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
   bool _verifying = false;
 
+  /// iOS：打不开验证页的原因，写在说明下面（ios.md §4.6）。
+  String? _problem;
+
   Future<void> _verify() async {
-    setState(() => _verifying = true);
+    setState(() {
+      _verifying = true;
+      _problem = null;
+    });
     try {
       final done = await ref
           .read(sourceVerificationProvider)
@@ -440,10 +446,12 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
     } on Object catch (e) {
       if (!mounted) return;
       final info = describeSourceError(e);
-      showAppMessage(
-        context,
-        content: Text('无法打开验证页：${info.detail ?? info.title}'),
-      );
+      final text = '无法打开验证页：${info.detail ?? info.title}';
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        setState(() => _problem = text);
+      } else {
+        showAppMessage(context, content: Text(text));
+      }
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -513,8 +521,8 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
               ),
               const SizedBox(height: 8),
               Text(
-                info?.description ?? widget.message!,
-                maxLines: 3,
+                [info?.description ?? widget.message!, ?_problem].join('\n'),
+                maxLines: _problem == null ? 3 : 6,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,

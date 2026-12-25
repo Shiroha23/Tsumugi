@@ -145,6 +145,16 @@ Future<void> _pumpUntil(
   }
 }
 
+/// 等下载对话框加入队列：iOS 成功不弹提示条，对话框关闭即可（ios.md §4.6）。
+Future<void> _waitQueued(WidgetTester tester, int count) async {
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    await tester.pumpAndSettle();
+    expect(find.text('开始下载'), findsNothing);
+  } else {
+    await _pumpUntil(tester, find.text('已加入下载队列（$count 章）'));
+  }
+}
+
 Future<void> _tapAndWait(
   WidgetTester tester,
   Finder target,
@@ -238,7 +248,7 @@ void main() {
     await tester.tap(find.text('1. 第 1 话 落脚点').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('开始下载'));
-    await _pumpUntil(tester, find.text('已加入下载队列（1 章）'));
+    await _waitQueued(tester, 1);
     await _waitDownloaded(tester, app, _comicId, _comicItem, 1);
     // 章节列表标出已下载（iOS 为文字，其他平台为图标）。
     await _pumpUntil(
@@ -257,7 +267,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
     await tester.tap(find.text('开始下载'));
-    await _pumpUntil(tester, find.text('已加入下载队列（2 章）'));
+    await _waitQueued(tester, 2);
     await _waitDownloaded(tester, app, _novelId, _novelItem, 2);
 
     final imagesBefore = (await server.requests())

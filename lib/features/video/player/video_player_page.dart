@@ -149,6 +149,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
 
   /// 真正从起始位置开始播放之前为 true：用加载遮罩盖住画面并隐藏控件，不记录进度。
   bool _loading = true;
+
+  /// iOS：写在加载图标下面的说明（ios.md §4.6）。
+  String? _loadingNote;
   bool _hardened = false;
   bool _autoNextHandled = false;
   double _rate = 1;
@@ -684,8 +687,15 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           .markBroken(widget.sourceId, widget.itemId, _unitId, '播放时文件不可用')
           .ignore();
     }
-    showAppMessage(context, content: Text('已下载的文件不可用，改为在线播放'));
-    _load(start: position, skipLocal: true);
+    const text = '已下载的文件不可用，改为在线播放';
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      _loadingNote = text;
+    } else {
+      showAppMessage(context, content: const Text(text));
+    }
+    _load(start: position, skipLocal: true).whenComplete(() {
+      if (mounted && _loadingNote != null) setState(() => _loadingNote = null);
+    });
   }
 
   /// 取当前剧集的 content 并播放；已下载的剧集从本地播放（[skipLocal] 时跳过）。
@@ -1096,15 +1106,20 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       // 退回关闭（不记住），本集不再自动选择其他字幕；播放不受影响。
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      showAppMessage(
-        context,
-        content: Text(
-          '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
-          '${subtitleErrorMessage(e)}',
-        ),
+      _subtitleFailed(
+        '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
+        '${subtitleErrorMessage(e)}',
       );
     } finally {
       if (generation == _subGeneration) _subPending.remove(index);
+    }
+  }
+
+  void _subtitleFailed(String text) {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      _subtitles.showNotice(text);
+    } else {
+      showAppMessage(context, content: Text(text));
     }
   }
 
@@ -1160,10 +1175,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       if (!chosen() || !mounted) return;
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      showAppMessage(
-        context,
-        content: Text('字幕“$label”加载失败：${subtitleErrorMessage(e)}'),
-      );
+      _subtitleFailed('字幕“$label”加载失败：${subtitleErrorMessage(e)}');
     }
   }
 
@@ -1567,10 +1579,31 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
                       : _exitWindowFullscreen,
                 ),
               if (_loading)
-                const Positioned.fill(
+                Positioned.fill(
                   child: ColoredBox(
                     color: Colors.black,
-                    child: Center(child: AppProgressRing()),
+                    child: Center(
+                      child: _loadingNote == null
+                          ? const AppProgressRing()
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 12,
+                              children: [
+                                const AppProgressRing(),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _loadingNote!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
                   ),
                 ),
               if (touch)

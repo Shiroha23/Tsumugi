@@ -238,6 +238,20 @@ void main() {
       position: Duration(milliseconds: ms),
     );
 
+    testWidgets('加载失败的说明占用字幕的位置，5 s 后消失，改选字幕时立即消失', (tester) async {
+      controller.showNotice('字幕“中文”加载失败：超时');
+      at(1500);
+      expect(controller.value.single.text, '字幕“中文”加载失败：超时');
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(controller.value, isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(controller.value, isEmpty);
+
+      controller.showNotice('失败');
+      controller.showDocument(_doc());
+      expect(controller.value.single.text, '第一条');
+    });
+
     test('外挂字幕随播放位置变化', () {
       controller.showDocument(_doc());
       expect(controller.value, isEmpty);

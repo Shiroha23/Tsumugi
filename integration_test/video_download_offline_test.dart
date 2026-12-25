@@ -19,6 +19,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -240,7 +241,10 @@ void main() {
     await tester.tap(find.text('开始下载'));
     await _pumpUntil(
       tester,
-      () => _found(find.text('已加入下载队列（1 集）')),
+      // iOS 成功不弹提示条，对话框关闭即可（ios.md §4.6）。
+      () => defaultTargetPlatform == TargetPlatform.iOS
+          ? !_found(find.text('开始下载'))
+          : _found(find.text('已加入下载队列（1 集）')),
       reason: '加入队列',
     );
     final repo = container.read(downloadRepositoryProvider);
