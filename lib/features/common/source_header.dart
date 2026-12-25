@@ -108,25 +108,39 @@ class SourceMenu extends ConsumerWidget {
   final VoidCallback? onExitSearch;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final actions = SourceActions(context, ref);
-    return AppMenuButton<VoidCallback>(
-      tooltip: '源菜单',
-      onSelected: (action) => action(),
-      items: [
-        if (onRefresh case final refresh?)
-          AppMenuItem(value: refresh, label: '刷新', icon: Icons.refresh),
-        if (onExitSearch case final exit?)
-          AppMenuItem(value: exit, label: '退出源内搜索', icon: Icons.close),
-        AppMenuItem(value: () => actions.openLogin(source), label: '登录 / 打开网页'),
-        if (SourceActions.hasSettings(source))
-          AppMenuItem(value: () => actions.openSettings(source), label: '源设置'),
-        AppMenuItem(
-          value: () => actions.confirmClearSession(source),
-          label: '清除 Cookie 与登录状态',
-          isDestructive: true,
+  Widget build(BuildContext context, WidgetRef ref) =>
+      AppMenuButton<VoidCallback>(
+        tooltip: '源菜单',
+        onSelected: (action) => action(),
+        items: _items(context, ref),
+      );
+
+  /// 标题栏里的源菜单。
+  AppPageAction pageAction(BuildContext context, WidgetRef ref) =>
+      AppPageAction.custom(
+        this,
+        bar: AppBarItem(
+          label: '源菜单',
+          icon: Icons.more_horiz,
+          menu: _items(context, ref),
         ),
-      ],
-    );
+      );
+
+  List<AppMenuItem<VoidCallback>> _items(BuildContext context, WidgetRef ref) {
+    final actions = SourceActions(context, ref);
+    return [
+      if (onRefresh case final refresh?)
+        AppMenuItem(value: refresh, label: '刷新', icon: Icons.refresh),
+      if (onExitSearch case final exit?)
+        AppMenuItem(value: exit, label: '退出源内搜索', icon: Icons.close),
+      AppMenuItem(value: () => actions.openLogin(source), label: '登录 / 打开网页'),
+      if (SourceActions.hasSettings(source))
+        AppMenuItem(value: () => actions.openSettings(source), label: '源设置'),
+      AppMenuItem(
+        value: () => actions.confirmClearSession(source),
+        label: '清除 Cookie 与登录状态',
+        isDestructive: true,
+      ),
+    ];
   }
 }

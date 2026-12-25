@@ -1,5 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoActivityIndicator, CupertinoColors;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -135,13 +134,12 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     onRefresh: _refresh,
     actions: [
       if (repos.value?.isNotEmpty ?? false)
-        AppPageAction.custom(
-          AppIconButton(
-            onPressed: _checking ? null : _check,
+        AppPageAction.bar(
+          AppBarItem(
             label: _checking ? '正在检查更新' : '检查更新',
-            icon: _checking
-                ? const CupertinoActivityIndicator()
-                : const Icon(Icons.refresh_rounded),
+            icon: Icons.refresh_rounded,
+            busy: _checking,
+            onPressed: _check,
           ),
         ),
       AppPageAction(onPressed: _add, label: '添加仓库', icon: Icons.add_rounded),

@@ -15,9 +15,20 @@ class AppPageAction {
     required this.label,
     required this.onPressed,
     this.overflow = false,
-  }) : child = null;
-  const AppPageAction.custom(Widget this.child)
+  }) : child = null,
+       bar = null;
+
+  /// [bar] 是同一个操作在 iOS 导航栏里的样子，用于 iOS 的页面必须给出。
+  const AppPageAction.custom(Widget this.child, {this.bar})
     : icon = null,
+      label = '',
+      onPressed = null,
+      overflow = false;
+
+  /// 只有 iOS 的页面使用。
+  const AppPageAction.bar(AppBarItem this.bar)
+    : child = null,
+      icon = null,
       label = '',
       onPressed = null,
       overflow = false;
@@ -26,6 +37,7 @@ class AppPageAction {
   final VoidCallback? onPressed;
   final bool overflow;
   final Widget? child;
+  final AppBarItem? bar;
 }
 
 /// 页面声明标题和操作，框架统一生成普通或固定在滚动区顶部的标题栏。
@@ -101,13 +113,113 @@ class AppPage extends StatelessWidget {
   final bool refreshEnabled;
 
   @override
-  Widget build(BuildContext context) =>
-      AppPlatformStyle.of(context) == AppPlatformStyle.material
-      ? _materialFrame(context)
-      : _currentFrame(
-          context,
-          WindowCaptionScope.maybeOf(context)?.hasBack ?? false,
-        );
+  Widget build(BuildContext context) => switch (AppPlatformStyle.of(context)) {
+    AppPlatformStyle.material => _materialFrame(context),
+    AppPlatformStyle.cupertino => _cupertinoFrame(context),
+    AppPlatformStyle.fluent => _fluentFrame(
+      context,
+      WindowCaptionScope.maybeOf(context)?.hasBack ?? false,
+    ),
+  };
+
+  /// 导航栏按钮的外观见 docs/design/ios.md §3.2。
+  Widget _cupertinoFrame(BuildContext context) {
+    final native = AppNativeControls.of(context);
+    final more = [
+      for (final action in actions)
+        if (action.overflow && action.onPressed != null)
+          AppMenuItem<VoidCallback>(
+            value: action.onPressed!,
+            label: action.label,
+            icon: action.icon,
+          ),
+    ];
+    final items = [
+      for (final action in actions)
+        if (!action.overflow)
+          action.bar ??
+              AppBarItem(
+                label: action.label,
+                icon: action.icon,
+                onPressed: action.onPressed,
+              ),
+      if (more.isNotEmpty)
+        AppBarItem(label: '更多', icon: Icons.more_horiz, menu: more),
+    ];
+    final leadingItem = switch (leading) {
+      final AppIconButton button => AppBarItem.fromButton(button),
+      _
+          when !largeTitle &&
+              (ModalRoute.of(context)?.impliesAppBarDismissal ?? false) =>
+        AppBarItem(
+          label: '返回',
+          icon: Icons.arrow_back,
+          onPressed: () => Navigator.maybePop(context),
+        ),
+      _ => null,
+    };
+    final height = toolbarHeight ?? kToolbarHeight;
+    final heading = titleWidget ?? (title == null ? null : Text(title!));
+    Widget? leadingSlot;
+    var buttons = <Widget>[];
+    if (native) {
+      if (leadingItem != null) leadingSlot = const SizedBox.shrink();
+      if (items.isNotEmpty) {
+        buttons = [
+          SizedBox(width: NativeBarButtons.trailingWidth(context, items)),
+        ];
+      }
+    } else {
+      if (leadingItem != null) leadingSlot = CupertinoBarButton(leadingItem);
+      buttons = [for (final item in items) CupertinoBarButton(item)];
+    }
+    PreferredSizeWidget bar = AppBar(
+      title: heading,
+      automaticallyImplyLeading: false,
+      leading: leadingSlot,
+      leadingWidth: native ? NativeBarButtons.leadingWidth : null,
+      actions: buttons,
+      bottom: bottom,
+      toolbarHeight: height,
+    );
+    if (native) {
+      bar = PreferredSize(
+        preferredSize: bar.preferredSize,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            bar,
+            // 系统控件叠在标题上面，标题不必画到系统控件的上层。
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: NativeBarButtons(
+                leading: leadingItem,
+                items: items,
+                toolbarHeight: height,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final content = slivers == null
+        ? body!
+        : CustomScrollView(slivers: slivers!);
+    return Scaffold(
+      appBar: inlineBar ? null : bar,
+      floatingActionButton: floatingActionButton,
+      body: inlineBar
+          ? Column(
+              children: [
+                bar,
+                Expanded(child: content),
+              ],
+            )
+          : content,
+    );
+  }
 
   Widget _materialFrame(BuildContext context) {
     final heading =
@@ -253,20 +365,17 @@ class AppPage extends StatelessWidget {
     );
   }
 
-  Widget _currentFrame(BuildContext context, bool captionBack) {
-    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+  Widget _fluentFrame(BuildContext context, bool captionBack) {
     final pageLeading = switch (leading) {
       AppIconButton(icon: Icon(icon: Icons.arrow_back)) when captionBack =>
         null,
       _ => leading,
     };
     final heading = titleWidget ?? (title == null ? null : Text(title!));
-    final buttons = fluent && actions.isNotEmpty
-        ? [_commands(context)]
-        : _buttons();
-    final style = fluent ? f.FluentTheme.of(context).typography.title : null;
+    final buttons = actions.isEmpty ? null : [_commands(context)];
+    final style = f.FluentTheme.of(context).typography.title;
 
-    if (fluent && slivers == null && heading != null && !inlineBar) {
+    if (slivers == null && heading != null && !inlineBar) {
       final insets = fluentPageInsets(context);
       final title = DefaultTextStyle.merge(style: style, child: heading);
       // 旧版标题栏没有返回按钮：可返回时在页头补一个，与 AppBar 的默认行为一致。

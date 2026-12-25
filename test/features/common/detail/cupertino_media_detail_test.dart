@@ -379,7 +379,7 @@ void main() {
     await tester.tap(find.text('星之栖处'));
     await tester.pumpAndSettle();
     expect(find.text('第 1 话'), findsOneWidget);
-    await tester.tap(find.byType(BackButton).last);
+    await tester.tap(findTooltip('返回').last);
     await tester.pumpAndSettle();
     expect(find.text('已占用'), findsOneWidget);
     expect(find.text('第 1 话'), findsNothing);
