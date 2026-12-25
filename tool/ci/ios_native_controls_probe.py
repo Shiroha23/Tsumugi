@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
-"""CI：把带示例数据的应用当普通应用跑，从外部点按、截图并读无障碍树。
+"""CI：把带示例数据的应用当普通应用跑，只做必须由系统控件接收真实触摸、或要读无障碍树的几步。
 
-应用是 integration_test/native_controls/main.dart，须已安装。
+应用是 integration_test/native_controls/main.dart，须已安装；其余页面由
+integration_test/ios_screens_test.dart 在应用内点按。
 用法：tool/ci/ios_native_controls_probe.py <模拟器 UDID> <输出目录> <端口（不使用）> <截图前缀> <包标识>
-每一步的结果写入 <前缀>-probe.json：点按后屏幕上有没有出现预期的文字，以及
-手指放在各标签上时系统返回哪个元素（与旁白触摸浏览同一种查询）。单步失败记下来，不影响后面的步骤；
+
+每一步单独启动应用，直接打开所需的页面，互不影响。结果写入 <前缀>-probe.json：点按后屏幕上有没有出现
+预期的文字，以及手指放在各标签上时系统返回哪个元素（与旁白触摸浏览同一种查询）。
 有任何一步不符合预期时退出码为 1。
 
-点按工具（AXe）在慢机器上会失手：报错后屏幕没有变化就重新点，仍不行就重启应用、重走这一段流程。
-点按没有报错而界面没有反应时不重试，算作失败，以免掩盖界面的问题。
+点按工具（AXe）在慢机器上会失手，之后拒绝再发送任何输入，因为手指可能还按着。这时重启模拟器
+（手指随之抬起），删除它的停用标记，再重做这一步。点按没有报错而界面没有反应时不重试，算作失败，
+以免掩盖界面的问题。
 """
 
 import json
+import os
 import pathlib
 import sys
+import tempfile
 import time
 
 import ios_sim_control as sim
 
 PREFIX, BUNDLE = sys.argv[4], sys.argv[5]
 IPAD = PREFIX.startswith("ipad")
-report = {"steps": {}, "hits": {}}
+WIDE = PREFIX.endswith("wide")
+NATIVE = "26" in PREFIX
+report = {"steps": {}, "hits": {}, "recoveries": []}
 
-# 点按工具失手时重走一段流程的总时限；工作流给整个脚本 60 分钟，iPad 要跑两台。
-DEADLINE = time.time() + 22 * 60
-ROUNDS = 3
+# 超过后不再重做失手的步骤，工作流的时限见 device-tests.yml。
+DEADLINE = time.time() + 25 * 60
+TRIES = 3
+MAX_RECOVERIES = 5
 
 
 def nodes(tree):
@@ -58,7 +66,8 @@ FALLBACK = {
 
 
 def fallback(text):
-    return None if IPAD else FALLBACK.get(text)
+    # iOS 18 的标签栏位置不同，别的机型也不适用。
+    return FALLBACK.get(text) if PREFIX == "iphone26" else None
 
 
 def center(found, text):
@@ -101,56 +110,75 @@ class ToolFailure(Exception):
     """点按工具没能完成操作，与界面无关。"""
 
 
-def screen(found):
-    """界面的内容与位置，用来判断点按有没有生效。"""
-    return None if isinstance(found, str) else [
-        (n.get("role"), label(n), str(n.get("frame"))) for n in found]
+def recover(reason):
+    """点按工具停用后恢复：重启模拟器，手指不会再按着，才能删除停用标记。"""
+    report["recoveries"].append(reason[-300:])
+    print(f"恢复点按工具：{reason}", flush=True)
+    attempt(lambda: sim.run("xcrun", "simctl", "shutdown", sim.UDID, timeout=120))
+    sim.run("xcrun", "simctl", "boot", sim.UDID, timeout=120)
+    sim.run("xcrun", "simctl", "bootstatus", sim.UDID, "-b", timeout=300)
+    attempt(lambda: sim.run(
+        "xcrun", "simctl", "status_bar", sim.UDID, "override", "--time", "9:41",
+        "--batteryState", "charged", "--batteryLevel", "100"))
+    for marker in pathlib.Path(tempfile.gettempdir()).glob("axe-hid-*/*.quarantine.json"):
+        print(f"{marker}: {marker.read_text(errors='replace')[:500]}", flush=True)
+        marker.unlink()
 
 
-def step(name, target, expected, seconds=0.15):
-    """点按标签为 target 的元素，等到出现 expected，截图。"""
+def launch(scene, covers, dark):
+    markers = {"library": "示例作品", "source": "本周热门", "history": "清除全部历史"}
+    attempt(lambda: sim.run("xcrun", "simctl", "terminate", sim.UDID, BUNDLE))
+    sim.ui({"key": "appearance", "value": "dark" if dark else "light"})
+    os.environ["SIMCTL_CHILD_TSUMUGI_SCENE"] = scene
+    os.environ["SIMCTL_CHILD_TSUMUGI_COVERS"] = "1" if covers else "0"
+    sim.run("xcrun", "simctl", "launch", sim.UDID, BUNDLE)
+    ok = wait_for(markers[scene], 60)
+    time.sleep(2)
+    return ok
+
+
+def landscape():
+    found = attempt(tree)
+    frame = {} if isinstance(found, str) or not found else found[0].get("frame") or {}
+    return (frame.get("width") or 0) > (frame.get("height") or 0)
+
+
+def turn(direction):
+    try:
+        sim.send("axe", "rotate", direction, "--udid", sim.UDID)
+    except Exception as error:
+        raise ToolFailure(str(error)) from error
+    time.sleep(2)
+
+
+def swipe():
+    try:
+        sim.send("axe", "swipe", "--start-x", "195", "--start-y", "600",
+                 "--end-x", "195", "--end-y", "330", "--udid", sim.UDID)
+    except Exception as error:
+        raise ToolFailure(str(error)) from error
+    time.sleep(2)
+
+
+def press(target, expected, seconds=0.15):
+    """点按标签为 target 的元素，等到出现 expected。返回失败的原因，成功时为 None。"""
     wait_for(target, 8)
-    point, ok, sent, tries = None, False, f"没有找到「{target}」", 0
-    while tries < 3 and not ok:
-        found = attempt(tree)
-        point = fallback(target) if isinstance(found, str) else center(found, target)
-        if point is None:
-            break
-        tries += 1
-        sent = attempt(lambda: sim.tap(
-            {"x": str(point[0]), "y": str(point[1]), "seconds": str(seconds)}))
-        error = sent.startswith("error: ")
-        ok = wait_for(expected, 8 if error else 20)
-        # 报错时可能已经点到了：确认屏幕没有变化才能再点。
-        before = screen(found)
-        if not ok and (not error or before is None or screen(attempt(tree)) != before):
-            break
-    time.sleep(1.5)
-    attempt(lambda: sim.shot({"name": f"{PREFIX}-{name}"}))
-    attempt(lambda: tree(f"{name}-tree"))
-    report["steps"][name] = {
-        "point": point, "expected": expected, "ok": ok, "sent": sent, "tries": tries}
-    if not ok and sent.startswith("error: "):
-        raise ToolFailure(name)
-
-
-def flow(run):
-    """重启应用后走一段连续的流程；点按工具失手时从头再走，最多 ROUNDS 轮。"""
-    for number in range(1, ROUNDS + 1):
-        try:
-            launch()
-            run()
-            return
-        except ToolFailure as error:
-            print(f"第 {number} 轮在 {error} 处点按失败", flush=True)
-            report.setdefault("restarts", []).append(f"{error}@{number}")
-            if time.time() > DEADLINE:
-                break
-    report.setdefault("incomplete", []).append(str(run.__name__))
+    found = attempt(tree)
+    point = fallback(target) if isinstance(found, str) else center(found, target)
+    if point is None:
+        return f"没有找到「{target}」"
+    try:
+        sim.tap({"x": str(point[0]), "y": str(point[1]), "seconds": str(seconds)})
+    except Exception as error:
+        # 报错时可能已经点到了。
+        if not wait_for(expected, 8):
+            raise ToolFailure(str(error)) from error
+        return None
+    return None if wait_for(expected) else f"点按「{target}」{point} 后没有出现「{expected}」"
 
 
 def hits(when, texts):
-    found = attempt(lambda: tree(f"{when}-tree"))
+    found = attempt(tree)
     for text in texts:
         point = fallback(text) if isinstance(found, str) else center(found, text)
         key = f"{text}@{when}"
@@ -164,128 +192,100 @@ def hits(when, texts):
         report["hits"][key] = {"point": point, "element": result, "ok": ok}
 
 
-def launch():
-    attempt(lambda: sim.run("xcrun", "simctl", "terminate", sim.UDID, BUNDLE))
-    sim.run("xcrun", "simctl", "launch", sim.UDID, BUNDLE)
-    ok = wait_for("示例作品", 60)
-    report["steps"]["launch"] = {"ok": ok}
-    time.sleep(3)
-
-
-def shot(name):
+def step(name, *taps, scene="library", covers=False, dark=False, wide=False,
+         scroll=False, touch=()):
+    """重新启动应用，依次点按 taps（目标、预期文字、按住秒数），截图。touch 为截图后要查询的标签。"""
+    problem, turned = None, False
+    for number in range(1, TRIES + 1):
+        try:
+            if turned:
+                turned = False
+                attempt(lambda: turn("right"))
+            problem = None if launch(scene, covers, dark) else "应用没有显示目标页面"
+            if problem is None and wide:
+                turn("left")
+                turned = True
+                if not landscape():
+                    problem = "没有转成横屏"
+            if problem is None and scroll:
+                swipe()
+            for tap in taps if problem is None else ():
+                problem = press(*tap)
+                if problem:
+                    break
+            break
+        except ToolFailure as error:
+            problem = f"点按工具失手：{error}"
+            if time.time() > DEADLINE or len(report["recoveries"]) >= MAX_RECOVERIES:
+                break
+            attempt(lambda: recover(str(error)))
+        except Exception as error:
+            problem = f"{type(error).__name__}: {error}"
+            break
+    time.sleep(1.5)
     attempt(lambda: sim.shot({"name": f"{PREFIX}-{name}"}))
+    attempt(lambda: tree(f"{name}-tree"))
+    if problem is None and touch:
+        hits(name, touch)
+    if turned:
+        attempt(lambda: turn("right"))
+    report["steps"][name] = {"ok": problem is None, "problem": problem, "tries": number}
+    print(f"{name}: {problem or 'ok'}（第 {number} 次）", flush=True)
 
 
-def ipad_tabs():
-    # 模拟器只能竖屏：820 宽时侧边栏浮在内容上，13 英寸的 iPad 上与内容并排（ios.md §3.3）。
-    shot("library")
-    hits("library", ["显示侧边栏", *TABS])
-    step("tab-sources", "源", "管理")
-    step("tab-source-app", "示例漫画", "源菜单")
-    hits("tab-source-app", ["显示侧边栏", "返回", "源菜单"])
-    step("source-menu", "源菜单", "清除 Cookie")
-    step("alert", "清除 Cookie", "取消")
-    step("alert-closed", "取消", "本周热门")
-    step("tab-source-back", "返回", "管理")
+MENU = ("源菜单", "清除 Cookie")
+OPEN = ("显示侧边栏", "隐藏侧边栏")
 
 
-def ipad_me():
-    step("tab-me", "我的", "WebDAV")
-    step("tab-history", "历史", "清除全部历史")
-    step("tab-history-back", "返回", "WebDAV")
-    step("tab-search", "搜索", "搜索收藏和所有源")
+def menus():
+    for dark in (False, True):
+        suffix = "-dark" if dark else ""
+        step(f"source-menu{suffix}", MENU, scene="source", dark=dark)
+        if IPAD:
+            step(f"source-menu-landscape{suffix}", MENU, scene="source", dark=dark, wide=True)
+    step("alert", MENU, ("清除 Cookie", "取消"), scene="source")
+    step("alert-closed", MENU, ("清除 Cookie", "取消"), ("取消", "源菜单"), scene="source")
 
 
-def pick(name, target, expected):
-    # 浮在内容上的侧边栏选中一项后会收起，先展开。
-    found = attempt(tree)
-    if not isinstance(found, str) and center(found, "隐藏侧边栏") is None:
-        step(f"{name}-open", "显示侧边栏", "隐藏侧边栏")
-    step(name, target, expected)
+def covers():
+    # 旧系统的菜单由 Flutter 绘制，在应用内测。
+    for picture in (True, False):
+        for dark in (False, True):
+            step(f"cover-menu-{'image' if picture else 'plain'}{'-dark' if dark else ''}",
+                 ("示例作品 10", "取消收藏", 1.5), covers=picture, dark=dark)
 
 
-def ipad_sidebar():
-    step("sidebar", "显示侧边栏", "隐藏侧边栏")
-    hits("sidebar", ["隐藏侧边栏", "搜索", "收藏", "示例漫画", "源管理", "历史", "设置"])
-    step("sidebar-hidden", "隐藏侧边栏", "显示侧边栏")
-    pick("sidebar-source", "示例漫画", "本周热门")
-    report["swipe"] = attempt(lambda: sim.send(
-        "axe", "swipe", "--start-x", "780", "--start-y", "560", "--end-x", "560",
-        "--end-y", "560", "--udid", sim.UDID))
-    time.sleep(2)
-    shot("sidebar-swiped")
-    pick("sidebar-history", "历史", "清除全部历史")
-    pick("sidebar-settings", "设置", "WebDAV")
-
-
-def ipad_dark():
-    shot("dark-library")
-    step("dark-sidebar", "显示侧边栏", "隐藏侧边栏")
-    pick("dark-source", "示例漫画", "本周热门")
-
-
-def phone_scroll():
-    shot("library")
-    hits("library", TABS)
-    report["swipe"] = attempt(lambda: sim.send(
-        "axe", "swipe", "--start-x", "195", "--start-y", "600", "--end-x", "195",
-        "--end-y", "330", "--udid", sim.UDID))
-    time.sleep(2)
-    shot("scrolled")
-    hits("scrolled", TABS)
-
-
-def phone_source():
-    step("sources", "源", "管理")
-    step("source-app", "示例漫画", "源菜单")
-    hits("source-app-bar", ["返回", "源菜单"])
-    step("source-menu", "源菜单", "清除 Cookie")
-    step("alert", "清除 Cookie", "取消")
-    step("alert-closed", "取消", "本周热门")
-    step("back", "返回", "管理")
-    step("manage", "管理", "导入源")
-    step("manage-back", "返回", "管理")
-
-
-def phone_me():
-    step("me", "我的", "WebDAV")
-    step("history", "历史", "清除全部历史")
-    step("action-sheet", "清除全部历史", "取消")
-
-
-def cover_menu():
-    step("cover-menu", "示例作品 10", "取消收藏", seconds=1.5)
-
-
-def phone_search():
-    step("search", "搜索", "返回")
-
-
-def phone_dark():
-    shot("dark-library")
-    step("dark-sources", "源", "管理")
-    step("dark-source-app", "示例漫画", "源菜单")
-    step("dark-source-menu", "源菜单", "清除 Cookie")
-
-
-def dark_cover_menu():
-    step("dark-cover-menu", "示例作品 10", "取消收藏", seconds=1.5)
-
-
+# 缺的截图放在最前面，时间不够时先保住它们。
+if NATIVE and not WIDE:
+    covers()
+menus()
 if IPAD:
-    light, dark = [ipad_tabs, ipad_me, ipad_sidebar, cover_menu], [ipad_dark]
+    step("library", touch=["显示侧边栏", *TABS])
+    step("source-app", scene="source", touch=["显示侧边栏", "返回", "源菜单"])
+    step("sidebar", OPEN,
+         touch=["隐藏侧边栏", "搜索", "收藏", "示例漫画", "源管理", "历史", "设置"])
+    step("sidebar-hidden", OPEN, ("隐藏侧边栏", "显示侧边栏"))
+    step("sidebar-source", OPEN, ("示例漫画", "本周热门"))
+    step("sidebar-history", OPEN, ("历史", "清除全部历史"))
+    step("sidebar-settings", OPEN, ("设置", "WebDAV"))
+    if not WIDE:
+        step("tab-sources", ("源", "管理"))
+        step("tab-me", ("我的", "WebDAV"))
+        step("tab-search", ("搜索", "搜索收藏和所有源"))
 else:
-    light = [phone_scroll, phone_source, phone_me, cover_menu, phone_search]
-    dark = [phone_dark, dark_cover_menu]
-for run in light:
-    flow(run)
-attempt(lambda: sim.ui({"key": "appearance", "value": "dark"}))
-for run in dark:
-    flow(run)
+    step("library", touch=TABS)
+    step("scrolled", scroll=True, touch=TABS)
+    step("source-app", scene="source", touch=["返回", "源菜单"])
+    step("back", ("返回", "管理"), scene="source")
+    step("tab-sources", ("源", "管理"))
+    step("manage", ("源", "管理"), ("管理", "导入源"))
+    step("tab-me", ("我的", "WebDAV"))
+    step("tab-search", ("搜索", "返回"))
+    step("action-sheet", ("清除全部历史", "取消"), scene="history")
 attempt(lambda: sim.ui({"key": "appearance", "value": "light"}))
 
 failed = [name for group in ("steps", "hits") for name, result in report[group].items()
-          if not result["ok"]] + report.get("incomplete", [])
+          if not result["ok"]]
 report["failed"] = failed
 out = json.dumps(report, ensure_ascii=False, indent=1)
 pathlib.Path(sim.output({"name": f"{PREFIX}-probe"}, ".json")).write_text(out, encoding="utf-8")

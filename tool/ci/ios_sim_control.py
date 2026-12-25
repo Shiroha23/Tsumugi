@@ -8,10 +8,13 @@ integration_test 的截图拿不到系统合成的结果（原生视图、液态
 只监听 127.0.0.1，只在 CI 的 runner 上运行。用法：
   tool/ci/ios_sim_control.py <模拟器 UDID> <输出目录> [端口]
 
+环境变量 SHOT_PREFIX 加在所有输出文件名前面（区分机型）。
+
 接口（全部为 GET，成功返回 200 与文本，失败返回 500 与命令输出）：
   /shot?name=a             整屏截图 a.png
   /record?name=a           开始录屏 a.mp4；/record_stop 结束
   /ui?key=appearance&value=dark   simctl ui（appearance / increase_contrast / content_size）
+  /rotate?to=left          转动模拟器（left / right）
   /access?key=reduce_transparency&value=1   辅助功能开关（另有 bold_text、reduce_motion）
   /tap?x=1&y=2             点按（逻辑坐标）；带 seconds 时为长按
   /tap_label?label=取消    点按无障碍标签为该文字的元素
@@ -19,6 +22,7 @@ integration_test 的截图拿不到系统合成的结果（原生视图、液态
   /element?x=1&y=2         该点的无障碍元素（与旁白触摸浏览同一种查询），返回 JSON
 """
 
+import os
 import pathlib
 import re
 import select
@@ -66,7 +70,7 @@ def output(query, suffix):
     name = query["name"]
     if not re.fullmatch(r"[a-z0-9-]+", name):
         raise ValueError(f"文件名只能是小写字母、数字和连字符：{name}")
-    return str(OUT / f"{name}{suffix}")
+    return str(OUT / f"{os.environ.get('SHOT_PREFIX', '')}{name}{suffix}")
 
 
 def shot(q):
@@ -98,6 +102,12 @@ def record_stop(_):
 
 def ui(q):
     return run("xcrun", "simctl", "ui", UDID, q["key"], q["value"])
+
+
+def rotate(q):
+    if q["to"] not in ("left", "right"):
+        raise ValueError(q["to"])
+    return run("axe", "rotate", q["to"], "--udid", UDID)
 
 
 def access(q):
@@ -147,6 +157,7 @@ ROUTES = {
     "/record": record,
     "/record_stop": record_stop,
     "/ui": ui,
+    "/rotate": rotate,
     "/access": access,
     "/tap": tap,
     "/tap_label": tap_label,

@@ -32,7 +32,20 @@ boot() {
   xcrun simctl status_bar "$1" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 }
 
-# 把带示例数据的应用当普通应用运行，核对触摸与读屏（见 ios_native_controls_probe.py）。
+# 在应用内点按，走到各页后由电脑截图（integration_test/ios_screens_test.dart）。
+screens() {
+  local prefix="$1" udid="$2" server
+  SHOT_PREFIX="$prefix-" python3 tool/ci/ios_sim_control.py "$udid" "$out" "$port" \
+    > "$out/$prefix-control.log" 2>&1 &
+  server=$!
+  DEVICE_LOG_DIR="$out/$prefix-screens" FIRST_FILE_TIMEOUT=1500 \
+    tool/ci/run_device_tests.sh "$udid" integration_test/ios_screens_test.dart \
+    || { echo "::error::${prefix} 应用内截图失败"; status=1; }
+  kill "$server" 2>/dev/null
+  wait "$server" 2>/dev/null
+}
+
+# 把带示例数据的应用当普通应用运行，核对系统控件的触摸与读屏（见 ios_native_controls_probe.py）。
 probe() {
   local prefix="$1" udid="$2" app="build/ios/iphonesimulator/Runner.app"
   if [[ ! -d "build/ios_native_controls_probe.app" ]]; then
@@ -61,6 +74,7 @@ for entry in "${entries[@]}"; do
   fi
   echo "::group::$prefix ($name, $udid)"
   boot "$udid"
+  screens "$prefix" "$udid"
   probe "$prefix" "$udid"
   xcrun simctl shutdown "$udid" || true
   echo "::endgroup::"

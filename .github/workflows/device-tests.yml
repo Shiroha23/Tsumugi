@@ -157,7 +157,7 @@ jobs:
             runtime: iOS-18-6
             devices: "iphone18=iPhone 16e"
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       AXE_VERSION: 2.3.0
       AXE_SHA256: 30ce35792b98bf65374383ff68c764a55241402b4948f8bf660b156ddcb0357a
@@ -181,9 +181,11 @@ jobs:
           "$bin" --version
       - run: flutter pub get
       - run: dart run build_runner build
+      - name: Start mock server
+        run: tool/ci/start_mock_server.sh
       - name: Run
         # 比任务的时限短，超时后仍会上传已有的截图。
-        timeout-minutes: 60
+        timeout-minutes: 85
         env:
           DEVICES: ${{ matrix.devices }}
           RUNTIME: ${{ matrix.runtime }}
