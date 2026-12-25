@@ -750,6 +750,8 @@ Future<T?> showAppSheet<T>({
   );
   return showModalBottomSheet<T>(
     context: context,
+    // iPad 的侧边栏与标签栏在内容导航器之外，遮罩也要盖住它们。
+    useRootNavigator: CupertinoPadScope.of(context) != null,
     isScrollControlled: isScrollControlled,
     backgroundColor: grouped ? Colors.transparent : background,
     elevation: 0,

@@ -272,6 +272,23 @@ void main() {
     }, variant: ios);
   }
 
+  testWidgets('底部表单盖住标签栏：点标签的位置只关掉表单', (tester) async {
+    final app = await _open(tester, size: _portrait);
+    unawaited(
+      showAppSheet<void>(
+        context: tester.element(find.byType(Scaffold).last),
+        builder: (_) => const SizedBox(height: 200, child: Text('表单内容')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('表单内容'), findsOneWidget);
+    await tester.tap(_tab(2), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('表单内容'), findsNothing);
+    expect(_path(app), '/library');
+    await app.dispose(tester);
+  }, variant: ios);
+
   testWidgets('放不下并排时侧边栏浮在内容上，点外面或选中一项就收起', (tester) async {
     final app = await _open(tester, size: _portrait);
     await tester.tap(_show);
