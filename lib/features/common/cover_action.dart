@@ -43,6 +43,8 @@ class CoverAction extends StatelessWidget {
     this.borderRadius,
     this.fluentCard = false,
     this.sheet,
+    this.preview,
+    this.previewShape = CoverShape.portrait,
   });
 
   final String label;
@@ -55,31 +57,78 @@ class CoverAction extends StatelessWidget {
   /// 安卓长按面板头部的作品信息；没有时标题用 [label]。
   final ({String title, String? subtitle, Widget? cover})? sheet;
 
+  /// iOS 长按时放大显示的封面，缺省为 [child] 本身（ios.md §4.7）。
+  final Widget? preview;
+  final CoverShape previewShape;
+
   @override
   Widget build(BuildContext context) {
     final corners =
         borderRadius ?? BorderRadius.circular(AppTokens.coverRadius(context));
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final actions =
+        this.actions ??
+        [
+          AppDialogAction(
+            label: '打开',
+            icon: Icons.open_in_new,
+            onPressed: () => onTap,
+          ),
+        ];
     void showActions([Offset? position]) => runAppContextAction(
       context: context,
       title: material ? sheet?.title ?? label : label,
       subtitle: sheet?.subtitle,
       leading: sheet?.cover,
       position: position,
-      actions:
-          actions ??
-          [
-            AppDialogAction(
-              label: '打开',
-              icon: Icons.open_in_new,
-              onPressed: () => onTap,
-            ),
-          ],
+      actions: actions,
     );
+
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return Semantics(
+        container: true,
+        label: label,
+        button: true,
+        onTap: onTap,
+        onLongPress: () {
+          final box = context.findRenderObject()! as RenderBox;
+          showActions(box.localToGlobal(box.size.center(Offset.zero)));
+        },
+        child: ExcludeSemantics(
+          child: AppActionRegion(
+            borderRadius: corners,
+            onContextMenu: showActions,
+            hoverOverlay: AppColors.of(context).text.withValues(alpha: 0.08),
+            child: AppFocusRing(
+              shape: RoundedRectangleBorder(borderRadius: corners),
+              child: CupertinoPreviewMenu(
+                actions: actions,
+                borderRadius: corners,
+                preview: preview,
+                previewSize: switch (previewShape) {
+                  CoverShape.portrait => const Size(176, 235),
+                  CoverShape.square => const Size.square(176),
+                  CoverShape.landscape => const Size(235, 132),
+                },
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: corners,
+                    hoverColor: Colors.transparent,
+                    onTap: onTap,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     void handleLongPress() {
       final platform = Theme.of(context).platform;
-      if (AppPlatformStyle.of(context) != AppPlatformStyle.material &&
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent &&
           (platform == TargetPlatform.android ||
               platform == TargetPlatform.iOS)) {
         HapticFeedback.mediumImpact();

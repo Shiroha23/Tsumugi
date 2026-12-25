@@ -1,4 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoActionSheet,
+        CupertinoAlertDialog,
+        CupertinoMenuItem,
+        CupertinoSwitch;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +34,7 @@ Widget _open(Future<void> Function(BuildContext) callback) => Builder(
 );
 
 void main() {
-  testWidgets('iOS uses the system switch, Tsumugi segments and dialog', (
+  testWidgets('iOS uses the system switch, Tsumugi segments and system alert', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -73,26 +78,20 @@ void main() {
 
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
-    final dialog = find.byType(AppDialog<void>);
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
     expect(
-      find.descendant(of: dialog, matching: find.byType(AlertDialog)),
-      findsOneWidget,
+      find.descendant(
+        of: segments,
+        matching: find.byWidgetPredicate((widget) {
+          final type = widget.runtimeType.toString();
+          // Flutter's Material Theme also provides inherited theme data.
+          return type.contains('Cupertino') &&
+              type != 'CupertinoTheme' &&
+              type != 'InheritedCupertinoTheme';
+        }),
+      ),
+      findsNothing,
     );
-    for (final control in [segments, dialog]) {
-      expect(
-        find.descendant(
-          of: control,
-          matching: find.byWidgetPredicate((widget) {
-            final type = widget.runtimeType.toString();
-            // Flutter's Material Theme also provides inherited theme data.
-            return type.contains('Cupertino') &&
-                type != 'CupertinoTheme' &&
-                type != 'InheritedCupertinoTheme';
-          }),
-        ),
-        findsNothing,
-      );
-    }
   });
 
   testWidgets('iOS text selection opens the Tsumugi editing menu', (
@@ -133,10 +132,12 @@ void main() {
     );
     await tester.tap(findTooltip('操作菜单'));
     await tester.pumpAndSettle();
-    final item = tester.widget<PopupMenuItem<int>>(
-      find.byType(PopupMenuItem<int>),
+    final item = tester.widget<CupertinoMenuItem>(
+      find.byType(CupertinoMenuItem),
     );
-    expect(item.value, 1);
+    expect(item.isDestructiveAction, isTrue);
+    final style = DefaultTextStyle.of(tester.element(find.text('删除'))).style;
+    expect(style.decoration, isNot(TextDecoration.underline));
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(selected, isEmpty);
@@ -442,24 +443,12 @@ void main() {
     );
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byType(CupertinoAlertDialog);
     expect(dialog, findsOneWidget);
-    final confirm = find.descendant(
-      of: dialog,
-      matching: find.bySemanticsLabel('确定'),
-    );
     expect(
-      tester.getSemantics(confirm),
+      tester.getSemantics(find.text('确定')),
       isSemantics(isButton: true, hasTapAction: true),
     );
-    final surface = tester.widget<Dialog>(find.byType(Dialog));
-    expect(surface.elevation, 0);
-    expect(surface.shadowColor, Colors.transparent);
-    final button = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, '确定'),
-    );
-    expect(button.style!.backgroundColor!.resolve({}), const Color(0xFFE5484D));
-    expect(button.style!.foregroundColor!.resolve({}), Colors.white);
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
@@ -489,15 +478,11 @@ void main() {
     );
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(CupertinoActionSheet), findsOneWidget);
     expect(
-      tester.getSemantics(find.bySemanticsLabel('删除')),
+      tester.getSemantics(find.text('删除')),
       isSemantics(isButton: true, hasTapAction: true),
     );
-    final button = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, '删除'),
-    );
-    expect(button.style!.foregroundColor!.resolve({}), const Color(0xFFE5484D));
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
     expect(result, '已删除');

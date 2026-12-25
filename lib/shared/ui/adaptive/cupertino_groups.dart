@@ -513,7 +513,9 @@ class CupertinoGroupRow extends StatefulWidget {
   /// 非空时是单选列表里的一行，选中的行右侧有对勾。
   final bool? checked;
   final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
+
+  /// 参数为手指的位置，菜单从这里展开。
+  final ValueChanged<Offset>? onLongPress;
   final bool enabled;
   final double minHeight;
 
@@ -543,6 +545,17 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     } else {
       setState(() => _pressed = value);
     }
+  }
+
+  void _longPress(LongPressStartDetails details) {
+    HapticFeedback.mediumImpact();
+    // 读屏触发时没有手指位置，从行的中间展开。
+    final box = context.findRenderObject()! as RenderBox;
+    widget.onLongPress!(
+      details.globalPosition == Offset.zero
+          ? box.localToGlobal(box.size.center(Offset.zero))
+          : details.globalPosition,
+    );
   }
 
   @override
@@ -691,7 +704,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
           onTapUp: (_) => _press(false),
           onTapCancel: () => _press(false),
           onTap: onTap,
-          onLongPress: onLongPress,
+          onLongPressStart: onLongPress == null ? null : _longPress,
           child: result,
         ),
       );

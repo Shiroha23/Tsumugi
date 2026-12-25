@@ -76,27 +76,29 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     final hasDownloads = await downloads.repository.hasSource(source.id);
     if (!mounted) return null;
     var deleteDownloads = false;
+    final message = Text('确定删除「${source.name}」吗？此操作不可撤销。');
     final ok = await showAppDialog<bool>(
       context: context,
       title: const Text('删除源'),
-      content: StatefulBuilder(
-        builder: (context, setState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('确定删除「${source.name}」吗？此操作不可撤销。'),
-            // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
-            if (hasDownloads)
-              AppSwitchTile(
-                contentPadding: EdgeInsets.zero,
-                value: deleteDownloads,
-                onChanged: (v) => setState(() => deleteDownloads = v),
-                title: const Text('同时删除该源的下载'),
-                subtitle: const Text('不勾选则保留，仍可离线阅读'),
+      content: !hasDownloads
+          ? message
+          : StatefulBuilder(
+              builder: (context, setState) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  message,
+                  // 默认保留下载（标“源已删除”，仍可离线阅读，architecture §4.5）。
+                  AppSwitchTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: deleteDownloads,
+                    onChanged: (v) => setState(() => deleteDownloads = v),
+                    title: const Text('同时删除该源的下载'),
+                    subtitle: const Text('不勾选则保留，仍可离线阅读'),
+                  ),
+                ],
               ),
-          ],
-        ),
-      ),
+            ),
       actions: [
         AppDialogAction(label: '取消', onPressed: () => false),
         AppDialogAction(

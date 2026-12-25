@@ -1,0 +1,280 @@
+part of 'adaptive.dart';
+
+/// 菜单项转成系统菜单；[indices] 记下每个条目对应 [items] 的第几项，分隔线为 -1。
+({List<n.CNPopupMenuEntry> entries, List<int> indices}) _nativeMenu<T>(
+  List<AppMenuItem<T>> items,
+) {
+  final entries = <n.CNPopupMenuEntry>[];
+  final indices = <int>[];
+  for (final (index, item) in items.indexed) {
+    if (item.dividerBefore && entries.isNotEmpty) {
+      entries.add(const n.CNPopupMenuDivider());
+      indices.add(-1);
+    }
+    entries.add(
+      n.CNPopupMenuItem(
+        label: item.label,
+        icon: _symbol(item.icon),
+        customIcon: _glyph(item.icon),
+        checked: item.selected,
+        isDestructive: item.isDestructive,
+      ),
+    );
+    indices.add(index);
+  }
+  return (entries: entries, indices: indices);
+}
+
+/// 长按 [child] 弹出的系统菜单，[child] 浮起作预览（ios.md §4.7）。
+class CupertinoPreviewMenu extends StatelessWidget {
+  const CupertinoPreviewMenu({
+    super.key,
+    required this.actions,
+    required this.borderRadius,
+    this.preview,
+    this.previewSize,
+    required this.child,
+  });
+
+  final List<AppDialogAction<VoidCallback>> actions;
+  final BorderRadius borderRadius;
+
+  /// iOS 26 菜单打开后放大显示的内容，缺省为 [child] 本身。
+  final Widget? preview;
+  final Size? previewSize;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppNativeControls.of(context)) {
+      final native = _nativeMenu([
+        for (final action in actions) _menuItem(action),
+      ]);
+      return n.CNContextMenu(
+        showsPreview: true,
+        previewCornerRadius: borderRadius.topLeft.x,
+        previewBuilder: preview == null ? null : (_) => preview!,
+        previewSize: previewSize,
+        items: native.entries,
+        onSelected: (path) =>
+            actions[native.indices[path.single]].onPressed?.call()?.call(),
+        child: child,
+      );
+    }
+    // 展开后的预览不再受原位置约束，沿用原来的大小；预览里不能再点开条目。
+    return LayoutBuilder(
+      builder: (context, constraints) => c.CupertinoContextMenu(
+        enableHapticFeedback: true,
+        actions: [
+          for (final action in actions)
+            Builder(
+              builder: (context) => c.CupertinoContextMenuAction(
+                isDestructiveAction: action.isDestructive,
+                trailingIcon: action.icon,
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  action.onPressed?.call()?.call();
+                },
+                child: Text(action.label),
+              ),
+            ),
+        ],
+        child: Builder(
+          builder: (context) => IgnorePointer(
+            ignoring: ModalRoute.of(context) is PopupRoute,
+            child: ConstrainedBox(constraints: constraints, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+AppMenuItem<AppDialogAction<T>> _menuItem<T>(AppDialogAction<T> action) =>
+    AppMenuItem(
+      value: action,
+      label: action.label,
+      icon: action.icon,
+      isDestructive: action.isDestructive,
+    );
+
+Future<T?> _showCupertinoMenu<T>(
+  BuildContext context,
+  RelativeRect position,
+  List<AppMenuItem<T>> items,
+) async {
+  final overlay = Navigator.of(context).overlay!;
+  final box = overlay.context.findRenderObject()! as RenderBox;
+  final anchor = position.toRect(Offset.zero & box.size);
+  if (AppNativeControls.of(context)) {
+    final native = _nativeMenu(items);
+    final path = await showNativeContextMenu(
+      context,
+      items: native.entries,
+      globalPosition: box.localToGlobal(anchor.center),
+    );
+    return path == null ? null : items[native.indices[path.single]].value;
+  }
+  final controller = MenuController();
+  final result = Completer<T?>();
+  T? selected;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) => Positioned.fromRect(
+      rect: anchor,
+      // 浮层里没有页面的 Material，补上默认文字样式。
+      child: Material(
+        type: MaterialType.transparency,
+        child: c.CupertinoMenuAnchor(
+          controller: controller,
+          consumeOutsideTaps: true,
+          useRootOverlay: true,
+          onClose: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+            entry.remove();
+            entry.dispose();
+            result.complete(selected);
+          }),
+          menuChildren: [
+            for (final item in items) ...[
+              if (item.dividerBefore) const c.CupertinoMenuDivider(),
+              c.CupertinoMenuItem(
+                isDestructiveAction: item.isDestructive,
+                onPressed: () => selected = item.value,
+                leading: item.selected
+                    ? const Icon(Icons.check_rounded, size: 18)
+                    : null,
+                trailing: item.icon == null ? null : Icon(item.icon, size: 20),
+                child: Semantics(
+                  selected: item.selected,
+                  child: Text(item.label),
+                ),
+              ),
+            ],
+          ],
+          child: const SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (entry.mounted) controller.open();
+  });
+  return result.future;
+}
+
+/// 只有文字的确认用系统警告框；内容里有别的控件时系统警告框放不下，由 Flutter 绘制。
+Future<T?> _showCupertinoAlert<T>(
+  BuildContext context, {
+  required Widget title,
+  required Widget content,
+  required List<AppDialogAction<T>> actions,
+}) async {
+  if ((title, content)
+      case (Text(data: final title?), Text(data: final message?))
+      when AppNativeControls.of(context) &&
+          actions.every((a) => a._run == null)) {
+    final result = await n.CNAlert.show<int>(
+      context: context,
+      title: title,
+      message: message,
+      actions: [
+        for (final (index, action) in actions.indexed)
+          n.CNAlertAction(
+            label: action.label,
+            value: index,
+            isCancel: action.label == '取消',
+            isDefault: action.isDefault,
+            isDestructive: action.isDestructive,
+            enabled: action.onPressed != null,
+          ),
+      ],
+    );
+    final index = result?.value;
+    return index == null ? null : actions[index].onPressed?.call();
+  }
+  return c.showCupertinoDialog<T>(
+    context: context,
+    builder: (_) =>
+        _CupertinoAlert<T>(title: title, content: content, actions: actions),
+  );
+}
+
+class _CupertinoAlert<T> extends StatelessWidget {
+  const _CupertinoAlert({
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  final Widget title;
+  final Widget content;
+  final List<AppDialogAction<T>> actions;
+
+  @override
+  Widget build(BuildContext context) => c.CupertinoAlertDialog(
+    title: title,
+    // 内容里的输入框、开关需要 Material 祖先。
+    content: Material(
+      type: MaterialType.transparency,
+      child: Padding(padding: const EdgeInsets.only(top: 2), child: content),
+    ),
+    actions: [
+      for (final action in actions)
+        c.CupertinoDialogAction(
+          isDefaultAction: action.isDefault,
+          isDestructiveAction: action.isDestructive,
+          onPressed: action._activate(context),
+          child: Text(action.label),
+        ),
+    ],
+  );
+}
+
+Future<T?> _showCupertinoActionSheet<T>(
+  BuildContext context, {
+  Widget? title,
+  Widget? message,
+  required List<AppDialogAction<T>> actions,
+  required AppDialogAction<T> cancel,
+}) async {
+  if (AppNativeControls.of(context)) {
+    final index = await n.CNActionSheet.show<int>(
+      context: context,
+      title: title is Text ? title.data : null,
+      message: message is Text ? message.data : null,
+      cancelLabel: cancel.label,
+      actions: [
+        for (final (index, action) in actions.indexed)
+          n.CNActionSheetAction(
+            label: action.label,
+            value: index,
+            isDestructive: action.isDestructive,
+            enabled: action.onPressed != null,
+          ),
+      ],
+    );
+    return (index == null ? cancel : actions[index]).onPressed?.call();
+  }
+  return c.showCupertinoModalPopup<T>(
+    context: context,
+    builder: (context) => c.CupertinoActionSheet(
+      title: title,
+      message: message,
+      actions: [
+        for (final action in actions)
+          c.CupertinoActionSheetAction(
+            isDefaultAction: action.isDefault,
+            isDestructiveAction: action.isDestructive,
+            onPressed: action._activate(context) ?? () {},
+            child: Text(action.label),
+          ),
+      ],
+      cancelButton: c.CupertinoActionSheetAction(
+        isDefaultAction: true,
+        onPressed: cancel._activate(context)!,
+        child: Text(cancel.label),
+      ),
+    ),
+  );
+}

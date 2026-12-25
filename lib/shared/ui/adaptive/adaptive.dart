@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart' as n;
+import 'package:cupertino_native_better/utils/native_context_menu.dart'
+    show showNativeContextMenu;
 import 'package:cupertino_ui/cupertino_ui.dart' as c;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
@@ -48,6 +50,7 @@ part 'app_text_field.dart';
 part 'cupertino_controls.dart';
 part 'cupertino_groups.dart';
 part 'cupertino_native.dart';
+part 'cupertino_popups.dart';
 part 'cupertino_tab_bar.dart';
 part 'fluent_menu_motion.dart';
 part 'material_controls.dart';
@@ -81,6 +84,9 @@ void _selectionFeedback(BuildContext context) {
       break;
   }
 }
+
+bool _cupertino(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
 
 bool _fluent(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
