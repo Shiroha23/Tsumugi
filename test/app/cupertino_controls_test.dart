@@ -648,8 +648,6 @@ void main() {
     });
   });
 
-<<<<<<< HEAD
-=======
   testWidgets('旧系统：菜单收起途中，外面的按钮可以点；打开时点外面只收起菜单', (tester) async {
     _phone(tester);
     var taps = 0;
@@ -697,7 +695,6 @@ void main() {
     expect(selected, [2]);
   });
 
->>>>>>> ios-native-batch
   test('没有对应 SF Symbol 的图标返回 null', () {
     expect(sfSymbolName(Icons.arrow_back), 'chevron.backward');
     expect(sfSymbolName(Icons.ac_unit), isNull);
