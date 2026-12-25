@@ -52,6 +52,7 @@ part 'cupertino_controls.dart';
 part 'cupertino_groups.dart';
 part 'cupertino_native.dart';
 part 'cupertino_popups.dart';
+part 'cupertino_search_field.dart';
 part 'cupertino_tab_bar.dart';
 part 'fluent_menu_motion.dart';
 part 'material_controls.dart';

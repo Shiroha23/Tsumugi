@@ -46,27 +46,37 @@ class _SourceSearchFieldState extends State<SourceSearchField> {
   }
 
   @override
-  Widget build(BuildContext context) => AppTextField(
-    key: const ValueKey('source-home-search'),
-    controller: _controller,
-    autofocus: widget.autofocus,
-    textInputAction: TextInputAction.search,
-    hintText: '在此源中搜索',
-    compact: true,
-    prefix:
-        widget.autofocus ||
-            AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? null
-        : const Icon(Icons.search),
-    suffix: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? AppIconButton(
-            label: '在此源中搜索',
-            icon: const Icon(Icons.search, size: 14),
-            onPressed: () => widget.onSubmit(_controller.text),
-          )
-        : null,
-    onSubmitted: widget.onSubmit,
-  );
+  Widget build(BuildContext context) {
+    const key = ValueKey('source-home-search');
+    const hint = '在此源中搜索';
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return CupertinoSearchField(
+        key: key,
+        controller: _controller,
+        autofocus: widget.autofocus,
+        hintText: hint,
+        onSubmitted: widget.onSubmit,
+      );
+    }
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    return AppTextField(
+      key: key,
+      controller: _controller,
+      autofocus: widget.autofocus,
+      textInputAction: TextInputAction.search,
+      hintText: hint,
+      compact: true,
+      prefix: widget.autofocus || fluent ? null : const Icon(Icons.search),
+      suffix: fluent
+          ? AppIconButton(
+              label: hint,
+              icon: const Icon(Icons.search, size: 14),
+              onPressed: () => widget.onSubmit(_controller.text),
+            )
+          : null,
+      onSubmitted: widget.onSubmit,
+    );
+  }
 }
 
 class SourceSearchResults extends StatelessWidget {

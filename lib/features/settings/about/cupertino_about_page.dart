@@ -149,10 +149,9 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
                 style: AppTypography.of(context).supporting,
               ),
               // 画板在屏幕底部，等导航换成原生搜索控件时再移下去。
-              AppTextField(
+              CupertinoSearchField(
                 key: const ValueKey('licenses-filter'),
                 hintText: '搜索包名',
-                prefix: const Icon(Icons.search_rounded),
                 onChanged: (value) => setState(() => _filter = value),
               ),
             ],

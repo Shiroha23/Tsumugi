@@ -42,6 +42,7 @@ class FluentEmptyPosition extends SingleChildRenderObjectWidget {
     required Widget super.child,
     this.top = fluentEmptyIconTop,
     this.centerWhenShort = false,
+    this.reserveTop = false,
   });
 
   final double top;
@@ -49,21 +50,26 @@ class FluentEmptyPosition extends SingleChildRenderObjectWidget {
   /// 高度不够时让内容居中，而不是贴着底边（安卓的空状态）。
   final bool centerWhenShort;
 
+  /// 放在滚动内容里（高度不受限）时也空出 [top]，否则内容贴着上方。
+  final bool reserveTop;
+
   @override
   RenderShiftedBox createRenderObject(BuildContext context) =>
-      _EmptyLayout(top, centerWhenShort);
+      _EmptyLayout(top, centerWhenShort, reserveTop);
 
   @override
   void updateRenderObject(BuildContext context, RenderShiftedBox renderObject) {
     (renderObject as _EmptyLayout)
       ..top = top
-      ..centerWhenShort = centerWhenShort;
+      ..centerWhenShort = centerWhenShort
+      ..reserveTop = reserveTop;
   }
 }
 
 // SliverFillRemaining queries the child's intrinsic height before laying it out.
 class _EmptyLayout extends RenderShiftedBox {
-  _EmptyLayout(this._top, this._centerWhenShort) : super(null);
+  _EmptyLayout(this._top, this._centerWhenShort, this._reserveTop)
+    : super(null);
 
   double _top;
 
@@ -81,13 +87,21 @@ class _EmptyLayout extends RenderShiftedBox {
     markNeedsLayout();
   }
 
+  bool _reserveTop;
+
+  set reserveTop(bool value) {
+    if (value == _reserveTop) return;
+    _reserveTop = value;
+    markNeedsLayout();
+  }
+
   Size _viewportSize(BoxConstraints constraints, Size childSize) =>
       constraints.constrain(
         Size(
           constraints.hasBoundedWidth ? constraints.maxWidth : childSize.width,
           constraints.hasBoundedHeight
               ? constraints.maxHeight
-              : childSize.height,
+              : childSize.height + (_reserveTop ? _top : 0),
         ),
       );
 
@@ -107,7 +121,10 @@ class _EmptyLayout extends RenderShiftedBox {
       final spare = size.height - childSize.height;
       (content.parentData! as BoxParentData).offset = Offset(
         (size.width - childSize.width) / 2,
-        _top.clamp(0.0, _centerWhenShort ? spare / 2 : spare),
+        _top.clamp(
+          0.0,
+          _centerWhenShort && constraints.hasBoundedHeight ? spare / 2 : spare,
+        ),
       );
     }
   }
