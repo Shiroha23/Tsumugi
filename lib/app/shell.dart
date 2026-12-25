@@ -71,24 +71,28 @@ class _AppShellState extends State<AppShell> {
           )
         : switch (WindowClass.of(context)) {
             WindowClass.compact => Scaffold(
+              // 内容从标签栏下面滚过，各页按安全区在末尾留白。
+              extendBody: true,
               body: widget.shell,
-              bottomNavigationBar: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const AppDivider(height: 1),
-                  AppNavigationBar(
-                    selectedIndex: widget.shell.currentIndex,
-                    onDestinationSelected: _goBranch,
-                    destinations: [
-                      for (final d in AppShell._destinations)
-                        AppNavigationDestination(
-                          icon: Icon(d.icon),
-                          selectedIcon: Icon(d.selected),
-                          label: d.label,
-                        ),
-                    ],
-                  ),
-                ],
+              bottomNavigationBar: _RootTabBar(
+                visible: const {
+                  '/library',
+                  '/sources',
+                  '/me',
+                }.contains(widget.location),
+                child: AppNavigationBar(
+                  selectedIndex: widget.shell.currentIndex,
+                  onDestinationSelected: _goBranch,
+                  onSearch: _openSearch,
+                  destinations: [
+                    for (final d in AppShell._destinations)
+                      AppNavigationDestination(
+                        icon: Icon(d.icon),
+                        selectedIcon: Icon(d.selected),
+                        label: d.label,
+                      ),
+                  ],
+                ),
               ),
             ),
             WindowClass.medium => Scaffold(
@@ -136,6 +140,45 @@ class _AppShellState extends State<AppShell> {
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openSearch,
       },
       child: Focus(autofocus: true, child: body),
+    );
+  }
+}
+
+/// iPhone 的标签栏只在三个根页显示；进入下级页时向下移出（ios.md §3.1）。
+class _RootTabBar extends StatelessWidget {
+  const _RootTabBar({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // 移出后仍占底部安全区，下级页的末尾才不会压在主屏指示条上。
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: visible ? 1 : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+      builder: (context, shown, child) => ConstrainedBox(
+        constraints: BoxConstraints(minHeight: inset),
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: shown,
+          child: Offstage(
+            offstage: shown == 0,
+            child: IgnorePointer(
+              ignoring: !visible,
+              child: Transform.translate(
+                offset: Offset(0, (1 - shown) * inset),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: child,
     );
   }
 }

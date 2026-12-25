@@ -178,7 +178,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           slivers: [
-            if (WindowClass.of(context) != WindowClass.expanded)
+            // iPhone 的搜索在标签栏右侧。
+            if (WindowClass.of(context) == WindowClass.medium)
               const SliverToBoxAdapter(child: SearchEntry()),
             if (!empty) ...[
               const SliverToBoxAdapter(child: _ContinueSection()),
@@ -217,7 +218,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             else
               SliverPadding(
                 // 分段控件的触控区已在上下各留 8。
-                padding: insets.copyWith(top: 6, bottom: 30),
+                padding: insets.copyWith(
+                  top: 6,
+                  bottom: 30 + MediaQuery.paddingOf(context).bottom,
+                ),
                 sliver: SliverGrid.builder(
                   gridDelegate: cupertinoCoverGrid(
                     context,

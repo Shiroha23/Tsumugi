@@ -18,11 +18,15 @@ class AppNavigationBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.destinations,
+    this.onSearch,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<AppNavigationDestination> destinations;
+
+  /// iOS：标签栏里多一个「搜索」。
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) => _material(context)
@@ -31,29 +35,11 @@ class AppNavigationBar extends StatelessWidget {
           onDestinationSelected: onDestinationSelected,
           destinations: destinations,
         )
-      : Material(
-          color: WindowCaptionScope.maybeOf(context) == null
-              ? AppColors.of(context).sidebar
-              : Colors.transparent,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                spacing: 4,
-                children: [
-                  for (final (index, destination) in destinations.indexed)
-                    Expanded(
-                      child: _DestinationButton(
-                        destination: destination,
-                        selected: index == selectedIndex,
-                        onPressed: () => onDestinationSelected(index),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+      : _CupertinoNavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: destinations,
+          onSearch: onSearch,
         );
 }
 

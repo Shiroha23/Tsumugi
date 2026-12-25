@@ -31,6 +31,7 @@ import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
+import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../shared/widgets/app_route_page.dart';
@@ -398,7 +399,10 @@ GoRouter router(Ref ref) {
   final router = GoRouter(
     navigatorKey: rootKey,
     initialLocation: Routes.library,
-    observers: [BackRouteObserver()],
+    observers: [
+      BackRouteObserver(),
+      ...AppNativeControls.navigatorObservers(style),
+    ],
     redirect: (_, state) => legacyRedirect(
       state.uri,
       fluent: fluent,
