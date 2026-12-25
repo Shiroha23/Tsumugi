@@ -430,13 +430,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> chooseQuality(WidgetTester tester, String label) async {
+    /// 换到清晰度 [label]。给出 [current] 时先核对当前的清晰度：每集只有 6 秒，
+    /// 单独开关一次菜单来核对的话，慢的机器上还没换就播完了。
+    Future<void> chooseQuality(
+      WidgetTester tester,
+      String label, {
+      String? current,
+    }) async {
       if (defaultTargetPlatform == TargetPlatform.windows) {
+        if (current != null) expect(find.text(current), findsOneWidget);
         await tester.tap(findTooltip('清晰度'));
       } else {
         await tester.tap(findTooltip('更多'));
         await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('清晰度 · '));
+        await tester.tap(find.textContaining('清晰度 · ${current ?? ''}'));
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
@@ -452,12 +459,11 @@ void main() {
       await pumpPage(tester, ep1);
       await pumpUntil(tester, playing, reason: '第 1 集开始播放');
       expect(find.text('第 1 集'), findsWidgets); // 标题栏与选集列表
-      await expectQuality(tester, '720p');
       expect(find.text('线路 B'), findsOneWidget);
 
       // 播放到 2 s 左右换到 360p（MP4）。
       await tester.pump(const Duration(seconds: 2));
-      await chooseQuality(tester, '360p');
+      await chooseQuality(tester, '360p', current: '720p');
       await pumpUntil(tester, playing, reason: '360p 开始播放');
       expect(
         (await server.requests()).map((r) => r.path),
@@ -633,7 +639,10 @@ void main() {
       expect(subtitleText(tester), isNot(contains('{')));
       expect(subtitleText(tester), isNot(contains('m 0 0')));
 
-      // 换清晰度：外挂字幕保持。
+      // 换清晰度：外挂字幕保持。同样先重新打开，留够开菜单的时间。
+      await tester.pumpWidget(const SizedBox());
+      await pumpPage(tester, '/video/api/play/b/1');
+      await pumpUntil(tester, playing, reason: '换清晰度前重新打开');
       await chooseSubtitle(tester, 'English');
       await chooseQuality(tester, '360p');
       await pumpUntil(tester, playing, reason: '360p 开始播放');
