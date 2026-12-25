@@ -689,6 +689,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(selected, [2], reason: '选中即生效，不等收起动画');
     expect(find.text('第二项'), findsOneWidget);
+    await tester.tap(find.text('第一项'), warnIfMissed: false);
+    await tester.pump();
+    expect(selected, [2], reason: '收起途中再点选项不再生效');
     await tester.tap(find.text('别的按钮'));
     await tester.pumpAndSettle();
     expect(taps, 1);
