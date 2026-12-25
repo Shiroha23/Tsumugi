@@ -21,6 +21,7 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
   static const _titles = ['星之栖处', '星空列车', '星海拾光', '北方的灯塔', '第七个夏天', '白昼航线'];
 
   var _tab = 'library';
+  var _lastTab = 'library';
   var _query = '';
   var _dark = false;
   var _shrink = false;
@@ -73,7 +74,12 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
         fallbackIcon: const Icon(CupertinoIcons.search),
         onChanged: (text) => setState(() => _query = text),
         onSubmitted: (text) => _log('提交 $text'),
-        onActiveChanged: (active) => _log(active ? '搜索打开' : '搜索关闭'),
+        onActiveChanged: (active) {
+          // 关闭搜索后回到原来的标签。
+          if (!active && _tab == 'search') _tab = _lastTab;
+          if (!active) _query = '';
+          _log(active ? '搜索打开' : '搜索关闭');
+        },
       ),
       selectedId: _tab,
       minimizeBehavior: _shrink
@@ -84,6 +90,7 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
         brightness: _dark ? Brightness.dark : Brightness.light,
       ),
       onSelected: (id) {
+        if (id != 'search') _lastTab = id;
         _tab = id;
         _log(id == 'search' ? '点搜索' : '点${_tabs[id]}');
       },
