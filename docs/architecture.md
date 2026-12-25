@@ -717,8 +717,14 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 
 - **库**：Flutter 官方 [`cupertino_ui`](https://pub.dev/packages/cupertino_ui)（flutter.dev，BSD-3-Clause）实现大部分控件；
   官方包没有液态玻璃（截至 1.1.8），所以**系统材质所在的控件用原生 UIKit / SwiftUI 视图**嵌入（platform view）：标签栏、导航栏按钮、上下文菜单、菜单、工具栏、底部表单、开关 / 分段控件等，
-  iOS 26 以下自动回退为传统样式（原生视图本身就会回退）。具体用哪个原生控件包（候选：`adaptive_platform_ui`（MIT）、`native_liquid_glass`（MIT）、`cupertino_native_ui`（BSD-3））由第一步小样决定，
+  iOS 26 以下回退为传统样式。具体用哪个原生控件包由第一步小样决定（结论见下方「小样结论」），
   标准是：真机 / 模拟器上确为系统液态玻璃、可访问性（VoiceOver、粗体文本、降低透明度）正常、滚动性能可接受、维护活跃。小样不过关的控件用 Cupertino 绘制，并记入「已知差距」。
+- **小样结论**（2026-12-25，CI 模拟器，iOS 26.5 与 18.6；**待用户在 iPhone 上确认后才正式采用**）：
+  - 选 `cupertino_native_better` 2.26.0（MIT，最低 iOS 15）：候选里控件最全、更新最勤。版本固定，只允许 `lib/shared/ui/adaptive/` 引用。
+  - iOS 26 上，标签栏、导航栏按钮、警告框、操作表确实是系统的液态玻璃，深浅色、降低透明度、粗体文本、增强对比度都生效。
+  - **只在 iOS 26 及以上使用**。更早的系统上，这个包退回自己用 Flutter 画的控件：主按钮的字看不见、分段控件是旧样式、最大字号时溢出、菜单的「取消」固定为英文。这些系统改用我们自己的 Cupertino 控件。
+  - 包里没有的：iPad 的 `tabSidebar`，以及标签栏「收成圆钮 + 搜索框」。
+  - 未验证：iOS 26 上原生控件的点按响应（自动点按后控件没有回调，点按工具同时报错，分不清是哪一方的问题；iOS 18 上有回调）、真机滚动性能（模拟器调试版里，加入约 10 个原生视图后光栅耗时中位数从约 1 ms 升到 12 ms）、VoiceOver 触摸浏览（包的说明写明，浮在 Flutter 滚动列表上的标签栏读不到）、iPad、iOS 26 的菜单与长按菜单。
 - **配色**：iOS 系统颜色（systemBackground / secondarySystemGroupedBackground / label / separator 等语义色），强调色固定为系统蓝（应用色调 tint），不提供强调色选项（iOS 系统没有全局强调色，原生应用一般也不让用户换色）；深浅色跟随系统；支持「增强对比度」。
 - **字体**：系统字体（SF Pro / 苹方），字阶用 iOS 的 Large Title / Title / Headline / Body / Callout / Footnote / Caption，支持动态字体（Dynamic Type）。
 - **图标**：原生视图中用 SF Symbols；Flutter 绘制处用 `CupertinoIcons`（与 SF Symbols 字形尽量一致）。
@@ -778,7 +784,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 | [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 / BSD-3-Clause | iOS | Cupertino 控件；取代框架内置的 Cupertino |
 | [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView`，通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版（见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)） |
 | [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons) | 1.1.273 / MIT | Windows | 补充图标（按需） |
-| iOS 原生控件包（待小样选定） | MIT / BSD-3-Clause | iOS | 液态玻璃控件 |
+| [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.26.0（锁定）/ MIT；带入原生库 SVGKit 3.0.2（MIT）、CocoaLumberjack 3.9.1（BSD-3-Clause） | iOS | 液态玻璃控件，只在 iOS 26 及以上使用（§4.8.3「小样结论」）；目前只有小样引用 |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0（已引入） | Android、Windows | 壁纸取色 / 系统强调色 |
 | [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | 三端 | 系统分享 |
 

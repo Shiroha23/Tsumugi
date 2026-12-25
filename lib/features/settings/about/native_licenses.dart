@@ -266,6 +266,21 @@ const nativeComponents = <NativeComponent>[
     source: 'https://github.com/nlohmann/json',
     licenseFiles: ['nlohmann-json.txt'],
   ),
+  // ---- iOS：cupertino_native_better 经 Swift Package Manager 引入 ----
+  NativeComponent(
+    name: 'SVGKit',
+    license: 'MIT',
+    versions: {_i: '3.0.2'},
+    source: 'https://github.com/SVGKit/SVGKit',
+    licenseFiles: ['svgkit.txt'],
+  ),
+  NativeComponent(
+    name: 'CocoaLumberjack',
+    license: 'BSD-3-Clause',
+    versions: {_i: '3.9.1'},
+    source: 'https://github.com/CocoaLumberjack/CocoaLumberjack',
+    licenseFiles: ['cocoalumberjack.txt'],
+  ),
   // ---- 本项目直接使用的原生库 ----
   NativeComponent(
     name: 'QuickJS-ng',
