@@ -2,6 +2,9 @@
 abstract final class SearchRoutes {
   static const path = '/search';
 
+  /// iPhone 标签栏里的「搜索」；其余入口都用 [path]。
+  static const tab = '/search-tab';
+
   /// 带关键词的地址；[query] 为空时只打开搜索页。
   static String location([String? query]) {
     final q = query?.trim() ?? '';

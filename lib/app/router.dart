@@ -250,6 +250,16 @@ GoRouter router(Ref ref) {
             ),
           ],
         ),
+        if (cupertino)
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: SearchRoutes.tab,
+                pageBuilder: (_, state) =>
+                    _page(state, const SearchPage(tab: true)),
+              ),
+            ],
+          ),
         if (fluent) ...[
           StatefulShellBranch(
             routes: [

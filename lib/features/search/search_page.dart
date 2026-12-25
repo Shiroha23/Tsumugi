@@ -39,10 +39,13 @@ abstract final class SearchFieldFocus {
 
 /// 全局搜索（`/search?q=`，architecture §4.7）：根导航器上的页面，从各处搜索入口进入。
 class SearchPage extends ConsumerStatefulWidget {
-  const SearchPage({super.key, this.initialQuery});
+  const SearchPage({super.key, this.initialQuery, this.tab = false});
 
   /// 从侧栏搜索框等入口带入的关键词；非空时打开即搜索。
   final String? initialQuery;
+
+  /// iPhone 标签栏里的那一页：不自动弹出键盘（会盖住标签栏），也没有「关闭」。
+  final bool tab;
 
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
@@ -58,6 +61,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   final _fieldFocus = FocusNode(debugLabel: 'search-field');
 
   void _focusField() {
+    // 留在后面的搜索页（切走的标签）不抢焦点。
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return;
     _fieldFocus.requestFocus();
     _text.selection = TextSelection(
       baseOffset: 0,
@@ -168,7 +173,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return _cupertinoView(state);
   }
 
-  /// iOS（ios.md §5.2、画板 2）。底部搜索框要用原生控件，定下来之前输入框在页面顶部。
+  /// iOS（ios.md §5.2）。
   Widget _cupertinoView(SearchState state) {
     final enabled = _enabledTypes();
     final insets = cupertinoPageInsets(context);
@@ -178,7 +183,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       // iPad 的侧边栏与标签栏一直都在，不用关闭。
       sidebarRoot: true,
-      leading: context.canPop() || CupertinoPadScope.of(context) != null
+      leading:
+          widget.tab ||
+              context.canPop() ||
+              CupertinoPadScope.of(context) != null
           ? null
           : AppIconButton(
               label: '关闭',
@@ -190,13 +198,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: insets,
-            child: CupertinoSearchField(
-              key: const ValueKey('search-field'),
-              controller: _text,
-              focusNode: _fieldFocus,
-              autofocus: !_hasInitialQuery,
-              onSubmitted: (_) => _submit(),
-              hintText: '搜索收藏和所有源',
+            // iPhone 的键盘没有收起键，又盖住标签栏：点输入框以外的地方收起。
+            child: TapRegion(
+              onTapOutside: (_) => _fieldFocus.unfocus(),
+              child: CupertinoSearchField(
+                key: const ValueKey('search-field'),
+                controller: _text,
+                focusNode: _fieldFocus,
+                autofocus: !_hasInitialQuery && !widget.tab,
+                onSubmitted: (_) => _submit(),
+                hintText: '搜索收藏和所有源',
+              ),
             ),
           ),
           // 只列有已启用源的类型；只有一种时不用筛选。
@@ -260,6 +272,7 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
     }
     final none = state.groups.where(_isEmptyGroup).toList();
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.only(
         top: 4,
         bottom: 24 + MediaQuery.paddingOf(context).bottom,

@@ -18,15 +18,11 @@ class AppNavigationBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.destinations,
-    this.onSearch,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<AppNavigationDestination> destinations;
-
-  /// iOS：标签栏里多一个「搜索」。
-  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) => _material(context)
@@ -39,7 +35,6 @@ class AppNavigationBar extends StatelessWidget {
           selectedIndex: selectedIndex,
           onDestinationSelected: onDestinationSelected,
           destinations: destinations,
-          onSearch: onSearch,
         );
 }
 

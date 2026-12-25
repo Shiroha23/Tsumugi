@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/search/search_routes.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/app_page.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
@@ -50,6 +51,7 @@ const _destinations = [
     selectedIcon: Icon(Icons.person),
     label: '我的',
   ),
+  AppNavigationDestination(icon: Icon(Icons.search), label: '搜索'),
 ];
 
 /// 旧系统展开后的预览底色。
@@ -109,14 +111,12 @@ void main() {
     testWidgets('旧系统：贴边高 50，搜索是第 4 个标签', (tester) async {
       _phone(tester);
       final taps = <int>[];
-      var searches = 0;
       await tester.pumpWidget(
         _host(
           Scaffold(
             bottomNavigationBar: AppNavigationBar(
               selectedIndex: 0,
               onDestinationSelected: taps.add,
-              onSearch: () => searches++,
               destinations: _destinations,
             ),
           ),
@@ -127,21 +127,18 @@ void main() {
       expect(tester.getSize(find.byType(c.CupertinoTabBar)).height, 50);
       await tester.tap(find.text('我的'));
       await tester.tap(find.text('搜索'));
-      expect(taps, [2]);
-      expect(searches, 1);
+      expect(taps, [2, 3]);
     });
 
-    testWidgets('iOS 26：系统标签栏，搜索独立，图标为 SF Symbols', (tester) async {
+    testWidgets('iOS 26：系统标签栏，搜索是普通标签，图标为 SF Symbols', (tester) async {
       _phone(tester);
       final taps = <int>[];
-      var searches = 0;
       await tester.pumpWidget(
         _host(
           Scaffold(
             bottomNavigationBar: AppNavigationBar(
               selectedIndex: 1,
               onDestinationSelected: taps.add,
-              onSearch: () => searches++,
               destinations: _destinations,
             ),
           ),
@@ -160,13 +157,12 @@ void main() {
           ('bookmark', 'bookmark.fill'),
           ('square.stack.3d.up', 'square.stack.3d.up.fill'),
           ('person', 'person.fill'),
+          ('magnifyingglass', null),
         ],
       );
       bar.onTap(2);
       expect(taps, [2]);
-      bar.searchItem!.onSearchActiveChanged!(true);
-      expect(searches, 1);
-      expect(bar.searchController!.isActive, isFalse, reason: '选中项回到原来的标签');
+      expect(bar.searchItem, isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     });
@@ -175,7 +171,6 @@ void main() {
       _phone(tester);
       final handle = tester.ensureSemantics();
       final taps = <int>[];
-      var searches = 0;
       await tester.pumpWidget(
         _host(
           Scaffold(
@@ -184,7 +179,6 @@ void main() {
             bottomNavigationBar: AppNavigationBar(
               selectedIndex: 0,
               onDestinationSelected: taps.add,
-              onSearch: () => searches++,
               destinations: _destinations,
             ),
           ),
@@ -213,8 +207,7 @@ void main() {
       for (final label in labels) {
         tester.semantics.tap(at(label));
       }
-      expect(taps, [0, 1, 2]);
-      expect(searches, 1);
+      expect(taps, [0, 1, 2, 3]);
 
       final top = tester.getTopLeft(find.byType(CNTabBar)).dy;
       final rects = [
@@ -229,8 +222,8 @@ void main() {
                 .evaluate())
           tester.getRect(find.byWidget(node.widget)),
       ];
-      expect(rects.first, Rect.fromLTWH(21, top, 278 / 3, 62));
-      expect(rects.last, Rect.fromLTWH(307, top, 62, 62));
+      expect(rects.first, Rect.fromLTWH(21, top, 348 / 4, 62));
+      expect(rects.last, Rect.fromLTWH(282, top, 348 / 4, 62));
 
       final hit = tester.hitTestOnBinding(rects.first.center);
       final native = tester.renderObject(find.byType(CNTabBar));
@@ -247,6 +240,51 @@ void main() {
         ),
       );
       handle.dispose();
+    });
+
+    testWidgets('点「搜索」切到搜索页，标签栏留着；再点一次才弹键盘；切走再回来内容还在', (tester) async {
+      for (final native in [false, true]) {
+        final app = AppHarness(
+          FakeFactory(FakeSource.new),
+          style: AppPlatformStyle.cupertino,
+          nativeControls: native,
+        );
+        await app.pump(tester, size: const Size(390, 844));
+        AppNavigationBar bar() =>
+            tester.widget<AppNavigationBar>(find.byType(AppNavigationBar));
+        EditableText field() => tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('search-field')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        bar().onDestinationSelected(3);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, SearchRoutes.tab);
+        expect(bar().selectedIndex, 3);
+        expect(find.byTooltip('关闭'), findsNothing);
+        expect(field().focusNode.hasFocus, isFalse);
+
+        bar().onDestinationSelected(3);
+        await tester.pump();
+        expect(field().focusNode.hasFocus, isTrue);
+        await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
+        // 点输入框以外的地方收起键盘。
+        await tester.tapAt(const Offset(195, 600));
+        await tester.pump();
+        expect(field().focusNode.hasFocus, isFalse);
+
+        bar().onDestinationSelected(3);
+        await tester.pump();
+        bar().onDestinationSelected(0);
+        await tester.pumpAndSettle();
+        expect(app.router.state.uri.path, '/library');
+        expect(tester.testTextInput.isVisible, isFalse);
+        bar().onDestinationSelected(3);
+        await tester.pumpAndSettle();
+        expect(field().controller.text, '星');
+        await app.dispose(tester);
+      }
     });
 
     testWidgets('进入下级页时移出，返回时移入；末尾按标签栏的高度留白', (tester) async {

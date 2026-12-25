@@ -55,7 +55,7 @@ PadEntry? padEntryOf(String path) {
   if (sidebarSourceOf(path) case final source?) {
     return (item: PadItem.source, source: source);
   }
-  final item = path == SearchRoutes.path
+  final item = path == SearchRoutes.path || path == SearchRoutes.tab
       ? PadItem.search
       : path.startsWith('/downloads/')
       ? PadItem.downloads

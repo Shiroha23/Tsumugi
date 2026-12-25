@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
@@ -13,7 +14,7 @@ import 'sidebar.dart';
 
 export 'sidebar.dart' show SidebarItem, sidebarSelection;
 
-/// 顶层导航外壳（architecture §4.7）：书架 · 源 · 我的。
+/// 顶层导航外壳（architecture §4.7）：书架 · 源 · 我的，iPhone 另有搜索。
 ///
 /// - 安卓：[MaterialShell]，窄屏为底部导航栏，更宽时为导航轨。
 /// - iOS：手机为底部标签栏；iPad 的侧边栏与标签栏在外层的 `CupertinoPadFrame`。
@@ -29,6 +30,7 @@ class AppShell extends StatefulWidget {
     (icon: Icons.bookmark_border, selected: Icons.bookmark, label: '收藏'),
     (icon: Icons.extension_outlined, selected: Icons.extension, label: '源'),
     (icon: Icons.person_outline, selected: Icons.person, label: '我的'),
+    (icon: Icons.search, selected: Icons.search, label: '搜索'),
   ];
 
   @override
@@ -49,7 +51,25 @@ class _AppShellState extends State<AppShell> {
     initialLocation: reset || index == widget.shell.currentIndex,
   );
 
+  static const _searchTab = 3;
+
+  /// 点标签栏；停在搜索页时再点「搜索」，把焦点移到输入框。
+  void _selectTab(int index) {
+    if (index == _searchTab && index == widget.shell.currentIndex) {
+      SearchFieldFocus.request();
+      return;
+    }
+    // 离开的页仍留在后面，不收起键盘会盖住新的页。
+    FocusManager.instance.primaryFocus?.unfocus();
+    _goBranch(index);
+  }
+
   void _openSearch() {
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
+        CupertinoPadScope.of(context) == null) {
+      _selectTab(_searchTab);
+      return;
+    }
     // 安卓的导航轨可以收起，这时没有搜索框可聚焦。
     if (WindowClass.of(context) == WindowClass.expanded &&
         (_searchFocus.context?.mounted ?? false)) {
@@ -82,11 +102,11 @@ class _AppShellState extends State<AppShell> {
                 '/library',
                 '/sources',
                 '/me',
+                SearchRoutes.tab,
               }.contains(widget.location),
               child: AppNavigationBar(
                 selectedIndex: widget.shell.currentIndex,
-                onDestinationSelected: _goBranch,
-                onSearch: _openSearch,
+                onDestinationSelected: _selectTab,
                 destinations: [
                   for (final d in AppShell._destinations)
                     AppNavigationDestination(
@@ -107,7 +127,7 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// iPhone 的标签栏只在三个根页显示。进入下级页时与推入同步离开（ios.md §7）：
+/// iPhone 的标签栏只在四个根页显示。进入下级页时与推入同步离开（ios.md §7）：
 /// iOS 26 起原位淡出，旧系统随旧页左移、变暗，并被新页盖住。
 class _RootTabBar extends StatelessWidget {
   const _RootTabBar({required this.visible, required this.child});
