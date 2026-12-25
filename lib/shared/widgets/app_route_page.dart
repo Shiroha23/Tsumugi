@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/cupertino_motion.dart';
 import '../ui/platform_style.dart';
 import 'fluent_page_motion.dart';
 
@@ -33,6 +34,19 @@ class AppPageRoute<T> extends PageRoute<T>
     super.fullscreenDialog,
   });
 
+  /// 执行 [go]，由此进入与离开的页面直接换掉，没有转场。
+  /// 用于同级切换：iPad 的侧边栏与标签栏（ios.md §3.3）。
+  static void switchPages(VoidCallback go) {
+    _switching = true;
+    go();
+    // 导航器在下一帧更新页面。
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _switching = false)
+      ..ensureVisualUpdate();
+  }
+
+  static bool _switching = false;
+
   final WidgetBuilder? _builder;
 
   NavigatorState? _gestureNavigator;
@@ -49,6 +63,27 @@ class AppPageRoute<T> extends PageRoute<T>
   bool _reduced = false;
   bool get _fluent =>
       AppPlatformStyle.of(navigator!.context) == AppPlatformStyle.fluent;
+  bool get _cupertino =>
+      AppPlatformStyle.of(navigator!.context) == AppPlatformStyle.cupertino;
+
+  /// 返回手势松手时的速度，单位为每秒多少个页宽，向返回方向为正。
+  double _releaseVelocity = 0;
+
+  /// iOS 的进度由弹簧给出（ios.md §7），从当前位置与速度接着走，
+  /// 所以中途反向、松手后继续都不会跳动。减弱动态效果时按时长淡入淡出。
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    if (!_cupertino || _switching || _disableAnimations) return null;
+    final animation = controller!;
+    final velocity = _releaseVelocity == 0
+        ? animation.velocity
+        : -_releaseVelocity;
+    return CupertinoMotion.page(
+      from: animation.value,
+      to: forward ? 1 : 0,
+      velocity: velocity,
+    );
+  }
 
   @override
   bool get maintainState => true;
@@ -98,17 +133,21 @@ class AppPageRoute<T> extends PageRoute<T>
       fluentDrillIn ? FluentPageMotion.drillIn : FluentPageMotion.entrance;
 
   @override
-  Duration get transitionDuration => _fluent
+  Duration get transitionDuration => _switching
+      ? Duration.zero
+      : _fluent
       ? _pushMotion.duration(reduced: _disableAnimations)
       : _disableAnimations
-      ? Duration.zero
+      ? (_cupertino ? CupertinoMotion.fade : Duration.zero)
       : super.transitionDuration;
 
   @override
-  Duration get reverseTransitionDuration => _fluent
+  Duration get reverseTransitionDuration => _switching
+      ? Duration.zero
+      : _fluent
       ? FluentPageMotion.drillOut.duration(reduced: _disableAnimations)
       : _disableAnimations
-      ? Duration.zero
+      ? (_cupertino ? CupertinoMotion.fade : Duration.zero)
       : super.reverseTransitionDuration;
 
   @override
@@ -347,11 +386,17 @@ class AppPageRoute<T> extends PageRoute<T>
     final shouldPop =
         !canceled &&
         (velocity.abs() >= 1 ? velocity > 0 : animation.value <= 0.5);
+    _releaseVelocity = canceled ? 0 : velocity;
     if (isCurrent && shouldPop && popDisposition == RoutePopDisposition.pop) {
       navigator.pop();
     } else if (isActive) {
-      animation.forward();
+      if (createSimulation(forward: true) case final spring?) {
+        animation.animateWith(spring);
+      } else {
+        animation.forward();
+      }
     }
+    _releaseVelocity = 0;
 
     // 手势结束后的补间仍使用同一组转场，直到动画停在端点。
     if (animation.isAnimating) {

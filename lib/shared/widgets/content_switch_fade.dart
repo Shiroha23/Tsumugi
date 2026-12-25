@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/platform_style.dart';
 import 'fluent_page_motion.dart';
 
-/// 保留内容树，在同层级的选中项改变时淡入当前内容。
+/// 保留内容树，在同层级的选中项改变时淡入当前内容；iOS 直接换内容（ios.md §7「标签切换」）。
 class ContentSwitchFade extends StatefulWidget {
   const ContentSwitchFade({
     super.key,
@@ -38,6 +39,7 @@ class _ContentSwitchFadeState extends State<ContentSwitchFade>
   void didUpdateWidget(ContentSwitchFade oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selection != oldWidget.selection &&
+        AppPlatformStyle.of(context) != AppPlatformStyle.cupertino &&
         !MediaQuery.disableAnimationsOf(context)) {
       _opacity.forward(from: 0);
     }

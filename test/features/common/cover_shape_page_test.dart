@@ -213,7 +213,7 @@ void main() {
       ]);
       await app.pump(tester, size: const Size(1200, 2400));
       app.router.go(SourceHomeRoutes.path(_id));
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
 

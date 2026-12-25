@@ -73,10 +73,16 @@ GoRouter router(Ref ref) {
   final contentRoutes = <RouteBase>[
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
+      // iOS 推入下级页时外壳要一起左移，不能用没有转场的页。
       pageBuilder: (_, state, shell) => fluent
           ? AppRoutePage<void>(
               key: state.pageKey,
               child: SingleShellHost(shell: shell),
+            )
+          : cupertino
+          ? AppRoutePage<void>(
+              key: state.pageKey,
+              child: AppShell(shell: shell, location: state.uri.path),
             )
           : NoTransitionPage<void>(
               key: state.pageKey,

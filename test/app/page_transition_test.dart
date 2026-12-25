@@ -8,14 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/router.dart';
-import 'package:tsumugi/features/search/search_page.dart';
-import 'package:tsumugi/features/source_app/source_app_page.dart';
-import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/app/sidebar.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
-
+import 'package:tsumugi/features/source_app/source_app_page.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -42,16 +41,6 @@ Future<AppHarness> _pumpApp(
   await app.pump(tester, size: size, app: const TsumugiApp());
   return app;
 }
-
-Finder _inFlightFade(Finder content) => find.ancestor(
-  of: content,
-  matching: find.byWidgetPredicate(
-    (widget) =>
-        widget is FadeTransition &&
-        widget.opacity.value > 0 &&
-        widget.opacity.value < 1,
-  ),
-);
 
 double _renderOpacity(WidgetTester tester, Finder finder) {
   RenderObject? node = tester.renderObject(finder);
@@ -184,10 +173,12 @@ void main() {
     await tester.pumpAndSettle();
     final page = find.byType(AppearancePage);
 
+    final left = tester.getTopLeft(page).dx;
     final shortDrag = await tester.startGesture(const Offset(1, 400));
     await shortDrag.moveBy(const Offset(100, 0));
     await tester.pump();
-    expect(_inFlightFade(page), findsOneWidget);
+    // 跟手时位移与手指相同。
+    expect(tester.getTopLeft(page).dx - left, closeTo(100, .5));
     await shortDrag.cancel();
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, MeRoutes.appearance);
@@ -196,10 +187,7 @@ void main() {
     await drag.moveBy(const Offset(400, 0));
     await tester.pump();
     expect(app.router.state.uri.path, MeRoutes.appearance);
-    expect(
-      tester.widget<FadeTransition>(_inFlightFade(page)).opacity.value,
-      lessThan(0.5),
-    );
+    expect(tester.getTopLeft(page).dx - left, closeTo(400, .5));
     await drag.up();
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, MeRoutes.root);

@@ -31,7 +31,7 @@ class BackRouteObserver extends NavigatorObserver {
     List<RouteMatchBase> matches,
   ) {
     final top = _topRoutes[navigator];
-    if (top is AppPageRoute) return top;
+    // iOS 的外壳自己也是一页，要先找它里面的导航器。
     if (matches.lastOrNull case final ShellRouteMatch shell) {
       final inner = shell.navigatorKey.currentState;
       // 外层导航器上的弹层打开时，手势不可返回其下方的页面。
@@ -39,7 +39,7 @@ class BackRouteObserver extends NavigatorObserver {
         return _descend(inner, shell.matches);
       }
     }
-    return null;
+    return top is AppPageRoute ? top : null;
   }
 }
 
