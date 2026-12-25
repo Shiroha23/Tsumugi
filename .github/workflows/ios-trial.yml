@@ -27,6 +27,12 @@ jobs:
           # uikit_tab_bar 要求 iOS 15.6 起。
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.6;/' ios/Runner.xcodeproj/project.pbxproj
       - run: flutter pub get
+      # 包的版本条件写早了：这台机器的 SDK 没有 UITab.selectedImage，试用页也不用它。
+      - name: Patch uikit_tab_bar for this SDK
+        run: |
+          f="$PUB_CACHE/hosted/pub.dev/uikit_tab_bar-0.5.1/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift"
+          sed -i '' 's/#if compiler(>=6\.2\.1)/#if compiler(>=6.4)/' "$f"
+          grep -n 'compiler(>=' "$f"
       - run: dart run build_runner build
       - run: flutter build ios --release --no-codesign -t integration_test/native_controls/search_trial.dart
       - name: Package unsigned IPA
