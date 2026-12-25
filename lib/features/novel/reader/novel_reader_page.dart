@@ -62,9 +62,26 @@ enum _ReaderPane { contents, settings }
 
 const _pageAnimation = Duration(milliseconds: 220);
 
-/// 翻页模式下页眉 / 页脚的高度。
-const _headerExtent = 28.0;
-const _footerExtent = 28.0;
+/// 翻页模式下页眉 / 页脚的高度：系统字号不放大时为 28，放大后加上一行文字多出的高度。
+double _marginExtent(BuildContext context, TextStyle style) {
+  final merged = DefaultTextStyle.of(context).style.merge(style);
+  double line(TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: '章', style: merged),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  return 28 +
+      math.max(
+        0,
+        line(MediaQuery.textScalerOf(context)) - line(TextScaler.noScaling),
+      );
+}
 
 /// 当前阅读位置（供进度条与页脚使用，滚动时不必重建整章）。
 typedef _Progress = ({int position, bool atEnd});
@@ -1122,7 +1139,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                 _block(styles, chapter, i, key: _blockKeys[i]),
               ],
               const SizedBox(height: 32),
-              SizedBox(height: 160, child: _endOfChapter(styles, '本章完')),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 160),
+                child: _endOfChapter(styles, '本章完'),
+              ),
             ],
           ),
         ),
@@ -1137,11 +1157,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   ) {
     final pad = styles.padding;
     final muted = TextStyle(color: styles.paper.muted, fontSize: 12);
+    final headerExtent = _marginExtent(context, styles.titleStyle ?? muted);
+    final footerExtent = _marginExtent(context, muted);
     return LayoutBuilder(
       builder: (context, constraints) {
         final area = Size(
           constraints.maxWidth - pad.horizontal,
-          constraints.maxHeight - pad.vertical - _headerExtent - _footerExtent,
+          constraints.maxHeight - pad.vertical - headerExtent - footerExtent,
         );
         final pages = _paginate(chapter, styles, area);
         return Listener(
@@ -1171,7 +1193,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      height: _headerExtent,
+                      height: headerExtent,
                       child: Text(
                         heading,
                         style: styles.titleStyle ?? muted,
@@ -1189,7 +1211,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                       ),
                     ),
                     SizedBox(
-                      height: _footerExtent,
+                      height: footerExtent,
                       child: Align(
                         alignment: Alignment.bottomRight,
                         child: Text('${i + 1} / ${pages.length}', style: muted),

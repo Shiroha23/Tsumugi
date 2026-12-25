@@ -1,9 +1,11 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_page.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
@@ -236,6 +238,62 @@ void main() {
     expect(r.last.atEnd, isTrue);
     await _dispose(tester, r.app);
   });
+
+  for (final style in AppPlatformStyle.values) {
+    testWidgets('${style.name} 2.8 倍字号：页眉与页码完整显示，正文让出位置', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final r = await _open(
+        tester,
+        prefs: const NovelReaderPreferences(mode: NovelReaderMode.paged),
+        style: style,
+        size: const Size(390, 844),
+        theme: buildTheme(Brightness.light, style: style),
+      );
+      // 文字需要的高度不超过分到的高度，否则会被裁掉。
+      void fits(Finder text) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: text, matching: find.byType(RichText)),
+        );
+        expect(
+          paragraph.size.height,
+          greaterThanOrEqualTo(
+            paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+          ),
+        );
+        expect(paragraph.size.height, greaterThan(12 * 2.8));
+      }
+
+      final header = find.textContaining('第一章 倒走的怀表').first;
+      final footer = find.textContaining(RegExp(r'^1 / \d+$'));
+      fits(header);
+      fits(footer);
+      final body = tester.getRect(
+        find
+            .ancestor(of: _text('第0段').first, matching: find.byType(ClipRect))
+            .first,
+      );
+      expect(body.top, greaterThanOrEqualTo(tester.getRect(header).bottom));
+      expect(body.bottom, lessThanOrEqualTo(tester.getRect(footer).top));
+      expect(tester.getRect(footer).bottom, lessThanOrEqualTo(844));
+
+      expect(tester.takeException(), isNull);
+      await _dispose(tester, r.app);
+    });
+
+    testWidgets('${style.name} 2.8 倍字号：滚动模式的章末不溢出', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final r = await _open(
+        tester,
+        style: style,
+        size: const Size(390, 844),
+        theme: buildTheme(Brightness.light, style: style),
+      );
+      expect(tester.takeException(), isNull);
+      await _dispose(tester, r.app);
+    });
+  }
 
   testWidgets('iOS：设置里换背景、字体与页边距；从设置进目录换章', (tester) async {
     final r = await _open(
