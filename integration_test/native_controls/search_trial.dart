@@ -1,5 +1,7 @@
 // 真机试用页：uikit_tab_bar 的系统标签栏与搜索变形动画（#169 第 5 步）。
 // 只在 ios-native-controls-trial 分支上，不合并。
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 // 包的非原生回退用框架自带的 Cupertino，要另外给它本地化。
 import 'package:flutter/cupertino.dart'
@@ -27,6 +29,32 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
   var _shrink = false;
   var _autoFocus = true;
   final _events = <String>[];
+  final _bar = UIKitTabBarController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.environment['SEARCH_DEMO'] == '1') _demo();
+  }
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  /// 模拟器录屏用：自己开关搜索两次。
+  Future<void> _demo() async {
+    await Future<void>.delayed(const Duration(seconds: 5));
+    for (var i = 0; i < 2; i++) {
+      await _bar.activateSearch();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await _bar.setSearchText('星空');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await _bar.dismissSearch();
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
+  }
 
   void _log(String event) => setState(() {
     _events.add(event);
@@ -46,6 +74,7 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
   );
 
   Widget _home(BuildContext context) => UIKitTabScaffold(
+    controller: _bar,
     tabBar: UIKitTabBar(
       tabs: const [
         UIKitTab(
@@ -88,6 +117,10 @@ class _SearchTrialAppState extends State<SearchTrialApp> {
       style: UIKitTabBarStyle(
         tintColor: CupertinoColors.systemBlue.resolveFrom(context),
         brightness: _dark ? Brightness.dark : Brightness.light,
+      ),
+      // 模拟器核对用：每次布局变化都写进日志。
+      onGeometryChanged: (g) => debugPrint(
+        'GEO ${DateTime.now().millisecondsSinceEpoch} field=${g.searchFieldRect} bar=${g.barRect} hits=${g.hitRects}',
       ),
       onSelected: (id) {
         if (id != 'search') _lastTab = id;

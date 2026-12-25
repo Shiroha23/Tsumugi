@@ -1,0 +1,50 @@
+--- a/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift	2026-12-25 21:51:14.947503600 +0800
++++ b/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift	2026-12-25 21:51:15.829378900 +0800
+@@ -340,7 +340,7 @@
+   private func configure(_ tab: UITab, _ spec: TabSpec) {
+     tab.title = spec.title
+     tab.image = images.image(spec.icon)
+-    #if compiler(>=6.2.1)  // iOS 26.1 SDK, see "SDK guards" at the top of this file
++    #if compiler(>=6.4)  // Not in the iOS 26.5 SDK
+       if #available(iOS 26.1, *) {
+         tab.selectedImage = images.image(spec.selectedIcon)
+       }
+@@ -674,10 +674,21 @@
+     if !squeezed, let field = firstVisible(UISearchBar.self, in: controller.view) {
+       searchRect = rectList(field.convert(field.bounds, to: host))
+       hitRects.append(searchRect)
++      if searchActive {
++        // The close button sits beside the field, outside UISearchBar.
++        let r = field.convert(field.bounds, to: host)
++        hitRects.append(
++          rectList(CGRect(x: 0, y: r.minY - 8, width: host.bounds.width, height: r.height + 16)))
++      }
+       if searchAtTop, let nav = searchNavigationBar, nav.window != nil, !nav.isHidden {
+         hitRects.append(rectList(nav.convert(nav.bounds, to: host)))
+       }
+     }
++    if searchActive {
++      hitRects += controlRects(in: controller.view)
++      // The field moves with the keyboard, long after the last trigger.
++      keepPollingGeometry()
++    }
+     let widest = glass.map(\.width).max() ?? 0
+     // The vertical bar never minimizes.
+     let minimized = !vertical && barVisible && widest > 0 && widest < bar.bounds.width * 0.6
+@@ -833,6 +844,16 @@
+     return nil
+   }
+ 
++  private func controlRects(in v: UIView) -> [[Double]] {
++    guard !v.isHidden, v.alpha > 0.01 else { return [] }
++    if v is UIControl, v.window != nil {
++      let r = v.convert(v.bounds, to: host)
++      return r.width > 0 && r.height > 0 && r.height <= 80
++        ? [rectList(r.insetBy(dx: -4, dy: -4))] : []
++    }
++    return v.subviews.flatMap { controlRects(in: $0) }
++  }
++
+   private func rectList(_ r: CGRect) -> [Double] {
+     [r.minX, r.minY, r.width, r.height].map { (Double($0) * 10).rounded() / 10 }
+   }

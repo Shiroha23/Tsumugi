@@ -1,5 +1,5 @@
 --- a/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift	2026-12-25 21:51:14.947503600 +0800
-+++ b/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift	2026-12-25 21:51:15.829378900 +0800
++++ b/ios/uikit_tab_bar/Sources/uikit_tab_bar/NativeTabBarView.swift	2026-12-25 22:26:36.580783300 +0800
 @@ -340,7 +340,7 @@
    private func configure(_ tab: UITab, _ spec: TabSpec) {
      tab.title = spec.title
@@ -31,7 +31,18 @@
      let widest = glass.map(\.width).max() ?? 0
      // The vertical bar never minimizes.
      let minimized = !vertical && barVisible && widest > 0 && widest < bar.bounds.width * 0.6
-@@ -833,6 +844,16 @@
+@@ -699,7 +710,9 @@
+       "rightInset": Double(max(0, bounds.maxX - guide.maxX)),
+       "verticalEdge": edge.rawValue,
+       // At the top of the (then full-height) host, see `searchAtTop`.
+-      "topInset": searchAtTop && !searchRect.isEmpty ? searchRect[1] + searchRect[3] : 0.0,
++      // On iPhone the active field stays at the bottom, above the keyboard.
++      "topInset": searchAtTop && !searchRect.isEmpty
++        && searchRect[1] < Double(host.bounds.height) / 2 ? searchRect[1] + searchRect[3] : 0.0,
+       "accessoryEnvironment": accessoryView?.environmentName ?? "none",
+     ]
+     if geometry != lastGeometry {
+@@ -833,6 +846,16 @@
      return nil
    }
  
@@ -48,3 +59,53 @@
    private func rectList(_ r: CGRect) -> [Double] {
      [r.minX, r.minY, r.width, r.height].map { (Double($0) * 10).rounded() / 10 }
    }
+--- a/lib/src/native_bar.dart	2026-12-25 22:26:36.626000200 +0800
++++ b/lib/src/native_bar.dart	2026-12-25 22:26:36.581784700 +0800
+@@ -41,9 +41,7 @@
+   final Set<String> _sentImages = {};
+   bool _updateScheduled = false;
+   double _scale = 3;
+-  double _extraHeight = 0;
+   UIKitTabBarGeometry _geometry = UIKitTabBarGeometry.initial;
+-  bool _searchActive = false;
+   Map<String, Object?>? _lastScroll;
+   late Map<String, Object?> _creationParams;
+ 
+@@ -181,7 +179,6 @@
+         _config.searchTab?.onSubmitted?.call(args['text'] as String? ?? '');
+       case 'searchActive':
+         final active = args['active'] == true;
+-        setState(() => _searchActive = active);
+         widget.controller.setSearchActive(active);
+         _config.searchTab?.onActiveChanged?.call(active);
+       case 'accessoryTap':
+@@ -195,17 +192,8 @@
+   }
+ 
+   void _setGeometry(UIKitTabBarGeometry geometry) {
+-    // Grow the host if the search field (the only element that can sit
+-    // high above the bar) is laid out near or above its top edge.
+-    final top = geometry.searchFieldRect?.top ?? double.infinity;
+-    final grow = top < 8 ? 8 - top : 0.0;
+-    final changed = geometry != _geometry;
+-    if (!changed && grow == 0) return;
+-    setState(() {
+-      _geometry = geometry;
+-      _extraHeight += grow;
+-    });
+-    if (!changed) return;
++    if (geometry == _geometry) return;
++    setState(() => _geometry = geometry);
+     widget.controller.setGeometry(geometry);
+     _config.onGeometryChanged?.call(geometry);
+   }
+@@ -243,7 +231,8 @@
+             ? constraints.maxHeight
+             : MediaQuery.sizeOf(context).height;
+         return SizedBox(
+-          height: _searchActive || _geometry.isVertical ? full : kNativeHostHeight + _extraHeight,
++          // Always the full height: growing with the search field makes it jump.
++          height: full,
+           child: NativeHitRegion(
+             rects: _geometry.hitRects,
+             child: UiKitView(

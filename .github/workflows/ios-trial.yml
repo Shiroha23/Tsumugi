@@ -50,3 +50,49 @@ jobs:
           name: tsumugi-search-trial
           path: tsumugi-search-trial-unsigned.ipa
           retention-days: 14
+
+  # 在 iOS 26 模拟器里录屏核对搜索动画：old 是上一版试用包的补丁，new 是这一版。
+  simulator:
+    name: Simulator (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [old, new]
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      AXE_VERSION: 2.3.0
+      AXE_SHA256: 30ce35792b98bf65374383ff68c764a55241402b4948f8bf660b156ddcb0357a
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.7"
+          cache: true
+      - name: Install AXe
+        run: |
+          curl -fsSL -o axe.tar.gz "https://github.com/cameroncooke/AXe/releases/download/v${AXE_VERSION}/AXe-macOS-v${AXE_VERSION}-universal.tar.gz"
+          echo "${AXE_SHA256}  axe.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/axe" && tar xzf axe.tar.gz -C "$RUNNER_TEMP/axe" && rm axe.tar.gz
+          dirname "$(find "$RUNNER_TEMP/axe" -type f -name axe -perm -u+x | head -1)" >> "$GITHUB_PATH"
+      - name: Prepare
+        env:
+          PATCH: ${{ matrix.variant == 'old' && 'uikit_tab_bar_old.patch' || 'uikit_tab_bar.patch' }}
+        run: |
+          sed -i '' 's/io\.github\.tsumugi\.tsumugi;/io.github.tsumugi.tsumugi.trial2;/' ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.6;/' ios/Runner.xcodeproj/project.pbxproj
+          p="$PUB_CACHE/hosted/pub.dev/uikit_tab_bar-0.5.1"
+          rm -rf "$p"
+          flutter pub get
+          patch -p1 -d "$p" < "integration_test/native_controls/$PATCH"
+      - run: dart run build_runner build
+      - run: flutter build ios --simulator --debug -t integration_test/native_controls/search_trial.dart
+      - run: tool/ci/run_search_trial.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-trial-${{ matrix.variant }}
+          path: build/search_trial/
+          retention-days: 14
