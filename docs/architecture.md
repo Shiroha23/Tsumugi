@@ -39,6 +39,7 @@
 | 凭据存储 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) 11.2.0（BSD-3，含各平台实现包） | M6：WebDAV 密码，见 §4.6；Android 7.0+（插件 minSdk 24；RSA OAEP + AES-GCM）、iOS 13+（Keychain）、Windows（DPAPI 加密的 JSON 文件，旧版凭据管理器数据经 C++ 插件兼容读取，构建需 VS 的 C++ ATL） |
 | WebDAV | 自实现（基于 dio） | M6：只需 `PROPFIND` / `MKCOL` / `GET` / `PUT`，见 §4.6 |
 | 界面风格 | 各平台遵循自己的规范：Android Material 3 Expressive（`material_ui`）、Windows Fluent 2（`fluent_ui`）、iOS HIG（`cupertino_ui` + 原生液态玻璃控件） | 2026-12 设计草稿，见 §4.8；取代方向 D |
+| 本地化 | Flutter 官方 `gen_l10n` + `flutter_localizations`（SDK 自带，BSD-3）+ [`intl`](https://pub.dev/packages/intl) 0.20.3（BSD-3） | 简体中文、繁体中文、英文，见 §4.9；两个依赖原本就由 `material_ui` 带入，不增加新的第三方代码 |
 
 依赖版本在引入时以 pub.dev 最新稳定版为准，并锁定在 `pubspec.lock`。
 
@@ -77,13 +78,15 @@ lib/
     encoding/             # 响应文本的编码识别与解码（WHATWG Encoding，§6.3）
     storage/              # drift 数据库、KV 存储
     logging/
+    text/                 # AppText：错误说明的编号与参数，不含文字（§4.9）
+  l10n/                   # ARB 文件、生成的 AppLocalizations、错误说明的翻译（§4.9）
   sources/
     model/                # Source 清单、SearchItem、Detail、Content…
     source.dart           # 统一 Source 抽象接口
     declarative/          # engine=declarative 的 Source
     script/               # engine=script 的 Source、主 isolate 宿主 API、工厂
     registry/             # 已安装源管理、启用/禁用、排序
-    runtime/              # 按 sourceId 缓存可运行的 Source 实例；错误码 → 中文提示
+    runtime/              # 按 sourceId 缓存可运行的 Source 实例；错误归类
     repository/           # 规则仓库订阅、更新、校验
   shared/
     library/              # 书架
@@ -819,6 +822,47 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 - Flutter 绘制的控件不是系统像素级渲染；iOS 原生视图之外的部分（列表、内容区）由 Cupertino 绘制。
 - Android：官方 `material_ui` 尚未包含的 Expressive 组件用第三方包 `material_3_expressive`，包达不到要求的自行实现（§4.8.1），官方提供后替换。
 - Windows：Mica 只是随壁纸着色，不透出背后的窗口；Windows 10 上没有 Mica，回退为纯色底。
+
+### 4.9 本地化（简体中文 / 繁体中文 / 英文，2026-12）
+
+**语言的确定**
+
+- 默认跟随系统，「外观」里可以改为简体中文、繁體中文或 English，与主题一起存进 `appearance.json`（键 `language`），改了立即生效。
+- 跟随系统时，从系统的首选语言列表里取第一个支持的：中文按文字区分，写明 `Hant` 或地区为 TW / HK / MO 的用繁体，
+  其余中文用简体；任何英文用 English。
+- 列表里一个都不支持时用 **English**：不读中文的人看英文的可能性更大，而会中文的人通常已把中文放进首选列表，会先匹配到。
+- `lib/shared/appearance/app_locale.dart` 是唯一决定语言的地方：`appLocaleProvider` 给 `MaterialApp` / `FluentApp` 的 `locale`，
+  `l10nProvider` 给没有 `BuildContext` 的代码（通知、锁屏控件、导出）。
+
+**文字放在哪里**
+
+- `lib/l10n/app_zh.arb`（简体，模板）、`app_zh_Hant.arb`、`app_en.arb`，键完全一致；`flutter pub get` 按 `l10n.yaml` 生成
+  `lib/l10n/generated/`，不提交。
+- 键用小驼峰英文，按含义命名：通用词用词本身（`cancel`、`retry`），页面专用的加页面前缀（`syncTestConnection`），
+  错误说明以 `err` 开头并与 `AppTextId` 同名。同一段中文在两处含义不同、另外两种语言译法不同时，分成两个键。
+- 数量用 ICU `plural`：中文只写 `other`，英文写 `=1` 与 `other`。日期用 `intl` 的 `DateFormat`，不手写拼接。
+- 界面里写 `context.l10n.cancel`；没有挂代理时（单独渲染一个控件）按简体显示。
+
+**新增一段文字**：三个 ARB 各加一条（带参数的在模板里写 `placeholders`）→ `flutter gen-l10n` → 用 `context.l10n.键名`。
+漏翻、多余的键、参数不一致、`lib/` 里写死中文都会被 `test/l10n/` 的测试挡住；只写进日志的文字登记在该测试的例外表里。
+
+**错误说明**：`core`、`sources` 与 `shared` 的服务不产生给用户看的文字，只给出 `AppText(编号, 参数)`
+（`lib/core/text/app_text.dart`，不依赖 Flutter），由 `lib/l10n/app_text_l10n.dart` 翻译。`SourceException.message` 可以是
+`AppText`，也可以是源脚本、网络库或系统给出的原文；原文照样显示，不翻译。要存进数据库的说明（同步、仓库的上次错误）存编号与参数，
+换语言后也能正确显示；旧版本存下的文字按原样显示，直到下一次检查。错误码（source-spec §6）与宿主 API 不变。
+
+**不翻译**：源的名称、内容、筛选项与脚本给出的提示；日志；许可证全文。
+
+**各平台**
+
+- **iOS**：`Info.plist` 的 `CFBundleLocalizations` 列出 `zh-Hans`、`zh-Hant`、`en`，系统才会把匹配的语言交给应用，「设置 → App → 语言」也才出现。
+  `Text` 的 locale 取自当前语言（`zh-Hans` / `zh-Hant` / `en`），中文标点与字形随之变化。
+- **Android**：`res/xml/locales_config.xml` 与 `android:localeConfig` 声明支持的语言，Android 13 起可在系统设置里单独为应用选语言。
+  通知与媒体控件的文字由 Dart 传给服务，与应用内选择的语言一致。
+- **Windows**：Flutter 引擎直接给出系统的首选语言，无需声明。中文回退字体按语言选：繁体用 Microsoft JhengHei UI，其余用 Microsoft YaHei UI。
+
+**控件库自带的文字**：`material_ui`、`cupertino_ui` 与 `fluent_ui` 各自带三种语言的代理，`flutter_localizations` 提供
+`WidgetsLocalizations`。简体沿用应用原来改过的几处用词；繁体取 `zh_Hant_TW` 的版本，因为不带地区的 `zh_Hant` 里夹有粤语。
 
 ## 5. 关键流程
 
