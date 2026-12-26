@@ -146,6 +146,13 @@ class SourceSearchController extends _$SourceSearchController {
     if (state.keyword.isNotEmpty) await search(state.keyword);
   }
 
+  /// 退出搜索：取消进行中的调用，清掉关键词与结果，保留所选类型。
+  void clear() {
+    _shownGeneration = ++_generation;
+    _cancelAll();
+    state = SearchState(type: state.type);
+  }
+
   Future<void> search(String keyword) async {
     final kw = keyword.trim();
     if (kw.isEmpty) return;

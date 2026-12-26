@@ -11,6 +11,7 @@ class CupertinoSearchField extends StatelessWidget {
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
+    this.fill = 1,
   });
 
   final String hintText;
@@ -18,6 +19,10 @@ class CupertinoSearchField extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
+
+  /// 灰底的透明度：底下另有玻璃时为 0。
+  final double fill;
+
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -35,6 +40,7 @@ class CupertinoSearchField extends StatelessWidget {
       style: body,
       placeholderStyle: body.copyWith(color: colors.textSecondary),
       itemColor: colors.textSecondary,
+      backgroundColor: fill == 1 ? null : _fade(context),
       borderRadius: BorderRadius.circular(22),
       // 图标 20 与上下各 12 撑出 44；字号放大时跟着变高。
       padding: const EdgeInsetsDirectional.fromSTEB(8, 11, 8, 11),
@@ -45,6 +51,11 @@ class CupertinoSearchField extends StatelessWidget {
     );
     // 有内容时占位文字不显示，读屏仍要知道这是什么输入框。
     return Semantics(label: hintText, child: field);
+  }
+
+  Color _fade(BuildContext context) {
+    final color = c.CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    return color.withValues(alpha: color.a * fill);
   }
 }
 

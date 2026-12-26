@@ -9,7 +9,9 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_large_title.dart';
 import '../../shared/ui/cupertino_pad.dart';
+import '../../shared/ui/cupertino_search_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -178,9 +180,47 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final enabled = _enabledTypes();
     final insets = cupertinoPageInsets(context);
     final search = ref.read(sourceSearchControllerProvider.notifier);
+    // 只列有已启用源的类型；只有一种时不用筛选。
+    final types = enabled.length > 1
+        ? Padding(
+            padding: insets.copyWith(top: 6),
+            child: cupertinoSegmentedWidth(
+              context,
+              AppSegmented<Object>(
+                segments: [
+                  const AppSegment(value: '全部', label: Text('全部')),
+                  for (final t in MediaType.values.where(enabled.contains))
+                    AppSegment(value: t, label: Text(t.label)),
+                ],
+                selected: state.type ?? '全部',
+                onChanged: (value) =>
+                    search.setType(value is MediaType ? value : null),
+              ),
+            ),
+          )
+        : null;
+    // 横屏手机没有大标题，用下面的普通页面。
+    if (widget.tab &&
+        CupertinoPadScope.of(context) == null &&
+        CupertinoLargeTitlePage.fits(context)) {
+      return CupertinoSearchScaffold(
+        title: '搜索',
+        hintText: '搜索收藏和所有源',
+        controller: _text,
+        focusNode: _fieldFocus,
+        onSubmitted: _submit,
+        onCancel: search.clear,
+        canLeave: () =>
+            _text.text.isEmpty &&
+            !ref.read(sourceSearchControllerProvider).started,
+        slivers: [
+          if (types != null) SliverToBoxAdapter(child: types),
+          _CupertinoResults(state: state, sliver: true),
+        ],
+      );
+    }
     return AppPage(
       title: '搜索',
-      phoneLargeTitle: widget.tab,
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       // iPad 的侧边栏与标签栏一直都在，不用关闭。
       sidebarRoot: true,
@@ -212,24 +252,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ),
             ),
           ),
-          // 只列有已启用源的类型；只有一种时不用筛选。
-          if (enabled.length > 1)
-            Padding(
-              padding: insets.copyWith(top: 6),
-              child: cupertinoSegmentedWidth(
-                context,
-                AppSegmented<Object>(
-                  segments: [
-                    const AppSegment(value: '全部', label: Text('全部')),
-                    for (final t in MediaType.values.where(enabled.contains))
-                      AppSegment(value: t, label: Text(t.label)),
-                  ],
-                  selected: state.type ?? '全部',
-                  onChanged: (value) =>
-                      search.setType(value is MediaType ? value : null),
-                ),
-              ),
-            ),
+          ?types,
           Expanded(child: _CupertinoResults(state: state)),
         ],
       ),
@@ -242,9 +265,12 @@ bool _isEmptyGroup(SourceSearchGroup g) =>
     !g.loading && g.error == null && g.page > 0 && g.items.isEmpty;
 
 class _CupertinoResults extends StatefulWidget {
-  const _CupertinoResults({required this.state});
+  const _CupertinoResults({required this.state, this.sliver = false});
 
   final SearchState state;
+
+  /// 放在外面的滚动视图里，不自带滚动。
+  final bool sliver;
 
   @override
   State<_CupertinoResults> createState() => _CupertinoResultsState();
@@ -264,64 +290,69 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
     final state = widget.state;
     final insets = cupertinoPageInsets(context);
     if (!state.started) {
-      return const CupertinoStatusView(
+      const empty = CupertinoStatusView(
         icon: Icons.search_rounded,
         title: '搜索收藏和所有源',
         description: '输入关键词后，各个源的结果会分别列出。',
         top: 96,
       );
+      return widget.sliver ? const SliverToBoxAdapter(child: empty) : empty;
     }
     final none = state.groups.where(_isEmptyGroup).toList();
+    final padding = EdgeInsets.only(
+      top: 4,
+      bottom: 24 + MediaQuery.paddingOf(context).bottom,
+    );
+    final children = [
+      _ShelfMatches(keyword: state.keyword, type: state.type),
+      if (state.groups.isEmpty)
+        CupertinoStatusView(
+          icon: Icons.extension_off_outlined,
+          title: '没有已启用的${state.type?.label ?? ''}源',
+          description: '在「源」页的「管理」里导入并启用。',
+          top: 64,
+        ),
+      for (final group in state.groups)
+        if (!_isEmptyGroup(group))
+          _GroupSection(group: group, type: group.type, keyword: state.keyword),
+      if (none.isNotEmpty) ...[
+        Padding(
+          padding: insets.copyWith(top: 4),
+          child: _NoResultsToggle(
+            key: const ValueKey('search-no-results'),
+            count: none.length,
+            expanded: _expanded,
+            onTap: () => setState(() => _expanded = !_expanded),
+          ),
+        ),
+        if (_expanded)
+          Padding(
+            padding: insets,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                for (final g in none)
+                  Text(
+                    g.sourceName,
+                    key: ValueKey('search-group-${g.sourceId}'),
+                    style: AppTypography.of(context).body,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ];
+    if (widget.sliver) {
+      return SliverPadding(
+        padding: padding,
+        sliver: SliverList.list(children: children),
+      );
+    }
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.only(
-        top: 4,
-        bottom: 24 + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        _ShelfMatches(keyword: state.keyword, type: state.type),
-        if (state.groups.isEmpty)
-          CupertinoStatusView(
-            icon: Icons.extension_off_outlined,
-            title: '没有已启用的${state.type?.label ?? ''}源',
-            description: '在「源」页的「管理」里导入并启用。',
-            top: 64,
-          ),
-        for (final group in state.groups)
-          if (!_isEmptyGroup(group))
-            _GroupSection(
-              group: group,
-              type: group.type,
-              keyword: state.keyword,
-            ),
-        if (none.isNotEmpty) ...[
-          Padding(
-            padding: insets.copyWith(top: 4),
-            child: _NoResultsToggle(
-              key: const ValueKey('search-no-results'),
-              count: none.length,
-              expanded: _expanded,
-              onTap: () => setState(() => _expanded = !_expanded),
-            ),
-          ),
-          if (_expanded)
-            Padding(
-              padding: insets,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  for (final g in none)
-                    Text(
-                      g.sourceName,
-                      key: ValueKey('search-group-${g.sourceId}'),
-                      style: AppTypography.of(context).body,
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ],
+      padding: padding,
+      children: children,
     );
   }
 }
