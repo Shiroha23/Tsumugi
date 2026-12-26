@@ -36,8 +36,8 @@ class _CupertinoNavigationBar extends StatelessWidget {
       items: [
         for (final destination in destinations)
           BottomNavigationBarItem(
-            icon: destination.icon,
-            activeIcon: destination.selectedIcon,
+            // 未选中也用实心图标（ios.md §3.1）。
+            icon: destination.selectedIcon ?? destination.icon,
             label: destination.label,
           ),
       ],
@@ -95,13 +95,14 @@ class _NativeTabBar extends StatelessWidget {
               for (final destination in destinations)
                 n.CNTabBarItem(
                   label: destination.label,
-                  icon: _symbol(_iconOf(destination.icon), size: 18),
-                  customIcon: _glyph(_iconOf(destination.icon)),
-                  activeIcon: _symbol(
-                    _iconOf(destination.selectedIcon),
+                  // 未选中也用实心图标（ios.md §3.1）。
+                  icon: _symbol(
+                    _iconOf(destination.selectedIcon ?? destination.icon),
                     size: 18,
                   ),
-                  activeCustomIcon: _glyph(_iconOf(destination.selectedIcon)),
+                  customIcon: _glyph(
+                    _iconOf(destination.selectedIcon ?? destination.icon),
+                  ),
                 ),
             ],
           ),

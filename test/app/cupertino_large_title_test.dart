@@ -113,13 +113,16 @@ void main() {
   double firstRow(WidgetTester tester) =>
       tester.getTopLeft(find.byType(CupertinoGroupRow).first).dy;
 
-  testWidgets('展开时在导航栏那一行下面，左对齐到 16', (tester) async {
+  testWidgets('有按钮时大标题与按钮同一行，左对齐到 16', (tester) async {
     await pump(tester);
-    expect(tester.getTopLeft(large()), const Offset(16, _safeTop + 52));
+    expect(tester.getTopLeft(large()), const Offset(16, _safeTop + 5.5));
     expect(tester.getSize(large()).height, 41);
     expect(inline, findsNothing);
-    // 标题 41 + 8，再加分组上方的 16。
-    expect(firstRow(tester), _safeTop + 52 + 49 + 16);
+    final button = find.byType(CupertinoBarButton);
+    expect(tester.getCenter(button).dy, tester.getCenter(large()).dy);
+    expect(tester.getRect(large()).overlaps(tester.getRect(button)), isFalse);
+    // 导航栏那一行 52，再加分组上方的 16。
+    expect(firstRow(tester), _safeTop + 52 + 16);
   });
 
   testWidgets('没有按钮的根页紧跟状态栏', (tester) async {
@@ -161,9 +164,11 @@ void main() {
   });
 
   testWidgets('停在半途时归到较近的一端', (tester) async {
-    await pump(tester);
+    // 大字号时收起的行程才明显：标题最高 60 × 41/34，收起后 48。
+    const range = 60 * 41 / 34 - 48;
+    await pump(tester, textScale: 2);
     final top = firstRow(tester);
-    // 先挪 20（过了触发滚动的距离），再挪 [dy]。
+    // 先挪 20（过了触发滚动的距离），再挪 [dy]（为负时往回）。
     Future<void> release(double dy) async {
       final gesture = await tester.startGesture(const Offset(195, 600));
       var ms = 0;
@@ -177,9 +182,7 @@ void main() {
       }
 
       await move(-20);
-      for (var moved = 0.0; moved < dy; moved += 5) {
-        await move(-5);
-      }
+      await move(-dy);
       // 停住再松手，没有惯性。
       for (var i = 0; i < 12; i++) {
         await move(0);
@@ -188,10 +191,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await release(0);
+    await release(-12);
     expect(firstRow(tester), top);
-    await release(15);
-    expect(firstRow(tester), top - 49);
+    await release(-4);
+    expect(firstRow(tester), moreOrLessEquals(top - range, epsilon: .5));
     expect(inline, findsOneWidget);
   });
 

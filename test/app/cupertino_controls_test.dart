@@ -125,6 +125,8 @@ void main() {
       );
       expect(find.byType(CNTabBar), findsNothing);
       expect(tester.getSize(find.byType(c.CupertinoTabBar)).height, 50);
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(find.byIcon(Icons.person), findsOneWidget);
       await tester.tap(find.text('我的'));
       await tester.tap(find.text('搜索'));
       expect(taps, [2, 3]);
@@ -154,9 +156,10 @@ void main() {
             (item.icon?.name, item.activeIcon?.name),
         ],
         [
-          ('bookmark', 'bookmark.fill'),
-          ('square.stack.3d.up', 'square.stack.3d.up.fill'),
-          ('person', 'person.fill'),
+          // 未选中也是实心（ios.md §3.1）。
+          ('bookmark.fill', null),
+          ('square.stack.3d.up.fill', null),
+          ('person.fill', null),
           ('magnifyingglass', null),
         ],
       );

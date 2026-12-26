@@ -24,8 +24,8 @@ class CupertinoContentTop extends InheritedWidget {
       top != oldWidget.top;
 }
 
-/// iPhone 的大标题页面（docs/design/ios.md §3.2）：大标题在导航栏下面，随内容
-/// 滚走后由导航栏中间的小标题接替；没有按钮的根页不留导航栏那一行。
+/// iPhone 的大标题页面（docs/design/ios.md §3.2）：大标题随内容滚走后由中间的
+/// 小标题接替。右侧有按钮时与按钮同一行，没有按钮的根页不留导航栏那一行。
 ///
 /// [body] 里的竖向滚动视图要用 [PrimaryScrollController]（不自带控制器即可）。
 class CupertinoLargeTitlePage extends StatefulWidget {
@@ -58,6 +58,9 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
 
   /// 没有按钮的页收起后只剩一行小标题。
   static const _bareHeight = 44.0;
+
+  /// 标题与按钮同一行时收起后的高度：比 [_barHeight] 小一点，留出收起的行程。
+  static const _inRowHeight = 48.0;
 
   final _nested = GlobalKey<NestedScrollViewState>();
   double _range = 0;
@@ -129,11 +132,25 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
     // 大标题最大 60（HIG「Typography」AX5 的 Large Title）。
     final scaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: 60 / 34);
-    final titleHeight = scaler.scale(34) * 41 / 34 + 8;
-    final barHeight = bare ? _bareHeight : _barHeight;
-    final titleTop = safeTop + (bare ? 0 : _barHeight);
-    final collapsed = safeTop + barHeight;
-    final expanded = titleTop + titleHeight;
+    final textHeight = scaler.scale(34) * 41 / 34;
+    final inRow = widget.leading == null && !bare;
+    final titleTop =
+        safeTop +
+        (inRow
+            ? math.max(0, (_barHeight - textHeight) / 2)
+            : bare
+            ? 0
+            : _barHeight);
+    final collapsed =
+        safeTop +
+        (inRow
+            ? _inRowHeight
+            : bare
+            ? _bareHeight
+            : _barHeight);
+    final expanded = inRow
+        ? safeTop + math.max(_barHeight, textHeight)
+        : titleTop + textHeight + 8;
     _range = expanded - collapsed;
     return Scaffold(
       floatingActionButton: widget.floatingActionButton,
@@ -155,7 +172,9 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
                     titleTop: titleTop,
                     safeTop: safeTop,
                     scaler: scaler,
+                    barHeight: bare ? _bareHeight : _barHeight,
                     side: _side(context, native),
+                    titleEnd: inRow ? _side(context, native) : null,
                     color: Theme.of(context).appBarTheme.backgroundColor,
                   ),
                 ),
@@ -217,7 +236,9 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
     required this.titleTop,
     required this.safeTop,
     required this.scaler,
+    required this.barHeight,
     required this.side,
+    required this.titleEnd,
     required this.color,
   });
 
@@ -227,7 +248,11 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
   final double titleTop;
   final double safeTop;
   final TextScaler scaler;
+  final double barHeight;
   final double side;
+
+  /// 大标题右侧给同一行的按钮留出的宽度。
+  final double? titleEnd;
   final Color? color;
 
   @override
@@ -282,7 +307,8 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
                       opacity: inline ? 0 : 1,
                       duration: duration,
                       child: Padding(
-                        padding: cupertinoPageInsets(context),
+                        padding: cupertinoPageInsets(context)
+                            .copyWith(right: titleEnd),
                         child: Align(
                           alignment: Alignment.topLeft,
                           child: MediaQuery(
@@ -302,7 +328,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
             top: safeTop,
             left: side,
             right: side,
-            height: collapsed - safeTop,
+            height: barHeight,
             child: IgnorePointer(
               child: AnimatedSwitcher(
                 duration: duration,
