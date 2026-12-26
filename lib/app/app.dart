@@ -65,6 +65,8 @@ class TsumugiApp extends ConsumerWidget {
         title: 'Tsumugi',
         routerConfig: router,
         localizationsDelegates: appLocalizations,
+        locale: appLocale,
+        supportedLocales: const [appLocale],
         debugShowCheckedModeBanner: false,
         themeMode: mode,
         theme: buildFluentTheme(Brightness.light, accent, contrast),
@@ -101,6 +103,8 @@ class TsumugiApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: appLocalizations,
+      locale: appLocale,
+      supportedLocales: const [appLocale],
       theme: buildTheme(
         Brightness.light,
         style: style,
@@ -154,6 +158,10 @@ class TsumugiApp extends ConsumerWidget {
     );
   }
 }
+
+/// 界面只有简体中文。不写明时按英文处理，系统会照手机语言挑字体，
+/// 繁体系统上标点就落在字格正中。
+const appLocale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans');
 
 /// 控件库自带的英文读法与菜单文字换成中文。
 const appLocalizations = <LocalizationsDelegate<Object>>[
