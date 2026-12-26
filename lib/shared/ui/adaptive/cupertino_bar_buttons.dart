@@ -76,7 +76,10 @@ class NativeBarButtons extends StatelessWidget {
       }
       if (_title(item) case final title?) {
         final painter = TextPainter(
-          text: TextSpan(text: title, style: const TextStyle(fontSize: 17)),
+          text: TextSpan(
+            text: title,
+            style: boldAwareStyle(context, const TextStyle(fontSize: 17)),
+          ),
           textDirection: TextDirection.ltr,
         )..layout();
         width += painter.width + 32;
@@ -167,7 +170,10 @@ class CupertinoBarButton extends StatelessWidget {
     for (final item in items) {
       if (item.text case final text? when item.menu == null) {
         final painter = TextPainter(
-          text: TextSpan(text: text, style: _textStyle(item)),
+          text: TextSpan(
+            text: text,
+            style: boldAwareStyle(context, _textStyle(item)),
+          ),
           textDirection: TextDirection.ltr,
           textScaler: MediaQuery.textScalerOf(context)
               .clamp(maxScaleFactor: _maxScale),
@@ -213,7 +219,7 @@ class CupertinoBarButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             minimumSize: const Size.square(44),
             onPressed: item.onPressed,
-            child: Text(
+            child: HeadingText(
               text,
               semanticsLabel: item.badge > 0
                   ? '$text，${item.badge} 个可更新'
@@ -233,7 +239,7 @@ class CupertinoBarButton extends StatelessWidget {
         icon: item.busy
             ? const c.CupertinoActivityIndicator()
             : badge(
-                Icon(
+                AppIcon(
                   item.icon == Icons.arrow_back
                       ? Icons.arrow_back_ios_new_rounded
                       : item.icon,

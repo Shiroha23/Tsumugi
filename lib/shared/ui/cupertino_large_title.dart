@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'bold_text.dart';
 import 'adaptive/adaptive.dart';
 import 'cupertino_layout.dart';
 
@@ -273,7 +274,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
     Widget text(double size, double height, FontWeight weight, Widget child) =>
         Semantics(
           header: true,
-          child: DefaultTextStyle.merge(
+          child: HeadingTextStyle(
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: size,
               height: height / size,

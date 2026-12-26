@@ -27,6 +27,7 @@ import '../common/search_item_grid.dart';
 import '../me/me_routes.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
+import '../../shared/ui/bold_text.dart';
 import '../sources/import_source_dialog.dart';
 import 'history_page.dart';
 import 'open_item.dart';
@@ -377,7 +378,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     size: 48,
                     color: colors.textSecondary,
                   ),
-                  Text('还没有收藏', style: AppTypography.of(context).groupTitle),
+                  HeadingText(
+                    '还没有收藏',
+                    style: AppTypography.of(context).groupTitle,
+                  ),
                   Text(
                     '先导入一个源，或把源清单文件拖进窗口。',
                     textAlign: TextAlign.center,
@@ -507,7 +511,10 @@ class _ContinueSection extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text('继续', style: AppTypography.of(context).groupTitle),
+                child: HeadingText(
+                  '继续',
+                  style: AppTypography.of(context).groupTitle,
+                ),
               ),
               AppButton(
                 variant: AppButtonVariant.text,
@@ -805,7 +812,7 @@ class _ContinueCard extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: cupertino ? 3 : 4,
                     children: [
-                      Text(
+                      HeadingText(
                         p.item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

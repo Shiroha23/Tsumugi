@@ -162,9 +162,11 @@ Future<T?> _showCupertinoMenu<T>(
                 // 选中即生效，不等收起动画。
                 onPressed: () => result.complete(item.value),
                 leading: item.selected
-                    ? const Icon(Icons.check_rounded, size: 18)
+                    ? const AppIcon(Icons.check_rounded, size: 18)
                     : null,
-                trailing: item.icon == null ? null : Icon(item.icon, size: 20),
+                trailing: item.icon == null
+                    ? null
+                    : AppIcon(item.icon, size: 20),
                 child: Semantics(
                   selected: item.selected,
                   child: Text(item.label),

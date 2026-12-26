@@ -44,7 +44,7 @@ class CupertinoActionButton extends StatelessWidget {
     final plain = style == CupertinoActionStyle.plain;
     final tinted = style == CupertinoActionStyle.tinted;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final text = Text(
+    final text = HeadingText(
       label,
       maxLines: cupertinoLargeText(context) ? 2 : 1,
       overflow: TextOverflow.ellipsis,
@@ -113,7 +113,7 @@ class CupertinoRoundButton extends StatelessWidget {
             color: accent.withValues(alpha: dark ? .22 : .14),
             shape: const CircleBorder(),
           ),
-          child: Icon(icon, size: 24, color: accent),
+          child: AppIcon(icon, size: 24, color: accent),
         ),
       ),
     );
@@ -166,7 +166,7 @@ class CupertinoGlyphButton extends StatelessWidget {
                     ),
                   ),
                 )
-              : Icon(icon, size: 24, color: accent),
+              : AppIcon(icon, size: 24, color: accent),
         ),
       ),
     );
@@ -233,7 +233,7 @@ class _CupertinoChip extends StatelessWidget {
             ),
             child: IconTheme.merge(
               data: IconThemeData(size: 18, color: color),
-              child: DefaultTextStyle.merge(
+              child: HeadingTextStyle(
                 style: TextStyle(
                   fontSize: 15,
                   height: 20 / 15,
@@ -279,7 +279,7 @@ class CupertinoIconTile extends StatelessWidget {
         borderRadius: BorderRadius.all(Radius.circular(8)),
       ),
     ),
-    child: Icon(icon, size: 20, color: AppColors.of(context).onAccent),
+    child: AppIcon(icon, size: 20, color: AppColors.of(context).onAccent),
   );
 }
 
@@ -307,7 +307,10 @@ class CupertinoSectionHeader extends StatelessWidget {
     final type = AppTypography.of(context);
     final heading = Semantics(
       header: true,
-      child: Text(title, style: large ? type.sectionTitle : type.groupTitle),
+      child: HeadingText(
+        title,
+        style: large ? type.sectionTitle : type.groupTitle,
+      ),
     );
     final stacked = cupertinoLargeText(context);
     final action = switch (actionLabel) {
@@ -535,7 +538,7 @@ class CupertinoEpisodeCell extends StatelessWidget {
           borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
       ),
-      child: Text(
+      child: HeadingText(
         title,
         semanticsLabel: semanticLabel,
         maxLines: 1,

@@ -5,6 +5,7 @@ import '../theme/app_tokens.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/cupertino_large_title.dart';
 import '../ui/platform_style.dart';
+import '../ui/bold_text.dart';
 import '../ui/fluent_layout.dart';
 
 /// 安卓的空状态与出错页（android.md §5、画板 A2-1、A2-6）：图标容器 72、标题 22、说明 14，
@@ -119,8 +120,12 @@ class CupertinoStatusView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
-            Icon(icon, size: 48, color: colors.textSecondary),
-            Text(title, textAlign: TextAlign.center, style: type.sectionTitle),
+            AppIcon(icon, size: 48, color: colors.textSecondary),
+            HeadingText(
+              title,
+              textAlign: TextAlign.center,
+              style: type.sectionTitle,
+            ),
             if (description case final description?)
               Text(
                 description,

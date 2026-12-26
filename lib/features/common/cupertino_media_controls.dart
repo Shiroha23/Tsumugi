@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_motion.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
@@ -158,7 +159,7 @@ class CupertinoControlIcon extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoControlButton(
     label: label,
     onPressed: onPressed,
-    child: SizedBox.square(dimension: 44, child: Icon(icon, size: iconSize)),
+    child: SizedBox.square(dimension: 44, child: AppIcon(icon, size: iconSize)),
   );
 }
 
@@ -232,7 +233,7 @@ class CupertinoSheetHeader extends StatelessWidget {
           leading: leading,
           middle: Semantics(
             header: true,
-            child: Text(
+            child: HeadingText(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -289,7 +290,7 @@ class CupertinoSheetButton extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(label, style: const TextStyle(fontSize: 15)),
               )
-            : Icon(icon, size: 20),
+            : AppIcon(icon, size: 20),
       ),
     ),
   );

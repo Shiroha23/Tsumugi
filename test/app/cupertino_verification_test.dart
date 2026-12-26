@@ -247,7 +247,11 @@ void main() {
         expect(host.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         expect(host.bottom, lessThanOrEqualTo(top + 52));
         expect(
-          tester.widget<Text>(find.text('完成')).style?.fontWeight,
+          tester
+              .renderObject<RenderParagraph>(find.text('完成'))
+              .text
+              .style
+              ?.fontWeight,
           FontWeight.w600,
         );
 

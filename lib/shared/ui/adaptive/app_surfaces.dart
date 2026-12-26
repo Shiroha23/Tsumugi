@@ -828,6 +828,7 @@ class AppIcon extends StatelessWidget {
     _fluent(context) ? AppIcons.of(context, icon) : icon,
     size: size,
     color: color,
+    fontWeight: boldIconWeight(context),
     semanticLabel: semanticLabel,
   );
 }

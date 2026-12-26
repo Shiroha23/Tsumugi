@@ -23,7 +23,8 @@ class CupertinoSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final body = AppTypography.of(context).body;
+    final body = AppTypography.of(context).body
+        .copyWith(fontSize: 17, height: 22 / 17);
     final field = c.CupertinoSearchTextField(
       controller: controller,
       focusNode: focusNode,
@@ -39,7 +40,7 @@ class CupertinoSearchField extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(8, 11, 8, 11),
       prefixInsets: const EdgeInsetsDirectional.fromSTEB(14, 12, 0, 12),
       suffixInsets: EdgeInsets.zero,
-      prefixIcon: const Icon(Icons.search_rounded),
+      prefixIcon: AppIcon(Icons.search_rounded, color: colors.text),
       suffixIcon: const _ClearIcon(Icons.cancel_rounded, semanticLabel: '清除文本'),
     );
     // 有内容时占位文字不显示，读屏仍要知道这是什么输入框。

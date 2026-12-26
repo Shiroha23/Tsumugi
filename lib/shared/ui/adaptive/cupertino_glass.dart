@@ -105,7 +105,7 @@ class CupertinoBarSearchEntry extends StatelessWidget {
             child: Row(
               spacing: 8,
               children: [
-                Icon(Icons.search_rounded, size: 20, color: color),
+                AppIcon(Icons.search_rounded, size: 20, color: color),
                 Expanded(
                   child: Text(
                     label,

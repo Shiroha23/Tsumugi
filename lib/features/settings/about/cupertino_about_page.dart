@@ -10,6 +10,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/webview/open_in_browser.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../me/me_routes.dart';
 import 'about_page.dart';
 import 'fluent_licenses_page.dart' show licensesByPackageProvider;
@@ -42,7 +43,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                     borderRadius: BorderRadius.all(Radius.circular(18)),
                   ),
                 ),
-                child: Text(
+                child: HeadingText(
                   'T',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
@@ -53,7 +54,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                 ),
               ),
             ),
-            Text('Tsumugi', style: type.sectionTitle),
+            HeadingText('Tsumugi', style: type.sectionTitle),
             Text(
               '版本 ${version ?? '…'}',
               key: const ValueKey('about-version'),
@@ -98,7 +99,7 @@ class _LinkRowState extends ConsumerState<_LinkRow> {
     subtitle: _copied
         ? Semantics(liveRegion: true, child: const Text('无法打开浏览器，已复制链接'))
         : null,
-    trailing: Icon(
+    trailing: AppIcon(
       Icons.arrow_outward_rounded,
       size: 16,
       color: CupertinoColors.tertiaryLabel.resolveFrom(context),

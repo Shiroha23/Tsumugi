@@ -11,6 +11,7 @@ import 'cupertino_pad.dart';
 import 'fluent_layout.dart';
 import 'platform_style.dart';
 import '../theme/app_tokens.dart';
+import 'bold_text.dart';
 import '../widgets/window_class.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
@@ -319,7 +320,7 @@ class AppPage extends StatelessWidget {
         ? null
         : Semantics(
             header: true,
-            child: DefaultTextStyle.merge(
+            child: HeadingTextStyle(
               style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 17,
                 height: 22 / 17,
@@ -437,7 +438,7 @@ class AppPage extends StatelessWidget {
                         : insets,
                     child: Semantics(
                       header: true,
-                      child: DefaultTextStyle.merge(
+                      child: HeadingTextStyle(
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontSize: titleSize,
                           height: 41 / titleSize,

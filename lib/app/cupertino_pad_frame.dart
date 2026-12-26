@@ -16,6 +16,7 @@ import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/cupertino_layout.dart';
 import '../shared/ui/cupertino_motion.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/ui/bold_text.dart';
 import '../shared/widgets/app_route_page.dart';
 import 'sidebar.dart';
 
@@ -266,7 +267,7 @@ class _PadSidebar extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
       child: Semantics(
         header: true,
-        child: Text(
+        child: HeadingText(
           text,
           style: TextStyle(
             fontSize: 13,
@@ -388,7 +389,7 @@ class _PadRow extends StatelessWidget {
             spacing: 12,
             children: [
               if (icon != null)
-                Icon(icon, size: 22, color: tint)
+                AppIcon(icon, size: 22, color: tint)
               else
                 Container(
                   width: 24,
@@ -403,7 +404,7 @@ class _PadRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: ExcludeSemantics(
-                    child: Text(
+                    child: HeadingText(
                       name.isEmpty ? '?' : name.characters.first,
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
@@ -456,7 +457,10 @@ class _PadTabs extends StatelessWidget {
     final painter = TextPainter(
       text: TextSpan(
         text: label,
-        style: DefaultTextStyle.of(context).style.merge(_style(true)),
+        style: boldAwareStyle(
+          context,
+          DefaultTextStyle.of(context).style.merge(_style(true)),
+        ),
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context)
@@ -531,7 +535,7 @@ class _PadTabs extends StatelessWidget {
               tab(
                 3,
                 36,
-                Icon(
+                AppIcon(
                   Icons.search_rounded,
                   size: 20,
                   color: selected == 3 ? blue : AppColors.of(context).text,

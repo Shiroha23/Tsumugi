@@ -95,7 +95,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
         // 信息行自带上下各 4 的触控区（AppTextLink.linkInset）。
         spacing: compact ? 0 : 4,
         children: [
-          DefaultTextStyle.merge(
+          HeadingTextStyle(
             style: compact
                 ? type.pageTitle
                 : type.pageTitle.copyWith(fontSize: 28, height: 34 / 28),
@@ -360,7 +360,10 @@ class _CupertinoDescriptionState extends State<_CupertinoDescription> {
         final painter = TextPainter(
           text: TextSpan(
             text: widget.text,
-            style: DefaultTextStyle.of(context).style.merge(style),
+            style: boldAwareStyle(
+              context,
+              DefaultTextStyle.of(context).style.merge(style),
+            ),
           ),
           maxLines: _lines,
           textDirection: Directionality.of(context),
@@ -535,13 +538,14 @@ class _CupertinoDetail extends ConsumerWidget {
               child: Text.rich(
                 TextSpan(
                   text: '章节',
-                  style: type.groupTitle,
+                  style: boldAwareStyle(context, type.groupTitle),
                   children: [
                     TextSpan(
                       text: '  ${units.length}',
-                      style: type.body.copyWith(
-                        color: AppColors.of(context).textSecondary,
-                      ),
+                      style: boldAwareStyle(
+                        context,
+                        type.body,
+                      ).copyWith(color: AppColors.of(context).textSecondary),
                     ),
                   ],
                 ),
@@ -579,7 +583,7 @@ class _CupertinoDetail extends ConsumerWidget {
     final current = progress?.unitId == unit.id;
     final seen = !current && read.contains(unit.id);
     final row = CupertinoGroupRow(
-      title: Text(
+      title: (current && grid ? HeadingText.new : Text.new)(
         unit.title,
         semanticsLabel: seen ? '${unit.title}，已读' : null,
         maxLines: grid ? 1 : 2,

@@ -15,8 +15,12 @@ final class NovelTextStyles {
     this.textScaler = TextScaler.noScaling,
     this.fontFallback = const [],
     NovelPaper? paper,
-    this.titleStyle,
-  }) : paper = paper ?? prefs.theme.paper;
+    TextStyle? titleStyle,
+    this.boldText = false,
+  }) : paper = paper ?? prefs.theme.paper,
+       titleStyle = boldText
+           ? titleStyle?.copyWith(fontWeight: FontWeight.bold)
+           : titleStyle;
 
   final NovelReaderPreferences prefs;
   final TextScaler textScaler;
@@ -26,10 +30,17 @@ final class NovelTextStyles {
   /// 正文开头章节名的样式；为 null 时同二级标题。
   final TextStyle? titleStyle;
 
+  /// 系统的「粗体文字」：正文用 [RichText] 绘制，不会像 [Text] 那样自动加粗。
+  final bool boldText;
+
+  /// 标题与文中粗体；正文已加粗时再粗一档，仍分得出来。
+  FontWeight get _strong => boldText ? FontWeight.w900 : FontWeight.bold;
+
   late final TextStyle body = TextStyle(
     fontSize: prefs.fontSize,
     height: prefs.lineHeight,
     color: paper.foreground,
+    fontWeight: boldText ? FontWeight.bold : null,
     fontFamily: prefs.font.families?.first ?? fontFallback.firstOrNull,
     fontFamilyFallback: fontFallback.isEmpty
         ? prefs.font.families
@@ -48,7 +59,7 @@ final class NovelTextStyles {
           NovelParagraphKind.heading3 => 1.2,
           _ => 1.1,
         },
-    fontWeight: FontWeight.bold,
+    fontWeight: _strong,
   );
 
   /// 章节标题（滚动模式的正文开头）。
@@ -102,7 +113,7 @@ final class NovelTextStyles {
       if (s.strike) TextDecoration.lineThrough,
     ];
     return TextStyle(
-      fontWeight: s.bold ? FontWeight.bold : null,
+      fontWeight: s.bold ? _strong : null,
       fontStyle: s.italic ? FontStyle.italic : null,
       decoration: decorations.isEmpty
           ? null

@@ -54,6 +54,20 @@ void main() {
     expect(pages[1].start, chapter.startOf(f.block) + f.start);
   });
 
+  test('粗体文字：正文加粗，标题与文中粗体再粗一档', () {
+    const prefs = NovelReaderPreferences();
+    const title = TextStyle(fontSize: 13);
+    final normal = NovelTextStyles(prefs, titleStyle: title);
+    final bold = NovelTextStyles(prefs, titleStyle: title, boldText: true);
+    expect(normal.body.fontWeight, isNull);
+    expect(bold.body.fontWeight, FontWeight.w700);
+    expect(bold.quote.fontWeight, FontWeight.w700);
+    expect(bold.chapterTitle.fontWeight, FontWeight.w700);
+    const kind = NovelParagraphKind.heading1;
+    expect(normal.heading(kind).fontWeight, FontWeight.w700);
+    expect(bold.heading(kind).fontWeight, FontWeight.w900);
+  });
+
   test('每页内容不超过可用高度', () {
     final chapter = _chapter();
     final styles = _styles();

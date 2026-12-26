@@ -23,6 +23,7 @@ import '../../common/cupertino_reader.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../../common/reading_order.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../novel_routes.dart';
 import 'cupertino_novel_settings.dart';
 import 'novel_layout.dart';
@@ -64,7 +65,10 @@ const _pageAnimation = Duration(milliseconds: 220);
 
 /// 翻页模式下页眉 / 页脚的高度：系统字号不放大时为 28，放大后加上一行文字多出的高度。
 double _marginExtent(BuildContext context, TextStyle style) {
-  final merged = DefaultTextStyle.of(context).style.merge(style);
+  final merged = boldAwareStyle(
+    context,
+    DefaultTextStyle.of(context).style.merge(style),
+  );
   double line(TextScaler scaler) {
     final painter = TextPainter(
       text: TextSpan(text: '章', style: merged),
@@ -116,7 +120,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   Object? _pagesKey;
 
   /// 滚动模式上次排版时的宽度与文字缩放；变化后（改窗口大小、旋转）按字符偏移恢复位置。
-  (double, TextScaler)? _scrollLayout;
+  (double, TextScaler, bool)? _scrollLayout;
   Size _pageArea = Size.zero;
   int _pageIndex = 0;
   bool _onTrailer = false;
@@ -543,6 +547,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       styles.prefs.margin,
       styles.prefs.font,
       styles.textScaler,
+      styles.boldText,
       area,
     );
     _pageArea = area;
@@ -664,6 +669,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
             )
           : null,
       textScaler: MediaQuery.textScalerOf(context),
+      boldText: MediaQuery.boldTextOf(context),
       fontFallback: fluent
           ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
           : const [],
@@ -1104,7 +1110,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     final gap = styles.paragraphGap;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final layout = (constraints.maxWidth, styles.textScaler);
+        final layout = (
+          constraints.maxWidth,
+          styles.textScaler,
+          styles.boldText,
+        );
         if (_scrollLayout != null && _scrollLayout != layout) {
           _pendingPosition ??= _position;
         }
