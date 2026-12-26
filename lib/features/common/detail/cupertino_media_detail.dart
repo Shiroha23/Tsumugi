@@ -95,7 +95,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
         // 信息行自带上下各 4 的触控区（AppTextLink.linkInset）。
         spacing: compact ? 0 : 4,
         children: [
-          HeadingTextStyle(
+          DefaultTextStyle.merge(
             style: compact
                 ? type.pageTitle
                 : type.pageTitle.copyWith(fontSize: 28, height: 34 / 28),
@@ -538,14 +538,13 @@ class _CupertinoDetail extends ConsumerWidget {
               child: Text.rich(
                 TextSpan(
                   text: '章节',
-                  style: boldAwareStyle(context, type.groupTitle),
+                  style: type.groupTitle,
                   children: [
                     TextSpan(
                       text: '  ${units.length}',
-                      style: boldAwareStyle(
-                        context,
-                        type.body,
-                      ).copyWith(color: AppColors.of(context).textSecondary),
+                      style: type.body.copyWith(
+                        color: AppColors.of(context).textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -583,7 +582,7 @@ class _CupertinoDetail extends ConsumerWidget {
     final current = progress?.unitId == unit.id;
     final seen = !current && read.contains(unit.id);
     final row = CupertinoGroupRow(
-      title: (current && grid ? HeadingText.new : Text.new)(
+      title: Text(
         unit.title,
         semanticsLabel: seen ? '${unit.title}，已读' : null,
         maxLines: grid ? 1 : 2,

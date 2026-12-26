@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
@@ -268,7 +267,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      HeadingText(
+                      Text(
                         title,
                         style: const TextStyle(
                           fontSize: 15,

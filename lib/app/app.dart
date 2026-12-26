@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shared/ui/bold_text.dart';
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/appearance/system_accent.dart';
 import '../shared/download/providers.dart';
@@ -134,7 +135,9 @@ class TsumugiApp extends ConsumerWidget {
       routerConfig: router,
       builder: style == AppPlatformStyle.cupertino
           ? (context, child) => ReduceMotion(
-              child: Builder(builder: (context) => frame(context, child)),
+              child: SystemBoldText(
+                child: Builder(builder: (context) => frame(context, child)),
+              ),
             )
           : frame,
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),

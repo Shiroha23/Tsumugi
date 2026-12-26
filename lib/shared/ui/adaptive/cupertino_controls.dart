@@ -44,7 +44,7 @@ class CupertinoActionButton extends StatelessWidget {
     final plain = style == CupertinoActionStyle.plain;
     final tinted = style == CupertinoActionStyle.tinted;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final text = HeadingText(
+    final text = Text(
       label,
       maxLines: cupertinoLargeText(context) ? 2 : 1,
       overflow: TextOverflow.ellipsis,
@@ -233,7 +233,7 @@ class _CupertinoChip extends StatelessWidget {
             ),
             child: IconTheme.merge(
               data: IconThemeData(size: 18, color: color),
-              child: HeadingTextStyle(
+              child: DefaultTextStyle.merge(
                 style: TextStyle(
                   fontSize: 15,
                   height: 20 / 15,
@@ -307,10 +307,7 @@ class CupertinoSectionHeader extends StatelessWidget {
     final type = AppTypography.of(context);
     final heading = Semantics(
       header: true,
-      child: HeadingText(
-        title,
-        style: large ? type.sectionTitle : type.groupTitle,
-      ),
+      child: Text(title, style: large ? type.sectionTitle : type.groupTitle),
     );
     final stacked = cupertinoLargeText(context);
     final action = switch (actionLabel) {
@@ -586,7 +583,7 @@ class CupertinoEpisodeCell extends StatelessWidget {
           borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
       ),
-      child: HeadingText(
+      child: Text(
         title,
         semanticsLabel: semanticLabel,
         maxLines: 1,

@@ -15,7 +15,6 @@ import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/app_structure.dart';
-import '../../shared/ui/bold_text.dart';
 import '../../sources/runtime/source_error_text.dart';
 import 'fluent_horizontal_scroll.dart';
 import 'material_source_app.dart';
@@ -158,7 +157,7 @@ class SourceAppFilters extends StatelessWidget {
                     ] else ...[
                       const SizedBox(width: 16),
                       Expanded(
-                        child: HeadingText(
+                        child: Text(
                           cupertino ? '筛选' : '更多筛选',
                           style: cupertino
                               ? AppTypography.of(sheetContext).groupTitle

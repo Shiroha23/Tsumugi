@@ -10,7 +10,6 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/webview/open_in_browser.dart';
 import '../../../shared/widgets/empty_state.dart';
-import '../../../shared/ui/bold_text.dart';
 import '../../me/me_routes.dart';
 import 'about_page.dart';
 import 'fluent_licenses_page.dart' show licensesByPackageProvider;
@@ -43,7 +42,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                     borderRadius: BorderRadius.all(Radius.circular(18)),
                   ),
                 ),
-                child: HeadingText(
+                child: Text(
                   'T',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
@@ -54,7 +53,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                 ),
               ),
             ),
-            HeadingText('Tsumugi', style: type.sectionTitle),
+            Text('Tsumugi', style: type.sectionTitle),
             Text(
               '版本 ${version ?? '…'}',
               key: const ValueKey('about-version'),

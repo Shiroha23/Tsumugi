@@ -78,7 +78,7 @@ class NativeBarButtons extends StatelessWidget {
         final painter = TextPainter(
           text: TextSpan(
             text: title,
-            style: boldAwareStyle(context, const TextStyle(fontSize: 17)),
+            style: const TextStyle(fontFamily: appleSystemFont, fontSize: 17),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -219,7 +219,7 @@ class CupertinoBarButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             minimumSize: const Size.square(44),
             onPressed: item.onPressed,
-            child: HeadingText(
+            child: Text(
               text,
               semanticsLabel: item.badge > 0
                   ? '$text，${item.badge} 个可更新'

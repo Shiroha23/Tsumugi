@@ -115,6 +115,7 @@ void main() {
     if (_shotFont.isEmpty) return;
     for (final (family, path) in [
       ('Roboto', _shotFont),
+      ('.AppleSystemUIFont', _shotFont),
       ('CupertinoSystemText', _shotFont),
       (Icons.close.fontFamily!, _shotIcons),
     ]) {

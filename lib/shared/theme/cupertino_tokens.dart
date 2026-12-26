@@ -1,5 +1,11 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+/// iOS 系统字体的本名（docs/design/ios.md §1.3）。
+///
+/// Flutter 默认的 `CupertinoSystemText` 画出来相同，但「粗体文字」开启时 iOS 只加粗它的
+/// 英文与数字，中文不变；用本名时一起加粗。
+const appleSystemFont = '.AppleSystemUIFont';
+
 /// iOS 的系统颜色（docs/design/ios.md §1.1）。用 `resolveFrom(context)` 取当前外观的值，
 /// 明暗、增强对比度与弹出层的提升背景都会跟着变。
 ///

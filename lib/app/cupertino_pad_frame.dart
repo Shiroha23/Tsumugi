@@ -267,7 +267,7 @@ class _PadSidebar extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
       child: Semantics(
         header: true,
-        child: HeadingText(
+        child: Text(
           text,
           style: TextStyle(
             fontSize: 13,
@@ -404,7 +404,7 @@ class _PadRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: ExcludeSemantics(
-                    child: HeadingText(
+                    child: Text(
                       name.isEmpty ? '?' : name.characters.first,
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(

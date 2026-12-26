@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show loadFontFromList;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +18,30 @@ class AppBinding extends WidgetsFlutterBinding {
   void initInstances() {
     super.initInstances();
     _instance = this;
+    _boldText = platformDispatcher.accessibilityFeatures.boldText;
+  }
+
+  bool _boldText = false;
+
+  /// 「粗体文字」由 iOS 在字体里处理（ios.md §1.3），应用开着时切换，引擎仍用缓存的旧字体。
+  /// 没有单独清缓存的接口；载入任意字体时引擎会清掉缓存，并通知所有文字重新排版。
+  @override
+  void handleAccessibilityFeaturesChanged() {
+    super.handleAccessibilityFeaturesChanged();
+    final bold = platformDispatcher.accessibilityFeatures.boldText;
+    if (bold == _boldText) return;
+    _boldText = bold;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      unawaited(_reloadFonts());
+    }
+  }
+
+  static Future<void> _reloadFonts() async {
+    final font = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
+    await loadFontFromList(
+      Uint8List.sublistView(font),
+      fontFamily: 'TsumugiFontReload',
+    );
   }
 
   @override

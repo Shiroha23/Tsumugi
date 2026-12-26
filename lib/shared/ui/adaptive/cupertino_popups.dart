@@ -72,14 +72,16 @@ class CupertinoPreviewMenu extends StatelessWidget {
         actions: [
           for (final action in actions)
             Builder(
-              builder: (context) => c.CupertinoContextMenuAction(
-                isDestructiveAction: action.isDestructive,
-                trailingIcon: action.icon,
-                onPressed: () {
-                  Navigator.of(context, rootNavigator: true).pop();
-                  action.onPressed?.call()?.call();
-                },
-                child: Text(action.label),
+              builder: (context) => ForcedBoldText(
+                child: c.CupertinoContextMenuAction(
+                  isDestructiveAction: action.isDestructive,
+                  trailingIcon: action.icon,
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    action.onPressed?.call()?.call();
+                  },
+                  child: Text(action.label),
+                ),
               ),
             ),
         ],
@@ -235,22 +237,24 @@ class _CupertinoAlert<T> extends StatelessWidget {
   final List<AppDialogAction<T>> actions;
 
   @override
-  Widget build(BuildContext context) => c.CupertinoAlertDialog(
-    title: title,
-    // 内容里的输入框、开关需要 Material 祖先。
-    content: Material(
-      type: MaterialType.transparency,
-      child: Padding(padding: const EdgeInsets.only(top: 2), child: content),
+  Widget build(BuildContext context) => ForcedBoldText(
+    child: c.CupertinoAlertDialog(
+      title: title,
+      // 内容里的输入框、开关需要 Material 祖先。
+      content: Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: const EdgeInsets.only(top: 2), child: content),
+      ),
+      actions: [
+        for (final action in actions)
+          c.CupertinoDialogAction(
+            isDefaultAction: action.isDefault,
+            isDestructiveAction: action.isDestructive,
+            onPressed: action._activate(context),
+            child: Text(action.label),
+          ),
+      ],
     ),
-    actions: [
-      for (final action in actions)
-        c.CupertinoDialogAction(
-          isDefaultAction: action.isDefault,
-          isDestructiveAction: action.isDestructive,
-          onPressed: action._activate(context),
-          child: Text(action.label),
-        ),
-    ],
   );
 }
 
@@ -281,22 +285,24 @@ Future<T?> _showCupertinoActionSheet<T>(
   }
   return c.showCupertinoModalPopup<T>(
     context: context,
-    builder: (context) => c.CupertinoActionSheet(
-      title: title,
-      message: message,
-      actions: [
-        for (final action in actions)
-          c.CupertinoActionSheetAction(
-            isDefaultAction: action.isDefault,
-            isDestructiveAction: action.isDestructive,
-            onPressed: action._activate(context) ?? () {},
-            child: Text(action.label),
-          ),
-      ],
-      cancelButton: c.CupertinoActionSheetAction(
-        isDefaultAction: true,
-        onPressed: cancel._activate(context)!,
-        child: Text(cancel.label),
+    builder: (context) => ForcedBoldText(
+      child: c.CupertinoActionSheet(
+        title: title,
+        message: message,
+        actions: [
+          for (final action in actions)
+            c.CupertinoActionSheetAction(
+              isDefaultAction: action.isDefault,
+              isDestructiveAction: action.isDestructive,
+              onPressed: action._activate(context) ?? () {},
+              child: Text(action.label),
+            ),
+        ],
+        cancelButton: c.CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: cancel._activate(context)!,
+          child: Text(cancel.label),
+        ),
       ),
     ),
   );

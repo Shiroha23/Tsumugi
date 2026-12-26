@@ -17,8 +17,10 @@ final class NovelTextStyles {
     NovelPaper? paper,
     TextStyle? titleStyle,
     this.boldText = false,
+    this.systemFont,
   }) : paper = paper ?? prefs.theme.paper,
-       titleStyle = boldText
+       titleStyle =
+           boldText && (systemFont == null || prefs.font.families != null)
            ? titleStyle?.copyWith(fontWeight: FontWeight.bold)
            : titleStyle;
 
@@ -33,15 +35,22 @@ final class NovelTextStyles {
   /// 系统的「粗体文字」：正文用 [RichText] 绘制，不会像 [Text] 那样自动加粗。
   final bool boldText;
 
-  /// 标题与文中粗体；正文已加粗时再粗一档，仍分得出来。
-  FontWeight get _strong => boldText ? FontWeight.w900 : FontWeight.bold;
+  /// 「系统」字体的名字；不为 null 时由系统按原来的字重加粗。
+  final String? systemFont;
+
+  bool get _forced =>
+      boldText && (systemFont == null || prefs.font.families != null);
+
+  /// 标题与文中粗体；正文已设成粗体时再粗一档，仍分得出来。
+  FontWeight get _strong => _forced ? FontWeight.w900 : FontWeight.bold;
 
   late final TextStyle body = TextStyle(
     fontSize: prefs.fontSize,
     height: prefs.lineHeight,
     color: paper.foreground,
-    fontWeight: boldText ? FontWeight.bold : null,
-    fontFamily: prefs.font.families?.first ?? fontFallback.firstOrNull,
+    fontWeight: _forced ? FontWeight.bold : null,
+    fontFamily:
+        prefs.font.families?.first ?? systemFont ?? fontFallback.firstOrNull,
     fontFamilyFallback: fontFallback.isEmpty
         ? prefs.font.families
         : [...?prefs.font.families, ...fontFallback],

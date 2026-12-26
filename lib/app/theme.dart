@@ -1,4 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoColors, CupertinoTextThemeData, NoDefaultCupertinoThemeData;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,23 @@ List<String>? get platformCjkFontFallback =>
     defaultTargetPlatform == TargetPlatform.windows
     ? windowsCjkFontFallback
     : null;
+
+/// `cupertino_ui` 的默认样式，字体换成系统字体的本名。
+CupertinoTextThemeData _cupertinoText(Color accent) {
+  final base = CupertinoTextThemeData(primaryColor: accent);
+  TextStyle named(TextStyle style) =>
+      style.copyWith(fontFamily: appleSystemFont);
+  return CupertinoTextThemeData(
+    primaryColor: accent,
+    textStyle: named(base.textStyle),
+    actionTextStyle: named(base.actionTextStyle),
+    actionSmallTextStyle: named(base.actionSmallTextStyle),
+    tabLabelTextStyle: named(base.tabLabelTextStyle),
+    navTitleTextStyle: named(base.navTitleTextStyle),
+    navLargeTitleTextStyle: named(base.navLargeTitleTextStyle),
+    navActionTextStyle: named(base.navActionTextStyle),
+  );
+}
 
 /// 按平台风格生成应用主题（architecture §4.8）。
 ThemeData buildTheme(
@@ -138,7 +156,11 @@ ThemeData buildTheme(
   );
   final base = ThemeData(
     colorScheme: scheme,
+    fontFamily: appleSystemFont,
     fontFamilyFallback: platformCjkFontFallback,
+    cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
+      textTheme: _cupertinoText(c.accent),
+    ),
     useMaterial3: true,
   );
   final text = base.textTheme;

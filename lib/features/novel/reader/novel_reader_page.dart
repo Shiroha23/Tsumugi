@@ -23,6 +23,7 @@ import '../../common/cupertino_reader.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../../common/reading_order.dart';
+import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../novel_routes.dart';
 import 'cupertino_novel_settings.dart';
@@ -664,12 +665,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
           ? TextStyle(
               fontSize: 13,
               color: paper.muted,
-              fontFamily: prefs.font.families?.first,
+              fontFamily: prefs.font.families?.first ?? appleSystemFont,
               fontFamilyFallback: prefs.font.families,
             )
           : null,
       textScaler: MediaQuery.textScalerOf(context),
-      boldText: MediaQuery.boldTextOf(context),
+      boldText: MediaQuery.boldTextOf(context) || SystemBoldText.of(context),
+      systemFont: cupertino ? appleSystemFont : null,
       fontFallback: fluent
           ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
           : const [],

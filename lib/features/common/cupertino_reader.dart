@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
-import '../../shared/ui/bold_text.dart';
 import '../../sources/model/common.dart';
 import 'cupertino_media_controls.dart';
 
@@ -232,7 +231,7 @@ class _ReaderTitle extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (title.isNotEmpty)
-          HeadingText(
+          Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

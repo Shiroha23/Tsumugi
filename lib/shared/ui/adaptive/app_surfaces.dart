@@ -824,11 +824,39 @@ class AppIcon extends StatelessWidget {
   final Color? color;
   final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => Icon(
-    _fluent(context) ? AppIcons.of(context, icon) : icon,
-    size: size,
-    color: color,
-    fontWeight: boldIconWeight(context),
-    semanticLabel: semanticLabel,
-  );
+  Widget build(BuildContext context) {
+    final glyph = _fluent(context) ? AppIcons.of(context, icon) : icon;
+    if (!SystemBoldText.of(context)) {
+      return Icon(
+        glyph,
+        size: size,
+        color: color,
+        semanticLabel: semanticLabel,
+      );
+    }
+    // 加粗是在四周叠画同一图标。不用字体的合成加粗：笔画有重叠的图标会露出缝。
+    final theme = IconTheme.of(context);
+    final paint = color ?? theme.color ?? const Color(0xFF000000);
+    final solid = paint.withValues(alpha: 1);
+    final reach = (size ?? theme.size ?? 24) / 64;
+    return Opacity(
+      opacity: paint.a * (theme.opacity ?? 1),
+      child: IconTheme.merge(
+        data: const IconThemeData(opacity: 1),
+        child: Icon(
+          glyph,
+          size: size,
+          color: solid,
+          semanticLabel: semanticLabel,
+          shadows: [
+            for (var i = 0; i < 8; i++)
+              Shadow(
+                color: solid,
+                offset: Offset.fromDirection(i * math.pi / 4, reach),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

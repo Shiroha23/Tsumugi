@@ -66,6 +66,19 @@ void main() {
     const kind = NovelParagraphKind.heading1;
     expect(normal.heading(kind).fontWeight, FontWeight.w700);
     expect(bold.heading(kind).fontWeight, FontWeight.w900);
+
+    // iOS 的系统字体由系统按原来的字重加粗；选了别的字体时仍要自己加粗。
+    final system = NovelTextStyles(prefs, boldText: true, systemFont: 'System');
+    expect(system.body.fontFamily, 'System');
+    expect(system.body.fontWeight, isNull);
+    expect(system.heading(kind).fontWeight, FontWeight.w700);
+    final serif = NovelTextStyles(
+      prefs.copyWith(font: NovelFont.serif),
+      boldText: true,
+      systemFont: 'System',
+    );
+    expect(serif.body.fontFamily, 'Songti SC');
+    expect(serif.body.fontWeight, FontWeight.w700);
   });
 
   test('每页内容不超过可用高度', () {

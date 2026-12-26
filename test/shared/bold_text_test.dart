@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/shared/theme/cupertino_tokens.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/bold_text.dart';
 import 'package:tsumugi/shared/ui/cupertino_grouped_page.dart';
@@ -23,8 +24,7 @@ void main() {
     if (_shotFont.isEmpty) return;
     for (final (family, path) in [
       ('Roboto', _shotFont),
-      ('CupertinoSystemText', _shotFont),
-      ('CupertinoSystemDisplay', _shotFont),
+      (appleSystemFont, _shotFont),
       (Icons.close.fontFamily!, _shotIcons),
     ]) {
       final bytes = File(path).readAsBytesSync();
@@ -53,7 +53,9 @@ void main() {
             style: style,
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(boldText: bold),
-              child: child!,
+              child: style == AppPlatformStyle.cupertino
+                  ? SystemBoldText(child: child!)
+                  : child!,
             ),
           ),
           home:
@@ -101,33 +103,51 @@ void main() {
     }
   }
 
-  FontWeight? weight(WidgetTester tester, Finder finder) =>
-      tester.renderObject<RenderParagraph>(finder.first).text.style?.fontWeight;
-  Finder glyph(IconData icon) =>
-      find.descendant(of: find.byIcon(icon), matching: find.byType(RichText));
+  TextStyle style(WidgetTester tester, String text) =>
+      tester.renderObject<RenderParagraph>(find.text(text).first).text.style!;
 
-  testWidgets('标题比正文更粗，图标一起加粗', (tester) async {
-    await pump(tester, bold: false);
-    for (final title in ['搜索', '收藏中', '没有找到结果']) {
-      expect(weight(tester, find.text(title)), FontWeight.w700, reason: title);
+  testWidgets('文字交给 iOS 按原来的字重加粗，图标自己加粗', (tester) async {
+    final weights = <bool, List<FontWeight?>>{};
+    for (final bold in [false, true]) {
+      await pump(tester, bold: bold);
+      final styles = [
+        for (final text in [
+          '搜索',
+          '收藏中',
+          '没有找到结果',
+          '第三方许可证',
+          '换个关键词再试。',
+          '搜索收藏和所有源',
+        ])
+          style(tester, text),
+      ];
+      // 不是这个字体名时，iOS 只加粗英文与数字。
+      for (final style in styles) {
+        expect(style.fontFamily, appleSystemFont);
+      }
+      weights[bold] = [for (final style in styles) style.fontWeight];
+      for (final icon in [Icons.search_rounded, Icons.chevron_right_rounded]) {
+        expect(
+          tester.widget<Icon>(find.byIcon(icon).first).shadows,
+          bold ? hasLength(8) : isNull,
+        );
+      }
     }
-    expect(weight(tester, find.text('第三方许可证')), isNot(FontWeight.w700));
-    expect(weight(tester, glyph(Icons.search_rounded)), isNull);
+    expect(weights[true], weights[false]);
+    expect(weights[true]!.take(3), everyElement(FontWeight.w700));
+    expect(weights[true]!.skip(3), everyElement(isNot(FontWeight.w700)));
+  });
 
-    await pump(tester, bold: true);
-    for (final title in ['搜索', '收藏中', '没有找到结果']) {
-      expect(weight(tester, find.text(title)), FontWeight.w800, reason: title);
-    }
-    for (final text in ['第三方许可证', '换个关键词再试。', '搜索收藏和所有源']) {
-      expect(weight(tester, find.text(text)), FontWeight.w700, reason: text);
-    }
-    for (final icon in [Icons.search_rounded, Icons.chevron_right_rounded]) {
-      expect(weight(tester, glyph(icon)), FontWeight.w700);
-    }
+  testWidgets('控件库写死字体名的弹窗仍强制加粗', (tester) async {
+    await pump(
+      tester,
+      bold: true,
+      home: const ForcedBoldText(child: Text('标题')),
+    );
+    expect(style(tester, '标题').fontWeight, FontWeight.w700);
   });
 
   testWidgets('Android 仍按系统默认加粗', (tester) async {
-    const style = TextStyle(fontWeight: FontWeight.w600);
     late BuildContext context;
     await pump(
       tester,
@@ -136,12 +156,15 @@ void main() {
       home: Builder(
         builder: (value) {
           context = value;
-          return const HeadingText('标题', style: style);
+          return const Text('标题');
         },
       ),
     );
-    expect(weight(tester, find.text('标题')), FontWeight.w700);
-    expect(boldAwareStyle(context, style).fontWeight, FontWeight.w700);
-    expect(boldIconWeight(context), isNull);
+    expect(style(tester, '标题').fontWeight, FontWeight.w700);
+    expect(
+      boldAwareStyle(context, const TextStyle()).fontWeight,
+      FontWeight.w700,
+    );
+    expect(SystemBoldText.of(context), isFalse);
   });
 }
