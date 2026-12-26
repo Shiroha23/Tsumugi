@@ -72,6 +72,15 @@ void main() {
     expect(system.body.fontFamily, 'System');
     expect(system.body.fontWeight, isNull);
     expect(system.heading(kind).fontWeight, FontWeight.w700);
+    // iOS 27 起系统不加粗，自己换字重。
+    final explicit = NovelTextStyles(
+      prefs,
+      boldText: true,
+      systemFont: 'System',
+      explicitBold: true,
+    );
+    expect(explicit.body.fontWeight, FontWeight.w600);
+    expect(explicit.heading(kind).fontWeight, FontWeight.w900);
     final serif = NovelTextStyles(
       prefs.copyWith(font: NovelFont.serif),
       boldText: true,

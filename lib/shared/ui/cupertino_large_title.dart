@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
+import 'bold_text.dart';
 import 'cupertino_layout.dart';
 
 /// 大标题页面里，内容区顶部在屏幕上的位置（标题展开时），供空状态按屏幕位置摆放。
@@ -278,7 +279,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
               fontSize: size,
               height: height / size,
               letterSpacing: 0,
-              fontWeight: weight,
+              fontWeight: systemWeight(context, weight),
               color: theme.colorScheme.onSurface,
             ),
             maxLines: 1,

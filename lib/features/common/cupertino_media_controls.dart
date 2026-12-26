@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_motion.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
@@ -236,11 +237,11 @@ class CupertinoSheetHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 height: 22 / 17,
                 letterSpacing: 0,
-                fontWeight: FontWeight.w600,
+                fontWeight: systemWeight(context, FontWeight.w600),
               ),
             ),
           ),

@@ -53,7 +53,10 @@ class CupertinoActionButton extends StatelessWidget {
         fontSize: large || plain ? 17 : 15,
         height: large || plain ? 22 / 17 : 20 / 15,
         letterSpacing: 0,
-        fontWeight: plain ? FontWeight.w400 : FontWeight.w600,
+        fontWeight: systemWeight(
+          context,
+          plain ? FontWeight.w400 : FontWeight.w600,
+        ),
         color: plain || tinted ? colors.accent : colors.onAccent,
       ),
     );
@@ -238,7 +241,10 @@ class _CupertinoChip extends StatelessWidget {
                   fontSize: 15,
                   height: 20 / 15,
                   letterSpacing: 0,
-                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: systemWeight(
+                    context,
+                    on ? FontWeight.w600 : FontWeight.w400,
+                  ),
                   color: color,
                 ),
                 child: avatar == null
@@ -592,7 +598,10 @@ class CupertinoEpisodeCell extends StatelessWidget {
           fontSize: 15,
           height: 20 / 15,
           letterSpacing: 0,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          fontWeight: systemWeight(
+            context,
+            selected ? FontWeight.w600 : FontWeight.w400,
+          ),
           color: selected
               ? colors.accent
               : muted

@@ -6,6 +6,7 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
@@ -625,7 +626,7 @@ class _EntryTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15,
                 height: 20 / 15,
-                fontWeight: FontWeight.w600,
+                fontWeight: systemWeight(context, FontWeight.w600),
                 color: AppColors.of(context).textSecondary,
               ),
             )

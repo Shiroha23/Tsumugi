@@ -93,12 +93,18 @@ class TsumugiApp extends ConsumerWidget {
             supportsSystemAccent(defaultTargetPlatform)
         ? ref.watch(systemAccentProvider).asData?.value
         : null;
+    // 根部的 MediaQuery 还没有被 SystemBoldText 改过。
+    final boldText =
+        style == AppPlatformStyle.cupertino &&
+        !systemBoldsFonts &&
+        (MediaQuery.maybeBoldTextOf(context) ?? false);
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: appLocalizations,
       theme: buildTheme(
         Brightness.light,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -106,6 +112,7 @@ class TsumugiApp extends ConsumerWidget {
       darkTheme: buildTheme(
         Brightness.dark,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -113,6 +120,7 @@ class TsumugiApp extends ConsumerWidget {
       highContrastTheme: buildTheme(
         Brightness.light,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -121,6 +129,7 @@ class TsumugiApp extends ConsumerWidget {
       highContrastDarkTheme: buildTheme(
         Brightness.dark,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,

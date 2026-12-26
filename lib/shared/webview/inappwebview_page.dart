@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/network/host_name.dart';
 import '../../sources/source.dart';
+import '../ui/bold_text.dart';
 import 'inappwebview_cookie_store.dart';
 import 'login_storage_capture.dart';
 import 'origin_cleanup.dart';
@@ -1198,7 +1199,7 @@ class _CupertinoTitle extends StatelessWidget {
             style: type.body.copyWith(
               fontSize: 17,
               height: 22 / 17,
-              fontWeight: FontWeight.w600,
+              fontWeight: systemWeight(context, FontWeight.w600),
             ),
           ),
           Text(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
@@ -269,10 +270,10 @@ class CupertinoVideoTopBar extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           height: 20 / 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: systemWeight(context, FontWeight.w600),
                         ),
                       ),
                       if (subtitle.isNotEmpty)

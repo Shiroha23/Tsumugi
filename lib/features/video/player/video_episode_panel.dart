@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/theme/app_tokens.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../sources/model/common.dart';
@@ -235,8 +236,11 @@ class VideoEpisodePanel extends StatelessWidget {
                     units.map((unit) => unit.title),
                     min: 82,
                     // 带上主题的字体再量，与格子里实际显示的一致。
-                    style: DefaultTextStyle.of(context).style
-                        .merge(style.copyWith(fontWeight: FontWeight.w600)),
+                    style: DefaultTextStyle.of(context).style.merge(
+                      style.copyWith(
+                        fontWeight: systemWeight(context, FontWeight.w600),
+                      ),
+                    ),
                   ),
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,

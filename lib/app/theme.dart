@@ -10,6 +10,7 @@ import '../shared/theme/app_tokens.dart';
 import '../shared/theme/cupertino_tokens.dart';
 import '../shared/theme/material_slider.dart';
 import '../shared/ui/adaptive/tsumugi_styles.dart';
+import '../shared/ui/bold_text.dart';
 import '../shared/ui/fluent_control_motion.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/material_page_motion.dart';
@@ -29,10 +30,15 @@ List<String>? get platformCjkFontFallback =>
     : null;
 
 /// `cupertino_ui` 的默认样式，字体换成系统字体的本名。
-CupertinoTextThemeData _cupertinoText(Color accent) {
+CupertinoTextThemeData _cupertinoText(
+  Color accent,
+  FontWeight Function(FontWeight weight) weightOf,
+) {
   final base = CupertinoTextThemeData(primaryColor: accent);
-  TextStyle named(TextStyle style) =>
-      style.copyWith(fontFamily: appleSystemFont);
+  TextStyle named(TextStyle style) => style.copyWith(
+    fontFamily: appleSystemFont,
+    fontWeight: weightOf(style.fontWeight ?? FontWeight.w400),
+  );
   return CupertinoTextThemeData(
     primaryColor: accent,
     textStyle: named(base.textStyle),
@@ -46,12 +52,15 @@ CupertinoTextThemeData _cupertinoText(Color accent) {
 }
 
 /// 按平台风格生成应用主题（architecture §4.8）。
+///
+/// [boldText]：iOS 开启「粗体文字」且系统不会给文字加粗，见 `SystemBoldText`。
 ThemeData buildTheme(
   Brightness brightness, {
   AccentColor accent = AccentColor.blue,
   AccentColorPair? customAccent,
   WallpaperSchemes? wallpaper,
   bool highContrast = false,
+  bool boldText = false,
   AppPlatformStyle? style,
 }) {
   final resolvedStyle =
@@ -154,16 +163,40 @@ ThemeData buildTheme(
     shadow: Colors.black,
     scrim: Colors.black,
   );
+  FontWeight weightOf(FontWeight weight) =>
+      boldText ? boldTextWeight(weight) : weight;
   final base = ThemeData(
     colorScheme: scheme,
     fontFamily: appleSystemFont,
     fontFamilyFallback: platformCjkFontFallback,
     cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
-      textTheme: _cupertinoText(c.accent),
+      textTheme: _cupertinoText(c.accent, weightOf),
     ),
     useMaterial3: true,
   );
-  final text = base.textTheme;
+  TextStyle? weighted(TextStyle? style) => style?.copyWith(
+    fontWeight: weightOf(style.fontWeight ?? FontWeight.w400),
+  );
+  final plain = base.textTheme;
+  final text = !boldText
+      ? plain
+      : TextTheme(
+          displayLarge: weighted(plain.displayLarge),
+          displayMedium: weighted(plain.displayMedium),
+          displaySmall: weighted(plain.displaySmall),
+          headlineLarge: weighted(plain.headlineLarge),
+          headlineMedium: weighted(plain.headlineMedium),
+          headlineSmall: weighted(plain.headlineSmall),
+          titleLarge: weighted(plain.titleLarge),
+          titleMedium: weighted(plain.titleMedium),
+          titleSmall: weighted(plain.titleSmall),
+          bodyLarge: weighted(plain.bodyLarge),
+          bodyMedium: weighted(plain.bodyMedium),
+          bodySmall: weighted(plain.bodySmall),
+          labelLarge: weighted(plain.labelLarge),
+          labelMedium: weighted(plain.labelMedium),
+          labelSmall: weighted(plain.labelSmall),
+        );
   final surface = tsumugiSurface(c, brightness);
   // 填充式输入框用 UnderlineInputBorder：浮动标签留在框内，不会压到上一个输入框的辅助文字。
   const fieldBorder = UnderlineInputBorder(
@@ -173,7 +206,10 @@ ThemeData buildTheme(
   const indicator = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(10)),
   );
-  final selectedLabel = TextStyle(color: c.text, fontWeight: FontWeight.bold);
+  final selectedLabel = TextStyle(
+    color: c.text,
+    fontWeight: weightOf(FontWeight.w700),
+  );
   final unselectedLabel = TextStyle(color: c.textSecondary);
   final selectedIcon = IconThemeData(color: c.text);
   final unselectedIcon = IconThemeData(color: c.textSecondary);
@@ -285,10 +321,17 @@ ThemeData buildTheme(
           platform: const CupertinoPageMotionBuilder(),
       },
     ),
-    extensions: [c, AppTypography.cupertino(c)],
+    extensions: [
+      c,
+      AppTypography.cupertino(c, weightOf: weightOf),
+    ],
     textTheme: text.copyWith(
-      titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-      titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      titleLarge: text.titleLarge?.copyWith(
+        fontWeight: weightOf(FontWeight.w700),
+      ),
+      titleMedium: text.titleMedium?.copyWith(
+        fontWeight: weightOf(FontWeight.w600),
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.background,
@@ -297,7 +340,7 @@ ThemeData buildTheme(
       scrolledUnderElevation: 0,
       titleTextStyle: text.titleLarge?.copyWith(
         fontSize: 20,
-        fontWeight: FontWeight.w700,
+        fontWeight: weightOf(FontWeight.w700),
         color: c.text,
       ),
     ),
@@ -374,7 +417,7 @@ ThemeData buildTheme(
       titleTextStyle: TextStyle(
         color: c.text,
         fontSize: 17,
-        fontWeight: FontWeight.bold,
+        fontWeight: weightOf(FontWeight.w700),
       ),
       contentTextStyle: TextStyle(
         color: dark || highContrast ? c.textSecondary : const Color(0xFF4D4D4D),
@@ -412,6 +455,7 @@ ThemeData appThemeOf(BuildContext context, Brightness brightness) {
           : buildTheme(
               brightness,
               highContrast: MediaQuery.highContrastOf(context),
+              boldText: SystemBoldText.explicitOf(context),
               style: AppPlatformStyle.of(context),
             ))
       .copyWith(platform: theme.platform);

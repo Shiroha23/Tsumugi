@@ -147,10 +147,10 @@ class AppButton extends StatelessWidget {
             children: [
               content,
               DefaultTextStyle.merge(
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 16 / 12,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: systemWeight(context, FontWeight.w400),
                 ),
                 child: supporting!,
               ),

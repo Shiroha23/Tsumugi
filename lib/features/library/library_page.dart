@@ -11,6 +11,7 @@ import '../../shared/library/providers.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
@@ -810,7 +811,12 @@ class _ContinueCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: cupertino
-                            ? type.body.copyWith(fontWeight: FontWeight.w600)
+                            ? type.body.copyWith(
+                                fontWeight: systemWeight(
+                                  context,
+                                  FontWeight.w600,
+                                ),
+                              )
                             : theme.textTheme.titleMedium?.copyWith(
                                 fontSize: 15,
                                 height: 1.4,

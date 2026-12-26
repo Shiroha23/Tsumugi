@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import 'cupertino_media_controls.dart';
@@ -235,10 +236,10 @@ class _ReaderTitle extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               height: 20 / 15,
-              fontWeight: FontWeight.w600,
+              fontWeight: systemWeight(context, FontWeight.w600),
             ),
           ),
         if (subtitle.isNotEmpty)

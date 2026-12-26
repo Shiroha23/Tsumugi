@@ -48,7 +48,11 @@ void main() {
         key: const ValueKey('shot'),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light, style: style),
+          theme: buildTheme(
+            Brightness.light,
+            style: style,
+            boldText: bold && !systemBoldsFonts,
+          ),
           builder: (context, child) => AppPlatformStyleScope(
             style: style,
             child: MediaQuery(
@@ -166,5 +170,25 @@ void main() {
       FontWeight.w700,
     );
     expect(SystemBoldText.of(context), isFalse);
+  });
+
+  testWidgets('iOS 27 起自己换字重，标题仍比正文粗', (tester) async {
+    debugSystemBoldsFonts = false;
+    addTearDown(() => debugSystemBoldsFonts = null);
+    await pump(tester, bold: true);
+    for (final text in ['搜索', '收藏中', '没有找到结果']) {
+      expect(style(tester, text).fontWeight, FontWeight.w900, reason: text);
+    }
+    for (final text in ['第三方许可证', '换个关键词再试。', '搜索收藏和所有源']) {
+      expect(style(tester, text).fontWeight, FontWeight.w600, reason: text);
+    }
+  });
+
+  testWidgets('iOS 27 起没开粗体时字重不变', (tester) async {
+    debugSystemBoldsFonts = false;
+    addTearDown(() => debugSystemBoldsFonts = null);
+    await pump(tester, bold: false);
+    expect(style(tester, '搜索').fontWeight, FontWeight.w700);
+    expect(style(tester, '第三方许可证').fontWeight, FontWeight.w400);
   });
 }

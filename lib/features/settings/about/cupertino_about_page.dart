@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/webview/open_in_browser.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -47,7 +48,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
                     fontSize: 34,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: systemWeight(context, FontWeight.w600),
                     color: colors.onAccent,
                   ),
                 ),

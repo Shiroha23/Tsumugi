@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
@@ -192,7 +193,10 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                                             : 22,
                                         height: 1.3,
                                         fontWeight: cupertino
-                                            ? FontWeight.w600
+                                            ? systemWeight(
+                                                context,
+                                                FontWeight.w600,
+                                              )
                                             : FontWeight.w500,
                                         color: Colors.white,
                                       ),

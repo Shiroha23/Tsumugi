@@ -667,11 +667,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
               color: paper.muted,
               fontFamily: prefs.font.families?.first ?? appleSystemFont,
               fontFamilyFallback: prefs.font.families,
+              fontWeight: systemWeight(context, null),
             )
           : null,
       textScaler: MediaQuery.textScalerOf(context),
       boldText: MediaQuery.boldTextOf(context) || SystemBoldText.of(context),
       systemFont: cupertino ? appleSystemFont : null,
+      explicitBold: SystemBoldText.explicitOf(context),
       fontFallback: fluent
           ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
           : const [],
