@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' as c;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
@@ -105,6 +106,22 @@ void main() {
       );
       expect(enabled, isFalse, reason: '$style');
     }
+  });
+
+  testWidgets('行高多出的部分上下平分，按钮文字在正中', (tester) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.cupertino,
+    );
+    await app.pump(tester, size: const Size(390, 844), app: const TsumugiApp());
+    await tester.pumpAndSettle();
+    final box = tester.renderObject<RenderBox>(
+      find.descendant(of: find.text('导入源'), matching: find.byType(RichText)),
+    );
+    // 17 / 22，测试字体在基线以上占 0.75：(22 - 17) / 2 + 17 × 0.75。
+    // 按字体比例分时是 16.5。
+    expect(box.getDryBaseline(box.constraints, TextBaseline.alphabetic), 15.25);
+    await app.dispose(tester);
   });
 
   group('标签栏', () {

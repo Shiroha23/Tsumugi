@@ -149,7 +149,13 @@ class TsumugiApp extends ConsumerWidget {
       builder: style == AppPlatformStyle.cupertino
           ? (context, child) => ReduceMotion(
               child: SystemBoldText(
-                child: Builder(builder: (context) => frame(context, child)),
+                // 行高比字高出的部分上下平分，否则换一款中文字体文字就偏离正中。
+                child: DefaultTextHeightBehavior(
+                  textHeightBehavior: const TextHeightBehavior(
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                  child: Builder(builder: (context) => frame(context, child)),
+                ),
               ),
             )
           : frame,
