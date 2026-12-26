@@ -30,6 +30,68 @@ class AppNativeControlsScope extends InheritedWidget {
       enabled != oldWidget.enabled;
 }
 
+/// 列表里的系统控件：手指按在控件上滚动页面时，不让控件跟着切换。
+///
+/// 控件直接收到触摸（见 `AppBinding`），不知道页面已经开始滚动，松手时仍会报告新值；
+/// UIKit 的滚动视图会取消这次触摸，这里改为忽略新值，并让控件回到原来的状态。
+class _NativeInput extends StatefulWidget {
+  const _NativeInput({required this.builder});
+
+  /// `guard` 包住控件的回调。
+  final Widget Function(
+    BuildContext context,
+    void Function(VoidCallback change) guard,
+  )
+  builder;
+
+  @override
+  State<_NativeInput> createState() => _NativeInputState();
+}
+
+class _NativeInputState extends State<_NativeInput> {
+  ScrollPosition? _position;
+  bool _pressed = false;
+  bool _scrolled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _position?.isScrollingNotifier.removeListener(_onScroll);
+    _position = Scrollable.maybeOf(context)?.position;
+    _position?.isScrollingNotifier.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _position?.isScrollingNotifier.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_pressed && _position!.isScrollingNotifier.value) _scrolled = true;
+  }
+
+  void _guard(VoidCallback change) {
+    if (!_scrolled) return change();
+    // 控件包在回调之后记下新值，下一帧重建时再把原值发回去。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) {
+      _pressed = true;
+      _scrolled = _position?.isScrollingNotifier.value ?? false;
+    },
+    onPointerUp: (_) => _pressed = false,
+    onPointerCancel: (_) => _pressed = false,
+    child: widget.builder(context, _guard),
+  );
+}
+
 /// 图标对应的 SF Symbol；没有对应的返回 null，由控件包把原图标画成图片。
 @visibleForTesting
 String? sfSymbolName(IconData icon) => switch (icon) {

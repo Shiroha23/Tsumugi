@@ -745,8 +745,36 @@ Widget _cupertinoSwitch(
   BuildContext context,
   bool value,
   ValueChanged<bool>? onChanged,
-) => c.CupertinoSwitch(
-  value: value,
-  onChanged: onChanged,
-  activeTrackColor: AppleColors.green.resolveFrom(context),
-);
+) {
+  final green = AppleColors.green.resolveFrom(context);
+  if (!AppNativeControls.of(context)) {
+    return c.CupertinoSwitch(
+      value: value,
+      onChanged: onChanged,
+      activeTrackColor: green,
+    );
+  }
+  return Semantics(
+    toggled: value,
+    enabled: onChanged != null,
+    onTap: onChanged == null ? null : () => onChanged(!value),
+    child: ExcludeSemantics(
+      // 控件包给的宽度比 iOS 26 的 UISwitch（63）宽，多出的留白不占位置。
+      child: SizedBox(
+        width: 63,
+        height: 44,
+        child: OverflowBox(
+          maxWidth: double.infinity,
+          child: _NativeInput(
+            builder: (context, guard) => n.CNSwitch(
+              value: value,
+              enabled: onChanged != null,
+              color: green,
+              onChanged: (value) => guard(() => onChanged?.call(value)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

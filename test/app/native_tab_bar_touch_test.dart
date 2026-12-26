@@ -28,7 +28,7 @@ void main() {
 
   test('只改系统标签栏的创建消息，其余原样转发', () {
     final recorder = _Recorder();
-    final messenger = NativeTabBarTouchMessenger(recorder);
+    final messenger = NativeTouchMessenger(recorder);
     ByteData create(String type) => codec.encodeMethodCall(
       MethodCall('create', {
         'id': 3,

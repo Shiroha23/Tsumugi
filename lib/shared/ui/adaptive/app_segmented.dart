@@ -244,6 +244,134 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       );
     }
     assert(segments.length >= 2);
+    if (AppNativeControls.of(context) &&
+        segments.every(
+          (s) => s.label is Text && (s.label as Text).data != null,
+        )) {
+      return _NativeSegmented<T>(
+        segments: segments,
+        selected: selected,
+        onChanged: onChanged,
+      );
+    }
+    return _DrawnSegmented<T>(
+      segments: segments,
+      selected: selected,
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// 系统的 `UISegmentedControl`（iOS 26 起）。
+class _NativeSegmented<T extends Object> extends StatelessWidget {
+  const _NativeSegmented({
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<AppSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [for (final segment in segments) segment.label as Text];
+    void select(int index) {
+      if (index < 0 || index >= segments.length) return;
+      final value = segments[index].value;
+      if (value != selected) onChanged?.call(value);
+    }
+
+    return SizedBox(
+      height: _controlTarget(context),
+      child: Stack(
+        children: [
+          // 列表里的原生元素读屏摸不到，由上面的语义节点代替（ios.md §8）。
+          Center(
+            child: ExcludeSemantics(
+              child: _NativeInput(
+                builder: (context, guard) => n.CNSegmentedControl(
+                  labels: [for (final label in labels) label.data!],
+                  selectedIndex: segments.indexWhere(
+                    (s) => s.value == selected,
+                  ),
+                  enabled: onChanged != null,
+                  onValueChanged: (index) => guard(() => select(index)),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final (index, label) in labels.indexed)
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    enabled: onChanged != null,
+                    selected: segments[index].value == selected,
+                    inMutuallyExclusiveGroup: true,
+                    label: label.semanticsLabel ?? label.data,
+                    onTap: onChanged == null ? null : () => select(index),
+                    // 不接触摸，点按落到下面的系统控件。
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// iOS 26 以下的分段控件（docs/design/ios.md §4.4）。
+class _DrawnSegmented<T extends Object> extends StatefulWidget {
+  const _DrawnSegmented({
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<AppSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  State<_DrawnSegmented<T>> createState() => _DrawnSegmentedState<T>();
+}
+
+class _DrawnSegmentedState<T extends Object> extends State<_DrawnSegmented<T>> {
+  /// 拖动滑块时手指所在的段，松手前不生效。
+  int? _dragged;
+
+  int _indexAt(double dx) {
+    final width = context.size!.width;
+    final index = (dx / width * widget.segments.length).floor().clamp(
+      0,
+      widget.segments.length - 1,
+    );
+    return Directionality.of(context) == TextDirection.rtl
+        ? widget.segments.length - 1 - index
+        : index;
+  }
+
+  void _dragTo(double dx) {
+    final index = _indexAt(dx);
+    if (index != _dragged) setState(() => _dragged = index);
+  }
+
+  void _select(T value) {
+    if (value == widget.selected) return;
+    _selectionFeedback(context);
+    widget.onChanged!(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = widget.segments;
+    final onChanged = widget.onChanged;
     final colors = AppColors.of(context);
     final enabled = onChanged != null;
     final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
@@ -251,11 +379,11 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     final thumb = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF636366)
         : Colors.white;
-    final selectedIndex = segments.indexWhere(
-      (segment) => segment.value == selected,
-    );
+    final selectedIndex =
+        _dragged ??
+        segments.indexWhere((segment) => segment.value == widget.selected);
     final verticalInset = (_controlTarget(context) - 32) / 2;
-    return _withOpacity(
+    final control = _withOpacity(
       enabled,
       Stack(
         children: [
@@ -309,20 +437,16 @@ class AppSegmented<T extends Object> extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Row(
               children: [
-                for (final segment in segments)
+                for (final (index, segment) in segments.indexed)
                   Expanded(
                     child: MergeSemantics(
                       child: Semantics(
                         enabled: enabled,
-                        selected: segment.value == selected,
+                        selected: segment.value == widget.selected,
                         inMutuallyExclusiveGroup: true,
                         child: TextButton(
                           onPressed: enabled
-                              ? () {
-                                  if (segment.value == selected) return;
-                                  _selectionFeedback(context);
-                                  onChanged!(segment.value);
-                                }
+                              ? () => _select(segment.value)
                               : null,
                           style:
                               tsumugiButtonStyle(
@@ -345,7 +469,7 @@ class AppSegmented<T extends Object> extends StatelessWidget {
                                   TextStyle(
                                     fontFamily: fontFamily,
                                     fontSize: 13,
-                                    fontWeight: segment.value == selected
+                                    fontWeight: index == selectedIndex
                                         ? FontWeight.w600
                                         : FontWeight.w400,
                                   ),
@@ -364,6 +488,29 @@ class AppSegmented<T extends Object> extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (!enabled) return control;
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onHorizontalDragStart: (details) {
+        final index = _indexAt(details.localPosition.dx);
+        if (segments[index].value == widget.selected) {
+          setState(() => _dragged = index);
+        }
+      },
+      onHorizontalDragUpdate: (details) {
+        if (_dragged != null) _dragTo(details.localPosition.dx);
+      },
+      onHorizontalDragCancel: () => setState(() => _dragged = null),
+      onHorizontalDragEnd: (_) {
+        final index = _dragged;
+        if (index == null) return;
+        setState(() => _dragged = null);
+        if (index < widget.segments.length) {
+          _select(widget.segments[index].value);
+        }
+      },
+      child: control,
     );
   }
 }

@@ -345,6 +345,7 @@ class CupertinoSectionHeader extends StatelessWidget {
 
 /// 阅读器、播放器与阅读设置里的滑块：轨道与手柄的粗细、颜色各处不同（§5.20–§5.22）。
 ///
+/// iOS 26 起是系统的 `UISlider`，轨道与手柄的尺寸由系统决定；更早的系统自己画。
 /// 没有用 cupertino_ui 的 CupertinoSlider：它的轨道固定为 2、手柄固定为 28，
 /// 也不能给读屏提供自定义的数值文字。
 class CupertinoTrackSlider extends StatelessWidget {
@@ -387,6 +388,7 @@ class CupertinoTrackSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = color ?? AppColors.of(context).accent;
+    if (AppNativeControls.of(context)) return _native(context, active);
     final inactive =
         trackColor ?? c.CupertinoColors.systemFill.resolveFrom(context);
     return SizedBox(
@@ -418,6 +420,52 @@ class CupertinoTrackSlider extends StatelessWidget {
             divisions: divisions,
             semanticFormatterCallback: format,
             onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _native(BuildContext context, Color active) {
+    final current = value.clamp(min, max).toDouble();
+    final step = (max - min) / (divisions ?? 10);
+    final change = onChanged;
+    double moved(double delta) => (current + delta).clamp(min, max).toDouble();
+    VoidCallback? adjust(double delta) => change == null
+        ? null
+        : () {
+            final next = moved(delta);
+            change(next);
+            onChangeEnd?.call(next);
+          };
+    // 列表里的原生元素读屏摸不到，数值也要读成自己的文字（ios.md §8）。
+    return Semantics(
+      container: true,
+      slider: true,
+      enabled: change != null,
+      label: label,
+      value: format(current),
+      increasedValue: format(moved(step)),
+      decreasedValue: format(moved(-step)),
+      onIncrease: adjust(step),
+      onDecrease: adjust(-step),
+      child: ExcludeSemantics(
+        // 控件包的滑块总是从左往右，从右往左时整个左右翻转。
+        child: Transform.flip(
+          flipX: Directionality.of(context) == TextDirection.rtl,
+          child: n.CNSlider(
+            value: current,
+            min: min,
+            max: max,
+            step: divisions == null ? null : step,
+            enabled: change != null,
+            color: active,
+            trackBackgroundColor: trackColor,
+            style: thumb == 0
+                ? n.CNSliderStyle.thumbless
+                : n.CNSliderStyle.standard,
+            onChanged: (value) => change?.call(value),
             onChangeEnd: onChangeEnd,
           ),
         ),

@@ -818,4 +818,189 @@ void main() {
     expect(sfSymbolName(Icons.arrow_back), 'chevron.backward');
     expect(sfSymbolName(Icons.ac_unit), isNull);
   });
+
+  testWidgets('iOS 26 起开关与滑块用系统控件，读屏仍能操作', (tester) async {
+    final handle = tester.ensureSemantics();
+    final toggled = <bool>[];
+    final moved = <double>[];
+    final ended = <double>[];
+    Widget controls({required bool native}) => _host(
+      Column(
+        children: [
+          AppSwitch(value: true, semanticLabel: '启用', onChanged: toggled.add),
+          CupertinoTrackSlider(
+            label: '字号',
+            value: 18,
+            min: 12,
+            max: 40,
+            divisions: 28,
+            format: (value) => '${value.round()} 磅',
+            onChanged: moved.add,
+            onChangeEnd: ended.add,
+          ),
+        ],
+      ),
+      native: native,
+    );
+    await tester.pumpWidget(controls(native: false));
+    expect(find.byType(CNSwitch), findsNothing);
+    expect(find.byType(CNSlider), findsNothing);
+
+    await tester.pumpWidget(controls(native: true));
+    expect(tester.widget<CNSlider>(find.byType(CNSlider)).step, 1);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('启用')),
+      isSemantics(isToggled: true, hasTapAction: true),
+    );
+    tester.semantics.tap(find.semantics.byLabel('启用'));
+    expect(toggled, [false]);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('字号')),
+      isSemantics(isSlider: true, value: '18 磅', increasedValue: '19 磅'),
+    );
+    tester.semantics.increase(find.semantics.byLabel('字号'));
+    expect(moved, [19]);
+    expect(ended, [19]);
+
+    await tester.pumpWidget(
+      _host(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: CupertinoTrackSlider(
+            label: '页码',
+            value: 1,
+            max: 9,
+            divisions: 9,
+            format: (value) => '${value.round()}',
+            onChanged: moved.add,
+          ),
+        ),
+        native: true,
+      ),
+    );
+    final flip = tester.widget<Transform>(
+      find
+          .ancestor(of: find.byType(CNSlider), matching: find.byType(Transform))
+          .first,
+    );
+    expect(flip.transform.entry(0, 0), -1);
+    handle.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  group('分段控件', () {
+    Widget segmented(
+      ValueChanged<int> onChanged,
+      int selected, {
+      String? spoken,
+    }) => Center(
+      child: SizedBox(
+        width: 300,
+        child: AppSegmented<int>(
+          segments: [
+            AppSegment(value: 0, label: Text('全部', semanticsLabel: spoken)),
+            const AppSegment(value: 1, label: Text('漫画')),
+            const AppSegment(value: 2, label: Text('小说')),
+          ],
+          selected: selected,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+
+    testWidgets('iOS 26 起用系统控件，读屏可以摸到每一段', (tester) async {
+      final picked = <int>[];
+      await tester.pumpWidget(_host(segmented(picked.add, 1), native: true));
+      final control = tester.widget<CNSegmentedControl>(
+        find.byType(CNSegmentedControl),
+      );
+      expect(control.labels, ['全部', '漫画', '小说']);
+      expect(control.selectedIndex, 1);
+      control.onValueChanged(1);
+      control.onValueChanged(2);
+      expect(picked, [2]);
+
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(segmented(picked.add, 1, spoken: '全部类型'), native: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel('全部类型'));
+      expect(picked, [2, 0]);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('漫画')),
+        isSemantics(isSelected: true, isButton: true, hasTapAction: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('从系统控件上开始滚动页面时不切换', (tester) async {
+      final picked = <int>[];
+      await tester.pumpWidget(
+        _host(
+          ListView(
+            children: [segmented(picked.add, 0), const SizedBox(height: 2000)],
+          ),
+          native: true,
+        ),
+      );
+      CNSegmentedControl control() =>
+          tester.widget(find.byType(CNSegmentedControl));
+      final at = tester.getCenter(find.byType(CNSegmentedControl));
+      final drag = await tester.startGesture(at);
+      await drag.moveBy(const Offset(0, -30));
+      await drag.moveBy(const Offset(0, -10));
+      await tester.pump();
+      control().onValueChanged(1);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(picked, isEmpty);
+
+      final tap = await tester.startGesture(
+        tester.getCenter(find.byType(CNSegmentedControl)),
+      );
+      await tap.up();
+      await tester.pumpAndSettle();
+      expect(picked, [1]);
+    });
+
+    testWidgets('旧系统按住滑块拖动，松手后切换', (tester) async {
+      final picked = <int>[];
+      await tester.pumpWidget(
+        _host(
+          StatefulBuilder(
+            builder: (context, setState) => segmented(
+              (value) => setState(() => picked.add(value)),
+              picked.lastOrNull ?? 0,
+            ),
+          ),
+          native: false,
+        ),
+      );
+      final thumb = find.byWidgetPredicate(
+        (w) => w is FractionallySizedBox && w.widthFactor == 1 / 3,
+      );
+      double thumbX() => tester
+          .getCenter(
+            find.descendant(of: thumb, matching: find.byType(DecoratedBox)),
+          )
+          .dx;
+      final drag = await tester.startGesture(tester.getCenter(find.text('全部')));
+      await drag.moveBy(const Offset(30, 0));
+      await drag.moveTo(tester.getCenter(find.text('小说')));
+      await tester.pumpAndSettle();
+      expect(picked, isEmpty);
+      expect(
+        thumbX(),
+        moreOrLessEquals(tester.getCenter(find.text('小说')).dx, epsilon: 1),
+      );
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(picked, [2]);
+
+      // 不是从滑块开始的横滑不切换；点按照常。
+      await tester.drag(find.text('全部'), const Offset(90, 0));
+      expect(picked, [2]);
+      await tester.tap(find.text('漫画'));
+      expect(picked, [2, 1]);
+    });
+  });
 }
