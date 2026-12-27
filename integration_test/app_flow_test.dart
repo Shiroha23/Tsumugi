@@ -390,7 +390,12 @@ void main() {
         find.text('保存文件'),
         find.textContaining('已保存到：'),
       );
-      await tester.tap(find.text('关闭'));
+      // iOS 表单左上是 ✕，没有文字。
+      await tester.tap(
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? find.bySemanticsLabel('关闭')
+            : find.text('关闭'),
+      );
       await _pumpUntilGone(tester, find.text('导出小说'));
       return saver.saved.last;
     }

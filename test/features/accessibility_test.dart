@@ -137,8 +137,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '导入源弹窗');
-        expect(find.text('下一步'), findsOneWidget);
-        await tester.tap(find.text('取消'));
+        final ios = platform == TargetPlatform.iOS;
+        expect(find.text(ios ? '从剪贴板导入' : '下一步'), findsOneWidget);
+        await tester.tap(ios ? find.bySemanticsLabel('取消') : find.text('取消'));
         await tester.pumpAndSettle();
 
         await app.dispose(tester);
