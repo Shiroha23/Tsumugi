@@ -212,7 +212,12 @@ class CupertinoSheetButtonSurface extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: 44,
     child: AppNativeControls.of(context)
-        ? CupertinoGlassSurface(radius: 22, tint: color, child: child)
+        ? CupertinoGlassSurface(
+            radius: 22,
+            capsule: true,
+            tint: color,
+            child: child,
+          )
         : DecoratedBox(
             decoration: ShapeDecoration(
               color:
