@@ -40,6 +40,7 @@ class AppDialogAction<T> {
 }
 
 /// [actionSheet] 为 true 时 iOS 改用操作表（清空这类操作，ios.md §4.7）。
+/// [form] 为 true 时 iOS 改用底部表单（要填写或核对内容的流程），内容须为 [AppDialog]。
 /// [sheet] 为 true 时安卓改用底部面板，内容须为 [AppDialog.sheet] 的 [AppDialog]。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
@@ -50,6 +51,7 @@ Future<T?> showAppDialog<T>({
   WidgetBuilder? builder,
   bool barrierDismissible = true,
   bool sheet = false,
+  bool form = false,
   bool actionSheet = false,
 }) {
   assert(
@@ -102,6 +104,16 @@ Future<T?> showAppDialog<T>({
       title: title!,
       content: content!,
       actions: actions!,
+    );
+  }
+  if (_cupertino(context) && form) {
+    return showAppSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      grouped: true,
+      root: true,
+      dismissible: barrierDismissible,
+      builder: builder!,
     );
   }
   return showDialog<T>(
@@ -203,7 +215,11 @@ class AppDialog<T> extends StatelessWidget {
     required this.actions,
     this.sheet = false,
     this.alert = false,
+    this.formChildren,
   });
+
+  /// iOS 底部表单里自带分组的内容，代替放在一张卡片里的 [content]。
+  final List<Widget>? formChildren;
 
   /// iOS 画成警告框；用于内容很少、只是多了一个输入框的流程。
   final bool alert;
@@ -276,39 +292,10 @@ class AppDialog<T> extends StatelessWidget {
         actions: actions,
       );
     }
-    final colors = AppColors.of(context);
-    final brightness = Theme.of(context).brightness;
-    final dark = brightness == Brightness.dark;
-    return AlertDialog(
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      backgroundColor: tsumugiSurface(colors, brightness),
-      shape: tsumugiDialogShape(colors),
+    return _CupertinoFormSheet<T>(
       title: title,
-      titleTextStyle: TextStyle(
-        color: colors.text,
-        fontSize: 17,
-        fontWeight: FontWeight.bold,
-      ),
-      content: content,
-      contentTextStyle: TextStyle(
-        color: dark || colors.highContrast
-            ? colors.textSecondary
-            : const Color(0xFF4D4D4D),
-        fontSize: 14,
-      ),
-      scrollable: true,
-      actionsAlignment: MainAxisAlignment.end,
-      buttonPadding: EdgeInsets.zero,
-      actionsOverflowButtonSpacing: 8,
-      actions: [
-        for (final (index, action) in actions.indexed)
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 8),
-            child: _PopupActionButton(action: action),
-          ),
-      ],
+      actions: actions,
+      children: formChildren ?? [_FormCard(child: content)],
     );
   }
 }
@@ -719,6 +706,8 @@ Future<T?> showAppSheet<T>({
   bool isScrollControlled = false,
   BoxConstraints? constraints,
   bool grouped = false,
+  bool dismissible = true,
+  bool root = false,
 }) {
   if (_fluent(context)) {
     final size = Overlay.of(context).context.size!;
@@ -750,9 +739,12 @@ Future<T?> showAppSheet<T>({
   );
   return showModalBottomSheet<T>(
     context: context,
-    // iPad 的侧边栏与标签栏在内容导航器之外，遮罩也要盖住它们。
-    useRootNavigator: CupertinoPadScope.of(context) != null,
+    // iPhone 的标签栏、iPad 的侧边栏在内容导航器之外，遮罩也要盖住它们。
+    useRootNavigator: root || CupertinoPadScope.of(context) != null,
     isScrollControlled: isScrollControlled,
+    isDismissible: dismissible,
+    enableDrag: dismissible,
+    useSafeArea: grouped,
     backgroundColor: grouped ? Colors.transparent : background,
     elevation: 0,
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)

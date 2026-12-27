@@ -23,6 +23,7 @@ Future<InstalledSource?> showImportSourceDialog(
   context: context,
   barrierDismissible: false,
   sheet: true,
+  form: true,
   builder: (_) => ImportSourceDialog(droppedPath: droppedPath),
 );
 
@@ -124,9 +125,12 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
-    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
+    final style = AppPlatformStyle.of(context);
+    final material = style == AppPlatformStyle.material;
+    final cupertino = style == AppPlatformStyle.cupertino;
     return AppDialog<InstalledSource>(
       sheet: true,
+      formChildren: preview == null ? _cupertinoInput() : null,
       subtitle: Text(preview == null ? '从文件、剪贴板或粘贴的内容导入。' : _origin),
       title: Text(preview == null ? '导入源' : _previewTitle(preview)),
       content: SizedBox(
@@ -154,11 +158,13 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             onPressed: _busy ? null : () => null,
             label: '取消',
           ),
-          AppDialogAction<InstalledSource>.stayOpen(
-            isDefault: true,
-            onPressed: _busy ? null : _parseText,
-            label: '下一步',
-          ),
+          // iOS 选好文件或读到剪贴板就直接进入核对。
+          if (!cupertino)
+            AppDialogAction<InstalledSource>.stayOpen(
+              isDefault: true,
+              onPressed: _busy ? null : _parseText,
+              label: '下一步',
+            ),
         ] else ...[
           if (material)
             AppDialogAction<InstalledSource>(
@@ -194,6 +200,33 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     ImportAction.upgrade => '更新源',
     ImportAction.reinstall => '覆盖源',
   };
+
+  /// iOS（ios.md §5.8）：两种来源各一行。
+  List<Widget> _cupertinoInput() => [
+    CupertinoGroup(
+      footer: '只导入你信任的源。源会以你的设备访问它声明的网站。',
+      children: [
+        CupertinoGroupRow(
+          leading: const AppIcon(Icons.file_open_outlined, size: 22),
+          title: const Text('从文件导入'),
+          disclosure: true,
+          enabled: !_busy,
+          onTap: _pickFile,
+        ),
+        CupertinoGroupRow(
+          leading: const AppIcon(Icons.content_paste, size: 22),
+          title: const Text('从剪贴板导入'),
+          disclosure: true,
+          enabled: !_busy,
+          onTap: _pasteClipboard,
+        ),
+      ],
+    ),
+    if (_errors case final errors?) ...[
+      const SizedBox(height: 12),
+      SourceMessageBox(messages: errors, error: true),
+    ],
+  ];
 
   List<Widget> _inputStep() => [
     AppTextField(

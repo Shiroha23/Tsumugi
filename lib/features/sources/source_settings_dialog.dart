@@ -17,6 +17,7 @@ Future<bool?> showSourceSettingsDialog(
   InstalledSource source,
 ) => showAppDialog<bool>(
   context: context,
+  form: true,
   builder: (_) => SourceSettingsDialog(source: source),
 );
 

@@ -36,6 +36,7 @@ Future<RepositoryInstallResult> showRepositoryInstallDialog(
       context: context,
       barrierDismissible: false,
       sheet: true,
+      form: true,
       builder: (_) => RepositoryInstallDialog(
         repository: repository,
         entry: entry,

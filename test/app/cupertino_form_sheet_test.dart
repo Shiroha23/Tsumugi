@@ -1,0 +1,167 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/app.dart';
+import 'package:tsumugi/features/sources/import_source_dialog.dart';
+import 'package:tsumugi/features/sources/source_settings_dialog.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+
+import '../features/app_harness.dart';
+import '../sources/runtime/runtime_support.dart';
+
+/// 非空时写成 PNG，供人工查看；参数同 cupertino_large_title_test。
+const _shotDir = String.fromEnvironment('SHOT_DIR');
+const _shotFont = String.fromEnvironment('SHOT_FONT');
+const _shotIcons = String.fromEnvironment('SHOT_ICONS');
+
+/// iOS 的底部表单（docs/design/ios.md §4.7）。
+void main() {
+  setUpAll(() async {
+    if (_shotFont.isEmpty) return;
+    for (final (family, path) in [
+      ('.AppleSystemUIFont', _shotFont),
+      (Icons.close.fontFamily!, _shotIcons),
+    ]) {
+      final bytes = File(path).readAsBytesSync();
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
+
+  final shotKey = GlobalKey();
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    if (_shotDir.isEmpty) return;
+    final boundary =
+        shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$_shotDir/$name.png');
+      await file.create(recursive: true);
+      await file.writeAsBytes(data!.buffer.asUint8List());
+    });
+  }
+
+  Future<AppHarness> open(WidgetTester tester) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.cupertino,
+    );
+    await app.pump(
+      tester,
+      size: const Size(390, 844),
+      app: RepaintBoundary(key: shotKey, child: const TsumugiApp()),
+    );
+    await tester.pumpAndSettle();
+    return app;
+  }
+
+  BuildContext page(WidgetTester tester) =>
+      tester.element(find.byType(Scaffold).last);
+
+  Finder button(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byType(CupertinoButton),
+  );
+
+  testWidgets('导入源：贴着屏幕底部的表单，两种来源各一行；从剪贴板读到后核对并安装', (tester) async {
+    var clipboard = '';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async =>
+          call.method == 'Clipboard.getData' ? {'text': clipboard} : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final app = await open(tester);
+    final result = showImportSourceDialog(page(tester));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(BottomSheet)).bottom, 844);
+    expect(
+      find.byType(AppNavigationBar).hitTestable(),
+      findsNothing,
+      reason: '遮罩盖住标签栏',
+    );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('下一步'), findsNothing);
+    expect(find.text('从文件导入'), findsOneWidget);
+    await shot(tester, 'import');
+
+    await tester.tap(find.text('从剪贴板导入'));
+    await tester.pumpAndSettle();
+    expect(find.text('剪贴板中没有文本'), findsOneWidget);
+
+    clipboard = fakeManifestJson('com.example.a', name: '源甲');
+    await tester.tap(find.text('从剪贴板导入'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('安装源'), findsOneWidget);
+    await shot(tester, 'import-preview');
+
+    // 「返回」回到选择来源。
+    await tester.tap(find.bySemanticsLabel('返回').last);
+    await tester.pumpAndSettle();
+    expect(find.text('从文件导入'), findsOneWidget);
+    await tester.tap(find.text('从剪贴板导入'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(button('安装'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect((await result)?.name, '源甲');
+    expect(find.byType(BottomSheet), findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('源设置：取消、保存在顶部，恢复默认在内容下方', (tester) async {
+    final app = await open(tester);
+    final source = (await tester.runAsync(
+      () => app.registry.importText(
+        File('test/fixtures/sources/settings_comic.json').readAsStringSync(),
+      ),
+    ))!;
+    showSourceSettingsDialog(page(tester), source);
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find.byType(BottomSheet));
+    final save = tester.getRect(button('保存'));
+    expect(save.top, sheet.top + 16);
+    expect(save.right, 374);
+    expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
+    expect(
+      tester.getTopLeft(find.text('恢复默认')).dy,
+      greaterThan(tester.getBottomLeft(find.text('保存后从下一次请求起生效。')).dy),
+    );
+    await shot(tester, 'settings');
+    // 键盘弹出时表单让到键盘上面。
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('恢复默认')).bottom,
+      lessThanOrEqualTo(844 - 300),
+    );
+    tester.view.resetViewInsets();
+    await tester.tap(find.bySemanticsLabel('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await app.dispose(tester);
+  });
+}

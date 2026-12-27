@@ -308,7 +308,8 @@ void main() {
     await choose(tester, '开始下载');
     expect(find.text('所选章节都已下载或已在队列中。'), findsOneWidget);
     await _shot(tester, 'download_dialog');
-    await choose(tester, '取消');
+    await tester.tap(find.bySemanticsLabel('取消'));
+    await tester.pumpAndSettle();
     expect(find.text('开始下载'), findsNothing);
   });
 

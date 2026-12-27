@@ -23,6 +23,7 @@ Future<int?> showDownloadDialog(
   required Detail detail,
 }) => showAppDialog<int>(
   context: context,
+  form: true,
   builder: (_) => DownloadDialog(item: item, detail: detail),
 );
 

@@ -17,6 +17,7 @@ Future<void> showNovelExportDialog(
 }) => showAppDialog<void>(
   context: context,
   barrierDismissible: false,
+  form: true,
   builder: (_) => NovelExportDialog(
     sourceId: sourceId,
     itemId: itemId,

@@ -18,6 +18,7 @@ Future<bool?> showPendingSourceDialog(
   context: context,
   barrierDismissible: false,
   sheet: true,
+  form: true,
   builder: (_) => PendingSourceDialog(pending: pending),
 );
 
