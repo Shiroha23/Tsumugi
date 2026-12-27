@@ -132,7 +132,11 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart run build_runner build
+      # iOS 的 release 构建不会自己排除测试插件。
+      - run: bash tool/release/drop_ios_test_plugins.sh
       - run: flutter build ios --release --no-codesign
+      - name: Check no test code
+        run: bash tool/release/check_ios_no_test_code.sh build/ios/iphoneos/Runner.app
       # 随包的 Mpv.framework 与 ios/libmpv.lock 固定的 Release 逐字节相同，且没有旧版构建的框架。
       - name: Check bundled libmpv
         run: bash tool/release/check_ios_libmpv.sh build/ios/iphoneos/Runner.app
