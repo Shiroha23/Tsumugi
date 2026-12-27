@@ -1,5 +1,80 @@
 part of 'adaptive.dart';
 
+/// 底部表单的卡片（docs/design/ios.md §4.7）：距屏幕边 8、四角 38，顶部有抓手；
+/// 键盘弹出时停在键盘上方。
+class _CupertinoSheetCard extends StatelessWidget {
+  const _CupertinoSheetCard({required this.child});
+
+  static const barrier = c.CupertinoDynamicColor.withBrightness(
+    color: Color(0x33000000),
+    darkColor: Color(0x73000000),
+  );
+
+  static const _margin = 8.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    const radius = BorderRadius.all(Radius.circular(38));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        _margin,
+        0,
+        _margin,
+        _margin + media.viewInsets.bottom,
+      ),
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          shape: RoundedSuperellipseBorder(borderRadius: radius),
+          shadows: [
+            BoxShadow(
+              color: Color(0x1F000000),
+              offset: Offset(0, -8),
+              blurRadius: 40,
+            ),
+          ],
+        ),
+        child: ClipRSuperellipse(
+          borderRadius: radius,
+          child: Material(
+            color: c.CupertinoColors.systemGroupedBackground.resolveFrom(
+              context,
+            ),
+            child: MediaQuery(
+              // 内容自己在底部留 24；卡片又高出 8，只补安全区多出的部分。
+              data: media
+                  .removeViewInsets(removeBottom: true)
+                  .copyWith(
+                    padding: media.padding.copyWith(
+                      bottom: math.max(0, media.padding.bottom - _margin - 24),
+                    ),
+                  ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: const ValueKey('sheet-grabber'),
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: ShapeDecoration(
+                      color: c.CupertinoColors.systemGrey3.resolveFrom(context),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                  Flexible(child: child),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// iOS 的底部表单（docs/design/ios.md §4.7）：左上取消或返回，右上主按钮，
 /// 其余操作放在内容下方。
 class _CupertinoFormSheet<T> extends StatelessWidget {
@@ -22,78 +97,74 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
         .where((a) => a != leave && (a.isDefault || a.isDestructive))
         .firstOrNull;
     final others = actions.where((a) => a != leave && a != primary);
-    final media = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.3,
-              child: SizedBox(
-                height: 44,
-                child: NavigationToolbar(
-                  leading: leave == null
-                      ? null
-                      : _LeaveButton(
-                          label: leave.label,
-                          onPressed: leave._activate(context),
-                        ),
-                  middle: Semantics(
-                    header: true,
-                    child: DefaultTextStyle.merge(
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        height: 22 / 17,
-                        letterSpacing: 0,
-                        fontWeight: systemWeight(context, FontWeight.w600),
-                        color: AppColors.of(context).text,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: SizedBox(
+              height: 44,
+              child: NavigationToolbar(
+                leading: leave == null
+                    ? null
+                    : _LeaveButton(
+                        label: leave.label,
+                        onPressed: leave._activate(context),
                       ),
-                      child: title,
+                middle: Semantics(
+                  header: true,
+                  child: DefaultTextStyle.merge(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 22 / 17,
+                      letterSpacing: 0,
+                      fontWeight: systemWeight(context, FontWeight.w600),
+                      color: AppColors.of(context).text,
+                    ),
+                    child: title,
+                  ),
+                ),
+                trailing: primary == null
+                    ? null
+                    : _PrimaryButton(
+                        label: primary.label,
+                        destructive: primary.isDestructive,
+                        onPressed: primary._activate(context),
+                      ),
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.paddingOf(context).bottom + 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...children,
+                for (final action in others)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: CupertinoActionButton(
+                      label: action.label,
+                      onPressed: action._activate(context),
                     ),
                   ),
-                  trailing: primary == null
-                      ? null
-                      : _PrimaryButton(
-                          label: primary.label,
-                          destructive: primary.isDestructive,
-                          onPressed: primary._activate(context),
-                        ),
-                ),
-              ),
+              ],
             ),
           ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                0,
-                16,
-                (media.viewInsets.bottom > 0 ? 0 : media.padding.bottom) + 24,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...children,
-                  for (final action in others)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: CupertinoActionButton(
-                        label: action.label,
-                        onPressed: action._activate(context),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

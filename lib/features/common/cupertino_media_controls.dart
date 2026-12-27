@@ -224,7 +224,7 @@ class CupertinoSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: SizedBox(

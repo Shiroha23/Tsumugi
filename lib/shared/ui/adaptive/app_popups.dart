@@ -699,7 +699,7 @@ class _PopupActionButton<T> extends StatelessWidget {
   }
 }
 
-/// [grouped] 只用于 iOS：灰底，里面放分组列表；只有一档高度，不显示抓手（ios.md §4.7）。
+/// [grouped] 只用于 iOS：灰底的圆角卡片，里面放分组列表（ios.md §4.7）。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -743,28 +743,25 @@ Future<T?> showAppSheet<T>({
     useRootNavigator: root || CupertinoPadScope.of(context) != null,
     isScrollControlled: isScrollControlled,
     isDismissible: dismissible,
-    enableDrag: dismissible,
+    // 下拉等同于取消（HIG「Sheets」）。
+    enableDrag: grouped || dismissible,
+    barrierColor: grouped
+        ? _CupertinoSheetCard.barrier.resolveFrom(context)
+        : null,
     useSafeArea: grouped,
     backgroundColor: grouped ? Colors.transparent : background,
     elevation: 0,
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    shape: tsumugiSheetShape,
+    shape: grouped ? const RoundedRectangleBorder() : tsumugiSheetShape,
     constraints: constraints,
-    clipBehavior: Clip.antiAlias,
+    clipBehavior: grouped ? Clip.none : Clip.antiAlias,
     showDragHandle: !grouped,
     builder: grouped
         ? (context) => c.CupertinoUserInterfaceLevel(
             data: c.CupertinoUserInterfaceLevelData.elevated,
-            child: Builder(
-              builder: (context) => ColoredBox(
-                color: c.CupertinoColors.systemGroupedBackground.resolveFrom(
-                  context,
-                ),
-                child: builder(context),
-              ),
-            ),
+            child: _CupertinoSheetCard(child: Builder(builder: builder)),
           )
         : builder,
   );

@@ -88,7 +88,17 @@ void main() {
     final app = await open(tester);
     final result = showImportSourceDialog(page(tester));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.byType(BottomSheet)).bottom, 844);
+    // 卡片距屏幕边 8，四角圆角 38，顶部有抓手（画板第 12 屏）。
+    final grabber = find.byKey(const ValueKey('sheet-grabber'));
+    final card = tester.getRect(
+      find.ancestor(of: grabber, matching: find.byType(ClipRSuperellipse)),
+    );
+    expect(card.left, 8);
+    expect(card.right, 382);
+    expect(card.bottom, 836);
+    // 高 5，上下各留 10。
+    expect(tester.getRect(grabber).top, card.top);
+    expect(tester.getSize(grabber).height, 25);
     expect(
       find.byType(AppNavigationBar).hitTestable(),
       findsNothing,
@@ -142,8 +152,8 @@ void main() {
     await tester.pumpAndSettle();
     final sheet = tester.getRect(find.byType(BottomSheet));
     final save = tester.getRect(button('保存'));
-    expect(save.top, sheet.top + 16);
-    expect(save.right, 374);
+    expect(save.top, sheet.top + 25);
+    expect(save.right, 366);
     expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
     expect(
       tester.getTopLeft(find.text('恢复默认')).dy,
@@ -156,12 +166,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getRect(find.text('恢复默认')).bottom,
-      lessThanOrEqualTo(844 - 300),
+      lessThanOrEqualTo(844 - 300 - 8),
     );
     tester.view.resetViewInsets();
     await tester.tap(find.bySemanticsLabel('取消'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
+    await app.dispose(tester);
+  });
+
+  testWidgets('往下拉等于取消，返回空', (tester) async {
+    final app = await open(tester);
+    final result = showImportSourceDialog(page(tester));
+    await tester.pumpAndSettle();
+    await tester.fling(
+      find.byKey(const ValueKey('sheet-grabber')),
+      const Offset(0, 300),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(await result, isNull);
     await app.dispose(tester);
   });
 }

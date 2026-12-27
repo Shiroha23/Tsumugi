@@ -204,17 +204,25 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   /// iOS（ios.md §5.8）：两种来源各一行。
   List<Widget> _cupertinoInput() => [
     CupertinoGroup(
-      footer: '只导入你信任的源。源会以你的设备访问它声明的网站。',
+      footer: '只导入你信任的源。导入前会显示源请求的权限。',
       children: [
         CupertinoGroupRow(
-          leading: const AppIcon(Icons.file_open_outlined, size: 22),
+          leading: AppIcon(
+            Icons.file_open_outlined,
+            size: 22,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           title: const Text('从文件导入'),
           disclosure: true,
           enabled: !_busy,
           onTap: _pickFile,
         ),
         CupertinoGroupRow(
-          leading: const AppIcon(Icons.content_paste, size: 22),
+          leading: AppIcon(
+            Icons.content_paste,
+            size: 22,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           title: const Text('从剪贴板导入'),
           disclosure: true,
           enabled: !_busy,
