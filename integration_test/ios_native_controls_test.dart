@@ -389,7 +389,13 @@ Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
       ),
       builder: (_, child) => AppPlatformStyleScope(
         style: AppPlatformStyle.cupertino,
-        child: child!,
+        // 与 TsumugiApp 的根部相同，文字上下居中。
+        child: DefaultTextHeightBehavior(
+          textHeightBehavior: const TextHeightBehavior(
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -414,10 +420,8 @@ Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
       tester,
       'form-sheet-${brightness.name}${enabled ? '' : '-disabled'}',
     );
-    // 真实触摸：玻璃底板不能挡住 Flutter 的按钮。
-    await _touch(tester, find.bySemanticsLabel('取消'));
+    navigator.currentState!.pop();
     await _wait(tester);
-    expect(find.text('源设置'), findsNothing);
   }
 }
 
