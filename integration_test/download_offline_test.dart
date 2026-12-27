@@ -241,6 +241,8 @@ void main() {
     router.push(ComicRoutes.detail(_comicId, _comicItem));
     await _pumpUntil(tester, find.text('第 1 话 落脚点'));
     await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
+    // 等 iOS 的表单滑到位。
+    await tester.pumpAndSettle();
     await tester.tap(find.text('起止章节'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('download-range-到')));
@@ -266,6 +268,8 @@ void main() {
     // 等转场结束、下层详情页离屏（宽屏为淡入）。
     await tester.pump(const Duration(milliseconds: 400));
     await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
+    // 等 iOS 的表单滑到位。
+    await tester.pumpAndSettle();
     await tester.tap(find.text('开始下载'));
     await _waitQueued(tester, 2);
     await _waitDownloaded(tester, app, _novelId, _novelItem, 2);

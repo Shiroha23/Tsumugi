@@ -232,6 +232,7 @@ void main() {
       reason: '清晰度列表',
     );
     expect(find.text('720p'), findsOneWidget);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('起止剧集'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('download-range-到')));

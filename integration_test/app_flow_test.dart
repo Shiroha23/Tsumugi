@@ -376,6 +376,8 @@ void main() {
         menu ? find.text('导出') : exportButton,
         find.text('导出小说'),
       );
+      // 等 iOS 的表单滑到位。
+      await _settleTransition(tester);
       if (txt) {
         await tester.tap(find.text('TXT'));
         await tester.pump();
