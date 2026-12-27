@@ -193,6 +193,38 @@ class _FormCard extends StatelessWidget {
   );
 }
 
+/// 表单顶部按钮的底（docs/design/ios.md §4.7）：iOS 26 起是液态玻璃，主按钮的玻璃
+/// 着色；更早的系统是灰底与实底。高 44。
+///
+/// 按钮要放在里面：按下与停用时变淡的是内容，玻璃不能改透明度。
+class CupertinoSheetButtonSurface extends StatelessWidget {
+  const CupertinoSheetButtonSurface({
+    super.key,
+    this.color,
+    required this.child,
+  });
+
+  /// 主按钮的颜色；停用时传 null，玻璃不着色。
+  final Color? color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: AppNativeControls.of(context)
+        ? CupertinoGlassSurface(radius: 22, tint: color, child: child)
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color:
+                  color ??
+                  c.CupertinoColors.secondarySystemFill.resolveFrom(context),
+              shape: const StadiumBorder(),
+            ),
+            child: child,
+          ),
+  );
+}
+
 class _LeaveButton extends StatelessWidget {
   const _LeaveButton({required this.label, required this.onPressed});
 
@@ -200,20 +232,19 @@ class _LeaveButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => _CupertinoPressable(
-    onPressed: onPressed,
-    child: Container(
-      width: 44,
-      height: 44,
-      decoration: ShapeDecoration(
-        color: c.CupertinoColors.secondarySystemFill.resolveFrom(context),
-        shape: const CircleBorder(),
-      ),
-      child: AppIcon(
-        label == '返回' ? Icons.arrow_back_ios_new_rounded : Icons.close_rounded,
-        size: 20,
-        color: AppColors.of(context).text,
-        semanticLabel: label,
+  Widget build(BuildContext context) => CupertinoSheetButtonSurface(
+    child: _CupertinoPressable(
+      onPressed: onPressed,
+      child: SizedBox.square(
+        dimension: 44,
+        child: AppIcon(
+          label == '返回'
+              ? Icons.arrow_back_ios_new_rounded
+              : Icons.close_rounded,
+          size: 20,
+          color: AppColors.of(context).text,
+          semanticLabel: label,
+        ),
       ),
     ),
   );
@@ -231,31 +262,32 @@ class _PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => _CupertinoPressable(
-    onPressed: onPressed,
-    child: Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: ShapeDecoration(
-        color: destructive
-            ? AppleColors.red.resolveFrom(context)
-            : AppColors.of(context).accent,
-        shape: const StadiumBorder(),
-      ),
-      child: Center(
-        widthFactor: 1,
-        child: Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 17,
-            height: 22 / 17,
-            letterSpacing: 0,
-            fontWeight: systemWeight(context, FontWeight.w600),
-            color: Colors.white,
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final colors = AppColors.of(context);
+    return CupertinoSheetButtonSurface(
+      color: !enabled
+          ? null
+          : destructive
+          ? AppleColors.red.resolveFrom(context)
+          : colors.accent,
+      child: _CupertinoPressable(
+        onPressed: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 17,
+              height: 22 / 17,
+              letterSpacing: 0,
+              fontWeight: systemWeight(context, FontWeight.w600),
+              color: enabled ? Colors.white : colors.text,
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

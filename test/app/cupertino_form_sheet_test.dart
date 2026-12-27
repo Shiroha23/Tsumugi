@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
+import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/sources/import_source_dialog.dart';
 import 'package:tsumugi/features/sources/source_settings_dialog.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -173,6 +174,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     await app.dispose(tester);
+  });
+
+  testWidgets('标题栏按钮：iOS 26 起是玻璃，主按钮着色；停用时不着色；旧系统是普通底色', (tester) async {
+    Future<void> pump({required bool native, required bool enabled}) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: AppPlatformStyle.cupertino,
+          child: AppNativeControlsScope(
+            enabled: native,
+            child: MaterialApp(
+              theme: buildTheme(
+                Brightness.light,
+                style: AppPlatformStyle.cupertino,
+              ),
+              home: Material(
+                child: AppDialog<void>(
+                  title: const Text('标题'),
+                  content: const Text('内容'),
+                  actions: [
+                    AppDialogAction<void>(label: '取消', onPressed: () {}),
+                    AppDialogAction<void>(
+                      label: '保存',
+                      isDefault: true,
+                      onPressed: enabled ? () {} : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    List<Color?> tints() => [
+      for (final glass in tester.widgetList<CupertinoGlassSurface>(
+        find.byType(CupertinoGlassSurface),
+      ))
+        glass.tint,
+    ];
+    await pump(native: true, enabled: true);
+    expect(tints(), [null, const Color(0xFF0088FF)]);
+    await pump(native: true, enabled: false);
+    expect(tints(), [null, null]);
+    // 玻璃组件自己的定时器。
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    await pump(native: false, enabled: true);
+    expect(tints(), isEmpty);
+    expect(
+      tester.getSize(find.byType(CupertinoSheetButtonSurface).first),
+      const Size(44, 44),
+    );
   });
 
   testWidgets('往下拉等于取消，返回空', (tester) async {
