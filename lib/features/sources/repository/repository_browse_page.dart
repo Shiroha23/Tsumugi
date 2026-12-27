@@ -8,6 +8,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
+import '../../../shared/ui/cupertino_search_bar.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
 import '../../../shared/ui/platform_style.dart';
@@ -454,13 +455,11 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
             ),
           ),
         if (repo.entries.isNotEmpty)
-          SliverToBoxAdapter(
-            child: CupertinoSearchField(
-              key: const ValueKey('repository-filter'),
-              hintText: '在此仓库中搜索',
-              onChanged: (value) =>
-                  setState(() => _query = value.trim().toLowerCase()),
-            ),
+          CupertinoPinnedSearch(
+            key: const ValueKey('repository-filter'),
+            hintText: '在此仓库中搜索',
+            onChanged: (value) =>
+                setState(() => _query = value.trim().toLowerCase()),
           ),
         if (visible.isEmpty)
           SliverToBoxAdapter(

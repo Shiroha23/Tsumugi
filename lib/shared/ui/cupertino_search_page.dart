@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'bold_text.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_motion.dart';
+import 'cupertino_search_bar.dart';
 
 /// iPhone 标签栏里的搜索页（docs/design/ios.md §4.5）：大标题随内容滚走，搜索框停在
 /// 安全区顶部，内容从它下面经过。停住或正在搜索时搜索框是玻璃，其余时候是灰底。
@@ -200,10 +200,7 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
         .clamp(maxScaleFactor: 60 / 34);
     final titleHeight = titleScaler.scale(34) * 41 / 34;
     _title = titleHeight + 8;
-    final fieldHeight = math.max(
-      44.0,
-      MediaQuery.textScalerOf(context).scale(17) * 22 / 17 + 22,
-    );
+    final fieldHeight = cupertinoSearchHeight(context);
     final background =
         theme.appBarTheme.backgroundColor ?? theme.scaffoldBackgroundColor;
 
@@ -224,31 +221,7 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
       ),
     );
 
-    final cancel = native
-        ? Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: SizedBox.square(
-              dimension: 44,
-              child: CupertinoGlassSurface(
-                radius: 22,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: _cancel,
-                  child: AppIcon(
-                    Icons.close_rounded,
-                    size: 20,
-                    semanticLabel: '取消',
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          )
-        : CupertinoButton(
-            padding: const EdgeInsets.only(left: 10),
-            onPressed: _cancel,
-            child: const Text('取消', maxLines: 1),
-          );
+    final cancel = CupertinoSearchCancel(onPressed: _cancel);
 
     return Scaffold(
       body: Stack(

@@ -11,6 +11,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_large_title.dart';
 import '../../shared/ui/cupertino_pad.dart';
+import '../../shared/ui/cupertino_search_bar.dart';
 import '../../shared/ui/cupertino_search_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
@@ -239,17 +240,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Padding(
             padding: insets,
-            // iPhone 的键盘没有收起键，又盖住标签栏：点输入框以外的地方收起。
-            child: TapRegion(
-              onTapOutside: (_) => _fieldFocus.unfocus(),
-              child: CupertinoSearchField(
-                key: const ValueKey('search-field'),
-                controller: _text,
-                focusNode: _fieldFocus,
-                autofocus: !_hasInitialQuery && !widget.tab,
-                onSubmitted: (_) => _submit(),
-                hintText: '搜索收藏和所有源',
-              ),
+            child: CupertinoSearchBar(
+              key: const ValueKey('search-field'),
+              controller: _text,
+              focusNode: _fieldFocus,
+              autofocus: !_hasInitialQuery && !widget.tab,
+              onSubmitted: (_) => _submit(),
+              onCancel: search.clear,
+              hintText: '搜索收藏和所有源',
             ),
           ),
           ?types,
