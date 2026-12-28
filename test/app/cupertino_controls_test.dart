@@ -645,22 +645,25 @@ void main() {
       expect(menus.single.method, 'show');
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('iOS 26：内容里有开关等控件的确认框仍由 Flutter 绘制', (tester) async {
-      await tester.pumpWidget(
-        button(
-          (context) => showAppDialog<void>(
-            context: context,
-            title: const Text('删除源'),
-            content: const Column(children: [Text('不可撤销')]),
-            actions: [AppDialogAction(label: '取消', onPressed: () {})],
-          ),
-          true,
-        ),
-      );
+    testWidgets('没有详细说明的问题也能弹出警告框：iOS 26 是系统的，旧系统由 Flutter 绘制', (tester) async {
+      final alerts = _mock('cn_alert', [
+        {'index': 0},
+      ]);
+      Future<void> problem(BuildContext context) async =>
+          showAppProblem(context, title: '还不支持音乐', message: '尚未支持');
+      await tester.pumpWidget(button(problem, true));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(alerts, hasLength(1));
+      expect(find.byType(c.CupertinoAlertDialog), findsNothing);
+
+      await tester.pumpWidget(button(problem, false));
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle();
       expect(find.byType(c.CupertinoAlertDialog), findsOneWidget);
-    });
+      expect(find.text('还不支持音乐'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('旧系统：清空类操作用操作表，取消返回其结果', (tester) async {
       bool? confirmed;

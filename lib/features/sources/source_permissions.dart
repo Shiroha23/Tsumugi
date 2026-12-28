@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 
 const loginStorageKeysTitle = '登录后读取的网页存储';
@@ -29,21 +30,35 @@ Future<bool> confirmNewSourcePermissions(
         title: Text(
           preview.newLoginStorageKeys.isEmpty ? '确认新增的主机' : '确认新增的源权限',
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (preview.newHosts.isNotEmpty) ...[
-              const Text('新增主机'),
-              for (final host in preview.newHosts) AppSelectableText(host),
-            ],
-            if (preview.newLoginStorageKeys.isNotEmpty) ...[
-              const Text(loginStorageKeysTitle),
-              for (final key in preview.newLoginStorageKeys)
-                AppSelectableText(key),
-            ],
-          ],
-        ),
+        content: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+            // iOS 的警告框只能放文字（ios.md §4.7）。
+            ? Text(
+                [
+                  if (preview.newHosts.isNotEmpty)
+                    ['新增主机', ...preview.newHosts].join('\n'),
+                  if (preview.newLoginStorageKeys.isNotEmpty)
+                    [
+                      loginStorageKeysTitle,
+                      ...preview.newLoginStorageKeys,
+                    ].join('\n'),
+                ].join('\n\n'),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (preview.newHosts.isNotEmpty) ...[
+                    const Text('新增主机'),
+                    for (final host in preview.newHosts)
+                      AppSelectableText(host),
+                  ],
+                  if (preview.newLoginStorageKeys.isNotEmpty) ...[
+                    const Text(loginStorageKeysTitle),
+                    for (final key in preview.newLoginStorageKeys)
+                      AppSelectableText(key),
+                  ],
+                ],
+              ),
         actions: [
           AppDialogAction(label: '取消', onPressed: () => false),
           AppDialogAction(
