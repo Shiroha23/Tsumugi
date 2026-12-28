@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tsumugi/app/app.dart' show appLocalizations;
+import 'package:tsumugi/l10n/l10n.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
@@ -38,7 +38,11 @@ const _pages = {
   '关于': MeRoutes.about,
 };
 
-Future<AppHarness> _open(WidgetTester tester, Size size) async {
+Future<AppHarness> _open(
+  WidgetTester tester,
+  Size size, {
+  Locale locale = localeZhHans,
+}) async {
   const results = [
     SearchItem(id: 'a', title: '收藏上的长标题适合检查文字放大后还能否正常换行'),
     SearchItem(id: 'b', title: '星空列车'),
@@ -91,6 +95,8 @@ Future<AppHarness> _open(WidgetTester tester, Size size) async {
     size: size,
     app: MaterialApp.router(
       routerConfig: app.router,
+      locale: locale,
+      supportedLocales: appLocales,
       localizationsDelegates: appLocalizations,
       theme: buildTheme(
         Brightness.light,
@@ -107,11 +113,14 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  for (final size in const [Size(320, 568), Size(390, 844), Size(820, 1180)]) {
-    testWidgets('最大辅助功能字号（AX5）各页不溢出 $size', (tester) async {
+  for (final (size, locale) in [
+    for (final size in const [Size(320, 568), Size(390, 844), Size(820, 1180)])
+      for (final locale in appLocales) (size, locale),
+  ]) {
+    testWidgets('最大辅助功能字号（AX5）各页不溢出 $size $locale', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 3.1;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final app = await _open(tester, size);
+      final app = await _open(tester, size, locale: locale);
       for (final MapEntry(key: name, value: path) in _pages.entries) {
         app.router.go(path);
         await tester.pumpAndSettle();
