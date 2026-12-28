@@ -702,6 +702,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 成功不另外提示、状态就近显示、撤销（暂不做） | HIG「Feedback」「Alerts」「Undo and redo」（没有明文谈提示条，§4.6 由此推出） |
 | 操作表、警告框的使用场合与按钮规则 | HIG「Action sheets」「Alerts」；UIKit `UIAlertController.preferredAction` |
 | 表单档位、抓手、下拉关闭、按钮位置、iPad 样式 | HIG「Sheets」；UIKit `UISheetPresentationController` |
+| 表单下面两角与屏幕圆角同心 | Apple「Adopting Liquid Glass」（嵌套元素的圆角与容器同心，表单在列；2026-12-28 核对）；UIKit `UIView.cornerConfiguration`、`UICornerRadius.containerConcentric`、`UIView.effectiveRadius(corner:)`（iOS 26 起） |
 | 上下文菜单 | HIG「Context menus」；UIKit `UIContextMenuInteraction` |
 | 按钮样式与角色 | HIG「Buttons」 |
 | 进度条与活动指示器 | HIG「Progress indicators」「Loading」；UIKit `UIRefreshControl` |
