@@ -4,6 +4,9 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' as c;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tsumugi/features/me/me_page.dart';
+import 'package:tsumugi/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/theme.dart';
@@ -307,47 +310,102 @@ void main() {
       }
     });
 
-    testWidgets('进入下级页时移出，返回时移入；末尾按标签栏的高度留白', (tester) async {
-      for (final native in [false, true]) {
+    for (final native in [false, true]) {
+      final system = native ? 'iOS 26' : '旧系统';
+
+      Future<AppHarness> open(WidgetTester tester) async {
         final app = AppHarness(
           FakeFactory(FakeSource.new),
           style: AppPlatformStyle.cupertino,
           nativeControls: native,
         );
         app.router.go(MeRoutes.root);
-        await app.pump(tester, size: const Size(390, 844));
-        final bar = find.byType(AppNavigationBar);
+        await app.pump(
+          tester,
+          size: const Size(390, 844),
+          app: Consumer(
+            builder: (_, ref, _) => MaterialApp.router(
+              theme: buildTheme(
+                Brightness.light,
+                style: AppPlatformStyle.cupertino,
+              ),
+              routerConfig: ref.watch(routerProvider),
+            ),
+          ),
+        );
+        return app;
+      }
+
+      final bar = find.byType(AppNavigationBar);
+      final page = find.byType(MePage);
+
+      /// 逐帧核对标签栏与旧页的左移一致，返回各帧的位置。
+      Future<List<double>> frames(WidgetTester tester, double top) async {
+        final positions = <double>[];
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          final position = tester.getTopLeft(bar);
+          expect(position.dx, closeTo(tester.getTopLeft(page).dx, .01));
+          expect(position.dy, top);
+          positions.add(position.dx);
+        }
+        return positions;
+      }
+
+      testWidgets('$system：进入下级页时随旧页左移，返回时滑回；末尾按标签栏的高度留白', (tester) async {
+        final app = await open(tester);
         final height = tester.getSize(bar).height;
-        final rest = tester.getTopLeft(bar).dy;
-        expect(rest, 844 - height);
+        final top = tester.getTopLeft(bar).dy;
+        expect(top, 844 - height);
         expect(
           MediaQuery.paddingOf(tester.element(find.text('历史'))).bottom,
           height,
         );
-        app.router.go(MeRoutes.history);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        // 上下不动：iOS 26 淡出，旧系统随旧页左移。
-        expect(tester.getTopLeft(bar).dy, rest);
-        expect(
-          tester.getTopLeft(bar).dx,
-          native ? 0 : inExclusiveRange(-390 * CupertinoMotion.parallax, 0),
-        );
-        final fade = find.ancestor(of: bar, matching: find.byType(Opacity));
         if (native) {
           expect(
-            tester.widget<Opacity>(fade.first).opacity,
-            inExclusiveRange(0, 1),
+            tester
+                .widget<CNTabBar>(find.byType(CNTabBar))
+                .autoHideOnPageTransition,
+            isFalse,
           );
         }
+
+        app.router.push(MeRoutes.history).ignore();
+        await tester.pump();
+        await tester.pump();
+        final out = await frames(tester, top);
+        expect(out.first, lessThan(0));
+        expect(out.last, lessThan(out.first));
+        expect(out.last, greaterThan(-390 * CupertinoMotion.parallax));
         await tester.pumpAndSettle();
         expect(bar, findsNothing);
-        app.router.go(MeRoutes.root);
+
+        app.router.pop();
+        await tester.pump();
+        final back = await frames(tester, top);
+        expect(back.last, greaterThan(back.first));
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(bar).dy, rest);
+        expect(tester.getTopLeft(bar), Offset(0, top));
         await app.dispose(tester);
-      }
-    });
+      });
+
+      testWidgets('$system：盖住整个外壳的页面进出时，标签栏也随旧页移动', (tester) async {
+        final app = await open(tester);
+        final top = tester.getTopLeft(bar).dy;
+        app.router.push(Routes.search).ignore();
+        await tester.pump();
+        await tester.pump();
+        final out = await frames(tester, top);
+        expect(out.last, lessThan(out.first));
+        await tester.pumpAndSettle();
+        app.router.pop();
+        await tester.pump();
+        await frames(tester, top);
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(bar), Offset(0, top));
+        await app.dispose(tester);
+      });
+    }
   });
 
   group('导航栏按钮', () {
@@ -587,22 +645,25 @@ void main() {
       expect(menus.single.method, 'show');
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('iOS 26：内容里有开关等控件的确认框仍由 Flutter 绘制', (tester) async {
-      await tester.pumpWidget(
-        button(
-          (context) => showAppDialog<void>(
-            context: context,
-            title: const Text('删除源'),
-            content: const Column(children: [Text('不可撤销')]),
-            actions: [AppDialogAction(label: '取消', onPressed: () {})],
-          ),
-          true,
-        ),
-      );
+    testWidgets('没有详细说明的问题也能弹出警告框：iOS 26 是系统的，旧系统由 Flutter 绘制', (tester) async {
+      final alerts = _mock('cn_alert', [
+        {'index': 0},
+      ]);
+      Future<void> problem(BuildContext context) async =>
+          showAppProblem(context, title: '还不支持音乐', message: '尚未支持');
+      await tester.pumpWidget(button(problem, true));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(alerts, hasLength(1));
+      expect(find.byType(c.CupertinoAlertDialog), findsNothing);
+
+      await tester.pumpWidget(button(problem, false));
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle();
       expect(find.byType(c.CupertinoAlertDialog), findsOneWidget);
-    });
+      expect(find.text('还不支持音乐'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('旧系统：清空类操作用操作表，取消返回其结果', (tester) async {
       bool? confirmed;

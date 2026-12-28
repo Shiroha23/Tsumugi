@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/theme/app_tokens.dart';
 import '../shared/ui/cupertino_motion.dart';
+import 'root_tab_bar.dart';
 
 /// iOS 的推入 / 返回与全屏模态（docs/design/ios.md §7）。
 ///
@@ -20,13 +21,19 @@ class CupertinoPageMotionBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => _PageMotion(
-    modal: route.fullscreenDialog,
-    dragging: route.popGestureInProgress,
-    animation: animation,
-    secondaryAnimation: secondaryAnimation,
-    child: child,
-  );
+  ) {
+    if (route.isFirst) {
+      RootPageMotion.maybeOf(context)
+          ?.attach(route.navigator!, secondaryAnimation);
+    }
+    return _PageMotion(
+      modal: route.fullscreenDialog,
+      dragging: route.popGestureInProgress,
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
+    );
+  }
 }
 
 class _PageMotion extends StatelessWidget {

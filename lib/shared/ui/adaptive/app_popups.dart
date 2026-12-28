@@ -56,13 +56,13 @@ Future<T?> showAppDialog<T>({
 }) {
   assert(
     builder == null
-        ? title != null && content != null && actions != null
+        ? title != null && actions != null
         : title == null && content == null && actions == null && icon == null,
   );
   Widget standard(BuildContext _) => AppDialog<T>(
     icon: icon,
     title: title!,
-    content: content!,
+    content: content ?? const SizedBox.shrink(),
     actions: actions!,
   );
   if (_fluent(context)) {
@@ -102,7 +102,7 @@ Future<T?> showAppDialog<T>({
     return _showCupertinoAlert<T>(
       context,
       title: title!,
-      content: content!,
+      content: content,
       actions: actions!,
     );
   }
@@ -214,15 +214,11 @@ class AppDialog<T> extends StatelessWidget {
     required this.content,
     required this.actions,
     this.sheet = false,
-    this.alert = false,
     this.formChildren,
   });
 
   /// iOS 底部表单里自带分组的内容，代替放在一张卡片里的 [content]。
   final List<Widget>? formChildren;
-
-  /// iOS 画成警告框；用于内容很少、只是多了一个输入框的流程。
-  final bool alert;
 
   /// 安卓画成底部面板的内容，与 [showAppDialog] 的 `sheet` 一起用。
   final bool sheet;
@@ -283,13 +279,6 @@ class AppDialog<T> extends StatelessWidget {
         actions: [
           for (final action in actions) _PopupActionButton(action: action),
         ],
-      );
-    }
-    if (alert) {
-      return _CupertinoAlert<T>(
-        title: title,
-        content: content,
-        actions: actions,
       );
     }
     return _CupertinoFormSheet<T>(
