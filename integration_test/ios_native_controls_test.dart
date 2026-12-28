@@ -9,6 +9,7 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart' show OptionalMethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
@@ -378,6 +379,13 @@ void main() {
 
 /// 应用自己的底部表单（docs/design/ios.md §4.7）。
 Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
+  // 距屏幕边 8 处的同心圆角：iPhone 17e 的屏幕圆角为 47.33，应为 39.33。
+  _report['concentric_radius'] = await tester.runAsync<double?>(
+    () =>
+        const OptionalMethodChannel('io.github.tsumugi/display')
+            .invokeMethod<double>('concentricRadius', 8.0),
+  );
+  debugPrint('concentric_radius: ${_report['concentric_radius']}');
   final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     MaterialApp(
@@ -419,6 +427,13 @@ Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
     await _shot(
       tester,
       'form-sheet-${brightness.name}${enabled ? '' : '-disabled'}',
+    );
+    // 带屏幕圆角，核对卡片下面两角与它同心。
+    await tester.runAsync(
+      () => _host('/shot', {
+        'name': '$_device-form-sheet-${brightness.name}-mask',
+        'mask': 'black',
+      }),
     );
     navigator.currentState!.pop();
     await _wait(tester);
