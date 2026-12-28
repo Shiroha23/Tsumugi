@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/fluent_layout.dart' show fluentRepositionCurve;
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/window_class.dart';
 import 'video_detail_sheet.dart';
@@ -47,6 +48,35 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   /// 上下排列与左右排列切换时保留倒序与滚动位置。
   final _episodes = GlobalKey();
   bool _detailOpen = false;
+
+  /// 平板与 Windows：画面与信息的滚动位置，右栏在与不在时各用一个。
+  final _wideScroll = ScrollController();
+  final _stackedScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _wideScroll.dispose();
+    _stackedScroll.dispose();
+    super.dispose();
+  }
+
+  /// 点了剧集：滚回顶部，看得到画面。
+  void _showPlayer() {
+    for (final controller in [_wideScroll, _stackedScroll]) {
+      if (!controller.hasClients || controller.offset <= 0) continue;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        controller.jumpTo(0);
+      } else {
+        controller
+            .animateTo(
+              0,
+              duration: const Duration(milliseconds: 250),
+              curve: fluentRepositionCurve,
+            )
+            .ignore();
+      }
+    }
+  }
 
   void _setDetail(bool open) => setState(() => _detailOpen = open);
 
@@ -127,25 +157,34 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
             )
           : null,
       player: widget.player,
-      panel: phone ? _phone(side: false) : _combined(24),
-      sidePanel: phone ? _phone(side: true) : _combined(16),
+      panel: phone ? _phone(side: false) : const SizedBox.shrink(),
+      sidePanel: phone ? _phone(side: true) : null,
       wide: phone
           ? null
           : (
               info: SafeArea(
                 top: false,
                 right: false,
-                child: SingleChildScrollView(child: VideoWideInfo(data: data)),
+                child: VideoWideInfo(data: data),
               ),
               episodes: _panel(fixedHeader: true),
+              stacked: _stacked,
+              controller: _wideScroll,
             ),
     );
   }
 
-  /// 平板与 Windows：信息与选集一起滚动。
-  Widget _combined(double horizontal) => _panel(
-    info: VideoWideInfo(data: widget.data, horizontal: horizontal),
-    horizontal: horizontal,
+  /// 平板与 Windows 的窄窗口：画面、信息与选集一起滚动。
+  Widget _stacked(Widget player) => _panel(
+    info: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        player,
+        VideoWideInfo(data: widget.data),
+      ],
+    ),
+    horizontal: 24,
+    controller: _stackedScroll,
   );
 
   /// 手机：作品名一行与选集；详情面板盖在它们上面。
@@ -185,6 +224,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     bool phone = false,
     double horizontal = 16,
     bool fixedHeader = false,
+    ScrollController? controller,
   }) {
     final data = widget.data;
     return VideoEpisodePanel(
@@ -194,12 +234,16 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
       readUnitIds: data.read,
       downloaded: data.downloaded,
       progress: data.progress,
-      onOpen: (at) => data.onOpen?.call(at),
+      onOpen: (at) {
+        data.onOpen?.call(at);
+        _showPlayer();
+      },
       onSwitchLine: (line) => data.onSwitchLine?.call(line),
       info: info,
       phone: phone,
       horizontal: horizontal,
       fixedHeader: fixedHeader,
+      controller: controller,
     );
   }
 }

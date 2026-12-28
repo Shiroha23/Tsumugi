@@ -32,6 +32,10 @@ import 'video_page_host.dart';
 const _phones = [AppPlatformStyle.material, AppPlatformStyle.cupertino];
 const _seen = Duration(milliseconds: 43210);
 
+/// 右栏的宽度。
+double _side(AppPlatformStyle style) =>
+    style == AppPlatformStyle.fluent ? 300 : 320;
+
 void main() {
   setUpAll(loadShotFonts);
 
@@ -386,48 +390,83 @@ void main() {
     await closeVideoApp(tester, app);
   });
 
-  testWidgets('Windows：窗口不够高时画面缩矮，信息仍在下方；特别矮才放到右侧', (tester) async {
-    final (app, players) = await videoApp(
+  testWidgets('平板与 Windows：画面与信息一起滚动，点剧集后回到画面', (tester) async {
+    // 画面高随宽度，都放不下整块信息。
+    const sizes = {
+      AppPlatformStyle.fluent: [Size(1301, 714), Size(720, 600)],
+      AppPlatformStyle.material: [Size(1280, 700), Size(820, 640)],
+      AppPlatformStyle.cupertino: [Size(1180, 660), Size(820, 640)],
+    };
+    for (final MapEntry(key: style, value: [wide, narrow]) in sizes.entries) {
+      for (final size in [wide, narrow]) {
+        final reason = '${style.name} $size';
+        final (app, players) = await videoApp(tester, style: style, size: size);
+        openItem(app);
+        // 等进入页面的转场完全结束，再量位置。
+        await pumpFrames(tester, 60);
+        final info = find.byType(VideoWideInfo);
+        final player = find.byWidgetPredicate(
+          (widget) =>
+              widget is SizedBox &&
+              widget.height != null &&
+              widget.width ==
+                  (size == wide ? size.width - _side(style) : size.width),
+        );
+        final before = tester.getRect(player.first);
+        final infoTop = tester.getRect(info).top;
+        expect(
+          before.height,
+          closeTo(before.width * 9 / 16, .1),
+          reason: reason,
+        );
+        expect(infoTop, closeTo(before.bottom, .1), reason: reason);
+        expect(infoTop, lessThan(size.height), reason: reason);
+
+        Future<void> wheel(Offset at, double by) async {
+          final mouse = TestPointer(1, PointerDeviceKind.mouse)..hover(at);
+          await tester.sendEventToBinding(mouse.scroll(Offset(0, by)));
+          await pumpFrames(tester, 60);
+        }
+
+        await wheel(before.topCenter + const Offset(0, 60), 60);
+        expect(
+          tester.getRect(player.first).top,
+          before.top - 60,
+          reason: reason,
+        );
+        expect(tester.getRect(info).top, infoTop - 60, reason: reason);
+
+        if (size == wide) {
+          // 右栏的剧集单独滚动。
+          await wheel(Offset(size.width - 100, size.height - 60), 80);
+          expect(tester.getRect(info).top, infoTop - 60, reason: reason);
+        } else {
+          // 剧集接在信息下面，跟着一起滚动。
+          await wheel(before.topCenter + const Offset(0, 60), 300);
+        }
+        await tester.tap(find.text('第5集').hitTestable());
+        await pumpFrames(tester, 60);
+        expect(tester.getRect(info).top, infoTop, reason: reason);
+        expect(players.single.starts, hasLength(2), reason: reason);
+        expect(tester.takeException(), isNull, reason: reason);
+        await closeVideoApp(tester, app);
+      }
+    }
+  });
+
+  testWidgets('Windows：窗口特别矮时画面不超出窗口，下面露出作品名', (tester) async {
+    final (app, _) = await videoApp(
       tester,
       style: AppPlatformStyle.fluent,
-      size: const Size(1301, 714),
+      size: const Size(1100, 480),
     );
     openItem(app);
-    // 等进入页面的转场完全结束，再量位置。
     await pumpFrames(tester, 60);
     final info = find.byType(VideoWideInfo);
-    double top() => tester.getRect(info).top;
-    double playerHeight() => top() - tester.getRect(find.byType(AppBar)).bottom;
-
-    Future<void> resize(Size size) async {
-      tester.view.physicalSize = size;
-      await pumpFrames(tester);
-      expect(tester.takeException(), isNull);
-    }
-
-    // 宽窗口：画面与信息在左，右边只有选集。
     expect(tester.getRect(info).left, 0);
-    expect(playerHeight(), lessThan((1301 - 300) * 9 / 16));
-    expect(714 - top(), closeTo(160, .1));
-
-    // 窄窗口：同样缩矮，信息在下方。
-    await resize(const Size(860, 600));
-    expect(tester.getRect(info).left, 0);
-    expect(600 - top(), closeTo(160, .1));
-
-    // 封面整张露出。
+    expect(480 - tester.getRect(info).top, closeTo(56, .1));
     final cover = find.descendant(of: info, matching: find.byType(CoverImage));
     expect(tester.getSize(cover), const Size(96, 128));
-    expect(tester.getRect(cover).bottom, lessThanOrEqualTo(600));
-
-    // 特别矮：信息在右栏。
-    await resize(const Size(1100, 480));
-    expect(tester.getRect(info).left, 1100 - 300);
-
-    // 够高：画面为完整的 16:9。
-    await resize(const Size(1280, 900));
-    expect(playerHeight(), closeTo(980 * 9 / 16, .1));
-    expect(players.single.starts, hasLength(1));
     await closeVideoApp(tester, app);
   });
 

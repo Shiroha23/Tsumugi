@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/platform_style.dart';
@@ -5,18 +7,31 @@ import '../../../shared/ui/platform_style.dart';
 // 为选集标题、线路和一行剧集留出空间。
 const _minStackedPanelHeight = 144.0;
 
-// 平板与 Windows：信息区露出整张封面（128 加上下边距 16）。
-const _minInfoHeight = 160.0;
+// 平板与 Windows：画面下方露出作品名，看得出下面还有内容。
+const _infoPeek = 56.0;
 
-// 平板与 Windows：窗口不够高时画面最多缩到这么高，再矮才改为左右排列。
-const _minPlayerHeight = 360.0;
+// 平板与 Windows：窗口再矮，画面也不低于这个高度。
+const _minPlayerHeight = 200.0;
+
+/// 平板与 Windows 的内容。
+///
+/// - `info`：作品信息，在画面下方，与画面一起滚动。
+/// - `episodes`：宽 ≥ 900 时的右栏，单独滚动。
+/// - `stacked`：更窄时的整页，画面、信息与选集一起滚动。
+/// - `controller`：宽 ≥ 900 时画面与信息的滚动位置。
+typedef VideoWideContent = ({
+  Widget info,
+  Widget episodes,
+  Widget Function(Widget player) stacked,
+  ScrollController controller,
+});
 
 /// 视频页的布局（architecture §5.2「视频详情与播放合并为一页」「移动端全屏」）。
 ///
-/// - 宽 ≥ 900 且给了 [wide]：左边上为 16:9 的播放器、下为信息，右边为选集。
-/// - 更窄：满宽 16:9 的播放器在上方，[panel] 占据剩余高度。
-/// - 画面下方不够高：给了 [wide] 时先把画面缩矮，留出 160，画面高不低于 360；
-///   仍放不下，或没有给 [wide]（手机横屏）时，画面在左，[sidePanel] 在右。
+/// - 平板与 Windows（给了 [wide]）：16:9 的画面与信息一起滚动。宽 ≥ 900 时选集在右栏；
+///   更窄时选集接在信息下面，也一起滚动。
+/// - 手机：满宽 16:9 的画面固定在上方，[panel] 占据剩余高度；下方不足 144（如手机横屏）时，
+///   画面在左，[sidePanel] 在右。
 /// - 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
 ///
 /// 右栏 Fluent 宽 300，其他样式宽 320。[player] 应带 `GlobalKey`，切换时保留状态。
@@ -27,7 +42,7 @@ class VideoPlayerLayout extends StatelessWidget {
     this.appBar,
     this.scaffold,
     required this.player,
-    required this.panel,
+    this.panel = const SizedBox.shrink(),
     Widget? sidePanel,
     this.wide,
     required this.onExitFullscreen,
@@ -43,7 +58,7 @@ class VideoPlayerLayout extends StatelessWidget {
   final Widget player;
   final Widget panel;
   final Widget sidePanel;
-  final ({Widget info, Widget episodes})? wide;
+  final VideoWideContent? wide;
   final VoidCallback onExitFullscreen;
 
   /// 为 false 时返回键调用 [onBlockedPop] 而不离开页面。
@@ -99,39 +114,37 @@ class VideoPlayerLayout extends StatelessWidget {
       padding: EdgeInsets.only(right: inset),
       child: child,
     );
-    // 上下排列时画面的高度；放不下时为 null。
-    double? playerHeight(double width) {
-      final full = width * 9 / 16;
-      final room =
-          constraints.maxHeight -
-          (wide == null ? _minStackedPanelHeight : _minInfoHeight);
-      if (full <= room) return full;
-      return wide != null && room >= _minPlayerHeight ? room : null;
-    }
-
-    if (wide case final wide?
-        when width >= 900 && playerHeight(width - sideWidth) != null) {
+    if (wide case final wide?) {
+      final besides = width >= 900;
+      final playerWidth = besides ? width - sideWidth : width;
+      final sized = SizedBox(
+        width: playerWidth,
+        height: math.min(
+          playerWidth * 9 / 16,
+          math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+        ),
+        child: inner(right: besides, bottom: true),
+      );
+      if (!besides) return wide.stacked(sized);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: playerHeight(width - sideWidth),
-                  child: inner(right: true, bottom: true),
-                ),
-                Expanded(child: wide.info),
-              ],
+            child: SingleChildScrollView(
+              controller: wide.controller,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [sized, wide.info],
+              ),
             ),
           ),
           side(wide.episodes),
         ],
       );
     }
-    final height = width >= 900 ? null : playerHeight(width);
-    if (height == null) {
+    final height = width * 9 / 16;
+    if (width >= 900 ||
+        constraints.maxHeight - height < _minStackedPanelHeight) {
       return Row(
         children: [
           Expanded(child: inner(right: true)),

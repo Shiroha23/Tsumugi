@@ -518,12 +518,9 @@ class VideoDetailContent extends StatelessWidget {
 
 /// 平板与 Windows 的作品信息：作品名与带文字的收藏、下载，简介可展开。
 class VideoWideInfo extends StatelessWidget {
-  const VideoWideInfo({super.key, required this.data, this.horizontal = 24});
+  const VideoWideInfo({super.key, required this.data});
 
   final VideoPageData data;
-
-  /// 左右边距，与同一列里的选集对齐。
-  final double horizontal;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -612,7 +609,7 @@ class VideoWideInfo extends StatelessWidget {
       ],
     );
     final gap = fluent ? 10.0 : 14.0;
-    // 右栏里太窄，封面旁边只放作品名；其他情况封面在整块信息的左边。
+    // 窄窗口里，封面旁边只放作品名；其他情况封面在整块信息的左边。
     final cover = loading
         ? SkeletonBox(
             width: _coverSize.width,
@@ -678,7 +675,7 @@ class VideoWideInfo extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: horizontal,
+        horizontal: 24,
         vertical: style == AppPlatformStyle.cupertino ? 20 : 16,
       ),
       child: narrow ? info : beside(info),

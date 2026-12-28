@@ -32,6 +32,7 @@ class VideoEpisodePanel extends StatefulWidget {
     this.horizontal = 16,
     this.fixedHeader = false,
     this.shrinkWrap = false,
+    this.controller,
   });
 
   /// 为 null 时显示骨架。
@@ -61,6 +62,9 @@ class VideoEpisodePanel extends StatefulWidget {
 
   /// 安卓：放在底部面板里时按内容取高。
   final bool shrinkWrap;
+
+  /// 代替面板自己的滚动控制器。
+  final ScrollController? controller;
 
   @override
   State<VideoEpisodePanel> createState() => _VideoEpisodePanelState();
@@ -159,7 +163,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                   MediaQuery.textScalerOf(context).scale(10) <= 13);
       final count = _loading ? 12 : _units.length;
       final list = CustomScrollView(
-        controller: _scroll,
+        controller: widget.controller ?? _scroll,
         shrinkWrap: widget.shrinkWrap,
         slivers: [
           if (!fixed) ...[

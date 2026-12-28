@@ -27,6 +27,7 @@ void main() {
     bool loading = false,
     bool sheet = false,
     String? menu,
+    double scroll = 0,
   }) async {
     tester.view.padding = switch (style) {
       AppPlatformStyle.fluent => FakeViewPadding.zero,
@@ -57,6 +58,12 @@ void main() {
       await tester.tap(find.text('详情 ›'));
       await pumpFrames(tester, 20);
     }
+    if (scroll > 0) {
+      final wheel = TestPointer(9, PointerDeviceKind.mouse)
+        ..hover(const Offset(200, 200));
+      await tester.sendEventToBinding(wheel.scroll(Offset(0, scroll)));
+      await pumpFrames(tester, 10);
+    }
     if (style == AppPlatformStyle.fluent && !loading) {
       // 鼠标移到画面上，控件才显示。
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -83,6 +90,20 @@ void main() {
       menu: '1.0×',
     );
   });
+  for (final (name, size) in const [
+    ('fluent-low-scrolled', Size(1301, 714)),
+    ('fluent-narrow-scrolled', Size(860, 600)),
+  ]) {
+    testWidgets('$name 滚到底', (tester) async {
+      await run(
+        tester,
+        name,
+        style: AppPlatformStyle.fluent,
+        size: size,
+        scroll: 200,
+      );
+    });
+  }
   testWidgets('fluent 画面窄于 640', (tester) async {
     await run(
       tester,
