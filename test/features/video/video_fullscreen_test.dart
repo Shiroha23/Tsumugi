@@ -328,18 +328,12 @@ void main() {
         volumeChanges: const Stream.empty(),
         onPrevious: () {},
         onNext: () {},
-        subtitle: AppButton(
-          variant: AppButtonVariant.secondary,
-          onPressed: () {},
-          child: const Text('字幕'),
-        ),
-        options: [
-          for (final (tooltip, label) in [('清晰度', '1080P'), ('倍速', '1.0×')])
-            AppMenuButton<String>(
-              tooltip: tooltip,
-              onSelected: (_) {},
-              items: [AppMenuItem(value: label, label: label)],
-              child: Text(label),
+        menus: [
+          for (final (label, text) in [('清晰度', '1080P'), ('倍速', '1.0×')])
+            FluentVideoMenu(
+              label: label,
+              text: text,
+              items: [AppMenuItem(value: () {}, label: text)],
             ),
         ],
       );

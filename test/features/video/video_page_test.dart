@@ -1,0 +1,644 @@
+// 视频页：打开即播、续播、换集、详情面板与离开（architecture §5.2「视频详情与播放合并为一页」）。
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/router.dart';
+import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/source_home/source_home_routes.dart';
+import 'package:tsumugi/features/video/player/video_detail_sheet.dart';
+import 'package:tsumugi/features/video/player/video_episode_panel.dart';
+import 'package:tsumugi/features/video/player/video_page_info.dart';
+import 'package:tsumugi/features/video/player/video_player_page.dart';
+import 'package:tsumugi/features/video/video_page.dart';
+import 'package:tsumugi/features/video/video_routes.dart';
+import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/cupertino_motion.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/widgets/source_error_view.dart';
+import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/sources/model/content.dart';
+import 'package:tsumugi/sources/source.dart';
+
+import '../../app/android_test_host.dart' show shot, springAt;
+import '../../shot_fonts.dart';
+import '../../tooltip_finder.dart';
+import '../app_harness.dart';
+import 'video_page_host.dart';
+
+const _phones = [AppPlatformStyle.material, AppPlatformStyle.cupertino];
+const _seen = Duration(milliseconds: 43210);
+
+void main() {
+  setUpAll(loadShotFonts);
+
+  Size sizeOf(AppPlatformStyle style) => style == AppPlatformStyle.fluent
+      ? const Size(1200, 800)
+      : const Size(390, 844);
+
+  void openItem(AppHarness app) =>
+      app.router.push(VideoRoutes.item(videoSource, videoItem)).ignore();
+
+  String playing(WidgetTester tester) => tester
+      .widget<VideoEpisodePanel>(find.byType(VideoEpisodePanel))
+      .playlist!
+      .unitAt(
+        tester
+            .widget<VideoEpisodePanel>(find.byType(VideoEpisodePanel))
+            .current!,
+      )!
+      .title;
+
+  Future<ItemProgress?> saved(WidgetTester tester, AppHarness app) =>
+      tester.runAsync<ItemProgress?>(
+        () => app.container
+            .read(historyRepositoryProvider)
+            .latestProgress(videoSource, videoItem),
+      );
+
+  group('地址', () {
+    test('剧集与位置放在查询参数里，特殊字符能还原', () {
+      final uri = Uri.parse(
+        VideoRoutes.episode(videoSource, videoItem, unitId(1, 3), position: 9),
+      );
+      expect(uri.pathSegments, ['video', videoSource, videoItem]);
+      expect(uri.queryParameters, {'ep': unitId(1, 3), 'pos': '9'});
+      expect(
+        VideoRoutes.episode('s', 'i', 'u', position: 0),
+        '/video/s/i?ep=u',
+      );
+    });
+
+    test('旧播放地址转到新地址，保留剧集与位置', () {
+      final old =
+          '/video/s/${Uri.encodeComponent(videoItem)}/play/'
+          '${Uri.encodeComponent(unitId(1, 3))}';
+      expect(
+        legacyRedirect(Uri.parse('$old?pos=1200')),
+        VideoRoutes.episode('s', videoItem, unitId(1, 3), position: 1200),
+      );
+      expect(
+        legacyRedirect(Uri.parse(old)),
+        VideoRoutes.episode('s', videoItem, unitId(1, 3)),
+      );
+      expect(legacyRedirect(Uri.parse('/video/s/i?ep=u')), isNull);
+    });
+  });
+
+  for (final style in AppPlatformStyle.values) {
+    group(style.name, () {
+      for (final origin in [MeRoutes.history, Routes.library]) {
+        testWidgets('从 $origin 打开直接从记录处播放，返回回到原处并停播', (tester) async {
+          final (app, players) = await videoApp(
+            tester,
+            style: style,
+            size: sizeOf(style),
+            progress: (unit: unitId(1, 3), position: _seen.inMilliseconds),
+          );
+          app.router.go(origin);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(videoTitle).first);
+          await pumpFrames(tester);
+          expect(find.byType(VideoPage), findsOneWidget);
+          expect(players.single.starts, [_seen]);
+          expect(playing(tester), '第3集');
+          players.single.setPosition(const Duration(seconds: 64));
+          await tester.pump();
+          app.router.pop();
+          await pumpFrames(tester, 20);
+          expect(app.router.state.uri.path, origin);
+          expect(find.byType(VideoPlayerPage), findsNothing);
+          final progress = await saved(tester, app);
+          expect((progress?.unitId, progress?.position), (unitId(1, 3), 64000));
+          await closeVideoApp(tester, app);
+        });
+      }
+
+      testWidgets('没看过时从第一集开头播放；页内换集不改地址', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        expect(players.single.starts, [Duration.zero]);
+        expect(playing(tester), '第1集');
+        final location = app.router.state.uri.toString();
+        await tester.tap(find.text('第5集'));
+        await pumpFrames(tester);
+        expect(playing(tester), '第5集');
+        expect(players.single.starts, hasLength(2));
+        expect(app.router.state.uri.toString(), location);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('详情到达前先显示标题与骨架，之后才创建播放器', (tester) async {
+        final detail = Completer<Detail>();
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          onDetail: (_) => detail.future,
+        );
+        app.router
+            .push(
+              VideoRoutes.item(videoSource, videoItem),
+              extra: const SearchItem(id: videoItem, title: '入口标题'),
+            )
+            .ignore();
+        await pumpFrames(tester);
+        expect(players, isEmpty);
+        expect(find.text('入口标题'), findsWidgets);
+        expect(find.byType(VideoPlayerLoading), findsOneWidget);
+        detail.complete(videoDetail());
+        await pumpFrames(tester);
+        expect(players, hasLength(1));
+        expect(find.text(videoTitle), findsWidgets);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('详情取不到：整页说明，重试后播放', (tester) async {
+        var fail = true;
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          onDetail: (_) async => fail
+              ? throw const SourceException(SourceErrorCode.network)
+              : videoDetail(),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        expect(find.byType(SourceErrorView), findsOneWidget);
+        expect(players, isEmpty);
+        fail = false;
+        await tester.tap(find.text('重试'));
+        await pumpFrames(tester);
+        expect(players.single.starts, [Duration.zero]);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('剧集已不存在：不播放，另选一集后播放', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          onContent: (id) async => id == '没有了'
+              ? throw const SourceException(SourceErrorCode.parse)
+              : videoContent,
+        );
+        app.router
+            .push(VideoRoutes.episode(videoSource, videoItem, '没有了'))
+            .ignore();
+        await pumpFrames(tester);
+        expect(find.text('找不到这一集'), findsOneWidget);
+        expect(players.single.starts, isEmpty);
+        await tester.tap(find.text('第2集'));
+        await pumpFrames(tester);
+        expect(find.text('找不到这一集'), findsNothing);
+        expect(players.single.starts, [Duration.zero]);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('没有剧集：画面处说明，仍可收藏', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          onDetail: (_) async => videoDetail(lines: 1, episodes: 0),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        expect(
+          find.descendant(
+            of: find.byType(VideoPlayerNotice),
+            matching: find.text('没有剧集'),
+          ),
+          findsOneWidget,
+        );
+        expect(players, isEmpty);
+        await tester.tap(findAction('收藏'));
+        await pumpFrames(tester);
+        expect(
+          await tester.runAsync(
+            () => app.container.read(
+              isInLibraryProvider(videoSource, videoItem).future,
+            ),
+          ),
+          isTrue,
+        );
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('点源名先暂停并保存，打开源主页；返回后不自动继续', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        final player = players.single;
+        player.setPosition(const Duration(seconds: 64));
+        await tester.pump();
+        if (style != AppPlatformStyle.fluent) {
+          await tester.tap(find.text('详情 ›'));
+          await pumpFrames(tester, 20);
+        }
+        await tester.tap(find.textContaining('示例影视').hitTestable().last);
+        await pumpFrames(tester, 20);
+        expect(tester.takeException(), isNull);
+        expect(app.router.state.uri.path, SourceHomeRoutes.path(videoSource));
+        expect(player.state.playing, isFalse);
+        expect((await saved(tester, app))?.position, 64000);
+        app.router.pop();
+        await pumpFrames(tester, 20);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(VideoPlayerPage).hitTestable(), findsOneWidget);
+        expect(player.state.playing, isFalse);
+        expect(players, hasLength(1));
+        // 回来后换集照常播放。
+        if (style != AppPlatformStyle.fluent) {
+          await tester.tap(findTooltip('关闭'));
+          await pumpFrames(tester, 20);
+        }
+        await tester.tap(find.text('第2集'));
+        await pumpFrames(tester);
+        expect(player.state.playing, isTrue);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('倒序只影响显示', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        Offset at(String title) => tester.getTopLeft(find.text(title));
+        final before = at('第1集');
+        await tester.tap(find.text('倒序'));
+        await tester.pump();
+        expect(find.text('正序'), findsOneWidget);
+        expect(at('第12集').dy, before.dy);
+        expect(playing(tester), '第1集');
+        expect(players.single.starts, hasLength(1));
+        await tester.tap(find.text('第12集'));
+        await pumpFrames(tester);
+        expect(playing(tester), '第12集');
+        await closeVideoApp(tester, app);
+      });
+    });
+  }
+
+  testWidgets('地址里的剧集与位置优先于记录', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      progress: (unit: unitId(1, 3), position: _seen.inMilliseconds),
+    );
+    app.router
+        .push(
+          VideoRoutes.episode(
+            videoSource,
+            videoItem,
+            unitId(2, 4),
+            position: 5000,
+          ),
+        )
+        .ignore();
+    await pumpFrames(tester);
+    expect(players.single.starts, [const Duration(seconds: 5)]);
+    expect(playing(tester), '第4集');
+    expect(find.text('线路 2'), findsOneWidget);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('看完的一集（记录位置为 0）从头播放', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      progress: (unit: unitId(1, 3), position: 0),
+    );
+    app.router.go(MeRoutes.history);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(videoTitle).first);
+    await pumpFrames(tester);
+    expect(playing(tester), '第3集');
+    expect(players.single.starts, [Duration.zero]);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('记录的剧集已移除时，从第一集开始', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      progress: (unit: '没有了', position: 5000),
+    );
+    openItem(app);
+    await pumpFrames(tester);
+    expect(playing(tester), '第1集');
+    expect(players.single.starts, [Duration.zero]);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('离线：用下载时的详情，播放已下载的剧集', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      onDetail: (_) async =>
+          throw const SourceException(SourceErrorCode.network),
+      onContent: (_) async =>
+          throw const SourceException(SourceErrorCode.network),
+      downloads: FakeVideoDownloads(
+        (id) async => id == unitId(1, 2) ? FakeVideoDownloads.local : null,
+        snapshot: videoDetail(),
+      ),
+      progress: (unit: unitId(1, 2), position: _seen.inMilliseconds),
+    );
+    openItem(app);
+    await pumpFrames(tester);
+    expect(playing(tester), '第2集');
+    expect(players.single.starts, [_seen]);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('加载中点源名离开，迟到的视频打开后保持暂停', (tester) async {
+    final content = Completer<MediaContent>();
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.fluent,
+      size: const Size(1200, 800),
+      onContent: (_) => content.future,
+    );
+    openItem(app);
+    await pumpFrames(tester);
+    await tester.tap(find.text('示例影视').hitTestable().last);
+    await pumpFrames(tester, 20);
+    content.complete(videoContent);
+    await pumpFrames(tester);
+    expect(players.single.state.playing, isFalse);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('手机：选集多时打开就滚到正在播放的一集，作品名与标题不动', (tester) async {
+    for (final style in _phones) {
+      final (app, _) = await videoApp(
+        tester,
+        style: style,
+        onDetail: (_) async => videoDetail(episodes: 200),
+        progress: (unit: unitId(1, 150), position: 1000),
+      );
+      openItem(app);
+      await pumpFrames(tester);
+      final cell = tester.getRect(find.text('第150集'));
+      expect(cell.top, greaterThan(400));
+      expect(cell.bottom, lessThan(844));
+      expect(find.text('详情 ›').hitTestable(), findsOneWidget);
+      expect(find.text('倒序').hitTestable(), findsOneWidget);
+      await closeVideoApp(tester, app);
+    }
+  });
+
+  testWidgets('手机：只有一集时没有选集与「详情」，直接显示简介', (tester) async {
+    for (final style in _phones) {
+      final (app, _) = await videoApp(
+        tester,
+        style: style,
+        onDetail: (_) async => videoDetail(lines: 1, episodes: 1),
+      );
+      openItem(app);
+      await pumpFrames(tester);
+      expect(find.byType(VideoEpisodePanel), findsNothing);
+      expect(find.text('详情 ›'), findsNothing);
+      expect(find.byType(VideoInlineDetail), findsOneWidget);
+      await closeVideoApp(tester, app);
+    }
+  });
+
+  testWidgets('视频没有「查看详情」', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.fluent,
+      size: const Size(1200, 800),
+      progress: (unit: unitId(1, 3), position: 1000),
+    );
+    app.router.go(MeRoutes.history);
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getCenter(find.text(videoTitle)),
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('删除记录'), findsWidgets);
+    expect(find.text('查看详情'), findsNothing);
+    await closeVideoApp(tester, app);
+
+    final (phone, _) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      progress: (unit: unitId(1, 3), position: 1000),
+    );
+    for (final origin in [MeRoutes.history, Routes.library]) {
+      phone.router.go(origin);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text(videoTitle).first);
+      await tester.pumpAndSettle();
+      expect(find.text('详情'), findsNothing, reason: origin);
+      expect(find.text('查看详情'), findsNothing, reason: origin);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    expect(players, isEmpty);
+    await closeVideoApp(tester, phone);
+  });
+
+  group('详情面板', () {
+    Rect area(WidgetTester tester) =>
+        tester.getRect(find.byType(VideoDetailSheet));
+    final sheet = find.byKey(const ValueKey('video-detail-sheet'));
+
+    for (final style in _phones) {
+      testWidgets('${style.name}：铺满画面下方，只能用关闭按钮关闭，播放不中断', (tester) async {
+        final (app, players) = await videoApp(tester, style: style);
+        openItem(app);
+        await pumpFrames(tester);
+        await tester.tap(find.text('详情 ›'));
+        await pumpFrames(tester, 20);
+        expect(tester.getRect(sheet), area(tester));
+        expect(find.text('第2集').hitTestable(), findsNothing);
+        // 往下拖不会关闭。
+        await tester.dragFrom(
+          tester.getTopLeft(sheet) + const Offset(80, 24),
+          const Offset(0, 300),
+        );
+        await pumpFrames(tester, 20);
+        expect(tester.getRect(sheet), area(tester));
+        await tester.tap(findTooltip('关闭'));
+        await pumpFrames(tester, 20);
+        expect(sheet, findsNothing);
+        expect(find.text('第2集').hitTestable(), findsOneWidget);
+        expect(players.single.pauses, 0);
+        await closeVideoApp(tester, app);
+      });
+
+      for (final reduce in [false, true]) {
+        testWidgets('${style.name}：弹出与收起逐帧，减弱动态 $reduce', (tester) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              FakeAccessibilityFeatures(disableAnimations: reduce);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          final material = style == AppPlatformStyle.material;
+          final (app, _) = await videoApp(tester, style: style);
+          openItem(app);
+          await pumpFrames(tester);
+          final boundary = find
+              .ancestor(
+                of: find.byType(VideoPage),
+                matching: find.byType(RepaintBoundary),
+              )
+              .first;
+
+          Future<void> run({required bool open}) async {
+            await tester.tap(open ? find.text('详情 ›') : findTooltip('关闭'));
+            await tester.pump();
+            for (var ms = 0; ms <= 320; ms += 40) {
+              final from = open ? 0.0 : 1.0;
+              final to = 1 - from;
+              final double expected;
+              if (reduce) {
+                expected = material
+                    ? to
+                    : from + (to - from) * (ms / 250).clamp(0, 1);
+              } else if (material) {
+                expected = springAt(
+                  open
+                      ? Springs.expressiveDefaultSpatial
+                      : Springs.expressiveFastEffects,
+                  from,
+                  to,
+                  ms,
+                );
+              } else {
+                expected = CupertinoMotion.modal
+                    .simulation(from: from, to: to, velocity: 0)
+                    .x(ms / 1000);
+              }
+              final visible = sheet.evaluate().isNotEmpty;
+              final box = area(tester);
+              if (reduce && !material) {
+                final opacity = !visible
+                    ? 0.0
+                    : tester
+                          .widget<Opacity>(
+                            find
+                                .ancestor(
+                                  of: sheet,
+                                  matching: find.byType(Opacity),
+                                )
+                                .first,
+                          )
+                          .opacity;
+                expect(opacity, closeTo(expected, .01), reason: '$ms ms');
+                if (visible) expect(tester.getRect(sheet).top, box.top);
+              } else {
+                final shown = visible
+                    ? 1 - (tester.getRect(sheet).top - box.top) / box.height
+                    : 0.0;
+                // 弹簧越过终点的部分截掉，面板底下不露缝。
+                expect(
+                  shown,
+                  closeTo(expected.clamp(0, 1), .01),
+                  reason: '$ms ms',
+                );
+              }
+              await shot(
+                tester,
+                boundary,
+                'sheet-${style.name}-${reduce ? 'reduce' : 'full'}-'
+                '${open ? 'open' : 'close'}-${'$ms'.padLeft(3, '0')}',
+              );
+              await tester.pump(const Duration(milliseconds: 40));
+            }
+            await pumpFrames(tester, 20);
+          }
+
+          await run(open: true);
+          await run(open: false);
+          await closeVideoApp(tester, app);
+        });
+      }
+    }
+
+    testWidgets('安卓系统返回先关面板，再离开；换集时面板不关', (tester) async {
+      final (app, _) = await videoApp(tester, style: AppPlatformStyle.material);
+      openItem(app);
+      await pumpFrames(tester);
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await pumpFrames(tester);
+      expect(sheet, findsOneWidget);
+      expect(playing(tester), '第2集');
+      await tester.binding.handlePopRoute();
+      await pumpFrames(tester, 20);
+      expect(sheet, findsNothing);
+      expect(find.byType(VideoPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await pumpFrames(tester, 20);
+      expect(find.byType(VideoPage), findsNothing);
+      await closeVideoApp(tester, app);
+    });
+
+    testWidgets('iOS 面板开着也能返回上一页', (tester) async {
+      final (app, _) = await videoApp(
+        tester,
+        style: AppPlatformStyle.cupertino,
+      );
+      openItem(app);
+      await pumpFrames(tester);
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      await tester.binding.handlePopRoute();
+      await pumpFrames(tester, 20);
+      expect(find.byType(VideoPage), findsNothing);
+      await closeVideoApp(tester, app);
+    });
+
+    testWidgets('变成平板布局时关闭，变回手机后不再打开', (tester) async {
+      final (app, _) = await videoApp(tester, style: AppPlatformStyle.material);
+      openItem(app);
+      await pumpFrames(tester);
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      tester.view.physicalSize = const Size(1280, 800);
+      await pumpFrames(tester);
+      expect(sheet, findsNothing);
+      tester.view.physicalSize = const Size(390, 844);
+      await pumpFrames(tester);
+      expect(sheet, findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeVideoApp(tester, app);
+    });
+
+    testWidgets('读屏：打开后读不到下面的选集', (tester) async {
+      final handle = tester.ensureSemantics();
+      final (app, _) = await videoApp(tester, style: AppPlatformStyle.material);
+      openItem(app);
+      await pumpFrames(tester);
+      expect(find.semantics.byLabel('第2集'), findsOne);
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      expect(find.semantics.byLabel('第2集'), findsNothing);
+      expect(find.semantics.byLabel('关闭'), findsOne);
+      handle.dispose();
+      await closeVideoApp(tester, app);
+    });
+  });
+}

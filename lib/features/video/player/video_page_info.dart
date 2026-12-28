@@ -1,0 +1,747 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/image/source_image.dart';
+import '../../../shared/theme/app_tokens.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/bold_text.dart';
+import '../../../shared/ui/platform_style.dart';
+import '../../../shared/widgets/skeleton.dart';
+import '../../common/cupertino_media_controls.dart';
+import '../../common/detail/detail_parts.dart';
+import 'video_page_data.dart';
+
+// 视频页的作品信息（android.md §5.9、ios.md §5.20、windows.md §5.9 的「合并后的视频页」）。
+
+bool _isMaterial(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.material;
+
+const _coverSize = Size(96, 128);
+
+/// 手机上的作品名、收藏与下载；[onDetails] 非空时点作品名或下面一行打开详情面板。
+class VideoWorkRow extends StatelessWidget {
+  const VideoWorkRow({super.key, required this.data, required this.onDetails});
+
+  final VideoPageData data;
+  final VoidCallback? onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final material = _isMaterial(context);
+    final colors = AppColors.of(context);
+    final theme = Theme.of(context);
+    final titleStyle = material
+        ? theme.textTheme.headlineSmall!.copyWith(height: 30 / 24)
+        : AppTypography.of(context).pageTitle;
+    final metaStyle = material
+        ? theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          )
+        : AppTypography.of(context).body.copyWith(color: colors.textSecondary);
+    final loading = data.detail == null;
+    final title = data.title == null
+        ? DefaultTextStyle.merge(
+            style: titleStyle,
+            child: const SkeletonLine(width: 144),
+          )
+        : Text(
+            data.title!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          );
+    final details = onDetails;
+    final Widget meta = loading
+        ? DefaultTextStyle.merge(
+            style: metaStyle,
+            child: const SkeletonLine(width: 180),
+          )
+        : details == null
+        ? _MetaLine(data: data, style: metaStyle)
+        : Row(
+            spacing: 8,
+            children: [
+              if (_metaParts(data) case final parts when parts.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    parts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: metaStyle,
+                  ),
+                ),
+              Text(
+                '详情 ›',
+                semanticsLabel: '详情',
+                maxLines: 1,
+                style: material
+                    ? theme.textTheme.labelLarge!.copyWith(
+                        color: theme.colorScheme.primary,
+                      )
+                    : metaStyle.copyWith(color: colors.accent),
+              ),
+            ],
+          );
+    Widget text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: material ? 4 : 2,
+      children: [title, meta],
+    );
+    if (details != null && !loading) {
+      text = MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: material
+              ? AppFocusRing(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: details,
+                    child: text,
+                  ),
+                )
+              : CupertinoTapArea(onTap: details, child: text),
+        ),
+      );
+    }
+    return Padding(
+      // 安卓按钮的触控区四边各比外观多 4。
+      padding: material
+          ? const EdgeInsets.fromLTRB(16, 16, 12, 8)
+          : const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Row(
+        children: [
+          Expanded(child: text),
+          SizedBox(width: material ? 8 : 12),
+          if (loading)
+            for (var i = 0; i < 2; i++)
+              Padding(
+                padding: EdgeInsets.only(
+                  left: material ? 4 : (i == 0 ? 0 : 8),
+                  right: material ? 4 : 0,
+                ),
+                child: SkeletonBox(
+                  width: material ? 40 : 44,
+                  height: material ? 40 : 44,
+                  radius: 22,
+                ),
+              )
+          else if (material)
+            for (final action in _actionsOf(data))
+              AppIconButton(
+                variant: AppIconButtonVariant.tonal,
+                label: action.label,
+                icon: Icon(action.icon),
+                onPressed: action.onPressed,
+              )
+          else
+            Row(
+              spacing: 8,
+              children: [
+                for (final action in _actionsOf(data))
+                  CupertinoRoundButton(
+                    diameter: 44,
+                    iconSize: 20,
+                    label: action.label,
+                    icon: action.icon,
+                    onPressed: action.onPressed,
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+List<({String label, String text, IconData icon, VoidCallback? onPressed})>
+_actionsOf(VideoPageData data) => [
+  (
+    label: data.inLibrary ? '取消收藏' : '收藏',
+    text: data.inLibrary ? '已收藏' : '收藏',
+    icon: data.inLibrary
+        ? Icons.bookmark_rounded
+        : Icons.bookmark_border_rounded,
+    onPressed: data.onLibrary,
+  ),
+  (
+    label: '下载',
+    text: '下载',
+    icon: Icons.download_outlined,
+    onPressed: data.onDownload,
+  ),
+];
+
+List<String> _metaParts(VideoPageData data) => [
+  ?data.author,
+  ?data.sourceName,
+  ?seriesStatusLabel(data.detail!.status),
+];
+
+/// 「作者 · 源名 · 状态」，源名可点。
+class _MetaLine extends StatelessWidget {
+  const _MetaLine({required this.data, required this.style});
+
+  final VideoPageData data;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      if (data.author case final author?) Text(author, style: style),
+      if (data.sourceName case final name?)
+        _SourceLink(name: name, style: style, onTap: data.onSource),
+      if (seriesStatusLabel(data.detail!.status) case final status?)
+        Text(status, style: style),
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (i, part) in parts.indexed) ...[
+          if (i > 0) ExcludeSemantics(child: Text(' · ', style: style)),
+          part,
+        ],
+      ],
+    );
+  }
+}
+
+class _SourceLink extends StatelessWidget {
+  const _SourceLink({
+    required this.name,
+    required this.style,
+    required this.onTap,
+    this.chevron = false,
+  });
+
+  final String name;
+  final TextStyle style;
+  final VoidCallback? onTap;
+
+  /// iOS 单独成行时后面加「›」；安卓总是有。
+  final bool chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = this.onTap;
+    if (onTap == null) return Text(name, style: style);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      final theme = f.FluentTheme.of(context);
+      final accent = theme.accentColor.defaultBrushFor(theme.brightness);
+      return Semantics(
+        link: true,
+        child: f.HoverButton(
+          cursor: SystemMouseCursors.click,
+          onPressed: onTap,
+          builder: (context, states) => f.FocusBorder(
+            focused: states.isFocused,
+            child: Text(
+              name,
+              style: style.copyWith(
+                color: accent.withValues(alpha: states.isHovered ? .9 : 1),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return DefaultTextStyle.merge(
+      style: style.copyWith(color: AppColors.of(context).accent),
+      child: AppTextLink(
+        _isMaterial(context) || chevron ? '$name ›' : name,
+        semanticLabel: name,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _Tags extends StatelessWidget {
+  const _Tags(this.tags);
+
+  final List<String> tags;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final tag in tags)
+        AppChip(
+          label: Text(
+            tag,
+            style: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+                ? f.FluentTheme.of(context).typography.caption
+                : null,
+          ),
+        ),
+    ],
+  );
+}
+
+List<Widget> _tagsAndLinks(VideoPageData data) => [
+  if (data.detail!.tags.isNotEmpty) _Tags(data.detail!.tags),
+  if (data.detail!.links.isNotEmpty)
+    DetailLinks(
+      sourceId: data.sourceId,
+      detail: data.detail!,
+      padding: EdgeInsets.zero,
+      onOpen: data.onLeave,
+    ),
+];
+
+class _Cover extends StatelessWidget {
+  const _Cover(this.data);
+
+  final VideoPageData data;
+
+  @override
+  Widget build(BuildContext context) => CoverImage(
+    sourceId: data.sourceId,
+    url: data.cover,
+    headers: data.coverHeaders,
+    width: _coverSize.width,
+    borderRadius: BorderRadius.circular(_isMaterial(context) ? 12 : 10),
+  );
+}
+
+TextStyle _descriptionStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  if (_isMaterial(context)) {
+    return theme.textTheme.bodyMedium!.copyWith(
+      height: 21 / 14,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+  }
+  return AppTypography.of(context).body.copyWith(
+    height: 22 / 15,
+    color: AppColors.of(context).textSecondary.withValues(alpha: 1),
+  );
+}
+
+/// 手机、只有一集时直接显示的详情：封面在左、简介在右，下面是标签与链接。
+class VideoInlineDetail extends StatelessWidget {
+  const VideoInlineDetail({super.key, required this.data});
+
+  final VideoPageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = data.description;
+    final text = description == null
+        ? null
+        : Text(description, style: _descriptionStyle(context));
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: _isMaterial(context) ? 12 : 8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          if (data.cover != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                _Cover(data),
+                if (text != null) Expanded(child: text),
+              ],
+            )
+          else
+            ?text,
+          ..._tagsAndLinks(data),
+        ],
+      ),
+    );
+  }
+}
+
+/// 手机详情面板的内容：标题行与可滚动的详情。
+class VideoDetailContent extends StatelessWidget {
+  const VideoDetailContent({
+    super.key,
+    required this.data,
+    required this.onClose,
+  });
+
+  final VideoPageData data;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final material = _isMaterial(context);
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
+    final fact = material
+        ? theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          )
+        : type.body.copyWith(color: colors.textSecondary);
+    final status = [
+      ?seriesStatusLabel(data.detail!.status),
+      if (data.unitCount > 0) '${data.unitCount} 集',
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(context, material),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              material ? 8 : 16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [
+                    if (data.cover != null) _Cover(data),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Text(
+                            data.title ?? '',
+                            style: material
+                                ? theme.textTheme.titleMedium!.copyWith(
+                                    fontSize: 18,
+                                    height: 24 / 18,
+                                    letterSpacing: 0,
+                                  )
+                                : type.groupTitle.copyWith(
+                                    fontWeight: systemWeight(
+                                      context,
+                                      FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                          if (data.author case final author?)
+                            Text(author, style: fact),
+                          if (data.sourceName case final name?)
+                            _SourceLink(
+                              name: name,
+                              style: fact,
+                              onTap: data.onSource,
+                              chevron: true,
+                            ),
+                          if (status.isNotEmpty) Text(status, style: fact),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (data.description case final description?)
+                  Text(description, style: _descriptionStyle(context)),
+                ..._tagsAndLinks(data),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _header(BuildContext context, bool material) {
+    if (material) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 16, right: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '详情',
+                  style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                    fontSize: 18,
+                    height: 24 / 18,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ),
+            ),
+            AppIconButton(
+              label: '关闭',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: onClose,
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          const SizedBox(width: 44),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                '详情',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 22 / 17,
+                  letterSpacing: 0,
+                  fontWeight: systemWeight(context, FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
+          CupertinoCloseButton(onPressed: onClose),
+        ],
+      ),
+    );
+  }
+}
+
+/// 平板与 Windows 的作品信息：作品名与带文字的收藏、下载，简介可展开。
+class VideoWideInfo extends StatelessWidget {
+  const VideoWideInfo({super.key, required this.data, this.horizontal = 24});
+
+  final VideoPageData data;
+
+  /// 左右边距，与同一列里的选集对齐。
+  final double horizontal;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _build(context, box.maxWidth < 480),
+  );
+
+  Widget _build(BuildContext context, bool narrow) {
+    final style = AppPlatformStyle.of(context);
+    final fluent = style == AppPlatformStyle.fluent;
+    final material = style == AppPlatformStyle.material;
+    final theme = Theme.of(context);
+    final type = AppTypography.of(context);
+    final fluentTheme = fluent ? f.FluentTheme.of(context) : null;
+    final titleStyle = fluent
+        ? fluentTheme!.typography.title!
+        : material
+        ? theme.textTheme.headlineSmall!.copyWith(height: 30 / 24)
+        : type.pageTitle.copyWith(
+            fontSize: narrow ? 22 : 28,
+            height: narrow ? 28 / 22 : 34 / 28,
+          );
+    final metaStyle = fluent
+        ? fluentTheme!.typography.caption!.copyWith(
+            color: fluentTheme.resources.textFillColorSecondary,
+          )
+        : material
+        ? theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          )
+        : type.body.copyWith(color: AppColors.of(context).textSecondary);
+    final loading = data.detail == null;
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: material ? 4 : 2,
+      children: [
+        data.title == null
+            ? DefaultTextStyle.merge(
+                style: titleStyle,
+                child: const SkeletonLine(width: 144),
+              )
+            : AppSelectableText(data.title!, style: titleStyle),
+        loading
+            ? DefaultTextStyle.merge(
+                style: metaStyle,
+                child: const SkeletonLine(width: 180),
+              )
+            : _MetaLine(data: data, style: metaStyle),
+      ],
+    );
+    final actions = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (loading)
+          for (final width in const [92.0, 80.0])
+            SkeletonBox(
+              width: width,
+              height: fluent
+                  ? 32
+                  : material
+                  ? 40
+                  : 50,
+              radius: fluent
+                  ? 4
+                  : material
+                  ? 20
+                  : 25,
+            )
+        else
+          for (final action in _actionsOf(data))
+            if (fluent || material)
+              AppButton(
+                variant: AppButtonVariant.secondary,
+                icon: Icon(action.icon),
+                onPressed: action.onPressed,
+                child: Text(action.text, semanticsLabel: action.label),
+              )
+            else
+              CupertinoActionButton(
+                style: CupertinoActionStyle.tinted,
+                large: true,
+                icon: action.icon,
+                label: action.text,
+                onPressed: action.onPressed,
+              ),
+      ],
+    );
+    final gap = fluent ? 10.0 : 14.0;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontal,
+        vertical: style == AppPlatformStyle.cupertino ? 20 : 16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: gap,
+        children: [
+          if (narrow) ...[
+            head,
+            actions,
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Expanded(child: head),
+                actions,
+              ],
+            ),
+          if (loading)
+            DefaultTextStyle.merge(
+              style: fluentTheme?.typography.body ?? _descriptionStyle(context),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonLine(width: double.infinity),
+                  SkeletonLine(width: 240),
+                ],
+              ),
+            )
+          else if (fluent) ...[
+            if (data.detail!.tags.isNotEmpty) _Tags(data.detail!.tags),
+            if (data.description case final text?) _ExpandableText(text),
+            if (data.detail!.links.isNotEmpty)
+              DetailLinks(
+                sourceId: data.sourceId,
+                detail: data.detail!,
+                padding: EdgeInsets.zero,
+                onOpen: data.onLeave,
+              ),
+          ] else ...[
+            if (data.description case final text?)
+              material ? _ExpandableText(text) : CupertinoDescription(text),
+            ..._tagsAndLinks(data),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 最多 3 行，点一下展开或收起。
+class _ExpandableText extends StatefulWidget {
+  const _ExpandableText(this.text);
+
+  final String text;
+
+  @override
+  State<_ExpandableText> createState() => _ExpandableTextState();
+}
+
+class _ExpandableTextState extends State<_ExpandableText> {
+  bool _expanded = false;
+
+  void _toggle() => setState(() => _expanded = !_expanded);
+
+  @override
+  Widget build(BuildContext context) {
+    final material = _isMaterial(context);
+    final text = Text(
+      widget.text,
+      maxLines: _expanded ? null : 3,
+      overflow: _expanded ? null : TextOverflow.ellipsis,
+      style: material ? _descriptionStyle(context) : null,
+    );
+    if (!material) {
+      return f.HoverButton(onPressed: _toggle, builder: (_, _) => text);
+    }
+    return AppFocusRing(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: _toggle,
+        child: text,
+      ),
+    );
+  }
+}
+
+/// iOS：点整块文字，按下时变淡。
+class CupertinoTapArea extends StatefulWidget {
+  const CupertinoTapArea({super.key, required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<CupertinoTapArea> createState() => _CupertinoTapAreaState();
+}
+
+class _CupertinoTapAreaState extends State<CupertinoTapArea> {
+  bool _down = false;
+
+  void _set(bool down) => setState(() => _down = down);
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: widget.onTap,
+    onTapDown: (_) => _set(true),
+    onTapUp: (_) => _set(false),
+    onTapCancel: () => _set(false),
+    child: Opacity(opacity: _down ? .35 : 1, child: widget.child),
+  );
+}
+
+/// 面板右上角的关闭圆钮，外观同底部表单的（ios.md §4.7）。
+class CupertinoCloseButton extends StatelessWidget {
+  const CupertinoCloseButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => CupertinoSheetButtonSurface(
+    child: CupertinoControlButton(
+      label: '关闭',
+      onPressed: onPressed,
+      child: SizedBox.square(
+        dimension: 44,
+        child: AppIcon(
+          Icons.close_rounded,
+          size: 20,
+          color: AppColors.of(context).text,
+        ),
+      ),
+    ),
+  );
+}

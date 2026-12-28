@@ -29,7 +29,6 @@ import '../features/sources/repository/repository_browse_page.dart';
 import '../features/sources/sources_launcher_page.dart';
 import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
-import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/platform_style.dart';
@@ -393,29 +392,12 @@ GoRouter router(Ref ref) {
         ),
       ],
     ),
-    // M4 视频（技术验证）：详情与最小播放页。
-    GoRoute(
-      path: VideoRoutes.detailPattern,
-      pageBuilder: (_, state) => _framed(
-        state,
-        VideoDetailPage(
-          sourceId: state.pathParameters['sourceId']!,
-          itemId: state.pathParameters['itemId']!,
-          preview: state.extra is SearchItem
-              ? state.extra! as SearchItem
-              : null,
-        ),
-      ),
-      routes: [
-        GoRoute(
-          path: VideoRoutes.playerPattern,
-          parentNavigatorKey: fullWindowKey,
-          pageBuilder: (_, state) =>
-              _page(state, videoPlayerPageFromState(state)),
-        ),
-      ],
-    ),
   ];
+  // 视频：详情与播放在同一页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
+  final videoRoute = GoRoute(
+    path: VideoRoutes.pattern,
+    pageBuilder: (_, state) => _page(state, videoPageFromState(state)),
+  );
   final router = GoRouter(
     navigatorKey: rootKey,
     initialLocation: Routes.library,
@@ -442,6 +424,7 @@ GoRouter router(Ref ref) {
               ),
               routes: contentRoutes,
             ),
+            videoRoute,
           ]
         : cupertino
         ? [
@@ -453,8 +436,9 @@ GoRouter router(Ref ref) {
               ),
               routes: contentRoutes,
             ),
+            videoRoute,
           ]
-        : contentRoutes,
+        : [...contentRoutes, videoRoute],
   );
   ref.onDispose(router.dispose);
   return router;
@@ -462,12 +446,13 @@ GoRouter router(Ref ref) {
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
 /// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台
-/// （[downloadsInShell]）重定向旧的下载章节地址。
+/// （[downloadsInShell]）重定向旧的下载章节地址。旧的视频播放地址重定向到视频页。
 String? legacyRedirect(
   Uri uri, {
   bool fluent = false,
   bool downloadsInShell = false,
 }) {
+  if (VideoRoutes.fromLegacy(uri) case final target?) return target;
   const settings = '/settings';
   final path = uri.path;
   final String target;

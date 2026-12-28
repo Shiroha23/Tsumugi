@@ -300,7 +300,11 @@ class DownloadItemPage extends ConsumerWidget {
           ? null
           : () => context.push(switch (item.item.mediaType) {
               MediaType.novel => NovelRoutes.reader(sourceId, itemId, u.unitId),
-              MediaType.video => VideoRoutes.player(sourceId, itemId, u.unitId),
+              MediaType.video => VideoRoutes.episode(
+                sourceId,
+                itemId,
+                u.unitId,
+              ),
               _ => comicReaderLocation(sourceId, itemId, u.unitId),
             }),
       onDelete: () => _confirmDelete(context, ref, title, unit: u),

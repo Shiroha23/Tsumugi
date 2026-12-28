@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
@@ -9,7 +8,6 @@ import 'package:flutter/rendering.dart'
         ContainerBoxParentData,
         ContainerRenderObjectMixin,
         RenderBoxContainerDefaultsMixin;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +21,6 @@ import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/cupertino_layout.dart';
-import '../../../shared/ui/cupertino_motion.dart';
 import '../../../shared/ui/cupertino_pad.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/fluent_layout.dart';
@@ -38,13 +35,11 @@ import '../../../sources/model/content.dart';
 import '../../../sources/model/cover_shape.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
-import '../../downloads/download_dialog.dart';
 import '../cover_action.dart';
 import '../reading_order.dart';
-import '../source_app_link.dart';
 import '../source_session.dart';
 import '../../source_home/source_home_routes.dart';
-import '../../video/player/video_playlist.dart' show formatPlaybackPosition;
+import 'detail_parts.dart';
 import 'media_detail_provider.dart';
 
 part 'cupertino_media_detail.dart';
@@ -656,7 +651,7 @@ class _HeaderState extends ConsumerState<_Header> {
   @override
   Widget build(BuildContext context) {
     final detail = widget.detail;
-    final status = _statusLabel(detail.status);
+    final status = seriesStatusLabel(detail.status);
     final description = detail.description?.trim();
     final fluent = f.FluentTheme.of(context);
     final metadata = fluent.typography.caption?.copyWith(
@@ -704,7 +699,7 @@ class _HeaderState extends ConsumerState<_Header> {
   }
 
   Widget _links() =>
-      _DetailLinks(sourceId: widget.sourceId, detail: widget.detail);
+      DetailLinks(sourceId: widget.sourceId, detail: widget.detail);
 
   List<Widget> _fluentDescription(String? description) => [
     if (description != null && description.isNotEmpty)
@@ -720,55 +715,12 @@ class _HeaderState extends ConsumerState<_Header> {
   ];
 }
 
-/// 当前章节里的位置：漫画为页码，视频为时间。
+/// 当前章节里的位置：漫画为页码。
 String? _progressPosition(ItemProgress p) =>
-    switch ((p.item.mediaType, p.page, p.position)) {
-      (MediaType.comic, final page?, _) => '第 ${page + 1} 页',
-      (MediaType.video, _, final ms?) when ms > 0 => formatPlaybackPosition(
-        Duration(milliseconds: ms),
-      ),
+    switch ((p.item.mediaType, p.page)) {
+      (MediaType.comic, final page?) => '第 ${page + 1} 页',
       _ => null,
     };
-
-String? _statusLabel(SeriesStatus status) => switch (status) {
-  SeriesStatus.ongoing => '连载中',
-  SeriesStatus.completed => '已完结',
-  SeriesStatus.unknown => null,
-};
-
-/// 指向源应用内其他页面的链接。
-class _DetailLinks extends ConsumerWidget {
-  const _DetailLinks({required this.sourceId, required this.detail});
-
-  final String sourceId;
-  final Detail detail;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final installed = ref.watch(installedSourcesProvider()).value;
-    if (installed == null) return const SizedBox.shrink();
-    final source = findInstalledSource(installed, sourceId);
-    if (source == null) return const SizedBox.shrink();
-    final links = detail.links
-        .where((item) => canFollowSourceAppLink(source, item.link))
-        .toList();
-    if (links.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          for (final item in links)
-            AppActionChip(
-              label: Text(item.title),
-              onPressed: () => followSourceAppLink(context, source, item.link),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 /// 书架与阅读入口：加入 / 移出书架；有进度时“继续阅读”，否则从第一章“开始阅读”。
 class _Actions extends ConsumerWidget {
@@ -801,46 +753,6 @@ class _Actions extends ConsumerWidget {
     coverHeaders: coverHeaders,
   );
 
-  Future<void> _download(BuildContext context) async {
-    final n = await showDownloadDialog(context, item: _item, detail: detail);
-    if (n == null || !context.mounted) return;
-    showAppSuccess(
-      context,
-      content: Text(
-        mediaType == MediaType.video
-            ? (n == 0 ? '所选剧集都已下载或已在队列中' : '已加入下载队列（$n 集）')
-            : (n == 0 ? '所选章节都已下载或已在队列中' : '已加入下载队列（$n 章）'),
-      ),
-    );
-  }
-
-  Future<void> _toggleLibrary(
-    BuildContext context,
-    WidgetRef ref,
-    bool inLibrary,
-  ) async {
-    final repo = ref.read(libraryRepositoryProvider);
-    if (inLibrary &&
-        AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      final undo = await repo.removeWithUndo(sourceId, itemId);
-      if (undo == null || !context.mounted) return;
-      showAppMessage(
-        context,
-        replace: true,
-        content: Text('已取消收藏「${detail.title}」'),
-        action: (label: '撤销', onPressed: undo),
-      );
-    } else if (inLibrary) {
-      await repo.remove(sourceId, itemId);
-    } else {
-      await repo.add(_item);
-      if (context.mounted &&
-          AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-        unawaited(HapticFeedback.successNotification());
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inLibraryAsync = ref.watch(isInLibraryProvider(sourceId, itemId));
@@ -854,7 +766,6 @@ class _Actions extends ConsumerWidget {
       _ => null,
     };
 
-    final play = mediaType == MediaType.video;
     final canDownload = unitGroupsOf(detail).any((g) => g.units.isNotEmpty);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       return _cupertinoActionRow(
@@ -862,9 +773,7 @@ class _Actions extends ConsumerWidget {
         primary: CupertinoActionButton(
           style: CupertinoActionStyle.prominent,
           expand: WindowClass.of(context) == WindowClass.compact,
-          label: progress == null
-              ? (play ? '播放' : '开始阅读')
-              : '${play ? '继续播放' : '继续阅读'} · ${progress.unitTitle}',
+          label: progress == null ? '开始阅读' : '继续阅读 · ${progress.unitTitle}',
           onPressed: read,
         ),
         others: [
@@ -874,13 +783,20 @@ class _Actions extends ConsumerWidget {
                 ? Icons.bookmark_rounded
                 : Icons.bookmark_border_rounded,
             onPressed: inLibraryAsync.hasValue
-                ? () => _toggleLibrary(context, ref, inLibrary)
+                ? () => toggleLibrary(
+                    context,
+                    ref,
+                    item: _item,
+                    inLibrary: inLibrary,
+                  )
                 : null,
           ),
           CupertinoRoundButton(
             label: '下载',
             icon: Icons.download_rounded,
-            onPressed: canDownload ? () => _download(context) : null,
+            onPressed: canDownload
+                ? () => addToDownloads(context, item: _item, detail: detail)
+                : null,
           ),
         ],
       );
@@ -900,9 +816,7 @@ class _Actions extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-              child: Text(
-                '${progress == null ? '开始' : '继续'}${play ? '播放' : '阅读'}',
-              ),
+              child: Text('${progress == null ? '开始' : '继续'}阅读'),
             ),
           ),
           AppIconButton(
@@ -910,14 +824,21 @@ class _Actions extends ConsumerWidget {
             label: inLibrary ? '取消收藏' : '收藏',
             icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
             onPressed: inLibraryAsync.hasValue
-                ? () => _toggleLibrary(context, ref, inLibrary)
+                ? () => toggleLibrary(
+                    context,
+                    ref,
+                    item: _item,
+                    inLibrary: inLibrary,
+                  )
                 : null,
           ),
           AppIconButton(
             variant: AppIconButtonVariant.tonalSquare,
             label: '下载',
             icon: const Icon(Icons.download_outlined),
-            onPressed: canDownload ? () => _download(context) : null,
+            onPressed: canDownload
+                ? () => addToDownloads(context, item: _item, detail: detail)
+                : null,
           ),
         ],
       );
@@ -942,23 +863,28 @@ class _Actions extends ConsumerWidget {
         AppButton(
           onPressed: read,
           child: Text(
-            progress == null
-                ? (play ? '开始播放' : '开始阅读')
-                : '${play ? '继续播放' : '继续阅读'} · ${progress.unitTitle}',
+            progress == null ? '开始阅读' : '继续阅读 · ${progress.unitTitle}',
           ),
         ),
         AppButton(
           variant: AppButtonVariant.secondary,
           icon: Icon(inLibrary ? Icons.bookmark : Icons.bookmark_border),
           onPressed: inLibraryAsync.hasValue
-              ? () => _toggleLibrary(context, ref, inLibrary)
+              ? () => toggleLibrary(
+                  context,
+                  ref,
+                  item: _item,
+                  inLibrary: inLibrary,
+                )
               : null,
           child: Text(inLibrary ? '已收藏' : '收藏'),
         ),
         AppButton(
           variant: AppButtonVariant.secondary,
           icon: const Icon(Icons.download_outlined),
-          onPressed: canDownload ? () => _download(context) : null,
+          onPressed: canDownload
+              ? () => addToDownloads(context, item: _item, detail: detail)
+              : null,
           child: const Text('下载'),
         ),
         ...extra,

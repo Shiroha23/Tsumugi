@@ -5,86 +5,130 @@ import '../../../shared/ui/platform_style.dart';
 // 为选集标题、线路和一行剧集留出空间。
 const _minStackedPanelHeight = 144.0;
 
-/// 播放页的布局（architecture §5.2「移动端全屏」）。
+/// 视频页的布局（architecture §5.2「视频详情与播放合并为一页」「移动端全屏」）。
 ///
-/// 非全屏：宽 < 900 时，满宽 16:9 的播放器在上方，选集面板占据剩余高度。
-/// 剩余高度不足 144（如手机横屏）或窗口更宽时，面板在右侧（Fluent 宽 300，其他样式宽 320）。
-/// 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
-/// [player] 应带 `GlobalKey`，切换时保留状态。
+/// - 宽 ≥ 900 且给了 [wide]：左边上为 16:9 的播放器、下为信息，右边为选集。
+/// - 更窄：满宽 16:9 的播放器在上方，[panel] 占据剩余高度。
+/// - 上下排列时画面下方不足 144（如手机横屏）：画面在左，[sidePanel] 在右。
+/// - 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
+///
+/// 右栏 Fluent 宽 300，其他样式宽 320。[player] 应带 `GlobalKey`，切换时保留状态。
 class VideoPlayerLayout extends StatelessWidget {
   const VideoPlayerLayout({
     super.key,
     required this.fullscreen,
-    required this.appBar,
+    this.appBar,
+    this.scaffold,
     required this.player,
     required this.panel,
+    Widget? sidePanel,
+    this.wide,
     required this.onExitFullscreen,
-  });
+    this.canPop = true,
+    this.onBlockedPop,
+  }) : sidePanel = sidePanel ?? panel;
 
   final bool fullscreen;
-  final PreferredSizeWidget appBar;
+  final PreferredSizeWidget? appBar;
+
+  /// 代替默认的 `Scaffold`（iOS 的顶栏由 `AppPage` 生成）。
+  final Widget Function(Widget body)? scaffold;
   final Widget player;
   final Widget panel;
+  final Widget sidePanel;
+  final ({Widget info, Widget episodes})? wide;
   final VoidCallback onExitFullscreen;
+
+  /// 为 false 时返回键调用 [onBlockedPop] 而不离开页面。
+  final bool canPop;
+  final VoidCallback? onBlockedPop;
 
   @override
   Widget build(BuildContext context) {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    final body = LayoutBuilder(
+      builder: (context, constraints) => _body(context, constraints, fluent),
+    );
     return PopScope(
-      canPop: !fullscreen,
+      canPop: !fullscreen && canPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && fullscreen) onExitFullscreen();
+        if (didPop) return;
+        if (fullscreen) {
+          onExitFullscreen();
+        } else {
+          onBlockedPop?.call();
+        }
       },
       child: fullscreen
           ? Scaffold(backgroundColor: Colors.black, body: player)
-          : Scaffold(
-              appBar:
-                  fluent && WindowCaptionScope.maybeOf(context)?.caption != null
-                  ? null
-                  : appBar,
-              body: LayoutBuilder(
-                builder: (context, constraints) {
-                  // 面板挡在画面与屏幕边缘之间，画面上的控件不用再让出那一侧的系统栏。
-                  Widget inner({bool right = false, bool bottom = false}) =>
-                      fluent
-                      ? player
-                      : MediaQuery.removePadding(
-                          context: context,
-                          removeRight: right,
-                          removeBottom: bottom,
-                          child: player,
-                        );
-                  final remainingHeight =
-                      constraints.maxHeight - constraints.maxWidth * 9 / 16;
-                  if (constraints.maxWidth >= 900 ||
-                      remainingHeight < _minStackedPanelHeight) {
-                    // 面板让出右侧的刘海与系统导航栏，内容宽度不变。
-                    final inset = fluent
-                        ? 0.0
-                        : MediaQuery.paddingOf(context).right;
-                    return Row(
-                      children: [
-                        Expanded(child: inner(right: true)),
-                        Container(
-                          width: (fluent ? 300 : 320) + inset,
-                          padding: EdgeInsets.only(right: inset),
-                          child: panel,
-                        ),
-                      ],
-                    );
-                  }
-                  return Column(
-                    children: [
-                      AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: inner(bottom: true),
-                      ),
-                      Expanded(child: panel),
-                    ],
-                  );
-                },
-              ),
+          : scaffold?.call(body) ??
+                Scaffold(
+                  appBar:
+                      fluent &&
+                          WindowCaptionScope.maybeOf(context)?.caption != null
+                      ? null
+                      : appBar,
+                  body: body,
+                ),
+    );
+  }
+
+  Widget _body(BuildContext context, BoxConstraints constraints, bool fluent) {
+    // 面板挡在画面与屏幕边缘之间，画面上的控件不用再让出那一侧的系统栏。
+    Widget inner({bool right = false, bool bottom = false}) => fluent
+        ? player
+        : MediaQuery.removePadding(
+            context: context,
+            removeRight: right,
+            removeBottom: bottom,
+            child: player,
+          );
+    final width = constraints.maxWidth;
+    // 右栏让出右侧的刘海与系统导航栏，内容宽度不变。
+    final inset = fluent ? 0.0 : MediaQuery.paddingOf(context).right;
+    final sideWidth = (fluent ? 300 : 320) + inset;
+    Widget side(Widget child) => Container(
+      width: sideWidth,
+      padding: EdgeInsets.only(right: inset),
+      child: child,
+    );
+    double below(double width) => constraints.maxHeight - width * 9 / 16;
+
+    if (wide case final wide?
+        when width >= 900 &&
+            below(width - sideWidth) >= _minStackedPanelHeight) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: inner(right: true, bottom: true),
+                ),
+                Expanded(child: wide.info),
+              ],
             ),
+          ),
+          side(wide.episodes),
+        ],
+      );
+    }
+    if (width >= 900 || below(width) < _minStackedPanelHeight) {
+      return Row(
+        children: [
+          Expanded(child: inner(right: true)),
+          side(sidePanel),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        AspectRatio(aspectRatio: 16 / 9, child: inner(bottom: true)),
+        Expanded(child: panel),
+      ],
     );
   }
 }

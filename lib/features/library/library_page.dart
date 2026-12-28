@@ -750,12 +750,13 @@ class _ContinueCard extends ConsumerWidget {
           () =>
               openFromLibrary(context, ref, progress.item, progress: progress),
     ),
-    AppDialogAction(
-      label: '查看详情',
-      icon: Icons.open_in_new,
-      onPressed: () =>
-          () => openFromLibrary(context, ref, progress.item),
-    ),
+    if (progress.item.mediaType != MediaType.video)
+      AppDialogAction(
+        label: '查看详情',
+        icon: Icons.open_in_new,
+        onPressed: () =>
+            () => openFromLibrary(context, ref, progress.item),
+      ),
   ];
 
   /// 安卓与 iOS 结构相同，圆角、底色与字号不同（android.md §5.1、ios.md §5.1）。
@@ -956,11 +957,12 @@ class _ShelfTile extends ConsumerWidget {
             onPressed: () =>
                 () => openFromLibrary(context, ref, item, progress: progress),
           ),
-        AppDialogAction(
-          label: '详情',
-          icon: Icons.info_outline,
-          onPressed: () => onTap,
-        ),
+        if (item.mediaType != MediaType.video)
+          AppDialogAction(
+            label: '详情',
+            icon: Icons.info_outline,
+            onPressed: () => onTap,
+          ),
         AppDialogAction(
           label: '取消收藏',
           icon: Icons.delete_outline,

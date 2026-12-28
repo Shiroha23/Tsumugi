@@ -69,10 +69,12 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   bool _autoNextHandled = false;
   double _rate = 1;
   int _generation = 0;
-  final _detailNavigation = DetailNavigation();
-  bool _leaving = false;
-  late bool _resumePending = widget.resume;
-  bool _resumeCheckStarted = false;
+
+  /// 地址指定的剧集不在作品里（也没有下载）：不播放，由用户在选集里另选。
+  bool _missing = false;
+
+  /// 从本页打开了别的页面：在它上面时不自动开始播放。
+  bool _covered = false;
 
   /// 在 initState 中取得：dispose 时不能再使用 ref。
   late final VideoProgressRecorder _recorder;
@@ -154,7 +156,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     _audioSession = VideoAudioSession(
       session: ref.read(audioSessionControllerProvider),
       playback: _playback,
-      canResume: () => !_leaving && !_background.shouldPause,
+      canResume: () => !_background.shouldPause,
     );
     _fullscreen.addListener(_onFullscreenChanged);
     _background.attach();
@@ -303,6 +305,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   void _onDetail(AsyncValue<MediaDetailData> value) {
     final data = value.value;
     if (data == null) return;
+    final first = _detail == null;
     if (_detail != data) {
       _detail = data;
       _sessionArtwork = null;
@@ -314,6 +317,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       _line = playlist.locate(_unitId, preferLine: _line)?.line ?? _line;
     });
     _updateSessionMetadata();
+    if (first && _location == null) _checkMissing().ignore();
     videoItemSnapshot(
       library: ref.read(libraryRepositoryProvider),
       history: ref.read(historyRepositoryProvider),
@@ -328,13 +332,53 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     }, onError: (Object e) => debugPrint('[player] item snapshot: $e'));
   }
 
+  /// 详情里没有正在打开的剧集，也没有下载：停下，提示用户另选。
+  Future<void> _checkMissing() async {
+    final unitId = _unitId;
+    final local = await ref
+        .read(downloadLibraryProvider)
+        .video(widget.sourceId, widget.itemId, unitId);
+    if (!mounted || local != null || unitId != _unitId || _location != null) {
+      return;
+    }
+    _begin();
+    _player.pause().ignore();
+    _exitFullscreen();
+    setState(() => _missing = true);
+  }
+
+  /// 点源名、标签等打开别的页面之前：先暂停，返回后停在原处。
+  void _leaveForPage() {
+    _covered = true;
+    _audioSession.cancelInterruptionResume();
+    _player.pause().ignore();
+    _report(immediate: true);
+  }
+
+  /// 别的页面还盖在上面。
+  bool get _isCovered => _covered && ModalRoute.of(context)?.isCurrent == false;
+
   EpisodeLocation? get _location =>
       _playlist?.locate(_unitId, preferLine: _line);
 
+  String? get _workTitle => _detail?.detail.title ?? _previewTitle;
+
+  String? get _previewTitle => switch (widget.preview?.title) {
+    final title? when title.isNotEmpty => title,
+    _ => null,
+  };
+
   String? get _unitTitle {
     final at = _location;
-    return (at == null ? null : _playlist?.unitAt(at)?.title) ?? widget.title;
+    return (at == null ? null : _playlist?.unitAt(at)?.title) ??
+        _downloads.where((u) => u.unitId == _unitId).firstOrNull?.title ??
+        widget.title;
   }
+
+  /// 这部作品的下载；build 里监听着。
+  List<DownloadUnit> get _downloads =>
+      ref.read(downloadUnitsProvider(widget.sourceId, widget.itemId)).value ??
+      const [];
 
   (int, String, String, Duration, bool, bool)? _sessionDescription;
 
@@ -386,12 +430,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   Future<void>? _report({bool immediate = false}) {
     final item = _item;
     final title = _unitTitle;
-    if (_leaving ||
-        _resumePending ||
-        _loading ||
-        _error != null ||
-        item == null ||
-        title == null) {
+    if (_loading || _error != null || item == null || title == null) {
       return null;
     }
     final state = _player.state;
@@ -412,7 +451,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   }
 
   void _onCompleted(bool completed) {
-    if (!completed || _leaving || _loading || _autoNextHandled || !mounted) {
+    if (!completed || _loading || _autoNextHandled || !mounted) {
       return;
     }
     _report(immediate: true);
@@ -424,7 +463,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   }
 
   void _onPlayerError(String e) {
-    if (!mounted || _leaving) return;
+    if (!mounted) return;
     // 已下载的文件缺失 / 损坏：标为未下载并改用网络（architecture §4.5.1）。
     if (_stream case final s? when s.isLocal && s.localFileError) {
       _fallBackToNetwork();
@@ -454,11 +493,9 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
 
   /// 换到 [at]；[start] 为 null 时使用该剧集记录的进度。
   void _openEpisode(EpisodeLocation at, {Duration? start}) {
-    if (_leaving) return;
     final unit = _playlist?.unitAt(at);
     if (unit == null) return;
     _report(immediate: true);
-    if (unit.id != widget.unitId) _resumePending = false;
     setState(() {
       _unitId = unit.id;
       _line = at.line;
@@ -476,10 +513,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   }
 
   void _switchStream(int index) {
-    if (_leaving ||
-        index == _streamIndex ||
-        index < 0 ||
-        index >= _streams.length) {
+    if (index == _streamIndex || index < 0 || index >= _streams.length) {
       return;
     }
     final start = _loading ? _initialStart : _player.state.position;
@@ -501,86 +535,6 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
         .unitProgress(widget.sourceId, widget.itemId, _unitId);
     final ms = saved?.position;
     return ms != null && ms > 0 ? Duration(milliseconds: ms) : Duration.zero;
-  }
-
-  void _checkResume() {
-    // 浮出菜单也是路由；这里建立依赖，菜单关闭后会重新构建并再次检查。
-    final current = ModalRoute.isCurrentOf(context) == true;
-    if (!_resumePending || _resumeCheckStarted || _leaving) return;
-    final value = ref.watch(
-      mediaDetailProvider(widget.sourceId, widget.itemId),
-    );
-    if (value is AsyncError) {
-      // 详情请求出错时仍允许离线快照提供播放进度。
-      _resumePending = false;
-      return;
-    }
-    if (value is! AsyncData<MediaDetailData>) return;
-    final exists =
-        VideoPlaylist(value.value.detail).locate(widget.unitId) != null;
-    // 只有改开详情页时才要求播放页在最前面。
-    if (!exists && !current) return;
-    _resumeCheckStarted = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || !_resumePending || _leaving) return;
-      if (!exists) {
-        final local = await ref
-            .read(downloadLibraryProvider)
-            .video(widget.sourceId, widget.itemId, widget.unitId);
-        if (!mounted || !_resumePending || _leaving) return;
-        if (local == null) {
-          if (ModalRoute.isCurrentOf(context) == true) {
-            await _openDetail(replace: true);
-          } else {
-            _resumeCheckStarted = false;
-          }
-          return;
-        }
-      }
-      _resumePending = false;
-      _report();
-    });
-  }
-
-  Future<void> _openDetail({bool replace = false}) async {
-    var started = false;
-    Duration? position;
-    final left = await _detailNavigation.open(
-      context,
-      location: VideoRoutes.detail(widget.sourceId, widget.itemId),
-      pattern: VideoRoutes.detailPattern,
-      sourceId: widget.sourceId,
-      itemId: widget.itemId,
-      replace: replace,
-      prepare: () async {
-        final saved = replace ? null : _report(immediate: true);
-        started = true;
-        position = _loading ? _initialStart : _player.state.position;
-        setState(() => _leaving = true);
-        _generation++;
-        _audioSession.cancelInterruptionResume();
-        // 暂停或写入失败时照样离开，不把页面留在不可操作的状态。
-        try {
-          await _player.pause();
-        } on Object catch (e) {
-          debugPrint('[player] pause before detail: $e');
-        }
-        _stream?.close();
-        _stream = null;
-        try {
-          await saved;
-        } on Object catch (e) {
-          debugPrint('[player] save progress: $e');
-        }
-      },
-    );
-    if (left || !started || !mounted) return;
-    // 离开途中被弹层等打断：恢复页面，停在原位置。
-    setState(() {
-      _leaving = false;
-      _resumeCheckStarted = false;
-    });
-    _load(start: position, pauseAfterOpen: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -617,7 +571,6 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     bool skipLocal = false,
     bool pauseAfterOpen = false,
   }) async {
-    if (_leaving) return;
     // 上一集的流在新一集的 content 到达前不可再选（否则会以旧流播放、进度记到新一集）。
     _streams = const [];
     _streamIndex = -1;
@@ -652,7 +605,6 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       final source = await ref.read(
         sourceInstanceProvider(widget.sourceId).future,
       );
-      if (_leaving) return;
       final unitId = _unitId;
       final content = await source.content(unitId);
       if (!_current(generation)) return;
@@ -714,6 +666,8 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     _autoNextHandled = false;
     setState(() {
       _loading = true;
+      _missing = false;
+      _covered = _isCovered;
       _error = null;
       _playerError = null;
     });
@@ -758,7 +712,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     );
     if (!_current(generation)) return;
     // 关闭后台播放时保留原来的暂停行为；代理恢复时保留此前的暂停状态。
-    if (_background.shouldPause || pauseAfterOpen) {
+    if (_background.shouldPause || pauseAfterOpen || _isCovered) {
       _audioSession.cancelInterruptionResume();
       await _player.pause();
     } else if (_continuesInBackground && _background.inBackground) {

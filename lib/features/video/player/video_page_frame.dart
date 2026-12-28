@@ -1,0 +1,205 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/platform_style.dart';
+import '../../../shared/widgets/window_class.dart';
+import 'video_detail_sheet.dart';
+import 'video_episode_panel.dart';
+import 'video_page_data.dart';
+import 'video_page_info.dart';
+import 'video_player_layout.dart';
+
+/// 视频页的外框：顶栏、画面、作品信息与选集，打开中与播放时共用
+/// （architecture §5.2「视频详情与播放合并为一页」）。
+class VideoPageFrame extends StatefulWidget {
+  const VideoPageFrame({
+    super.key,
+    required this.data,
+    this.unitTitle,
+    required this.player,
+    this.fullscreen = false,
+    this.onExitFullscreen,
+    this.actions = const [],
+    this.barItems = const [],
+  });
+
+  final VideoPageData data;
+
+  /// Windows 标题栏里作品名后面的集名。
+  final String? unitTitle;
+  final Widget player;
+  final bool fullscreen;
+  final VoidCallback? onExitFullscreen;
+
+  /// 安卓顶栏右侧的按钮。
+  final List<Widget> actions;
+
+  /// iOS 顶栏右侧的按钮。
+  final List<AppBarItem> barItems;
+
+  @override
+  State<VideoPageFrame> createState() => _VideoPageFrameState();
+}
+
+class _VideoPageFrameState extends State<VideoPageFrame> {
+  /// 上下排列与左右排列切换时保留倒序与滚动位置。
+  final _episodes = GlobalKey();
+  bool _detailOpen = false;
+
+  void _setDetail(bool open) => setState(() => _detailOpen = open);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppPlatformStyle.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final phone =
+        style != AppPlatformStyle.fluent &&
+        (size.width < WindowClass.mediumMinWidth || size.height < 480);
+    final data = widget.data;
+    // 变成平板布局或只有一集时没有面板；全屏时先不显示，退出后还在。
+    if (!widget.fullscreen && (!phone || data.single)) _detailOpen = false;
+    return switch (style) {
+      AppPlatformStyle.fluent => _fluent(context),
+      _ => _layout(context, phone: phone, style: style),
+    };
+  }
+
+  Widget _fluent(BuildContext context) {
+    final title = [
+      ?widget.data.title,
+      ?widget.unitTitle,
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final shown = title.isEmpty ? '播放' : title;
+    return WindowCaptionContent(
+      title: shown,
+      child: _layout(
+        context,
+        phone: false,
+        style: AppPlatformStyle.fluent,
+        appBar: AppBar(
+          automaticallyImplyLeading:
+              !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
+          title: Text(shown),
+        ),
+      ),
+    );
+  }
+
+  Widget _layout(
+    BuildContext context, {
+    required bool phone,
+    required AppPlatformStyle style,
+    PreferredSizeWidget? appBar,
+  }) {
+    final data = widget.data;
+    final material = style == AppPlatformStyle.material;
+    final cupertino = style == AppPlatformStyle.cupertino;
+    // 没有上一页时（从通知、快捷方式进入）回到收藏。
+    final fallback =
+        material &&
+            !(ModalRoute.canPopOf(context) ?? false) &&
+            GoRouter.maybeOf(context) != null
+        ? AppIconButton(
+            label: '返回',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => context.go('/library'),
+          )
+        : null;
+    return VideoPlayerLayout(
+      fullscreen: widget.fullscreen,
+      onExitFullscreen: () => widget.onExitFullscreen?.call(),
+      // iOS 的左缘右滑仍是返回上一页，只有安卓的返回先关面板。
+      canPop: !(_detailOpen && material),
+      onBlockedPop: () => _setDetail(false),
+      appBar:
+          appBar ??
+          (cupertino
+              ? null
+              : AppBar(leading: fallback, actions: widget.actions)),
+      scaffold: cupertino
+          ? (body) => AppPage(
+              actions: [
+                for (final item in widget.barItems) AppPageAction.bar(item),
+              ],
+              body: body,
+            )
+          : null,
+      player: widget.player,
+      panel: phone ? _phone(side: false) : _combined(24),
+      sidePanel: phone ? _phone(side: true) : _combined(16),
+      wide: phone
+          ? null
+          : (
+              info: SafeArea(
+                top: false,
+                right: false,
+                child: SingleChildScrollView(child: VideoWideInfo(data: data)),
+              ),
+              episodes: _panel(fixedHeader: true),
+            ),
+    );
+  }
+
+  /// 平板与 Windows：信息与选集一起滚动。
+  Widget _combined(double horizontal) => _panel(
+    info: VideoWideInfo(data: widget.data, horizontal: horizontal),
+    horizontal: horizontal,
+  );
+
+  /// 手机：作品名一行与选集；详情面板盖在它们上面。
+  Widget _phone({required bool side}) {
+    final data = widget.data;
+    if (data.single) {
+      return Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VideoWorkRow(data: data, onDetails: null),
+              VideoInlineDetail(data: data),
+            ],
+          ),
+        ),
+      );
+    }
+    return VideoDetailSheet(
+      open: _detailOpen,
+      sheet: (context) => data.detail == null
+          ? const SizedBox.expand()
+          : VideoDetailContent(data: data, onClose: () => _setDetail(false)),
+      child: _panel(
+        info: VideoWorkRow(data: data, onDetails: () => _setDetail(true)),
+        phone: true,
+        fixedHeader: !side,
+      ),
+    );
+  }
+
+  Widget _panel({
+    Widget? info,
+    bool phone = false,
+    double horizontal = 16,
+    bool fixedHeader = false,
+  }) {
+    final data = widget.data;
+    return VideoEpisodePanel(
+      key: _episodes,
+      playlist: data.playlist,
+      current: data.current,
+      readUnitIds: data.read,
+      downloaded: data.downloaded,
+      progress: data.progress,
+      onOpen: (at) => data.onOpen?.call(at),
+      onSwitchLine: (line) => data.onSwitchLine?.call(line),
+      info: info,
+      phone: phone,
+      horizontal: horizontal,
+      fixedHeader: fixedHeader,
+    );
+  }
+}

@@ -26,7 +26,7 @@ void openSearchItem(
     case MediaType.novel:
       context.push(NovelRoutes.detail(sourceId, item.id), extra: item);
     case MediaType.video:
-      context.push(VideoRoutes.detail(sourceId, item.id), extra: item);
+      context.push(VideoRoutes.item(sourceId, item.id), extra: item);
     case MediaType.music:
       showAppProblem(
         context,

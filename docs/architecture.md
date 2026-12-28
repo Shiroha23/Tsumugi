@@ -545,7 +545,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 - **书架**：去掉「书架 / 历史 / 下载」标签，一页从上到下为：搜索入口（窄屏，点了进入 `/search`）、「继续」、类型筛选、书架网格。
   - 「继续」：最近 10 条历史的横排卡片（封面、标题、进度描述、进度条），右侧「全部历史 ›」进入 `/me/history`；没有历史时不显示。
     点卡片**直接进入阅读器 / 播放器**并定位到记录的进度（与历史页“继续”相同的打开路径）；长按 / 右键进入详情。
-    Android / iOS 上的视频目前仍先进入详情页，直接续播只在 Windows 实现。
+    视频没有单独的详情页，长按 / 右键也没有「查看详情」（§5.2「视频详情与播放合并为一页」）。
   - 类型筛选：「全部」+ 书架中出现的类型 +「已下载」（只列有已下载章节的条目）。
   - 排序、多选等书架功能不在本节范围（另开 issue）。
 - **源启动台**（`/sources`，原发现页并入，`features/explore/` 的页面删除，`explore.json` 偏好与顺序规则保留，见 §5.1「发现页」）：
@@ -1033,8 +1033,8 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
   music : StreamRef + 可选歌词        → 本地媒体代理 → media_kit + 后台播放服务
 ```
 
-**视频播放（M4，`features/video/`）**：详情 `/video/:sourceId/:itemId`（通用详情页），播放页
-`/video/:sourceId/:itemId/play/:unitId?pos=<毫秒>`（`VideoRoutes`）。流经 `openProxiedStreamProvider`（`shared/video/`）
+**视频播放（M4，`features/video/`）**：详情与播放在同一页 `/video/:sourceId/:itemId?ep=<unitId>&pos=<毫秒>`（`VideoRoutes`，
+见下文「视频详情与播放合并为一页」）。流经 `openProxiedStreamProvider`（`shared/video/`）
 建立代理会话后交给 media_kit；控件见下文「控件」。
 
 - **线路与选集**：线路即 `unitGroupsOf(detail)`（`groups` 非空时为各线路，否则 `units` 为唯一一条）。播放页下方列出当前线路的剧集，
@@ -1084,8 +1084,8 @@ detail(id) → 章节/剧集/曲目列表 → content(itemId)
     新流开始播放时总是再设置一次：打开期间轨道列表经历“有 → 空 → 有”，media_kit 记录的当前轨道与 libmpv 实际的 `sid`
     可能不一致（Android 真机上，换集后自动选择的内嵌轨曾经没有字幕）。
 
-**视频详情与播放合并为一页（布局与打开就播 2026-12-28 用户确认，未实现）**：视频不再分详情页和播放页，同一页上有播放器、作品信息和选集。
-只改视频；漫画、小说仍用 `MediaDetailPage` 加阅读器。实现后本段取代上文「视频播放」中的两个地址和 §4.7「视频目前仍先进入详情页」。
+**视频详情与播放合并为一页（布局与打开就播 2026-12-28 用户确认，2026-12-29 实现）**：视频不再分详情页和播放页，同一页上有播放器、作品信息和选集。
+只改视频；漫画、小说仍用 `MediaDetailPage` 加阅读器。代码：`VideoPage` 决定播哪一集，`VideoPlayerPage` 播放，两者共用外框 `VideoPageFrame`。
 外观见 `design/windows.md` §5.9、`design/android.md` §5.9、`design/ios.md` §5.20 的「合并后的视频页」。
 
 - **打开就播**（用户确认）：从搜索、源、收藏、历史、「继续」、下载进入，都直接开始播放。

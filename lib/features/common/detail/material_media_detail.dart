@@ -277,7 +277,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
       ),
     );
     final status = [
-      ?_statusLabel(detail.status),
+      ?seriesStatusLabel(detail.status),
       if (detail.updatedAt case final updated?) '更新于 $updated',
     ].join(' · ');
     final tags = detail.tags.isEmpty
@@ -339,7 +339,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         ),
       ],
       if (detail.links.isNotEmpty)
-        _DetailLinks(sourceId: widget.sourceId, detail: detail),
+        DetailLinks(sourceId: widget.sourceId, detail: detail),
       const SizedBox(height: 6),
     ];
   }
@@ -424,9 +424,6 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
     if (!_isCurrent(unit)) return null;
     final progress = widget.progress!;
     final position = _progressPosition(progress);
-    if (progress.item.mediaType == MediaType.video) {
-      return position == null ? '上次看到' : '看到 $position';
-    }
     return position == null ? '上次读到' : '读到$position';
   }
 
