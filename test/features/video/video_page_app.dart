@@ -28,7 +28,18 @@ Widget styledVideoApp(
     Widget frame(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context)
           .copyWith(textScaler: TextScaler.linear(scale)),
-      child: RepaintBoundary(key: videoShotBoundary, child: child!),
+      child: RepaintBoundary(
+        key: videoShotBoundary,
+        // Windows 的页面是透明的，底色由窗口画（无 Mica 时）。
+        child: style == AppPlatformStyle.fluent
+            ? ColoredBox(
+                color: f.FluentTheme.of(context)
+                    .resources
+                    .solidBackgroundFillColorBase,
+                child: child,
+              )
+            : child!,
+      ),
     );
     final router = ref.watch(routerProvider);
     return style == AppPlatformStyle.fluent

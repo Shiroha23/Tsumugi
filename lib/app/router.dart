@@ -396,7 +396,8 @@ GoRouter router(Ref ref) {
   // 视频：详情与播放在同一页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
   final videoRoute = GoRoute(
     path: VideoRoutes.pattern,
-    pageBuilder: (_, state) => _page(state, videoPageFromState(state)),
+    pageBuilder: (_, state) =>
+        _page(state, videoPageFromState(state), frame: _plainWindow),
   );
   final router = GoRouter(
     navigatorKey: rootKey,
@@ -482,6 +483,7 @@ AppRoutePage<void> _page(
   GoRouterState state,
   Widget child, {
   bool inFrame = false,
+  Widget Function(BuildContext context, Widget child) frame = _windowLayer,
 }) => AppRoutePage<void>(
   key: state.pageKey,
   name: state.name ?? state.path,
@@ -494,7 +496,13 @@ AppRoutePage<void> _page(
       state.matchedLocation.startsWith('/comic/') ||
       state.matchedLocation.startsWith('/novel/') ||
       state.matchedLocation.startsWith('/video/'),
-  frame: inFrame ? null : _windowLayer,
+  frame: inFrame ? null : frame,
+  child: child,
+);
+
+/// Windows 的视频页：不叠内容层的半透明底色与描边，与标题栏同一底色（windows.md §5.9）。
+Widget _plainWindow(BuildContext context, Widget child) => WindowLayer(
+  showSurface: AppPlatformStyle.of(context) != AppPlatformStyle.fluent,
   child: child,
 );
 

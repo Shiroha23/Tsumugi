@@ -443,7 +443,7 @@ void main() {
     }
   });
 
-  testWidgets('Windows：剧集窗格没有底色和边线，与信息连成一片', (tester) async {
+  testWidgets('Windows：整页是窗口的底色，不叠半透明底色，窗格没有边线', (tester) async {
     final (app, _) = await videoApp(
       tester,
       style: AppPlatformStyle.fluent,
@@ -465,7 +465,7 @@ void main() {
         for (var x = 960; x < 990; x++) data!.getUint32((790 * width + x) * 4),
       ];
     }))!;
-    expect(row.toSet(), hasLength(1));
+    expect(row.toSet(), {0xf3f3f3ff});
     await closeVideoApp(tester, app);
   });
 
