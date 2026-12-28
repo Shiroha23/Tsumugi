@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
@@ -46,16 +47,22 @@ void main() {
           ),
         ),
         home: Scaffold(
-          body: FluentVideoControls(
-            playback: playback,
-            onPlayPause: () {},
-            onFullscreen: () {},
-            // 播放器异步回报音量，这里不立即回传，模拟连续按键。
-            onVolume: requested.add,
-            volume: 50,
-            volumeChanges: volumes.stream,
-            menus: menus,
-            fullscreen: fullscreen,
+          body: RepaintBoundary(
+            key: const ValueKey('controls-on-white'),
+            child: ColoredBox(
+              color: Colors.white,
+              child: FluentVideoControls(
+                playback: playback,
+                onPlayPause: () {},
+                onFullscreen: () {},
+                // 播放器异步回报音量，这里不立即回传，模拟连续按键。
+                onVolume: requested.add,
+                volume: 50,
+                volumeChanges: volumes.stream,
+                menus: menus,
+                fullscreen: fullscreen,
+              ),
+            ),
           ),
         ),
       ),
@@ -67,6 +74,34 @@ void main() {
   Finder icon(IconData data) =>
       find.ancestor(of: find.byIcon(data), matching: find.byType(f.IconButton));
   final scrim = find.byKey(const ValueKey('fluent-video-controls-scrim'));
+
+  testWidgets('压暗从下往上平滑淡出，没有硬边', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpControls(tester, volumes);
+    // 亮的画面上才看得出边界。最左一列没有按钮和进度条。
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('controls-on-white')),
+    );
+    final column = (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      final values = [
+        for (var y = 0; y < image.height; y++)
+          data!.getUint8((y * image.width + 2) * 4),
+      ];
+      image.dispose();
+      return values;
+    }))!;
+    expect(column[800 - 165], 255);
+    expect(column[800 - 80], closeTo(255 * .45, 3));
+    expect(column[799], closeTo(255 * .25, 3));
+    for (var y = 800 - 165; y < 799; y++) {
+      expect((column[y] - column[y + 1]).abs(), lessThanOrEqualTo(4));
+    }
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('${brightness.name}：贴底、没有卡片，用深色主题', (tester) async {

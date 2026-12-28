@@ -351,6 +351,8 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Stack(
       alignment: Alignment.bottomCenter,
+      // 压暗比控件高，超出的部分是渐变淡出的上半截，不能裁掉。
+      clipBehavior: Clip.none,
       children: [
         // 高对比度下是实底，只铺到控件的高度，不多挡画面。
         Positioned(
