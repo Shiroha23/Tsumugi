@@ -229,6 +229,55 @@ void main() {
     );
   });
 
+  testWidgets('下面两角与屏幕圆角同心；键盘弹出或比屏幕窄时为 38', (tester) async {
+    const channel = MethodChannel('io.github.tsumugi/display');
+    final calls = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.arguments);
+      return 54.0;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    BorderRadius corners() => tester
+        .widget<ClipRSuperellipse>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('sheet-grabber')),
+            matching: find.byType(ClipRSuperellipse),
+          ),
+        )
+        .borderRadius
+        .resolve(TextDirection.ltr);
+    const plain = BorderRadius.all(Radius.circular(38));
+
+    final app = await open(tester);
+    showImportSourceDialog(page(tester)).ignore();
+    await tester.pumpAndSettle();
+    expect(calls, [8.0]);
+    expect(
+      corners(),
+      const BorderRadius.vertical(
+        top: Radius.circular(38),
+        bottom: Radius.circular(54),
+      ),
+    );
+    await shot(tester, 'concentric');
+    addTearDown(tester.view.reset);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(corners(), plain);
+    tester.view.resetViewInsets();
+    tester.view.physicalSize = const Size(844, 600);
+    await tester.pumpAndSettle();
+    expect(corners(), plain);
+    await app.dispose(tester);
+  });
+
   testWidgets('往下拉等于取消，返回空', (tester) async {
     final app = await open(tester);
     final result = showImportSourceDialog(page(tester));

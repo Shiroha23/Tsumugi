@@ -1,8 +1,8 @@
 part of 'adaptive.dart';
 
-/// 底部表单的卡片（docs/design/ios.md §4.7）：距屏幕边 8、四角 38，顶部有抓手；
-/// 键盘弹出时停在键盘上方。
-class _CupertinoSheetCard extends StatelessWidget {
+/// 底部表单的卡片（docs/design/ios.md §4.7）：距屏幕边 8、圆角 38，顶部有抓手；
+/// 下面两角贴着屏幕角时与屏幕圆角同心。键盘弹出时停在键盘上方。
+class _CupertinoSheetCard extends StatefulWidget {
   const _CupertinoSheetCard({required this.child});
 
   static const barrier = c.CupertinoDynamicColor.withBrightness(
@@ -15,9 +15,52 @@ class _CupertinoSheetCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  State<_CupertinoSheetCard> createState() => _CupertinoSheetCardState();
+}
+
+class _CupertinoSheetCardState extends State<_CupertinoSheetCard> {
+  static const _margin = _CupertinoSheetCard._margin;
+  static const _radius = 38.0;
+  static const _display = OptionalMethodChannel('io.github.tsumugi/display');
+
+  /// 上次取得的值先用着，第二次打开就不会变。
+  static double? _concentric;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    double? value;
+    try {
+      value = await _display.invokeMethod<double>('concentricRadius', _margin);
+    } on PlatformException {
+      value = null;
+    }
+    if (!mounted || value == _concentric) return;
+    setState(() => _concentric = value);
+  }
+
+  /// 卡片比屏幕窄（横屏、iPad）或停在键盘上方时，下面两角不在屏幕角上。
+  double _bottomRadius(MediaQueryData media, double width) {
+    final concentric = _concentric;
+    if (concentric == null || width < media.size.width) return _radius;
+    final lifted = (media.viewInsets.bottom / 60).clamp(0.0, 1.0);
+    return ui.lerpDouble(concentric, _radius, lifted)!;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _card(context, box.maxWidth));
+
+  Widget _card(BuildContext context, double width) {
     final media = MediaQuery.of(context);
-    const radius = BorderRadius.all(Radius.circular(38));
+    final radius = BorderRadius.vertical(
+      top: const Radius.circular(_radius),
+      bottom: Radius.circular(_bottomRadius(media, width)),
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         _margin,
@@ -26,9 +69,9 @@ class _CupertinoSheetCard extends StatelessWidget {
         _margin + media.viewInsets.bottom,
       ),
       child: DecoratedBox(
-        decoration: const ShapeDecoration(
+        decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(borderRadius: radius),
-          shadows: [
+          shadows: const [
             BoxShadow(
               color: Color(0x1F000000),
               offset: Offset(0, -8),
@@ -64,7 +107,7 @@ class _CupertinoSheetCard extends StatelessWidget {
                       shape: const StadiumBorder(),
                     ),
                   ),
-                  Flexible(child: child),
+                  Flexible(child: widget.child),
                 ],
               ),
             ),

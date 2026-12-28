@@ -9,7 +9,7 @@ integration_test 的截图拿不到系统合成的结果（原生视图、液态
   tool/ci/ios_sim_control.py <模拟器 UDID> <输出目录> [端口]
 
 接口（全部为 GET，成功返回 200 与文本，失败返回 500 与命令输出）：
-  /shot?name=a             整屏截图 a.png
+  /shot?name=a             整屏截图 a.png；带 mask=black 时按屏幕圆角遮黑四角
   /record?name=a           开始录屏 a.mp4；/record_stop 结束
   /ui?key=appearance&value=dark   simctl ui（appearance / increase_contrast / content_size）
   /access?key=reduce_transparency&value=1   辅助功能开关（另有 bold_text、reduce_motion）
@@ -70,7 +70,8 @@ def output(query, suffix):
 
 
 def shot(q):
-    return run("xcrun", "simctl", "io", UDID, "screenshot", output(q, ".png"))
+    mask = [f"--mask={q['mask']}"] if "mask" in q else []
+    return run("xcrun", "simctl", "io", UDID, "screenshot", *mask, output(q, ".png"))
 
 
 def record(q):
