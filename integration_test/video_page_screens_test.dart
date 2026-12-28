@@ -6,6 +6,7 @@
 // `adb exec-out screencap -p` 截整屏（测试在这时停留 [_hold]）。mock 服务器的启动见 video_playback_test.dart。
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -15,6 +16,8 @@ import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/dio_source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/video/player/video_fullscreen.dart';
+import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -193,6 +196,23 @@ void main() {
         );
         await settle(tester);
         await capture(tester, boundary, '$name-next');
+
+        // 手机横过来直接全屏，转回竖屏退出。
+        if (Platform.isAndroid) {
+          bool fullscreen() => tester
+              .widget<VideoPlayerLayout>(find.byType(VideoPlayerLayout))
+              .fullscreen;
+          await SystemChrome.setPreferredOrientations(landscapeOrientations);
+          await until(tester, fullscreen, '横屏后全屏');
+          await settle(tester);
+          expect(player!.state.playing, isTrue);
+          await capture(tester, boundary, '$name-landscape');
+          await SystemChrome.setPreferredOrientations(portraitOrientations);
+          await until(tester, () => !fullscreen(), '竖屏后退出全屏');
+          await settle(tester);
+          await capture(tester, boundary, '$name-portrait');
+          await SystemChrome.setPreferredOrientations(const []);
+        }
 
         // 返回后停止播放。
         router.pop();

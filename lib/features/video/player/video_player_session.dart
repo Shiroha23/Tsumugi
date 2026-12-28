@@ -293,6 +293,35 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
         .ignore();
   }
 
+  /// 上次处理过的方向；只在方向变化时进入或退出，不会在手动退出后又弹回全屏。
+  bool _landscape = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 窗口大小变化、上面的页面关闭时都会再次调用。
+    MediaQuery.sizeOf(context);
+    _followOrientation(current: ModalRoute.isCurrentOf(context) ?? true);
+  }
+
+  /// 手机横过来直接全屏，转回竖屏退出（architecture §5.2「移动端全屏」）。
+  void _followOrientation({required bool current}) {
+    // 上面盖着别的页面或菜单时先不动，关闭后再处理。
+    if (!_touch || !current) return;
+    final landscape = isPhoneLandscape(View.of(context));
+    if (landscape == _landscape) return;
+    // 出错时不进全屏，重新加载时再处理。
+    if (landscape && (_missing || _error != null || _playerError != null)) {
+      return;
+    }
+    _landscape = landscape;
+    if (landscape) {
+      _fullscreen.enterByRotation().ignore();
+    } else if (_fullscreen.byRotation) {
+      _fullscreen.exit(phone: false).ignore();
+    }
+  }
+
   void _exitFullscreen() {
     if (!mounted) return;
     final phone = MediaQuery.sizeOf(context).shortestSide < phoneShortestSide;
@@ -671,6 +700,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       _error = null;
       _playerError = null;
     });
+    _followOrientation(current: ModalRoute.isCurrentOf(context) ?? true);
     return generation;
   }
 

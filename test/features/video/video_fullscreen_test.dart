@@ -112,6 +112,20 @@ void main() {
       expect(ui.calls, [SystemUiMode.edgeToEdge, <DeviceOrientation>[]]);
     });
 
+    test('转动手机进入：不锁定方向，退出时也不锁定', () async {
+      final ui = FakeSystemUi();
+      final c = VideoFullscreenController(systemUi: ui);
+      await c.enterByRotation();
+      expect(c.isFullscreen, isTrue);
+      expect(c.byRotation, isTrue);
+      expect(ui.calls, [SystemUiMode.immersiveSticky]);
+      await c.exit(phone: false);
+      expect(c.byRotation, isFalse);
+
+      await c.enter();
+      expect(c.byRotation, isFalse);
+    });
+
     test('重复进入 / 退出无副作用', () async {
       final ui = FakeSystemUi();
       final c = VideoFullscreenController(systemUi: ui);

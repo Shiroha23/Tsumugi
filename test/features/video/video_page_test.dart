@@ -10,6 +10,7 @@ import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/features/video/player/video_detail_sheet.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_page_info.dart';
+import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/video_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
@@ -508,6 +509,90 @@ void main() {
       expect(tester.getRect(title).left, 24, reason: style.name);
       await closeVideoApp(tester, app);
     }
+  });
+
+  testWidgets('手机：横过来直接全屏，转回竖屏退出；分屏与平板不自动全屏', (tester) async {
+    for (final style in _phones) {
+      final (app, players) = await videoApp(tester, style: style);
+      final display = tester.view.display;
+      addTearDown(display.reset);
+      bool fullscreen() => tester
+          .widget<VideoPlayerLayout>(find.byType(VideoPlayerLayout))
+          .fullscreen;
+      Future<void> turn(Size size, {Size? screen}) async {
+        display.size = screen ?? size;
+        tester.view.physicalSize = size;
+        await pumpFrames(tester);
+        expect(tester.takeException(), isNull, reason: style.name);
+      }
+
+      const portrait = Size(390, 844);
+      const landscape = Size(844, 390);
+      await turn(portrait);
+      openItem(app);
+      await pumpFrames(tester);
+      expect(fullscreen(), isFalse);
+
+      await turn(landscape);
+      expect(fullscreen(), isTrue, reason: style.name);
+      await turn(portrait);
+      expect(fullscreen(), isFalse, reason: style.name);
+
+      // 手动退出后手机还横着：不会又弹回全屏；转回竖屏再横过来才进入。
+      await turn(landscape);
+      await tester.binding.handlePopRoute();
+      await pumpFrames(tester);
+      expect(fullscreen(), isFalse, reason: style.name);
+      expect(find.byType(VideoPlayerPage), findsOneWidget);
+      await turn(portrait);
+      await turn(landscape);
+      expect(fullscreen(), isTrue, reason: style.name);
+      await turn(portrait);
+
+      // 分屏：窗口宽大于高，但屏幕没有横过来。
+      await turn(const Size(390, 380), screen: portrait);
+      expect(fullscreen(), isFalse, reason: style.name);
+      // 平板。
+      await turn(const Size(1280, 800));
+      expect(fullscreen(), isFalse, reason: style.name);
+      // 全程是同一个播放器，没有重新加载。
+      expect(players.single.starts, hasLength(1));
+      await closeVideoApp(tester, app);
+
+      // 打开时已经横着。
+      final (again, _) = await videoApp(tester, style: style, size: landscape);
+      display.size = landscape;
+      openItem(again);
+      await pumpFrames(tester);
+      expect(fullscreen(), isTrue, reason: style.name);
+      await closeVideoApp(tester, again);
+    }
+  });
+
+  testWidgets('手机：播放出错时横过来不全屏，重试后全屏', (tester) async {
+    var fail = true;
+    final (app, _) = await videoApp(
+      tester,
+      style: AppPlatformStyle.material,
+      onContent: (_) async => fail
+          ? throw const SourceException(SourceErrorCode.network)
+          : videoContent,
+    );
+    addTearDown(tester.view.display.reset);
+    openItem(app);
+    await pumpFrames(tester);
+    tester.view.display.size = const Size(844, 390);
+    tester.view.physicalSize = const Size(844, 390);
+    await pumpFrames(tester);
+    bool fullscreen() => tester
+        .widget<VideoPlayerLayout>(find.byType(VideoPlayerLayout))
+        .fullscreen;
+    expect(fullscreen(), isFalse);
+    fail = false;
+    await tester.tap(find.text('重试'));
+    await pumpFrames(tester);
+    expect(fullscreen(), isTrue);
+    await closeVideoApp(tester, app);
   });
 
   testWidgets('手机：选集多时打开就滚到正在播放的一集，作品名与标题不动', (tester) async {
