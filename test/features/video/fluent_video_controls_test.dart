@@ -169,6 +169,7 @@ void main() {
         find.byKey(const ValueKey('fluent-video-controls-surface')),
       ),
     );
+    expect(tester.getSize(scrim).height, FluentVideoControls.height);
     await tester.pumpWidget(const SizedBox());
   });
 

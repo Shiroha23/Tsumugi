@@ -363,7 +363,10 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     return Stack(
       fit: StackFit.expand,
       children: [
-        VideoSubtitleOverlay(cues: _subtitles),
+        VideoSubtitleOverlay(
+          cues: _subtitles,
+          minBottom: FluentVideoControls.height + 8,
+        ),
         FluentVideoControls(
           playback: _playback,
           onPlayPause: _audioSession.cancelInterruptionResume,

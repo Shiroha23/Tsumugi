@@ -69,6 +69,9 @@ class FluentVideoControls extends StatefulWidget {
     this.fullscreen,
   });
 
+  /// 控件占用的高度：进度条 32、按钮行 40、下边距 8。
+  static const height = 80.0;
+
   final VideoPlayback playback;
   final VoidCallback onPlayPause;
   final VoidCallback onFullscreen;
