@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
@@ -28,6 +29,7 @@ import '../../app/android_test_host.dart' show shot, springAt;
 import '../../shot_fonts.dart';
 import '../../tooltip_finder.dart';
 import '../app_harness.dart';
+import 'video_page_app.dart';
 import 'video_page_host.dart';
 
 const _phones = [AppPlatformStyle.material, AppPlatformStyle.cupertino];
@@ -455,22 +457,29 @@ void main() {
     }
   });
 
-  testWidgets('Windows：剧集窗格与信息同一底色，只有左边一条细线', (tester) async {
+  testWidgets('Windows：剧集窗格没有底色和边线，与信息连成一片', (tester) async {
     final (app, _) = await videoApp(
       tester,
       style: AppPlatformStyle.fluent,
       size: const Size(1280, 800),
+      app: styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1),
     );
     openItem(app);
-    await pumpFrames(tester);
-    final pane = tester.widget<DecoratedBox>(
-      find.byKey(const ValueKey('fluent-episode-pane')),
+    await pumpFrames(tester, 60);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(videoShotBoundary),
     );
-    final decoration = pane.decoration as BoxDecoration;
-    expect(decoration.color, isNull);
-    final border = decoration.border! as Border;
-    expect(border.left.width, 1);
-    expect(border.right, BorderSide.none);
+    final row = (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      final width = image.width;
+      image.dispose();
+      // 信息的右边距到窗格的左边距（宽 1280 时窗格从 980 开始），这一段没有文字。
+      return [
+        for (var x = 960; x < 990; x++) data!.getUint32((790 * width + x) * 4),
+      ];
+    }))!;
+    expect(row.toSet(), hasLength(1));
     await closeVideoApp(tester, app);
   });
 

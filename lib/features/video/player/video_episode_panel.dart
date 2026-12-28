@@ -655,7 +655,8 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
         ],
       ),
     );
-    final list = _frame(
+    // 没有底色和边线，与信息区连成一片。
+    return _frame(
       context,
       heading: heading,
       bottom: 8,
@@ -663,22 +664,6 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
       cell: _fluentCell,
       skeletonRadius: 4,
     );
-    return widget.info != null
-        ? list
-        // 与左边的信息同一底色，只用一条细线分开。
-        : DecoratedBox(
-            key: const ValueKey('fluent-episode-pane'),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: f.FluentTheme.of(context)
-                      .resources
-                      .dividerStrokeColorDefault,
-                ),
-              ),
-            ),
-            child: list,
-          );
   }
 
   Widget _fluentCell(BuildContext context, int index) {
