@@ -192,18 +192,22 @@ class CupertinoFieldRow extends StatefulWidget {
     required this.controller,
     this.placeholder,
     this.enabled = true,
+    this.autofocus = false,
     this.obscureText = false,
     this.keyboardType,
     this.onChanged,
+    this.onSubmitted,
   });
 
   final String label;
   final TextEditingController controller;
   final String? placeholder;
   final bool enabled;
+  final bool autofocus;
   final bool obscureText;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   State<CupertinoFieldRow> createState() => _CupertinoFieldRowState();
@@ -227,6 +231,7 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
         controller: widget.controller,
         focusNode: _focus,
         enabled: widget.enabled,
+        autofocus: widget.autofocus,
         obscureText: widget.obscureText,
         keyboardType: widget.keyboardType,
         autocorrect: false,
@@ -246,6 +251,7 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
               .withValues(alpha: 1),
         ),
         onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
       ),
     );
     final label = ExcludeSemantics(child: Text(widget.label));

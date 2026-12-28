@@ -27,6 +27,7 @@ import UIKit
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TsumugiBackgroundDownload")
     else { return }
     configureMediaSession(messenger: registrar.messenger())
+    configureDisplay(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
       binaryMessenger: registrar.messenger())
@@ -52,6 +53,38 @@ import UIKit
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  /// 底部表单与屏幕圆角同心（docs/design/ios.md §4.7）：返回距窗口边 inset 处的同心圆角，
+  /// 取不到时为 nil。
+  private func configureDisplay(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "io.github.tsumugi/display", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "concentricRadius" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let inset = (call.arguments as? NSNumber)?.doubleValue ?? 0
+      guard #available(iOS 26.0, *),
+        let window = UIApplication.shared.connectedScenes
+          .compactMap({ $0 as? UIWindowScene })
+          .flatMap({ $0.windows })
+          .first(where: { $0.isKeyWindow })
+      else {
+        result(nil)
+        return
+      }
+      // 没有直接读屏幕圆角的公开接口：放一个透明视图，让系统算出它的同心圆角。
+      let probe = UIView(frame: window.bounds.insetBy(dx: inset, dy: inset))
+      probe.isUserInteractionEnabled = false
+      probe.cornerConfiguration = .corners(radius: .containerConcentric())
+      window.addSubview(probe)
+      probe.layoutIfNeeded()
+      let radius = probe.effectiveRadius(corner: .bottomLeft)
+      probe.removeFromSuperview()
+      result(radius > 0 ? Double(radius) : nil)
     }
   }
 

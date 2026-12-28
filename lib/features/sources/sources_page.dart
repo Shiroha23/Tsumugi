@@ -80,6 +80,28 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     if (!mounted) return null;
     var deleteDownloads = false;
     final message = Text(context.l10n.deleteSourceConfirm(source.name));
+    // iOS 的警告框只放文字和按钮，两种删法各一个按钮（ios.md §4.7）。
+    if (hasDownloads &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return showAppDialog<bool>(
+        context: context,
+        title: Text(context.l10n.deleteSource),
+        content: Text(context.l10n.deleteSourceConfirmDownloads(source.name)),
+        actions: [
+          AppDialogAction(
+            label: context.l10n.deleteSourceKeepDownloads,
+            onPressed: () => false,
+            isDestructive: true,
+          ),
+          AppDialogAction(
+            label: context.l10n.deleteSourceAndDownloads,
+            onPressed: () => true,
+            isDestructive: true,
+          ),
+          AppDialogAction(label: context.l10n.cancel, onPressed: () => null),
+        ],
+      );
+    }
     final ok = await showAppDialog<bool>(
       context: context,
       title: Text(context.l10n.deleteSource),

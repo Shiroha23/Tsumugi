@@ -1198,6 +1198,14 @@
     }
   },
   "deleteSource": "删除源",
+  "deleteSourceConfirmDownloads": "确定删除「{name}」吗？此操作不可撤销。保留的下载仍可离线阅读。",
+  "@deleteSourceConfirmDownloads": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "deleteSourceKeepDownloads": "删除源，保留下载",
+  "deleteSourceAndDownloads": "删除源和下载",
   "deleteSourceDownloads": "同时删除该源的下载",
   "deleteSourceDownloadsHint": "不勾选则保留，仍可离线阅读",
   "updatedToVersion": "已更新「{name}」到 {version}",

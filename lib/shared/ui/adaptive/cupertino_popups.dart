@@ -188,21 +188,21 @@ Future<T?> _showCupertinoMenu<T>(
   return result.future;
 }
 
-/// 只有文字的确认用系统警告框；内容里有别的控件时系统警告框放不下，由 Flutter 绘制。
+/// iOS 26 起是系统警告框，所以标题与内容只能是 [Text]（docs/design/ios.md §4.7）；
+/// 更早的系统由 Flutter 绘制。
 Future<T?> _showCupertinoAlert<T>(
   BuildContext context, {
   required Widget title,
-  required Widget content,
+  required Widget? content,
   required List<AppDialogAction<T>> actions,
 }) async {
-  if ((title, content)
-      case (Text(data: final title?), Text(data: final message?))
-      when AppNativeControls.of(context) &&
-          actions.every((a) => a._run == null)) {
+  assert(title is Text && content is Text?);
+  assert(actions.every((a) => a._run == null));
+  if (AppNativeControls.of(context)) {
     final result = await n.CNAlert.show<int>(
       context: context,
-      title: title,
-      message: message,
+      title: (title as Text).data!,
+      message: (content as Text?)?.data,
       actions: [
         for (final (index, action) in actions.indexed)
           n.CNAlertAction(
@@ -233,18 +233,16 @@ class _CupertinoAlert<T> extends StatelessWidget {
   });
 
   final Widget title;
-  final Widget content;
+  final Widget? content;
   final List<AppDialogAction<T>> actions;
 
   @override
   Widget build(BuildContext context) => ForcedBoldText(
     child: c.CupertinoAlertDialog(
       title: title,
-      // 内容里的输入框、开关需要 Material 祖先。
-      content: Material(
-        type: MaterialType.transparency,
-        child: Padding(padding: const EdgeInsets.only(top: 2), child: content),
-      ),
+      content: content == null
+          ? null
+          : Padding(padding: const EdgeInsets.only(top: 2), child: content),
       actions: [
         for (final action in actions)
           c.CupertinoDialogAction(

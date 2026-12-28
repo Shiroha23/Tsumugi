@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -207,6 +209,39 @@ void main() {
         },
       );
     }
+  }
+
+  for (final (language, address) in [
+    (AppLanguage.en, 'Address'),
+    (AppLanguage.zhHant, '位址'),
+  ]) {
+    testWidgets(
+      'cupertino ${language.name} 添加仓库的底部表单已翻译，不溢出',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        const style = AppPlatformStyle.cupertino;
+        final app = await _open(
+          tester,
+          style,
+          _size(style),
+          language: language,
+        );
+        try {
+          await tester.pumpAndSettle();
+          final page = tester.element(find.byType(Scaffold).last);
+          showAppDialog<SubscribedRepository>(
+            context: page,
+            form: true,
+            builder: (_) => const AddRepositoryDialog(),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text(address), findsOneWidget);
+        } finally {
+          await app.dispose(tester);
+        }
+      },
+    );
   }
 }
 
