@@ -665,8 +665,18 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
     );
     return widget.info != null
         ? list
-        : ColoredBox(
-            color: f.FluentTheme.of(context).resources.layerFillColorDefault,
+        // 与左边的信息同一底色，只用一条细线分开。
+        : DecoratedBox(
+            key: const ValueKey('fluent-episode-pane'),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: f.FluentTheme.of(context)
+                      .resources
+                      .dividerStrokeColorDefault,
+                ),
+              ),
+            ),
             child: list,
           );
   }

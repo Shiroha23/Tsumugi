@@ -454,6 +454,25 @@ void main() {
     }
   });
 
+  testWidgets('Windows：剧集窗格与信息同一底色，只有左边一条细线', (tester) async {
+    final (app, _) = await videoApp(
+      tester,
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 800),
+    );
+    openItem(app);
+    await pumpFrames(tester);
+    final pane = tester.widget<DecoratedBox>(
+      find.byKey(const ValueKey('fluent-episode-pane')),
+    );
+    final decoration = pane.decoration as BoxDecoration;
+    expect(decoration.color, isNull);
+    final border = decoration.border! as Border;
+    expect(border.left.width, 1);
+    expect(border.right, BorderSide.none);
+    await closeVideoApp(tester, app);
+  });
+
   testWidgets('Windows：窗口特别矮时画面不超出窗口，下面露出作品名', (tester) async {
     final (app, _) = await videoApp(
       tester,
