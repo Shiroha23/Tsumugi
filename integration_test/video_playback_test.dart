@@ -29,6 +29,7 @@ import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
@@ -348,6 +349,10 @@ void main() {
       container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+          initialAppearanceProvider.overrideWithValue(
+            const AppearancePreferences(language: AppLanguage.zhHans),
+          ),
           sessionPersistenceProvider.overrideWithValue(null),
           subtitlePreferencesStoreProvider.overrideWithValue(subtitlePrefs),
           // 与应用一样，源实例与媒体代理共用该源的会话（Cookie：线路 A 的密钥要求详情页种下的 vtoken）。

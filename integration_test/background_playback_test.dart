@@ -14,6 +14,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
@@ -137,6 +138,10 @@ Future<(Player, List<String>, ProviderContainer)> _start(
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
+      // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+      initialAppearanceProvider.overrideWithValue(
+        const AppearancePreferences(language: AppLanguage.zhHans),
+      ),
       sessionPersistenceProvider.overrideWithValue(null),
       videoSettingsStoreProvider.overrideWithValue(
         MemoryVideoSettingsStore(VideoSettings(backgroundPlayback: enabled)),
