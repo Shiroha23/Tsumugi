@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/rendering.dart'
     show RenderOpacity, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
@@ -471,6 +472,47 @@ void main() {
     }))!;
     expect(row.toSet(), {0xf3f3f3ff});
     await closeVideoApp(tester, app);
+  });
+
+  testWidgets('Windows：画面四角为 8 的圆角，平板与全屏为直角', (tester) async {
+    for (final style in AppPlatformStyle.values) {
+      final fluent = style == AppPlatformStyle.fluent;
+      final (app, _) = await videoApp(
+        tester,
+        style: style,
+        size: const Size(1280, 800),
+        videoControls: true,
+        app: styledVideoApp(style, Brightness.light, 1),
+      );
+      openItem(app);
+      await pumpFrames(tester, 60);
+      final picture = find.byKey(const ValueKey('video-picture'));
+      final rect = tester.getRect(picture);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(videoShotBoundary),
+      );
+      final corners = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        final width = image.width;
+        image.dispose();
+        int at(double x, double y) =>
+            data!.getUint32((y.floor() * width + x.floor()) * 4);
+        return [
+          for (final x in [rect.left + 1, rect.right - 2])
+            for (final y in [rect.top + 1, rect.bottom - 2]) at(x, y),
+        ];
+      }))!;
+      expect(corners.toSet(), {
+        fluent ? 0xf3f3f3ff : 0x000000ff,
+      }, reason: style.name);
+      if (fluent) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+        await pumpFrames(tester, 30);
+        expect(picture, findsNothing);
+      }
+      await closeVideoApp(tester, app);
+    }
   });
 
   testWidgets('Windows：打开与返回时，旧页面的窗格和底色一起淡出，不残留', (tester) async {

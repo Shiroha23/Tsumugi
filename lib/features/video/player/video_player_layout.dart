@@ -17,6 +17,9 @@ const _minPlayerHeight = 200.0;
 /// 不盖在画面上。
 const videoFluentMargin = 12.0;
 
+// Windows：画面的圆角，与信息里的封面相同（WinUI `OverlayCornerRadius`）。全屏时没有。
+const _fluentPictureRadius = BorderRadius.all(Radius.circular(8));
+
 /// 平板与 Windows 的内容。
 ///
 /// - `info`：作品信息，在画面下方，与画面一起滚动。
@@ -130,7 +133,10 @@ class VideoPlayerLayout extends StatelessWidget {
             playerWidth * 9 / 16,
             math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
           ),
-          child: inner(right: besides, bottom: true),
+          child: ClipRRect(
+            borderRadius: fluent ? _fluentPictureRadius : BorderRadius.zero,
+            child: inner(right: besides, bottom: true),
+          ),
         ),
       );
       if (!besides) return wide.stacked(picture);
