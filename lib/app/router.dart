@@ -396,8 +396,12 @@ GoRouter router(Ref ref) {
   // 视频：详情与播放在同一页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
   final videoRoute = GoRoute(
     path: VideoRoutes.pattern,
-    pageBuilder: (_, state) =>
-        _page(state, videoPageFromState(state), frame: _plainWindow),
+    pageBuilder: (_, state) => _page(
+      state,
+      videoPageFromState(state),
+      frame: _plainWindow,
+      coversFrame: true,
+    ),
   );
   final router = GoRouter(
     navigatorKey: rootKey,
@@ -484,6 +488,7 @@ AppRoutePage<void> _page(
   Widget child, {
   bool inFrame = false,
   Widget Function(BuildContext context, Widget child) frame = _windowLayer,
+  bool coversFrame = false,
 }) => AppRoutePage<void>(
   key: state.pageKey,
   name: state.name ?? state.path,
@@ -497,6 +502,7 @@ AppRoutePage<void> _page(
       state.matchedLocation.startsWith('/novel/') ||
       state.matchedLocation.startsWith('/video/'),
   frame: inFrame ? null : frame,
+  coversFrame: coversFrame,
   child: child,
 );
 

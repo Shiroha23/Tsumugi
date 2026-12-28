@@ -16,11 +16,16 @@ class AppRoutePage<T> extends Page<T> {
     required this.child,
     this.fluentDrillIn = false,
     this.frame,
+    this.coversFrame = false,
   });
 
   final Widget child;
   final bool fluentDrillIn;
   final Widget Function(BuildContext, Widget)? frame;
+
+  /// Windows：盖住整个窗口且自己不画底色的页面。与它相邻的页面转场时，
+  /// [frame]（窗格与内容层）跟着页面一起动，不会留在原处透出来。
+  final bool coversFrame;
 
   @override
   Route<T> createRoute(BuildContext context) => AppPageRoute<T>(this);
@@ -105,24 +110,46 @@ class AppPageRoute<T> extends PageRoute<T>
         ? settings as AppRoutePage<T>
         : null;
     final child = _builder?.call(context) ?? page!.child;
-    final content = _fluent
-        ? AnimatedBuilder(
-            animation: Listenable.merge([
-              controller,
-              secondaryAnimation,
-              _handoffClock,
-            ]),
-            child: child,
-            builder: (context, child) {
-              final pose = _pose;
-              return IgnorePointer(
-                ignoring: pose.opacity == 0,
-                child: pose.apply(child!),
-              );
-            },
-          )
-        : child;
-    return page?.frame?.call(context, content) ?? content;
+    if (!_fluent) return page?.frame?.call(context, child) ?? child;
+    final content = _posed(
+      child,
+      () => page?.frame != null && _frameMoves ? const FluentPagePose() : _pose,
+    );
+    final framed = page?.frame?.call(context, content);
+    if (framed == null) return content;
+    // 位置移动时不画到标题栏上。
+    return ClipRect(
+      child: _posed(framed, () => _frameMoves ? _pose : const FluentPagePose()),
+    );
+  }
+
+  Widget _posed(Widget child, FluentPagePose Function() poseOf) =>
+      AnimatedBuilder(
+        animation: Listenable.merge([
+          controller,
+          secondaryAnimation,
+          _handoffClock,
+        ]),
+        child: child,
+        builder: (context, child) {
+          final pose = poseOf();
+          return IgnorePointer(
+            ignoring: pose.opacity == 0,
+            child: pose.apply(child!),
+          );
+        },
+      );
+
+  bool get _coversFrame =>
+      settings is AppRoutePage && (settings as AppRoutePage).coversFrame;
+
+  /// [AppRoutePage.frame] 是否跟着页面一起动：正在让位给、或正在盖住 [AppRoutePage.coversFrame] 的页面。
+  bool get _frameMoves {
+    final next = _nextPage;
+    if (next != null && next.controller?.isDismissed == false) {
+      return next._coversFrame;
+    }
+    return !controller!.isCompleted && (_previousPage?._coversFrame ?? false);
   }
 
   // MaterialRouteTransitionMixin 会在 push 和 pop 时重新读取时长。

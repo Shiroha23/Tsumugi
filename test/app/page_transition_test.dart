@@ -72,10 +72,16 @@ void main() {
     void expectStationaryFrame() {
       expect(tester.state(sidebar), same(sidebarState));
       expect(tester.getRect(layer), layerBounds);
-      expect(
+      for (final transform in tester.widgetList<Transform>(
         find.ancestor(of: layer, matching: find.byType(Transform)),
-        findsNothing,
-      );
+      )) {
+        expect(transform.transform.isIdentity(), isTrue);
+      }
+      for (final opacity in tester.widgetList<Opacity>(
+        find.ancestor(of: layer, matching: find.byType(Opacity)),
+      )) {
+        expect(opacity.opacity, 1);
+      }
     }
 
     expectStationaryFrame();

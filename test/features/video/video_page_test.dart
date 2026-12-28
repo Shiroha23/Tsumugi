@@ -3,8 +3,10 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderOpacity, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/app/sidebar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
@@ -37,6 +39,8 @@ const _phones = [AppPlatformStyle.material, AppPlatformStyle.cupertino];
 const _seen = Duration(milliseconds: 43210);
 
 void main() {
+  setUpAll(loadShotFonts);
+
   setUpAll(loadShotFonts);
 
   Size sizeOf(AppPlatformStyle style) => style == AppPlatformStyle.fluent
@@ -466,6 +470,66 @@ void main() {
       ];
     }))!;
     expect(row.toSet(), {0xf3f3f3ff});
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('Windows：打开与返回时，旧页面的窗格和底色一起淡出，不残留', (tester) async {
+    final (app, _) = await videoApp(
+      tester,
+      style: AppPlatformStyle.fluent,
+      size: const Size(1280, 800),
+      app: styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1),
+    );
+    await pumpFrames(tester, 60);
+    final pane = find.byType(AppSidebar, skipOffstage: false);
+    final page = find.byType(VideoWideInfo, skipOffstage: false);
+    double opacity(Finder finder) {
+      if (finder.evaluate().isEmpty) return 0;
+      var value = 1.0;
+      for (
+        RenderObject? node = tester.renderObject(finder.first);
+        node != null;
+        node = node.parent
+      ) {
+        if (node is RenderOpacity) value *= node.opacity;
+      }
+      return value;
+    }
+
+    Future<List<(int, double, double)>> film(
+      String name,
+      List<int> times,
+    ) async {
+      final frames = <(int, double, double)>[];
+      var now = 0;
+      for (final at in times) {
+        await tester.pump(Duration(milliseconds: at - now));
+        now = at;
+        frames.add((at, opacity(pane), opacity(page)));
+        await shot(tester, find.byKey(videoShotBoundary), '$name-$at');
+      }
+      return frames;
+    }
+
+    expect(opacity(pane), 1);
+    openItem(app);
+    await tester.pump();
+    final opening = await film('open', const [0, 50, 100, 200, 400, 700, 800]);
+    expect(opening[0].$2, 1);
+    expect(opening[1].$2, allOf(greaterThan(0), lessThan(1)));
+    for (final (at, pane, _) in opening.skip(2)) {
+      expect(pane, 0, reason: '打开 $at ms');
+    }
+
+    await pumpFrames(tester, 60);
+    app.router.pop();
+    await tester.pump();
+    final closing = await film('back', const [0, 50, 100, 200, 340]);
+    expect(closing[1].$2, allOf(greaterThan(0), lessThan(1)));
+    for (final (at, _, page) in closing.skip(2)) {
+      expect(page, 0, reason: '返回 $at ms');
+    }
+    expect(closing.last.$2, 1);
     await closeVideoApp(tester, app);
   });
 
