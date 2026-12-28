@@ -10,6 +10,7 @@ import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/me/me_page.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
@@ -181,6 +182,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(_new, stays ? findsOneWidget : findsNothing);
     }
+    await app.dispose(tester);
+  }, variant: _ios);
+
+  testWidgets('标签栏随旧页左移，手指拖回时跟手，松手后一起滑回', (tester) async {
+    final app = await _open(tester);
+    final bar = find.byType(AppNavigationBar);
+    final rest = tester.getTopLeft(bar);
+    void together() {
+      expect(_left(tester, bar), closeTo(_left(tester, _old), .01));
+      expect(tester.getTopLeft(bar).dy, rest.dy);
+    }
+
+    await _push(tester, app);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      together();
+    }
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+
+    final gesture = await tester.startGesture(const Offset(1, 400));
+    for (final distance in [100.0, 200.0]) {
+      await gesture.moveBy(const Offset(100, 0));
+      await tester.pump();
+      together();
+      expect(
+        _left(tester, bar),
+        closeTo(-CupertinoMotion.parallax * (_width - distance), .5),
+      );
+    }
+    await gesture.moveBy(const Offset(100, 0));
+    await tester.pump(const Duration(milliseconds: 200));
+    await gesture.up(timeStamp: const Duration(milliseconds: 200));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      together();
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(bar), rest);
     await app.dispose(tester);
   }, variant: _ios);
 
