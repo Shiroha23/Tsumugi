@@ -345,11 +345,12 @@ void main() {
     if (!context.mounted) return;
     final alert = CNAlert.show<bool>(
       context: context,
-      title: '删除 WebDAV 配置？',
-      message: '服务器地址、用户名和保存在钥匙串中的密码都会删除。',
+      title: '删除源',
+      message: '确定删除「示例源」吗？此操作不可撤销。保留的下载仍可离线阅读。',
       actions: const [
+        CNAlertAction(label: '删除源，保留下载', value: true, isDestructive: true),
+        CNAlertAction(label: '删除源和下载', value: true, isDestructive: true),
         CNAlertAction(label: '取消', value: false, isCancel: true),
-        CNAlertAction(label: '删除', value: true, isDestructive: true),
       ],
     );
     await _shot(tester, 'alert');

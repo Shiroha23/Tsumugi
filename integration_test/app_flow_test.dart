@@ -451,10 +451,10 @@ void main() {
     await _tapAndWait(
       tester,
       android ? find.widgetWithText(AppButton, '添加仓库') : findTooltip('添加仓库'),
-      inDialog(find.byType(TextField)),
+      inDialog(find.byType(EditableText)),
     );
     await tester.enterText(
-      inDialog(find.byType(TextField)),
+      inDialog(find.byType(EditableText)),
       'http://127.0.0.1/repo/live/index.json',
     );
     await _tapAndWait(tester, find.text('下一步'), find.text('共 1 个源'));

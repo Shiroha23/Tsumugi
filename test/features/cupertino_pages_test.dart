@@ -1,4 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDialogAction;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoAlertDialog, CupertinoDialogAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
@@ -174,16 +175,35 @@ void main() {
     await app.pump(tester, size: _phone);
     await tester.drag(find.text('源甲'), const Offset(-320, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('同时删除该源的下载'));
-    await tester.pumpAndSettle();
+    // 警告框只有文字和按钮，两种删法各一个按钮（ios.md §4.7）。
+    expect(find.byType(CupertinoDialogAction), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.byType(AppSwitch),
+      ),
+      findsNothing,
+    );
     await tester.runAsync(
       () => app.registry.setEnabled('com.example.b', false),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CupertinoDialogAction, '删除'));
+    await tester.tap(find.text('删除源和下载'));
     await tester.pumpAndSettle();
     expect(manager.deleted, ['com.example.a']);
     expect(find.text('源甲'), findsNothing);
+
+    await tester.drag(find.text('源乙'), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('源乙'), findsOneWidget);
+    await tester.drag(find.text('源乙'), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除源，保留下载'));
+    await tester.pumpAndSettle();
+    expect(manager.deleted, ['com.example.a']);
+    expect(find.text('源乙'), findsNothing);
     await app.dispose(tester);
   });
 

@@ -73,7 +73,30 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     final hasDownloads = await downloads.repository.hasSource(source.id);
     if (!mounted) return null;
     var deleteDownloads = false;
-    final message = Text('确定删除「${source.name}」吗？此操作不可撤销。');
+    final question = '确定删除「${source.name}」吗？此操作不可撤销。';
+    final message = Text(question);
+    // iOS 的警告框只放文字和按钮，两种删法各一个按钮（ios.md §4.7）。
+    if (hasDownloads &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      return showAppDialog<bool>(
+        context: context,
+        title: const Text('删除源'),
+        content: Text('$question保留的下载仍可离线阅读。'),
+        actions: [
+          AppDialogAction(
+            label: '删除源，保留下载',
+            onPressed: () => false,
+            isDestructive: true,
+          ),
+          AppDialogAction(
+            label: '删除源和下载',
+            onPressed: () => true,
+            isDestructive: true,
+          ),
+          AppDialogAction(label: '取消', onPressed: () => null),
+        ],
+      );
+    }
     final ok = await showAppDialog<bool>(
       context: context,
       title: const Text('删除源'),

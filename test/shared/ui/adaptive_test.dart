@@ -364,6 +364,7 @@ void main() {
     var checked = false;
     await tester.pumpWidget(
       _host(
+        platform: TargetPlatform.android,
         _open(
           (context) => showAppDialog<bool>(
             context: context,

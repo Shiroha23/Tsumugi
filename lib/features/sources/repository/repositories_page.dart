@@ -59,6 +59,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     final added = await showAppDialog<SubscribedRepository>(
       context: context,
       barrierDismissible: false,
+      form: true,
       builder: (_) => const AddRepositoryDialog(),
     );
     if (added != null && mounted) _showSuccess('已订阅「${added.name}」');
@@ -618,6 +619,8 @@ class AddRepositoryDialog extends ConsumerStatefulWidget {
 }
 
 class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
+  static const _trustNote = '仓库只是分发渠道：源的能力仍受沙箱与主机白名单限制，安装与更新前都会让你确认。只订阅你信任的仓库。';
+
   final _url = TextEditingController();
   RepositoryIndex? _index;
   String? _error;
@@ -664,8 +667,37 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
   Widget build(BuildContext context) {
     final index = _index;
     final theme = Theme.of(context);
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final status = [
+      if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
+      if (_error case final e?) ...[
+        const SizedBox(height: 12),
+        SourceMessageBox(messages: [e], error: true),
+      ],
+    ];
     return AppDialog<SubscribedRepository>(
-      alert: true,
+      formChildren: index == null
+          ? [
+              CupertinoGroup(
+                footer: _trustNote,
+                children: [
+                  CupertinoFieldRow(
+                    label: '地址',
+                    controller: _url,
+                    enabled: !_busy,
+                    autofocus: true,
+                    keyboardType: TextInputType.url,
+                    placeholder: 'https://example.com/index.json',
+                    // 「下一步」随有没有内容启用。
+                    onChanged: (_) => setState(() => _error = null),
+                    onSubmitted: (_) => _busy ? null : _fetch(),
+                  ),
+                ],
+              ),
+              ...status,
+            ]
+          : null,
       title: Text(index == null ? '添加仓库' : '订阅仓库'),
       content: SizedBox(
         width: 480,
@@ -684,10 +716,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
                 onSubmitted: (_) => _busy ? null : _fetch(),
               ),
               const SizedBox(height: 8),
-              Text(
-                '仓库只是分发渠道：源的能力仍受沙箱与主机白名单限制，安装与更新前都会让你确认。只订阅你信任的仓库。',
-                style: theme.textTheme.bodySmall,
-              ),
+              Text(_trustNote, style: theme.textTheme.bodySmall),
             ] else ...[
               Text(index.name, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -695,22 +724,32 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
               const SizedBox(height: 8),
               Text('共 ${index.entries.length} 个源'),
             ],
-            if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
-            if (_error case final e?) ...[
-              const SizedBox(height: 12),
-              SourceMessageBox(messages: [e], error: true),
-            ],
+            ...status,
           ],
         ),
       ),
       actions: [
-        AppDialogAction<SubscribedRepository>(
-          onPressed: _busy ? null : () => null,
-          label: '取消',
-        ),
+        if (cupertino && index != null)
+          AppDialogAction<SubscribedRepository>.stayOpen(
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _index = null;
+                    _error = null;
+                  }),
+            label: '返回',
+          )
+        else
+          AppDialogAction<SubscribedRepository>(
+            onPressed: _busy ? null : () => null,
+            label: '取消',
+          ),
         AppDialogAction<SubscribedRepository>.stayOpen(
           isDefault: true,
-          onPressed: _busy ? null : (index == null ? _fetch : _subscribe),
+          onPressed:
+              _busy || (cupertino && index == null && _url.text.trim().isEmpty)
+              ? null
+              : (index == null ? _fetch : _subscribe),
           label: index == null ? '下一步' : '订阅',
         ),
       ],
