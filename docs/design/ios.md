@@ -310,7 +310,7 @@ Flutter 绘制的文字不设字距：HIG 的字距表针对 SF Pro，界面以�
 - 操作表：距屏幕边 8、圆角 38、按钮高 50、间距 8。
 - 警告框：宽 320、圆角 34，按钮高 48、并排，间距 10。
 - **要填写或核对内容的窗口**（导入源、从规则仓库安装源、源设置、下载选集、导出小说、同步来的源）一律用底部表单：左上是取消或返回的圆钮，中间标题，右上主按钮，其余操作放在内容下方。没有自带分组的内容放在一张圆角 22 的卡片里（本文决定）。
-- 底部表单：距屏幕左、右、下各 8，圆角 38；下面两角贴着屏幕角时（卡片与屏幕同宽、没有键盘）与屏幕圆角同心，即「屏幕圆角 − 8」，与系统表单一致（用户 2026-12-28 决定），iOS 26 起由 `UICornerConfiguration` 的 `containerConcentric` 算出，更早的系统、直角屏幕与取不到时仍为 38；左右内边距 16；抓手 36×5，上下各留 10，所有表单都有，下拉等同于取消；遮罩黑 20%（深色 45%）；键盘弹出时停在键盘上方 8；标题栏高 44，左右为 44 圆钮或主按钮。
+- 底部表单：距屏幕左、右、下各 8，圆角 38；下面两角贴着屏幕角时（卡片与屏幕同宽、没有键盘）与屏幕圆角同心，即「屏幕圆角 − 8」，与系统表单一致（用户 2026-12-28 决定），iOS 26 起由 `UICornerConfiguration` 的 `containerConcentric` 算出，更早的系统、直角屏幕与取不到时仍为 38；上面两角不随屏幕变，与系统表单相同（§12）；左右内边距 16；抓手 36×5，上下各留 10，所有表单都有，下拉等同于取消；遮罩黑 20%（深色 45%）；键盘弹出时停在键盘上方 8；标题栏高 44，左右为 44 圆钮或主按钮。
   - 标题栏的按钮：iOS 26 起是液态玻璃，与系统表单的工具栏一致；主按钮的玻璃着系统蓝（危险操作为系统红），文字白，停用时玻璃不着色、文字 35%（用户 2026-12-28 决定）。更早的系统是 `secondarySystemFill` 灰底与实底。
 
 ## 5. 页面
@@ -703,6 +703,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 操作表、警告框的使用场合与按钮规则 | HIG「Action sheets」「Alerts」；UIKit `UIAlertController.preferredAction` |
 | 表单档位、抓手、下拉关闭、按钮位置、iPad 样式 | HIG「Sheets」；UIKit `UISheetPresentationController` |
 | 表单下面两角与屏幕圆角同心 | Apple「Adopting Liquid Glass」（嵌套元素的圆角与容器同心，表单在列；2026-12-28 核对）；UIKit `UIView.cornerConfiguration`、`UICornerRadius.containerConcentric`、`UIView.effectiveRadius(corner:)`（iOS 26 起） |
+| 表单上面两角 38，下面两角随屏幕 | 2026-12-28 在 iOS 26.5 模拟器上读出 `UISheetPresentationController` 表单的圆角（GitHub Actions 任务 52283613282）：屏幕圆角 47.33 的 iPhone 17e 与 62 的 iPhone 17 Pro 上，上面两角都是 38，左右下各留 8 |
 | 上下文菜单 | HIG「Context menus」；UIKit `UIContextMenuInteraction` |
 | 按钮样式与角色 | HIG「Buttons」 |
 | 进度条与活动指示器 | HIG「Progress indicators」「Loading」；UIKit `UIRefreshControl` |
