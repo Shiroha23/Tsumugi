@@ -1,12 +1,40 @@
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/cupertino_tokens.dart';
 
+final int? _iosVersion = Platform.isIOS
+    ? int.tryParse(
+        RegExp(r'\d+').firstMatch(Platform.operatingSystemVersion)?[0] ?? '',
+      )
+    : null;
+
+/// 测试用：改写 [systemBoldsFonts]。
+@visibleForTesting
+bool? debugSystemBoldsFonts;
+
+/// 「粗体文字」开启时，系统是否给 Flutter 绘制的文字加粗。
+bool get systemBoldsFonts => debugSystemBoldsFonts ?? (_iosVersion ?? 0) < 27;
+
+/// 开启「粗体文字」后代替 [weight] 的字重：加 200，与系统应用一致（docs/design/ios.md §1.3）。
+FontWeight boldTextWeight(FontWeight weight) =>
+    FontWeight(math.min(weight.value + 200, 900));
+
+/// 在 iOS 上直接写字重的地方用它，才会跟随「粗体文字」；其他情况原样返回。
+/// 主题与 `AppTypography` 的样式已经处理过，不要再套一次。
+FontWeight? systemWeight(BuildContext context, FontWeight? weight) =>
+    SystemBoldText.explicitOf(context)
+    ? boldTextWeight(weight ?? FontWeight.w400)
+    : weight;
+
 /// 系统「粗体文字」在 iOS 上的处理（docs/design/ios.md §1.3）。
 ///
-/// 字体名为 [appleSystemFont] 时，iOS 会按原来的字重自己加粗。[Text] 见到
-/// [MediaQueryData.boldText] 还会再强制成 700：英文与数字粗两遍，标题与正文也分不开。
-/// 所以在应用根部把它关掉，只留下 [of] 供图标与指定了字体的文字判断。
+/// [Text] 见到 [MediaQueryData.boldText] 会把所有文字强制成 700，标题与正文分不开，
+/// 所以在应用根部把它关掉，另按系统版本处理：
+/// - iOS 27 起系统不给 Flutter 绘制的文字加粗，由 [systemWeight] 换成更粗的字重；
+/// - iOS 26 及更早，字体名为 [appleSystemFont] 时系统会自己加粗，字重保持原样。
 class SystemBoldText extends StatelessWidget {
   const SystemBoldText({super.key, required this.child});
 
@@ -15,6 +43,10 @@ class SystemBoldText extends StatelessWidget {
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_SystemBoldScope>()?.enabled ??
       false;
+
+  /// 「粗体文字」开启，且系统不会给 Flutter 绘制的文字加粗。
+  static bool explicitOf(BuildContext context) =>
+      !systemBoldsFonts && of(context);
 
   @override
   Widget build(BuildContext context) {

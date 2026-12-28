@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
+import '../../../shared/ui/cupertino_search_bar.dart';
 import '../../../shared/webview/open_in_browser.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../me/me_routes.dart';
@@ -47,7 +49,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
                     fontSize: 34,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: systemWeight(context, FontWeight.w600),
                     color: colors.onAccent,
                   ),
                 ),
@@ -149,21 +151,15 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
           : null,
       slivers: [
         SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              Text(
-                'Tsumugi 使用的开源组件及其许可证，按包名排序。',
-                style: AppTypography.of(context).supporting,
-              ),
-              CupertinoSearchField(
-                key: const ValueKey('licenses-filter'),
-                hintText: '搜索包名',
-                onChanged: (value) => setState(() => _filter = value),
-              ),
-            ],
+          child: Text(
+            'Tsumugi 使用的开源组件及其许可证，按包名排序。',
+            style: AppTypography.of(context).supporting,
           ),
+        ),
+        CupertinoPinnedSearch(
+          key: const ValueKey('licenses-filter'),
+          hintText: '搜索包名',
+          onChanged: (value) => setState(() => _filter = value),
         ),
         if (!licenses.hasValue)
           const SliverToBoxAdapter(

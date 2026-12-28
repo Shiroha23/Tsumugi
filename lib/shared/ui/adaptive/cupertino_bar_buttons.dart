@@ -159,10 +159,14 @@ class CupertinoBarButton extends StatelessWidget {
 
   static const _maxScale = 1.3;
 
-  static TextStyle _textStyle(AppBarItem item) => TextStyle(
-    fontSize: 17,
-    fontWeight: item.prominent ? FontWeight.w600 : null,
-  );
+  static TextStyle _textStyle(BuildContext context, AppBarItem item) =>
+      TextStyle(
+        fontSize: 17,
+        fontWeight: systemWeight(
+          context,
+          item.prominent ? FontWeight.w600 : null,
+        ),
+      );
 
   /// 一排按钮的宽度，与 [build] 的尺寸一致。
   static double rowWidth(BuildContext context, List<AppBarItem> items) {
@@ -172,7 +176,7 @@ class CupertinoBarButton extends StatelessWidget {
         final painter = TextPainter(
           text: TextSpan(
             text: text,
-            style: boldAwareStyle(context, _textStyle(item)),
+            style: boldAwareStyle(context, _textStyle(context, item)),
           ),
           textDirection: TextDirection.ltr,
           textScaler: MediaQuery.textScalerOf(context)
@@ -224,8 +228,10 @@ class CupertinoBarButton extends StatelessWidget {
               semanticsLabel: item.badge > 0
                   ? '$text，${item.badge} 个可更新'
                   : null,
-              style: _textStyle(item)
-                  .copyWith(color: item.onPressed == null ? null : blue),
+              style: _textStyle(
+                context,
+                item,
+              ).copyWith(color: item.onPressed == null ? null : blue),
             ),
           ),
         ),

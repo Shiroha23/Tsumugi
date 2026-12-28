@@ -65,6 +65,8 @@ class TsumugiApp extends ConsumerWidget {
         title: 'Tsumugi',
         routerConfig: router,
         localizationsDelegates: appLocalizations,
+        locale: appLocale,
+        supportedLocales: const [appLocale],
         debugShowCheckedModeBanner: false,
         themeMode: mode,
         theme: buildFluentTheme(Brightness.light, accent, contrast),
@@ -93,12 +95,20 @@ class TsumugiApp extends ConsumerWidget {
             supportsSystemAccent(defaultTargetPlatform)
         ? ref.watch(systemAccentProvider).asData?.value
         : null;
+    // 根部的 MediaQuery 还没有被 SystemBoldText 改过。
+    final boldText =
+        style == AppPlatformStyle.cupertino &&
+        !systemBoldsFonts &&
+        (MediaQuery.maybeBoldTextOf(context) ?? false);
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: appLocalizations,
+      locale: appLocale,
+      supportedLocales: const [appLocale],
       theme: buildTheme(
         Brightness.light,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -106,6 +116,7 @@ class TsumugiApp extends ConsumerWidget {
       darkTheme: buildTheme(
         Brightness.dark,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -113,6 +124,7 @@ class TsumugiApp extends ConsumerWidget {
       highContrastTheme: buildTheme(
         Brightness.light,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -121,6 +133,7 @@ class TsumugiApp extends ConsumerWidget {
       highContrastDarkTheme: buildTheme(
         Brightness.dark,
         style: style,
+        boldText: boldText,
         accent: appearance.accent,
         customAccent: systemAccent,
         wallpaper: wallpaper,
@@ -136,7 +149,13 @@ class TsumugiApp extends ConsumerWidget {
       builder: style == AppPlatformStyle.cupertino
           ? (context, child) => ReduceMotion(
               child: SystemBoldText(
-                child: Builder(builder: (context) => frame(context, child)),
+                // 行高比字高出的部分上下平分，否则换一款中文字体文字就偏离正中。
+                child: DefaultTextHeightBehavior(
+                  textHeightBehavior: const TextHeightBehavior(
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                  child: Builder(builder: (context) => frame(context, child)),
+                ),
               ),
             )
           : frame,
@@ -145,6 +164,10 @@ class TsumugiApp extends ConsumerWidget {
     );
   }
 }
+
+/// 界面只有简体中文。不写明时按英文处理，系统会照手机语言挑字体，
+/// 繁体系统上标点就落在字格正中。
+const appLocale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans');
 
 /// 控件库自带的英文读法与菜单文字换成中文。
 const appLocalizations = <LocalizationsDelegate<Object>>[

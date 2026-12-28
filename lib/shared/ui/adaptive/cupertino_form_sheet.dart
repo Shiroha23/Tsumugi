@@ -1,0 +1,298 @@
+part of 'adaptive.dart';
+
+/// 底部表单的卡片（docs/design/ios.md §4.7）：距屏幕边 8、四角 38，顶部有抓手；
+/// 键盘弹出时停在键盘上方。
+class _CupertinoSheetCard extends StatelessWidget {
+  const _CupertinoSheetCard({required this.child});
+
+  static const barrier = c.CupertinoDynamicColor.withBrightness(
+    color: Color(0x33000000),
+    darkColor: Color(0x73000000),
+  );
+
+  static const _margin = 8.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    const radius = BorderRadius.all(Radius.circular(38));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        _margin,
+        0,
+        _margin,
+        _margin + media.viewInsets.bottom,
+      ),
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          shape: RoundedSuperellipseBorder(borderRadius: radius),
+          shadows: [
+            BoxShadow(
+              color: Color(0x1F000000),
+              offset: Offset(0, -8),
+              blurRadius: 40,
+            ),
+          ],
+        ),
+        child: ClipRSuperellipse(
+          borderRadius: radius,
+          child: Material(
+            color: c.CupertinoColors.systemGroupedBackground.resolveFrom(
+              context,
+            ),
+            child: MediaQuery(
+              // 内容自己在底部留 24；卡片又高出 8，只补安全区多出的部分。
+              data: media
+                  .removeViewInsets(removeBottom: true)
+                  .copyWith(
+                    padding: media.padding.copyWith(
+                      bottom: math.max(0, media.padding.bottom - _margin - 24),
+                    ),
+                  ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: const ValueKey('sheet-grabber'),
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: ShapeDecoration(
+                      color: c.CupertinoColors.systemGrey3.resolveFrom(context),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                  Flexible(child: child),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 的底部表单（docs/design/ios.md §4.7）：左上取消或返回，右上主按钮，
+/// 其余操作放在内容下方。
+class _CupertinoFormSheet<T> extends StatelessWidget {
+  const _CupertinoFormSheet({
+    required this.title,
+    required this.actions,
+    required this.children,
+  });
+
+  final Widget title;
+  final List<AppDialogAction<T>> actions;
+  final List<Widget> children;
+
+  static const _leave = {'取消', '返回', '关闭'};
+
+  @override
+  Widget build(BuildContext context) {
+    final leave = actions.where((a) => _leave.contains(a.label)).firstOrNull;
+    final primary = actions
+        .where((a) => a != leave && (a.isDefault || a.isDestructive))
+        .firstOrNull;
+    final others = actions.where((a) => a != leave && a != primary);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: SizedBox(
+              height: 44,
+              child: NavigationToolbar(
+                leading: leave == null
+                    ? null
+                    : _LeaveButton(
+                        label: leave.label,
+                        onPressed: leave._activate(context),
+                      ),
+                middle: Semantics(
+                  header: true,
+                  child: DefaultTextStyle.merge(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 22 / 17,
+                      letterSpacing: 0,
+                      fontWeight: systemWeight(context, FontWeight.w600),
+                      color: AppColors.of(context).text,
+                    ),
+                    child: title,
+                  ),
+                ),
+                trailing: primary == null
+                    ? null
+                    : _PrimaryButton(
+                        label: primary.label,
+                        destructive: primary.isDestructive,
+                        onPressed: primary._activate(context),
+                      ),
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.paddingOf(context).bottom + 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...children,
+                for (final action in others)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: CupertinoActionButton(
+                      label: action.label,
+                      onPressed: action._activate(context),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 没有分组的内容放在一张圆角 22 的卡片里，与分组列表一致。
+class _FormCard extends StatelessWidget {
+  const _FormCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRSuperellipse(
+    borderRadius: const BorderRadius.all(Radius.circular(22)),
+    child: Material(
+      color: c.CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
+        context,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: DefaultTextStyle.merge(
+          style: AppTypography.of(context).body,
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// 表单顶部按钮的底（docs/design/ios.md §4.7）：iOS 26 起是液态玻璃，主按钮的玻璃
+/// 着色；更早的系统是灰底与实底。高 44。
+///
+/// 按钮要放在里面：按下与停用时变淡的是内容，玻璃不能改透明度。
+class CupertinoSheetButtonSurface extends StatelessWidget {
+  const CupertinoSheetButtonSurface({
+    super.key,
+    this.color,
+    required this.child,
+  });
+
+  /// 主按钮的颜色；停用时传 null，玻璃不着色。
+  final Color? color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: AppNativeControls.of(context)
+        ? CupertinoGlassSurface(
+            radius: 22,
+            capsule: true,
+            tint: color,
+            child: child,
+          )
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color:
+                  color ??
+                  c.CupertinoColors.secondarySystemFill.resolveFrom(context),
+              shape: const StadiumBorder(),
+            ),
+            child: child,
+          ),
+  );
+}
+
+class _LeaveButton extends StatelessWidget {
+  const _LeaveButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => CupertinoSheetButtonSurface(
+    child: _CupertinoPressable(
+      onPressed: onPressed,
+      child: SizedBox.square(
+        dimension: 44,
+        child: AppIcon(
+          label == '返回'
+              ? Icons.arrow_back_ios_new_rounded
+              : Icons.close_rounded,
+          size: 20,
+          color: AppColors.of(context).text,
+          semanticLabel: label,
+        ),
+      ),
+    ),
+  );
+}
+
+class _PrimaryButton extends StatelessWidget {
+  const _PrimaryButton({
+    required this.label,
+    required this.destructive,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool destructive;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final colors = AppColors.of(context);
+    return CupertinoSheetButtonSurface(
+      color: !enabled
+          ? null
+          : destructive
+          ? AppleColors.red.resolveFrom(context)
+          : colors.accent,
+      child: _CupertinoPressable(
+        onPressed: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 17,
+              height: 22 / 17,
+              letterSpacing: 0,
+              fontWeight: systemWeight(context, FontWeight.w600),
+              color: enabled ? Colors.white : colors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

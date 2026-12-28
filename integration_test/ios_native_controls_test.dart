@@ -11,6 +11,10 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import 'native_controls/page.dart';
 
@@ -225,6 +229,11 @@ void main() {
     await _shot(tester, 'after-sheet');
   }, timeout: _limit);
 
+  testWidgets('底部表单的玻璃按钮', (tester) async {
+    await _formSheet(tester, Brightness.light);
+    await _formSheet(tester, Brightness.dark);
+  }, timeout: _limit);
+
   testWidgets('读屏：无障碍树与触摸浏览', (tester) async {
     final state = await _open(tester);
     await tester.runAsync(() => _host('/tree', {'name': '$_device-home'}));
@@ -365,6 +374,55 @@ void main() {
     await _touchAt(tester, const Offset(60, 600));
     _report['menu_events'] = [...state.events];
   }, timeout: _limit);
+}
+
+/// 应用自己的底部表单（docs/design/ios.md §4.7）。
+Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
+  final navigator = GlobalKey<NavigatorState>();
+  await tester.pumpWidget(
+    MaterialApp(
+      navigatorKey: navigator,
+      theme: buildTheme(brightness, style: AppPlatformStyle.cupertino),
+      home: const AppPlatformStyleScope(
+        style: AppPlatformStyle.cupertino,
+        child: Scaffold(body: SizedBox.expand()),
+      ),
+      builder: (_, child) => AppPlatformStyleScope(
+        style: AppPlatformStyle.cupertino,
+        // 与 TsumugiApp 的根部相同，文字上下居中。
+        child: DefaultTextHeightBehavior(
+          textHeightBehavior: const TextHeightBehavior(
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+  for (final enabled in [true, false]) {
+    showAppDialog<void>(
+      context: navigator.currentContext!,
+      form: true,
+      builder: (_) => AppDialog<void>(
+        title: const Text('源设置'),
+        content: const SizedBox(height: 160, child: Text('内容')),
+        actions: [
+          AppDialogAction<void>(label: '取消', onPressed: () {}),
+          AppDialogAction<void>(
+            label: '保存',
+            isDefault: true,
+            onPressed: enabled ? () {} : null,
+          ),
+        ],
+      ),
+    ).ignore();
+    await _shot(
+      tester,
+      'form-sheet-${brightness.name}${enabled ? '' : '-disabled'}',
+    );
+    navigator.currentState!.pop();
+    await _wait(tester);
+  }
 }
 
 /// 按标签点系统弹窗里的按钮：先在无障碍树里找到它的位置。

@@ -1412,6 +1412,9 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   ```
 
   `flutter test -d <设备>` 只支持 debug；profile 用 `flutter drive --profile --driver=test_driver/integration_test.dart --target=...`。
+- **发布包不含测试代码**：Flutter 的 iOS release 构建不会排除 `dev_dependencies` 里的插件（Flutter 3.47.7 的工具源码注明尚不支持），
+  `integration_test` 的原生代码会进入安装包。CI 与 `release.yml` 在构建前运行 `tool/release/drop_ios_test_plugins.sh` 去掉它，构建后用
+  `tool/release/check_ios_no_test_code.sh` 检查整个 `Runner.app`。
 - **导出**：系统保存界面（SAF / 文件 App）无法自动操作，测试把 `exportSaverProvider` 换成写入临时目录的实现，只校验生成的文件；
   真正的保存 / 分享界面仍需真机确认（#31）。
 - **x86_64 模拟器**（2026-11 实测，Android 37 x86_64）：QuickJS 原生库与 libmpv 都能构建并加载。media_kit 检测到模拟器后强制软件渲染；

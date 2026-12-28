@@ -8,6 +8,7 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/friendly_time.dart';
@@ -483,7 +484,9 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
                       Expanded(
                         child: Text(
                           '${updates.length} 个源可更新。',
-                          style: const TextStyle(fontWeight: FontWeight.w400),
+                          style: TextStyle(
+                            fontWeight: systemWeight(context, FontWeight.w400),
+                          ),
                         ),
                       ),
                       AppButton(

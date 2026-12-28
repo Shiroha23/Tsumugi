@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/window_fullscreen.dart';
 import '../../../shared/download/providers.dart';
@@ -1685,11 +1686,11 @@ class _CupertinoTitle extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             height: 22 / 17,
             letterSpacing: 0,
-            fontWeight: FontWeight.w600,
+            fontWeight: systemWeight(context, FontWeight.w600),
           ),
         ),
       Text(

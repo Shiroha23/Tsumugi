@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'app_icons.dart';
+import 'bold_text.dart';
 import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
@@ -324,7 +325,7 @@ class AppPage extends StatelessWidget {
                 fontSize: 17,
                 height: 22 / 17,
                 letterSpacing: 0,
-                fontWeight: FontWeight.w600,
+                fontWeight: systemWeight(context, FontWeight.w600),
                 color: theme.colorScheme.onSurface,
               ),
               maxLines: 1,
@@ -442,7 +443,7 @@ class AppPage extends StatelessWidget {
                           fontSize: titleSize,
                           height: 41 / titleSize,
                           letterSpacing: 0,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: systemWeight(context, FontWeight.w700),
                           color: theme.colorScheme.onSurface,
                         ),
                         maxLines: 1,

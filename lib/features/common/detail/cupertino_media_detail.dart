@@ -593,7 +593,9 @@ class _CupertinoDetail extends ConsumerWidget {
               : seen
               ? colors.textSecondary
               : null,
-          fontWeight: current && grid ? FontWeight.w600 : null,
+          fontWeight: current && grid
+              ? systemWeight(context, FontWeight.w600)
+              : null,
         ),
       ),
       value: _note(unit, current: current, grid: grid),

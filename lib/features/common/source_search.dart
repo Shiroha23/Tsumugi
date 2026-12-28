@@ -4,6 +4,7 @@ import '../../core/engine/script/static_exports.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/cupertino_layout.dart';
+import '../../shared/ui/cupertino_search_bar.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
@@ -50,8 +51,11 @@ class _SourceSearchFieldState extends State<SourceSearchField> {
     const key = ValueKey('source-home-search');
     const hint = '在此源中搜索';
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-      return CupertinoSearchField(
+      // 在导航栏里，一直是玻璃（ios.md §4.5）。
+      return CupertinoSearchBar(
         key: key,
+        floating: true,
+        cancellable: false,
         controller: _controller,
         autofocus: widget.autofocus,
         hintText: hint,

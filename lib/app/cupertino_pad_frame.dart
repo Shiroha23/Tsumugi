@@ -272,7 +272,7 @@ class _PadSidebar extends ConsumerWidget {
           style: TextStyle(
             fontSize: 13,
             height: 18 / 13,
-            fontWeight: FontWeight.w600,
+            fontWeight: systemWeight(context, FontWeight.w600),
             color: AppleColors.secondaryLabel.resolveFrom(context),
           ),
         ),
@@ -446,10 +446,13 @@ class _PadTabs extends StatelessWidget {
   static const _labels = ['收藏', '源', '我的'];
   static const _maxScale = 1.3;
 
-  static TextStyle _style(bool selected) => TextStyle(
+  static TextStyle _style(BuildContext context, bool selected) => TextStyle(
     fontSize: 15,
     height: 20 / 15,
-    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+    fontWeight: systemWeight(
+      context,
+      selected ? FontWeight.w600 : FontWeight.w400,
+    ),
   );
 
   /// 每项按选中时的粗体量宽度，切换时不跳动。
@@ -459,7 +462,7 @@ class _PadTabs extends StatelessWidget {
         text: label,
         style: boldAwareStyle(
           context,
-          DefaultTextStyle.of(context).style.merge(_style(true)),
+          DefaultTextStyle.of(context).style.merge(_style(context, true)),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -526,7 +529,7 @@ class _PadTabs extends StatelessWidget {
                   Text(
                     label,
                     maxLines: 1,
-                    style: _style(i == selected).copyWith(
+                    style: _style(context, i == selected).copyWith(
                       color: i == selected ? blue : AppColors.of(context).text,
                     ),
                   ),

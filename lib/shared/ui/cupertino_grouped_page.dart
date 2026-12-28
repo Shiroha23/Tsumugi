@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 import 'adaptive/adaptive.dart';
 import 'app_page.dart';
+import 'bold_text.dart';
 import 'cupertino_layout.dart';
 
 /// iOS 以分组列表为主体的页面（docs/design/ios.md §1.1、§5）：grouped 背景，
@@ -97,7 +98,7 @@ class CupertinoGroupedPage extends StatelessWidget {
                   fontSize: 17,
                   height: 22 / 17,
                   letterSpacing: 0,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: systemWeight(context, FontWeight.w600),
                   color: theme.colorScheme.onSurface,
                 ),
         ),

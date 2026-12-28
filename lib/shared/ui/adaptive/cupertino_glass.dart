@@ -6,10 +6,18 @@ class CupertinoGlassSurface extends StatelessWidget {
   const CupertinoGlassSurface({
     super.key,
     required this.radius,
+    this.tint,
+    this.capsule = false,
     required this.child,
   });
 
   final double radius;
+
+  /// 玻璃的颜色，只有系统的液态玻璃支持。
+  final Color? tint;
+
+  /// 两端是整个半圆；[radius] 仍要给出高的一半，供旧系统使用。
+  final bool capsule;
   final Widget child;
 
   @visibleForTesting
@@ -26,8 +34,11 @@ class CupertinoGlassSurface extends StatelessWidget {
     if (AppNativeControls.of(context)) {
       return n.LiquidGlassContainer(
         config: n.LiquidGlassConfig(
-          shape: n.CNGlassEffectShape.rect,
+          shape: capsule
+              ? n.CNGlassEffectShape.capsule
+              : n.CNGlassEffectShape.rect,
           cornerRadius: radius,
+          tint: tint,
         ),
         // 弹出层打开时留着底板，否则侧边栏只剩文字。
         autoHideOnModal: false,

@@ -1,10 +1,10 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoButton, CupertinoColors;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_motion.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
@@ -223,7 +223,7 @@ class CupertinoSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: SizedBox(
@@ -236,11 +236,11 @@ class CupertinoSheetHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 height: 22 / 17,
                 letterSpacing: 0,
-                fontWeight: FontWeight.w600,
+                fontWeight: systemWeight(context, FontWeight.w600),
               ),
             ),
           ),
@@ -255,7 +255,7 @@ class CupertinoSheetHeader extends StatelessWidget {
   );
 }
 
-/// 表单顶部的灰底按钮：圆形图标，或不带 [icon] 时为文字胶囊。高 44。
+/// 表单顶部的按钮：圆形图标，或不带 [icon] 时为文字胶囊。高 44。
 class CupertinoSheetButton extends StatelessWidget {
   const CupertinoSheetButton({
     super.key,
@@ -271,25 +271,20 @@ class CupertinoSheetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconTheme.merge(
     data: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
-    child: CupertinoControlButton(
-      label: label,
-      onPressed: onPressed,
-      child: Container(
-        height: 44,
-        width: icon == null ? null : 44,
-        padding: icon == null
-            ? const EdgeInsets.symmetric(horizontal: 14)
-            : null,
-        decoration: ShapeDecoration(
-          color: CupertinoColors.secondarySystemFill.resolveFrom(context),
-          shape: const StadiumBorder(),
-        ),
-        child: icon == null
-            ? Center(
-                widthFactor: 1,
-                child: Text(label, style: const TextStyle(fontSize: 15)),
-              )
-            : AppIcon(icon, size: 20),
+    child: CupertinoSheetButtonSurface(
+      child: CupertinoControlButton(
+        label: label,
+        onPressed: onPressed,
+        child: switch (icon) {
+          final icon? => SizedBox.square(
+            dimension: 44,
+            child: AppIcon(icon, size: 20),
+          ),
+          null => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(label, style: const TextStyle(fontSize: 15)),
+          ),
+        },
       ),
     ),
   );

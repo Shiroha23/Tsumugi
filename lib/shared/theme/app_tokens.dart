@@ -165,8 +165,12 @@ class AppTypography extends ThemeExtension<AppTypography> {
   });
 
   /// iOS 的 Dynamic Type 文本样式，Large 档（docs/design/ios.md §1.3）。
+  /// [weightOf] 用于「粗体文字」。
   /// 字距不设：HIG 的字距表只针对 SF Pro，界面以中文为主（本项目决定）。
-  factory AppTypography.cupertino(AppColors colors) {
+  factory AppTypography.cupertino(
+    AppColors colors, {
+    FontWeight Function(FontWeight weight)? weightOf,
+  }) {
     TextStyle style(
       double size,
       double line, [
@@ -175,7 +179,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     ]) => TextStyle(
       fontSize: size,
       height: line / size,
-      fontWeight: weight,
+      fontWeight: weightOf?.call(weight) ?? weight,
       color: color ?? colors.text,
     );
     return AppTypography(
