@@ -91,6 +91,8 @@ class _NativeTabBar extends StatelessWidget {
             onTap: onDestinationSelected,
             tint: AppleColors.blue.resolveFrom(context),
             iconSize: 18,
+            // 换页时随旧页一起移动（ios.md §7），不要整个藏起来。
+            autoHideOnPageTransition: false,
             items: [
               for (final destination in destinations)
                 n.CNTabBarItem(
