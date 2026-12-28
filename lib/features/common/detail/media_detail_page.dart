@@ -39,6 +39,7 @@ import '../cover_action.dart';
 import '../reading_order.dart';
 import '../source_session.dart';
 import '../../source_home/source_home_routes.dart';
+import 'detail_cover_size.dart';
 import 'detail_parts.dart';
 import 'media_detail_provider.dart';
 
@@ -147,7 +148,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       _ when material => _MaterialDetailSkeleton(
         title: title,
         leading: _fallbackBack(context),
-        cover: _coverSize(
+        cover: materialCoverSize(
           _previewAspectRatio,
           watchCoverShape(ref, widget.sourceId),
         ),
@@ -160,7 +161,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       ),
       _ => _CupertinoDetailSkeleton(
         title: title,
-        cover: _cupertinoCoverSize(
+        cover: cupertinoCoverSize(
           _previewAspectRatio,
           watchCoverShape(ref, widget.sourceId),
           pad: WindowClass.of(context) != WindowClass.compact,
@@ -426,7 +427,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     final aspectRatio = _previewAspectRatio;
     return _fluentHeader(
       cover: (available) {
-        final size = _fluentCoverSize(aspectRatio, declared, available);
+        final size = fluentCoverSize(aspectRatio, declared, available);
         return SkeletonBox(
           width: size.width,
           height: size.height,
@@ -549,43 +550,6 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
 
 const _fluentCoverRadius = 8.0;
 
-/// 封面按图片真实比例取尺寸：宽度按类别固定，比例限制在 0.5–2.4
-/// （architecture §4.8.4）。[aspectRatio] 为 null 时用源声明的比例。
-Size _coverSizeFor(
-  double? aspectRatio,
-  CoverShape declared,
-  double Function(CoverShape shape) widthOf,
-) {
-  final ratio = (aspectRatio ?? declared.aspectRatio).clamp(.5, 2.4);
-  final width = widthOf(coverShapeForAspectRatio(ratio));
-  return Size(width, (width / ratio).roundToDouble());
-}
-
-Size _coverSize(double? aspectRatio, CoverShape declared) => _coverSizeFor(
-  aspectRatio,
-  declared,
-  (shape) => switch (shape) {
-    CoverShape.portrait => 112,
-    CoverShape.square => 132,
-    CoverShape.landscape => 160,
-  },
-);
-
-/// windows.md §5.3；[available] 为头部的可用宽。
-Size _fluentCoverSize(
-  double? aspectRatio,
-  CoverShape declared,
-  double available,
-) => _coverSizeFor(
-  aspectRatio,
-  declared,
-  (shape) => switch (shape) {
-    CoverShape.portrait => available < 360 ? 92 : 160,
-    CoverShape.square => math.min(213, available * .4),
-    CoverShape.landscape => math.min(284, available * .4),
-  },
-);
-
 Widget _fluentHeader({
   required Widget Function(double available) cover,
   required List<Widget> info,
@@ -671,7 +635,7 @@ class _HeaderState extends ConsumerState<_Header> {
         url: detail.cover,
         headers: widget.coverHeaders,
         sizeOf: (aspectRatio) =>
-            _fluentCoverSize(aspectRatio, widget.coverShape, available),
+            fluentCoverSize(aspectRatio, widget.coverShape, available),
         borderRadius: BorderRadius.circular(_fluentCoverRadius),
       ),
       info: [

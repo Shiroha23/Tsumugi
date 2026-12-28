@@ -3,21 +3,6 @@ part of 'media_detail_page.dart';
 // iOS 的详情页（docs/design/ios.md §5.3、§5.24，画板 iOS-Final-1 第 3 页、
 // iOS-Final-5 第 3 页）。
 
-/// 封面宽按类别固定，手机与 iPad 各一组（ios.md §5.3）。
-Size _cupertinoCoverSize(
-  double? aspectRatio,
-  CoverShape declared, {
-  required bool pad,
-}) => _coverSizeFor(
-  aspectRatio,
-  declared,
-  (shape) => switch (shape) {
-    CoverShape.portrait => pad ? 160 : 132,
-    CoverShape.square => pad ? 213 : 176,
-    CoverShape.landscape => pad ? 320 : 256,
-  },
-);
-
 /// 主按钮与两个圆钮。手机上主按钮占满剩余宽，iPad 上按文字取宽。
 Widget _cupertinoActionRow(
   BuildContext context, {
@@ -391,7 +376,7 @@ class _CupertinoDetail extends ConsumerWidget {
           url: detail.cover,
           headers: coverHeaders,
           sizeOf: (aspectRatio) =>
-              _cupertinoCoverSize(aspectRatio, coverShape, pad: pad),
+              cupertinoCoverSize(aspectRatio, coverShape, pad: pad),
         ),
       ),
       title: AppSelectableText(detail.title),

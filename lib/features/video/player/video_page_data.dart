@@ -6,7 +6,9 @@ import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/library/providers.dart';
 import '../../../sources/model/common.dart';
+import '../../../sources/model/cover_shape.dart';
 import '../../../sources/registry/providers.dart';
+import '../../common/cover_action.dart' show watchCoverShape;
 import '../../common/detail/detail_parts.dart';
 import '../../common/detail/media_detail_provider.dart';
 import '../../common/source_session.dart';
@@ -23,6 +25,7 @@ class VideoPageData {
     this.title,
     this.detail,
     this.coverHeaders,
+    this.coverShape = CoverShape.portrait,
     this.sourceName,
     this.playlist,
     this.current,
@@ -43,6 +46,9 @@ class VideoPageData {
   final String? title;
   final Detail? detail;
   final Headers? coverHeaders;
+
+  /// 源声明的封面比例，图片到达前按它占位。
+  final CoverShape coverShape;
   final String? sourceName;
   final VideoPlaylist? playlist;
 
@@ -131,6 +137,7 @@ VideoPageData watchVideoPageData(
           coverHeaders: coverHeaders,
         );
   return VideoPageData(
+    coverShape: watchCoverShape(ref, sourceId),
     sourceId: sourceId,
     itemId: itemId,
     title: title,

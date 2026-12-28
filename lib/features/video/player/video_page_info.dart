@@ -8,6 +8,7 @@ import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../common/cupertino_media_controls.dart';
+import '../../common/detail/detail_cover_size.dart';
 import '../../common/detail/detail_parts.dart';
 import 'video_page_data.dart';
 
@@ -16,6 +17,7 @@ import 'video_page_data.dart';
 bool _isMaterial(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;
 
+/// 手机详情里的封面。
 const _coverSize = Size(96, 128);
 
 /// 手机上的作品名、收藏与下载；[onDetails] 非空时点作品名或下面一行打开详情面板。
@@ -301,16 +303,20 @@ double _coverRadius(BuildContext context) =>
     };
 
 class _Cover extends StatelessWidget {
-  const _Cover(this.data);
+  const _Cover(this.data, {this.sizeOf});
 
   final VideoPageData data;
+
+  /// 按图片的真实比例取尺寸；为 null 时固定为 [_coverSize]。
+  final Size Function(double? aspectRatio)? sizeOf;
 
   @override
   Widget build(BuildContext context) => CoverImage(
     sourceId: data.sourceId,
     url: data.cover,
     headers: data.coverHeaders,
-    width: _coverSize.width,
+    width: sizeOf == null ? _coverSize.width : null,
+    sizeOf: sizeOf,
     borderRadius: BorderRadius.circular(_coverRadius(context)),
   );
 }
@@ -523,11 +529,11 @@ class VideoWideInfo extends StatelessWidget {
   final VideoPageData data;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => _build(context, box.maxWidth < 480),
-  );
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth));
 
-  Widget _build(BuildContext context, bool narrow) {
+  Widget _build(BuildContext context, double width) {
+    final narrow = width < 480;
     final style = AppPlatformStyle.of(context);
     final fluent = style == AppPlatformStyle.fluent;
     final material = style == AppPlatformStyle.material;
@@ -610,15 +616,36 @@ class VideoWideInfo extends StatelessWidget {
     );
     final gap = fluent ? 10.0 : 14.0;
     // 窄窗口里，封面旁边只放作品名；其他情况封面在整块信息的左边。
+    // 封面与详情页一样大、按图片的真实比例，最多占内容宽的 40%。
+    const horizontal = 24.0;
+    final available = width - 2 * horizontal;
+    Size sizeOf(double? ratio) {
+      final size = switch (style) {
+        AppPlatformStyle.fluent => fluentCoverSize(
+          ratio,
+          data.coverShape,
+          available,
+        ),
+        AppPlatformStyle.material => materialCoverSize(ratio, data.coverShape),
+        AppPlatformStyle.cupertino => cupertinoCoverSize(
+          ratio,
+          data.coverShape,
+          pad: true,
+        ),
+      };
+      final most = available * .4;
+      return size.width <= most ? size : size * (most / size.width);
+    }
+
     final cover = loading
         ? SkeletonBox(
-            width: _coverSize.width,
-            height: _coverSize.height,
+            width: sizeOf(null).width,
+            height: sizeOf(null).height,
             radius: _coverRadius(context),
           )
         : data.cover == null
         ? null
-        : _Cover(data);
+        : _Cover(data, sizeOf: sizeOf);
     Widget beside(Widget child) => cover == null
         ? child
         : Row(
@@ -675,7 +702,7 @@ class VideoWideInfo extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: 24,
+        horizontal: horizontal,
         vertical: style == AppPlatformStyle.cupertino ? 20 : 16,
       ),
       child: narrow ? info : beside(info),

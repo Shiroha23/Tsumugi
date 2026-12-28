@@ -298,7 +298,8 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           url: detail.cover,
           headers: widget.coverHeaders,
           borderRadius: _materialCoverRadius,
-          sizeOf: (aspectRatio) => _coverSize(aspectRatio, widget.coverShape),
+          sizeOf: (aspectRatio) =>
+              materialCoverSize(aspectRatio, widget.coverShape),
         ),
         [
           AppSelectableText(detail.title, style: _materialTitleStyle(context)),

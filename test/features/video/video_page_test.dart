@@ -445,7 +445,7 @@ void main() {
           expect(tester.getRect(info).top, infoTop - 60, reason: reason);
         } else {
           // 剧集接在信息下面，跟着一起滚动。
-          await wheel(before.topCenter + const Offset(0, 60), 300);
+          await wheel(before.topCenter + const Offset(0, 60), 400);
         }
         await tester.tap(find.text('第5集').hitTestable());
         await pumpFrames(tester, 60);
@@ -495,7 +495,7 @@ void main() {
     expect(tester.getRect(info).left, 0);
     expect(480 - tester.getRect(info).top, closeTo(56, .1));
     final cover = find.descendant(of: info, matching: find.byType(CoverImage));
-    expect(tester.getSize(cover), const Size(96, 128));
+    expect(tester.getSize(cover), const Size(160, 213));
     await closeVideoApp(tester, app);
   });
 
