@@ -6,10 +6,10 @@ import '../features/search/search_page.dart';
 import '../features/search/search_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
-import '../shared/ui/cupertino_motion.dart';
 import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/window_class.dart';
+import 'root_tab_bar.dart';
 import 'sidebar.dart';
 
 export 'sidebar.dart' show SidebarItem, sidebarSelection;
@@ -39,9 +39,11 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _searchFocus = FocusNode(debugLabel: 'sidebar-search');
+  final _rootMotion = RootPageMotion();
 
   @override
   void dispose() {
+    _rootMotion.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
@@ -96,8 +98,14 @@ class _AppShellState extends State<AppShell> {
         : Scaffold(
             // 内容从标签栏下面滚过，各页按安全区在末尾留白。
             extendBody: true,
-            body: widget.shell,
-            bottomNavigationBar: _RootTabBar(
+            body: RootPageMotionScope(motion: _rootMotion, child: widget.shell),
+            bottomNavigationBar: RootTabBar(
+              motion: _rootMotion,
+              navigator: widget
+                  .shell
+                  .route
+                  .branches[widget.shell.currentIndex]
+                  .navigatorKey,
               visible: const {
                 '/library',
                 '/sources',
@@ -125,78 +133,6 @@ class _AppShellState extends State<AppShell> {
       child: Focus(autofocus: true, child: body),
     );
   }
-}
-
-/// iPhone 的标签栏只在四个根页显示。进入下级页时与推入同步离开（ios.md §7）：
-/// iOS 26 起原位淡出，旧系统随旧页左移、变暗，并被新页盖住。
-class _RootTabBar extends StatelessWidget {
-  const _RootTabBar({required this.visible, required this.child});
-
-  final bool visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    // 移出后仍占底部安全区，下级页的末尾才不会压在主屏指示条上。
-    final inset = MediaQuery.viewPaddingOf(context).bottom;
-    final native = AppNativeControls.of(context);
-    final spring = native ? CupertinoMotion.push : CupertinoMotion.modal;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: visible ? 1 : 0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : spring.settle,
-      curve: spring,
-      builder: (context, shown, child) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: inset),
-        child: Align(
-          // 占位随进度变小，标签栏本身不上下移动。
-          alignment: Alignment.bottomCenter,
-          heightFactor: shown,
-          child: Offstage(
-            offstage: shown == 0,
-            child: IgnorePointer(
-              ignoring: !visible,
-              child: native
-                  ? Opacity(opacity: shown.clamp(0, 1), child: child)
-                  : _slide(shown, child!),
-            ),
-          ),
-        ),
-      ),
-      child: child,
-    );
-  }
-
-  static Widget _slide(double shown, Widget child) => ClipRect(
-    clipper: _UncoveredClipper(shown),
-    child: FractionalTranslation(
-      translation: Offset(-CupertinoMotion.parallax * (1 - shown), 0),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(
-            alpha: CupertinoMotion.dim * (1 - shown).clamp(0, 1),
-          ),
-        ),
-        child: child,
-      ),
-    ),
-  );
-}
-
-/// 新页左缘以左、还没有被盖住的部分。
-class _UncoveredClipper extends CustomClipper<Rect> {
-  const _UncoveredClipper(this.shown);
-
-  final double shown;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width * shown, size.height);
-
-  @override
-  bool shouldReclip(_UncoveredClipper old) => shown != old.shown;
 }
 
 class MaterialShell extends StatelessWidget {
