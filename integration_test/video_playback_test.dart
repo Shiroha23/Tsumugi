@@ -31,6 +31,7 @@ import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
@@ -427,6 +428,23 @@ void main() {
         find.byType(AppProgressRing).evaluate().isEmpty &&
         (defaultTargetPlatform != TargetPlatform.windows ||
             find.byType(FluentVideoControls).evaluate().isNotEmpty);
+
+    /// 播放器当前的播放位置。
+    Duration position(WidgetTester tester) =>
+        (defaultTargetPlatform == TargetPlatform.windows
+                ? tester
+                      .widget<FluentVideoControls>(
+                        find.byType(FluentVideoControls),
+                      )
+                      .playback
+                : tester
+                      .widget<VideoTouchControls>(
+                        find.byType(VideoTouchControls),
+                      )
+                      .playback)
+            .value
+            .position;
+
     Future<UnitProgress?> unit(String id) => container
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
@@ -547,6 +565,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pump();
+      // 与 chooseQuality 相同：Material 的菜单在帧末才回调选择。
+      await tester.pump();
     }
 
     testWidgets('字幕：默认第一条外挂字幕；GBK / ASS；失败退回关闭；HLS 内嵌轨；按源记住', (tester) async {
@@ -641,22 +661,23 @@ void main() {
         reason: '自动下一集',
       );
       await pumpUntil(tester, playing, reason: '第 2 集开始播放');
-      // 对齐：以开始播放的时刻为 0，第 2 条约在 2 s 出现（忽略 X-TIMESTAMP-MAP 时提前 1.4 s）。
-      final clock = Stopwatch()..start();
+      // 对齐：第 2 条在播放位置约 2 s 出现（忽略 X-TIMESTAMP-MAP 时提前 1.4 s）。
+      // 不用秒表：慢的机器上看到「开始播放」时已经播了一段。
       final order = <String>[];
       final shownAt = <String, Duration>{};
       await pumpUntil(tester, () {
         final t = subtitleText(tester);
         if (t.isNotEmpty && (order.isEmpty || order.last != t)) {
           order.add(t);
-          shownAt[t] = clock.elapsed;
+          shownAt[t] = position(tester);
         }
         return t == 'HLS subtitle 3';
       }, reason: '下一集依次显示三条');
       expect(order, ['HLS subtitle 1', 'HLS subtitle 2', 'HLS subtitle 3']);
+      debugPrint('字幕出现时的播放位置 $shownAt');
       expect(
         shownAt['HLS subtitle 2']!.inMilliseconds,
-        inInclusiveRange(1500, 3000),
+        inInclusiveRange(1900, 3000),
         reason: '$shownAt',
       );
 

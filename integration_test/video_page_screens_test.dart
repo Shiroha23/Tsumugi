@@ -2,7 +2,8 @@
 //
 //   flutter test integration_test/video_page_screens_test.dart -d windows --dart-define=SHOT_DIR=C:/Temp/tsumugi
 //
-// 只在 Windows 上跑：模拟器没有可靠的视频输出（§5.4）。
+// Android 模拟器上只跑安卓样式、用设备自己的大小；电脑看到日志里的「SHOT <名字>」后用
+// `adb exec-out screencap -p` 截整屏（测试在这时停留 [_hold]）。mock 服务器的启动见 video_playback_test.dart。
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,17 @@ import 'test_mock.dart';
 
 const _sourceId = 'com.example.mock.video.script';
 const _itemId = '/video/api/show/2';
+
+const _hold = Duration(seconds: 3);
+
+Future<void> capture(WidgetTester tester, Finder boundary, String name) async {
+  if (Platform.isWindows) return shot(tester, boundary, name);
+  debugPrint('SHOT $name');
+  final end = DateTime.now().add(_hold);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -65,120 +77,134 @@ void main() {
     (AppPlatformStyle.cupertino, Brightness.dark, const Size(1180, 820)),
   ]) {
     final name = 'real-${style.name}-${brightness.name}-${size.width.toInt()}';
-    testWidgets(name, skip: !Platform.isWindows, (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = size;
-      addTearDown(tester.view.reset);
-      final server = await TestMock.start();
-      final db = openTestDatabase();
-      Player? player;
-      final container = ProviderContainer(
-        overrides: [
-          videoPlayerFactoryProvider.overrideWithValue(() {
-            final created = player = createVideoPlayer();
-            return (
-              player: created,
-              controller: createVideoController(created),
-            );
-          }),
-          routerPlatformStyleProvider.overrideWithValue(style),
-          appDatabaseProvider.overrideWithValue(db),
-          sessionPersistenceProvider.overrideWithValue(null),
-          subtitlePreferencesStoreProvider.overrideWithValue(
-            MemorySubtitlePreferencesStore(),
-          ),
-          explorePreferencesStoreProvider.overrideWithValue(
-            MemoryExplorePreferencesStore(),
-          ),
-          sourceFactoriesProvider.overrideWith(
-            (ref) => adapterFactories(
-              server.adapter,
-              session: ref.read(sourceSessionsProvider).of,
+    testWidgets(
+      name,
+      skip:
+          !Platform.isWindows &&
+          !(Platform.isAndroid && style == AppPlatformStyle.material),
+      (tester) async {
+        if (Platform.isWindows) {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = size;
+          addTearDown(tester.view.reset);
+        }
+        final server = await TestMock.start();
+        final db = openTestDatabase();
+        Player? player;
+        final container = ProviderContainer(
+          overrides: [
+            videoPlayerFactoryProvider.overrideWithValue(() {
+              final created = player = createVideoPlayer();
+              return (
+                player: created,
+                controller: createVideoController(created),
+              );
+            }),
+            routerPlatformStyleProvider.overrideWithValue(style),
+            appDatabaseProvider.overrideWithValue(db),
+            sessionPersistenceProvider.overrideWithValue(null),
+            subtitlePreferencesStoreProvider.overrideWithValue(
+              MemorySubtitlePreferencesStore(),
             ),
-          ),
-          mediaProxyClientProvider.overrideWith(
-            (ref) =>
-                (manifest) => DioSourceHttpClient(
-                  networkConfigFromManifest(manifest),
-                  adapter: server.adapter(),
-                  session: ref.read(sourceSessionsProvider).of(manifest.id),
-                ),
-          ),
-        ],
-      );
-      await tester.runAsync(
-        () async => SourceRegistry(db)
-            .importText(await server.fixture('sources/mock_video_script.json')),
-      );
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: styledVideoApp(style, brightness, 1),
-        ),
-      );
-      await tester.pump();
-      final boundary = find.byKey(videoShotBoundary);
-      final router = container.read(routerProvider);
-      router.push(VideoRoutes.item(_sourceId, _itemId)).ignore();
-      await until(
-        tester,
-        () => (player?.state.position ?? Duration.zero) > Duration.zero,
-        '开始播放',
-      );
-      await settle(tester);
-      expect(find.byType(VideoPlayerNotice), findsNothing);
-      if (style == AppPlatformStyle.fluent) {
-        await showDesktopControls(tester);
-        await shot(tester, boundary, '$name-controls');
-        // 控件显示时也不压到字幕。
-        final subtitle = find.byKey(const ValueKey('video-subtitle-text'));
-        expect(subtitle, findsOneWidget);
-        expect(
-          tester.getRect(subtitle).bottom,
-          lessThanOrEqualTo(
-            tester
-                .getRect(
-                  find.byKey(const ValueKey('fluent-video-controls-surface')),
-                )
-                .top,
+            explorePreferencesStoreProvider.overrideWithValue(
+              MemoryExplorePreferencesStore(),
+            ),
+            sourceFactoriesProvider.overrideWith(
+              (ref) => adapterFactories(
+                server.adapter,
+                session: ref.read(sourceSessionsProvider).of,
+              ),
+            ),
+            mediaProxyClientProvider.overrideWith(
+              (ref) =>
+                  (manifest) => DioSourceHttpClient(
+                    networkConfigFromManifest(manifest),
+                    adapter: server.adapter(),
+                    session: ref.read(sourceSessionsProvider).of(manifest.id),
+                  ),
+            ),
+          ],
+        );
+        await tester.runAsync(
+          () async => SourceRegistry(
+            db,
+          ).importText(await server.fixture('sources/mock_video_script.json')),
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: styledVideoApp(style, brightness, 1),
           ),
         );
-      }
-      await shot(tester, boundary, '$name-playing');
-      expect(tester.takeException(), isNull);
-
-      final details = find.text('详情 ›');
-      if (details.evaluate().isNotEmpty) {
-        await tester.tap(details);
+        await tester.pump();
+        final boundary = find.byKey(videoShotBoundary);
+        final router = container.read(routerProvider);
+        router.push(VideoRoutes.item(_sourceId, _itemId)).ignore();
+        await until(
+          tester,
+          () => (player?.state.position ?? Duration.zero) > Duration.zero,
+          '开始播放',
+        );
         await settle(tester);
-        await shot(tester, boundary, '$name-sheet');
-        await tester.tap(findTooltip('关闭'));
+        expect(find.byType(VideoPlayerNotice), findsNothing);
+        if (style == AppPlatformStyle.fluent) {
+          await showDesktopControls(tester);
+          await capture(tester, boundary, '$name-controls');
+          // 控件显示时也不压到字幕。
+          final subtitle = find.byKey(const ValueKey('video-subtitle-text'));
+          expect(subtitle, findsOneWidget);
+          expect(
+            tester.getRect(subtitle).bottom,
+            lessThanOrEqualTo(
+              tester
+                  .getRect(
+                    find.byKey(const ValueKey('fluent-video-controls-surface')),
+                  )
+                  .top,
+            ),
+          );
+        }
+        await capture(tester, boundary, '$name-playing');
+        expect(tester.takeException(), isNull);
+
+        final details = find.text('详情 ›');
+        if (details.evaluate().isNotEmpty) {
+          await tester.tap(details);
+          await settle(tester);
+          await capture(tester, boundary, '$name-sheet');
+          await tester.tap(findTooltip('关闭'));
+          await settle(tester);
+        }
+
+        // 换集：同一个播放器打开第 2 集。
+        await tester.tap(find.text('第 2 集').first);
+        await until(
+          tester,
+          () =>
+              container
+                  .read(routerProvider)
+                  .state
+                  .uri
+                  .path
+                  .contains('/video/') &&
+              player!.state.playing &&
+              player!.state.position > Duration.zero,
+          '换集后播放',
+        );
         await settle(tester);
-      }
+        await capture(tester, boundary, '$name-next');
 
-      // 换集：同一个播放器打开第 2 集。
-      await tester.tap(find.text('第 2 集').first);
-      await until(
-        tester,
-        () =>
-            container.read(routerProvider).state.uri.path.contains('/video/') &&
-            player!.state.playing &&
-            player!.state.position > Duration.zero,
-        '换集后播放',
-      );
-      await settle(tester);
-      await shot(tester, boundary, '$name-next');
-
-      // 返回后停止播放。
-      router.pop();
-      await settle(tester);
-      expect(find.byType(VideoPlayerPage), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await tester.pump(const Duration(milliseconds: 100));
-      await db.close();
-      await server.close();
-    });
+        // 返回后停止播放。
+        router.pop();
+        await settle(tester);
+        expect(find.byType(VideoPlayerPage), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 100));
+        await db.close();
+        await server.close();
+      },
+    );
   }
 }
