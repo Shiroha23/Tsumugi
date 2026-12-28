@@ -36,6 +36,7 @@ import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/download/video_downloader.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/player_options.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -45,6 +46,7 @@ import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
+import '../test/features/video/video_page_app.dart';
 import '../test/features/video/video_page_host.dart' show FakeVideoPlayer;
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
@@ -226,7 +228,10 @@ void main() {
         child: Consumer(
           builder: (context, ref, _) {
             ref.watch(downloadManagerProvider);
-            return MaterialApp.router(routerConfig: ref.watch(routerProvider));
+            // Windows 的页面要有 Fluent 主题，与真实应用一样。
+            return Platform.isWindows
+                ? styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1)
+                : MaterialApp.router(routerConfig: ref.watch(routerProvider));
           },
         ),
       ),
@@ -362,6 +367,7 @@ void main() {
       expect(find.textContaining('出错'), findsNothing);
       expect(findTooltip('清晰度'), findsNothing, reason: '只有一个清晰度');
       Future<void> choose(String label) async {
+        await showDesktopControls(tester);
         await tester.tap(findTooltip('字幕'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(label).last);
@@ -385,6 +391,7 @@ void main() {
         }.contains(subtitleText()),
         reason: '离线显示 HLS 字幕轨',
       );
+      await showDesktopControls(tester);
       await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       expect(find.text('HLS Chinese（内嵌）'), findsWidgets);

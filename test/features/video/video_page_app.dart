@@ -1,0 +1,86 @@
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/router.dart';
+import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+
+const videoShotBoundary = ValueKey('video-shot');
+
+/// 按 [style] 与 [brightness] 搭好主题的完整应用；整个画面在 [videoShotBoundary] 里，供截图。
+Widget styledVideoApp(
+  AppPlatformStyle style,
+  Brightness brightness,
+  double scale,
+) => Consumer(
+  builder: (context, ref, _) {
+    final theme = buildTheme(brightness, style: style).copyWith(
+      platform: switch (style) {
+        AppPlatformStyle.material => TargetPlatform.android,
+        AppPlatformStyle.cupertino => TargetPlatform.iOS,
+        AppPlatformStyle.fluent => TargetPlatform.windows,
+      },
+    );
+    Widget frame(BuildContext context, Widget? child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: RepaintBoundary(key: videoShotBoundary, child: child!),
+    );
+    final router = ref.watch(routerProvider);
+    return style == AppPlatformStyle.fluent
+        ? f.FluentApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: buildFluentTheme(brightness, null, false),
+            routerConfig: router,
+            builder: (context, child) => Theme(
+              data: theme,
+              child: ScaffoldMessenger(child: frame(context, child)),
+            ),
+          )
+        : MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            routerConfig: router,
+            builder: frame,
+          );
+  },
+);
+
+/// 只放一页的应用：Windows 上带 Fluent 主题，与真实应用一样；其他平台为 [MaterialApp]。
+Widget hostApp(Widget home) => defaultTargetPlatform == TargetPlatform.windows
+    ? f.FluentApp(
+        theme: buildFluentTheme(Brightness.light, null, false),
+        builder: (context, child) => Theme(
+          data: buildTheme(Brightness.light, style: AppPlatformStyle.fluent),
+          child: ScaffoldMessenger(child: child!),
+        ),
+        home: home,
+      )
+    : MaterialApp(home: home);
+
+TestGesture? _mouse;
+
+/// Windows 的控件播放中会自动隐藏：像用户一样在画面上移动鼠标，让它显示。其他平台什么也不做。
+Future<void> showDesktopControls(WidgetTester tester) async {
+  if (defaultTargetPlatform != TargetPlatform.windows) return;
+  final area = tester.getRect(find.byType(FluentVideoControls));
+  final mouse = _mouse ??= await _addMouse(tester);
+  await mouse.moveTo(area.center);
+  await mouse.moveTo(area.center + const Offset(20, 0));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<TestGesture> _addMouse(WidgetTester tester) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: Offset.zero);
+  addTearDown(() async {
+    _mouse = null;
+    await mouse.removePointer();
+  });
+  return mouse;
+}

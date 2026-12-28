@@ -1,57 +1,17 @@
 // 视频页三个平台、各种窗口的布局：没有溢出，且截图供人工对照画板（SHOT_DIR）。
 import 'dart:async';
 
-import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tsumugi/app/router.dart';
-import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
 import '../../app/android_test_host.dart' show shot;
 import '../../shot_fonts.dart';
+import 'video_page_app.dart';
 import 'video_page_host.dart';
-
-const _boundary = ValueKey('video-shot');
-
-Widget _app(AppPlatformStyle style, Brightness brightness, double scale) =>
-    Consumer(
-      builder: (context, ref, _) {
-        final theme = buildTheme(brightness, style: style).copyWith(
-          platform: switch (style) {
-            AppPlatformStyle.material => TargetPlatform.android,
-            AppPlatformStyle.cupertino => TargetPlatform.iOS,
-            AppPlatformStyle.fluent => TargetPlatform.windows,
-          },
-        );
-        Widget frame(BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(scale)),
-          child: RepaintBoundary(key: _boundary, child: child!),
-        );
-        final router = ref.watch(routerProvider);
-        return style == AppPlatformStyle.fluent
-            ? f.FluentApp.router(
-                debugShowCheckedModeBanner: false,
-                theme: buildFluentTheme(brightness, null, false),
-                routerConfig: router,
-                builder: (context, child) => Theme(
-                  data: theme,
-                  child: ScaffoldMessenger(child: frame(context, child)),
-                ),
-              )
-            : MaterialApp.router(
-                debugShowCheckedModeBanner: false,
-                theme: theme,
-                routerConfig: router,
-                builder: frame,
-              );
-      },
-    );
 
 void main() {
   setUpAll(loadShotFonts);
@@ -86,7 +46,7 @@ void main() {
         downloadedUnit(unitId(1, 4), '第4集'),
         downloadedUnit(unitId(1, 5), '第5集'),
       ],
-      app: _app(style, brightness, scale),
+      app: styledVideoApp(style, brightness, scale),
     );
     app.router.push(
       VideoRoutes.item(videoSource, videoItem),
@@ -110,7 +70,7 @@ void main() {
       }
     }
     expect(tester.takeException(), isNull, reason: name);
-    await shot(tester, find.byKey(_boundary), name);
+    await shot(tester, find.byKey(videoShotBoundary), name);
     await closeVideoApp(tester, app);
   }
 
