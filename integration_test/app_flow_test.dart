@@ -453,10 +453,13 @@ void main() {
       android ? find.widgetWithText(AppButton, '添加仓库') : findTooltip('添加仓库'),
       inDialog(find.byType(EditableText)),
     );
+    // iOS 的底部表单滑到位后再点；填了地址，下一帧「下一步」才启用。
+    await _settleTransition(tester);
     await tester.enterText(
       inDialog(find.byType(EditableText)),
       'http://127.0.0.1/repo/live/index.json',
     );
+    await tester.pump();
     await _tapAndWait(tester, find.text('下一步'), find.text('共 1 个源'));
     expect(inDialog(find.text('流程测试仓库')), findsOneWidget);
     await _tapAndWait(
