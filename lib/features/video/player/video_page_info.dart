@@ -11,6 +11,7 @@ import '../../common/cupertino_media_controls.dart';
 import '../../common/detail/detail_cover_size.dart';
 import '../../common/detail/detail_parts.dart';
 import 'video_page_data.dart';
+import 'video_player_layout.dart' show videoFluentMargin;
 
 // 视频页的作品信息（android.md §5.9、ios.md §5.20、windows.md §5.9 的「合并后的视频页」）。
 
@@ -617,7 +618,7 @@ class VideoWideInfo extends StatelessWidget {
     final gap = fluent ? 10.0 : 14.0;
     // 窄窗口里，封面旁边只放作品名；其他情况封面在整块信息的左边。
     // 封面与详情页一样大、按图片的真实比例，最多占内容宽的 40%。
-    const horizontal = 24.0;
+    final horizontal = fluent ? videoFluentMargin : 24.0;
     final available = width - 2 * horizontal;
     Size sizeOf(double? ratio) {
       final size = switch (style) {

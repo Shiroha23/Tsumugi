@@ -1,6 +1,7 @@
 // 视频页：打开即播、续播、换集、详情面板与离开（architecture §5.2「视频详情与播放合并为一页」）。
 import 'dart:async';
 
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
@@ -34,10 +35,6 @@ import 'video_page_host.dart';
 
 const _phones = [AppPlatformStyle.material, AppPlatformStyle.cupertino];
 const _seen = Duration(milliseconds: 43210);
-
-/// 右栏的宽度。
-double _side(AppPlatformStyle style) =>
-    style == AppPlatformStyle.fluent ? 300 : 320;
 
 void main() {
   setUpAll(loadShotFonts);
@@ -408,14 +405,8 @@ void main() {
         // 等进入页面的转场完全结束，再量位置。
         await pumpFrames(tester, 60);
         final info = find.byType(VideoWideInfo);
-        final player = find.byWidgetPredicate(
-          (widget) =>
-              widget is SizedBox &&
-              widget.height != null &&
-              widget.width ==
-                  (size == wide ? size.width - _side(style) : size.width),
-        );
-        final before = tester.getRect(player.first);
+        final player = find.byKey(const ValueKey('video-picture'));
+        final before = tester.getRect(player);
         final infoTop = tester.getRect(info).top;
         expect(
           before.height,
@@ -432,13 +423,8 @@ void main() {
         }
 
         await wheel(before.topCenter + const Offset(0, 60), 60);
-        expect(
-          tester.getRect(player.first).top,
-          before.top - 60,
-          reason: reason,
-        );
+        expect(tester.getRect(player).top, before.top - 60, reason: reason);
         expect(tester.getRect(info).top, infoTop - 60, reason: reason);
-
         if (size == wide) {
           // 右栏的剧集单独滚动。
           await wheel(Offset(size.width - 100, size.height - 60), 80);
@@ -483,6 +469,40 @@ void main() {
     await closeVideoApp(tester, app);
   });
 
+  testWidgets(
+    'Windows：画面左右各留 12，滚动条在空处，封面与画面对齐',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (tester) async {
+      for (final size in const [Size(1301, 714), Size(720, 600)]) {
+        final (app, _) = await videoApp(
+          tester,
+          style: AppPlatformStyle.fluent,
+          size: size,
+          app: styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1),
+        );
+        openItem(app);
+        await pumpFrames(tester, 60);
+        final info = find.byType(VideoWideInfo);
+        final bar = find.ancestor(of: info, matching: find.byType(f.Scrollbar));
+        final area = tester.getRect(bar);
+        final picture = tester.getRect(
+          find.byKey(const ValueKey('video-picture')),
+        );
+        expect(
+          (area.left, area.right),
+          (picture.left - 12, picture.right + 12),
+          reason: '$size',
+        );
+        final cover = find.descendant(
+          of: info,
+          matching: find.byType(CoverImage),
+        );
+        expect(tester.getRect(cover).left, picture.left);
+        await closeVideoApp(tester, app);
+      }
+    },
+  );
+
   testWidgets('Windows：窗口特别矮时画面不超出窗口，下面露出作品名', (tester) async {
     final (app, _) = await videoApp(
       tester,
@@ -515,7 +535,11 @@ void main() {
         find.descendant(of: info, matching: find.byType(CoverImage)),
         findsNothing,
       );
-      expect(tester.getRect(title).left, 24, reason: style.name);
+      expect(
+        tester.getRect(title).left,
+        style == AppPlatformStyle.fluent ? 12 : 24,
+        reason: style.name,
+      );
       await closeVideoApp(tester, app);
     }
   });

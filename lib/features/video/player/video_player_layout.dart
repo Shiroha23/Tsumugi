@@ -13,6 +13,10 @@ const _infoPeek = 56.0;
 // 平板与 Windows：窗口再矮，画面也不低于这个高度。
 const _minPlayerHeight = 200.0;
 
+/// Windows：画面、信息与窄窗口里剧集的左右边距。右边正好放下滚动条（WinUI `ScrollBarSize`），
+/// 不盖在画面上。
+const videoFluentMargin = 12.0;
+
 /// 平板与 Windows 的内容。
 ///
 /// - `info`：作品信息，在画面下方，与画面一起滚动。
@@ -116,16 +120,20 @@ class VideoPlayerLayout extends StatelessWidget {
     );
     if (wide case final wide?) {
       final besides = width >= 900;
-      final playerWidth = besides ? width - sideWidth : width;
-      final sized = SizedBox(
-        width: playerWidth,
-        height: math.min(
-          playerWidth * 9 / 16,
-          math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+      final margin = fluent ? videoFluentMargin : 0.0;
+      final playerWidth = (besides ? width - sideWidth : width) - margin * 2;
+      final picture = Padding(
+        padding: EdgeInsets.symmetric(horizontal: margin),
+        child: SizedBox(
+          key: const ValueKey('video-picture'),
+          height: math.min(
+            playerWidth * 9 / 16,
+            math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+          ),
+          child: inner(right: besides, bottom: true),
         ),
-        child: inner(right: besides, bottom: true),
       );
-      if (!besides) return wide.stacked(sized);
+      if (!besides) return wide.stacked(picture);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -134,7 +142,7 @@ class VideoPlayerLayout extends StatelessWidget {
               controller: wide.controller,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [sized, wide.info],
+                children: [picture, wide.info],
               ),
             ),
           ),

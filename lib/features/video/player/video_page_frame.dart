@@ -183,7 +183,9 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
         VideoWideInfo(data: widget.data),
       ],
     ),
-    horizontal: 24,
+    horizontal: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+        ? videoFluentMargin
+        : 24,
     controller: _stackedScroll,
   );
 
