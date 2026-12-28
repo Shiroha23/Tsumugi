@@ -42,14 +42,18 @@ class NovelExporter {
 NovelExporter novelExporter(Ref ref) {
   final runtime = ref.watch(sourceRuntimeProvider);
   final images = ref.watch(sourceImageLoaderProvider);
+  // 导出途中这个 provider 会自动释放，不能到时再用 ref 读。
+  final l10n = ref.watch(l10nProvider);
   return NovelExporter(
     sourceFor: runtime.get,
-    l10n: () => ref.read(l10nProvider),
+    l10n: () => l10n,
     loadImage: (sourceId, url, headers) =>
         images.load(sourceId, ImageRef(url: url, headers: headers)),
   );
 }
 
 @riverpod
-ExportSaver exportSaver(Ref ref) =>
-    FilePickerExportSaver(() => ref.read(l10nProvider));
+ExportSaver exportSaver(Ref ref) {
+  final l10n = ref.watch(l10nProvider);
+  return FilePickerExportSaver(() => l10n);
+}

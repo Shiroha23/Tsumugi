@@ -54,5 +54,8 @@ class PlatformManifestFilePicker implements ManifestFilePicker {
 }
 
 @riverpod
-ManifestFilePicker manifestFilePicker(Ref ref) =>
-    PlatformManifestFilePicker(() => ref.read(l10nProvider));
+ManifestFilePicker manifestFilePicker(Ref ref) {
+  // 选完文件时这个 provider 已自动释放，不能到时再用 ref 读。
+  final l10n = ref.watch(l10nProvider);
+  return PlatformManifestFilePicker(() => l10n);
+}
