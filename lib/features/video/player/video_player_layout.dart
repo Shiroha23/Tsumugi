@@ -5,11 +5,18 @@ import '../../../shared/ui/platform_style.dart';
 // 为选集标题、线路和一行剧集留出空间。
 const _minStackedPanelHeight = 144.0;
 
+// 平板与 Windows：信息区露出整张封面（128 加上下边距 16）。
+const _minInfoHeight = 160.0;
+
+// 平板与 Windows：窗口不够高时画面最多缩到这么高，再矮才改为左右排列。
+const _minPlayerHeight = 360.0;
+
 /// 视频页的布局（architecture §5.2「视频详情与播放合并为一页」「移动端全屏」）。
 ///
 /// - 宽 ≥ 900 且给了 [wide]：左边上为 16:9 的播放器、下为信息，右边为选集。
 /// - 更窄：满宽 16:9 的播放器在上方，[panel] 占据剩余高度。
-/// - 上下排列时画面下方不足 144（如手机横屏）：画面在左，[sidePanel] 在右。
+/// - 画面下方不够高：给了 [wide] 时先把画面缩矮，留出 160，画面高不低于 360；
+///   仍放不下，或没有给 [wide]（手机横屏）时，画面在左，[sidePanel] 在右。
 /// - 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
 ///
 /// 右栏 Fluent 宽 300，其他样式宽 320。[player] 应带 `GlobalKey`，切换时保留状态。
@@ -92,11 +99,18 @@ class VideoPlayerLayout extends StatelessWidget {
       padding: EdgeInsets.only(right: inset),
       child: child,
     );
-    double below(double width) => constraints.maxHeight - width * 9 / 16;
+    // 上下排列时画面的高度；放不下时为 null。
+    double? playerHeight(double width) {
+      final full = width * 9 / 16;
+      final room =
+          constraints.maxHeight -
+          (wide == null ? _minStackedPanelHeight : _minInfoHeight);
+      if (full <= room) return full;
+      return wide != null && room >= _minPlayerHeight ? room : null;
+    }
 
     if (wide case final wide?
-        when width >= 900 &&
-            below(width - sideWidth) >= _minStackedPanelHeight) {
+        when width >= 900 && playerHeight(width - sideWidth) != null) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -104,8 +118,8 @@ class VideoPlayerLayout extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9,
+                SizedBox(
+                  height: playerHeight(width - sideWidth),
                   child: inner(right: true, bottom: true),
                 ),
                 Expanded(child: wide.info),
@@ -116,7 +130,8 @@ class VideoPlayerLayout extends StatelessWidget {
         ],
       );
     }
-    if (width >= 900 || below(width) < _minStackedPanelHeight) {
+    final height = width >= 900 ? null : playerHeight(width);
+    if (height == null) {
       return Row(
         children: [
           Expanded(child: inner(right: true)),
@@ -126,7 +141,7 @@ class VideoPlayerLayout extends StatelessWidget {
     }
     return Column(
       children: [
-        AspectRatio(aspectRatio: 16 / 9, child: inner(bottom: true)),
+        SizedBox(width: width, height: height, child: inner(bottom: true)),
         Expanded(child: panel),
       ],
     );

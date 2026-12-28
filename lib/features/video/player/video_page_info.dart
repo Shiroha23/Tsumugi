@@ -293,6 +293,13 @@ List<Widget> _tagsAndLinks(VideoPageData data) => [
     ),
 ];
 
+double _coverRadius(BuildContext context) =>
+    switch (AppPlatformStyle.of(context)) {
+      AppPlatformStyle.fluent => 8,
+      AppPlatformStyle.material => 12,
+      AppPlatformStyle.cupertino => 10,
+    };
+
 class _Cover extends StatelessWidget {
   const _Cover(this.data);
 
@@ -304,7 +311,7 @@ class _Cover extends StatelessWidget {
     url: data.cover,
     headers: data.coverHeaders,
     width: _coverSize.width,
-    borderRadius: BorderRadius.circular(_isMaterial(context) ? 12 : 10),
+    borderRadius: BorderRadius.circular(_coverRadius(context)),
   );
 }
 
@@ -605,55 +612,76 @@ class VideoWideInfo extends StatelessWidget {
       ],
     );
     final gap = fluent ? 10.0 : 14.0;
+    // 右栏里太窄，封面旁边只放作品名；其他情况封面在整块信息的左边。
+    final cover = loading
+        ? SkeletonBox(
+            width: _coverSize.width,
+            height: _coverSize.height,
+            radius: _coverRadius(context),
+          )
+        : data.cover == null
+        ? null
+        : _Cover(data);
+    Widget beside(Widget child) => cover == null
+        ? child
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              cover,
+              Expanded(child: child),
+            ],
+          );
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: gap,
+      children: [
+        if (narrow) ...[
+          beside(head),
+          actions,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              Expanded(child: head),
+              actions,
+            ],
+          ),
+        if (loading)
+          DefaultTextStyle.merge(
+            style: fluentTheme?.typography.body ?? _descriptionStyle(context),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(width: double.infinity),
+                SkeletonLine(width: 240),
+              ],
+            ),
+          )
+        else if (fluent) ...[
+          if (data.detail!.tags.isNotEmpty) _Tags(data.detail!.tags),
+          if (data.description case final text?) _ExpandableText(text),
+          if (data.detail!.links.isNotEmpty)
+            DetailLinks(
+              sourceId: data.sourceId,
+              detail: data.detail!,
+              padding: EdgeInsets.zero,
+              onOpen: data.onLeave,
+            ),
+        ] else ...[
+          if (data.description case final text?)
+            material ? _ExpandableText(text) : CupertinoDescription(text),
+          ..._tagsAndLinks(data),
+        ],
+      ],
+    );
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: horizontal,
         vertical: style == AppPlatformStyle.cupertino ? 20 : 16,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: gap,
-        children: [
-          if (narrow) ...[
-            head,
-            actions,
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                Expanded(child: head),
-                actions,
-              ],
-            ),
-          if (loading)
-            DefaultTextStyle.merge(
-              style: fluentTheme?.typography.body ?? _descriptionStyle(context),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonLine(width: double.infinity),
-                  SkeletonLine(width: 240),
-                ],
-              ),
-            )
-          else if (fluent) ...[
-            if (data.detail!.tags.isNotEmpty) _Tags(data.detail!.tags),
-            if (data.description case final text?) _ExpandableText(text),
-            if (data.detail!.links.isNotEmpty)
-              DetailLinks(
-                sourceId: data.sourceId,
-                detail: data.detail!,
-                padding: EdgeInsets.zero,
-                onOpen: data.onLeave,
-              ),
-          ] else ...[
-            if (data.description case final text?)
-              material ? _ExpandableText(text) : CupertinoDescription(text),
-            ..._tagsAndLinks(data),
-          ],
-        ],
-      ),
+      child: narrow ? info : beside(info),
     );
   }
 }

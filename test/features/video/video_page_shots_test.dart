@@ -108,8 +108,20 @@ void main() {
           loading: false,
           sheet: false,
         ),
+        'low': (
+          const Size(1301, 714),
+          detail: null,
+          loading: false,
+          sheet: false,
+        ),
+        'low-narrow': (
+          const Size(860, 600),
+          detail: null,
+          loading: false,
+          sheet: false,
+        ),
         'short': (
-          const Size(1100, 560),
+          const Size(1100, 480),
           detail: null,
           loading: false,
           sheet: false,

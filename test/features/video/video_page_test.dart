@@ -14,6 +14,7 @@ import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/video_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/image/source_image.dart' show CoverImage;
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -383,6 +384,72 @@ void main() {
     await pumpFrames(tester);
     expect(players.single.state.playing, isFalse);
     await closeVideoApp(tester, app);
+  });
+
+  testWidgets('Windows：窗口不够高时画面缩矮，信息仍在下方；特别矮才放到右侧', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.fluent,
+      size: const Size(1301, 714),
+    );
+    openItem(app);
+    // 等进入页面的转场完全结束，再量位置。
+    await pumpFrames(tester, 60);
+    final info = find.byType(VideoWideInfo);
+    double top() => tester.getRect(info).top;
+    double playerHeight() => top() - tester.getRect(find.byType(AppBar)).bottom;
+
+    Future<void> resize(Size size) async {
+      tester.view.physicalSize = size;
+      await pumpFrames(tester);
+      expect(tester.takeException(), isNull);
+    }
+
+    // 宽窗口：画面与信息在左，右边只有选集。
+    expect(tester.getRect(info).left, 0);
+    expect(playerHeight(), lessThan((1301 - 300) * 9 / 16));
+    expect(714 - top(), closeTo(160, .1));
+
+    // 窄窗口：同样缩矮，信息在下方。
+    await resize(const Size(860, 600));
+    expect(tester.getRect(info).left, 0);
+    expect(600 - top(), closeTo(160, .1));
+
+    // 封面整张露出。
+    final cover = find.descendant(of: info, matching: find.byType(CoverImage));
+    expect(tester.getSize(cover), const Size(96, 128));
+    expect(tester.getRect(cover).bottom, lessThanOrEqualTo(600));
+
+    // 特别矮：信息在右栏。
+    await resize(const Size(1100, 480));
+    expect(tester.getRect(info).left, 1100 - 300);
+
+    // 够高：画面为完整的 16:9。
+    await resize(const Size(1280, 900));
+    expect(playerHeight(), closeTo(980 * 9 / 16, .1));
+    expect(players.single.starts, hasLength(1));
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('平板与 Windows：没有封面时文字从左边开始，不留空位', (tester) async {
+    for (final style in AppPlatformStyle.values) {
+      final (app, _) = await videoApp(
+        tester,
+        style: style,
+        size: const Size(1280, 900),
+        onDetail: (_) async => videoDetail(rich: false),
+      );
+      openItem(app);
+      await pumpFrames(tester, 60);
+      final info = find.byType(VideoWideInfo);
+      final title = find.descendant(of: info, matching: find.text(videoTitle));
+      expect(
+        find.descendant(of: info, matching: find.byType(CoverImage)),
+        findsNothing,
+      );
+      expect(tester.getRect(title).left, 24, reason: style.name);
+      await closeVideoApp(tester, app);
+    }
   });
 
   testWidgets('手机：选集多时打开就滚到正在播放的一集，作品名与标题不动', (tester) async {
