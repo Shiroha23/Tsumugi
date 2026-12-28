@@ -9,6 +9,9 @@ import '../labels.dart';
 import '../material_source_views.dart';
 import '../source_message_box.dart';
 import '../source_permissions.dart';
+import '../../../l10n/l10n.dart';
+import '../../../l10n/app_text_l10n.dart';
+import '../../../shared/source_error_text.dart';
 
 /// 从仓库安装 / 更新一个源的结果。
 enum RepositoryInstallResult {
@@ -81,11 +84,17 @@ class _RepositoryInstallDialogState
           .prepareInstall(widget.repository, widget.entry);
       if (mounted) setState(() => _preview = preview);
     } on RepositoryException catch (e) {
-      if (mounted) setState(() => _errors = [e.message]);
+      if (mounted) setState(() => _errors = [context.l10n.text(e.message)]);
     } on SourceImportException catch (e) {
-      if (mounted) setState(() => _errors = e.messages);
+      if (mounted) {
+        setState(
+          () => _errors = [
+            for (final message in e.messages) context.l10n.text(message),
+          ],
+        );
+      }
     } catch (e) {
-      if (mounted) setState(() => _errors = ['$e']);
+      if (mounted) setState(() => _errors = [errorText(e, context.l10n)]);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -104,9 +113,15 @@ class _RepositoryInstallDialogState
       await ref.read(sourceRegistryProvider).install(preview);
       if (mounted) Navigator.of(context).pop(RepositoryInstallResult.installed);
     } on SourceImportException catch (e) {
-      if (mounted) setState(() => _errors = e.messages);
+      if (mounted) {
+        setState(
+          () => _errors = [
+            for (final message in e.messages) context.l10n.text(message),
+          ],
+        );
+      }
     } catch (e) {
-      if (mounted) setState(() => _errors = ['$e']);
+      if (mounted) setState(() => _errors = [errorText(e, context.l10n)]);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,13 +131,17 @@ class _RepositoryInstallDialogState
   Widget build(BuildContext context) {
     final preview = _preview;
     final upgrade = preview?.existing != null;
-    final title = upgrade ? '更新源' : '安装源';
+    final title = upgrade
+        ? context.l10n.updateSource
+        : context.l10n.installSource;
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<RepositoryInstallResult>(
       sheet: true,
-      subtitle: Text('来自仓库 ${widget.repository.name}'),
+      subtitle: Text(context.l10n.fromRepository(widget.repository.name)),
       title: Text(
-        widget.position == null ? title : '$title（${widget.position}）',
+        widget.position == null
+            ? title
+            : context.l10n.titleWithPosition(title, widget.position!),
       ),
       content: SizedBox(
         width: 520,
@@ -137,7 +156,10 @@ class _RepositoryInstallDialogState
               ),
               if (preview.needsPermissionConfirmation) ...[
                 const SizedBox(height: 10),
-                SourceMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
+                SourceMessageBox(
+                  messages: [context.l10n.confirmNewPermissionsNote],
+                  error: true,
+                ),
               ],
             ] else if (preview != null)
               ..._previewBody(preview)
@@ -157,17 +179,19 @@ class _RepositoryInstallDialogState
         if (widget.position != null)
           AppDialogAction<RepositoryInstallResult>(
             onPressed: _busy ? null : () => RepositoryInstallResult.stopped,
-            label: '停止',
+            label: context.l10n.stop,
           ),
         AppDialogAction<RepositoryInstallResult>(
           onPressed: _busy ? null : () => RepositoryInstallResult.skipped,
-          label: widget.position == null ? '取消' : '跳过',
+          label: widget.position == null
+              ? context.l10n.cancel
+              : context.l10n.skip,
         ),
         if (preview != null)
           AppDialogAction<RepositoryInstallResult>.stayOpen(
             isDefault: true,
             onPressed: _busy ? null : _install,
-            label: upgrade ? '更新' : '安装',
+            label: upgrade ? context.l10n.update : context.l10n.install,
           ),
       ],
     );
@@ -194,16 +218,16 @@ class _RepositoryInstallDialogState
         Text(d),
       ],
       const SizedBox(height: 12),
-      _InfoRow('类型', m.type.label),
-      _InfoRow('版本', version),
-      _InfoRow('引擎', m.engine.label),
+      _InfoRow(context.l10n.type, m.type.label(context.l10n)),
+      _InfoRow(context.l10n.version, version),
+      _InfoRow(context.l10n.engine, m.engine.label(context.l10n)),
       _InfoRow('ID', m.id),
-      if (m.author case final a?) _InfoRow('作者', a),
-      if (m.lang case final l?) _InfoRow('语言', l),
-      _InfoRow('仓库', widget.repository.name),
-      _InfoRow('清单', widget.entry.url.toString()),
+      if (m.author case final a?) _InfoRow(context.l10n.author, a),
+      if (m.lang case final l?) _InfoRow(context.l10n.language, l),
+      _InfoRow(context.l10n.repository, widget.repository.name),
+      _InfoRow(context.l10n.manifest, widget.entry.url.toString()),
       const SizedBox(height: 12),
-      Text('将访问的主机', style: theme.textTheme.titleSmall),
+      Text(context.l10n.hostsToAccess, style: theme.textTheme.titleSmall),
       const SizedBox(height: 4),
       for (final host in p.hosts)
         Padding(
@@ -229,18 +253,25 @@ class _RepositoryInstallDialogState
                       : null,
                 ),
               ),
-              if (newHosts.contains(host)) const RepositoryBadge('新增'),
+              if (newHosts.contains(host))
+                RepositoryBadge(context.l10n.newBadge),
             ],
           ),
         ),
       ...loginStorageKeyPreview(context, p),
       if (p.needsPermissionConfirmation) ...[
         const SizedBox(height: 12),
-        SourceMessageBox(messages: ['更新前需要再次确认新增的权限'], error: true),
+        SourceMessageBox(
+          messages: [context.l10n.confirmNewPermissionsNote],
+          error: true,
+        ),
       ],
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        SourceMessageBox(messages: p.warnings, error: false),
+        SourceMessageBox(
+          messages: [for (final w in p.warnings) context.l10n.text(w)],
+          error: false,
+        ),
       ],
     ];
   }

@@ -14,6 +14,8 @@ import '../../../shared/ui/friendly_time.dart';
 import '../fluent_settings_page.dart';
 import '../material_settings_page.dart';
 import 'pending_source_dialog.dart';
+import '../../../l10n/l10n.dart';
+import '../../../l10n/app_text_l10n.dart';
 
 /// 设置 → WebDAV 同步（architecture §4.6）：服务器配置、立即同步、自动同步开关、最近的错误、待安装的源。
 class SyncSettingsPage extends ConsumerWidget {
@@ -24,7 +26,7 @@ class SyncSettingsPage extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider).value ?? const SyncStatus();
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return FluentSettingsPage(
-        section: 'WebDAV 同步',
+        section: context.l10n.webdavSync,
         children: [
           if (status.configured) _SyncControls(status: status),
           f.Card(
@@ -40,7 +42,7 @@ class SyncSettingsPage extends ConsumerWidget {
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return MaterialSettingsPage(
-        title: 'WebDAV 同步',
+        title: context.l10n.webdavSync,
         children: [
           // 放在同一项里：首次保存后上方多出状态卡片，列表按序号对应子项，
           // 分开放会重建表单，丢掉「已保存」。
@@ -58,14 +60,14 @@ class SyncSettingsPage extends ConsumerWidget {
       );
     }
     return CupertinoGroupedPage(
-      title: 'WebDAV 同步',
+      title: context.l10n.webdavSync,
       children: [
         if (status.configured) ...[
           _CupertinoSyncStatus(status: status),
           CupertinoGroup(
             children: [
               AppSwitchTile(
-                title: const Text('自动同步'),
+                title: Text(context.l10n.autoSync),
                 value: status.enabled,
                 onChanged: (v) =>
                     ref.read(syncServiceProvider).store.setEnabled(v),
@@ -148,7 +150,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     } on SyncException catch (e) {
       if (mounted) {
         setState(() {
-          _message = e.message;
+          _message = context.l10n.text(e.message);
           _messageIsError = true;
         });
       }
@@ -156,7 +158,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       // 例如系统安全存储读写失败（PlatformException）。
       if (mounted) {
         setState(() {
-          _message = '操作失败：$e';
+          _message = context.l10n.operationFailed(e);
           _messageIsError = true;
         });
       }
@@ -202,11 +204,13 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   }
 
   void _test() => _run(_FormAction.test, () async {
+    final l10n = context.l10n;
     await _service.testConnection(await _formConfig());
-    return '连接成功';
+    return l10n.connectionOk;
   });
 
   void _save() => _run(_FormAction.save, () async {
+    final l10n = context.l10n;
     await _service.configure(
       serverUrl: _url.text,
       username: _user.text.trim(),
@@ -217,26 +221,31 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     final saved = parseServerUrl(_url.text).toString();
     _url.text = saved;
     _dir.text = formatRemoteDir(parseRemoteDir(_dir.text));
-    return '已保存';
+    return l10n.saved;
   });
 
   Future<void> _clear() async {
+    final l10n = context.l10n;
     final cupertino =
         AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final ok = await showAppDialog<bool>(
       context: context,
-      title: Text(cupertino ? '删除 WebDAV 配置？' : '删除同步配置？'),
+      title: Text(
+        cupertino
+            ? context.l10n.deleteWebdavQuestion
+            : context.l10n.deleteSyncQuestion,
+      ),
       content: Text(
         cupertino
-            ? '服务器地址、用户名和保存在钥匙串中的密码都会删除。'
-            : '将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。',
+            ? context.l10n.deleteSyncNoteKeychain
+            : context.l10n.deleteSyncNote,
       ),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
         AppDialogAction(
           label: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-              ? '删除配置'
-              : '删除',
+              ? context.l10n.deleteConfiguration
+              : context.l10n.delete,
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -249,7 +258,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       _user.clear();
       _password.clear();
       _dir.text = defaultRemoteDir;
-      return '已删除同步配置';
+      return l10n.syncConfigurationDeleted;
     });
   }
 
@@ -304,12 +313,12 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       spacing: 20,
       children: [
         CupertinoGroup(
-          title: '服务器',
-          footer: '只支持 https。密码保存在钥匙串中。',
+          title: context.l10n.server,
+          footer: context.l10n.serverNoteKeychain,
           children: [
             CupertinoFieldRow(
               key: const ValueKey('sync-url'),
-              label: '地址',
+              label: context.l10n.address,
               controller: _url,
               enabled: !_busy,
               keyboardType: TextInputType.url,
@@ -318,14 +327,14 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
             ),
             CupertinoFieldRow(
               key: const ValueKey('sync-user'),
-              label: '用户名',
+              label: context.l10n.userName,
               controller: _user,
               enabled: !_busy,
               onChanged: edited,
             ),
             CupertinoFieldRow(
               key: const ValueKey('sync-password'),
-              label: '密码',
+              label: context.l10n.password,
               controller: _password,
               enabled: !_busy,
               obscureText: true,
@@ -335,7 +344,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
             ),
             CupertinoFieldRow(
               key: const ValueKey('sync-dir'),
-              label: '远端目录',
+              label: context.l10n.remoteFolder,
               controller: _dir,
               enabled: !_busy,
               onChanged: edited,
@@ -343,13 +352,23 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
           ],
         ),
         CupertinoGroup(
-          footer:
-              '同步收藏、阅读进度与历史、已安装的源、规则仓库订阅；不同步 Cookie 与登录状态、已下载的文件、阅读器偏好。\n'
-              '同步文件不加密，能读取该目录的人都能看到你的收藏与阅读记录。',
+          footer: context.l10n.syncScopeNote,
           children: [
-            if (showSave) action(_FormAction.save, '保存', accent, _save),
-            action(_FormAction.test, '测试连接', accent, _test),
-            if (configured) action(_FormAction.clear, '删除配置', red, _clear),
+            if (showSave)
+              action(_FormAction.save, context.l10n.save, accent, _save),
+            action(
+              _FormAction.test,
+              context.l10n.testConnection,
+              accent,
+              _test,
+            ),
+            if (configured)
+              action(
+                _FormAction.clear,
+                context.l10n.deleteConfiguration,
+                red,
+                _clear,
+              ),
           ],
         ),
       ],
@@ -412,58 +431,58 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (material)
-            const AppGroupTitle(
-              '服务器',
+            AppGroupTitle(
+              context.l10n.server,
               padding: EdgeInsets.fromLTRB(4, 14, 4, 10),
             )
           else ...[
-            Text('服务器', style: theme.textTheme.titleMedium),
+            Text(context.l10n.server, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
           ],
           field(
-            'WebDAV 地址',
+            context.l10n.webdavAddress,
             AppTextField(
               key: const ValueKey('sync-url'),
               controller: _url,
               enabled: !_busy,
               keyboardType: TextInputType.url,
-              labelText: 'WebDAV 地址',
+              labelText: context.l10n.webdavAddress,
               hintText: 'https://dav.example.com/remote.php/dav/files/me/',
-              helperText: '只支持 https',
+              helperText: context.l10n.httpsOnly,
             ),
           ),
           gap,
           field(
-            '用户名',
+            context.l10n.userName,
             AppTextField(
               key: const ValueKey('sync-user'),
               controller: _user,
               enabled: !_busy,
-              labelText: '用户名',
+              labelText: context.l10n.userName,
             ),
           ),
           gap,
           field(
-            '密码',
+            context.l10n.password,
             AppTextField(
               key: const ValueKey('sync-password'),
               controller: _password,
               enabled: !_busy,
               obscureText: true,
-              labelText: '密码',
+              labelText: context.l10n.password,
               helperText: configured
-                  ? '留空则保留已保存的密码（仅限同一服务器与用户名）'
-                  : '保存在系统的安全存储中',
+                  ? context.l10n.passwordKeepHint
+                  : context.l10n.passwordSecureHint,
             ),
           ),
           gap,
           field(
-            '远端目录',
+            context.l10n.remoteFolder,
             AppTextField(
               key: const ValueKey('sync-dir'),
               controller: _dir,
               enabled: !_busy,
-              labelText: '远端目录',
+              labelText: context.l10n.remoteFolder,
             ),
           ),
           gap,
@@ -477,11 +496,11 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                     AppButton(
                       variant: AppButtonVariant.outlined,
                       onPressed: _busy ? null : _test,
-                      child: const Text('测试连接'),
+                      child: Text(context.l10n.testConnection),
                     ),
                     AppButton(
                       onPressed: _busy ? null : _save,
-                      child: const Text('保存'),
+                      child: Text(context.l10n.save),
                     ),
                   ],
                 ),
@@ -489,7 +508,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                   AppButton(
                     variant: AppButtonVariant.dangerText,
                     onPressed: _busy ? null : _clear,
-                    child: const Text('删除配置'),
+                    child: Text(context.l10n.deleteConfiguration),
                   ),
               ],
             )
@@ -507,17 +526,17 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                           child: AppProgressRing(strokeWidth: 2),
                         )
                       : null,
-                  child: const Text('测试连接'),
+                  child: Text(context.l10n.testConnection),
                 ),
                 AppButton(
                   onPressed: _busy ? null : _save,
-                  child: const Text('保存'),
+                  child: Text(context.l10n.save),
                 ),
                 if (configured)
                   AppButton(
                     variant: AppButtonVariant.dangerText,
                     onPressed: _busy ? null : _clear,
-                    child: const Text('删除配置'),
+                    child: Text(context.l10n.deleteConfiguration),
                   ),
                 if (connectionMessage != null)
                   Builder(
@@ -599,7 +618,7 @@ class _MaterialSyncStatus extends ConsumerWidget {
       }
     }
 
-    const when = '启动、回到前台、以及本地有改动后 2 分钟内';
+    final when = context.l10n.autoSyncHint;
     final last = status.lastSyncAt;
     final attempt = status.lastAttemptAt;
     return Column(
@@ -609,13 +628,22 @@ class _MaterialSyncStatus extends ConsumerWidget {
         AppInfoCard(
           icon: Icons.sync,
           title: last == null
-              ? '尚未同步'
-              : '上次同步：${friendlyTime(DateTime.fromMillisecondsSinceEpoch(last))}',
-          message: status.enabled ? '$when自动同步。' : '自动同步已关闭。',
+              ? context.l10n.neverSynced
+              : context.l10n.lastSyncAt(
+                  friendlyTime(
+                    DateTime.fromMillisecondsSinceEpoch(last),
+                    context.l10n,
+                  ),
+                ),
+          message: status.enabled
+              ? context.l10n.autoSyncOnNote(when)
+              : context.l10n.autoSyncOffNote,
           actions: [
             AppButton(
               onPressed: running ? null : sync,
-              child: Text(running ? '正在同步…' : '立即同步'),
+              child: Text(
+                running ? context.l10n.syncing : context.l10n.syncNow,
+              ),
             ),
           ],
         ),
@@ -623,24 +651,29 @@ class _MaterialSyncStatus extends ConsumerWidget {
           AppInfoCard(
             error: true,
             icon: Icons.error_outline,
-            title: '同步失败',
+            title: context.l10n.syncFailed,
             message: [
-              error,
+              context.l10n.text(error),
               if (attempt != null)
-                '最近一次尝试：${friendlyTime(DateTime.fromMillisecondsSinceEpoch(attempt))}',
+                context.l10n.lastAttempt(
+                  friendlyTime(
+                    DateTime.fromMillisecondsSinceEpoch(attempt),
+                    context.l10n,
+                  ),
+                ),
             ].join('\n'),
           ),
         if (status.conditionalUnsupported)
-          const AppInfoCard(
+          AppInfoCard(
             icon: Icons.warning_amber,
-            title: '服务器不支持并发保护',
-            message: _conditionalUnsupported,
+            title: context.l10n.syncNoEtag,
+            message: context.l10n.syncNoEtagNote,
           ),
         AppSettingsGroup(
           children: [
             AppSwitchTile(
-              title: const Text('自动同步'),
-              subtitle: const Text(when),
+              title: Text(context.l10n.autoSync),
+              subtitle: Text(when),
               value: status.enabled,
               onChanged: (v) => service.store.setEnabled(v),
             ),
@@ -670,37 +703,40 @@ class _CupertinoSyncStatus extends ConsumerWidget {
     }
 
     String time(int ms) =>
-        friendlyTime(DateTime.fromMillisecondsSinceEpoch(ms));
+        friendlyTime(DateTime.fromMillisecondsSinceEpoch(ms), context.l10n);
     return CupertinoGroup(
-      footer: '启动、回到前台、以及本地有改动后 2 分钟内自动同步。',
+      footer: context.l10n.autoSyncOnSentence,
       children: [
         CupertinoGroupRow(
-          title: const Text('上次同步'),
+          title: Text(context.l10n.lastSync),
           value: switch (status.lastSyncAt) {
             final at? => time(at),
-            null => '尚未同步',
+            null => context.l10n.neverSynced,
           },
         ),
         if (status.lastError case final error?)
           CupertinoGroupRow(
             title: Text(
-              '同步失败：$error',
+              context.l10n.syncFailedReason(context.l10n.text(error)),
               style: AppTypography.of(context).body
                   .copyWith(color: AppleColors.red.resolveFrom(context)),
             ),
             subtitle: switch (status.lastAttemptAt) {
-              final at? => Text('最近一次尝试：${time(at)}'),
+              final at? => Text(context.l10n.lastAttempt(time(at))),
               null => null,
             },
           ),
         if (status.conditionalUnsupported)
           CupertinoGroupRow(
-            title: Text('服务器不支持并发保护', style: AppTypography.of(context).body),
-            subtitle: const Text(_conditionalUnsupported),
+            title: Text(
+              context.l10n.syncNoEtag,
+              style: AppTypography.of(context).body,
+            ),
+            subtitle: Text(context.l10n.syncNoEtagNote),
           ),
         CupertinoGroupRow(
           title: Text(
-            running ? '正在同步…' : '立即同步',
+            running ? context.l10n.syncing : context.l10n.syncNow,
             style: TextStyle(color: AppColors.of(context).accent),
           ),
           enabled: !running,
@@ -710,10 +746,6 @@ class _CupertinoSyncStatus extends ConsumerWidget {
     );
   }
 }
-
-const _conditionalUnsupported =
-    '服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；'
-    '删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。';
 
 /// Windows 的同步状态与「自动同步」开关。
 class _SyncControls extends ConsumerWidget {
@@ -735,7 +767,7 @@ class _SyncControls extends ConsumerWidget {
     }
 
     final syncLabel = status.lastSyncAt == null
-        ? '尚未同步'
+        ? context.l10n.neverSynced
         : _formatTime(status.lastSyncAt!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,9 +775,9 @@ class _SyncControls extends ConsumerWidget {
       children: [
         FluentCardRow(
           leading: const SizedBox(width: 20, child: Icon(Icons.sync, size: 16)),
-          title: Text('上次同步：$syncLabel'),
+          title: Text(context.l10n.lastSyncAt(syncLabel)),
           subtitle: Text(
-            status.enabled ? '启动、回到前台、以及本地有改动后 2 分钟内自动同步' : '自动同步已关闭',
+            status.enabled ? context.l10n.autoSyncOn : context.l10n.autoSyncOff,
           ),
           trailing: AppButton(
             onPressed: running ? null : sync,
@@ -754,13 +786,13 @@ class _SyncControls extends ConsumerWidget {
                     dimension: 16,
                     child: AppProgressRing(strokeWidth: 2),
                   )
-                : const Text('立即同步'),
+                : Text(context.l10n.syncNow),
           ),
         ),
         AppSwitchTile(
           settingIcon: Icons.sync,
-          title: const Text('自动同步'),
-          subtitle: const Text('启动、回到前台、以及本地有改动后 2 分钟内'),
+          title: Text(context.l10n.autoSync),
+          subtitle: Text(context.l10n.autoSyncHint),
           value: status.enabled,
           onChanged: (v) => service.store.setEnabled(v),
         ),
@@ -769,19 +801,23 @@ class _SyncControls extends ConsumerWidget {
             setting: true,
             leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
             title: Text(
-              error,
+              context.l10n.text(error),
               style: TextStyle(color: theme.colorScheme.error),
             ),
             subtitle: status.lastAttemptAt == null
                 ? null
-                : Text('最近一次尝试：${_formatTime(status.lastAttemptAt!)}'),
+                : Text(
+                    context.l10n.lastAttempt(
+                      _formatTime(status.lastAttemptAt!),
+                    ),
+                  ),
           ),
         if (status.conditionalUnsupported)
-          const AppListTile(
+          AppListTile(
             setting: true,
             leading: Icon(Icons.warning_amber),
-            title: Text('服务器不支持并发保护'),
-            subtitle: Text(_conditionalUnsupported),
+            title: Text(context.l10n.syncNoEtag),
+            subtitle: Text(context.l10n.syncNoEtagNote),
           ),
       ],
     );
@@ -804,25 +840,30 @@ class _PendingSources extends ConsumerWidget {
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       return CupertinoGroup(
-        title: '待安装的源',
-        footer: '其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。',
+        title: context.l10n.pendingSources,
+        footer: context.l10n.pendingSourcesNote,
         children: [
           for (final p in active)
             CupertinoGroupRow(
               minHeight: 60,
               title: Text(p.name),
-              subtitle: Text('${p.isUpdate ? '更新' : '新源'} · ${p.version}'),
+              subtitle: Text(
+                context.l10n.updatesBadge(
+                  p.isUpdate ? context.l10n.update : context.l10n.newSource,
+                  p.version,
+                ),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 12,
                 children: [
                   CupertinoActionButton(
-                    label: '忽略',
+                    label: context.l10n.ignore,
                     onPressed: () => service.dismissPending(p),
                   ),
                   CupertinoActionButton(
                     style: CupertinoActionStyle.tinted,
-                    label: '预览',
+                    label: context.l10n.preview,
                     onPressed: () => showPendingSourceDialog(context, p),
                   ),
                 ],
@@ -832,9 +873,9 @@ class _PendingSources extends ConsumerWidget {
             CupertinoGroupRow(
               minHeight: 60,
               title: Text(p.name),
-              subtitle: Text('已忽略 · ${p.version}'),
+              subtitle: Text(context.l10n.ignoredVersion(p.version)),
               trailing: CupertinoActionButton(
-                label: '恢复',
+                label: context.l10n.restore,
                 onPressed: () => service.dismissPending(p, dismissed: false),
               ),
             ),
@@ -846,12 +887,15 @@ class _PendingSources extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('待安装的源', style: theme.textTheme.titleMedium),
+          child: Text(
+            context.l10n.pendingSources,
+            style: theme.textTheme.titleMedium,
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Text(
-            '其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。',
+            context.l10n.pendingSourcesNote,
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -860,19 +904,24 @@ class _PendingSources extends ConsumerWidget {
             setting: true,
             leading: const Icon(Icons.extension_outlined),
             title: Text(p.name),
-            subtitle: Text('${p.isUpdate ? '更新' : '新源'} · ${p.version}'),
+            subtitle: Text(
+              context.l10n.updatesBadge(
+                p.isUpdate ? context.l10n.update : context.l10n.newSource,
+                p.version,
+              ),
+            ),
             trailing: Wrap(
               spacing: 4,
               children: [
                 AppButton(
                   variant: AppButtonVariant.text,
                   onPressed: () => service.dismissPending(p),
-                  child: const Text('忽略'),
+                  child: Text(context.l10n.ignore),
                 ),
                 AppButton(
                   variant: AppButtonVariant.secondary,
                   onPressed: () => showPendingSourceDialog(context, p),
-                  child: const Text('预览'),
+                  child: Text(context.l10n.preview),
                 ),
               ],
             ),
@@ -883,11 +932,11 @@ class _PendingSources extends ConsumerWidget {
             leading: const Icon(Icons.extension_outlined),
             enabled: false,
             title: Text(p.name),
-            subtitle: Text('已忽略 · ${p.version}'),
+            subtitle: Text(context.l10n.ignoredVersion(p.version)),
             trailing: AppButton(
               variant: AppButtonVariant.text,
               onPressed: () => service.dismissPending(p, dismissed: false),
-              child: const Text('恢复'),
+              child: Text(context.l10n.restore),
             ),
           ),
       ],
@@ -910,35 +959,42 @@ class _PendingSources extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppGroupTitle('待安装的源'),
+        AppGroupTitle(context.l10n.pendingSources),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(
-            '其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。',
+            context.l10n.pendingSourcesNote,
             style: _noteStyle(context),
           ),
         ),
         AppSettingsGroup(
           children: [
             for (final p in active)
-              row(p, '${p.isUpdate ? '更新' : '新源'} · ${p.version}', [
-                AppButton(
-                  variant: AppButtonVariant.text,
-                  onPressed: () => service.dismissPending(p),
-                  child: const Text('忽略'),
+              row(
+                p,
+                context.l10n.updatesBadge(
+                  p.isUpdate ? context.l10n.update : context.l10n.newSource,
+                  p.version,
                 ),
-                AppButton(
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => showPendingSourceDialog(context, p),
-                  child: const Text('预览'),
-                ),
-              ]),
+                [
+                  AppButton(
+                    variant: AppButtonVariant.text,
+                    onPressed: () => service.dismissPending(p),
+                    child: Text(context.l10n.ignore),
+                  ),
+                  AppButton(
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => showPendingSourceDialog(context, p),
+                    child: Text(context.l10n.preview),
+                  ),
+                ],
+              ),
             for (final p in dismissed)
-              row(p, '已忽略 · ${p.version}', [
+              row(p, context.l10n.ignoredVersion(p.version), [
                 AppButton(
                   variant: AppButtonVariant.text,
                   onPressed: () => service.dismissPending(p, dismissed: false),
-                  child: const Text('恢复'),
+                  child: Text(context.l10n.restore),
                 ),
               ]),
           ],
@@ -968,15 +1024,11 @@ class _Notice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('同步：收藏、阅读进度与历史、已安装的源（清单、设置、启用与排序）、规则仓库订阅。', style: style),
+          Text(context.l10n.syncIncludes, style: style),
           const SizedBox(height: 4),
-          Text('不同步：Cookie 与登录状态、脚本源的存储、已下载的文件、阅读器与播放器偏好。', style: style),
+          Text(context.l10n.syncExcludes, style: style),
           const SizedBox(height: 4),
-          Text(
-            '同步文件 sync-v1.json 是压缩的明文 JSON，存放在你自己的服务器上，不加密；'
-            '能读取该目录的人都能看到你的收藏与阅读记录。密码只保存在本机系统的安全存储中。',
-            style: style,
-          ),
+          Text(context.l10n.syncFileNote, style: style),
         ],
       ),
     );

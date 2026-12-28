@@ -50,7 +50,7 @@ class PlaybackService : Service() {
             context: Context, channel: MethodChannel, call: MethodCall, result: MethodChannel.Result,
         ) {
             when (call.method) {
-                "session.activate" -> result.success(activate(context, channel))
+                "session.activate" -> result.success(activate(context, channel, call))
                 "session.deactivate" -> {
                     deactivate()
                     result.success(null)
@@ -105,10 +105,14 @@ class PlaybackService : Service() {
             }
         }
 
-        private fun activate(context: Context, channel: MethodChannel): Boolean {
+        private fun activate(context: Context, channel: MethodChannel, call: MethodCall): Boolean {
             if (unavailable) return false
             if (requested != null) return true
-            requested = SessionData(channel)
+            requested = SessionData(
+                channel,
+                (call.arguments as? Map<*, *>)?.entries
+                    ?.associate { it.key.toString() to it.value.toString() }.orEmpty(),
+            )
             val intent = Intent(context, PlaybackService::class.java).setAction(START)
             return try {
                 val started = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -135,7 +139,8 @@ class PlaybackService : Service() {
         }
     }
 
-    private class SessionData(val channel: MethodChannel) {
+    /** [labels] 为通知的固定文字，由 Dart 按应用当前的语言给出。 */
+    private class SessionData(val channel: MethodChannel, val labels: Map<String, String>) {
         var title = ""
         var subtitle = ""
         var durationMs = 0L
@@ -281,10 +286,13 @@ class PlaybackService : Service() {
     @Suppress("DEPRECATION")
     private fun buildNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
+            // 渠道已存在时，再次创建只更新名称；会话已撤销时没有文字可用，保留原名。
+            val channelName = data?.labels?.get("channelName")
+            if (channelName != null || notifications.getNotificationChannel(CHANNEL_ID) == null) {
                 notifications.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "媒体播放", NotificationManager.IMPORTANCE_LOW)
-                        .apply { setShowBadge(false) },
+                    NotificationChannel(
+                        CHANNEL_ID, channelName ?: "Tsumugi", NotificationManager.IMPORTANCE_LOW,
+                    ).apply { setShowBadge(false) },
                 )
             }
             Notification.Builder(this, CHANNEL_ID)
@@ -294,7 +302,7 @@ class PlaybackService : Service() {
         val current = data
         builder.setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(current?.title?.ifEmpty { "Tsumugi" } ?: "Tsumugi")
-            .setContentText(current?.error ?: if (current?.loading == true) "正在加载" else current?.subtitle)
+            .setContentText(current?.error ?: if (current?.loading == true) current.labels["loading"] else current?.subtitle)
             .setContentIntent(openApp())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -304,26 +312,26 @@ class PlaybackService : Service() {
         val token = session?.sessionToken ?: return builder.build()
         val compact = mutableListOf<Int>()
         var index = 0
-        fun add(type: String, title: String, icon: Int, inCompact: Boolean = false) {
+        fun add(type: String, icon: Int, inCompact: Boolean = false) {
             if (type !in current?.actions.orEmpty()) return
             val pending = PendingIntent.getService(
                 this, NOTIFICATION_ID,
                 Intent(this, PlaybackService::class.java).setAction(COMMAND + type),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            builder.addAction(Notification.Action.Builder(Icon.createWithResource(this, icon), title, pending).build())
+            builder.addAction(Notification.Action.Builder(Icon.createWithResource(this, icon), current?.labels?.get(type), pending).build())
             if (inCompact) compact.add(index)
             index++
         }
-        add("previous", "上一集", android.R.drawable.ic_media_previous)
-        add("skipBackward", "快退", android.R.drawable.ic_media_rew, inCompact = true)
+        add("previous", android.R.drawable.ic_media_previous)
+        add("skipBackward", android.R.drawable.ic_media_rew, inCompact = true)
         if (current?.playing == true) {
-            add("pause", "暂停", android.R.drawable.ic_media_pause, inCompact = true)
+            add("pause", android.R.drawable.ic_media_pause, inCompact = true)
         } else {
-            add("play", "播放", android.R.drawable.ic_media_play, inCompact = true)
+            add("play", android.R.drawable.ic_media_play, inCompact = true)
         }
-        add("skipForward", "快进", android.R.drawable.ic_media_ff, inCompact = true)
-        add("next", "下一集", android.R.drawable.ic_media_next)
+        add("skipForward", android.R.drawable.ic_media_ff, inCompact = true)
+        add("next", android.R.drawable.ic_media_next)
         builder.setStyle(Notification.MediaStyle().setMediaSession(token)
             .setShowActionsInCompactView(*compact.toIntArray()))
         return builder.build()

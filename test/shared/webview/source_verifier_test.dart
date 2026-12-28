@@ -10,6 +10,7 @@ import 'package:tsumugi/shared/webview/webview_throttle.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import 'webview_fakes.dart';
+import '../../support/l10n.dart';
 
 SourceNetworkConfig _config(
   String id, {
@@ -80,9 +81,9 @@ void main() {
       expect(await capture.capture(store), isNull);
       store.onReadStorage = (_) =>
           parseLocalStorage('{"token":42}', req.loginStorageKeys);
-      expect(await capture.capture(store), contains('token'));
+      expect(await capture.capture(store), saysZh(contains('token')));
       store.onReadStorage = (_) => throw StateError('read failed');
-      expect(await capture.capture(store), contains('读取网页存储失败'));
+      expect(await capture.capture(store), saysZh(contains('读取网页存储失败')));
       return WebViewOutcome(completed: true, loginValues: capture.values);
     };
 
@@ -321,7 +322,7 @@ void main() {
       isA<SourceException>().having(
         (e) => e.message,
         'message',
-        contains('读取验证页 Cookie 失败'),
+        saysZh(contains('读取验证页 Cookie 失败')),
       ),
     );
     expect(launcher.syncedCounts, isEmpty);

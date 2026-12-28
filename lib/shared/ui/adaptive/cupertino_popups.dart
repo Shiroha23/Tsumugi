@@ -208,7 +208,7 @@ Future<T?> _showCupertinoAlert<T>(
           n.CNAlertAction(
             label: action.label,
             value: index,
-            isCancel: action.label == '取消',
+            isCancel: action.label == context.l10n.cancel,
             isDefault: action.isDefault,
             isDestructive: action.isDestructive,
             enabled: action.onPressed != null,

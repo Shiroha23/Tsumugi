@@ -25,6 +25,9 @@ import '../ui/platform_style.dart';
 import '../ui/app_page.dart';
 import '../widgets/app_route_page.dart';
 import '../widgets/empty_state.dart';
+import '../../l10n/l10n.dart';
+import '../../core/text/app_text.dart';
+import '../../l10n/app_text_l10n.dart';
 
 /// 在根 Navigator 上推入 [SourceWebViewPage] 的 [WebViewLauncher]。
 class InAppWebViewLauncher implements WebViewLauncher {
@@ -55,7 +58,10 @@ class InAppWebViewLauncher implements WebViewLauncher {
     final env = await environment.environment;
     final navigator = navigatorKey.currentState;
     if (navigator == null) {
-      throw const SourceException(SourceErrorCode.unsupported, '界面尚未就绪');
+      throw const SourceException(
+        SourceErrorCode.unsupported,
+        AppText(AppTextId.errWebUiNotReady),
+      );
     }
     final disposed = Completer<void>();
     final outcome = await navigator.push<WebViewOutcome>(
@@ -124,7 +130,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   };
   Set<String> _clearedAtOpen = {};
   late final _loginStorage = LoginStorageCapture(_req);
-  String? _storageWarning;
+  AppText? _storageWarning;
   bool _ready = !Platform.isWindows;
   bool _closing = false;
   bool _closeCleanupStarted = false;
@@ -199,10 +205,13 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     if (!mounted || _finished) return;
     final notices = [
       ?message,
-      if (storageClearFailed) '无法清空 WebView 的网页数据或记录待清理地址',
+      if (storageClearFailed) context.l10n.webDataClearFailed,
     ];
     if (notices.isNotEmpty) {
-      showAppMessage(context, content: Text(notices.join('。')));
+      showAppMessage(
+        context,
+        content: Text(notices.join(context.l10n.sentenceSeparator)),
+      );
     }
     _finished = true;
     Navigator.of(context).pop(
@@ -265,7 +274,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     }
   }
 
-  void _showStorageWarning(String? warning) {
+  void _showStorageWarning(AppText? warning) {
     if (mounted && !_closing && warning != null) {
       setState(() => _storageWarning = warning);
     }
@@ -324,7 +333,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
         Uri(:final host) when host.isNotEmpty => _short(host),
         // 地址由网页控制，可能极长，排版会卡住界面；只显示协议。
         Uri(:final scheme) when scheme.isNotEmpty => '${_short(scheme)}:',
-        _ => '无效地址',
+        _ => context.l10n.invalidAddress,
       },
     );
   }
@@ -423,8 +432,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
         !mounted) {
       return;
     }
+    final l10n = context.l10n;
     if (_offList) {
-      _showProblem('当前页面不在源的白名单内，请先返回');
+      _showProblem(l10n.webPageOutsideAllowlist);
       return;
     }
     // 完成期间停止提交加载读取，保证最后一次读取替换待执行项后不会再被替换。
@@ -464,7 +474,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           _saving = false;
         });
         _showProblem(
-          '同步 Cookie 失败：${e is SourceException ? e.message : e}。可再点「完成」重试，或关闭。',
+          l10n.cookieSyncFailed(
+            l10n.message(e is SourceException ? e.message ?? e : e),
+          ),
         );
       }
       return;
@@ -480,11 +492,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           _finishing = false;
           _saving = false;
         });
-        _showProblem(
-          nothingRead
-              ? '没有读取到任何 Cookie 或登录令牌，可能还没有完成验证或登录。再点一次「完成」可直接关闭。'
-              : 'Cookie 已同步，但登录令牌没有完整读取。再点一次「完成」可直接关闭。',
-        );
+        _showProblem(nothingRead ? l10n.nothingReadYet : l10n.tokensIncomplete);
         return;
       }
       await _close(outcome);
@@ -492,14 +500,14 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     }
     final messages = [
       if (count.loginValues > 0)
-        '已保存 ${count.loginValues} 个登录令牌'
+        l10n.tokensSaved(count.loginValues)
       else if (count.cookies > 0)
-        '已同步验证页 Cookie'
+        l10n.cookiesSynced
       else
-        '没有从验证页读取到任何 Cookie 或登录令牌',
-      ?_storageWarning,
+        l10n.nothingRead,
+      if (_storageWarning case final warning?) l10n.text(warning),
     ];
-    await _close(outcome, message: messages.join('。'));
+    await _close(outcome, message: messages.join(l10n.sentenceSeparator));
   }
 
   Future<void> _cancel() async {
@@ -555,17 +563,21 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     setState(
       () => _loadError = (
         url: request.url,
-        reason: reason.isEmpty ? '网页无法打开' : _short(reason),
+        reason: reason.isEmpty
+            ? context.l10n.webPageOpenFailed
+            : _short(reason),
       ),
     );
   }
 
   /// iOS 的网页对话框由系统警告框显示：写明来自哪个网站，按钮用中文；回答只由用户给出。
-  static String _dialogMessage(Uri? url, String? message) {
+  String _dialogMessage(Uri? url, String? message) {
     final text = message ?? '';
     final from = switch (url?.host) {
-      final host? when host.isNotEmpty => '「${_short(host)}」的网页显示：',
-      _ => '网页显示：',
+      final host? when host.isNotEmpty => context.l10n.webPageSaysHost(
+        _short(host),
+      ),
+      _ => context.l10n.webPageSays,
     };
     // 内容由网页控制，可能极长。
     return '$from\n${text.length > 1000 ? '${text.substring(0, 1000)}…' : text}';
@@ -618,21 +630,21 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           onJsAlert: cupertino
               ? (c, request) async => iaw.JsAlertResponse(
                   message: _dialogMessage(request.url, request.message),
-                  confirmButtonTitle: '好',
+                  confirmButtonTitle: context.l10n.ok,
                 )
               : null,
           onJsConfirm: cupertino
               ? (c, request) async => iaw.JsConfirmResponse(
                   message: _dialogMessage(request.url, request.message),
-                  confirmButtonTitle: '好',
-                  cancelButtonTitle: '取消',
+                  confirmButtonTitle: context.l10n.ok,
+                  cancelButtonTitle: context.l10n.cancel,
                 )
               : null,
           onJsPrompt: cupertino
               ? (c, request) async => iaw.JsPromptResponse(
                   message: _dialogMessage(request.url, request.message),
-                  confirmButtonTitle: '好',
-                  cancelButtonTitle: '取消',
+                  confirmButtonTitle: context.l10n.ok,
+                  cancelButtonTitle: context.l10n.cancel,
                 )
               : null,
           onLoadStop: (c, url) => _onMainFrameUrl(url, loaded: true),
@@ -659,13 +671,13 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               color: theme.colorScheme.surface,
               child: MaterialStatusView(
                 icon: Icons.block,
-                title: '已停止加载',
-                description: '该页面不在源的白名单内。',
+                title: context.l10n.loadingStopped,
+                description: context.l10n.pageNotAllowed,
                 top: 48,
                 actions: [
                   AppButton(
                     onPressed: _backToStart,
-                    child: const Text('返回起始页'),
+                    child: Text(context.l10n.backToStart),
                   ),
                 ],
               ),
@@ -681,12 +693,12 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   children: [
                     Icon(Icons.block, size: 48, color: theme.colorScheme.error),
                     const SizedBox(height: 12),
-                    const Text('该页面不在源的白名单内，已停止加载'),
+                    Text(context.l10n.pageNotAllowedStopped),
                     const SizedBox(height: 12),
                     AppButton(
                       variant: AppButtonVariant.secondary,
                       onPressed: _backToStart,
-                      child: const Text('返回起始页'),
+                      child: Text(context.l10n.backToStart),
                     ),
                   ],
                 ),
@@ -712,21 +724,24 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
       child: _offList || error == null
           ? CupertinoStatusView(
               icon: Icons.block,
-              title: '已停止加载',
-              description: '该页面不在源的白名单内。',
+              title: context.l10n.loadingStopped,
+              description: context.l10n.pageNotAllowed,
               top: _statusTop,
               actions: [
-                CupertinoActionButton(label: '返回起始页', onPressed: _backToStart),
+                CupertinoActionButton(
+                  label: context.l10n.backToStart,
+                  onPressed: _backToStart,
+                ),
               ],
             )
           : CupertinoStatusView(
               icon: Icons.error_outline_rounded,
-              title: '加载失败',
+              title: context.l10n.loadFailed,
               description: error.reason,
               top: _statusTop,
               actions: [
                 CupertinoActionButton(
-                  label: '重试',
+                  label: context.l10n.retry,
                   onPressed: () => _load(error.url),
                 ),
               ],
@@ -763,18 +778,20 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           toolbarHeight: 52,
           leading: AppIconButton(
             icon: const Icon(Icons.close_rounded),
-            label: '取消',
+            label: context.l10n.cancel,
             onPressed: _saving || _closing ? null : _cancel,
           ),
           titleWidget: _CupertinoTitle(
-            _req.title ?? _pageTitle ?? '验证 / 登录',
+            _req.title ?? _pageTitle ?? context.l10n.verifyOrLogin,
             host,
           ),
           actions: [
             AppPageAction.bar(
               AppBarItem(
-                label: '完成',
-                text: _finishing ? '同步中…' : '完成',
+                label: context.l10n.done,
+                text: _finishing
+                    ? context.l10n.syncingShort
+                    : context.l10n.done,
                 prominent: true,
                 onPressed: busy ? null : _finish,
               ),
@@ -793,7 +810,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                       message: problem,
                       action: CupertinoGlyphButton(
                         icon: Icons.close_rounded,
-                        label: '关闭提示',
+                        label: context.l10n.dismissMessage,
                         onPressed: () => setState(() => _problem = null),
                       ),
                     ),
@@ -804,10 +821,10 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                     child: _CupertinoNotice(
                       icon: Icons.warning_amber_rounded,
                       iconColor: AppleColors.orange.resolveFrom(context),
-                      message: '已阻止跳转到白名单外的地址：$blocked',
+                      message: context.l10n.blockedNavigation(blocked),
                       action: CupertinoGlyphButton(
                         icon: Icons.close_rounded,
-                        label: '关闭提示',
+                        label: context.l10n.dismissMessage,
                         onPressed: () => setState(() => _blockedHost = null),
                       ),
                     ),
@@ -817,11 +834,11 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                     icon: Icons.info_outline_rounded,
                     iconColor: colors.accent,
                     message: _req.doneWhenUrlMatches == null
-                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
-                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                        ? context.l10n.verifyInstructionManual
+                        : context.l10n.verifyInstructionAuto,
                     action: CupertinoGlyphButton(
                       icon: Icons.refresh_rounded,
-                      label: '刷新',
+                      label: context.l10n.refresh,
                       onPressed: busy ? null : () => _controller?.reload(),
                     ),
                   ),
@@ -831,7 +848,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                     child: _CupertinoNotice(
                       icon: Icons.warning_amber_rounded,
                       iconColor: AppleColors.orange.resolveFrom(context),
-                      message: warning,
+                      message: context.l10n.text(warning),
                     ),
                   ),
               ];
@@ -860,7 +877,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                         ? LinearProgressIndicator(
                             value: _progress / 100,
                             minHeight: 4,
-                            semanticsLabel: '页面加载进度',
+                            semanticsLabel: context.l10n.pageLoadProgress,
                           )
                         : null,
                   ),
@@ -889,21 +906,26 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           notificationPredicate: (_) => false,
           leading: AppIconButton(
             icon: const Icon(Icons.close),
-            label: '取消',
+            label: context.l10n.cancel,
             onPressed: _saving || _closing ? null : _cancel,
           ),
           titleSpacing: 0,
-          title: AppPageTitle(_req.title ?? _pageTitle ?? '验证 / 登录', host),
+          title: AppPageTitle(
+            _req.title ?? _pageTitle ?? context.l10n.verifyOrLogin,
+            host,
+          ),
           actionsPadding: const EdgeInsets.only(right: 12),
           actions: [
             AppIconButton(
               icon: const Icon(Icons.refresh),
-              label: '刷新',
+              label: context.l10n.refresh,
               onPressed: busy ? null : () => _controller?.reload(),
             ),
             AppButton(
               onPressed: busy ? null : _finish,
-              child: Text(_finishing ? '同步中…' : '完成'),
+              child: Text(
+                _finishing ? context.l10n.syncingShort : context.l10n.done,
+              ),
             ),
           ],
           bottom: PreferredSize(
@@ -919,7 +941,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                       borderRadius: BorderRadius.zero,
                       trackGap: 0,
                       stopIndicatorRadius: 0,
-                      semanticsLabel: '页面加载进度',
+                      semanticsLabel: context.l10n.pageLoadProgress,
                     )
                   : null,
             ),
@@ -937,12 +959,12 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                     child: AppInfoCard(
                       icon: Icons.block,
                       error: true,
-                      message: '已阻止跳转到白名单外的地址：$blocked',
+                      message: context.l10n.blockedNavigation(blocked),
                       actions: [
                         AppButton(
                           variant: AppButtonVariant.outlined,
                           onPressed: () => setState(() => _blockedHost = null),
-                          child: const Text('知道了'),
+                          child: Text(context.l10n.gotIt),
                         ),
                       ],
                     ),
@@ -951,15 +973,15 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   AppInfoCard(
                     icon: Icons.info_outline,
                     message: _req.doneWhenUrlMatches == null
-                        ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
-                        : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                        ? context.l10n.verifyInstructionManual
+                        : context.l10n.verifyInstructionAuto,
                   ),
                 if (_storageWarning case final warning?)
                   Semantics(
                     liveRegion: true,
                     child: AppInfoCard(
                       icon: Icons.info_outline,
-                      message: warning,
+                      message: context.l10n.text(warning),
                     ),
                   ),
               ];
@@ -1011,7 +1033,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   /// 标题栏显示「验证 / 登录 · 域名」并提供返回（等于取消）；命令栏 + 信息 InfoBar + WebView。
   Widget _buildFluent(BuildContext context, String host, Widget webView) {
     final theme = f.FluentTheme.of(context);
-    final title = _req.title ?? _pageTitle ?? '验证 / 登录';
+    final title = _req.title ?? _pageTitle ?? context.l10n.verifyOrLogin;
     final busy = !_ready || _finishing || _closing;
     final loading = _progress > 0 && _progress < 100;
     return PopScope(
@@ -1028,7 +1050,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
         child: Focus(
           autofocus: true,
           child: WindowCaptionContent(
-            title: '验证 / 登录 · $host',
+            title: context.l10n.verifyOrLoginHost(host),
             // 窗口有 Mica 时透出窗口底色（同其他页面），否则用不透明的底色。
             child: ColoredBox(
               color: WindowCaptionScope.maybeOf(context)?.mica == true
@@ -1087,12 +1109,16 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                                   onPressed: busy
                                       ? null
                                       : () => _controller?.reload(),
-                                  child: const Text('刷新'),
+                                  child: Text(context.l10n.refresh),
                                 ),
                                 AppButton(
                                   icon: const Icon(f.WindowsIcons.accept),
                                   onPressed: busy ? null : _finish,
-                                  child: Text(_finishing ? '同步中…' : '完成'),
+                                  child: Text(
+                                    _finishing
+                                        ? context.l10n.syncingShort
+                                        : context.l10n.done,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1120,8 +1146,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                         child: f.InfoBar(
                           title: Text(
                             _req.doneWhenUrlMatches == null
-                                ? '请在下方页面中手动完成验证或登录，然后点「完成」。'
-                                : '请在下方页面中手动完成验证或登录，完成后将自动关闭。',
+                                ? context.l10n.verifyInstructionManual
+                                : context.l10n.verifyInstructionAuto,
                             style: const TextStyle(fontWeight: FontWeight.w400),
                           ),
                         ),
@@ -1131,7 +1157,10 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   if (_storageWarning case final warning?)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Text(warning, style: theme.typography.caption),
+                      child: Text(
+                        context.l10n.text(warning),
+                        style: theme.typography.caption,
+                      ),
                     ),
                   if (_blockedHost case final blocked?)
                     Padding(
@@ -1142,8 +1171,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                           constraints: const BoxConstraints(maxWidth: 900),
                           child: f.InfoBar(
                             severity: f.InfoBarSeverity.warning,
-                            title: const Text('已阻止跳转'),
-                            content: Text('白名单外的地址：$blocked'),
+                            title: Text(context.l10n.navigationBlocked),
+                            content: Text(context.l10n.blockedAddress(blocked)),
                             onClose: () => setState(() => _blockedHost = null),
                           ),
                         ),

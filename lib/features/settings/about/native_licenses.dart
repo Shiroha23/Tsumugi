@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../l10n/l10n.dart';
+
 /// 随安装包分发、但 Flutter 不会自动收集许可证的组件：不在 Dart 包里的原生组件
 /// （architecture §6.4.1），以及 Dart 包附带的 `NOTICE`（Flutter 只收集 `LICENSE`）。
 ///
@@ -18,6 +20,7 @@ class NativeComponent {
     required this.source,
     required this.licenseFiles,
     this.bundledSources = const {},
+    this.versionText,
     this.note,
   });
 
@@ -30,6 +33,9 @@ class NativeComponent {
   /// 各平台随包的版本；没有出现的平台不分发该组件。
   final Map<TargetPlatform, String> versions;
 
+  /// 版本在界面上的写法；缺省原样显示。
+  final String Function(AppLocalizations l10n, String version)? versionText;
+
   /// 上游源码地址。
   final String source;
 
@@ -41,7 +47,7 @@ class NativeComponent {
   final List<String> licenseFiles;
 
   /// 附加说明（如许可证的选择、署名要求）。
-  final String? note;
+  final String Function(AppLocalizations l10n)? note;
 
   bool shippedOn(TargetPlatform platform) => versions.containsKey(platform);
 }
@@ -53,7 +59,16 @@ const _i = TargetPlatform.iOS;
 const _all = {_w: '', _a: '', _i: ''};
 const _wai = {_w, _a, _i};
 
-const nativeComponents = <NativeComponent>[
+/// 「名称 (说明)」按当前语言写括号。
+String _versionWithNote(AppLocalizations l10n, String version) {
+  final open = version.indexOf(' (');
+  return l10n.textWithNote(
+    version.substring(0, open),
+    version.substring(open + 2, version.length - 1),
+  );
+}
+
+final nativeComponents = <NativeComponent>[
   // ---- 本项目 ----
   NativeComponent(
     name: 'Tsumugi',
@@ -70,10 +85,7 @@ const nativeComponents = <NativeComponent>[
     source: 'https://github.com/mpv-player/mpv',
     licenseFiles: ['mpv.txt', 'lgpl-2.1.txt'],
     bundledSources: _wai,
-    note:
-        '以 -Dgpl=false 构建，按 LGPL-2.1-or-later 提供。'
-        '三个平台的版本都由本项目自建（Tsumugi-libmpv 仓库），构建脚本收在源码包中；'
-        'Android 版带导出 mpv_lavc_set_java_vm 的补丁（media_kit 需要）。',
+    note: (l10n) => l10n.licenseNoteMpv,
   ),
   NativeComponent(
     name: 'FFmpeg',
@@ -82,11 +94,7 @@ const nativeComponents = <NativeComponent>[
     source: 'https://ffmpeg.org/',
     licenseFiles: ['ffmpeg.txt', 'lgpl-3.0.txt'],
     bundledSources: _wai,
-    note:
-        '以 --enable-version3 构建，不含 GPL / nonfree 组件。'
-        '带本项目的补丁（http 协议不读取环境变量 http_proxy；iOS 版另有 VideoToolbox 高位深输出 BGRA），'
-        '见源码包。'
-        'LGPL-3.0 引用的 GPL-3.0 全文见「Tsumugi」条目。',
+    note: (l10n) => l10n.licenseNoteFfmpeg,
   ),
   // ---- libmpv 的依赖（三平台） ----
   NativeComponent(
@@ -104,10 +112,7 @@ const nativeComponents = <NativeComponent>[
     source: 'https://freetype.org/',
     licenseFiles: ['freetype.txt'],
     bundledSources: _wai,
-    note:
-        '按 FreeType License (FTL) 使用。Portions of this software are '
-        'copyright © The FreeType Project (www.freetype.org). '
-        'All rights reserved.',
+    note: (l10n) => l10n.licenseNoteFreetype,
   ),
   NativeComponent(
     name: 'HarfBuzz',
@@ -161,7 +166,7 @@ const nativeComponents = <NativeComponent>[
     source: 'https://github.com/Dav1dde/glad',
     licenseFiles: ['glad.txt', 'apache-2.0.txt'],
     bundledSources: _wai,
-    note: 'libplacebo 构建时由 glad 生成的 OpenGL 加载代码；生成器本身不随包分发。',
+    note: (l10n) => l10n.licenseNoteGlad,
   ),
   NativeComponent(
     name: 'fast_float',
@@ -174,7 +179,7 @@ const nativeComponents = <NativeComponent>[
     source: 'https://github.com/fastfloat/fast_float',
     licenseFiles: ['fast_float.txt'],
     bundledSources: _wai,
-    note: '按 MIT 使用。',
+    note: (l10n) => l10n.licenseNoteMit,
   ),
   NativeComponent(
     name: 'zlib (libmpv-2.dll)',
@@ -190,22 +195,20 @@ const nativeComponents = <NativeComponent>[
     versions: {_w: 'llvm-mingw 20261104'},
     source: 'https://www.mingw-w64.org/',
     licenseFiles: ['mingw-w64.txt', 'winpthreads.txt'],
-    note: '随交叉编译工具链 llvm-mingw 20261104 提供，静态链接进 libmpv-2.dll。',
+    note: (l10n) => l10n.licenseNoteMingw,
   ),
   NativeComponent(
     name: 'LLVM runtime (libc++ / libunwind / compiler-rt)',
     license: 'Apache-2.0 WITH LLVM-exception',
     versions: {
-      _w: 'LLVM 23.1.5（llvm-mingw 20261104）',
-      _a: 'Android NDK r28c（28.2.13676358）',
-      _i: 'Xcode 26.6（compiler-rt）',
+      _w: 'LLVM 23.1.5 (llvm-mingw 20261104)',
+      _a: 'Android NDK r28c (28.2.13676358)',
+      _i: 'Xcode 26.6 (compiler-rt)',
     },
     source: 'https://github.com/llvm/llvm-project',
     licenseFiles: ['llvm-runtime.txt'],
-    note:
-        '工具链运行库，静态链接进 libmpv-2.dll / libmpv.so（libplacebo / HarfBuzz 的 C++ 代码需要）'
-        '与 libmediakitandroidhelper.so；iOS 的 Mpv.framework 只静态链接 compiler-rt 的内建函数，'
-        'libc++ 用系统库。',
+    versionText: _versionWithNote,
+    note: (l10n) => l10n.licenseNoteLlvm,
   ),
   // ---- Windows：ANGLE 包（libEGL / libGLESv2 / vk_swiftshader / vulkan-1 / zlib） ----
   NativeComponent(
@@ -225,9 +228,10 @@ const nativeComponents = <NativeComponent>[
   NativeComponent(
     name: 'Vulkan Loader',
     license: 'Apache-2.0',
-    versions: {_w: 'ANGLE 2693b03eba82 的依赖'},
+    versions: {_w: 'ANGLE 2693b03eba82'},
     source: 'https://github.com/KhronosGroup/Vulkan-Loader',
     licenseFiles: ['vulkan-loader.txt'],
+    versionText: (l10n, version) => l10n.licenseDependencyOf(version),
   ),
   NativeComponent(
     name: 'zlib (ANGLE zlib.dll)',
@@ -243,7 +247,7 @@ const nativeComponents = <NativeComponent>[
     versions: {_w: '1.0.3650.58'},
     source: 'https://www.nuget.org/packages/Microsoft.Web.WebView2',
     licenseFiles: ['webview2.txt'],
-    note: '微软闭源组件，按 WebView2 SDK 的条款以动态库随包再分发，无源码。',
+    note: (l10n) => l10n.licenseNoteWebview2,
   ),
   NativeComponent(
     name: 'Windows Implementation Libraries (WIL)',
@@ -288,7 +292,7 @@ const nativeComponents = <NativeComponent>[
     versions: {_w: '0.17.0', _a: '0.17.0', _i: '0.17.0'},
     source: 'https://github.com/quickjs-ng/quickjs',
     licenseFiles: ['quickjs-ng.txt'],
-    note: '经 qjs 包从源码构建。',
+    note: (l10n) => l10n.licenseNoteQuickjs,
   ),
   NativeComponent(
     name: 'SQLite',
@@ -296,9 +300,7 @@ const nativeComponents = <NativeComponent>[
     versions: _all,
     source: 'https://sqlite.org/',
     licenseFiles: [],
-    note:
-        'SQLite 为公有领域软件（https://sqlite.org/copyright.html），'
-        '经 sqlite3 包随应用分发。',
+    note: (l10n) => l10n.licenseNoteSqlite,
   ),
   // ---- 附带 NOTICE 的 Dart 包 ----
   NativeComponent(
@@ -307,7 +309,7 @@ const nativeComponents = <NativeComponent>[
     versions: {_w: '1.2.5', _a: '1.2.5', _i: '1.2.5'},
     source: 'https://pub.dev/packages/material_3_expressive',
     licenseFiles: ['material_3_expressive.txt'],
-    note: '以下为该包的 NOTICE；含移植自 Android Open Source Project 与 Flutter 的代码。',
+    note: (l10n) => l10n.licenseNoteMaterialExpressive,
   ),
 ];
 
@@ -319,16 +321,18 @@ Iterable<NativeComponent> nativeComponentsFor(TargetPlatform platform) =>
 Stream<LicenseEntry> nativeLicenseEntries(
   AssetBundle bundle,
   TargetPlatform platform,
+  AppLocalizations l10n,
 ) async* {
   for (final c in nativeComponentsFor(platform)) {
     final version = c.versions[platform]!;
     final header = [
-      if (version.isNotEmpty) '版本：$version',
-      '许可证：${c.license}',
+      if (version.isNotEmpty)
+        l10n.licenseVersion(c.versionText?.call(l10n, version) ?? version),
+      l10n.licenseName(c.license),
       c.bundledSources.contains(platform)
-          ? '源码：${c.source}（该版本的源码收在 Release 的原生组件源码包中）'
-          : '源码：${c.source}',
-      if (c.note != null) c.note!,
+          ? l10n.licenseSourceBundled(c.source)
+          : l10n.licenseSource(c.source),
+      ?c.note?.call(l10n),
     ].join('\n');
     final texts = [
       header,
@@ -340,8 +344,10 @@ Stream<LicenseEntry> nativeLicenseEntries(
 }
 
 /// 在应用启动时调用一次，向 [LicenseRegistry] 注册原生组件的许可证。
-void registerNativeLicenses() {
+///
+/// 每次读取许可证时用 [l10n] 给出的当前语言写说明。
+void registerNativeLicenses(AppLocalizations Function() l10n) {
   LicenseRegistry.addLicense(
-    () => nativeLicenseEntries(rootBundle, defaultTargetPlatform),
+    () => nativeLicenseEntries(rootBundle, defaultTargetPlatform, l10n()),
   );
 }

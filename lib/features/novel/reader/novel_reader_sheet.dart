@@ -5,6 +5,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../sources/model/common.dart';
 import '../../common/material_reader.dart';
 import 'novel_reader_preferences.dart';
+import '../../../l10n/l10n.dart';
 
 /// 安卓小说阅读器的底部面板：目录与阅读设置（画板 A1-24）。选中章节时带着它关闭。
 class NovelReaderSheet extends StatefulWidget {
@@ -60,8 +61,11 @@ class _NovelReaderSheetState extends State<NovelReaderSheet>
           controller: _tabs,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           tabs: [
-            Tab(height: 48, text: '目录（${widget.chapters.length}）'),
-            const Tab(height: 48, text: '阅读设置'),
+            Tab(
+              height: 48,
+              text: context.l10n.contentsCount(widget.chapters.length),
+            ),
+            Tab(height: 48, text: context.l10n.readingSettings),
           ],
         ),
         Flexible(
@@ -101,7 +105,7 @@ class _Settings extends ConsumerWidget {
           children: [
             const SizedBox(height: 8),
             _SliderRow(
-              label: '字号',
+              label: context.l10n.fontSize,
               value: prefs.fontSize,
               min: NovelReaderPreferences.minFontSize,
               max: NovelReaderPreferences.maxFontSize,
@@ -111,7 +115,7 @@ class _Settings extends ConsumerWidget {
                   change(prefs.copyWith(fontSize: v.roundToDouble())),
             ),
             _SliderRow(
-              label: '行距',
+              label: context.l10n.lineSpacing,
               value: prefs.lineHeight,
               min: 1.2,
               max: 2.6,
@@ -120,7 +124,7 @@ class _Settings extends ConsumerWidget {
               onChanged: (v) => change(prefs.copyWith(lineHeight: _tenth(v))),
             ),
             _SliderRow(
-              label: '段距',
+              label: context.l10n.paragraphSpacing,
               value: prefs.paragraphSpacing,
               min: 0,
               max: 2,
@@ -130,7 +134,7 @@ class _Settings extends ConsumerWidget {
                   change(prefs.copyWith(paragraphSpacing: _tenth(v))),
             ),
             _SliderRow(
-              label: '页边距',
+              label: context.l10n.pageMargins,
               value: prefs.margin,
               min: 4,
               max: 64,
@@ -139,8 +143,8 @@ class _Settings extends ConsumerWidget {
               onChanged: (v) =>
                   change(prefs.copyWith(margin: v.roundToDouble())),
             ),
-            const AppGroupTitle(
-              '背景',
+            AppGroupTitle(
+              context.l10n.background,
               padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             ),
             Padding(
@@ -156,7 +160,7 @@ class _Settings extends ConsumerWidget {
                     children: [
                       for (final theme in NovelReaderTheme.papers)
                         AppColorSwatch(
-                          label: theme.materialPaper.label,
+                          label: theme.paperLabel(context.l10n),
                           color: theme.materialPaper.background,
                           selected: prefs.theme == theme,
                           onTap: () => change(prefs.copyWith(theme: theme)),
@@ -164,14 +168,16 @@ class _Settings extends ConsumerWidget {
                     ],
                   ),
                   AppMenuChip<NovelFont>(
-                    label: prefs.font.shortLabel,
-                    semanticLabel: '字体：${prefs.font.label}',
+                    label: prefs.font.shortLabel(context.l10n),
+                    semanticLabel: context.l10n.fontLabel(
+                      prefs.font.label(context.l10n),
+                    ),
                     selected: false,
                     items: [
                       for (final font in NovelFont.values)
                         AppMenuItem(
                           value: font,
-                          label: font.label,
+                          label: font.label(context.l10n),
                           selected: font == prefs.font,
                         ),
                     ],
@@ -190,7 +196,10 @@ class _Settings extends ConsumerWidget {
                     NovelReaderMode.paged,
                     NovelReaderMode.scroll,
                   ])
-                    AppSegment(value: mode, label: Text(mode.label)),
+                    AppSegment(
+                      value: mode,
+                      label: Text(mode.label(context.l10n)),
+                    ),
                 ],
                 selected: prefs.mode,
                 onChanged: (mode) => change(prefs.copyWith(mode: mode)),

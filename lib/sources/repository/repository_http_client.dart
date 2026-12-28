@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'repository_exception.dart';
+import '../../core/text/app_text.dart';
 
 /// 规则仓库专用的 HTTP 客户端（docs/architecture.md §4.4）。
 ///
@@ -50,7 +51,7 @@ class RepositoryHttpClient {
       abort.completeError(
         RepositoryException(
           RepositoryErrorKind.network,
-          '请求超时（${timeout.inSeconds} 秒）：$url',
+          AppText(AppTextId.errRepoTimeout, [timeout.inSeconds, url]),
         ),
       );
       state.token.cancel('timeout');
@@ -93,14 +94,14 @@ class RepositoryHttpClient {
         if (location == null) {
           throw RepositoryException(
             RepositoryErrorKind.http,
-            '重定向缺少 Location：$uri',
+            AppText(AppTextId.errRepoNoLocation, [uri]),
             status: status,
           );
         }
         if (hop >= maxRedirects) {
           throw RepositoryException(
             RepositoryErrorKind.tooManyRedirects,
-            '重定向超过 $maxRedirects 次：$url',
+            AppText(AppTextId.errRepoRedirects, [maxRedirects, url]),
           );
         }
         final Uri next;
@@ -109,7 +110,7 @@ class RepositoryHttpClient {
         } on FormatException {
           throw RepositoryException(
             RepositoryErrorKind.http,
-            '重定向地址无效：$location',
+            AppText(AppTextId.errRepoRedirectInvalid, [location]),
             status: status,
           );
         }
@@ -122,7 +123,7 @@ class RepositoryHttpClient {
         token.cancel('status');
         throw RepositoryException(
           RepositoryErrorKind.http,
-          '服务器返回 HTTP $status：$uri',
+          AppText(AppTextId.errRepoHttp, [status, uri]),
           status: status,
         );
       }
@@ -141,7 +142,7 @@ class RepositoryHttpClient {
   ) async {
     RepositoryException tooLarge() => RepositoryException(
       RepositoryErrorKind.tooLarge,
-      '文件超过 ${limit ~/ 1024 ~/ 1024} MiB 上限：$uri',
+      AppText(AppTextId.errRepoTooLarge, [limit ~/ 1024 ~/ 1024, uri]),
     );
     if (body.contentLength > limit) {
       token.cancel('too large');
@@ -161,7 +162,10 @@ class RepositoryHttpClient {
     } on DioException catch (e) {
       throw _mapDio(e, uri);
     } catch (e) {
-      throw RepositoryException(RepositoryErrorKind.network, '读取响应失败：$e');
+      throw RepositoryException(
+        RepositoryErrorKind.network,
+        AppText(AppTextId.errRepoRead, [e]),
+      );
     }
     return builder.takeBytes();
   }
@@ -169,7 +173,7 @@ class RepositoryHttpClient {
   static RepositoryException _mapDio(DioException e, Uri uri) =>
       RepositoryException(
         RepositoryErrorKind.network,
-        '无法连接：${uri.host}（${e.message ?? e.type.name}）',
+        AppText(AppTextId.errRepoConnect, [uri.host, e.message ?? e.type.name]),
       );
 
   void close() => _dio.close(force: true);
@@ -231,7 +235,7 @@ void checkRepositoryUri(Uri uri, {bool allowLoopbackHttp = false}) {
   if (!isAllowedRepositoryUri(uri, allowLoopbackHttp: allowLoopbackHttp)) {
     throw RepositoryException(
       RepositoryErrorKind.insecureUrl,
-      '只允许 https 地址，且不能指向本机：$uri',
+      AppText(AppTextId.errRepoHttpsOnly, [uri]),
     );
   }
 }

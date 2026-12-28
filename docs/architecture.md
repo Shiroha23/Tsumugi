@@ -876,7 +876,7 @@ UI(search) → SourceRegistry.enabled(type?) → 并发调用 source.search()
 实现（M2）：`features/search/search_controller.dart` 的 `SourceSearchController` 对每个源独立发起
 `SourceRuntime.get(id)` + `search()`（整体受 `searchTimeoutProvider` 限时，默认 30 s），各自回写所在分组；
 新搜索递增代号，过时的结果被丢弃。分组保存已加载页、`hasMore` 与最近一次错误，「重试」请求下一页（全局搜索页只显示第 1 页，翻页经「全部 ›」进入源内搜索，§4.7）。
-错误按 §6 错误码显示中文提示（`sources/runtime/source_error_text.dart`）；`E_CHALLENGE` 显示「需要验证」与
+错误按 §6 错误码显示提示（`shared/source_error_text.dart`）；`E_CHALLENGE` 显示「需要验证」与
 「去验证」入口（WebView 尚未接入，见 §5.3）。
 
 > 导航调整（§4.7，设计已定、尚未实现）：搜索不再是外壳标签，改为根导航器上的 `/search`，从各处搜索入口进入，结果前加「书架中」分组；

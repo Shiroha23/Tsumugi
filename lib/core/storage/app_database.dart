@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'app_database.steps.dart';
 import 'connection.dart';
 import 'tables.dart';
+import '../text/app_text.dart';
 
 export 'tables.dart';
 
@@ -45,7 +46,9 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from > to) {
-        throw StateError('数据库版本 $from 高于客户端支持的 $to，请更新客户端');
+        throw AppTextStateError(
+          AppText(AppTextId.errDatabaseNewer, [from, to]),
+        );
       }
       await stepByStep(
         // v2：脚本源的按源 KV 存储（tsumugi.storage）。

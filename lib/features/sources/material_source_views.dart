@@ -5,6 +5,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'source_monogram.dart';
+import '../../l10n/l10n.dart';
 
 /// 安卓分组里的一个源（android.md §5.5）：图标 40、名称 16、副文字 13。
 /// 用于源管理、排序、某个仓库与导入预览。
@@ -76,10 +77,11 @@ class MaterialSourcePreview extends StatelessWidget {
     final m = p.manifest;
     final existing = p.existing;
     final permissions = [
-      '网络请求',
-      if (m.loginUrl != null) 'Cookie（登录）',
-      if (p.loginStorageKeys.isNotEmpty) '登录后读取的网页存储：',
-    ].join('、');
+      context.l10n.networkRequests,
+      if (m.loginUrl != null) context.l10n.cookieLogin,
+      if (p.loginStorageKeys.isNotEmpty)
+        context.l10n.storageReadAfterLoginColon,
+    ].join(context.l10n.listSeparator);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -93,25 +95,31 @@ class MaterialSourcePreview extends StatelessWidget {
                 existing == null
                     ? 'v${m.version}'
                     : 'v${existing.version} → v${m.version}',
-                m.type.label,
-                m.engine.label,
+                m.type.label(context.l10n),
+                m.engine.label(context.l10n),
                 if (m.nsfw) 'NSFW',
               ].join(' · '),
             ),
             if (m.description case final text? when text.trim().isNotEmpty)
-              _DetailRow('简介', [TextSpan(text: text.trim())]),
-            _DetailRow('访问的域名', _marked(context, p.hosts, p.newHosts)),
-            _DetailRow('需要的权限', [
+              _DetailRow(context.l10n.description, [
+                TextSpan(text: text.trim()),
+              ]),
+            _DetailRow(
+              context.l10n.accessedDomains,
+              _marked(context, p.hosts, p.newHosts),
+            ),
+            _DetailRow(context.l10n.requiredPermissions, [
               TextSpan(text: permissions),
               if (p.loginStorageKeys.isNotEmpty)
                 ..._marked(context, p.loginStorageKeys, p.newLoginStorageKeys),
             ]),
-            _DetailRow('标识与来源', [
+            _DetailRow(context.l10n.idAndOrigin, [
               TextSpan(
                 text: [
                   m.id,
-                  if (m.author case final author?) '作者 $author',
-                  if (m.lang case final lang?) '语言 $lang',
+                  if (m.author case final author?)
+                    context.l10n.authorNamed(author),
+                  if (m.lang case final lang?) context.l10n.languageNamed(lang),
                   ?origin,
                 ].join(' · '),
               ),
@@ -130,10 +138,10 @@ class MaterialSourcePreview extends StatelessWidget {
     List<String> added,
   ) => [
     for (final (i, value) in values.indexed) ...[
-      if (i > 0) const TextSpan(text: '、'),
+      if (i > 0) TextSpan(text: context.l10n.listSeparator),
       added.contains(value)
           ? TextSpan(
-              text: '$value（新增）',
+              text: context.l10n.newItem(value),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w500,

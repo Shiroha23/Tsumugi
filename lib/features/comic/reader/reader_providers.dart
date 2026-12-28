@@ -12,6 +12,7 @@ import '../../../sources/model/content.dart';
 import '../../../sources/runtime/no_retry.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
+import '../../../core/text/app_text.dart';
 
 export '../../common/reading_order.dart';
 
@@ -241,7 +242,10 @@ Future<ComicReaderChapter> comicReaderChapter(
   final source = await ref.watch(comicReaderSourceProvider(sourceId).future);
   final content = await source.content(unitId);
   if (content is! ComicContent) {
-    throw const SourceException(SourceErrorCode.parse, '不是漫画内容');
+    throw const SourceException(
+      SourceErrorCode.parse,
+      AppText(AppTextId.errNotComic),
+    );
   }
   return ComicReaderChapter(content.images);
 }

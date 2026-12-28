@@ -59,6 +59,9 @@ class ScriptCallScope {
   }
 }
 
+/// 脚本读取清单未声明的登录令牌时收到的文字；显示给用户时由脚本源换成当前语言。
+const undeclaredLoginKeyMessage = '登录令牌的键未在清单中声明。';
+
 /// 构造主 isolate 一侧的宿主函数（`tsumugi.http / storage / cookies / login / ui / log`）。
 ///
 /// 所有错误都以 [ScriptException] 抛出，`code` / `status` 按 source-spec §6；
@@ -136,7 +139,7 @@ class ScriptHost {
       _active();
       final key = _str(a, 0, 'key');
       if (!manifest.loginStorageKeys.contains(key)) {
-        throw const ScriptException('登录令牌的键未在清单中声明。');
+        throw const ScriptException(undeclaredLoginKeyMessage);
       }
       await http.session.ready;
       return http.session.loginValues[key];
@@ -407,13 +410,13 @@ class ScriptHost {
     } on NetworkException catch (e) {
       final s = e.toSourceException();
       throw ScriptException(
-        s.message ?? s.code.wire,
+        '${s.message ?? s.code.wire}',
         code: s.code.wire,
         status: s.status,
       );
     } on SourceException catch (e) {
       throw ScriptException(
-        e.message ?? e.code.wire,
+        '${e.message ?? e.code.wire}',
         code: e.code.wire,
         status: e.status,
       );

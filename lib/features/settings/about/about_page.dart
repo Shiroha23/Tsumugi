@@ -12,15 +12,11 @@ import '../../me/me_routes.dart';
 import '../fluent_settings_page.dart';
 import 'cupertino_about_page.dart';
 import 'material_about_page.dart';
+import '../../../l10n/l10n.dart';
 
 /// 源码仓库地址（GPL-3.0 §6：对应源码；原生组件源码包随 Release 发布）。
 const sourceRepositoryUrl = 'https://github.com/Shiroha23/Tsumugi';
 const releasesUrl = '$sourceRepositoryUrl/releases';
-
-const aboutLegalese =
-    'Copyright © Tsumugi contributors\n'
-    '本程序是自由软件，按 GNU 通用公共许可证第 3 版或（按你的选择）任何更新版本'
-    '（GPL-3.0-or-later）发布，不提供任何担保。';
 
 /// 应用版本，如 `0.1.0+1`。
 final appVersionProvider = FutureProvider<String>((ref) async {
@@ -45,7 +41,7 @@ class AboutPage extends ConsumerWidget {
     final version = ref.watch(appVersionProvider).value;
     final theme = Theme.of(context);
     return FluentSettingsPage(
-      section: '关于',
+      section: context.l10n.about,
       children: [
         FluentCardRow(
           height: 84,
@@ -55,28 +51,31 @@ class AboutPage extends ConsumerWidget {
             style: f.FluentTheme.of(context).typography.subtitle,
           ),
           subtitle: Text(
-            '版本 ${version ?? '…'} · GPL-3.0-or-later',
+            context.l10n.versionAndLicense(version ?? '…'),
             key: const ValueKey('about-version'),
           ),
         ),
-        const _LinkTile(title: '源码仓库', url: sourceRepositoryUrl),
+        _LinkTile(
+          title: context.l10n.sourceRepository,
+          url: sourceRepositoryUrl,
+        ),
         FluentCardRow(
           height: 60,
-          title: const Text('第三方许可证'),
-          subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
+          title: Text(context.l10n.thirdPartyLicenses),
+          subtitle: Text(context.l10n.thirdPartyLicensesHint),
           // 应用内页面（画板 17），不是外部链接。
           trailing: const Icon(f.WindowsIcons.chevron_right, size: 12),
           onPressed: () => context.go(MeRoutes.licenses),
         ),
-        const _LinkTile(
-          title: '发布与原生组件源码包',
-          subtitle: '每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码',
+        _LinkTile(
+          title: context.l10n.releasesAndNative,
+          subtitle: context.l10n.releasesAndNativeHint,
           url: releasesUrl,
         ),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            aboutLegalese,
+            context.l10n.copyrightNotice,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -99,13 +98,15 @@ class _LinkTile extends StatelessWidget {
   Widget build(BuildContext context) {
     Future<void> copy() async {
       await Clipboard.setData(ClipboardData(text: url));
-      if (context.mounted) showAppMessage(context, content: const Text('已复制'));
+      if (context.mounted) {
+        showAppMessage(context, content: Text(context.l10n.copied));
+      }
     }
 
     return FluentCardRow(
       height: 60,
       title: Text(title),
-      subtitle: Text(subtitle ?? '复制地址'),
+      subtitle: Text(subtitle ?? context.l10n.copyAddress),
       trailing: const Icon(f.WindowsIcons.open_in_new_window, size: 12),
       onPressed: copy,
     );

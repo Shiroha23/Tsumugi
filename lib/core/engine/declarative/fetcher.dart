@@ -52,7 +52,9 @@ class FetchException implements Exception {
   const FetchException(this.code, [this.message, this.status]);
 
   final String code;
-  final String? message;
+
+  /// 外部给出的文字，或待翻译的 `AppText`。
+  final Object? message;
   final int? status;
 
   @override

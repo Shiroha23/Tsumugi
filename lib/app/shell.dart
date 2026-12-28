@@ -11,6 +11,7 @@ import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
+import '../l10n/l10n.dart';
 
 export 'sidebar.dart' show SidebarItem, sidebarSelection;
 
@@ -26,11 +27,21 @@ class AppShell extends StatefulWidget {
   /// 当前地址的路径，用于计算侧栏的选中项。
   final String location;
 
-  static const _destinations = [
-    (icon: Icons.bookmark_border, selected: Icons.bookmark, label: '收藏'),
-    (icon: Icons.extension_outlined, selected: Icons.extension, label: '源'),
-    (icon: Icons.person_outline, selected: Icons.person, label: '我的'),
-    (icon: Icons.search, selected: Icons.search, label: '搜索'),
+  static List<({IconData icon, IconData selected, String label})> _destinations(
+    AppLocalizations l10n,
+  ) => [
+    (
+      icon: Icons.bookmark_border,
+      selected: Icons.bookmark,
+      label: l10n.library,
+    ),
+    (
+      icon: Icons.extension_outlined,
+      selected: Icons.extension,
+      label: l10n.sources,
+    ),
+    (icon: Icons.person_outline, selected: Icons.person, label: l10n.me),
+    (icon: Icons.search, selected: Icons.search, label: l10n.search),
   ];
 
   @override
@@ -108,7 +119,7 @@ class _AppShellState extends State<AppShell> {
                 selectedIndex: widget.shell.currentIndex,
                 onDestinationSelected: _selectTab,
                 destinations: [
-                  for (final d in AppShell._destinations)
+                  for (final d in AppShell._destinations(context.l10n))
                     AppNavigationDestination(
                       icon: Icon(d.icon),
                       selectedIcon: Icon(d.selected),
@@ -220,7 +231,7 @@ class MaterialShell extends StatelessWidget {
               selectedIndex: shell.currentIndex,
               onDestinationSelected: goBranch,
               destinations: [
-                for (final d in AppIcons.destinations)
+                for (final d in AppDestinations(context.l10n).all)
                   AppNavigationDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selected),

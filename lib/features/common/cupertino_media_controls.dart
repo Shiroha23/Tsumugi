@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_motion.dart';
+import '../../l10n/l10n.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
 
@@ -245,7 +246,7 @@ class CupertinoSheetHeader extends StatelessWidget {
             ),
           ),
           trailing: CupertinoSheetButton(
-            label: '关闭',
+            label: context.l10n.close,
             icon: Icons.close_rounded,
             onPressed: () => Navigator.of(context).pop(),
           ),

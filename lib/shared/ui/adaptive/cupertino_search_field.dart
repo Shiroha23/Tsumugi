@@ -47,7 +47,10 @@ class CupertinoSearchField extends StatelessWidget {
       prefixInsets: const EdgeInsetsDirectional.fromSTEB(14, 12, 0, 12),
       suffixInsets: EdgeInsets.zero,
       prefixIcon: AppIcon(Icons.search_rounded, color: colors.text),
-      suffixIcon: const _ClearIcon(Icons.cancel_rounded, semanticLabel: '清除文本'),
+      suffixIcon: _ClearIcon(
+        Icons.cancel_rounded,
+        semanticLabel: context.l10n.clearText,
+      ),
     );
     // 有内容时占位文字不显示，读屏仍要知道这是什么输入框。
     return Semantics(label: hintText, child: field);

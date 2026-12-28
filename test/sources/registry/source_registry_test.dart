@@ -14,6 +14,7 @@ import 'package:tsumugi/sources/runtime/source_runtime.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../core/storage/test_database.dart';
+import '../../support/l10n.dart';
 
 String fixture(String name) =>
     File('test/fixtures/sources/$name').readAsStringSync();
@@ -27,7 +28,7 @@ String comicWith(Map<String, Object?> changes) {
 Matcher throwsImport(SourceImportError error, [Object? message]) => throwsA(
   isA<SourceImportException>()
       .having((e) => e.error, 'error', error)
-      .having((e) => e.message, 'message', message ?? anything),
+      .having((e) => e.message, 'message', saysZh(message ?? anything)),
 );
 
 /// 记录请求地址、返回空列表页的 HTTP 客户端。
@@ -79,7 +80,7 @@ void main() {
       expect(p.manifest.version, '1.0.0');
       expect(p.hosts, ['example.com', '*.example-cdn.com']);
       expect(p.parsed.unknownFields, ['someFutureField']);
-      expect(p.warnings.single, contains('someFutureField'));
+      expect(p.warnings.single, saysZh(contains('someFutureField')));
       expect(p.parsed.sha256, sha256.convert(utf8.encode(text)).toString());
       expect(await registry.getAll(), isEmpty, reason: '预览不写库');
     });
@@ -94,8 +95,8 @@ void main() {
           'panorama';
       final p = await registry.prepareImport(jsonEncode(json));
       expect(p.warnings, [
-        startsWith('coverShape 不是 portrait、landscape、square 之一'),
-        startsWith('app.pages.home.sections[0].coverShape 不是'),
+        saysZh(startsWith('coverShape 不是 portrait、landscape、square 之一')),
+        saysZh(startsWith('app.pages.home.sections[0].coverShape 不是')),
       ]);
       final source = await registry.importText(jsonEncode(json));
       expect(source.manifest!.coverShape, CoverShape.portrait);
@@ -171,9 +172,9 @@ void main() {
         fail('应当抛出');
       } on SourceImportException catch (e) {
         expect(e.error, SourceImportError.invalidManifest);
-        expect(e.messages, contains('缺少必填字段 name'));
-        expect(e.messages, contains('缺少必填字段 baseUrl'));
-        expect(e.messages.any((m) => m.startsWith('字段 type')), isTrue);
+        expect(e.messages, contains(saysZh('缺少必填字段 name')));
+        expect(e.messages, contains(saysZh('缺少必填字段 baseUrl')));
+        expect(e.messages, contains(saysZh(startsWith('字段 type'))));
       }
     });
 
@@ -283,7 +284,7 @@ void main() {
       await registry.importText(fixture('declarative_comic.json'));
       final p = await registry.prepareImport(comicWith({'author': 'other'}));
       expect(p.action, ImportAction.reinstall);
-      expect(p.warnings.any((w) => w.contains('版本号未变')), isTrue);
+      expect(p.warnings, contains(saysZh(contains('版本号未变'))));
       final s = await registry.install(p);
       expect(s.manifest!.author, 'other');
     });
@@ -506,7 +507,7 @@ void main() {
       );
       final s = (await registry.getAll()).single;
       expect(s.manifest, isNull);
-      expect(s.loadError, contains('清单无法解析'));
+      expect(s.loadError, saysZh(contains('清单无法解析')));
       expect(s.isUsable, isFalse);
       expect(await registry.enabled(), isEmpty);
       expect(await registry.remove(s.id), isTrue);
@@ -522,7 +523,7 @@ void main() {
 
     test('未修改时取默认值；未知类型给出导入警告', () async {
       final p = await registry.prepareImport(settingsFixture());
-      expect(p.warnings.single, contains('future（slider）'));
+      expect(p.warnings.single, saysZh(contains('future（slider）')));
       final s = await registry.install(p);
       expect(s.storedSettings, isEmpty);
       expect(s.settings, {

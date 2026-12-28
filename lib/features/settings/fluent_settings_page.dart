@@ -5,13 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../me/me_routes.dart';
+import '../../l10n/l10n.dart';
 
 class FluentSettingsPage extends StatelessWidget {
   const FluentSettingsPage({
     super.key,
     this.section,
     this.sectionMaxLines,
-    this.parents = const [('设置', MeRoutes.root)],
+    this.parents,
     this.actions = const [],
     this.selector,
     this.fill,
@@ -23,8 +24,8 @@ class FluentSettingsPage extends StatelessWidget {
   final String? section;
   final int? sectionMaxLines;
 
-  /// 面包屑里 [section] 前面的层级：显示文字与点击后去的路由。
-  final List<(String, String)> parents;
+  /// 面包屑里 [section] 前面的层级：显示文字与点击后去的路由；缺省为「设置」。
+  final List<(String, String)>? parents;
 
   /// 标题行右侧的控件（如筛选框）。
   final List<AppPageAction> actions;
@@ -50,7 +51,7 @@ class FluentSettingsPage extends StatelessWidget {
       ),
     );
     return AppPage(
-      title: section == null ? '设置' : null,
+      title: section == null ? context.l10n.settings : null,
       titleWidget: section == null
           ? null
           : Wrap(
@@ -58,7 +59,8 @@ class FluentSettingsPage extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                for (final (label, route) in parents) ...[
+                for (final (label, route)
+                    in parents ?? [(context.l10n.settings, MeRoutes.root)]) ...[
                   f.HyperlinkButton(
                     style: f.ButtonStyle(
                       foregroundColor: WidgetStatePropertyAll(

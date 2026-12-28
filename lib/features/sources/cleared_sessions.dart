@@ -8,8 +8,6 @@ final clearedSessionsProvider =
     );
 
 class ClearedSessions extends Notifier<Set<String>> {
-  static const label = '已清除 Cookie 与登录状态';
-
   @override
   Set<String> build() => const {};
 

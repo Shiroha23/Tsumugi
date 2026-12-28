@@ -6,10 +6,11 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
-import '../../../sources/runtime/source_error_text.dart';
+import '../../../shared/source_error_text.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
+import '../../../l10n/l10n.dart';
 
 /// 视频浮层固定用深色方案（docs/design/android.md §5.9）。
 class VideoOverlayTheme extends StatelessWidget {
@@ -76,7 +77,7 @@ class MaterialVideoControls extends StatelessWidget {
             Center(
               child: Transform.translate(
                 offset: Offset(0, fullscreen ? 0 : -button * 0.1),
-                child: _buttons(button),
+                child: _buttons(button, context.l10n),
               ),
             ),
             Positioned(
@@ -108,7 +109,9 @@ class MaterialVideoControls extends StatelessWidget {
               right: side + row / 2 - _target / 2,
               bottom: bottom + row / 2 - _target / 2,
               child: AppIconButton(
-                label: fullscreen ? '退出全屏' : '全屏',
+                label: fullscreen
+                    ? context.l10n.exitFullScreen
+                    : context.l10n.fullScreen,
                 icon: Icon(
                   fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
                   size: row,
@@ -122,7 +125,7 @@ class MaterialVideoControls extends StatelessWidget {
     );
   }
 
-  Widget _buttons(double size) {
+  Widget _buttons(double size, AppLocalizations l10n) {
     final glyph = fullscreen ? 32.0 : 28.0;
     Widget skip(String label, IconData icon, VoidCallback? onPressed) =>
         Opacity(
@@ -138,9 +141,9 @@ class MaterialVideoControls extends StatelessWidget {
       // 画板的间距从图标边缘算起，按钮的触控区比图标大一圈。
       spacing: (fullscreen ? 48 : 24) - (_target - glyph) / 2,
       children: [
-        skip('上一集', Icons.skip_previous, onPrevious),
+        skip(l10n.previousEpisode, Icons.skip_previous, onPrevious),
         AppVideoPlayButton(
-          label: state.playing ? '暂停' : '播放',
+          label: state.playing ? l10n.pause : l10n.play,
           size: size,
           onPressed: onPlayPause,
           child: state.buffering
@@ -151,7 +154,7 @@ class MaterialVideoControls extends StatelessWidget {
                   color: Colors.white,
                 ),
         ),
-        skip('下一集', Icons.skip_next, onNext),
+        skip(l10n.nextEpisode, Icons.skip_next, onNext),
       ],
     );
   }
@@ -169,11 +172,13 @@ class MaterialVideoControls extends StatelessWidget {
         inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
       ),
       child: AppSlider(
-        semanticLabel: '播放进度',
+        semanticLabel: context.l10n.playbackProgress,
         value: (position.inMilliseconds / 1000).clamp(0, max > 0 ? max : 0),
         max: max > 0 ? max : 1,
-        semanticFormatterCallback: (v) =>
-            '${formatVideoTime(at(v))}，共 ${formatVideoTime(state.duration)}',
+        semanticFormatterCallback: (v) => context.l10n.positionOfTotal(
+          formatVideoTime(at(v)),
+          formatVideoTime(state.duration),
+        ),
         onChanged: max > 0 && onScrub != null ? (v) => onScrub!(at(v)) : null,
         onChangeEnd: max > 0 && onSeek != null ? (v) => onSeek!(at(v)) : null,
       ),
@@ -261,7 +266,7 @@ class MaterialVideoTopBar extends StatelessWidget {
           child: Row(
             children: [
               AppIconButton(
-                label: '退出全屏',
+                label: context.l10n.exitFullScreen,
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: onBack,
               ),
@@ -445,8 +450,10 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
       if (done && mounted) widget.onRetry();
     } on Object catch (e) {
       if (!mounted) return;
-      final info = describeSourceError(e);
-      final text = '无法打开验证页：${info.detail ?? info.title}';
+      final info = describeSourceError(e, context.l10n);
+      final text = context.l10n.cannotOpenVerification(
+        info.detail ?? info.title,
+      );
       if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
         setState(() => _problem = text);
       } else {
@@ -472,7 +479,7 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
   Widget _cupertino(BuildContext context) {
     final info = widget.error == null
         ? null
-        : describeSourceError(widget.error!);
+        : describeSourceError(widget.error!, context.l10n);
     final verify = info?.needsVerification ?? false;
     Widget pill(String label, VoidCallback? onPressed) =>
         CupertinoControlButton(
@@ -512,7 +519,7 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
               ),
               const SizedBox(height: 8),
               Text(
-                verify ? info!.title : '无法播放',
+                verify ? info!.title : context.l10n.cannotPlay,
                 style: const TextStyle(
                   fontSize: 17,
                   height: 22 / 17,
@@ -536,8 +543,12 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
                 spacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
-                  if (verify) pill('打开验证页', _verifying ? null : _verify),
-                  pill('重试', widget.onRetry),
+                  if (verify)
+                    pill(
+                      context.l10n.openVerification,
+                      _verifying ? null : _verify,
+                    ),
+                  pill(context.l10n.retry, widget.onRetry),
                 ],
               ),
             ],
@@ -552,7 +563,7 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
     final scheme = theme.colorScheme;
     final info = widget.error == null
         ? null
-        : describeSourceError(widget.error!);
+        : describeSourceError(widget.error!, context.l10n);
     final verify = info?.needsVerification ?? false;
     final message = info?.description ?? widget.message!;
     return Center(
@@ -564,7 +575,7 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
             Icon(Icons.error_outline_rounded, size: 32, color: scheme.error),
             const SizedBox(height: 10),
             Text(
-              verify ? info!.title : '播放出错',
+              verify ? info!.title : context.l10n.playbackError,
               style: theme.textTheme.bodyLarge!.copyWith(color: Colors.white),
             ),
             const SizedBox(height: 10),
@@ -587,14 +598,14 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
                 if (verify)
                   AppButton(
                     onPressed: _verifying ? null : _verify,
-                    child: const Text('打开验证页'),
+                    child: Text(context.l10n.openVerification),
                   ),
                 AppButton(
                   variant: verify
                       ? AppButtonVariant.text
                       : AppButtonVariant.primary,
                   onPressed: widget.onRetry,
-                  child: const Text('重试'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ),

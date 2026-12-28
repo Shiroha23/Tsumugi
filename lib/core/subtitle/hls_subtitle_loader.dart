@@ -19,6 +19,7 @@ import '../network/network_exception.dart';
 import '../network/source_http_client.dart' show NetCancellation;
 import 'subtitle_loader.dart' show isolateThreshold;
 import 'subtitle_parser.dart';
+import '../../core/text/app_text.dart';
 
 export '../network/media/hls_playlist.dart' show maxHlsSubtitleSegmentBytes;
 
@@ -76,7 +77,9 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   int maxSegments = maxHlsSubtitleSegments,
 }) {
   if (text.contains('\x00')) {
-    throw const SubtitleFormatException('字幕播放列表无效');
+    throw const SubtitleFormatException(
+      AppText(AppTextId.errSubtitlePlaylistInvalid),
+    );
   }
   final entries = <(Uri?, (int, int)?)>[];
   (int, int)? range;
@@ -94,7 +97,9 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
         range = null;
         if (kind != HlsUriKind.media && kind != HlsUriKind.init) return '';
         if (++segmentCount > maxSegments) {
-          throw SubtitleFormatException('字幕分片超过 $maxSegments 个');
+          throw SubtitleFormatException(
+            AppText(AppTextId.errSubtitleSegmentCount, [maxSegments]),
+          );
         }
         entries.add((aes == null ? uri : null, currentRange));
         return '\x00${entries.length - 1}';
@@ -103,7 +108,9 @@ List<HlsSubtitleSegment> parseHlsSubtitlePlaylist(
   } on HlsLimitException catch (e) {
     throw SubtitleFormatException(e.message);
   } on FormatException {
-    throw const SubtitleFormatException('字幕播放列表或字节区间无效');
+    throw const SubtitleFormatException(
+      AppText(AppTextId.errSubtitlePlaylistOrRange),
+    );
   }
   (Uri, (int, int)?) entryOf(String value) {
     final (url, range) = entries[int.parse(value.substring(1))];
@@ -219,7 +226,9 @@ Future<SubtitleDocument> loadHlsSubtitles(
     );
     if (isCancelled()) throw cancelledError();
     if (!looksLikeHlsPlaylist(playlistBytes)) {
-      throw const SubtitleFormatException('字幕播放列表无效');
+      throw const SubtitleFormatException(
+        AppText(AppTextId.errSubtitlePlaylistInvalid),
+      );
     }
     final segments = parseHlsSubtitlePlaylist(
       utf8.decode(playlistBytes, allowMalformed: true),
@@ -270,7 +279,9 @@ Future<SubtitleDocument> loadHlsSubtitles(
     }) async {
       if (isCancelled()) throw cancelledError();
       if (!_sameSession(url, playlist)) {
-        throw const SubtitleFormatException('字幕分片地址无效');
+        throw const SubtitleFormatException(
+          AppText(AppTextId.errSubtitleSegmentUrl),
+        );
       }
       final (bytes, type) = await _get(
         client,
@@ -298,7 +309,9 @@ Future<SubtitleDocument> loadHlsSubtitles(
       if (readyInits[init] case final header?) return header;
       final text = await fetchText(init.$1, init.$2, timeout: timeout);
       if (!hasHlsWebVttHeader(text)) {
-        throw const SubtitleFormatException('字幕初始化分片不是 WebVTT');
+        throw const SubtitleFormatException(
+          AppText(AppTextId.errSubtitleInitNotVtt),
+        );
       }
       return readyInits[init] = (text.trimRight(), webVttTimestampMap(text));
     }
@@ -398,7 +411,9 @@ Future<SubtitleDocument> loadHlsSubtitles(
             min(hlsSubtitleProbeBytes, maxSegmentBytes),
           ), prefix: true);
           if (!hasHlsWebVttHeader(prefix)) {
-            throw const SubtitleFormatException('字幕资源不是 WebVTT');
+            throw const SubtitleFormatException(
+              AppText(AppTextId.errSubtitleNotVtt),
+            );
           }
           fileMaps[url] = webVttTimestampMap(prefix);
         }
@@ -554,10 +569,12 @@ String decodeHlsWebVtt(List<int> bytes) {
   try {
     text = utf8.decode(bytes);
   } on FormatException {
-    throw const SubtitleFormatException('字幕分片不是有效的 UTF-8');
+    throw const SubtitleFormatException(
+      AppText(AppTextId.errSubtitleSegmentUtf8),
+    );
   }
   if (text.contains('\x00')) {
-    throw const SubtitleFormatException('字幕文件不是文本');
+    throw const SubtitleFormatException(AppText(AppTextId.errSubtitleNotText));
   }
   return text;
 }
@@ -566,7 +583,9 @@ String decodeHlsWebVtt(List<int> bytes) {
 String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
   if (hasHlsWebVttHeader(raw)) return raw;
   if (!allowHeaderless) {
-    throw const SubtitleFormatException('字幕分片不是 WebVTT');
+    throw const SubtitleFormatException(
+      AppText(AppTextId.errSubtitleSegmentNotVtt),
+    );
   }
   final body = raw.trimLeft();
   if (hasHlsWebVttHeader(body)) return body;
@@ -581,7 +600,9 @@ String hlsWebVttFragment(String raw, {required bool allowHeaderless}) {
   } else if (hasWebVttBodyStart(body)) {
     return 'WEBVTT\n\n$body';
   }
-  throw const SubtitleFormatException('字幕分片不是 WebVTT');
+  throw const SubtitleFormatException(
+    AppText(AppTextId.errSubtitleSegmentNotVtt),
+  );
 }
 
 String _afterTimestampMap(String body) {
@@ -768,7 +789,11 @@ Future<(Uint8List, String?)> _get(
             (cr.$2 != o + n - 1 &&
                 !(prefix && cr.$3 == cr.$2 + 1 && cr.$2 < o + n))) {
           res.listen(null).cancel().ignore();
-          return finish(const SubtitleFormatException('字幕字节区间响应无效'));
+          return finish(
+            const SubtitleFormatException(
+              AppText(AppTextId.errSubtitleRangeInvalid),
+            ),
+          );
         }
         expectedLength = cr.$2 - o + 1;
       }
@@ -791,14 +816,22 @@ Future<(Uint8List, String?)> _get(
           }
           if (expectedLength != null &&
               out.length + chunk.length > expectedLength) {
-            return finish(const SubtitleFormatException('字幕字节区间响应无效'));
+            return finish(
+              const SubtitleFormatException(
+                AppText(AppTextId.errSubtitleRangeInvalid),
+              ),
+            );
           }
           out.add(chunk);
         },
         onError: (Object e) => finish(connectionError(e)),
         onDone: () {
           if (expectedLength != null && out.length != expectedLength) {
-            return finish(const SubtitleFormatException('字幕字节区间响应不完整'));
+            return finish(
+              const SubtitleFormatException(
+                AppText(AppTextId.errSubtitleRangeIncomplete),
+              ),
+            );
           }
           if (!result.isCompleted) result.complete((out.takeBytes(), type));
         },
@@ -816,8 +849,9 @@ Future<(Uint8List, String?)> _get(
   }
 }
 
-String _trackTooLarge(int maxBytes) => '字幕轨超过 ${maxBytes ~/ (1024 * 1024)} MB';
+AppText _trackTooLarge(int maxBytes) =>
+    AppText(AppTextId.errSubtitleTrackMb, [maxBytes ~/ (1024 * 1024)]);
 
-String _tooLarge(int maxBytes) => maxBytes >= 1024 * 1024
-    ? '字幕分片超过 ${maxBytes ~/ (1024 * 1024)} MB'
-    : '字幕分片超过 ${maxBytes ~/ 1024} KB';
+AppText _tooLarge(int maxBytes) => maxBytes >= 1024 * 1024
+    ? AppText(AppTextId.errSubtitleSegmentMb, [maxBytes ~/ (1024 * 1024)])
+    : AppText(AppTextId.errSubtitleSegmentKb, [maxBytes ~/ 1024]);

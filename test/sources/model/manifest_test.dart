@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 
+import '../../support/l10n.dart';
+
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/sources/$name').readAsStringSync())
         as Map<String, dynamic>;
@@ -47,7 +49,7 @@ void main() {
       });
       expect(
         invalid.validate(),
-        contains(startsWith('loginStorageKeys')),
+        contains(saysZh(startsWith('loginStorageKeys'))),
         reason: jsonEncode(keys),
       );
     }

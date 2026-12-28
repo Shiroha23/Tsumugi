@@ -6,7 +6,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/search/search_controller.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
-import 'package:tsumugi/sources/runtime/source_error_text.dart';
+import 'package:tsumugi/shared/source_error_text.dart';
 import 'package:tsumugi/sources/script/script_ui.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/sources/source_call.dart';
@@ -14,6 +14,7 @@ import 'package:tsumugi/sources/source_call.dart';
 import '../../core/network/mock_support.dart';
 import '../../core/storage/test_database.dart';
 import '../../sources/runtime/runtime_support.dart';
+import '../../support/l10n.dart';
 
 const _declarative = 'com.example.mock.comic.declarative';
 const _script = 'com.example.mock.comic.script';
@@ -263,7 +264,7 @@ void main() {
     await search.search('slow:5000');
     final error = group(_callControl).error;
     expect(error, isA<SourceCallTimeoutException>());
-    expect(describeSourceError(error!).needsVerification, isFalse);
+    expect(describeSourceError(error!, zh).needsVerification, isFalse);
     // 被取消的调用不再占用串行队列（否则要等 5 s 的慢请求结束）。
     final sw = Stopwatch()..start();
     await search.search('fast');
@@ -286,7 +287,7 @@ void main() {
         isTrue,
       ),
     );
-    final info = describeSourceError(error!);
+    final info = describeSourceError(error!, zh);
     expect(info.needsVerification, isTrue);
     expect(info.title, '验证后仍然超时');
   });

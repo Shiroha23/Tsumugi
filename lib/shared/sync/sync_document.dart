@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'sync_exception.dart';
 import 'webdav_client.dart' show maxSyncFileBytes;
+import '../../core/text/app_text.dart';
 
 /// 本客户端读写的 `syncVersion`。
 const supportedSyncVersion = 1;
@@ -153,32 +154,47 @@ final class SyncDocument {
     try {
       json = jsonDecode(utf8.decode(bytes));
     } on FormatException {
-      throw const SyncException(SyncError.badFormat, '远端同步文件不是有效的 JSON');
+      throw const SyncException(
+        SyncError.badFormat,
+        AppText(AppTextId.errSyncNotJson),
+      );
     }
     if (jsonDepth(json) > maxSyncJsonDepth) {
       // 未知字段会原样写回，过深的嵌套会让之后的编码 / 比较栈溢出。
-      throw const SyncException(SyncError.badFormat, '远端同步文件嵌套过深');
+      throw const SyncException(
+        SyncError.badFormat,
+        AppText(AppTextId.errSyncTooDeep),
+      );
     }
     return json;
   }
 
   static SyncDocument fromJson(Object? json) {
     if (json is! Map) {
-      throw const SyncException(SyncError.badFormat, '远端同步文件格式错误');
+      throw const SyncException(
+        SyncError.badFormat,
+        AppText(AppTextId.errSyncBadFormat),
+      );
     }
     final version = json['syncVersion'];
     if (version is! int) {
-      throw const SyncException(SyncError.badFormat, '远端同步文件缺少 syncVersion');
+      throw const SyncException(
+        SyncError.badFormat,
+        AppText(AppTextId.errSyncNoVersion),
+      );
     }
     if (version > supportedSyncVersion) {
       throw const SyncException(
         SyncError.unsupportedVersion,
-        '远端同步文件来自更新版本的客户端，请先更新 Tsumugi',
+        AppText(AppTextId.errSyncNewerVersion),
       );
     }
     final raw = json['collections'];
     if (raw is! Map) {
-      throw const SyncException(SyncError.badFormat, '远端同步文件格式错误');
+      throw const SyncException(
+        SyncError.badFormat,
+        AppText(AppTextId.errSyncBadFormat),
+      );
     }
     var invalid = false;
     final collections = <String, Map<String, SyncRecord>>{};
@@ -235,7 +251,10 @@ final class SyncDocument {
   Uint8List encode() {
     final bytes = utf8.encode(jsonEncode(toJson()));
     if (bytes.length > maxSyncFileBytes) {
-      throw const SyncException(SyncError.tooLarge, '要同步的数据超过 20 MiB');
+      throw const SyncException(
+        SyncError.tooLarge,
+        AppText(AppTextId.errSyncDataTooLarge),
+      );
     }
     return Uint8List.fromList(gzip.encode(bytes));
   }
@@ -274,7 +293,10 @@ bool recordWins(SyncRecord a, SyncRecord b) {
 /// gzip 解压，输出超过 [limit] 字节时停止并抛出 [SyncException]。
 Uint8List gunzipLimited(List<int> compressed, {int limit = maxSyncFileBytes}) {
   if (compressed.length < 2 || compressed[0] != 0x1f || compressed[1] != 0x8b) {
-    throw const SyncException(SyncError.badFormat, '远端同步文件不是 gzip 格式');
+    throw const SyncException(
+      SyncError.badFormat,
+      AppText(AppTextId.errSyncNotGzip),
+    );
   }
   final sink = _LimitedSink(limit);
   try {
@@ -292,7 +314,10 @@ Uint8List gunzipLimited(List<int> compressed, {int limit = maxSyncFileBytes}) {
   } on SyncException {
     rethrow;
   } catch (_) {
-    throw const SyncException(SyncError.badFormat, '远端同步文件已损坏');
+    throw const SyncException(
+      SyncError.badFormat,
+      AppText(AppTextId.errSyncCorrupt),
+    );
   }
   return sink.takeBytes();
 }
@@ -306,7 +331,10 @@ class _LimitedSink implements Sink<List<int>> {
   @override
   void add(List<int> data) {
     if (_out.length + data.length > limit) {
-      throw const SyncException(SyncError.tooLarge, '远端同步文件解压后超过 20 MiB');
+      throw const SyncException(
+        SyncError.tooLarge,
+        AppText(AppTextId.errSyncUnzippedTooLarge),
+      );
     }
     _out.add(data);
   }

@@ -11,14 +11,18 @@ import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import 'cupertino_media_controls.dart';
+import '../../l10n/l10n.dart';
 
 // iOS 漫画与小说阅读器共用的部分（docs/design/ios.md §5.21、§5.22）。
 
 /// 不知道当前章节名时写在它的位置：章节列表还没取到，或取不到。
-String readerChapterStatus(AsyncValue<Object?> chapters) => switch (chapters) {
+String readerChapterStatus(
+  AsyncValue<Object?> chapters,
+  AppLocalizations l10n,
+) => switch (chapters) {
   AsyncData() => '',
-  AsyncError() => '章节列表加载失败，点目录重试',
-  _ => '正在获取章节列表…',
+  AsyncError() => l10n.chapterListFailedHint,
+  _ => l10n.chapterListLoadingEllipsis,
 };
 
 /// 阅读器的骨架：正文铺满，控件显示时上方三个、下方一条浮动控件，状态栏一起变化。
@@ -173,7 +177,7 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
           CupertinoGlass(
             style: widget.glass,
             child: CupertinoControlIcon(
-              label: '返回',
+              label: context.l10n.back,
               icon: Icons.arrow_back_ios_new_rounded,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
@@ -184,12 +188,12 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 CupertinoControlIcon(
-                  label: '目录',
+                  label: context.l10n.contents,
                   icon: Icons.format_list_bulleted_rounded,
                   onPressed: widget.onContents,
                 ),
                 CupertinoControlIcon(
-                  label: '阅读设置',
+                  label: context.l10n.readingSettings,
                   icon: widget.settingsIcon,
                   onPressed: widget.onSettings,
                 ),
@@ -330,7 +334,7 @@ class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
             child: Row(
               children: [
                 CupertinoControlIcon(
-                  label: '上一章',
+                  label: context.l10n.previousChapter,
                   icon: Icons.skip_previous_rounded,
                   onPressed: widget.onPrevious,
                 ),
@@ -367,7 +371,7 @@ class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
                 ),
                 const SizedBox(width: 10),
                 CupertinoControlIcon(
-                  label: '下一章',
+                  label: context.l10n.nextChapter,
                   icon: Icons.skip_next_rounded,
                   onPressed: widget.onNext,
                 ),
@@ -448,7 +452,9 @@ class _ContentsState extends State<_Contents> {
       height: MediaQuery.sizeOf(context).height * 0.7,
       child: Column(
         children: [
-          CupertinoSheetHeader(title: '目录（${chapters.length}）'),
+          CupertinoSheetHeader(
+            title: context.l10n.contentsCount(chapters.length),
+          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

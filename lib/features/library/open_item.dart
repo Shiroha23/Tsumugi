@@ -12,6 +12,7 @@ import '../comic/reader/reader_route.dart';
 import '../novel/novel_routes.dart';
 import '../sources/labels.dart';
 import '../video/video_routes.dart';
+import '../../l10n/l10n.dart';
 
 /// 打开收藏或历史条目；有 [progress] 时从记录的位置续看。
 typedef OpenLibraryItem = void Function(
@@ -75,8 +76,8 @@ void openLibraryItem(
       showAppProblem(
         context,
         replace: true,
-        title: '还不支持${item.mediaType.label}',
-        message: '${item.mediaType.label}尚未支持',
+        title: context.l10n.typeUnsupported(item.mediaType.label),
+        message: context.l10n.typeNotSupported(item.mediaType.label),
       );
   }
 }
@@ -93,8 +94,8 @@ void openFromLibrary(
     showAppProblem(
       context,
       replace: true,
-      title: '详情页暂不可用',
-      message: '详情页暂不可用',
+      title: context.l10n.detailUnavailable,
+      message: context.l10n.detailUnavailable,
     );
     return;
   }

@@ -8,6 +8,7 @@ import '../../shared/ui/platform_style.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/providers.dart';
+import '../../l10n/l10n.dart';
 
 /// 源菜单「源设置」：按清单 `settings` 渲染（docs/source-spec.md §1.1）。
 ///
@@ -85,7 +86,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
       ..addAll({
         for (final s in _items)
           if (!s.accepts(_values[s.key]))
-            s.key: '最长 $maxSettingTextLength 个字符，且不能包含控制字符',
+            s.key: context.l10n.settingTextLimit(maxSettingTextLength),
       });
     if (_errors.isNotEmpty) {
       setState(() {});
@@ -103,14 +104,14 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
       if (!mounted) return;
       if (!saved) {
         setState(() => _saving = false);
-        _showProblem('源不可用，设置未保存');
+        _showProblem(context.l10n.settingsNotSaved);
         return;
       }
       Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showProblem('保存设置失败：$e');
+      _showProblem(context.l10n.settingsSaveFailed(e));
     }
   }
 
@@ -152,7 +153,11 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
                     ? null
                     : (v) => setState(() => _values[s.key] = v),
               ),
-              ExcludeSemantics(child: Text(_values[s.key] == true ? '开' : '关')),
+              ExcludeSemantics(
+                child: Text(
+                  _values[s.key] == true ? context.l10n.on : context.l10n.off,
+                ),
+              ),
             ],
           ),
         ),
@@ -186,7 +191,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return AppDialog<bool>(
-      title: Text('源设置 · ${widget.source.name}'),
+      title: Text(context.l10n.sourceSettingsNamed(widget.source.name)),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -209,23 +214,26 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
               ),
               const SizedBox(height: 8),
             ],
-            Text('保存后从下一次请求起生效。', style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              context.l10n.settingsApplyNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
       ),
       actions: [
         AppDialogAction<bool>.stayOpen(
           onPressed: _saving ? null : _resetDefaults,
-          label: '恢复默认',
+          label: context.l10n.restoreDefaults,
         ),
         AppDialogAction<bool>(
           onPressed: _saving ? null : () => false,
-          label: '取消',
+          label: context.l10n.cancel,
         ),
         AppDialogAction<bool>.stayOpen(
           isDefault: true,
           onPressed: _saving ? null : _save,
-          label: '保存',
+          label: context.l10n.save,
         ),
       ],
     );

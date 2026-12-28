@@ -10,6 +10,7 @@ import 'package:tsumugi/core/subtitle/subtitle_loader.dart';
 import 'package:tsumugi/core/subtitle/subtitle_parser.dart';
 
 import '../network/mock_support.dart';
+import '../../support/l10n.dart';
 
 /// 测试内的上游：按路径返回预设响应，并记录请求。
 class _Upstream {
@@ -126,7 +127,7 @@ void main() {
         isA<SubtitleFormatException>().having(
           (e) => e.message,
           'message',
-          '字幕文件超过 4 MB',
+          saysZh('字幕文件超过 4 MB'),
         ),
       ),
     );
@@ -150,7 +151,7 @@ void main() {
         isA<SubtitleFormatException>().having(
           (e) => e.message,
           'message',
-          '字幕文件超过 4 KB',
+          saysZh('字幕文件超过 4 KB'),
         ),
       ),
     );

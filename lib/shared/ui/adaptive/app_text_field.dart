@@ -270,7 +270,7 @@ class _FluentTextBoxState extends State<_FluentTextBox> {
                       // WinUI 的清除按钮不是 Tab 停靠点，点击也不夺走输入框的焦点。
                       : ExcludeFocus(
                           child: AppIconButton(
-                            label: '清除文本',
+                            label: context.l10n.clearText,
                             icon: const Icon(Icons.close, size: 12),
                             onPressed: () {
                               controller.clear();

@@ -3,6 +3,7 @@ import '../expression/expression_engine.dart';
 import 'fetcher.dart';
 import 'rules.dart';
 import 'template.dart';
+import '../../../core/text/app_text.dart';
 
 /// 声明式引擎的失败。[code] 取自 source-spec §6。
 class DeclarativeException implements Exception {
@@ -15,7 +16,9 @@ class DeclarativeException implements Exception {
   static const unsupported = 'E_UNSUPPORTED';
 
   final String code;
-  final String? message;
+
+  /// 外部给出的文字，或待翻译的 `AppText`。
+  final Object? message;
   final int? status;
 
   @override
@@ -107,7 +110,7 @@ class DeclarativeEngine {
     if (i == null || i < 0 || i >= rules.explore.length) {
       throw DeclarativeException(
         DeclarativeException.unsupported,
-        '不存在的发现页分类: $categoryId',
+        AppText(AppTextId.errUnknownCategory, [categoryId]),
       );
     }
     return _list(rules.explore[i], {'page': '$page'});
@@ -279,7 +282,7 @@ class DeclarativeEngine {
     if (known == null) {
       throw DeclarativeException(
         DeclarativeException.unsupported,
-        '未知的媒体类型: $mediaType',
+        AppText(AppTextId.errUnknownMediaType, [mediaType]),
       );
     }
     final doc = await _fetch(rule.request, {'unitId': unitId});
@@ -485,7 +488,7 @@ class DeclarativeEngine {
       // 地址整个来自参数而参数缺省：是规则与调用不匹配，不是网络问题。
       throw DeclarativeException(
         DeclarativeException.parse,
-        '地址参数 $urlParam 为空',
+        AppText(AppTextId.errUrlParamEmpty, [urlParam]),
       );
     }
     final rendered = urlParam == null ? render(rule.url) : params[urlParam]!;
@@ -493,7 +496,7 @@ class DeclarativeEngine {
     if (url == null) {
       throw DeclarativeException(
         DeclarativeException.network,
-        '非法 URL: $rendered',
+        AppText(AppTextId.errInvalidUrl, [rendered]),
       );
     }
     if (!_hosts.isAllowed(url)) {
@@ -569,7 +572,7 @@ class DeclarativeEngine {
 
   Never _unsupported(String what) => throw DeclarativeException(
     DeclarativeException.unsupported,
-    '规则未定义 $what',
+    AppText(AppTextId.errRuleMissing, [what]),
   );
 }
 

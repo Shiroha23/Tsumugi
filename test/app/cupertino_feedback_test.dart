@@ -15,7 +15,6 @@ import 'package:tsumugi/features/common/cupertino_reader.dart';
 import 'package:tsumugi/features/downloads/download_dialog.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
-import 'package:tsumugi/features/sources/cleared_sessions.dart';
 import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/material_video_controls.dart';
@@ -35,6 +34,7 @@ import '../features/app_harness.dart';
 import '../shared/webview/webview_fakes.dart';
 import '../sources/runtime/runtime_support.dart';
 import '../tooltip_finder.dart';
+import '../support/l10n.dart';
 
 /// 非空时把各状态写成 PNG，供人工核对；`SHOT_FONT`、`SHOT_ICONS` 是截图用的中文与图标字体文件。
 const _shotDir = String.fromEnvironment('SHOT_DIR');
@@ -179,7 +179,7 @@ void main() {
       app.container.read(sourceSessionsProvider).of(_id).userAgent,
       isNull,
     );
-    expect(find.text(ClearedSessions.label), findsOneWidget);
+    expect(find.text(zh.cookiesCleared), findsOneWidget);
     expect(normal, findsNothing);
     expect(find.byType(SnackBar), findsNothing);
     await _shot(tester, 'cleared_row');
@@ -188,7 +188,7 @@ void main() {
     app.verification.result = false;
     await choose(tester, '示例漫画');
     await choose(tester, '登录 / 打开网页');
-    expect(find.text(ClearedSessions.label), findsOneWidget);
+    expect(find.text(zh.cookiesCleared), findsOneWidget);
     app.verification.result = true;
     await choose(tester, '示例漫画');
     await choose(tester, '登录 / 打开网页');
@@ -224,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       await choose(tester, '清除 Cookie 与登录状态');
       await choose(tester, '清除');
-      expect(find.text(ClearedSessions.label), findsOneWidget);
+      expect(find.text(zh.cookiesCleared), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       expect(tester.takeException(), isNull);
       await _shot(tester, 'cleared_title_$name');
@@ -350,10 +350,10 @@ void main() {
   });
 
   test('阅读器章节列表的状态', () {
-    expect(readerChapterStatus(const AsyncData(1)), '');
-    expect(readerChapterStatus(const AsyncLoading<int>()), '正在获取章节列表…');
+    expect(readerChapterStatus(const AsyncData(1), zh), '');
+    expect(readerChapterStatus(const AsyncLoading<int>(), zh), '正在获取章节列表…');
     expect(
-      readerChapterStatus(const AsyncError<int>('x', StackTrace.empty)),
+      readerChapterStatus(const AsyncError<int>('x', StackTrace.empty), zh),
       contains('加载失败'),
     );
   });

@@ -16,6 +16,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../../tooltip_finder.dart';
 import '../app_harness.dart';
+import '../../support/l10n.dart';
 
 const _id = 'com.example.home';
 const _other = 'com.example.other';
@@ -493,7 +494,7 @@ void main() {
     final broken = await tester.runAsync(() => app.registry.get(_other));
     app.router.go(SourceHomeRoutes.path(_other));
     await tester.pumpAndSettle();
-    expect(find.text(broken!.loadError!), findsOneWidget);
+    expect(find.text(zhText(broken!.loadError!)), findsOneWidget);
     await tester.tap(find.widgetWithText(AppButton, '返回'));
     await tester.pumpAndSettle();
 

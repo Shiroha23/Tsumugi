@@ -11,6 +11,7 @@ import 'sync_document.dart';
 import 'sync_exception.dart';
 import 'sync_store.dart';
 import 'webdav_client.dart';
+import '../../core/text/app_text.dart';
 
 /// 创建 WebDAV 客户端（测试中接到 mock 服务器）。
 typedef WebDavClientFactory = WebDavClient Function(WebDavConfig config);
@@ -107,11 +108,17 @@ class SyncService {
     final url = state.serverUrl;
     final user = state.username;
     if (url == null || user == null) {
-      throw const SyncException(SyncError.invalidConfig, '尚未配置 WebDAV 服务器');
+      throw const SyncException(
+        SyncError.invalidConfig,
+        AppText(AppTextId.errSyncNotConfigured),
+      );
     }
     final password = await credentials.readPassword();
     if (password == null) {
-      throw const SyncException(SyncError.invalidConfig, '没有保存密码，请重新填写');
+      throw const SyncException(
+        SyncError.invalidConfig,
+        AppText(AppTextId.errSyncNoPassword),
+      );
     }
     return WebDavConfig(
       serverUrl: url,
@@ -133,7 +140,10 @@ class SyncService {
     final uri = parseServerUrl(serverUrl);
     final dir = formatRemoteDir(parseRemoteDir(remoteDir));
     if (username.isEmpty) {
-      throw const SyncException(SyncError.invalidConfig, '请填写用户名');
+      throw const SyncException(
+        SyncError.invalidConfig,
+        AppText(AppTextId.errSyncNoUser),
+      );
     }
     await _exclusive(() async {
       final old = await store.ensureState();
@@ -146,7 +156,7 @@ class SyncService {
       if (password == null && !sameScope) {
         throw const SyncException(
           SyncError.invalidConfig,
-          '更换了服务器或用户名，请重新填写密码',
+          AppText(AppTextId.errSyncPasswordAgain),
         );
       }
       // 先删掉不再适用的旧密码，再保存配置，最后写新密码：任何一步失败都不会让旧密码配上新主机。
@@ -190,7 +200,10 @@ class SyncService {
       await store.recordFailure(e.message, attemptAt: attemptAt);
       rethrow;
     } catch (e) {
-      final error = SyncException(SyncError.server, '同步失败：$e');
+      final error = SyncException(
+        SyncError.server,
+        AppText(AppTextId.errSyncFailed, [e]),
+      );
       await store.recordFailure(error.message, attemptAt: attemptAt);
       throw error;
     }
@@ -294,7 +307,7 @@ class SyncService {
           if (attempt >= maxConflictRetries) {
             throw const SyncException(
               SyncError.conflict,
-              '其他设备正在同步，多次重试后仍冲突，请稍后再试',
+              AppText(AppTextId.errSyncConflict),
             );
           }
           // 期间有别的设备写入：重新下载、合并、再写（本地已写回的合并结果会参与下一轮合并）。

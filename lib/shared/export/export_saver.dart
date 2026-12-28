@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 
 import 'export_models.dart';
+import '../../l10n/l10n.dart';
 
 /// 把导出文件交给用户保存。测试中可替换。
 abstract interface class ExportSaver {
@@ -14,12 +15,14 @@ abstract interface class ExportSaver {
 /// - Android：系统“创建文档”界面（Storage Access Framework），可存到本机或网盘。
 /// - iOS：文件 App 的导出界面（存到“我的 iPhone”/ iCloud 等）。
 class FilePickerExportSaver implements ExportSaver {
-  const FilePickerExportSaver();
+  const FilePickerExportSaver(this.l10n);
+
+  final AppLocalizations Function() l10n;
 
   @override
   Future<String?> save(ExportFile file) async {
     final uri = await FilePicker.saveFile(
-      dialogTitle: '保存导出文件',
+      dialogTitle: l10n().exportSaveDialog,
       fileName: file.fileName,
       bytes: file.bytes,
       mimeType: file.format.mimeType,

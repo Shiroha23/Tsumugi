@@ -26,6 +26,7 @@ import '../../core/network/mock_support.dart';
 import '../../core/storage/test_database.dart';
 import '../../sources/runtime/runtime_support.dart';
 import 'webview_fakes.dart';
+import '../../support/l10n.dart';
 
 /// 端到端：mock 站点的验证 / 登录 → 假 WebView（模拟用户手动提交表单）→ Cookie 回写 → 源请求成功。
 void main() {
@@ -67,6 +68,7 @@ void main() {
         storage: MemorySourceStorage(),
         httpClientFor: clientFor,
         ui: WebViewScriptUi(
+          l10n: zhL10n,
           verifier: verifier,
           showToast: (id, m) => toasts.add('$id:$m'),
         ),
@@ -152,6 +154,7 @@ void main() {
       );
     };
     final verification = RegistrySourceVerification(
+      l10n: zhL10n,
       registry: registry,
       sessions: sessions,
       verifier: verifier,
@@ -207,6 +210,7 @@ void main() {
   test('active login from the source menu opens loginUrl (#59)', () async {
     final (installed, source) = await install('login', {'loginUrl': '/login'});
     final verification = RegistrySourceVerification(
+      l10n: zhL10n,
       registry: registry,
       sessions: sessions,
       verifier: verifier,
@@ -230,6 +234,7 @@ void main() {
   test('active login defaults to baseUrl; user cancel returns false', () async {
     final (installed, _) = await install('login');
     final verification = RegistrySourceVerification(
+      l10n: zhL10n,
       registry: registry,
       sessions: sessions,
       verifier: verifier,
@@ -257,6 +262,7 @@ void main() {
             ..where((t) => t.id.equals(installed.id)))
           .write(InstalledSourcesCompanion(manifestJson: Value(evil)));
       final verification = RegistrySourceVerification(
+        l10n: zhL10n,
         registry: registry,
         sessions: sessions,
         verifier: verifier,
@@ -278,6 +284,7 @@ void main() {
     );
     expect(bad.validate(), isNotEmpty);
     final verification = RegistrySourceVerification(
+      l10n: zhL10n,
       registry: _StubRegistry(db, installed, bad),
       sessions: sessions,
       verifier: verifier,

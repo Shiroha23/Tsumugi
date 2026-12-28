@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../l10n/l10n.dart';
+
 part 'novel_reader_preferences.g.dart';
 
 /// 阅读模式。
@@ -16,9 +18,9 @@ enum NovelReaderMode {
   /// 左右翻页（按屏幕分页排版）。
   paged;
 
-  String get label => switch (this) {
-    scroll => '上下滚动',
-    paged => '左右翻页',
+  String label(AppLocalizations l10n) => switch (this) {
+    scroll => l10n.scrollVertically,
+    paged => l10n.turnPages,
   };
 }
 
@@ -39,11 +41,19 @@ enum NovelReaderTheme {
   /// 安卓与 iOS 提供的纸张，按画板的顺序。
   static const papers = [light, sepia, green, dark];
 
-  String get label => switch (this) {
-    light => '亮色',
-    dark => '暗色',
-    sepia => '护眼',
-    green => '浅绿',
+  String label(AppLocalizations l10n) => switch (this) {
+    light => l10n.paletteLight,
+    dark => l10n.paletteDark,
+    sepia => l10n.paletteEyeCare,
+    green => l10n.paletteGreen,
+  };
+
+  /// 安卓与 iOS 纸张的名称。
+  String paperLabel(AppLocalizations l10n) => switch (this) {
+    light => l10n.paletteWhite,
+    dark => l10n.darkTheme,
+    sepia => l10n.paletteCream,
+    green => l10n.paletteGreen,
   };
 
   Color get background => switch (this) {
@@ -66,7 +76,6 @@ enum NovelReaderTheme {
       this == dark ? Brightness.dark : Brightness.light;
 
   NovelPaper get paper => NovelPaper(
-    label: label,
     background: background,
     foreground: foreground,
     muted: muted,
@@ -75,12 +84,6 @@ enum NovelReaderTheme {
 
   /// 安卓的纸张（docs/design/android.md §5.10）。
   NovelPaper get materialPaper => NovelPaper(
-    label: switch (this) {
-      light => '白色',
-      dark => '深色',
-      sepia => '米黄',
-      green => '浅绿',
-    },
     background: switch (this) {
       light => const Color(0xFFFFFFFF),
       dark => const Color(0xFF1D1B20),
@@ -114,7 +117,6 @@ enum NovelReaderTheme {
       ),
     };
     return NovelPaper(
-      label: materialPaper.label,
       background: background,
       foreground: foreground,
       muted: muted ?? foreground.withValues(alpha: 0.55),
@@ -126,14 +128,12 @@ enum NovelReaderTheme {
 /// 阅读背景与文字的颜色。
 final class NovelPaper {
   const NovelPaper({
-    required this.label,
     required this.background,
     required this.foreground,
     required this.muted,
     required this.brightness,
   });
 
-  final String label;
   final Color background;
   final Color foreground;
 
@@ -149,19 +149,19 @@ enum NovelFont {
   sans,
   mono;
 
-  String get label => switch (this) {
-    system => '系统默认',
-    serif => '宋体 / 衬线',
-    sans => '黑体 / 无衬线',
-    mono => '等宽',
+  String label(AppLocalizations l10n) => switch (this) {
+    system => l10n.fontSystemDefault,
+    serif => l10n.fontSerifLong,
+    sans => l10n.fontSansLong,
+    mono => l10n.fontMonospace,
   };
 
   /// 芯片上的短名称。
-  String get shortLabel => switch (this) {
-    system => '系统',
-    serif => '宋体',
-    sans => '黑体',
-    mono => '等宽',
+  String shortLabel(AppLocalizations l10n) => switch (this) {
+    system => l10n.fontSystem,
+    serif => l10n.fontSerif,
+    sans => l10n.fontSans,
+    mono => l10n.fontMonospace,
   };
 
   List<String>? get families => switch (this) {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'hls_playlist.dart';
+import '../../../core/text/app_text.dart';
 
 /// 视频下载用的 HLS 解析（architecture §4.5.1「下载什么」）。
 ///
@@ -21,7 +22,8 @@ class HlsUnsupportedException implements Exception {
 
 /// 子播放列表的下载条目数超过剧集剩余额度。
 class HlsItemLimitException extends HlsLimitException {
-  HlsItemLimitException(int maxItems) : super('下载条目数超过剩余额度 $maxItems');
+  HlsItemLimitException(int maxItems)
+    : super(AppText(AppTextId.errDownloadItems, [maxItems]));
 }
 
 /// 主播放列表中的一个变体（`EXT-X-STREAM-INF`）。
@@ -98,7 +100,9 @@ HlsDownloadSelection? selectHlsDownload(
 
   void checkEntryLimit() {
     if (variants.length + renditions.length >= maxEntries) {
-      throw HlsLimitException('变体与媒体轨合计超过 $maxEntries，无法下载');
+      throw HlsLimitException(
+        AppText(AppTextId.errPlaylistEntries, [maxEntries]),
+      );
     }
   }
 

@@ -1,3 +1,5 @@
+import '../../core/text/app_text.dart';
+
 /// 仓库操作失败的原因；`name` 作为错误码存入 `source_repositories.last_error_code`。
 enum RepositoryErrorKind {
   /// 连接失败、超时、读取中断。
@@ -45,8 +47,8 @@ class RepositoryException implements Exception {
 
   final RepositoryErrorKind kind;
 
-  /// 面向用户的说明（中文）。
-  final String message;
+  /// 面向用户的说明。
+  final AppText message;
 
   /// HTTP 状态码（[RepositoryErrorKind.http] 时可能有）。
   final int? status;

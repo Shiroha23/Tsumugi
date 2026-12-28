@@ -29,6 +29,7 @@ import 'source_app_content.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
 import 'material_source_app.dart';
+import '../../l10n/l10n.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
@@ -74,7 +75,7 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
         leading: fluent
             ? null
             : AppIconButton(
-                label: '返回',
+                label: context.l10n.back,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () {
                   if (context.canPop()) {
@@ -249,7 +250,7 @@ class SourceAppPage extends ConsumerWidget {
         leading: fluent || rail
             ? null
             : AppIconButton(
-                label: '返回',
+                label: context.l10n.back,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: back,
               ),
@@ -261,7 +262,7 @@ class SourceAppPage extends ConsumerWidget {
         largeTitle: pad,
         padSearch: pad && canSearch
             ? (
-                label: '在此源中搜索',
+                label: context.l10n.searchThisSource,
                 onTap: controller.enterSearch,
                 field: searching ? searchField : null,
               )
@@ -328,7 +329,7 @@ class SourceAppPage extends ConsumerWidget {
             )
           else if (!fluent && !pad && !searching && canSearch)
             AppPageAction(
-              label: '在此源中搜索',
+              label: context.l10n.searchThisSource,
               icon: Icons.search,
               onPressed: controller.enterSearch,
             ),
@@ -484,7 +485,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
     _reportVisibility(context, _controller, _instance, current);
     final template = page?.definition.title;
     final title = template == null
-        ? source?.name ?? '源应用'
+        ? source?.name ?? context.l10n.sourceApp
         : appDisplayText(
             renderTemplate(template, {
               for (final entry in page!.params.entries)
@@ -497,7 +498,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
       },
       child: AppPage(
         leading: AppIconButton(
-          label: '返回',
+          label: context.l10n.back,
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -511,7 +512,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
           ),
           if (page != null && source != null)
             AppPageAction(
-              label: '刷新',
+              label: context.l10n.refresh,
               icon: Icons.refresh,
               onPressed: () => _controller.refresh(_instance),
             ),
@@ -527,9 +528,9 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
                           source?.manifest?.coverShape ??
                           CoverShape.portrait,
                     )
-                  : const EmptyState(
+                  : EmptyState(
                       icon: Icons.article_outlined,
-                      message: '页面不存在',
+                      message: context.l10n.pageNotFound,
                     )
             : SourceAppContent(
                 key: ObjectKey(page.contentKey),

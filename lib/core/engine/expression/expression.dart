@@ -13,6 +13,8 @@
 /// 因此 JS 代码、正则中的 `||` 不会被误切分。`|>` 的优先级高于 `||`。
 library;
 
+import '../../text/app_text.dart';
+
 /// 表达式引擎前缀。
 enum SelectorEngine { css, xpath, json, regex, js }
 
@@ -107,7 +109,9 @@ final class Expression {
   /// 解析表达式；语法错误时抛出 [FormatException]。
   static Expression parse(String source) {
     final text = source.trim();
-    if (text.isEmpty) throw const FormatException('表达式为空');
+    if (text.isEmpty) {
+      throw AppTextFormatException(const AppText(AppTextId.errExpressionEmpty));
+    }
     final alternatives = [
       for (final alt in _split(text, '||'))
         Pipeline([for (final step in _split(alt, '|>')) _parseStep(step)]),
@@ -146,14 +150,22 @@ Step _parseStep(String raw) {
   final text = raw.trim();
   final m = _enginePrefix.firstMatch(text);
   if (m == null) {
-    throw FormatException('缺少引擎前缀（css/xpath/json/regex/js）', raw);
+    throw AppTextFormatException(
+      const AppText(AppTextId.errExpressionPrefix),
+      raw,
+    );
   }
   final engine = SelectorEngine.values.byName(m.group(1)!);
   var body = text.substring(m.end).trim();
 
   // js 片段原样保留：代码本身可能以 `[]` 结尾或包含 `@`。
   if (engine == SelectorEngine.js) {
-    if (body.isEmpty) throw FormatException('js 代码为空', raw);
+    if (body.isEmpty) {
+      throw AppTextFormatException(
+        const AppText(AppTextId.errExpressionJsEmpty),
+        raw,
+      );
+    }
     return Step(engine, body);
   }
 
@@ -192,6 +204,11 @@ Step _parseStep(String raw) {
       throw StateError('unreachable');
   }
 
-  if (body.isEmpty) throw FormatException('选择器为空', raw);
+  if (body.isEmpty) {
+    throw AppTextFormatException(
+      const AppText(AppTextId.errSelectorEmpty),
+      raw,
+    );
+  }
   return Step(engine, body, extract: extract, multi: multi);
 }

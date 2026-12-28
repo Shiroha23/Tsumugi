@@ -6,6 +6,8 @@ import '../../sources/runtime/source_runtime.dart';
 import '../../sources/session/source_sessions.dart';
 import 'source_verifier.dart';
 import 'webview_models.dart';
+import '../../l10n/l10n.dart';
+import '../../core/text/app_text.dart';
 
 /// 界面上「打开验证页」的入口（`SourceErrorView`、阅读器错误页）。
 abstract interface class SourceVerification {
@@ -28,17 +30,22 @@ class RegistrySourceVerification implements SourceVerification {
     required this.registry,
     required this.sessions,
     required this.verifier,
+    required this.l10n,
   });
 
   final SourceRegistry registry;
   final SourceSessions sessions;
   final SourceVerifier verifier;
+  final AppLocalizations Function() l10n;
 
   Future<(InstalledSource, SourceManifest)> _load(String sourceId) async {
     final installed = await registry.get(sourceId);
     final manifest = installed?.manifest;
     if (installed == null || manifest == null) {
-      throw SourceUnavailableException(sourceId, '源未安装或清单不可用');
+      throw SourceUnavailableException(
+        sourceId,
+        const AppText(AppTextId.errSourceMissingOrBroken),
+      );
     }
     return (installed, manifest);
   }
@@ -56,7 +63,7 @@ class RegistrySourceVerification implements SourceVerification {
       VerificationRequest.fromConfig(
         config,
         url: url,
-        title: '${installed.name} · 验证 / 登录',
+        title: l10n().verifyOrLoginNamed(installed.name),
       ),
       session,
       userInitiated: true,
@@ -72,14 +79,14 @@ class RegistrySourceVerification implements SourceVerification {
     if (url == null || !config.hostPolicy.isAllowed(url)) {
       throw const SourceException(
         SourceErrorCode.hostNotAllowed,
-        'loginUrl 不在该源的白名单内',
+        AppText(AppTextId.errLoginUrlNotAllowed),
       );
     }
     return verifier.verify(
       VerificationRequest.fromConfig(
         config,
         url: url,
-        title: '${installed.name} · 登录',
+        title: l10n().loginNamed(installed.name),
       ),
       sessions.of(sourceId),
       userInitiated: true,

@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDialogAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
@@ -45,7 +46,7 @@ final _repository = SubscribedRepository(
   name: '示例仓库',
   addedAt: DateTime(2026),
   lastError: RepositoryErrorKind.network,
-  lastErrorMessage: '无法连接',
+  lastErrorMessage: const AppText.raw('无法连接'),
   index: RepositoryIndex(
     url: Uri.parse(_url),
     repoVersion: 1,

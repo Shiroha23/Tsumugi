@@ -11,6 +11,8 @@ import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
 import 'package:tsumugi/sources/source.dart';
 
+import '../../support/l10n.dart';
+
 class _Session extends NoopMediaSessionController {
   final sent = StreamController<MediaCommand>.broadcast();
   final metadata = <MediaMetadata>[];
@@ -205,7 +207,10 @@ void main() {
     media.loading();
     await playback.pause();
     media.failed(
-      backgroundPlaybackError(const SourceException(SourceErrorCode.challenge)),
+      backgroundPlaybackError(
+        const SourceException(SourceErrorCode.challenge),
+        zh,
+      ),
     );
     expect(session.states.last.playing, isFalse);
     expect(session.states.last.error, '需要验证，请回到应用');

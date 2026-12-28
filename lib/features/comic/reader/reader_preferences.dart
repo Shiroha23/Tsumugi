@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../l10n/l10n.dart';
+
 part 'reader_preferences.g.dart';
 
 /// 阅读模式。
@@ -19,10 +21,10 @@ enum ReaderMode {
 
   bool get isPaged => this != vertical;
 
-  String get label => switch (this) {
-    vertical => '纵向滚动',
-    leftToRight => '左→右翻页',
-    rightToLeft => '右→左翻页',
+  String label(AppLocalizations l10n) => switch (this) {
+    vertical => l10n.verticalScroll,
+    leftToRight => l10n.ltrPagingShort,
+    rightToLeft => l10n.rtlPagingShort,
   };
 }
 

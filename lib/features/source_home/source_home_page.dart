@@ -18,6 +18,8 @@ import '../common/search_item_grid.dart';
 import '../common/source_header.dart';
 import '../common/source_search.dart';
 import 'source_home_controller.dart';
+import '../../l10n/l10n.dart';
+import '../../l10n/app_text_l10n.dart';
 
 class SourceHomePage extends ConsumerWidget {
   const SourceHomePage({super.key, required this.sourceId});
@@ -63,16 +65,16 @@ class SourceHomePage extends ConsumerWidget {
         leading: fluent
             ? null
             : AppIconButton(
-                label: '返回',
+                label: context.l10n.back,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: back,
               ),
         sidebarRoot: !searching && !context.canPop(),
-        title: pad ? source?.name ?? '源主页' : null,
+        title: pad ? source?.name ?? context.l10n.sourceHome : null,
         largeTitle: pad,
         padSearch: pad && state.hasExplore
             ? (
-                label: '在此源中搜索',
+                label: context.l10n.searchThisSource,
                 onTap: controller.enterSearch,
                 field: searching ? searchField : null,
               )
@@ -85,13 +87,13 @@ class SourceHomePage extends ConsumerWidget {
         actions: [
           if (state.hasExplore && !searching)
             AppPageAction(
-              label: '刷新',
+              label: context.l10n.refresh,
               icon: Icons.refresh,
               onPressed: controller.reload,
             ),
           if (state.hasExplore && !searching && !pad)
             AppPageAction(
-              label: '在此源中搜索',
+              label: context.l10n.searchThisSource,
               icon: Icons.search,
               onPressed: controller.enterSearch,
             ),
@@ -120,13 +122,15 @@ class SourceHomePage extends ConsumerWidget {
                 EmptyState(
                   icon: Icons.extension_off_outlined,
                   message: switch (value) {
-                    null => '源不存在',
+                    null => context.l10n.sourceNotFound,
                     InstalledSource(manifest: null, :final loadError) =>
-                      loadError ?? '源清单不可用',
-                    _ => '这个源已禁用',
+                      loadError == null
+                          ? context.l10n.sourceManifestUnavailable
+                          : context.l10n.text(loadError),
+                    _ => context.l10n.sourceDisabled,
                   },
                 ),
-                AppButton(onPressed: back, child: const Text('返回')),
+                AppButton(onPressed: back, child: Text(context.l10n.back)),
               ],
             ),
           ),
@@ -217,9 +221,9 @@ class _Categories extends StatelessWidget {
           onRetry: controller.reload,
         );
       case AsyncData(:final value) when value.isEmpty:
-        return const EmptyState(
+        return EmptyState(
           icon: Icons.category_outlined,
-          message: '这个源没有发现页分类\n可在此源中搜索',
+          message: context.l10n.sourceNoExplore,
         );
       case AsyncData(:final value):
         final selected = value.indexWhere((c) => c.id == state.categoryId);

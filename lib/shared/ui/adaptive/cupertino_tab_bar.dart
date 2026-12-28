@@ -76,7 +76,7 @@ class _NativeTabBar extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      label: '$label，第 ${index + 1} 个标签，共 ${destinations.length} 个',
+      label: context.l10n.tabPosition(label, index + 1, destinations.length),
       onTap: onTap,
       // 不接触摸，点按落到下面的系统标签栏。
       child: const SizedBox.expand(),

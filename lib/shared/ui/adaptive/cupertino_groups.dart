@@ -321,13 +321,14 @@ class CupertinoSkeletonGroup extends StatelessWidget {
 class CupertinoSwipeAction extends StatefulWidget {
   const CupertinoSwipeAction({
     required Key super.key,
-    this.label = '删除',
+    this.label,
     this.confirm,
     required this.onAction,
     required this.child,
   });
 
-  final String label;
+  /// 缺省为「删除」。
+  final String? label;
 
   /// 非空时先询问，返回 false 则行滑回原处。
   final Future<bool> Function()? confirm;
@@ -339,6 +340,8 @@ class CupertinoSwipeAction extends StatefulWidget {
 }
 
 class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
+  String get _label => widget.label ?? context.l10n.delete;
+
   /// 滑走时的行高。此后各行补位，补完才执行操作；数据源更新前不占位置。
   double? _gone;
 
@@ -362,7 +365,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
     return _CupertinoRowActions(
       actions: outer != null && outer.actions == null
           ? null
-          : {CustomSemanticsAction(label: widget.label): _run},
+          : {CustomSemanticsAction(label: _label): _run},
       child: ClipRect(
         child: Dismissible(
           key: widget.key!,
@@ -384,7 +387,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: ExcludeSemantics(
                   child: Text(
-                    widget.label,
+                    _label,
                     style: TextStyle(
                       fontSize: 17,
                       height: 22 / 17,

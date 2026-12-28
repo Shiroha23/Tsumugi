@@ -29,6 +29,7 @@ import 'labels.dart';
 import 'repository/repositories_page.dart';
 import 'source_monogram.dart';
 import 'sources_routes.dart';
+import '../../l10n/l10n.dart';
 
 /// 源启动台（`/sources`，architecture §4.7）：可逛的已启用源以图块排列，最近打开的在前；
 /// 只支持搜索的源折叠在末尾。点源进入源应用 / 源主页，右上「管理」进入源管理。
@@ -52,7 +53,9 @@ class SourcesLauncherPage extends ConsumerWidget {
 
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final manage = AppIconButton(
-      label: updates > 0 ? '源管理，$updates 个可更新' : '源管理',
+      label: updates > 0
+          ? context.l10n.manageSourcesUpdates(updates)
+          : context.l10n.manageSources,
       icon: Badge(
         isLabelVisible: updates > 0,
         label: Text('$updates'),
@@ -71,15 +74,15 @@ class SourcesLauncherPage extends ConsumerWidget {
           ref.refresh(searchOnlySourcesProvider.future),
         ]);
       },
-      title: '源',
+      title: context.l10n.sources,
       actions: [
         if (material)
           AppPageAction.custom(manage)
         else
           AppPageAction.bar(
             AppBarItem(
-              label: '源管理',
-              text: '管理',
+              label: context.l10n.manageSources,
+              text: context.l10n.manage,
               badge: updates,
               onPressed: () => context.push(SourcesRoutes.manage),
             ),
@@ -157,11 +160,17 @@ class _Body extends ConsumerWidget {
                 context,
                 AppSegmented<Object>(
                   segments: [
-                    const AppSegment(value: '全部', label: Text('全部')),
+                    AppSegment(
+                      value: context.l10n.all,
+                      label: Text(context.l10n.all),
+                    ),
                     for (final type in MediaType.values.where(types.contains))
-                      AppSegment(value: type, label: Text(type.label)),
+                      AppSegment(
+                        value: type,
+                        label: Text(type.label(context.l10n)),
+                      ),
                   ],
-                  selected: selected ?? '全部',
+                  selected: selected ?? context.l10n.all,
                   onChanged: (value) => ref
                       .read(exploreSettingsProvider.notifier)
                       .change(
@@ -184,7 +193,9 @@ class _Body extends ConsumerWidget {
                     ...MediaType.values.where(types.contains),
                   ])
                     AppChoiceChip(
-                      label: Text(type?.label ?? '全部'),
+                      label: Text(
+                        type?.label(context.l10n) ?? context.l10n.all,
+                      ),
                       selected: type == selected,
                       onSelected: (checked) {
                         if (!checked) return;
@@ -204,8 +215,8 @@ class _Body extends ConsumerWidget {
               child: EmptyState(
                 icon: Icons.filter_list_off,
                 message: selected == null
-                    ? '没有提供分类或源应用的已启用源'
-                    : '当前类型没有提供分类或源应用的源',
+                    ? context.l10n.noBrowsableSources
+                    : context.l10n.noBrowsableSourcesOfType,
               ),
             ),
           )
@@ -348,7 +359,9 @@ class _SourceTile extends ConsumerWidget {
           ),
           if (kindStyle != null)
             Text(
-              update ? '${source.type.label} · 可更新' : source.type.label,
+              update
+                  ? context.l10n.typeUpdatable(source.type.label(context.l10n))
+                  : source.type.label(context.l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: kindStyle.copyWith(
@@ -368,7 +381,7 @@ class _SearchOnlyGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const description = '没有首页可逛，参与全局搜索';
+    final description = context.l10n.searchOnlyHint;
     if (!_material(context)) {
       return Padding(
         padding: cupertinoPageInsets(context),
@@ -376,8 +389,8 @@ class _SearchOnlyGroup extends StatelessWidget {
           child: CupertinoGroupRow(
             key: const ValueKey('launcher-search-only'),
             minHeight: 64,
-            title: const Text('仅支持搜索'),
-            subtitle: const Text(description),
+            title: Text(context.l10n.searchOnly),
+            subtitle: Text(description),
             value: '${sources.length}',
             disclosure: true,
             onTap: () => Navigator.of(context).push(
@@ -392,8 +405,8 @@ class _SearchOnlyGroup extends StatelessWidget {
     final tile = AppExpansionTile(
       key: const ValueKey('launcher-search-only'),
       card: true,
-      title: Text('仅支持搜索（${sources.length}）'),
-      subtitle: const Text(description),
+      title: Text(context.l10n.searchOnlyCount(sources.length)),
+      subtitle: Text(description),
       shape: const Border(),
       children: [for (final source in sources) _searchOnlyRow(context, source)],
     );
@@ -408,7 +421,7 @@ class _SearchOnlyGroup extends StatelessWidget {
       position: position,
       actions: [
         AppDialogAction(
-          label: '打开',
+          label: context.l10n.open,
           icon: Icons.open_in_new,
           onPressed: () => open,
         ),
@@ -421,7 +434,7 @@ class _SearchOnlyGroup extends StatelessWidget {
           ? AppListTile(
               leading: SourceMonogram(name: source.name, size: 40),
               title: Text(source.name),
-              subtitle: Text(source.type.label),
+              subtitle: Text(source.type.label(context.l10n)),
               onTap: open,
               onLongPress: showActions,
             )
@@ -429,7 +442,7 @@ class _SearchOnlyGroup extends StatelessWidget {
               minHeight: 60,
               leading: SourceMonogram(name: source.name, size: 32),
               title: Text(source.name),
-              subtitle: Text(source.type.label),
+              subtitle: Text(source.type.label(context.l10n)),
               disclosure: true,
               onTap: open,
               onLongPress: showActions,
@@ -453,7 +466,7 @@ class _SearchOnlyPage extends ConsumerWidget {
     // 与启动台一致：所选类型下没有源时不筛选。
     final sources = matching.isEmpty ? all : matching;
     return CupertinoGroupedPage.slivers(
-      title: '仅支持搜索',
+      title: context.l10n.searchOnly,
       slivers: [
         if (sources.isNotEmpty)
           CupertinoSliverGroup(
@@ -477,32 +490,35 @@ class _EmptyLauncher extends StatelessWidget {
     if (_material(context)) {
       return MaterialStatusView(
         icon: Icons.extension_outlined,
-        title: '还没有启用的源',
-        description: '导入一个源，或从规则仓库安装。',
+        title: context.l10n.noEnabledSources,
+        description: context.l10n.noEnabledSourcesInstall,
         actions: [
           AppButton(
             onPressed: () => showImportSourceDialog(context),
-            child: const Text('导入源'),
+            child: Text(context.l10n.importSource),
           ),
           AppButton(
             variant: AppButtonVariant.outlined,
             onPressed: openRepositories,
-            child: const Text('浏览规则仓库'),
+            child: Text(context.l10n.browseRepositories),
           ),
         ],
       );
     }
     return CupertinoStatusView(
       icon: Icons.extension_outlined,
-      title: '还没有启用的源',
-      description: '导入一个源，或从规则仓库安装。',
+      title: context.l10n.noEnabledSources,
+      description: context.l10n.noEnabledSourcesInstall,
       actions: [
         CupertinoActionButton(
           style: CupertinoActionStyle.prominent,
-          label: '导入源',
+          label: context.l10n.importSource,
           onPressed: () => showImportSourceDialog(context),
         ),
-        CupertinoActionButton(label: '浏览规则仓库', onPressed: openRepositories),
+        CupertinoActionButton(
+          label: context.l10n.browseRepositories,
+          onPressed: openRepositories,
+        ),
       ],
     );
   }

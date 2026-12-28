@@ -12,6 +12,7 @@ import '../comic/detail/comic_routes.dart';
 import '../novel/novel_routes.dart';
 import '../sources/labels.dart';
 import '../video/video_routes.dart';
+import '../../l10n/l10n.dart';
 
 /// 按源的媒体类型打开列表条目的详情页（搜索结果与发现页共用）。
 void openSearchItem(
@@ -30,8 +31,8 @@ void openSearchItem(
     case MediaType.music:
       showAppProblem(
         context,
-        title: '还不支持${type.label}',
-        message: '${type.label}详情页尚未实现',
+        title: context.l10n.typeUnsupported(type.label),
+        message: context.l10n.typeDetailUnavailable(type.label),
       );
   }
 }
@@ -92,7 +93,7 @@ class SearchItemTile extends StatelessWidget {
                       .scale(wideRank ? 32 : 20),
                   child: Text(
                     '$rank',
-                    semanticsLabel: '第 $rank 名',
+                    semanticsLabel: context.l10n.rankNumber(rank),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     softWrap: false,

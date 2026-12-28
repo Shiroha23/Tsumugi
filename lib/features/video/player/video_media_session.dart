@@ -4,8 +4,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../../shared/media_session/media_session.dart';
-import '../../../sources/runtime/source_error_text.dart';
+import '../../../shared/source_error_text.dart';
 import 'video_playback.dart';
+import '../../../l10n/l10n.dart';
 
 /// 播放页是系统媒体控件的状态来源。位置流只供页面使用。
 class VideoMediaSession {
@@ -246,9 +247,9 @@ class VideoMediaSession {
   }
 }
 
-String backgroundPlaybackError(Object error) {
-  final info = describeSourceError(error);
-  return info.needsVerification ? '需要验证，请回到应用' : info.title;
+String backgroundPlaybackError(Object error, AppLocalizations l10n) {
+  final info = describeSourceError(error, l10n);
+  return info.needsVerification ? l10n.verifyInApp : info.title;
 }
 
 /// 按原始比例缩小封面，系统会话只接收 PNG 字节。

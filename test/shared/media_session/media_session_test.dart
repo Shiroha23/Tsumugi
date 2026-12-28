@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/shared/media_session/audio_session.dart';
 import 'package:tsumugi/shared/media_session/media_session.dart';
 
+import '../../support/l10n.dart';
+
 void main() {
   final messenger =
       TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
@@ -12,7 +14,7 @@ void main() {
 
   test('音频事件与媒体命令共享通道，未知方法被忽略', () async {
     final audio = MethodChannelAudioSessionController(channel);
-    final media = MethodChannelMediaSessionController(channel);
+    final media = MethodChannelMediaSessionController(zhL10n, channel);
     final events = <AudioSessionEvent>[];
     final commands = <MediaCommand>[];
     var unavailable = 0;
@@ -60,7 +62,7 @@ void main() {
       throw MissingPluginException();
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final media = MethodChannelMediaSessionController(channel);
+    final media = MethodChannelMediaSessionController(zhL10n, channel);
     addTearDown(media.dispose);
     expect(await media.activate(), isFalse);
     await media.updateMetadata(
@@ -110,7 +112,7 @@ void main() {
   });
 
   test('仅在原生返回 true 时确认媒体会话可用', () async {
-    final media = MethodChannelMediaSessionController(channel);
+    final media = MethodChannelMediaSessionController(zhL10n, channel);
     addTearDown(media.dispose);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     for (final answer in [true, false, null, 'true']) {

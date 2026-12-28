@@ -7,21 +7,26 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/cupertino_motion.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'novel_reader_preferences.dart';
+import '../../../l10n/l10n.dart';
 
 /// 打开 iOS 的阅读设置（ios.md §5.22）；点「目录」时关闭并返回 true。
 Future<bool?> showCupertinoNovelSettings(BuildContext context) =>
     showCupertinoGroupedSheet<bool>(context, builder: (_) => const _Settings());
 
 enum _Page {
-  root('阅读设置'),
-  font('字体'),
-  spacing('行距与段距'),
-  margin('页边距'),
-  mode('翻页');
+  root,
+  font,
+  spacing,
+  margin,
+  mode;
 
-  const _Page(this.title);
-
-  final String title;
+  String title(AppLocalizations l10n) => switch (this) {
+    root => l10n.readingSettings,
+    font => l10n.font,
+    spacing => l10n.spacing,
+    margin => l10n.pageMargins,
+    mode => l10n.pageTurning,
+  };
 }
 
 class _Settings extends ConsumerStatefulWidget {
@@ -47,14 +52,14 @@ class _SettingsState extends ConsumerState<_Settings> {
         ref.read(novelReaderSettingsProvider.notifier).change((_) => next);
     final body = CupertinoSheetBody(
       key: ValueKey(_page),
-      title: _page.title,
+      title: _page.title(context.l10n),
       leading: _page == _Page.root
           ? CupertinoSheetButton(
-              label: '目录',
+              label: context.l10n.contents,
               onPressed: () => Navigator.of(context).pop(true),
             )
           : CupertinoSheetButton(
-              label: '返回',
+              label: context.l10n.back,
               icon: Icons.arrow_back_ios_new_rounded,
               onPressed: () => _open(_Page.root),
             ),
@@ -64,7 +69,7 @@ class _SettingsState extends ConsumerState<_Settings> {
           _choices(
             NovelFont.values,
             prefs.font,
-            (font) => font.label,
+            (font) => font.label(context.l10n),
             (font) => change(prefs.copyWith(font: font)),
           ),
         ],
@@ -72,7 +77,7 @@ class _SettingsState extends ConsumerState<_Settings> {
           CupertinoGroup(
             children: [
               _SliderRow(
-                label: '行距',
+                label: context.l10n.lineSpacing,
                 value: prefs.lineHeight,
                 min: 1.2,
                 max: 2.6,
@@ -82,7 +87,7 @@ class _SettingsState extends ConsumerState<_Settings> {
                     change(prefs.copyWith(lineHeight: _twentieth(v))),
               ),
               _SliderRow(
-                label: '段距',
+                label: context.l10n.paragraphSpacing,
                 value: prefs.paragraphSpacing,
                 min: 0,
                 max: 2,
@@ -98,7 +103,7 @@ class _SettingsState extends ConsumerState<_Settings> {
           CupertinoGroup(
             children: [
               _SliderRow(
-                label: '页边距',
+                label: context.l10n.pageMargins,
                 value: prefs.margin,
                 min: 4,
                 max: 64,
@@ -114,7 +119,7 @@ class _SettingsState extends ConsumerState<_Settings> {
           _choices(
             const [NovelReaderMode.paged, NovelReaderMode.scroll],
             prefs.mode,
-            (mode) => mode.label,
+            (mode) => mode.label(context.l10n),
             (mode) => change(prefs.copyWith(mode: mode)),
           ),
         ],
@@ -154,7 +159,7 @@ class _SettingsState extends ConsumerState<_Settings> {
                 letter(15),
                 Expanded(
                   child: CupertinoTrackSlider(
-                    label: '字号',
+                    label: context.l10n.fontSize,
                     value: prefs.fontSize,
                     min: NovelReaderPreferences.minFontSize,
                     max: NovelReaderPreferences.maxFontSize,
@@ -179,6 +184,7 @@ class _SettingsState extends ConsumerState<_Settings> {
           children: [
             for (final theme in NovelReaderTheme.papers)
               _Swatch(
+                label: theme.paperLabel(context.l10n),
                 paper: theme.cupertinoPaper,
                 selected: prefs.theme == theme,
                 onTap: () => change(prefs.copyWith(theme: theme)),
@@ -189,13 +195,13 @@ class _SettingsState extends ConsumerState<_Settings> {
       CupertinoGroup(
         children: [
           for (final (page, value) in [
-            (_Page.font, prefs.font.shortLabel),
+            (_Page.font, prefs.font.shortLabel(context.l10n)),
             (_Page.spacing, null),
-            (_Page.margin, margin == 24 ? '标准' : '$margin'),
-            (_Page.mode, prefs.mode.label),
+            (_Page.margin, margin == 24 ? context.l10n.standard : '$margin'),
+            (_Page.mode, prefs.mode.label(context.l10n)),
           ])
             CupertinoGroupRow(
-              title: Text(page.title),
+              title: Text(page.title(context.l10n)),
               value: value,
               disclosure: true,
               onTap: () => _open(page),
@@ -283,11 +289,13 @@ class _SliderRow extends StatelessWidget {
 /// 直径 44 的背景色圆点；选中时外面留 2 的空隙，再一圈 2 的系统蓝。
 class _Swatch extends StatelessWidget {
   const _Swatch({
+    required this.label,
     required this.paper,
     required this.selected,
     required this.onTap,
   });
 
+  final String label;
   final NovelPaper paper;
   final bool selected;
   final VoidCallback onTap;
@@ -302,7 +310,7 @@ class _Swatch extends StatelessWidget {
             // [sheet] 是动态颜色，类型不同，直接用 == 总是不相等。
             paper.background.toARGB32() == sheet.toARGB32());
     return Semantics(
-      label: paper.label,
+      label: label,
       button: true,
       checked: selected,
       inMutuallyExclusiveGroup: true,

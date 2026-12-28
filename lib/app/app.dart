@@ -1,12 +1,12 @@
 import 'dart:io' show Platform;
 
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
+import '../shared/appearance/app_locale.dart';
 import '../shared/ui/bold_text.dart';
 import '../shared/appearance/appearance_preferences.dart';
 import '../shared/appearance/system_accent.dart';
@@ -40,6 +40,7 @@ class TsumugiApp extends ConsumerWidget {
     final style = AppPlatformStyle.of(context);
     final appearance = ref.watch(appearanceSettingsProvider);
     final router = ref.watch(routerProvider);
+    final locale = ref.watch(appLocaleProvider);
     Widget frame(BuildContext context, Widget? child) {
       final shortcuts = AppShortcuts(
         router: router,
@@ -65,12 +66,12 @@ class TsumugiApp extends ConsumerWidget {
         title: 'Tsumugi',
         routerConfig: router,
         localizationsDelegates: appLocalizations,
-        locale: appLocale,
-        supportedLocales: const [appLocale],
+        locale: locale,
+        supportedLocales: appLocales,
         debugShowCheckedModeBanner: false,
         themeMode: mode,
-        theme: buildFluentTheme(Brightness.light, accent, contrast),
-        darkTheme: buildFluentTheme(Brightness.dark, accent, contrast),
+        theme: buildFluentTheme(Brightness.light, accent, contrast, locale),
+        darkTheme: buildFluentTheme(Brightness.dark, accent, contrast, locale),
         builder: (context, child) {
           final content = ScaffoldMessenger(
             key: messenger,
@@ -103,8 +104,8 @@ class TsumugiApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: appLocalizations,
-      locale: appLocale,
-      supportedLocales: const [appLocale],
+      locale: locale,
+      supportedLocales: appLocales,
       theme: buildTheme(
         Brightness.light,
         style: style,
@@ -163,107 +164,4 @@ class TsumugiApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
     );
   }
-}
-
-/// 界面只有简体中文。不写明时按英文处理，系统会照手机语言挑字体，
-/// 繁体系统上标点就落在字格正中。
-const appLocale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans');
-
-/// 控件库自带的英文读法与菜单文字换成中文。
-const appLocalizations = <LocalizationsDelegate<Object>>[
-  _Labels<MaterialLocalizations>(_MaterialLabels()),
-  _Labels<CupertinoLocalizations>(_CupertinoLabels()),
-  _Labels<WidgetsLocalizations>(_WidgetsLabels()),
-];
-
-class _Labels<T extends Object> extends LocalizationsDelegate<T> {
-  const _Labels(this.labels);
-
-  final T labels;
-
-  @override
-  bool isSupported(Locale locale) => true;
-
-  @override
-  Future<T> load(Locale locale) => SynchronousFuture(labels);
-
-  @override
-  bool shouldReload(_Labels<T> old) => false;
-}
-
-class _MaterialLabels extends DefaultMaterialLocalizations {
-  const _MaterialLabels();
-
-  @override
-  String get backButtonTooltip => '返回';
-
-  @override
-  String get closeButtonTooltip => '关闭';
-
-  @override
-  String get modalBarrierDismissLabel => '关闭弹层';
-
-  @override
-  String get popupMenuLabel => '操作菜单';
-}
-
-class _CupertinoLabels extends DefaultCupertinoLocalizations {
-  const _CupertinoLabels();
-
-  @override
-  String tabSemanticsLabel({required int tabIndex, required int tabCount}) =>
-      '第 $tabIndex 个标签，共 $tabCount 个';
-
-  @override
-  String get alertDialogLabel => '提醒';
-
-  @override
-  String get modalBarrierDismissLabel => '关闭弹层';
-
-  @override
-  String get menuDismissLabel => '关闭菜单';
-
-  @override
-  String get cancelButtonLabel => '取消';
-
-  @override
-  String get backButtonLabel => '返回';
-
-  @override
-  String get cutButtonLabel => '剪切';
-
-  @override
-  String get copyButtonLabel => '拷贝';
-
-  @override
-  String get pasteButtonLabel => '粘贴';
-
-  @override
-  String get selectAllButtonLabel => '全选';
-
-  @override
-  String get lookUpButtonLabel => '查询';
-
-  @override
-  String get searchWebButtonLabel => '搜索网页';
-
-  @override
-  String get shareButtonLabel => '共享…';
-}
-
-/// 只改排序操作的读法，其他文字各平台保持原样。
-class _WidgetsLabels extends DefaultWidgetsLocalizations {
-  const _WidgetsLabels();
-
-  @override
-  String get reorderItemUp => '上移';
-
-  @override
-  String get reorderItemDown => '下移';
-
-  @override
-  String get reorderItemToStart => '移到最前';
-
-  @override
-  String get reorderItemToEnd => '移到最后';
 }

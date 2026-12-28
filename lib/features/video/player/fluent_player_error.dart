@@ -5,6 +5,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/fluent_layout.dart' show fluentContentMaxWidth;
 
 import '../../../shared/widgets/source_error_view.dart';
+import '../../../l10n/l10n.dart';
 
 /// Windows 播放器加载出错（docs/design/windows.md「视频播放」，画板 19）。
 ///
@@ -66,7 +67,7 @@ class FluentPlaybackErrorBar extends StatelessWidget {
               child: Row(
                 spacing: 12,
                 children: [
-                  const Text('播放出错'),
+                  Text(context.l10n.playbackError),
                   Expanded(
                     child: DefaultTextStyle.merge(
                       style: const TextStyle(fontWeight: FontWeight.w400),
@@ -76,7 +77,7 @@ class FluentPlaybackErrorBar extends StatelessWidget {
                   AppButton(
                     variant: AppButtonVariant.secondary,
                     onPressed: onRetry,
-                    child: const Text('重试'),
+                    child: Text(context.l10n.retry),
                   ),
                 ],
               ),

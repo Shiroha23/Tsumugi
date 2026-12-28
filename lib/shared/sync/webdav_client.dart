@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'sync_exception.dart';
+import '../../core/text/app_text.dart';
 
 /// 远端数据文件名（architecture §4.6）。
 const syncFileName = 'sync-v1.json';
@@ -21,20 +22,29 @@ Uri parseServerUrl(String input) {
   final text = input.trim();
   final uri = Uri.tryParse(text);
   if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-    throw const SyncException(SyncError.invalidConfig, '服务器地址无效');
+    throw const SyncException(
+      SyncError.invalidConfig,
+      AppText(AppTextId.errServerUrlInvalid),
+    );
   }
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && !(scheme == 'http' && isLoopbackHost(uri.host))) {
     throw const SyncException(
       SyncError.invalidConfig,
-      '只支持 https 地址（本机回环地址除外）',
+      AppText(AppTextId.errServerHttpsOnly),
     );
   }
   if (uri.userInfo.isNotEmpty) {
-    throw const SyncException(SyncError.invalidConfig, '地址中不能包含用户名或密码，请分别填写');
+    throw const SyncException(
+      SyncError.invalidConfig,
+      AppText(AppTextId.errServerUrlCredentials),
+    );
   }
   if (uri.hasQuery || uri.hasFragment) {
-    throw const SyncException(SyncError.invalidConfig, '地址中不能包含 ? 或 #');
+    throw const SyncException(
+      SyncError.invalidConfig,
+      AppText(AppTextId.errServerUrlQuery),
+    );
   }
   final path = uri.path.endsWith('/') ? uri.path : '${uri.path}/';
   return uri.replace(scheme: scheme, path: path);
@@ -52,7 +62,10 @@ List<String> parseRemoteDir(String input) {
   final segments = input.trim().split('/').where((s) => s.isNotEmpty).toList();
   for (final s in segments) {
     if (s == '.' || s == '..' || s.contains('\\') || s.trim() != s) {
-      throw const SyncException(SyncError.invalidConfig, '远端目录无效');
+      throw const SyncException(
+        SyncError.invalidConfig,
+        AppText(AppTextId.errRemoteFolderInvalid),
+      );
     }
   }
   return segments;
@@ -193,7 +206,10 @@ class WebDavClient {
         final result = await handle(res);
         // 丢弃响应体时被取消也算超时（_drain 吞掉了取消错误）。
         if (timedOut) {
-          throw const SyncException(SyncError.network, '连接服务器超时');
+          throw const SyncException(
+            SyncError.network,
+            AppText(AppTextId.errServerTimeout),
+          );
         }
         return result;
       } on SyncException {
@@ -202,9 +218,15 @@ class WebDavClient {
         rethrow;
       } catch (e) {
         if (timedOut) {
-          throw const SyncException(SyncError.network, '连接服务器超时');
+          throw const SyncException(
+            SyncError.network,
+            AppText(AppTextId.errServerTimeout),
+          );
         }
-        throw SyncException(SyncError.network, '读取服务器响应失败：$e');
+        throw SyncException(
+          SyncError.network,
+          AppText(AppTextId.errServerRead, [e]),
+        );
       }
     } finally {
       timer.cancel();
@@ -212,19 +234,27 @@ class WebDavClient {
   }
 
   static SyncException _networkError(DioException e, bool timedOut) {
-    if (timedOut) return const SyncException(SyncError.network, '连接服务器超时');
+    if (timedOut) {
+      return const SyncException(
+        SyncError.network,
+        AppText(AppTextId.errServerTimeout),
+      );
+    }
     return switch (e.type) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
       DioExceptionType.receiveTimeout => const SyncException(
         SyncError.network,
-        '连接服务器超时',
+        AppText(AppTextId.errServerTimeout),
       ),
       DioExceptionType.badCertificate => const SyncException(
         SyncError.network,
-        '服务器证书无效',
+        AppText(AppTextId.errServerCertificate),
       ),
-      _ => SyncException(SyncError.network, '无法连接服务器：${e.message ?? e.error}'),
+      _ => SyncException(
+        SyncError.network,
+        AppText(AppTextId.errServerConnect, [e.message ?? e.error]),
+      ),
     };
   }
 
@@ -236,7 +266,10 @@ class WebDavClient {
     await for (final chunk in body.stream) {
       out.add(chunk);
       if (out.length > limit) {
-        throw const SyncException(SyncError.tooLarge, '远端同步文件超过 20 MiB');
+        throw const SyncException(
+          SyncError.tooLarge,
+          AppText(AppTextId.errSyncFileTooLarge),
+        );
       }
     }
     return out.takeBytes();
@@ -256,17 +289,26 @@ class WebDavClient {
   }
 
   /// 把非预期的状态码转为错误（已丢弃响应体）。
-  Future<Never> _fail(Response<ResponseBody> res, String action) async {
+  Future<Never> _fail(Response<ResponseBody> res, AppText action) async {
     await _drain(res);
     final code = res.statusCode ?? 0;
     throw switch (code) {
-      401 || 403 => const SyncException(SyncError.auth, '用户名或密码错误，或没有访问该目录的权限'),
+      401 || 403 => const SyncException(
+        SyncError.auth,
+        AppText(AppTextId.errServerAuth),
+      ),
       >= 300 && < 400 => const SyncException(
         SyncError.server,
-        '服务器返回了重定向，请填写最终的 WebDAV 地址',
+        AppText(AppTextId.errServerRedirect),
       ),
-      507 => const SyncException(SyncError.server, '服务器空间不足'),
-      _ => SyncException(SyncError.server, '$action失败（HTTP $code）'),
+      507 => const SyncException(
+        SyncError.server,
+        AppText(AppTextId.errServerFull),
+      ),
+      _ => SyncException(
+        SyncError.server,
+        AppText(AppTextId.errServerAction, [action, code]),
+      ),
     };
   }
 
@@ -287,7 +329,7 @@ class WebDavClient {
           await _drain(res);
           return const WebDavNotFound();
       }
-      return _fail(res, '下载同步文件');
+      return _fail(res, const AppText(AppTextId.errActionDownload));
     },
   );
 
@@ -324,7 +366,7 @@ class WebDavClient {
               await _drain(res);
               return (retry: true, etag: null);
           }
-          return _fail(res, '上传同步文件');
+          return _fail(res, const AppText(AppTextId.errActionUpload));
         },
       );
       if (!retry) return etag;
@@ -347,7 +389,7 @@ class WebDavClient {
           await _drain(res);
           return false;
       }
-      return _fail(res, '读取远端目录');
+      return _fail(res, const AppText(AppTextId.errActionList));
     },
   );
 
@@ -363,7 +405,7 @@ class WebDavClient {
             await _drain(res);
             return;
         }
-        await _fail(res, '创建远端目录');
+        await _fail(res, const AppText(AppTextId.errActionCreate));
       });
     }
   }
@@ -371,7 +413,10 @@ class WebDavClient {
   /// 测试连接：服务器地址可访问且凭据有效。
   Future<void> checkConnection() async {
     if (!await exists(config.dirUri(0))) {
-      throw const SyncException(SyncError.server, '服务器地址不存在（HTTP 404）');
+      throw const SyncException(
+        SyncError.server,
+        AppText(AppTextId.errServerNotFound),
+      );
     }
   }
 

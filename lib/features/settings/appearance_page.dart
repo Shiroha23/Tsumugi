@@ -10,6 +10,7 @@ import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import 'fluent_settings_page.dart';
 import 'material_settings_page.dart';
+import '../../l10n/l10n.dart';
 
 /// 「外观」设置：主题模式与强调色（architecture §4.8）。
 class AppearancePage extends ConsumerWidget {
@@ -21,7 +22,7 @@ class AppearancePage extends ConsumerWidget {
     final settings = ref.read(appearanceSettingsProvider.notifier);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return FluentSettingsPage(
-        section: '外观',
+        section: context.l10n.appearance,
         children: [
           FluentCardRow(
             key: const ValueKey('appearance-theme-mode'),
@@ -29,23 +30,55 @@ class AppearancePage extends ConsumerWidget {
               width: 20,
               child: Icon(f.WindowsIcons.color, size: 16),
             ),
-            title: const Text('主题'),
-            subtitle: const Text('更改应用的浅色或深色外观'),
+            title: Text(context.l10n.theme),
+            subtitle: Text(context.l10n.themeHint),
             trailing: SizedBox(
               width: 160,
               child: f.ComboBox<ThemeMode>(
                 isExpanded: true,
                 value: prefs.themeMode,
-                items: const [
+                items: [
                   f.ComboBoxItem(
                     value: ThemeMode.system,
-                    child: Text('使用系统设置'),
+                    child: Text(context.l10n.useSystemSetting),
                   ),
-                  f.ComboBoxItem(value: ThemeMode.light, child: Text('浅色')),
-                  f.ComboBoxItem(value: ThemeMode.dark, child: Text('深色')),
+                  f.ComboBoxItem(
+                    value: ThemeMode.light,
+                    child: Text(context.l10n.lightTheme),
+                  ),
+                  f.ComboBoxItem(
+                    value: ThemeMode.dark,
+                    child: Text(context.l10n.darkTheme),
+                  ),
                 ],
                 onChanged: (mode) {
                   if (mode != null) settings.setThemeMode(mode);
+                },
+              ),
+            ),
+          ),
+          FluentCardRow(
+            key: const ValueKey('appearance-language'),
+            leading: const SizedBox(
+              width: 20,
+              child: Icon(f.WindowsIcons.locale_language, size: 16),
+            ),
+            title: Text(context.l10n.language),
+            subtitle: Text(context.l10n.languageHint),
+            trailing: SizedBox(
+              width: 160,
+              child: f.ComboBox<AppLanguage>(
+                isExpanded: true,
+                value: prefs.language,
+                items: [
+                  for (final language in AppLanguage.values)
+                    f.ComboBoxItem(
+                      value: language,
+                      child: Text(language.label(context.l10n)),
+                    ),
+                ],
+                onChanged: (language) {
+                  if (language != null) settings.setLanguage(language);
                 },
               ),
             ),
@@ -65,22 +98,34 @@ class AppearancePage extends ConsumerWidget {
     }
     // iOS 固定用系统蓝，没有强调色选项（ios.md §5.12）。
     return CupertinoGroupedPage(
-      title: '外观',
+      title: context.l10n.appearance,
       children: [
         CupertinoGroup(
           key: const ValueKey('appearance-theme-mode'),
-          title: '主题',
-          footer: '「自动」跟随系统的浅色与深色外观。',
+          title: context.l10n.theme,
+          footer: context.l10n.themeAutomaticNote,
           children: [
-            for (final (mode, label) in const [
-              (ThemeMode.system, '自动'),
-              (ThemeMode.light, '浅色'),
-              (ThemeMode.dark, '深色'),
+            for (final (mode, label) in [
+              (ThemeMode.system, context.l10n.automatic),
+              (ThemeMode.light, context.l10n.lightTheme),
+              (ThemeMode.dark, context.l10n.darkTheme),
             ])
               CupertinoGroupRow(
                 title: Text(label),
                 checked: prefs.themeMode == mode,
                 onTap: () => settings.setThemeMode(mode),
+              ),
+          ],
+        ),
+        CupertinoGroup(
+          key: const ValueKey('appearance-language'),
+          title: context.l10n.language,
+          children: [
+            for (final language in AppLanguage.values)
+              CupertinoGroupRow(
+                title: Text(language.label(context.l10n)),
+                checked: prefs.language == language,
+                onTap: () => settings.setLanguage(language),
               ),
           ],
         ),
@@ -107,29 +152,46 @@ class _MaterialAppearance extends StatelessWidget {
   Widget build(BuildContext context) {
     final usingWallpaper = prefs.followSystemAccent && wallpaperAvailable;
     return MaterialSettingsPage(
-      title: '外观',
+      title: context.l10n.appearance,
       children: [
         // 按钮组外观 40、占位 48，上下间距各减 4。
-        const AppGroupTitle('主题', padding: EdgeInsets.fromLTRB(4, 0, 4, 4)),
+        AppGroupTitle(
+          context.l10n.theme,
+          padding: EdgeInsets.fromLTRB(4, 0, 4, 4),
+        ),
         AppSegmented<ThemeMode>(
           key: const ValueKey('appearance-theme-mode'),
           expand: true,
-          segments: const [
-            AppSegment(value: ThemeMode.light, label: Text('浅色')),
-            AppSegment(value: ThemeMode.dark, label: Text('深色')),
-            AppSegment(value: ThemeMode.system, label: Text('跟随系统')),
+          segments: [
+            AppSegment(
+              value: ThemeMode.light,
+              label: Text(context.l10n.lightTheme),
+            ),
+            AppSegment(
+              value: ThemeMode.dark,
+              label: Text(context.l10n.darkTheme),
+            ),
+            AppSegment(
+              value: ThemeMode.system,
+              label: Text(context.l10n.followSystem),
+            ),
           ],
           selected: prefs.themeMode,
           onChanged: settings.setThemeMode,
         ),
-        const AppGroupTitle('颜色', padding: EdgeInsets.fromLTRB(4, 20, 4, 8)),
+        AppGroupTitle(
+          context.l10n.colors,
+          padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+        ),
         AppSettingsGroup(
           children: [
             AppSwitchTile(
               key: const ValueKey('appearance-follow-system-accent'),
-              title: const Text('使用壁纸颜色'),
+              title: Text(context.l10n.useWallpaperColors),
               subtitle: Text(
-                wallpaperAvailable ? '按壁纸自动生成配色' : '系统未提供壁纸颜色，使用预设颜色',
+                wallpaperAvailable
+                    ? context.l10n.wallpaperColorsHint
+                    : context.l10n.wallpaperColorsUnavailable,
               ),
               value: prefs.followSystemAccent,
               onChanged: settings.setFollowSystemAccent,
@@ -138,7 +200,7 @@ class _MaterialAppearance extends StatelessWidget {
               key: const ValueKey('appearance-accent-card'),
               enabled: !usingWallpaper,
               padding: const EdgeInsets.all(16),
-              title: const Text('预设颜色'),
+              title: Text(context.l10n.presetColors),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Opacity(
@@ -161,6 +223,29 @@ class _MaterialAppearance extends StatelessWidget {
                 ),
               ),
             ),
+          ],
+        ),
+        AppGroupTitle(
+          context.l10n.language,
+          padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+        ),
+        AppSettingsGroup(
+          key: const ValueKey('appearance-language'),
+          children: [
+            for (final language in AppLanguage.values)
+              Semantics(
+                selected: prefs.language == language,
+                child: AppListTile(
+                  title: Text(language.label(context.l10n)),
+                  trailing: prefs.language == language
+                      ? Icon(
+                          Icons.check,
+                          color: Theme.of(context).colorScheme.primary,
+                        )
+                      : null,
+                  onTap: () => settings.setLanguage(language),
+                ),
+              ),
           ],
         ),
       ],
@@ -187,10 +272,10 @@ class _MaterialSwatch extends StatelessWidget {
       brightness: Theme.of(context).brightness,
     );
     return AppTooltip(
-      message: accent.label,
+      message: accent.label(context.l10n),
       child: AppSwatchButton(
         key: ValueKey('appearance-accent-${accent.name}'),
-        label: accent.label,
+        label: accent.label(context.l10n),
         color: swatch.primary,
         foreground: swatch.onPrimary,
         selected: selected,

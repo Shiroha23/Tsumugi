@@ -68,7 +68,13 @@ void main() {
       expect(tester.widget<AppSwatchButton>(swatch).onTap, isNull);
       expect(find.byType(AppSegmented<ThemeMode>), findsOneWidget);
       // 按钮组选中项不加对勾（android.md §9.1）。
-      expect(find.byIcon(Icons.check), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppSegmented<ThemeMode>),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
       expect(
         Theme.of(tester.element(find.byType(AppSwitchTile))).colorScheme,
         wallpaper.light,

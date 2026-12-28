@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/model/source_settings.dart';
 
+import '../../support/l10n.dart';
+
 Map<String, dynamic> fixtureJson() => jsonDecode(
   File('test/fixtures/sources/settings_comic.json').readAsStringSync(),
 ) as Map<String, dynamic>;
@@ -13,7 +15,7 @@ SourceManifest manifestWith(Map<String, Object?> changes) =>
     SourceManifest.fromJson({...fixtureJson(), ...changes});
 
 List<String> settingErrors(List<Map<String, Object?>> settings) =>
-    manifestWith({'settings': settings}).validate();
+    manifestWith({'settings': settings}).validate().map(zhText).toList();
 
 void main() {
   group('settings 校验（source-spec §1.1）', () {
@@ -290,7 +292,7 @@ void main() {
         'https://evil.example.net#@example.com',
       ]) {
         final errors = manifestWith({'loginUrl': url}).validate();
-        expect(errors.single, contains('loginUrl'), reason: url);
+        expect(errors.single, saysZh(contains('loginUrl')), reason: url);
       }
     });
   });

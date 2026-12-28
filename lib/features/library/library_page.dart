@@ -31,6 +31,8 @@ import '../sources/labels.dart';
 import '../sources/import_source_dialog.dart';
 import 'history_page.dart';
 import 'open_item.dart';
+import '../../l10n/l10n.dart';
+import '../../shared/source_error_text.dart';
 
 /// 书架（首页，architecture §4.7）：搜索入口、「继续」、类型筛选与书架网格在同一页。
 /// 历史与下载在「我的」里（宽屏在侧栏）。
@@ -60,20 +62,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     showAppMessage(
       context,
       replace: true,
-      content: Text('已取消收藏「${entry.item.title}」'),
-      action: (label: '撤销', onPressed: undo),
+      content: Text(context.l10n.removedFromLibrary(entry.item.title)),
+      action: (label: context.l10n.undo, onPressed: undo),
     );
   }
 
   Future<void> _confirmRemove(LibraryEntry entry) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('取消收藏'),
-      content: Text('确定对「${entry.item.title}」取消收藏吗？阅读进度会保留。'),
+      title: Text(context.l10n.removeFromLibrary),
+      content: Text(context.l10n.removeFromLibraryQuestion(entry.item.title)),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
         AppDialogAction(
-          label: '确认取消收藏',
+          label: context.l10n.confirmRemoveFromLibrary,
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -84,7 +86,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         .read(libraryRepositoryProvider)
         .remove(entry.sourceId, entry.itemId);
     if (!mounted) return;
-    showAppSuccess(context, content: Text('已取消收藏「${entry.item.title}」'));
+    showAppSuccess(
+      context,
+      content: Text(context.l10n.removedFromLibrary(entry.item.title)),
+    );
   }
 
   @override
@@ -137,19 +142,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final insets = cupertinoPageInsets(context);
     final empty = all.value?.isEmpty == true;
     final filters = <Object>[
-      '全部',
+      context.l10n.all,
       ...MediaType.values.where(types.contains),
-      '已下载',
+      context.l10n.downloaded,
     ];
     final status = empty
         ? CupertinoStatusView(
             icon: Icons.bookmark_border_rounded,
-            title: '还没有收藏',
-            description: '先导入一个源，再从源里收藏作品。',
+            title: context.l10n.libraryEmpty,
+            description: context.l10n.libraryEmptyHint,
             actions: [
               CupertinoActionButton(
                 style: CupertinoActionStyle.prominent,
-                label: '导入源',
+                label: context.l10n.importSource,
                 onPressed: () => showImportSourceDialog(context),
               ),
             ],
@@ -158,21 +163,21 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             AsyncData(:final value) when value.isEmpty => CupertinoStatusView(
               icon: Icons.bookmark_border_rounded,
               title: _downloaded
-                  ? '收藏里还没有已下载的条目'
-                  : '收藏里还没有${type?.label ?? '条目'}',
+                  ? context.l10n.libraryNoDownloaded
+                  : _libraryEmptyText(context.l10n, type),
               top: 48,
             ),
             AsyncError(:final error) => CupertinoStatusView(
               icon: Icons.error_outline_rounded,
-              title: '收藏加载失败',
-              description: '$error',
+              title: context.l10n.libraryLoadFailed,
+              description: errorText(error, context.l10n),
               top: 48,
             ),
             _ => null,
           };
     return AppPage(
       largeTitle: true,
-      title: '收藏',
+      title: context.l10n.library,
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           clipBehavior: cupertinoPadClip(context),
@@ -191,18 +196,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             value: filter,
                             label: Text(
                               filter is MediaType
-                                  ? filter.label
+                                  ? filter.label(context.l10n)
                                   : filter.toString(),
-                              key: filter == '已下载'
+                              key: filter == context.l10n.downloaded
                                   ? const ValueKey('shelf-filter-downloaded')
                                   : null,
                             ),
                           ),
                       ],
-                      selected: _downloaded ? '已下载' : type ?? '全部',
+                      selected: _downloaded
+                          ? context.l10n.downloaded
+                          : type ?? context.l10n.all,
                       onChanged: (value) => setState(() {
                         _type = value is MediaType ? value : null;
-                        _downloaded = value == '已下载';
+                        _downloaded = value == context.l10n.downloaded;
                       }),
                     ),
                   ),
@@ -251,20 +258,23 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     MediaType? type,
   ) {
     final insets = materialPageInsets(context);
-    Widget page(Widget body) =>
-        AppPage(search: topLevelSearch(context), title: '收藏', body: body);
+    Widget page(Widget body) => AppPage(
+      search: topLevelSearch(context),
+      title: context.l10n.library,
+      body: body,
+    );
 
     if (all.value?.isEmpty == true) {
       return page(
         MaterialStatusView(
           icon: Icons.bookmark_border,
-          title: '还没有收藏',
-          description: '先导入一个源，再从源里收藏作品。',
+          title: context.l10n.libraryEmpty,
+          description: context.l10n.libraryEmptyHint,
           actions: [
             AppButton(
               variant: AppButtonVariant.primary,
               onPressed: () => showImportSourceDialog(context),
-              child: const Text('导入源'),
+              child: Text(context.l10n.importSource),
             ),
           ],
         ),
@@ -273,10 +283,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final placeholder = switch (entries) {
       AsyncData(:final value) when value.isEmpty => (
         Icons.bookmark_border,
-        _downloaded ? '收藏里还没有已下载的条目' : '收藏里还没有${type?.label ?? '条目'}',
+        _downloaded
+            ? context.l10n.libraryNoDownloaded
+            : _libraryEmptyText(context.l10n, type),
         null,
       ),
-      AsyncError(:final error) => (Icons.error_outline, '收藏加载失败', '$error'),
+      AsyncError(:final error) => (
+        Icons.error_outline,
+        context.l10n.libraryLoadFailed,
+        errorText(error, context.l10n),
+      ),
       _ => null,
     };
     return page(
@@ -296,7 +312,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ...MediaType.values.where(types.contains),
                     ])
                       AppChoiceChip(
-                        label: Text(t?.label ?? '全部'),
+                        label: Text(t?.label(context.l10n) ?? context.l10n.all),
                         selected: !_downloaded && type == t,
                         onSelected: (_) => setState(() {
                           _type = t;
@@ -305,7 +321,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ),
                     AppChoiceChip(
                       key: const ValueKey('shelf-filter-downloaded'),
-                      label: const Text('已下载'),
+                      label: Text(context.l10n.downloaded),
                       selected: _downloaded,
                       onSelected: (_) => setState(() => _downloaded = true),
                     ),
@@ -365,7 +381,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          const AppPage(title: '收藏', body: SizedBox.shrink()),
+          AppPage(title: context.l10n.library, body: SizedBox.shrink()),
           Padding(
             padding: insets,
             child: FluentEmptyPosition(
@@ -378,16 +394,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     size: 48,
                     color: colors.textSecondary,
                   ),
-                  Text('还没有收藏', style: AppTypography.of(context).groupTitle),
                   Text(
-                    '先导入一个源，或把源清单文件拖进窗口。',
+                    context.l10n.libraryEmpty,
+                    style: AppTypography.of(context).groupTitle,
+                  ),
+                  Text(
+                    context.l10n.libraryEmptyHintDrop,
                     textAlign: TextAlign.center,
                     style: AppTypography.of(context).body
                         .copyWith(color: colors.textSecondary),
                   ),
                   AppButton(
                     onPressed: () => showImportSourceDialog(context),
-                    child: const Text('导入源'),
+                    child: Text(context.l10n.importSource),
                   ),
                 ],
               ),
@@ -397,13 +416,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       );
     }
     final filters = <Object>[
-      '全部',
+      context.l10n.all,
       ...MediaType.values.where(types.contains),
-      '已下载',
+      context.l10n.downloaded,
     ];
-    final selected = _downloaded ? '已下载' : type ?? '全部';
+    final selected = _downloaded
+        ? context.l10n.downloaded
+        : type ?? context.l10n.all;
     return AppPage(
-      title: '收藏',
+      title: context.l10n.library,
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           slivers: [
@@ -421,7 +442,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         value: filter,
                         label: Text(
                           filter is MediaType
-                              ? filter.label
+                              ? filter.label(context.l10n)
                               : filter.toString(),
                         ),
                       ),
@@ -429,7 +450,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   selected: selected,
                   onChanged: (value) => setState(() {
                     _type = value is MediaType ? value : null;
-                    _downloaded = value == '已下载';
+                    _downloaded = value == context.l10n.downloaded;
                   }),
                 ),
               ),
@@ -447,10 +468,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                               ? Icons.error_outline
                               : Icons.bookmark_border,
                           message: entries.hasError
-                              ? '收藏加载失败：${entries.error}'
+                              ? context.l10n.libraryLoadFailedReason(
+                                  entries.error!,
+                                )
                               : _downloaded
-                              ? '收藏里还没有已下载的条目'
-                              : '收藏里还没有${type?.label ?? '条目'}',
+                              ? context.l10n.libraryNoDownloaded
+                              : _libraryEmptyText(context.l10n, type),
                         ),
                       )
                     : SliverGrid.builder(
@@ -508,12 +531,15 @@ class _ContinueSection extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text('继续', style: AppTypography.of(context).groupTitle),
+                child: Text(
+                  context.l10n.resume,
+                  style: AppTypography.of(context).groupTitle,
+                ),
               ),
               AppButton(
                 variant: AppButtonVariant.text,
                 onPressed: () => context.go(MeRoutes.history),
-                child: const Text('全部历史'),
+                child: Text(context.l10n.allHistory),
               ),
             ],
           ),
@@ -572,9 +598,9 @@ class _ContinueSection extends ConsumerWidget {
         Padding(
           padding: insets,
           child: CupertinoSectionHeader(
-            title: '继续',
+            title: context.l10n.resume,
             large: true,
-            actionLabel: '全部历史',
+            actionLabel: context.l10n.allHistory,
             onAction: () => context.go(MeRoutes.history),
           ),
         ),
@@ -617,10 +643,10 @@ class _ContinueSection extends ConsumerWidget {
         // 标题行高 48，比画板的标题文字上下各多约 9，前后的间距相应减小。
         SizedBox(height: compact ? 0 : 16),
         AppSectionHeader(
-          title: '继续',
+          title: context.l10n.resume,
           style: AppTypography.of(context).sectionTitle,
           insets: insets + EdgeInsets.symmetric(horizontal: compact ? 4 : 0),
-          actionLabel: '全部历史',
+          actionLabel: context.l10n.allHistory,
           onAction: () => context.go(MeRoutes.history),
         ),
         const SizedBox(height: 4),
@@ -683,8 +709,11 @@ class _ContinueCard extends ConsumerWidget {
         child: CoverAction(
           fluentCard: true,
           borderRadius: BorderRadius.circular(8),
-          label:
-              '继续：${p.item.title}，${watchCoverSourceName(ref, p.sourceId)}，${progressLabel(p)}',
+          label: context.l10n.continueCardLabel(
+            p.item.title,
+            watchCoverSourceName(ref, p.sourceId),
+            progressLabel(p, context.l10n),
+          ),
           key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
           onTap: () => openFromLibrary(context, ref, p.item, progress: p),
           actions: _actions(context, ref),
@@ -718,7 +747,7 @@ class _ContinueCard extends ConsumerWidget {
                         Text(
                           fraction != null
                               ? '${p.unitTitle} · ${(fraction * 100).round()}%'
-                              : fluentHistoryProgressLabel(p),
+                              : fluentHistoryProgressLabel(p, context.l10n),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.of(context).caption,
@@ -744,14 +773,14 @@ class _ContinueCard extends ConsumerWidget {
     WidgetRef ref,
   ) => [
     AppDialogAction(
-      label: '继续',
+      label: context.l10n.resume,
       icon: Icons.play_arrow,
       onPressed: () =>
           () =>
               openFromLibrary(context, ref, progress.item, progress: progress),
     ),
     AppDialogAction(
-      label: '查看详情',
+      label: context.l10n.viewDetails,
       icon: Icons.open_in_new,
       onPressed: () =>
           () => openFromLibrary(context, ref, progress.item),
@@ -769,7 +798,7 @@ class _ContinueCard extends ConsumerWidget {
     final corners = BorderRadius.circular(cupertino ? 12 : 16);
     final source = watchCoverSourceName(ref, p.sourceId);
     final label = fraction == null
-        ? fluentHistoryProgressLabel(p)
+        ? fluentHistoryProgressLabel(p, context.l10n)
         : '${p.unitTitle} · ${(fraction * 100).round()}%';
     final cover = _SheetCover(item: p.item);
     return Material(
@@ -779,7 +808,7 @@ class _ContinueCard extends ConsumerWidget {
       child: CoverAction(
         key: ValueKey('continue-${p.sourceId}-${p.itemId}'),
         borderRadius: corners,
-        label: '继续：${p.item.title}，$source，$label',
+        label: context.l10n.continueCardLabel(p.item.title, source, label),
         sheet: (
           title: p.item.title,
           subtitle: '$source · $label',
@@ -883,18 +912,21 @@ class _ShelfTile extends ConsumerWidget {
       return _mobile(context, ref);
     }
     return CoverAction(
-      label: '${item.title}，${watchCoverSourceName(ref, item.sourceId)}',
+      label: context.l10n.titleAndSource(
+        item.title,
+        watchCoverSourceName(ref, item.sourceId),
+      ),
       key: ValueKey('shelf-${item.sourceId}-${item.itemId}'),
       borderRadius: BorderRadius.circular(AppTokens.coverRadius(context)),
       onTap: onTap,
       actions: [
         AppDialogAction(
-          label: '打开',
+          label: context.l10n.open,
           icon: Icons.open_in_new,
           onPressed: () => onTap,
         ),
         AppDialogAction(
-          label: '取消收藏',
+          label: context.l10n.removeFromLibrary,
           icon: Icons.delete_outline,
           isDestructive: true,
           onPressed: () => onRemove,
@@ -937,13 +969,13 @@ class _ShelfTile extends ConsumerWidget {
       label: [
         item.title,
         source,
-        if (progress != null) '读到${progress.unitTitle}',
-      ].join('，'),
+        if (progress != null) context.l10n.readToUnit(progress.unitTitle),
+      ].join(context.l10n.labelSeparator),
       sheet: (
         title: item.title,
         subtitle: [
           source,
-          if (progress != null) '读到${progress.unitTitle}',
+          if (progress != null) context.l10n.readToUnit(progress.unitTitle),
         ].join(' · '),
         cover: _SheetCover(item: item),
       ),
@@ -951,18 +983,18 @@ class _ShelfTile extends ConsumerWidget {
       actions: [
         if (progress != null)
           AppDialogAction(
-            label: '继续',
+            label: context.l10n.resume,
             icon: Icons.play_arrow,
             onPressed: () =>
                 () => openFromLibrary(context, ref, item, progress: progress),
           ),
         AppDialogAction(
-          label: '详情',
+          label: context.l10n.details,
           icon: Icons.info_outline,
           onPressed: () => onTap,
         ),
         AppDialogAction(
-          label: '取消收藏',
+          label: context.l10n.removeFromLibrary,
           icon: Icons.delete_outline,
           isDestructive: true,
           onPressed: () => onRemove,
@@ -1008,3 +1040,8 @@ class _ShelfTileLayout extends StatelessWidget {
     },
   );
 }
+
+/// 没有收藏时的说明；[type] 为空表示全部类型。
+String _libraryEmptyText(AppLocalizations l10n, MediaType? type) => type == null
+    ? l10n.libraryNoItems
+    : l10n.libraryNoneOfType(type.label(l10n));

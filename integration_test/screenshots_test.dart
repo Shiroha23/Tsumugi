@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
@@ -103,7 +104,7 @@ List<SubscribedRepository> _repositories() {
       name: '备用仓库',
       addedAt: now,
       lastError: RepositoryErrorKind.network,
-      lastErrorMessage: '无法连接到服务器',
+      lastErrorMessage: const AppText.raw('无法连接到服务器'),
     ),
   ];
 }

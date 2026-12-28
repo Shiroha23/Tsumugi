@@ -32,6 +32,7 @@ import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
 import 'search_controller.dart';
+import '../../l10n/l10n.dart';
 
 /// 让已打开的搜索页把焦点移回搜索框（Ctrl+K 在搜索页上再按一次时）。
 abstract final class SearchFieldFocus {
@@ -111,7 +112,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       controller: _text,
       focusNode: _fieldFocus,
       autofocus: !_hasInitialQuery,
-      hint: '搜索收藏和所有源',
+      hint: context.l10n.searchLibraryAndSources,
       onSubmitted: _submit,
       // 经 `go` 直接打开、没有可返回的页面时回到书架。
       onBack: () => context.canPop() ? context.pop() : context.go('/library'),
@@ -131,7 +132,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     ...MediaType.values.where(enabled.contains),
                   ])
                     AppChoiceChip(
-                      label: Text(t?.label ?? '全部'),
+                      label: Text(t?.label(context.l10n) ?? context.l10n.all),
                       selected: state.type == t,
                       onSelected: (_) => ref
                           .read(sourceSearchControllerProvider.notifier)
@@ -155,11 +156,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final query = widget.initialQuery?.trim() ?? '';
       return AppPage(
-        title: query.isEmpty ? '搜索' : '“$query”的搜索结果',
+        title: query.isEmpty
+            ? context.l10n.search
+            : context.l10n.searchResultsFor(query),
         fluentTitleSelector: FluentSelectorBar(
           segments: [
             for (final type in MediaType.values)
-              AppSegment(value: type, label: Text(type.label)),
+              AppSegment(value: type, label: Text(type.label(context.l10n))),
           ],
           selected: state.type ?? MediaType.comic,
           onChanged: ref.read(sourceSearchControllerProvider.notifier).setType,
@@ -189,11 +192,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               context,
               AppSegmented<Object>(
                 segments: [
-                  const AppSegment(value: '全部', label: Text('全部')),
+                  AppSegment(
+                    value: context.l10n.all,
+                    label: Text(context.l10n.all),
+                  ),
                   for (final t in MediaType.values.where(enabled.contains))
-                    AppSegment(value: t, label: Text(t.label)),
+                    AppSegment(value: t, label: Text(t.label(context.l10n))),
                 ],
-                selected: state.type ?? '全部',
+                selected: state.type ?? context.l10n.all,
                 onChanged: (value) =>
                     search.setType(value is MediaType ? value : null),
               ),
@@ -205,8 +211,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         CupertinoPadScope.of(context) == null &&
         CupertinoLargeTitlePage.fits(context)) {
       return CupertinoSearchScaffold(
-        title: '搜索',
-        hintText: '搜索收藏和所有源',
+        title: context.l10n.search,
+        hintText: context.l10n.searchLibraryAndSources,
         controller: _text,
         focusNode: _fieldFocus,
         onSubmitted: _submit,
@@ -221,7 +227,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
     }
     return AppPage(
-      title: '搜索',
+      title: context.l10n.search,
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       // iPad 的侧边栏与标签栏一直都在，不用关闭。
       sidebarRoot: true,
@@ -231,7 +237,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               CupertinoPadScope.of(context) != null
           ? null
           : AppIconButton(
-              label: '关闭',
+              label: context.l10n.close,
               icon: const Icon(Icons.close_rounded),
               onPressed: () => context.go('/library'),
             ),
@@ -247,7 +253,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               autofocus: !_hasInitialQuery && !widget.tab,
               onSubmitted: (_) => _submit(),
               onCancel: search.clear,
-              hintText: '搜索收藏和所有源',
+              hintText: context.l10n.searchLibraryAndSources,
             ),
           ),
           ?types,
@@ -288,13 +294,13 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
     final state = widget.state;
     final insets = cupertinoPageInsets(context);
     if (!state.started) {
-      const empty = CupertinoStatusView(
+      final empty = CupertinoStatusView(
         icon: Icons.search_rounded,
-        title: '搜索收藏和所有源',
-        description: '输入关键词后，各个源的结果会分别列出。',
+        title: context.l10n.searchLibraryAndSources,
+        description: context.l10n.searchHintLong,
         top: 96,
       );
-      return widget.sliver ? const SliverToBoxAdapter(child: empty) : empty;
+      return widget.sliver ? SliverToBoxAdapter(child: empty) : empty;
     }
     final none = state.groups.where(_isEmptyGroup).toList();
     final padding = EdgeInsets.only(
@@ -306,8 +312,13 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
       if (state.groups.isEmpty)
         CupertinoStatusView(
           icon: Icons.extension_off_outlined,
-          title: '没有已启用的${state.type?.label ?? ''}源',
-          description: '在「源」页的「管理」里导入并启用。',
+          title: switch (state.type) {
+            null => context.l10n.noEnabledSourcesAny,
+            final type => context.l10n.noEnabledSourcesOfType(
+              type.label(context.l10n),
+            ),
+          },
+          description: context.l10n.noEnabledSourcesHint,
           top: 64,
         ),
       for (final group in state.groups)
@@ -383,7 +394,7 @@ class _NoResultsToggle extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$count 个源没有结果',
+                  context.l10n.sourcesNoResult(count),
                   style: AppTypography.of(context).body.copyWith(color: color),
                 ),
               ),
@@ -412,10 +423,10 @@ class _MaterialResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final insets = materialPageInsets(context, besideRail: false);
     if (!state.started) {
-      return const MaterialStatusView(
+      return MaterialStatusView(
         icon: Icons.search,
-        title: '搜索收藏和所有源',
-        description: '输入关键词后，各个源的结果会分别列出。',
+        title: context.l10n.searchLibraryAndSources,
+        description: context.l10n.searchHintLong,
         top: 96,
       );
     }
@@ -427,8 +438,13 @@ class _MaterialResults extends StatelessWidget {
         if (state.groups.isEmpty)
           MaterialStatusView(
             icon: Icons.extension_off_outlined,
-            title: '没有已启用的${state.type?.label ?? ''}源',
-            description: '在「源」页的「源管理」里导入并启用。',
+            title: switch (state.type) {
+              null => context.l10n.noEnabledSourcesAny,
+              final type => context.l10n.noEnabledSourcesOfType(
+                type.label(context.l10n),
+              ),
+            },
+            description: context.l10n.noEnabledSourcesHintManage,
             top: 64,
           ),
         for (final group in state.groups)
@@ -444,13 +460,13 @@ class _MaterialResults extends StatelessWidget {
             child: AppExpansionTile(
               key: const ValueKey('search-no-results'),
               card: true,
-              title: Text('${none.length} 个源没有结果'),
+              title: Text(context.l10n.sourcesNoResult(none.length)),
               children: [
                 for (final g in none)
                   AppListTile(
                     key: ValueKey('search-group-${g.sourceId}'),
                     title: Text(g.sourceName),
-                    trailing: const Text('没有结果'),
+                    trailing: Text(context.l10n.noResults),
                   ),
               ],
             ),
@@ -472,9 +488,9 @@ class _Results extends StatelessWidget {
     if (!state.started) {
       return Padding(
         padding: insets,
-        child: const EmptyState(
+        child: EmptyState(
           icon: Icons.search_outlined,
-          message: '输入关键词，搜索收藏和所有已启用的源',
+          message: context.l10n.searchHintAll,
         ),
       );
     }
@@ -496,7 +512,12 @@ class _Results extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: EmptyState(
               icon: Icons.extension_off_outlined,
-              message: '没有已启用的${state.type?.label ?? ''}源\n先在「源」›「管理」中导入并启用',
+              message: switch (state.type) {
+                null => context.l10n.noEnabledSourcesAnyHint,
+                final type => context.l10n.noEnabledSourcesOfTypeHint(
+                  type.label(context.l10n),
+                ),
+              },
             ),
           ),
         for (final group in shown)
@@ -504,7 +525,7 @@ class _Results extends StatelessWidget {
         if (none.isNotEmpty)
           AppExpansionTile(
             key: const ValueKey('search-no-results'),
-            title: Text('${none.length} 个源没有结果'),
+            title: Text(context.l10n.sourcesNoResult(none.length)),
             shape: const Border(),
             children: [
               for (final g in none)
@@ -512,7 +533,7 @@ class _Results extends StatelessWidget {
                   key: ValueKey('search-group-${g.sourceId}'),
                   dense: true,
                   title: Text(g.sourceName),
-                  trailing: const Text('没有结果'),
+                  trailing: Text(context.l10n.noResults),
                 ),
             ],
           ),
@@ -544,7 +565,7 @@ class _ShelfMatches extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          const FluentSectionHeading('收藏中'),
+          FluentSectionHeading(context.l10n.inLibrarySection),
           for (final entry in matches)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 300),
@@ -561,8 +582,8 @@ class _ShelfMatches extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppGroupTitle(
-              '收藏中',
+            AppGroupTitle(
+              context.l10n.inLibrarySection,
               padding: EdgeInsets.fromLTRB(4, 8, 4, 10),
             ),
             for (final (i, entry) in matches.indexed) ...[
@@ -579,7 +600,7 @@ class _ShelfMatches extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CupertinoSectionHeader(title: '收藏中'),
+          CupertinoSectionHeader(title: context.l10n.inLibrarySection),
           for (final (i, entry) in matches.indexed) ...[
             if (i > 0) const SizedBox(height: 8),
             _ShelfMatchTile(entry: entry),
@@ -618,8 +639,8 @@ class _ShelfMatchTile extends ConsumerWidget {
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           [
-            item.mediaType.label,
-            if (progress != null) progressLabel(progress),
+            item.mediaType.label(context.l10n),
+            if (progress != null) progressLabel(progress, context.l10n),
           ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -630,7 +651,7 @@ class _ShelfMatchTile extends ConsumerWidget {
                 variant: AppButtonVariant.secondary,
                 onPressed: () =>
                     openFromLibrary(context, ref, item, progress: progress),
-                child: const Text('继续'),
+                child: Text(context.l10n.resume),
               ),
         onPressed: () => openFromLibrary(context, ref, item),
       );
@@ -646,14 +667,14 @@ class _ShelfMatchTile extends ConsumerWidget {
           headers: item.coverHeaders,
         ),
         title: item.title,
-        subtitle: _mobileSubtitle(progress),
+        subtitle: _mobileSubtitle(context, progress),
         trailing: progress == null
             ? null
             : AppButton(
                 variant: AppButtonVariant.secondary,
                 onPressed: () =>
                     openFromLibrary(context, ref, item, progress: progress),
-                child: const Text('继续'),
+                child: Text(context.l10n.resume),
               ),
         onTap: () => openFromLibrary(context, ref, item),
       );
@@ -673,7 +694,7 @@ class _ShelfMatchTile extends ConsumerWidget {
         ),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          _mobileSubtitle(progress),
+          _mobileSubtitle(context, progress),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -681,7 +702,7 @@ class _ShelfMatchTile extends ConsumerWidget {
             ? null
             : CupertinoActionButton(
                 style: CupertinoActionStyle.tinted,
-                label: '继续',
+                label: context.l10n.resume,
                 onPressed: () =>
                     openFromLibrary(context, ref, item, progress: progress),
               ),
@@ -691,15 +712,15 @@ class _ShelfMatchTile extends ConsumerWidget {
   }
 
   /// 「小说 · 第 3 章 · 72%」。
-  String _mobileSubtitle(ItemProgress? progress) {
+  String _mobileSubtitle(BuildContext context, ItemProgress? progress) {
     final page = progress?.page;
     final count = progress?.pageCount;
     return [
-      entry.item.mediaType.label,
+      entry.item.mediaType.label(context.l10n),
       if (progress != null)
         page != null && count != null && count > 0
             ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
-            : fluentHistoryProgressLabel(progress),
+            : fluentHistoryProgressLabel(progress, context.l10n),
     ].join(' · ');
   }
 }
@@ -742,7 +763,7 @@ class _GroupSection extends ConsumerWidget {
                       onPressed: () => context.push(
                         SourceHomeRoutes.path(group.sourceId, search: keyword),
                       ),
-                      child: const Text('查看全部'),
+                      child: Text(context.l10n.viewAll),
                     ),
             ),
             if (group.loading || group.items.isNotEmpty)
@@ -774,7 +795,7 @@ class _GroupSection extends ConsumerWidget {
             title: group.sourceName,
             insets: insets + const EdgeInsets.symmetric(horizontal: 4),
             actionKey: ValueKey('search-all-${group.sourceId}'),
-            actionLabel: group.items.isEmpty ? null : '全部',
+            actionLabel: group.items.isEmpty ? null : context.l10n.all,
             onAction: () => context.push(
               SourceHomeRoutes.path(group.sourceId, search: keyword),
             ),
@@ -814,7 +835,7 @@ class _GroupSection extends ConsumerWidget {
           child: CupertinoSectionHeader(
             title: group.sourceName,
             actionKey: ValueKey('search-all-${group.sourceId}'),
-            actionLabel: group.items.isEmpty ? null : '全部',
+            actionLabel: group.items.isEmpty ? null : context.l10n.all,
             onAction: () => context.push(
               SourceHomeRoutes.path(group.sourceId, search: keyword),
             ),

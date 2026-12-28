@@ -50,3 +50,6 @@ app.*.map.json
 # Code generation outputs (regenerate with build_runner)
 *.g.dart
 *.freezed.dart
+
+# flutter gen-l10n outputs (regenerate with flutter pub get)
+/lib/l10n/generated/

@@ -85,6 +85,9 @@ class _CupertinoDetailFrame extends StatelessWidget {
         (CupertinoPadScope.of(context)?.inset ?? 0);
     // 字号放大后减少章节的列数（§8）。
     final columns = cupertinoLargeText(context) ? math.max(1, width ~/ 400) : 3;
+    final noteLines = Localizations.localeOf(context).languageCode == 'zh'
+        ? 1
+        : 2;
     final info = DefaultTextStyle.merge(
       style: type.body.copyWith(color: AppColors.of(context).textSecondary),
       textAlign: compact ? TextAlign.center : null,
@@ -174,10 +177,13 @@ class _CupertinoDetailFrame extends StatelessWidget {
             ),
           ),
         if (unitCount == 0)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.only(top: 24),
-              child: CupertinoStatusView(icon: Icons.list, title: '没有章节'),
+              child: CupertinoStatusView(
+                icon: Icons.list,
+                title: context.l10n.noChapters,
+              ),
             ),
           )
         else
@@ -194,12 +200,13 @@ class _CupertinoDetailFrame extends StatelessWidget {
                       crossAxisCount: columns,
                       crossAxisSpacing: 8,
                       mainAxisSpacing: 8,
-                      // 一行标题加上下各 13；大字号时右侧的文字在标题下一行。
+                      // 一行标题加上下各 13；大字号时右侧的文字在标题下一行，
+                      // 英文的「读到第几页」一行放不下，留两行。
                       mainAxisExtent:
                           26 +
                           scaler.scale(17) * 22 / 17 +
                           (cupertinoLargeText(context)
-                              ? 2 + scaler.scale(13) * 22 / 17
+                              ? 2 + scaler.scale(13) * 22 / 17 * noteLines
                               : 0),
                     ),
                     itemCount: unitCount,
@@ -394,7 +401,7 @@ class _CupertinoDescriptionState extends State<_CupertinoDescription> {
                       start: MediaQuery.textScalerOf(context).scale(32),
                     ),
                     child: Text(
-                      '更多',
+                      context.l10n.more,
                       style: style.copyWith(
                         color: AppColors.of(context).accent,
                       ),
@@ -477,7 +484,8 @@ class _CupertinoDetail extends ConsumerWidget {
           sourceName,
           onTap: () => context.push(SourceHomeRoutes.path(sourceId)),
         ),
-      if (_statusLabel(detail.status) case final status?) Text(status),
+      if (_statusLabel(detail.status, context.l10n) case final status?)
+        Text(status),
     ];
     final description = detail.description?.trim() ?? '';
     return _CupertinoDetailFrame(
@@ -512,7 +520,10 @@ class _CupertinoDetail extends ConsumerWidget {
         if (detail.updatedAt case final updated?)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Text('更新于 $updated', style: type.supporting),
+            child: Text(
+              context.l10n.updatedAt(updated),
+              style: type.supporting,
+            ),
           ),
       ],
       actions: actions,
@@ -529,15 +540,19 @@ class _CupertinoDetail extends ConsumerWidget {
         if (detail.links.isNotEmpty)
           _DetailLinks(sourceId: sourceId, detail: detail),
       ],
-      heading: Row(
-        spacing: 12,
-        children: [
-          Expanded(
-            child: Semantics(
+      // 一行放不下（放大字号、英文）时，排序换到下一行。
+      heading: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            Semantics(
               header: true,
               child: Text.rich(
                 TextSpan(
-                  text: '章节',
+                  text: context.l10n.chapters,
                   style: type.groupTitle,
                   children: [
                     TextSpan(
@@ -550,13 +565,15 @@ class _CupertinoDetail extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-          CupertinoActionButton(
-            label: descending ? '倒序' : '正序',
-            alignment: AlignmentDirectional.centerEnd,
-            onPressed: onToggleOrder,
-          ),
-        ],
+            CupertinoActionButton(
+              label: descending
+                  ? context.l10n.descending
+                  : context.l10n.ascending,
+              alignment: AlignmentDirectional.centerEnd,
+              onPressed: onToggleOrder,
+            ),
+          ],
+        ),
       ),
       groups: groups.length < 2
           ? null
@@ -584,7 +601,7 @@ class _CupertinoDetail extends ConsumerWidget {
     final row = CupertinoGroupRow(
       title: Text(
         unit.title,
-        semanticsLabel: seen ? '${unit.title}，已读' : null,
+        semanticsLabel: seen ? context.l10n.unitReadLabel(unit.title) : null,
         maxLines: grid ? 1 : 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -598,7 +615,7 @@ class _CupertinoDetail extends ConsumerWidget {
               : null,
         ),
       ),
-      value: _note(unit, current: current, grid: grid),
+      value: _note(context.l10n, unit, current: current, grid: grid),
       valueSize: grid ? 13 : 17,
       onTap: () => onOpen(unit),
     );
@@ -606,25 +623,32 @@ class _CupertinoDetail extends ConsumerWidget {
   }
 
   /// 右侧的说明：读到的位置、下载状态，其余为更新时间（iPad 的格子里放不下，不显示）。
-  String? _note(Unit unit, {required bool current, required bool grid}) {
+  String? _note(
+    AppLocalizations l10n,
+    Unit unit, {
+    required bool current,
+    required bool grid,
+  }) {
     if (current) {
-      final position = _progressPosition(progress!);
+      final position = _progressPosition(progress!, l10n);
       return [
         progress!.item.mediaType == MediaType.video
-            ? (position == null ? '上次看到' : '看到 $position')
-            : (position == null ? '上次读到' : '读到$position'),
+            ? (position == null
+                  ? l10n.lastWatchedHere
+                  : l10n.watchedTo(position))
+            : (position == null ? l10n.lastReadHere : l10n.readTo(position)),
         // 加入下载后没有别的提示。
         if (!grid &&
             const {
               DownloadStatus.queued,
               DownloadStatus.running,
             }.contains(downloads[unit.id]))
-          '下载中',
+          l10n.downloading,
       ].join(' · ');
     }
     return switch (downloads[unit.id]) {
-      DownloadStatus.done => '已下载',
-      DownloadStatus.queued || DownloadStatus.running => '下载中',
+      DownloadStatus.done => l10n.downloaded,
+      DownloadStatus.queued || DownloadStatus.running => l10n.downloading,
       _ => grid ? null : unit.updatedAt,
     };
   }

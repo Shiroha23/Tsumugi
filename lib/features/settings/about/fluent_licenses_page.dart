@@ -8,6 +8,7 @@ import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../me/me_routes.dart';
 import '../fluent_settings_page.dart';
+import '../../../l10n/l10n.dart';
 
 /// [LicenseRegistry] 里的许可证按包名分组，包名不区分大小写排序。
 ///
@@ -42,15 +43,18 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
     final licenses = ref.watch(licensesByPackageProvider);
     final query = _filter.trim().toLowerCase();
     return FluentSettingsPage(
-      parents: const [('设置', MeRoutes.root), ('关于', MeRoutes.about)],
-      section: '第三方许可证',
+      parents: [
+        (context.l10n.settings, MeRoutes.root),
+        (context.l10n.about, MeRoutes.about),
+      ],
+      section: context.l10n.thirdPartyLicenses,
       actions: [
         AppPageAction.custom(
           SizedBox(
             width: 200,
             child: f.TextBox(
               key: const ValueKey('licenses-filter'),
-              placeholder: '筛选',
+              placeholder: context.l10n.filter,
               onChanged: (value) => setState(() => _filter = value),
             ),
           ),
@@ -60,7 +64,7 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            'Tsumugi 使用了以下开源组件：Dart 包、Flutter 引擎与原生库。点击查看许可证全文。',
+            context.l10n.licensesIntroFluent,
             style: theme.typography.caption?.copyWith(
               color: theme.resources.textFillColorSecondary,
             ),
@@ -79,7 +83,7 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
                     spacing: 16,
                     children: [
                       Text(
-                        '${entries.length} 条',
+                        context.l10n.entryCount(entries.length),
                         style: theme.typography.caption?.copyWith(
                           color: theme.resources.textFillColorSecondary,
                         ),
@@ -90,7 +94,9 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
                   onPressed: () => context.go(MeRoutes.license(name)),
                 ),
           ],
-          AsyncError(:final error) => [Text('无法读取许可证：$error')],
+          AsyncError(:final error) => [
+            Text(context.l10n.licensesLoadFailedReason(error)),
+          ],
           _ => [const Center(child: f.ProgressRing())],
         },
       ],
@@ -112,7 +118,10 @@ class FluentLicenseDetailPage extends ConsumerWidget {
       color: theme.resources.textFillColorSecondary,
     );
     return FluentSettingsPage(
-      parents: const [('关于', MeRoutes.about), ('第三方许可证', MeRoutes.licenses)],
+      parents: [
+        (context.l10n.about, MeRoutes.about),
+        (context.l10n.thirdPartyLicenses, MeRoutes.licenses),
+      ],
       section: package,
       children: [
         if (entries == null)
@@ -120,7 +129,10 @@ class FluentLicenseDetailPage extends ConsumerWidget {
         else ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('${entries.length} 条许可证', style: caption),
+            child: Text(
+              context.l10n.licenseCount(entries.length),
+              style: caption,
+            ),
           ),
           SelectionArea(
             child: Column(

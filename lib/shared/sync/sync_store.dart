@@ -12,6 +12,7 @@ import '../../sources/registry/source_registry.dart';
 import 'sync_document.dart';
 import 'sync_merge.dart';
 import 'sync_records.dart';
+import '../../core/text/app_text.dart';
 
 /// 单个源清单的上限（与本地文件导入相同）。
 const maxSyncedManifestBytes = 4 * 1024 * 1024;
@@ -19,7 +20,7 @@ const maxSyncedManifestBytes = 4 * 1024 * 1024;
 /// SQLite 中的当前 UTC 毫秒，与 `sync_triggers.drift` 中的表达式一致。
 const _sqlNow = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 
-/// 经同步安装的源的来源标签。
+/// 经同步安装的源的来源标签；存在数据库里，不随语言变化，显示时翻译。
 const syncOriginLabel = 'WebDAV 同步';
 
 /// 同步来的、等待用户确认安装的源（architecture §4.6）。
@@ -152,7 +153,10 @@ final class SyncStatus {
           remoteDir: row.remoteDir,
           lastSyncAt: row.lastSyncAt,
           lastAttemptAt: row.lastAttemptAt,
-          lastError: row.lastError,
+          lastError: switch (row.lastError) {
+            null => null,
+            final text => AppText.decode(text),
+          },
           conditionalUnsupported: row.conditionalUnsupported,
           pending: decodePendingSources(row.pendingSourcesJson),
         );
@@ -167,7 +171,7 @@ final class SyncStatus {
   final int? lastAttemptAt;
 
   /// 最近一次同步的错误；null 为成功或尚未同步。
-  final String? lastError;
+  final AppText? lastError;
   final bool conditionalUnsupported;
 
   /// 待安装的源（含已忽略的）。
@@ -334,11 +338,11 @@ class SyncStore {
     ),
   );
 
-  Future<void> recordFailure(String message, {required int attemptAt}) =>
+  Future<void> recordFailure(AppText message, {required int attemptAt}) =>
       _update(
         SyncStateCompanion(
           lastAttemptAt: Value(attemptAt),
-          lastError: Value(message),
+          lastError: Value(message.encode()),
         ),
       );
 

@@ -88,11 +88,12 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
   final List<AppDialogAction<T>> actions;
   final List<Widget> children;
 
-  static const _leave = {'取消', '返回', '关闭'};
-
   @override
   Widget build(BuildContext context) {
-    final leave = actions.where((a) => _leave.contains(a.label)).firstOrNull;
+    final l10n = context.l10n;
+    final leave = actions
+        .where((a) => {l10n.cancel, l10n.back, l10n.close}.contains(a.label))
+        .firstOrNull;
     final primary = actions
         .where((a) => a != leave && (a.isDefault || a.isDestructive))
         .firstOrNull;
@@ -243,7 +244,7 @@ class _LeaveButton extends StatelessWidget {
       child: SizedBox.square(
         dimension: 44,
         child: AppIcon(
-          label == '返回'
+          label == context.l10n.back
               ? Icons.arrow_back_ios_new_rounded
               : Icons.close_rounded,
           size: 20,

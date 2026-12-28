@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/text/app_text.dart';
+
 /// 播放列表中一个地址的用途，决定本地媒体代理如何处理它的响应（architecture §6.4）。
 enum HlsUriKind {
   /// 子播放列表（`EXT-X-STREAM-INF` 之后的行、音视频 `EXT-X-MEDIA` / `EXT-X-I-FRAME-STREAM-INF`
@@ -117,7 +119,7 @@ typedef HlsUriMapper = String Function(
 class HlsLimitException implements Exception {
   const HlsLimitException(this.message);
 
-  final String message;
+  final AppText message;
 
   @override
   String toString() => 'HlsLimitException: $message';
@@ -163,7 +165,7 @@ final class HlsUriByteBudget {
   void _charge(int bytes) {
     _remaining -= bytes;
     if (_remaining < 0) {
-      throw HlsLimitException('播放列表展开后的地址总字节数超过 $maxBytes');
+      throw HlsLimitException(AppText(AppTextId.errPlaylistBytes, [maxBytes]));
     }
   }
 }
@@ -262,7 +264,7 @@ String rewriteHlsPlaylist(
 
   void checkUriLimit(String reference) {
     if (maxUris != null && ++uriCount > maxUris) {
-      throw HlsLimitException('播放列表地址数超过 $maxUris');
+      throw HlsLimitException(AppText(AppTextId.errPlaylistUris, [maxUris]));
     }
     uriBudget?.check(reference);
   }

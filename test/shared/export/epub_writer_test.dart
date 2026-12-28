@@ -9,6 +9,7 @@ import 'package:tsumugi/shared/novel/novel_document.dart';
 import 'package:xml/xml.dart';
 
 import 'export_fixtures.dart';
+import '../../support/l10n.dart';
 
 /// 1×1 透明 PNG（虚构封面）。
 final _png = base64Decode(
@@ -31,6 +32,7 @@ void main() {
   setUp(() {
     bytes = buildNovelEpub(
       sampleBook(cover: ExportImage.sniff(_png), skipped: ['第三章 雨季']),
+      zh,
     );
     archive = ZipDecoder().decodeBytes(bytes);
   });
@@ -217,7 +219,7 @@ void main() {
         ),
       ],
     );
-    final a = ZipDecoder().decodeBytes(buildNovelEpub(book));
+    final a = ZipDecoder().decodeBytes(buildNovelEpub(book, zh));
     final c = _entry(a, 'OEBPS/chapter-0001.xhtml');
     expect(
       c,
@@ -240,6 +242,7 @@ void main() {
     final noCover = ZipDecoder().decodeBytes(
       buildNovelEpub(
         sampleBook(cover: ExportImage.sniff(Uint8List.fromList([1, 2, 3]))),
+        zh,
       ),
     );
     expect(noCover.findFile('OEBPS/cover.xhtml'), isNull);
@@ -280,6 +283,7 @@ void main() {
             )!,
           },
         ),
+        zh,
       ),
     );
     final opf = XmlDocument.parse(_entry(a, 'OEBPS/content.opf'));

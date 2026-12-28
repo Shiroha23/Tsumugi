@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../sources/model/common.dart';
 import '../novel/novel_document.dart';
+import '../../l10n/l10n.dart';
 
 /// 小说导出格式。
 enum ExportFormat {
@@ -15,11 +16,19 @@ enum ExportFormat {
   final String mimeType;
 }
 
-/// 详情中的线路：有 `groups`（多线路）时按线路，否则把 `units` 视为唯一一组“默认”。
+/// 没有线路时唯一一组的名称。会随下载存进数据库，不随语言变化；显示用 [groupText]。
+const defaultGroupName = '默认';
+
+/// 线路名在界面上的文字；[defaultGroupName] 换成当前语言的说法。
+String groupText(AppLocalizations l10n, String name) =>
+    name == defaultGroupName ? l10n.defaultLabel : name;
+
+/// 详情中的线路：有 `groups`（多线路）时按线路，否则把 `units` 视为唯一一组
+/// 名为 [defaultGroupName]。
 List<UnitGroup> unitGroupsOf(Detail detail) {
   final groups = detail.groups;
   if (groups != null && groups.isNotEmpty) return groups;
-  return [UnitGroup(name: '默认', units: detail.units)];
+  return [UnitGroup(name: defaultGroupName, units: detail.units)];
 }
 
 /// 导出范围：第 [group] 条线路（见 [unitGroupsOf]）中下标 [start]..[end]（含两端）的章节；

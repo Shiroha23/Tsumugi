@@ -10,6 +10,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/fluent_control_motion.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
+import '../../../l10n/l10n.dart';
 
 class FluentVideoControls extends StatefulWidget {
   const FluentVideoControls({
@@ -141,7 +142,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   Widget _volume() => f.FlyoutTarget(
     controller: _volumeFlyout,
     child: AppIconButton(
-      label: '音量',
+      label: context.l10n.volume,
       icon: const Icon(f.WindowsIcons.volume3, size: 16),
       onPressed: () => _volumeFlyout.showFlyout(
         builder: (context) => f.FlyoutContent(
@@ -153,7 +154,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
               stream: widget.volumeChanges,
               initialData: _latestVolume,
               builder: (context, value) => AppSlider(
-                semanticLabel: '音量',
+                semanticLabel: context.l10n.volume,
                 value: (value.data ?? _latestVolume).clamp(0, 100),
                 max: 100,
                 onChanged: widget.onVolume,
@@ -314,7 +315,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       spacing: 8,
       children: [
         AppIconButton(
-          label: '上一集',
+          label: context.l10n.previousEpisode,
           icon: const Icon(fsi.FluentIcons.previous_16_filled, size: 16),
           onPressed: widget.onPrevious,
         ),
@@ -331,12 +332,14 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   ? fsi.FluentIcons.pause_16_filled
                   : fsi.FluentIcons.play_16_filled,
               size: 16,
-              semanticLabel: state.playing ? '暂停' : '播放',
+              semanticLabel: state.playing
+                  ? context.l10n.pause
+                  : context.l10n.play,
             ),
           ),
         ),
         AppIconButton(
-          label: '下一集',
+          label: context.l10n.nextEpisode,
           icon: const Icon(fsi.FluentIcons.next_16_filled, size: 16),
           onPressed: widget.onNext,
         ),
@@ -349,7 +352,9 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
       _volume(),
       // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
       AppIconButton(
-        label: fullscreen ? '退出全屏' : '全屏',
+        label: fullscreen
+            ? context.l10n.exitFullScreen
+            : context.l10n.fullScreen,
         icon: Icon(
           fullscreen
               ? f.WindowsIcons.back_to_window
@@ -386,7 +391,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   ),
                   Expanded(
                     child: AppSlider(
-                      semanticLabel: '播放进度',
+                      semanticLabel: context.l10n.playbackProgress,
                       max: duration > 0 ? duration : 1,
                       value: position,
                       onChanged: duration <= 0

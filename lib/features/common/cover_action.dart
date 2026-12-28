@@ -9,6 +9,8 @@ import '../../shared/ui/platform_style.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import 'source_session.dart';
+import '../../shared/appearance/app_locale.dart';
+import '../../l10n/l10n.dart';
 
 String watchCoverSourceName(WidgetRef ref, String sourceId) =>
     ref.watch(
@@ -19,7 +21,7 @@ String watchCoverSourceName(WidgetRef ref, String sourceId) =>
             ?.name,
       ),
     ) ??
-    '未知源';
+    ref.watch(l10nProvider).unknownSource;
 
 /// 源在清单里声明的封面比例；源不存在或没有声明时为竖版。
 CoverShape watchCoverShape(WidgetRef ref, String sourceId) =>
@@ -70,7 +72,7 @@ class CoverAction extends StatelessWidget {
         this.actions ??
         [
           AppDialogAction(
-            label: '打开',
+            label: context.l10n.open,
             icon: Icons.open_in_new,
             onPressed: () => onTap,
           ),

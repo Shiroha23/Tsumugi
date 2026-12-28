@@ -5,13 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/registry/providers.dart';
-import 'package:tsumugi/sources/runtime/source_error_text.dart';
+import 'package:tsumugi/shared/source_error_text.dart';
 import 'package:tsumugi/sources/runtime/source_runtime.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../core/network/mock_support.dart';
 import '../../core/storage/test_database.dart';
 import 'runtime_support.dart';
+import '../../support/l10n.dart';
 
 void main() {
   late AppDatabase db;
@@ -128,7 +129,7 @@ void main() {
       final error = await read('com.example.a')
           .then<Object?>((_) => null, onError: (Object e) => e);
       expect(error, isA<SourceUnavailableException>());
-      expect(describeSourceError(error!).title, '源未安装或已被删除');
+      expect(describeSourceError(error!, zh).title, '源未安装或已被删除');
     });
 
     test('创建失败不缓存，下次重试', () async {
@@ -318,29 +319,38 @@ void main() {
 
   test('describeSourceError：§6 错误码的中文提示', () {
     expect(
-      describeSourceError(const SourceException(SourceErrorCode.http, 'x', 503))
-          .title,
+      describeSourceError(
+        const SourceException(SourceErrorCode.http, 'x', 503),
+        zh,
+      ).title,
       '服务器返回错误（HTTP 503）',
     );
     final challenge = describeSourceError(
       const SourceException(SourceErrorCode.challenge),
+      zh,
     );
     expect(challenge.title, '需要验证');
     expect(challenge.needsVerification, isTrue);
     final login = describeSourceError(
       const SourceException(SourceErrorCode.loginRequired),
+      zh,
     );
     expect(login.title, '需要登录');
     expect(login.needsVerification, isTrue);
     expect(
-      describeSourceError(const SourceException(SourceErrorCode.network))
-          .needsVerification,
+      describeSourceError(
+        const SourceException(SourceErrorCode.network),
+        zh,
+      ).needsVerification,
       isFalse,
     );
     expect(
-      describeSourceError(const SourceException(SourceErrorCode.network)).title,
+      describeSourceError(
+        const SourceException(SourceErrorCode.network),
+        zh,
+      ).title,
       '网络错误或超时',
     );
-    expect(describeSourceError(MediaType.comic).title, '未知错误');
+    expect(describeSourceError(MediaType.comic, zh).title, '未知错误');
   });
 }

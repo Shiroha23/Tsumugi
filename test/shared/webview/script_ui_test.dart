@@ -12,6 +12,7 @@ import 'package:tsumugi/sources/script/script_ui.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import 'webview_fakes.dart';
+import '../../support/l10n.dart';
 
 void main() {
   group('WebViewScriptUi', () {
@@ -29,6 +30,7 @@ void main() {
       foreground = true;
       toasts = [];
       ui = WebViewScriptUi(
+        l10n: zhL10n,
         verifier: SourceVerifier(
           launcher: launcher,
           cookies: store,

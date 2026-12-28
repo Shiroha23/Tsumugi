@@ -11,8 +11,8 @@ const _materialUnitHeight = 52.0;
 const _tagsBesideCover = 4;
 
 /// 主按钮第二行：「第 12 话 · 第 9 页」「第 3 集 · 12:34」。
-String _materialProgress(ItemProgress p) =>
-    [p.unitTitle, ?_progressPosition(p)].join(' · ');
+String _materialProgress(ItemProgress p, AppLocalizations l10n) =>
+    [p.unitTitle, ?_progressPosition(p, l10n)].join(' · ');
 
 TextStyle _materialTitleStyle(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall!.copyWith(height: 30 / 24);
@@ -137,14 +137,14 @@ class _MaterialDetailFrame extends StatelessWidget {
       children: [
         leading ??
             AppIconButton(
-              label: '返回',
+              label: context.l10n.back,
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () => Navigator.of(context).maybePop(),
             ),
         const Spacer(),
         if (menu.isNotEmpty)
           AppMenuButton<DetailAction>(
-            tooltip: '更多',
+            tooltip: context.l10n.more,
             items: [
               for (final action in menu)
                 AppMenuItem(
@@ -277,8 +277,8 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
       ),
     );
     final status = [
-      ?_statusLabel(detail.status),
-      if (detail.updatedAt case final updated?) '更新于 $updated',
+      ?_statusLabel(detail.status, context.l10n),
+      if (detail.updatedAt case final updated?) context.l10n.updatedAt(updated),
     ].join(' · ');
     final tags = detail.tags.isEmpty
         ? null
@@ -352,7 +352,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         title: Semantics(
           header: true,
           child: Text(
-            '章节（${units.length}）',
+            context.l10n.chaptersCount(units.length),
             style: AppTypography.of(context).groupTitle,
           ),
         ),
@@ -360,7 +360,11 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           variant: AppButtonVariant.text,
           icon: columns == null ? const Icon(Icons.swap_vert) : null,
           onPressed: widget.onToggleOrder,
-          child: Text(widget.descending ? '倒序' : '正序'),
+          child: Text(
+            widget.descending
+                ? context.l10n.descending
+                : context.l10n.ascending,
+          ),
         ),
       ),
       if (widget.groups.length > 1)
@@ -373,7 +377,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
               children: [
                 for (final (i, group) in widget.groups.indexed)
                   AppChoiceChip(
-                    label: Text(group.name),
+                    label: Text(groupText(context.l10n, group.name)),
                     selected: i == widget.group,
                     onSelected: (_) => widget.onGroup(i),
                   ),
@@ -382,8 +386,12 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           ),
         ),
       if (units.isEmpty)
-        const SliverToBoxAdapter(
-          child: MaterialStatusView(icon: Icons.list, title: '没有章节', top: 24),
+        SliverToBoxAdapter(
+          child: MaterialStatusView(
+            icon: Icons.list,
+            title: context.l10n.noChapters,
+            top: 24,
+          ),
         )
       else if (columns == null)
         SliverList.builder(
@@ -416,30 +424,35 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
 
   bool _isRead(Unit unit) => widget.read.contains(unit.id);
 
-  String? _titleLabel(Unit unit) =>
-      _isRead(unit) && !_isCurrent(unit) ? '${unit.title}，已读' : null;
+  String? _titleLabel(Unit unit) => _isRead(unit) && !_isCurrent(unit)
+      ? context.l10n.unitReadLabel(unit.title)
+      : null;
 
   /// 当前章节的「读到第 9 页」。
   String? _position(Unit unit) {
     if (!_isCurrent(unit)) return null;
     final progress = widget.progress!;
-    final position = _progressPosition(progress);
+    final position = _progressPosition(progress, context.l10n);
     if (progress.item.mediaType == MediaType.video) {
-      return position == null ? '上次看到' : '看到 $position';
+      return position == null
+          ? context.l10n.lastWatchedHere
+          : context.l10n.watchedTo(position);
     }
-    return position == null ? '上次读到' : '读到$position';
+    return position == null
+        ? context.l10n.lastReadHere
+        : context.l10n.readTo(position);
   }
 
   Widget? _downloadMark(Unit unit) => switch (widget.downloads[unit.id]) {
-    DownloadStatus.done => const AppIcon(
+    DownloadStatus.done => AppIcon(
       Icons.download_outlined,
       size: 18,
-      semanticLabel: '已下载',
+      semanticLabel: context.l10n.downloaded,
     ),
-    DownloadStatus.queued || DownloadStatus.running => const AppIcon(
+    DownloadStatus.queued || DownloadStatus.running => AppIcon(
       Icons.downloading,
       size: 18,
-      semanticLabel: '下载中',
+      semanticLabel: context.l10n.downloading,
     ),
     _ => null,
   };

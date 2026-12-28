@@ -8,6 +8,9 @@ import '../../../sources/registry/providers.dart';
 import '../../sources/labels.dart';
 import '../../sources/material_source_views.dart';
 import '../../sources/source_permissions.dart';
+import '../../../l10n/l10n.dart';
+import '../../../l10n/app_text_l10n.dart';
+import '../../../shared/source_error_text.dart';
 
 /// 预览并确认安装同步来的源（architecture §4.6）：与本地导入一样展示名称、版本与将访问的主机；
 /// 更新时同时列出新增主机与登录存储键，勾选一次即可确认（同 §4.4）。
@@ -51,9 +54,15 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       final preview = await _service.preparePending(widget.pending);
       if (mounted) setState(() => _preview = preview);
     } on SourceImportException catch (e) {
-      if (mounted) setState(() => _errors = e.messages);
+      if (mounted) {
+        setState(
+          () => _errors = [
+            for (final message in e.messages) context.l10n.text(message),
+          ],
+        );
+      }
     } catch (e) {
-      if (mounted) setState(() => _errors = ['$e']);
+      if (mounted) setState(() => _errors = [errorText(e, context.l10n)]);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -68,9 +77,15 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       await _service.installPending(widget.pending, _preview!);
       if (mounted) Navigator.of(context).pop(true);
     } on SourceImportException catch (e) {
-      if (mounted) setState(() => _errors = e.messages);
+      if (mounted) {
+        setState(
+          () => _errors = [
+            for (final message in e.messages) context.l10n.text(message),
+          ],
+        );
+      }
     } catch (e) {
-      if (mounted) setState(() => _errors = ['$e']);
+      if (mounted) setState(() => _errors = [errorText(e, context.l10n)]);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,8 +101,12 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<bool>(
       sheet: true,
-      subtitle: const Text('这个源来自同步文件，不是你在本机导入的。只安装你信任的源。'),
-      title: Text(widget.pending.isUpdate ? '更新同步来的源' : '安装同步来的源'),
+      subtitle: Text(context.l10n.pendingSourceWarning),
+      title: Text(
+        widget.pending.isUpdate
+            ? context.l10n.updateSyncedSource
+            : context.l10n.installSyncedSource,
+      ),
       content: SizedBox(
         width: 520,
         child: Column(
@@ -110,12 +129,14 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       actions: [
         AppDialogAction<bool>(
           onPressed: _busy ? null : () => false,
-          label: '取消',
+          label: context.l10n.cancel,
         ),
         AppDialogAction<bool>.stayOpen(
           isDefault: true,
           onPressed: canInstall ? _install : null,
-          label: widget.pending.isUpdate ? '更新' : '安装',
+          label: widget.pending.isUpdate
+              ? context.l10n.update
+              : context.l10n.install,
         ),
       ],
     );
@@ -128,7 +149,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         p,
         origin: origin == null || origin.isEmpty
             ? null
-            : '$origin（同步文件中记录，未验证）',
+            : context.l10n.syncedOriginUnverified(origin),
       ),
       if (p.needsPermissionConfirmation) ...[
         const SizedBox(height: 10),
@@ -143,10 +164,10 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     onChanged: _busy ? null : (v) => setState(() => _permissionsConfirmed = v),
     title: Text(
       p.newLoginStorageKeys.isEmpty
-          ? '允许访问新增的 ${p.newHosts.length} 个主机'
+          ? context.l10n.allowNewHosts(p.newHosts.length)
           : p.newHosts.isEmpty
-          ? '允许读取上方新增的网页存储键'
-          : '允许访问新增主机并读取新增的网页存储键',
+          ? context.l10n.allowNewStorageKeys
+          : context.l10n.allowNewHostsAndKeys,
     ),
   );
 
@@ -159,7 +180,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         : '${p.existing!.version} → ${m.version}';
     final origin = widget.pending.originUrl;
     return [
-      Text('这个源来自同步文件，不是你在本机导入的。只安装你信任的源。', style: theme.textTheme.bodySmall),
+      Text(context.l10n.pendingSourceWarning, style: theme.textTheme.bodySmall),
       const SizedBox(height: 12),
       Row(
         children: [
@@ -169,14 +190,14 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         ],
       ),
       const SizedBox(height: 8),
-      _Row('类型', m.type.label),
-      _Row('版本', version),
-      _Row('引擎', m.engine.label),
+      _Row(context.l10n.type, m.type.label(context.l10n)),
+      _Row(context.l10n.version, version),
+      _Row(context.l10n.engine, m.engine.label(context.l10n)),
       _Row('ID', m.id),
       if (origin != null && origin.isNotEmpty)
-        _Row('来源', '$origin（同步文件中记录，未验证）'),
+        _Row(context.l10n.origin, context.l10n.syncedOriginUnverified(origin)),
       const SizedBox(height: 12),
-      Text('将访问的主机', style: theme.textTheme.titleSmall),
+      Text(context.l10n.hostsToAccess, style: theme.textTheme.titleSmall),
       const SizedBox(height: 4),
       for (final host in p.hosts)
         Padding(
@@ -193,7 +214,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
               const SizedBox(width: 8),
               Expanded(
                 child: AppSelectableText(
-                  added.contains(host) ? '$host（新增）' : host,
+                  added.contains(host) ? context.l10n.newItem(host) : host,
                   style: added.contains(host)
                       ? TextStyle(
                           color: theme.colorScheme.error,
@@ -210,7 +231,7 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
       for (final w in p.warnings)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(w, style: theme.textTheme.bodySmall),
+          child: Text(context.l10n.text(w), style: theme.textTheme.bodySmall),
         ),
     ];
   }

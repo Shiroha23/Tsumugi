@@ -8,6 +8,8 @@ import 'package:flutter/services.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'media_session_channel.dart';
+import '../../l10n/l10n.dart';
+import '../appearance/app_locale.dart';
 
 sealed class MediaCommand {
   const MediaCommand();
@@ -97,7 +99,8 @@ abstract interface class MediaSessionController {
 }
 
 class MethodChannelMediaSessionController implements MediaSessionController {
-  MethodChannelMediaSessionController([
+  MethodChannelMediaSessionController(
+    this._l10n, [
     this._channel = const MethodChannel(mediaSessionChannelName),
   ]) {
     _unlisten = listenToMediaSessionChannel(
@@ -113,6 +116,9 @@ class MethodChannelMediaSessionController implements MediaSessionController {
   }
 
   final MethodChannel _channel;
+
+  /// 系统媒体控件文字用的当前语言。
+  final AppLocalizations Function() _l10n;
   final _commands = StreamController<MediaCommand>.broadcast();
   final _unavailable = StreamController<void>.broadcast();
   late final void Function() _unlisten;
@@ -152,8 +158,19 @@ class MethodChannelMediaSessionController implements MediaSessionController {
 
   @override
   Future<bool> activate() async {
+    final l10n = _l10n();
     try {
-      return await _channel.invokeMethod<bool>('session.activate') == true;
+      return await _channel.invokeMethod<bool>('session.activate', {
+            'channelName': l10n.notificationChannelPlayback,
+            'loading': l10n.loadingMedia,
+            'previous': l10n.previousEpisode,
+            'skipBackward': l10n.skipBackward,
+            'pause': l10n.pause,
+            'play': l10n.play,
+            'skipForward': l10n.skipForward,
+            'next': l10n.nextEpisode,
+          }) ==
+          true;
     } on MissingPluginException {
       return false;
     } on Object catch (e) {
@@ -235,7 +252,9 @@ final mediaSessionControllerProvider = Provider<MediaSessionController>((ref) {
   if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) {
     return const NoopMediaSessionController();
   }
-  final controller = MethodChannelMediaSessionController();
+  final controller = MethodChannelMediaSessionController(
+    () => ref.read(l10nProvider),
+  );
   ref.onDispose(controller.dispose);
   return controller;
 });

@@ -7,6 +7,7 @@ import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../../../tool/mock_server/mock_server.dart';
 import '../../core/storage/test_database.dart';
+import '../../support/l10n.dart';
 
 Matcher _throwsKind(RepositoryErrorKind kind) =>
     throwsA(isA<RepositoryException>().having((e) => e.kind, 'kind', kind));
@@ -116,7 +117,7 @@ void main() {
       var saved = (await service.get(repo.url))!;
       expect(saved.lastCheckedAt!.toUtc(), now);
       expect(saved.lastError, RepositoryErrorKind.http);
-      expect(saved.lastErrorMessage, contains('404'));
+      expect(saved.lastErrorMessage, saysZh(contains('404')));
       expect(saved.entries.single.version, '1.0.0', reason: '保留离线可浏览的索引');
 
       server.liveRepository = 'flow-v2';

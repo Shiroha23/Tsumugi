@@ -8,6 +8,7 @@ import '../../shared/ui/material_layout.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'material_source_views.dart';
+import '../../l10n/l10n.dart';
 
 /// 安卓的源排序（android.md §5.5、画板 A2-12）：所有类型排成一列，拖动后立即保存。
 class MaterialSourceSortPage extends ConsumerStatefulWidget {
@@ -40,9 +41,9 @@ class _MaterialSourceSortPageState
         : all;
     void close() => Navigator.of(context).pop();
     return AppPage(
-      title: '排序',
+      title: context.l10n.sort,
       leading: AppIconButton(
-        label: '关闭',
+        label: context.l10n.close,
         icon: const Icon(Icons.close),
         onPressed: close,
       ),
@@ -53,7 +54,7 @@ class _MaterialSourceSortPageState
             child: AppButton(
               variant: AppButtonVariant.text,
               onPressed: close,
-              child: const Text('完成'),
+              child: Text(context.l10n.done),
             ),
           ),
         ),
@@ -66,7 +67,7 @@ class _MaterialSourceSortPageState
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
                 child: Text(
-                  '拖动排序。启动台与宽屏导航轨里的常用源也按这个顺序，最近打开过的源排在前面。',
+                  context.l10n.sortNote,
                   style: AppTypography.of(context).supporting,
                 ),
               ),
@@ -101,14 +102,18 @@ class _MaterialSourceSortPageState
     count: count,
     child: MaterialSourceRow(
       name: source.name,
-      subtitle: 'v${source.version} · ${source.type.label}',
+      subtitle: 'v${source.version} · ${source.type.label(context.l10n)}',
       // 触控区 48，图标仍与其他行的行尾对齐。
       padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
       trailing: ReorderableDragStartListener(
         index: index,
-        child: const SizedBox.square(
+        child: SizedBox.square(
           dimension: 48,
-          child: AppIcon(Icons.drag_indicator, size: 24, semanticLabel: '拖动排序'),
+          child: AppIcon(
+            Icons.drag_indicator,
+            size: 24,
+            semanticLabel: context.l10n.dragToSort,
+          ),
         ),
       ),
     ),
