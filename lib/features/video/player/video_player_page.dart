@@ -106,6 +106,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
       unitTitle: _unitTitle,
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
+      fullscreenBack: _missing || _error != null || _playerError != null,
       actions: cupertino ? const [] : _touchActions(),
       barItems: cupertino ? _barItems() : const [],
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),

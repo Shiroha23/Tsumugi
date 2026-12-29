@@ -63,6 +63,17 @@ class _PageState extends State<_Page> {
   );
 }
 
+VideoWideContent _wide(Widget Function({Widget? info}) panel) {
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
+  return (
+    info: const SizedBox(height: 200),
+    episodes: panel(),
+    stacked: (player) => panel(info: player),
+    controller: scroll,
+  );
+}
+
 class _Counter extends StatefulWidget {
   const _Counter();
 
@@ -184,23 +195,26 @@ void main() {
                 // 测试尺寸对应 Windows 自绘标题栏下方的内容区。
                 appBar: appBar,
                 player: player,
-                panel: VideoEpisodePanel(
-                  playlist: VideoPlaylist(
-                    const Detail(
-                      id: 'video',
-                      title: '作品',
-                      groups: [
-                        UnitGroup(
-                          name: '线路 1',
-                          units: [Unit(id: 'episode', title: '第 1 集')],
-                        ),
-                      ],
+                wide: _wide(
+                  ({info}) => VideoEpisodePanel(
+                    info: info,
+                    playlist: VideoPlaylist(
+                      const Detail(
+                        id: 'video',
+                        title: '作品',
+                        groups: [
+                          UnitGroup(
+                            name: '线路 1',
+                            units: [Unit(id: 'episode', title: '第 1 集')],
+                          ),
+                        ],
+                      ),
                     ),
+                    current: (line: 0, index: 0),
+                    readUnitIds: const {},
+                    onOpen: (_) {},
+                    onSwitchLine: (_) {},
                   ),
-                  current: (line: 0, index: 0),
-                  readUnitIds: const {},
-                  onOpen: (_) {},
-                  onSwitchLine: (_) {},
                 ),
                 onExitFullscreen: () {},
               ),
@@ -260,68 +274,14 @@ void main() {
       expect(ui.calls, [SystemUiMode.edgeToEdge, <DeviceOrientation>[]]);
     });
 
-    testWidgets('宽屏时面板在右侧', (tester) async {
-      tester.view.physicalSize = const Size(1200, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final controller = VideoFullscreenController(systemUi: FakeSystemUi());
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(MaterialApp(home: _Page(controller: controller)));
-      final player = tester.getTopLeft(find.text('播放器 0'));
-      final panel = tester.getTopLeft(find.text('选集面板'));
-      expect(panel.dx, greaterThan(player.dx));
-    });
-
     testWidgets('Fluent 宽 900 时右侧面板宽 300', (tester) async {
       await pumpFluentLayout(tester, const Size(900, 800));
       final player = tester.getRect(find.byKey(playerKey));
       final panel = tester.getRect(find.byType(VideoEpisodePanel));
 
-      expect(panel.left, player.right);
+      expect(panel.left, player.right + videoFluentMargin);
       expect(panel.top, player.top);
       expect(panel.width, 300);
-    });
-
-    for (final width in [899.0, 600.0]) {
-      testWidgets('Fluent 宽 ${width.toInt()} 时视频满宽且面板在下方', (tester) async {
-        await pumpFluentLayout(tester, Size(width, 800));
-        final player = tester.getRect(find.byKey(playerKey));
-        final panel = tester.getRect(find.byType(VideoEpisodePanel));
-
-        expect(player.width, width);
-        expect(player.height, closeTo(width * 9 / 16, 0.001));
-        expect(panel.top, greaterThanOrEqualTo(player.bottom));
-        expect(panel.bottom, 800);
-      });
-    }
-
-    testWidgets('Fluent 600×300 时视频占满高度，右侧面板宽 300', (tester) async {
-      await pumpFluentLayout(tester, const Size(600, 300));
-      expect(tester.takeException(), isNull);
-
-      final player = tester.getRect(find.byKey(playerKey));
-      final panel = tester.getRect(find.byType(VideoEpisodePanel));
-      expect(player.size, const Size(300, 300));
-      expect(panel.left, player.right);
-      expect(panel.top, player.top);
-      expect(panel.width, 300);
-    });
-
-    testWidgets('Fluent 满宽视频下方至少留 144 时才上下排列', (tester) async {
-      await pumpFluentLayout(tester, const Size(600, 600 * 9 / 16 + 144));
-      final playerFinder = find.byKey(playerKey);
-      final panelFinder = find.byType(VideoEpisodePanel);
-      final player = tester.getRect(playerFinder);
-      final panel = tester.getRect(panelFinder);
-      expect(player.size, const Size(600, 600 * 9 / 16));
-      expect(panel.top, player.bottom);
-      expect(panel.height, 144);
-
-      await pumpFluentLayout(tester, const Size(600, 481));
-      expect(tester.getSize(playerFinder), const Size(300, 481));
-      expect(tester.getTopLeft(panelFinder), tester.getTopRight(playerFinder));
-      expect(tester.getSize(panelFinder).width, 300);
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Fluent 600×300 和 600×800 的播放进度条完整显示', (tester) async {

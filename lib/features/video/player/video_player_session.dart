@@ -304,22 +304,23 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     _followOrientation(current: ModalRoute.isCurrentOf(context) ?? true);
   }
 
-  /// 手机横过来直接全屏，转回竖屏退出（architecture §5.2「移动端全屏」）。
+  /// 手机横着就是全屏，转回竖屏退出（architecture §5.2「移动端全屏」）。
   void _followOrientation({required bool current}) {
     // 上面盖着别的页面或菜单时先不动，关闭后再处理。
     if (!_touch || !current) return;
     final landscape = isPhoneLandscape(View.of(context));
     if (landscape == _landscape) return;
-    // 出错时不进全屏，重新加载时再处理。
-    if (landscape && (_missing || _error != null || _playerError != null)) {
-      return;
-    }
     _landscape = landscape;
     if (landscape) {
       _fullscreen.enterByRotation().ignore();
     } else if (_fullscreen.byRotation) {
       _fullscreen.exit(phone: false).ignore();
     }
+  }
+
+  /// 出错时退出用按钮进入的全屏；手机横着时仍铺满整屏。
+  void _exitFullscreenOnError() {
+    if (!_fullscreen.byRotation) _exitFullscreen();
   }
 
   void _exitFullscreen() {
@@ -372,7 +373,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     }
     _begin();
     _player.pause().ignore();
-    _exitFullscreen();
+    _exitFullscreenOnError();
     setState(() => _missing = true);
   }
 
@@ -512,7 +513,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
             : backgroundPlaybackError(error, context.l10n),
       );
     }
-    _exitFullscreen();
+    _exitFullscreenOnError();
     setState(() {
       if (error != null) {
         _error = error;
@@ -805,7 +806,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     }
     _backgroundLoad = false;
     _mediaSession?.failed(backgroundPlaybackError(e, context.l10n));
-    _exitFullscreen();
+    _exitFullscreenOnError();
     setState(() {
       _error = e;
       _loading = false;

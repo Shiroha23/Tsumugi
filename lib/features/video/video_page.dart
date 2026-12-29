@@ -11,6 +11,8 @@ import '../../sources/model/common.dart';
 import '../../sources/runtime/source_runtime.dart';
 import '../common/detail/media_detail_provider.dart';
 import 'player/video_page_data.dart';
+import 'player/material_video_controls.dart';
+import 'player/video_fullscreen.dart';
 import 'player/video_page_frame.dart';
 import 'player/video_player_detail.dart';
 import 'player/video_player_page.dart';
@@ -121,6 +123,27 @@ class _VideoPageState extends ConsumerState<VideoPage> {
 
   Widget _error(BuildContext context, Object error) {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+    // 手机横着时与播放出错一样，说明铺满整屏。
+    MediaQuery.sizeOf(context);
+    if (!fluent && isPhoneLandscape(View.of(context))) {
+      return VideoPageFrame(
+        data: watchVideoPageData(
+          context,
+          ref,
+          sourceId: widget.sourceId,
+          itemId: widget.itemId,
+          title: widget.preview?.title,
+          data: null,
+          preview: widget.preview,
+          playlist: null,
+        ),
+        player: VideoPlayerError(
+          error: error,
+          sourceId: widget.sourceId,
+          onRetry: _retry,
+        ),
+      );
+    }
     final title = widget.preview?.title ?? '';
     final page = AppPage(
       title: fluent ? (title.isEmpty ? context.l10n.video : title) : null,

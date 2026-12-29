@@ -37,6 +37,11 @@ void main() {
       _ when size.height < 480 => const FakeViewPadding(left: 32, bottom: 16),
       _ => const FakeViewPadding(top: 32, bottom: 24),
     };
+    // 手机的窗口占满屏幕：横着时会全屏。
+    if (style != AppPlatformStyle.fluent) {
+      tester.view.display.size = size;
+      addTearDown(tester.view.display.reset);
+    }
     if (locale != null) {
       tester.platformDispatcher.localesTestValue = [locale];
     }
@@ -191,12 +196,6 @@ void main() {
           detail: null,
           loading: false,
           sheet: false,
-        ),
-        'landscape-sheet': (
-          const Size(844, 390),
-          detail: null,
-          loading: false,
-          sheet: true,
         ),
         'tablet': (
           const Size(1280, 800),

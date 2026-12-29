@@ -12,7 +12,6 @@ import 'package:tsumugi/features/video/player/cupertino_video_controls.dart';
 import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
-import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -383,44 +382,6 @@ void main() {
       expect(find.text('-12:06'), findsOneWidget);
       expect(tester.getSize(find.byType(CupertinoTrackSlider)).height, 44);
       expect(findTooltip('全屏'), findsOneWidget);
-    });
-
-    testWidgets('手机横屏、不全屏：画面与剧集左右排列，不溢出', (tester) async {
-      await _pump(
-        tester,
-        VideoPlayerLayout(
-          fullscreen: false,
-          onExitFullscreen: () {},
-          appBar: AppBar(title: const Text('第七个夏天')),
-          player: const Placeholder(key: ValueKey('player')),
-          panel: const Placeholder(key: ValueKey('panel')),
-        ),
-        size: const Size(844, 390),
-      );
-      expect(tester.takeException(), isNull);
-      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
-      expect((panel.left, panel.width), (844 - 320, 320));
-      expect(
-        tester.getRect(find.byKey(const ValueKey('player'))).right,
-        panel.left,
-      );
-    });
-
-    testWidgets('左右布局：剧集让出右侧的刘海，宽度不变', (tester) async {
-      await _pump(
-        tester,
-        VideoPlayerLayout(
-          fullscreen: false,
-          onExitFullscreen: () {},
-          appBar: AppBar(title: const Text('第七个夏天')),
-          player: const Placeholder(key: ValueKey('player')),
-          panel: const Placeholder(key: ValueKey('panel')),
-        ),
-        size: const Size(844, 390),
-        padding: const EdgeInsets.fromLTRB(59, 0, 59, 21),
-      );
-      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
-      expect((panel.right, panel.width), (844 - 59, 320));
     });
 
     testWidgets('左右布局、不全屏时，控件条让出刘海与底部横条', (tester) async {

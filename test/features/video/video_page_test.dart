@@ -15,7 +15,9 @@ import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/features/video/player/video_detail_sheet.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_page_info.dart';
+import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/common/search_item_tile.dart';
 import 'package:tsumugi/features/library/library_page.dart';
@@ -762,7 +764,7 @@ void main() {
     }
   });
 
-  testWidgets('手机：横过来直接全屏，转回竖屏退出；分屏与平板不自动全屏', (tester) async {
+  testWidgets('手机：横着就是全屏，转回竖屏退出；分屏与平板不自动全屏', (tester) async {
     for (final style in _phones) {
       final (app, players) = await videoApp(tester, style: style);
       final display = tester.view.display;
@@ -789,13 +791,14 @@ void main() {
       await turn(portrait);
       expect(fullscreen(), isFalse, reason: style.name);
 
-      // 手动退出后手机还横着：不会又弹回全屏；转回竖屏再横过来才进入。
+      // 返回先退出全屏、锁回竖屏，不离开页面；转过来之前画面仍铺满，不会闪出别的排列。
       await turn(landscape);
       await tester.binding.handlePopRoute();
       await pumpFrames(tester);
-      expect(fullscreen(), isFalse, reason: style.name);
+      expect(fullscreen(), isTrue, reason: style.name);
       expect(find.byType(VideoPlayerPage), findsOneWidget);
       await turn(portrait);
+      expect(fullscreen(), isFalse, reason: style.name);
       await turn(landscape);
       expect(fullscreen(), isTrue, reason: style.name);
       await turn(portrait);
@@ -820,7 +823,70 @@ void main() {
     }
   });
 
-  testWidgets('手机：播放出错时横过来不全屏，重试后全屏', (tester) async {
+  testWidgets('手机横着：加载中、出错、没有剧集时也铺满整屏，都能返回', (tester) async {
+    const landscape = Size(844, 390);
+    const network = SourceException(SourceErrorCode.network);
+    final never = Completer<Never>();
+    final cases =
+        <
+          String,
+          ({
+            Future<Detail> Function(String)? detail,
+            Future<MediaContent> Function(String)? content,
+          })
+        >{
+          '正在取详情': (detail: (_) => never.future, content: null),
+          '详情取不到': (detail: (_) async => throw network, content: null),
+          '没有剧集': (
+            detail: (_) async => const Detail(id: videoItem, title: videoTitle),
+            content: null,
+          ),
+          '正在取视频': (detail: null, content: (_) => never.future),
+          '播放出错': (detail: null, content: (_) async => throw network),
+        };
+    for (final style in _phones) {
+      for (final MapEntry(key: name, value: value) in cases.entries) {
+        final (app, _) = await videoApp(
+          tester,
+          style: style,
+          size: landscape,
+          onDetail: value.detail,
+          onContent: value.content,
+          app: styledVideoApp(style, Brightness.light, 1),
+        );
+        tester.view.display.size = landscape;
+        addTearDown(tester.view.display.reset);
+        final from = app.router.state.uri.path;
+        openItem(app);
+        await pumpFrames(tester, 20);
+        final reason = '${style.name} $name';
+        expect(tester.takeException(), isNull, reason: reason);
+        expect(
+          tester
+              .widget<VideoPlayerLayout>(find.byType(VideoPlayerLayout))
+              .fullscreen,
+          isTrue,
+          reason: reason,
+        );
+        await shot(
+          tester,
+          find.byKey(videoShotBoundary),
+          'land-${style.name}-${cases.keys.toList().indexOf(name)}',
+        );
+        // 左上角的返回按钮：转动进入的先退出全屏，其余直接离开。
+        await tester.tap(findTooltip('退出全屏').hitTestable());
+        await pumpFrames(tester, 20);
+        if (find.byType(VideoPage).evaluate().isNotEmpty) {
+          app.router.pop();
+          await pumpFrames(tester, 20);
+        }
+        expect(app.router.state.uri.path, from, reason: reason);
+        await closeVideoApp(tester, app);
+      }
+    }
+  });
+
+  testWidgets('手机：播放出错时横过来也全屏，重试后接着播', (tester) async {
     var fail = true;
     final (app, _) = await videoApp(
       tester,
@@ -838,12 +904,50 @@ void main() {
     bool fullscreen() => tester
         .widget<VideoPlayerLayout>(find.byType(VideoPlayerLayout))
         .fullscreen;
-    expect(fullscreen(), isFalse);
+    expect(fullscreen(), isTrue);
     fail = false;
     await tester.tap(find.text('重试'));
     await pumpFrames(tester);
     expect(fullscreen(), isTrue);
+    expect(find.byType(VideoPlayerError), findsNothing);
     await closeVideoApp(tester, app);
+  });
+
+  testWidgets('手机分屏、窗口较矮：画面、作品名与选集一起滚动，面板能打开', (tester) async {
+    for (final style in _phones) {
+      final (app, _) = await videoApp(
+        tester,
+        style: style,
+        size: const Size(390, 400),
+        app: styledVideoApp(style, Brightness.light, 1),
+      );
+      tester.view.display.size = const Size(390, 844);
+      addTearDown(tester.view.display.reset);
+      openItem(app);
+      await pumpFrames(tester, 20);
+      expect(tester.takeException(), isNull, reason: style.name);
+      final layout = tester.widget<VideoPlayerLayout>(
+        find.byType(VideoPlayerLayout),
+      );
+      expect(layout.fullscreen, isFalse);
+      final player = find.byType(VideoTouchControls);
+      expect(tester.getSize(player).width, 390);
+      final top = tester.getTopLeft(player).dy;
+      await shot(tester, find.byKey(videoShotBoundary), 'split-${style.name}');
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      await shot(
+        tester,
+        find.byKey(videoShotBoundary),
+        'split-${style.name}-sheet',
+      );
+      await tester.tap(findTooltip('关闭'));
+      await pumpFrames(tester, 20);
+      await tester.dragFrom(const Offset(200, 380), const Offset(0, -150));
+      await pumpFrames(tester, 20);
+      expect(tester.getTopLeft(player).dy, lessThan(top - 100));
+      await closeVideoApp(tester, app);
+    }
   });
 
   testWidgets('手机：选集多时打开就滚到正在播放的一集，作品名与标题不动', (tester) async {

@@ -37,34 +37,38 @@ typedef VideoWideContent = ({
 ///
 /// - 平板与 Windows（给了 [wide]）：16:9 的画面与信息一起滚动。宽 ≥ 900 时选集在右栏；
 ///   更窄时选集接在信息下面，也一起滚动。
-/// - 手机：满宽 16:9 的画面固定在上方，[panel] 占据剩余高度；下方不足 144（如手机横屏）时，
-///   画面在左，[sidePanel] 在右。
-/// - 全屏：只有黑底上的播放器；返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
+/// - 手机：满宽 16:9 的画面固定在上方，[panel] 占据剩余高度；下方不足 144（分屏）时用 [stacked]，
+///   整页一起滚动。
+/// - 全屏：只有黑底上的播放器；[exitsFullscreen] 时返回键 / 返回手势先调用 [onExitFullscreen]，不离开页面。
 ///
-/// 右栏 Fluent 宽 300，其他样式宽 320。[player] 应带 `GlobalKey`，切换时保留状态。
+/// 平板与 Windows 的右栏：Fluent 宽 300，其他样式宽 320。[player] 应带 `GlobalKey`，切换时保留状态。
 class VideoPlayerLayout extends StatelessWidget {
   const VideoPlayerLayout({
     super.key,
     required this.fullscreen,
+    bool? exitsFullscreen,
     this.appBar,
     this.scaffold,
     required this.player,
     this.panel = const SizedBox.shrink(),
-    Widget? sidePanel,
+    this.stacked,
     this.wide,
     required this.onExitFullscreen,
     this.canPop = true,
     this.onBlockedPop,
-  }) : sidePanel = sidePanel ?? panel;
+  }) : exitsFullscreen = exitsFullscreen ?? fullscreen;
 
   final bool fullscreen;
+
+  /// 返回先退出全屏；为 false 时直接离开页面。
+  final bool exitsFullscreen;
   final PreferredSizeWidget? appBar;
 
   /// 代替默认的 `Scaffold`（iOS 的顶栏由 `AppPage` 生成）。
   final Widget Function(Widget body)? scaffold;
   final Widget player;
   final Widget panel;
-  final Widget sidePanel;
+  final Widget Function(Widget player)? stacked;
   final VideoWideContent? wide;
   final VoidCallback onExitFullscreen;
 
@@ -79,7 +83,7 @@ class VideoPlayerLayout extends StatelessWidget {
       builder: (context, constraints) => _body(context, constraints, fluent),
     );
     return PopScope(
-      canPop: !fullscreen && canPop,
+      canPop: fullscreen ? !exitsFullscreen : canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (fullscreen) {
@@ -157,13 +161,16 @@ class VideoPlayerLayout extends StatelessWidget {
       );
     }
     final height = width * 9 / 16;
-    if (width >= 900 ||
-        constraints.maxHeight - height < _minStackedPanelHeight) {
-      return Row(
-        children: [
-          Expanded(child: inner(right: true)),
-          side(sidePanel),
-        ],
+    if (stacked case final stacked?
+        when constraints.maxHeight - height < _minStackedPanelHeight) {
+      return stacked(
+        SizedBox(
+          height: math.min(
+            height,
+            math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+          ),
+          child: inner(bottom: true),
+        ),
       );
     }
     return Column(
