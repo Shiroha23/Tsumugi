@@ -586,6 +586,23 @@ void main() {
         return hlsCues.contains(t);
       }
 
+      // 每集只有 6 秒，设备慢时前面几步就快播完了：重新打开一集，
+      // 免得字幕还没取完就自动切到下一集，这次选择随之作废。
+      await tester.pumpWidget(const SizedBox());
+      await pumpPage(tester, '/video/api/play/b/1');
+      await pumpUntil(tester, playing, reason: '选 HLS 字幕前重新打开');
+      // 流自带的字幕轨比开始播放稍晚进菜单。
+      await pumpUntil(
+        tester,
+        () => tester
+            .widgetList<AppMenuButton<Object?>>(
+              find.byWidgetPredicate(
+                (w) => w is AppMenuButton && w.tooltip == '字幕',
+              ),
+            )
+            .any((m) => m.items.any((i) => i.label == 'HLS Chinese（内嵌）')),
+        reason: '菜单里有 HLS 字幕轨',
+      );
       await chooseSubtitle(tester, 'HLS Chinese（内嵌）');
       await pumpUntil(tester, sawHlsCue, reason: '中途选中 HLS 字幕轨后显示');
       expect(
