@@ -24,6 +24,15 @@ class FakeSystemUi implements VideoSystemUi {
   @override
   Future<void> setOrientations(List<DeviceOrientation> orientations) async =>
       calls.add(orientations);
+
+  /// 正在等手机竖起来时不为 null。
+  VoidCallback? upright;
+
+  @override
+  VoidCallback watchUpright(VoidCallback onUpright) {
+    upright = onUpright;
+    return () => upright = null;
+  }
 }
 
 /// 播放页的替身：用 [VideoPlayerLayout] 与 [VideoFullscreenController]，播放器是一个计数器（检查状态是否保留）。
@@ -122,6 +131,89 @@ void main() {
       ui.calls.clear();
       await c.exit(phone: false);
       expect(ui.calls, [SystemUiMode.edgeToEdge, <DeviceOrientation>[]]);
+    });
+
+    test('手机退出后竖起来一次就解除竖屏锁定', () async {
+      final ui = FakeSystemUi();
+      final c = VideoFullscreenController(systemUi: ui);
+      await c.enterByRotation();
+      expect(ui.upright, isNull);
+      await c.exit(phone: true);
+      expect(ui.calls.last, portraitOrientations);
+      ui.calls.clear();
+      ui.upright!();
+      expect(ui.calls, [<DeviceOrientation>[]]);
+    });
+
+    test('又进全屏、离开页面时不再等手机竖起来；平板不等', () async {
+      final ui = FakeSystemUi();
+      final c = VideoFullscreenController(systemUi: ui);
+      await c.enter();
+      await c.exit(phone: true);
+      expect(ui.upright, isNotNull);
+      await c.enter();
+      expect(ui.upright, isNull);
+
+      // 退出还没完成就又进了全屏。
+      final exiting = c.exit(phone: true);
+      await c.enter();
+      await exiting;
+      expect(ui.upright, isNull);
+
+      await c.exit(phone: true);
+      expect(ui.upright, isNotNull);
+      await c.restore();
+      expect(ui.upright, isNull);
+
+      await c.enter();
+      await c.exit(phone: false);
+      expect(ui.upright, isNull);
+    });
+
+    testWidgets('原生通道：只在锁定期间且应用在前台时读传感器', (tester) async {
+      const channel = MethodChannel('io.github.tsumugi/posture');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> upright() => messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('upright')),
+        (_) {},
+      );
+
+      var count = 0;
+      const ui = PlatformVideoSystemUi();
+      ui.watchUpright(() => count++);
+      expect(calls, ['start']);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(calls, ['start', 'stop', 'start']);
+      await upright();
+      await upright();
+      expect(count, 1);
+      expect(calls, ['start', 'stop', 'start', 'stop']);
+
+      // 旧的取消不影响新的。
+      final first = ui.watchUpright(() => count += 10);
+      final second = ui.watchUpright(() => count += 100);
+      first();
+      await upright();
+      expect(count, 101);
+      calls.clear();
+      second();
+      expect(calls, isEmpty);
     });
 
     test('转动手机进入：不锁定方向，退出时也不锁定', () async {

@@ -11,6 +11,9 @@ bool isTouchVideoPlatform(TargetPlatform platform) =>
 abstract interface class VideoSystemUi {
   Future<void> setSystemUiMode(SystemUiMode mode);
   Future<void> setOrientations(List<DeviceOrientation> orientations);
+
+  /// 手机竖起来时调用一次 [onUpright]；返回的函数用来取消。
+  VoidCallback watchUpright(VoidCallback onUpright);
 }
 
 class PlatformVideoSystemUi implements VideoSystemUi {
@@ -23,6 +26,48 @@ class PlatformVideoSystemUi implements VideoSystemUi {
   @override
   Future<void> setOrientations(List<DeviceOrientation> orientations) =>
       SystemChrome.setPreferredOrientations(orientations);
+
+  @override
+  VoidCallback watchUpright(VoidCallback onUpright) =>
+      _UprightWatch(onUpright).cancel;
+}
+
+/// 由原生读加速度传感器（锁定方向时界面方向不会变），应用在后台时停止。
+/// 没有原生实现或没有传感器时永远不会回调。
+class _UprightWatch {
+  _UprightWatch(this.onUpright) {
+    _active?.cancel();
+    _active = this;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'upright') return;
+      cancel();
+      onUpright();
+    });
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _invoke('stop'),
+      onShow: () => _invoke('start'),
+    );
+    _invoke('start');
+  }
+
+  static const _channel = OptionalMethodChannel('io.github.tsumugi/posture');
+
+  /// 原生只有一个监听；新的开始时旧的作废，旧的再取消不影响新的。
+  static _UprightWatch? _active;
+
+  final VoidCallback onUpright;
+  late final AppLifecycleListener _lifecycle;
+
+  static void _invoke(String method) =>
+      _channel.invokeMethod<void>(method).ignore();
+
+  void cancel() {
+    if (_active != this) return;
+    _active = null;
+    _lifecycle.dispose();
+    _channel.setMethodCallHandler(null);
+    _invoke('stop');
+  }
 }
 
 const landscapeOrientations = [
@@ -50,7 +95,7 @@ bool isPhoneLandscape(FlutterView view) {
 /// 移动端页面内全屏（architecture §5.2「移动端全屏」）。
 ///
 /// 进入：系统栏 `immersiveSticky`；宽 ≥ 高（或尺寸未知）时锁定横屏，否则锁定竖屏。
-/// 退出：系统栏 `edgeToEdge`，手机锁回竖屏、平板不限制方向。
+/// 退出：系统栏 `edgeToEdge`，手机锁回竖屏、竖起来一次后解除，平板不限制方向。
 /// 手机转到横屏时（[enterByRotation]）不锁定方向，转回竖屏即退出。
 /// [restore]（离开页面）：恢复系统栏并解除方向限制；从未进入过全屏时什么也不做。
 class VideoFullscreenController extends ChangeNotifier {
@@ -62,6 +107,7 @@ class VideoFullscreenController extends ChangeNotifier {
   bool _touched = false;
   bool _byRotation = false;
   bool? _landscape;
+  VoidCallback? _cancelUpright;
 
   bool get isFullscreen => _fullscreen;
 
@@ -74,6 +120,7 @@ class VideoFullscreenController extends ChangeNotifier {
   /// [aspectRatio] 为视频宽 / 高，未知时为 null（按横屏处理）。
   Future<void> enter({double? aspectRatio}) async {
     if (_fullscreen) return;
+    _stopUpright();
     final landscape = aspectRatio == null || aspectRatio >= 1;
     _fullscreen = true;
     _touched = true;
@@ -89,6 +136,7 @@ class VideoFullscreenController extends ChangeNotifier {
   /// 手机转到横屏时进入：只隐藏系统栏，不锁定方向。
   Future<void> enterByRotation() async {
     if (_fullscreen) return;
+    _stopUpright();
     _fullscreen = true;
     _touched = true;
     _byRotation = true;
@@ -97,18 +145,31 @@ class VideoFullscreenController extends ChangeNotifier {
     await systemUi.setSystemUiMode(SystemUiMode.immersiveSticky);
   }
 
-  /// [phone] 为 true 时锁回竖屏，否则不限制方向。
+  /// [phone] 为 true 时锁回竖屏，等手机竖起来再解除；否则不限制方向。
   Future<void> exit({required bool phone}) async {
     if (!_fullscreen) return;
     _fullscreen = false;
     notifyListeners();
     await systemUi.setSystemUiMode(SystemUiMode.edgeToEdge);
     await systemUi.setOrientations(phone ? portraitOrientations : const []);
+    // 等待期间可能又进了全屏，或已离开页面。
+    if (!phone || _fullscreen || !_touched) return;
+    _stopUpright();
+    _cancelUpright = systemUi.watchUpright(() {
+      _cancelUpright = null;
+      systemUi.setOrientations(const []).ignore();
+    });
+  }
+
+  void _stopUpright() {
+    _cancelUpright?.call();
+    _cancelUpright = null;
   }
 
   /// 离开页面时调用（可在 dispose 中调用，不通知监听者）。
   Future<void> restore() async {
     if (!_touched) return;
+    _stopUpright();
     _fullscreen = false;
     _touched = false;
     await systemUi.setSystemUiMode(SystemUiMode.edgeToEdge);
