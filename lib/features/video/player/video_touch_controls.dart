@@ -366,6 +366,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   List<Widget> _cupertinoLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
+    // 全屏的玻璃是原生视图，隐藏时留着。
+    final keepAlive = widget.fullscreen && AppNativeControls.of(context);
     return [
       if (!loading) ...[
         IgnorePointer(
@@ -381,6 +383,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         CupertinoControlsFade(
           // 横向拖动定位时画面中央显示目标时间。
           visible: _visible && _dragTarget == null,
+          keepAlive: keepAlive,
           child: CupertinoVideoControls(
             state: state,
             position: scrub == null
@@ -411,6 +414,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           top: 0,
           child: CupertinoControlsFade(
             visible: _visible || loading,
+            keepAlive: keepAlive,
             child: CupertinoVideoTopBar(
               title: widget.title ?? '',
               subtitle: widget.subtitle ?? '',

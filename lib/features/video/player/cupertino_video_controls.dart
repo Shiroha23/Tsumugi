@@ -26,6 +26,10 @@ EdgeInsets _fullscreenInsets(BuildContext context) {
   );
 }
 
+/// 底部控件条在 iOS 26 起的全屏时用系统的液态玻璃；真机上播放卡顿时，用构建参数
+/// `VIDEO_BAR_GLASS=false` 单独退回 Flutter 画的底色。
+const _barGlass = bool.fromEnvironment('VIDEO_BAR_GLASS', defaultValue: true);
+
 /// 播放键、上一集与下一集、底部控件条。画面压暗由外面画。
 class CupertinoVideoControls extends StatelessWidget {
   const CupertinoVideoControls({
@@ -41,6 +45,7 @@ class CupertinoVideoControls extends StatelessWidget {
     required this.onEnterFullscreen,
     this.subtitles,
     this.onMenuOpenChanged,
+    this.barGlass = _barGlass,
   });
 
   final VideoPlaybackState state;
@@ -60,6 +65,9 @@ class CupertinoVideoControls extends StatelessWidget {
   /// 全屏时控件条里的字幕菜单；没有字幕时为 null。
   final VideoMenu? subtitles;
   final ValueChanged<bool>? onMenuOpenChanged;
+
+  /// 全屏时控件条用系统的液态玻璃。
+  final bool barGlass;
 
   // 控件条看得见的部分高 34，触控区 44。
   static const _bar = 34.0;
@@ -112,6 +120,7 @@ class CupertinoVideoControls extends StatelessWidget {
           ),
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
+            native: fullscreen,
             child: CupertinoControlButton(
               label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
@@ -171,9 +180,12 @@ class CupertinoVideoControls extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
-          child: CupertinoGlass(style: CupertinoGlassStyle.video),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
+          child: CupertinoGlass(
+            style: CupertinoGlassStyle.video,
+            native: fullscreen && barGlass,
+          ),
         ),
         CupertinoControlsOpacity(
           child: MediaQuery.withClampedTextScaling(
@@ -269,6 +281,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
           children: [
             CupertinoGlass(
               style: CupertinoGlassStyle.dark,
+              native: true,
               child: CupertinoControlIcon(
                 label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
@@ -378,6 +391,7 @@ class CupertinoVideoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoGlass(
     style: CupertinoGlassStyle.dark,
+    native: true,
     child: CupertinoControlButton(
       label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,

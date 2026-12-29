@@ -10,7 +10,8 @@ import '../../l10n/l10n.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
 
-/// 浮动控件的底色。系统的液态玻璃要等原生控件，这里用底色加背景模糊代替（§5.25）。
+/// 浮动控件的底色：用底色加背景模糊代替系统的液态玻璃（§5.25）。
+/// iOS 26 起的全屏播放改用系统的，见 [CupertinoGlass.native]。
 enum CupertinoGlassStyle {
   /// 漫画阅读、「深色」背景的小说阅读、横屏视频的顶部。
   dark(Color(0xB828282C), 16, Colors.white),
@@ -29,7 +30,7 @@ enum CupertinoGlassStyle {
 }
 
 /// 控件的显示与隐藏（§7）：只改变透明度；隐藏时不接收触摸，读屏也读不到，
-/// 完全淡出后从树上移除。
+/// 完全淡出后从树上移除，[keepAlive] 时留着但不画。
 ///
 /// 透明度由 [CupertinoGlass] 与 [CupertinoControlsOpacity] 各自取用，不在外面套一层
 /// Opacity：那样背景模糊取不到后面的画面，要到动画结束才突然出现。
@@ -37,10 +38,14 @@ class CupertinoControlsFade extends StatelessWidget {
   const CupertinoControlsFade({
     super.key,
     required this.visible,
+    this.keepAlive = false,
     required this.child,
   });
 
   final bool visible;
+
+  /// 里面有原生视图时用：每次显示都重新创建的话，玻璃会比图标晚出现。
+  final bool keepAlive;
   final Widget child;
 
   @override
@@ -54,9 +59,19 @@ class CupertinoControlsFade extends StatelessWidget {
           tween: Tween(end: visible ? 1 : 0),
           duration: CupertinoMotion.settle,
           curve: CupertinoMotion.curve,
-          builder: (context, value, child) => value <= 0 && !visible
-              ? const SizedBox.shrink()
-              : _ControlsOpacity(opacity: value.clamp(0, 1), child: child!),
+          builder: (context, value, child) {
+            final hidden = value <= 0 && !visible;
+            if (hidden && !keepAlive) return const SizedBox.shrink();
+            final content = _ControlsOpacity(
+              opacity: value.clamp(0, 1),
+              child: child!,
+            );
+            if (!keepAlive) return content;
+            return Offstage(
+              offstage: hidden,
+              child: TickerMode(enabled: !hidden, child: content),
+            );
+          },
           child: child,
         ),
       ),
@@ -90,15 +105,45 @@ class CupertinoControlsOpacity extends StatelessWidget {
 
 /// 胶囊或圆形的玻璃底。
 class CupertinoGlass extends StatelessWidget {
-  const CupertinoGlass({super.key, required this.style, this.child});
+  const CupertinoGlass({
+    super.key,
+    required this.style,
+    this.native = false,
+    this.child,
+  });
 
   final CupertinoGlassStyle style;
+
+  /// iOS 26 起改用系统的液态玻璃，固定深色；更早的系统不变。
+  final bool native;
+
+  /// 盖在很亮的画面上也要看得清白字（§5.20「材质」）。
+  @visibleForTesting
+  static const nativeTint = Color(0x9928282C);
+
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final opacity = _ControlsOpacity.of(context);
     final alpha = MediaQuery.highContrastOf(context) ? 1.0 : style.color.a;
+    if (native && AppNativeControls.of(context)) {
+      return _foreground(
+        // 玻璃是原生视图，与图标一起改变透明度。
+        Opacity(
+          opacity: opacity,
+          child: CupertinoGlassSurface(
+            radius: 22,
+            capsule: true,
+            dark: true,
+            tint: MediaQuery.highContrastOf(context)
+                ? nativeTint.withValues(alpha: 1)
+                : nativeTint,
+            child: child ?? const SizedBox.expand(),
+          ),
+        ),
+      );
+    }
     const shape = StadiumBorder();
     Widget result = ClipPath(
       clipper: const ShapeBorderClipper(shape: shape),
@@ -130,14 +175,16 @@ class CupertinoGlass extends StatelessWidget {
         child: result,
       );
     }
-    return IconTheme.merge(
-      data: IconThemeData(color: style.foreground),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: style.foreground, letterSpacing: 0),
-        child: result,
-      ),
-    );
+    return _foreground(result);
   }
+
+  Widget _foreground(Widget child) => IconTheme.merge(
+    data: IconThemeData(color: style.foreground),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(color: style.foreground, letterSpacing: 0),
+      child: child,
+    ),
+  );
 }
 
 /// 浮动控件里的图标，触控区 44 见方。
