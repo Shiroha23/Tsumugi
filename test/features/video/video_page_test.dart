@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChrome;
 import 'package:flutter/rendering.dart'
     show RenderOpacity, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
@@ -418,6 +418,33 @@ void main() {
         await closeVideoApp(tester, app);
       });
     });
+  }
+
+  for (final style in _phones) {
+    for (final loading in [false, true]) {
+      testWidgets('${style.name}：浅色主题下状态栏也是黑底白字${loading ? '（加载中）' : ''}', (
+        tester,
+      ) async {
+        tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+        final (app, _) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          onDetail: (_) => loading
+              ? Completer<Detail>().future
+              : Future.value(videoDetail()),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        final bar = find.byKey(const ValueKey('video-status-bar'));
+        expect(tester.getRect(bar), const Rect.fromLTWH(0, 0, 390, 32));
+        expect(tester.widget<Container>(bar).color, Colors.black);
+        final shown = SystemChrome.latestStyle!;
+        expect(shown.statusBarIconBrightness, Brightness.light);
+        expect(shown.statusBarBrightness, Brightness.dark);
+        await closeVideoApp(tester, app);
+      });
+    }
   }
 
   testWidgets('地址里的剧集与位置优先于记录', (tester) async {

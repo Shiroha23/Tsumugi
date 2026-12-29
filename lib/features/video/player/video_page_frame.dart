@@ -189,22 +189,32 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     );
   }
 
-  /// 没有顶栏的页面：画面紧接状态栏。状态栏的样式原来由顶栏设置。
-  Widget _barless(Widget body) {
-    final brightness = Theme.of(context).brightness;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarBrightness: brightness,
-        statusBarIconBrightness: brightness == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
+  /// 没有顶栏的页面：画面紧接状态栏。状态栏黑底白字，与画面连成一片，不随主题变化。
+  Widget _barless(Widget body) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: Brightness.dark,
+      statusBarIconBrightness: Brightness.light,
+    ),
+    child: Scaffold(
+      body: Column(
+        children: [
+          Container(
+            key: const ValueKey('video-status-bar'),
+            height: MediaQuery.paddingOf(context).top,
+            color: Colors.black,
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: body,
+            ),
+          ),
+        ],
       ),
-      child: Scaffold(
-        body: SafeArea(left: false, right: false, bottom: false, child: body),
-      ),
-    );
-  }
+    ),
+  );
 
   /// 加载、出错等没有播放控件时，画面上的返回按钮；位置与控件的顶栏一致。
   Widget _withBack(
