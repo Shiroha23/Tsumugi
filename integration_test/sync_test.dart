@@ -28,6 +28,7 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/network/mock_support.dart' show MockWebDav;
 import '../test/core/storage/test_database.dart';
+import 'test_app.dart';
 import 'test_mock.dart';
 
 const _book1 = LibraryItem(
@@ -207,13 +208,7 @@ void main() {
     );
     b.credentials.password = null;
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: Consumer(
-          builder: (context, ref, _) =>
-              MaterialApp.router(routerConfig: ref.watch(routerProvider)),
-        ),
-      ),
+      UncontrolledProviderScope(container: container, child: routedApp()),
     );
     await tester.pump();
 

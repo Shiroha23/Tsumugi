@@ -43,6 +43,7 @@ import 'package:tsumugi/sources/session/source_sessions.dart';
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
+import 'test_app.dart';
 import 'test_mock.dart';
 
 const _comicId = 'com.example.mock.comic.script';
@@ -119,9 +120,7 @@ class _App {
             builder: (context, ref, _) {
               // 与 TsumugiApp 一样在启动时创建下载队列。
               ref.watch(downloadManagerProvider);
-              return MaterialApp.router(
-                routerConfig: ref.watch(routerProvider),
-              );
+              return routedApp();
             },
           ),
         ),
@@ -257,10 +256,10 @@ void main() {
     await tester.tap(find.text('开始下载'));
     await _waitQueued(tester, 1);
     await _waitDownloaded(tester, app, _comicId, _comicItem, 1);
-    // 章节列表标出已下载（iOS 为文字，其他平台为图标）。
+    // 章节列表标出已下载（安卓为图标，其他平台为文字）。
     await _pumpUntil(
       tester,
-      defaultTargetPlatform == TargetPlatform.iOS
+      defaultTargetPlatform != TargetPlatform.android
           ? find.text('已下载')
           : find.byWidgetPredicate(
               (w) => w is Icon && w.semanticLabel == '已下载',
@@ -271,7 +270,7 @@ void main() {
     router.push(NovelRoutes.detail(_novelId, _novelItem));
     await _pumpUntil(tester, find.text('第二章 雨季'));
     // 等转场结束、下层详情页离屏（宽屏为淡入）。
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
     await _tapAndWait(tester, findAction('下载'), find.text('开始下载'));
     // 等 iOS 的表单滑到位。
     await tester.pumpAndSettle();
@@ -304,13 +303,19 @@ void main() {
       expect(find.textContaining('1 话 · '), findsOneWidget);
       expect(find.textContaining('2 章 · '), findsOneWidget);
     } else {
-      expect(find.textContaining('已下载 1 / 1 章'), findsOneWidget);
-      expect(find.textContaining('已下载 2 / 2 章'), findsOneWidget);
+      expect(find.textContaining('1/1 章'), findsOneWidget);
+      expect(find.textContaining('2/2 章'), findsOneWidget);
     }
 
     // 漫画：3 页都从本地文件解码。
     await _tapAndWait(tester, find.text('星之栖处'), find.text('第 1 话 落脚点'));
-    await _tapAndWait(tester, find.text('第 1 话 落脚点'), find.text('1 / 3'));
+    await tester.tap(find.text('第 1 话 落脚点'));
+    // 等转场结束。
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await showComicControls(tester);
+    await _pumpUntil(tester, find.text('1 / 3'));
     await _pumpUntil(tester, find.byType(RawImage));
     expect(find.textContaining('失败'), findsNothing);
     // 阅读器的工具栏默认隐藏，经路由返回到下载页。

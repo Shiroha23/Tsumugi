@@ -77,8 +77,10 @@ Widget styledVideoApp(
 );
 
 /// 只放一页的应用：Windows 上带 Fluent 主题，与真实应用一样；其他平台为 [MaterialApp]。
-Widget hostApp(Widget home) => defaultTargetPlatform == TargetPlatform.windows
+Widget hostApp(Widget home, {GlobalKey<NavigatorState>? navigatorKey}) =>
+    defaultTargetPlatform == TargetPlatform.windows
     ? f.FluentApp(
+        navigatorKey: navigatorKey,
         theme: buildFluentTheme(Brightness.light, null, false),
         builder: (context, child) => Theme(
           data: buildTheme(Brightness.light, style: AppPlatformStyle.fluent),
@@ -86,7 +88,7 @@ Widget hostApp(Widget home) => defaultTargetPlatform == TargetPlatform.windows
         ),
         home: home,
       )
-    : MaterialApp(home: home);
+    : MaterialApp(navigatorKey: navigatorKey, home: home);
 
 TestGesture? _mouse;
 

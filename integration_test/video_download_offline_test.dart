@@ -37,7 +37,6 @@ import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/download/video_downloader.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
-import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/player_options.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -51,6 +50,7 @@ import '../test/features/video/video_page_app.dart';
 import '../test/features/video/video_page_host.dart' show FakeVideoPlayer;
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
+import 'test_app.dart';
 import 'test_mock.dart';
 
 const _sourceId = 'com.example.mock.video.script';
@@ -233,10 +233,7 @@ void main() {
         child: Consumer(
           builder: (context, ref, _) {
             ref.watch(downloadManagerProvider);
-            // Windows 的页面要有 Fluent 主题，与真实应用一样。
-            return Platform.isWindows
-                ? styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1)
-                : MaterialApp.router(routerConfig: ref.watch(routerProvider));
+            return routedApp();
           },
         ),
       ),

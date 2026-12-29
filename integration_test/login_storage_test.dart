@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
+import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,8 @@ import 'package:tsumugi/sources/registry/manifest_import.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../test/core/network/mock_support.dart' show mockLoginToken;
+import '../test/features/video/video_page_app.dart' show hostApp;
+import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
 
 bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
@@ -132,9 +135,9 @@ void main() {
     // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
     AppNativeControlsScope(
       enabled: false,
-      child: MaterialApp(
+      child: hostApp(
+        const Scaffold(body: Text('登录测试')),
         navigatorKey: navigator,
-        home: const Scaffold(body: Text('登录测试')),
       ),
     ),
   );
@@ -240,13 +243,21 @@ void main() {
           ? find.byWidgetPredicate(
               (w) => w is CupertinoGlyphButton && w.label == '关闭提示',
             )
+          : defaultTargetPlatform == TargetPlatform.windows
+          ? find.descendant(
+              of: find.ancestor(of: notice, matching: find.byType(f.InfoBar)),
+              matching: find.byType(f.IconButton),
+            )
           : find.text('知道了'),
     );
     await tester.pump();
     expect(notice, findsNothing);
-    await tester.tap(
-      find.byWidgetPredicate((w) => w is AppIconButton && w.label == '取消'),
-    );
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      // Windows 用标题栏的返回取消，测试窗口没有自绘标题栏。
+      unawaited(navigator.currentState!.maybePop());
+    } else {
+      await tester.tap(findAction('取消'));
+    }
     await until(tester, () => completed != null);
     expect(completed, isFalse);
     expect(outsideRequests, 0);

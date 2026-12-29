@@ -23,6 +23,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -50,6 +51,7 @@ import 'package:xml/xml.dart';
 import '../test/core/storage/test_database.dart';
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
+import 'test_app.dart';
 import 'test_mock.dart';
 
 const _novelId = 'com.example.mock.novel.declarative';
@@ -148,13 +150,7 @@ class _App {
       UncontrolledProviderScope(
         container: container,
         // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
-        child: AppNativeControlsScope(
-          enabled: false,
-          child: Consumer(
-            builder: (context, ref, _) =>
-                MaterialApp.router(routerConfig: ref.watch(routerProvider)),
-          ),
-        ),
+        child: AppNativeControlsScope(enabled: false, child: routedApp()),
       ),
     );
     await tester.pump();
@@ -208,7 +204,12 @@ Future<void> _pageBackAndSettle(WidgetTester tester, Finder leaving) async {
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     await tester.tap(findTooltip('返回').last);
   } else {
-    await tester.pageBack();
+    if (_windows) {
+      // Windows 用标题栏的返回，测试窗口没有自绘标题栏。
+      await Navigator.of(tester.element(leaving.first)).maybePop();
+    } else {
+      await tester.pageBack();
+    }
   }
   await _pumpUntilGone(tester, leaving);
   await _settleTransition(tester);
@@ -221,10 +222,22 @@ Future<void> _settleTransition(WidgetTester tester) async {
   }
 }
 
-/// 点击屏幕横向 [fraction] 处（阅读器的翻页区），等双击判定结束。
-Future<void> _tapZone(WidgetTester tester, double fraction) async {
-  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-  await tester.tapAt(Offset(size.width * fraction, size.height / 2));
+bool get _windows => defaultTargetPlatform == TargetPlatform.windows;
+
+/// 顶栏的操作：Windows 是带文字的按钮，其他平台是带提示的图标按钮。
+Finder _barAction(String label) =>
+    _windows ? find.text(label) : findTooltip(label);
+
+/// 点击 [area]（省略时为整个屏幕）横向 [fraction] 处（阅读器的翻页区），等双击判定结束。
+Future<void> _tapZone(
+  WidgetTester tester,
+  double fraction, {
+  Finder? area,
+}) async {
+  final rect = area == null
+      ? Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio)
+      : tester.getRect(area);
+  await tester.tapAt(Offset(rect.left + rect.width * fraction, rect.center.dy));
   await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -267,9 +280,20 @@ void main() {
     await app.pump(tester);
 
     app.container.read(routerProvider).go('/search');
-    await _pumpUntil(tester, find.byKey(const ValueKey('search-field')));
-    await tester.enterText(find.byKey(const ValueKey('search-field')), '星');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // Windows 的搜索框在侧栏。
+    final field = find.byKey(
+      ValueKey(_windows ? 'sidebar-search' : 'search-field'),
+    );
+    await _pumpUntil(tester, field);
+    // 转场期间上一页的侧栏还在，输入会落到它上面。
+    await _settleTransition(tester);
+    await tester.enterText(field, '星');
+    if (_windows) {
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    } else {
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+    }
     await _pumpUntil(tester, find.text('星之栖处'));
     // 宽屏时侧栏也列出该源，只看内容区。
     final content = find.byType(SearchPage);
@@ -282,17 +306,27 @@ void main() {
     // 详情：脚本把倒序的章节列表反转。
     // 软键盘收起与转场期间条目可能点不到，等它可点击。
     await _pumpUntil(tester, find.text('星之栖处').hitTestable());
-    await _tapAndWait(tester, find.text('星之栖处'), find.text('虚构作者甲'));
+    await _tapAndWait(tester, find.text('星之栖处'), find.textContaining('虚构作者甲'));
     await _pumpUntil(tester, find.text('第 1 话 落脚点'));
     expect(find.text('第 3 话 流星雨'), findsOneWidget);
 
-    // 阅读器：3 页，点击右 / 左三分之一翻页。
-    await _tapAndWait(tester, find.text('第 1 话 落脚点'), find.text('1 / 3'));
-    await _tapZone(tester, 0.9);
+    // 阅读器：3 页，点击右 / 左三分之一翻页；Windows 用方向键。
+    Future<void> turn({required bool right}) => _windows
+        ? tester.sendKeyEvent(
+            right
+                ? LogicalKeyboardKey.arrowRight
+                : LogicalKeyboardKey.arrowLeft,
+          )
+        : _tapZone(tester, right ? 0.9 : 0.1);
+    await tester.tap(find.text('第 1 话 落脚点'));
+    await _settleTransition(tester);
+    await showComicControls(tester);
+    await _pumpUntil(tester, find.text('1 / 3'));
+    await turn(right: true);
     await _pumpUntil(tester, find.text('2 / 3'));
-    await _tapZone(tester, 0.9);
+    await turn(right: true);
     await _pumpUntil(tester, find.text('3 / 3'));
-    await _tapZone(tester, 0.1);
+    await turn(right: false);
     await _pumpUntil(tester, find.text('2 / 3'));
 
     final requests = await server.requests();
@@ -341,14 +375,16 @@ void main() {
     expect(find.textContaining('一位客人送来一只怀表', findRichText: true), findsWidgets);
 
     // 逐页向后翻，直到进入第二章（每章的页数取决于屏幕大小）。
+    // Windows 的正文只占窗口中间一栏，两侧空白不翻页。
+    final page = find.byType(PageView);
     final chapter2 = find.textContaining('雨季来的时候', findRichText: true);
     for (var i = 0; chapter2.evaluate().isEmpty; i++) {
       if (i > 20) fail('翻页 20 次仍未进入第二章');
-      await _tapZone(tester, 0.9);
+      await _tapZone(tester, 0.9, area: page);
     }
     await _pumpUntil(tester, find.textContaining(RegExp(r'^1 / \d+$')));
     // 向前翻回到第一章的最后一页。
-    await _tapZone(tester, 0.1);
+    await _tapZone(tester, 0.1, area: page);
     await _pumpUntil(
       tester,
       find.textContaining('一位客人送来一只怀表', findRichText: true),
@@ -446,16 +482,22 @@ void main() {
 
     // 订阅：回环地址允许 http（测试用）；连接经适配器接到 mock 服务器。
     app.container.read(routerProvider).go('/sources/manage');
-    await _pumpUntil(tester, findTooltip('规则仓库'));
+    await _pumpUntil(tester, _barAction('规则仓库'));
+    await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      findTooltip('规则仓库'),
+      _barAction('规则仓库'),
       find.textContaining('还没有订阅任何仓库'),
     );
     await _settleTransition(tester);
     await _tapAndWait(
       tester,
-      android ? find.widgetWithText(AppButton, '添加仓库') : findTooltip('添加仓库'),
+      android
+          ? find.widgetWithText(AppButton, '添加仓库')
+          // Windows 的空状态里还有一个同名按钮。
+          : _windows
+          ? find.text('添加仓库').first
+          : findTooltip('添加仓库'),
       inDialog(find.byType(EditableText)),
     );
     // iOS 的底部表单滑到位后再点；填了地址，下一帧「下一步」才启用。
@@ -520,7 +562,7 @@ void main() {
     );
     await _tapAndWait(
       tester,
-      findTooltip('检查更新'),
+      _barAction('检查更新'),
       find.textContaining('1 个源可更新'),
     );
     await _pageBackAndSettle(tester, find.textContaining('1 个源可更新'));
@@ -534,11 +576,7 @@ void main() {
     // 「全部更新」：逐个预览，新增主机高亮并需再次确认。
     await _tapAndWait(
       tester,
-      findTooltip(
-        defaultTargetPlatform == TargetPlatform.windows
-            ? '规则仓库'
-            : '规则仓库，1 个可更新',
-      ),
+      _barAction(_windows ? '规则仓库（1）' : '规则仓库，1 个可更新'),
       find.text('全部更新'),
     );
     await _settleTransition(tester);
