@@ -20,14 +20,18 @@ const videoFluentMargin = 12.0;
 // Windows：画面的圆角，与信息里的封面相同（WinUI `OverlayCornerRadius`）。全屏时没有。
 const _fluentPictureRadius = BorderRadius.all(Radius.circular(8));
 
+/// 平板与 Windows：达到这个宽度时选集在右栏。
+const videoSideBySideWidth = 900.0;
+
 /// 平板与 Windows 的内容。
 ///
-/// - `info`：作品信息，在画面下方，与画面一起滚动。
-/// - `episodes`：宽 ≥ 900 时的右栏，单独滚动。
+/// - `info`：作品信息，在画面下方，与画面一起滚动；宽 ≥ 900 而没有它时，播放器占满左侧，
+///   控件同全屏一样贴着上下两边。
+/// - `episodes`：宽 ≥ [videoSideBySideWidth] 时的右栏，单独滚动。
 /// - `stacked`：更窄时的整页，画面、信息与选集一起滚动。
 /// - `controller`：宽 ≥ 900 时画面与信息的滚动位置。
 typedef VideoWideContent = ({
-  Widget info,
+  Widget? info,
   Widget episodes,
   Widget Function(Widget player) stacked,
   ScrollController controller,
@@ -35,7 +39,8 @@ typedef VideoWideContent = ({
 
 /// 视频页的布局（architecture §5.2「视频详情与播放合并为一页」「移动端全屏」）。
 ///
-/// - 平板与 Windows（给了 [wide]）：16:9 的画面与信息一起滚动。宽 ≥ 900 时选集在右栏；
+/// - 平板与 Windows（给了 [wide]）：16:9 的画面与信息一起滚动。宽 ≥ 900 时选集在右栏，
+///   平板的信息也在右栏；
 ///   更窄时选集接在信息下面，也一起滚动。
 /// - 手机：满宽 16:9 的画面固定在上方，[panel] 占据剩余高度；下方不足 144（分屏）时用 [stacked]，
 ///   整页一起滚动。
@@ -126,20 +131,27 @@ class VideoPlayerLayout extends StatelessWidget {
       child: child,
     );
     if (wide case final wide?) {
-      final besides = width >= 900;
+      final besides = width >= videoSideBySideWidth;
       final margin = fluent ? videoFluentMargin : 0.0;
       final playerWidth = (besides ? width - sideWidth : width) - margin * 2;
+      final info = wide.info;
       final picture = Padding(
         padding: EdgeInsets.symmetric(horizontal: margin),
         child: SizedBox(
           key: const ValueKey('video-picture'),
-          height: math.min(
-            playerWidth * 9 / 16,
-            math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
-          ),
+          height: besides && info == null
+              ? constraints.maxHeight
+              : math.min(
+                  playerWidth * 9 / 16,
+                  math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+                ),
           child: ClipRRect(
             borderRadius: fluent ? _fluentPictureRadius : BorderRadius.zero,
-            child: inner(right: besides, bottom: true),
+            child: inner(
+              right: besides,
+              // 占满左侧时，控件自己让出底部的系统栏。
+              bottom: !besides || info != null,
+            ),
           ),
         ),
       );
@@ -148,13 +160,15 @@ class VideoPlayerLayout extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              controller: wide.controller,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [picture, wide.info],
-              ),
-            ),
+            child: info == null
+                ? ColoredBox(color: Colors.black, child: picture)
+                : SingleChildScrollView(
+                    controller: wide.controller,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [picture, info],
+                    ),
+                  ),
           ),
           side(wide.episodes),
         ],

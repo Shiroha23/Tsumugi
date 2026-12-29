@@ -203,6 +203,24 @@ void main() {
           loading: false,
           sheet: false,
         ),
+        'tablet-sheet': (
+          const Size(1280, 800),
+          detail: null,
+          loading: false,
+          sheet: true,
+        ),
+        'tablet-single': (
+          const Size(1280, 800),
+          detail: videoDetail(lines: 1, episodes: 1),
+          loading: false,
+          sheet: false,
+        ),
+        'tablet-loading': (
+          const Size(1280, 800),
+          detail: null,
+          loading: true,
+          sheet: false,
+        ),
         'tablet-portrait': (
           const Size(800, 1280),
           detail: null,
@@ -237,6 +255,7 @@ void main() {
           ('sheet', const Size(390, 844), 1.0, true, false),
           ('landscape', const Size(844, 390), 1.0, false, false),
           ('tablet', const Size(1280, 800), 1.0, false, false),
+          ('tablet-large', const Size(1280, 800), 2.0, false, false),
           ('large', const Size(390, 844), 2.0, false, false),
           ('detail', const Size(390, 844), 1.0, false, true),
         ],

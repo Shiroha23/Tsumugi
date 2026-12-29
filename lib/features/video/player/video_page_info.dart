@@ -22,11 +22,19 @@ bool _isMaterial(BuildContext context) =>
 /// 手机详情里的封面。
 const _coverSize = Size(96, 128);
 
-/// 手机上的作品名、收藏与下载；[onDetails] 非空时点作品名或下面一行打开详情面板。
+/// 手机与平板右栏的作品名、收藏与下载；[onDetails] 非空时点作品名或下面一行打开详情面板。
 class VideoWorkRow extends StatelessWidget {
-  const VideoWorkRow({super.key, required this.data, required this.onDetails});
+  const VideoWorkRow({
+    super.key,
+    required this.data,
+    required this.onDetails,
+    this.narrow = false,
+  });
 
   final VideoPageData data;
+
+  /// 平板的右栏较窄，「作者 · 源名 · 状态」移到按钮下面，占满一行。
+  final bool narrow;
   final VoidCallback? onDetails;
 
   @override
@@ -87,11 +95,14 @@ class VideoWorkRow extends StatelessWidget {
               ),
             ],
           );
-    Widget text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: material ? 4 : 2,
-      children: [title, meta],
-    );
+    final spacing = material ? 4.0 : 2.0;
+    Widget text = narrow
+        ? meta
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: spacing,
+            children: [title, meta],
+          );
     if (details != null && !loading) {
       text = MergeSemantics(
         child: Semantics(
@@ -111,52 +122,74 @@ class VideoWorkRow extends StatelessWidget {
         ),
       );
     }
+    final row = Row(
+      children: [
+        Expanded(
+          child: !narrow
+              ? text
+              : GestureDetector(
+                  // 读屏与键盘用下面那一行。
+                  excludeFromSemantics: true,
+                  onTap: loading ? null : details,
+                  child: title,
+                ),
+        ),
+        SizedBox(width: material ? 8 : 12),
+        if (loading)
+          for (var i = 0; i < 2; i++)
+            Padding(
+              padding: EdgeInsets.only(
+                left: material ? 4 : (i == 0 ? 0 : 8),
+                right: material ? 4 : 0,
+              ),
+              child: SkeletonBox(
+                width: material ? 40 : 44,
+                height: material ? 40 : 44,
+                radius: 22,
+              ),
+            )
+        else if (material)
+          for (final action in _actionsOf(data, context.l10n))
+            AppIconButton(
+              variant: AppIconButtonVariant.tonal,
+              label: action.label,
+              icon: Icon(action.icon),
+              onPressed: action.onPressed,
+            )
+        else
+          Row(
+            spacing: 8,
+            children: [
+              for (final action in _actionsOf(data, context.l10n))
+                CupertinoRoundButton(
+                  diameter: 44,
+                  iconSize: 20,
+                  label: action.label,
+                  icon: action.icon,
+                  onPressed: action.onPressed,
+                ),
+            ],
+          ),
+      ],
+    );
     return Padding(
       // 安卓按钮的触控区四边各比外观多 4。
       padding: material
           ? const EdgeInsets.fromLTRB(16, 16, 12, 8)
           : const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Row(
-        children: [
-          Expanded(child: text),
-          SizedBox(width: material ? 8 : 12),
-          if (loading)
-            for (var i = 0; i < 2; i++)
-              Padding(
-                padding: EdgeInsets.only(
-                  left: material ? 4 : (i == 0 ? 0 : 8),
-                  right: material ? 4 : 0,
-                ),
-                child: SkeletonBox(
-                  width: material ? 40 : 44,
-                  height: material ? 40 : 44,
-                  radius: 22,
-                ),
-              )
-          else if (material)
-            for (final action in _actionsOf(data, context.l10n))
-              AppIconButton(
-                variant: AppIconButtonVariant.tonal,
-                label: action.label,
-                icon: Icon(action.icon),
-                onPressed: action.onPressed,
-              )
-          else
-            Row(
-              spacing: 8,
+      child: !narrow
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final action in _actionsOf(data, context.l10n))
-                  CupertinoRoundButton(
-                    diameter: 44,
-                    iconSize: 20,
-                    label: action.label,
-                    icon: action.icon,
-                    onPressed: action.onPressed,
-                  ),
+                row,
+                SizedBox(height: spacing),
+                Padding(
+                  padding: EdgeInsets.only(right: material ? 4 : 0),
+                  child: text,
+                ),
               ],
             ),
-        ],
-      ),
     );
   }
 }
