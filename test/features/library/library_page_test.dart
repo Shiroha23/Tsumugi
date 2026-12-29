@@ -226,7 +226,7 @@ void main() {
     }
   });
 
-  testWidgets('空收藏：不显示「继续」，手机显示搜索入口', (tester) async {
+  testWidgets('没有收藏也没有历史：不显示「继续」，手机显示搜索入口', (tester) async {
     await pumpPage(tester, size: const Size(390, 844));
     expect(find.text('还没有收藏'), findsOneWidget);
     expect(find.text('继续'), findsNothing);

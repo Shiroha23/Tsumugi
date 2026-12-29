@@ -94,7 +94,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(libraryEntriesProvider());
+    final library = ref.watch(libraryEntriesProvider());
+    final history = ref.watch(
+      recentHistoryProvider(limit: _ContinueSection.limit),
+    );
+    final noLibrary = library.value?.isEmpty == true;
+    // 没有收藏时要等历史也读完，才知道空状态上面有没有「继续」。
+    final all = noLibrary && history.isLoading && !history.hasValue
+        ? const AsyncLoading<List<LibraryEntry>>()
+        : library;
+    final hasHistory = history.value?.isNotEmpty == true;
     final downloadedKeys = _downloaded
         ? ref.watch(downloadedItemKeysProvider)
         : const AsyncData(<(String, String)>{});
@@ -124,12 +133,29 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       _ => const AsyncLoading(),
     };
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
-    if (fluent) return _fluentPage(context, all, entries, types, type);
-    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      return _materialPage(context, all, entries, types, type);
+    if (fluent) {
+      return _fluentPage(context, all, entries, types, type, hasHistory);
     }
-    return _cupertinoPage(context, all, entries, types, type);
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return _materialPage(context, all, entries, types, type, hasHistory);
+    }
+    return _cupertinoPage(context, all, entries, types, type, hasHistory);
   }
+
+  /// 一部都没收藏但有历史：上面是「继续」，下面是空状态 [status]。
+  Widget _belowContinue(Widget status, {EdgeInsets insets = EdgeInsets.zero}) =>
+      CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: insets,
+            sliver: const SliverToBoxAdapter(child: _ContinueSection()),
+          ),
+          SliverPadding(
+            padding: insets.copyWith(bottom: 24),
+            sliver: SliverFillRemaining(hasScrollBody: false, child: status),
+          ),
+        ],
+      );
 
   /// iOS 收藏（ios.md §5.1）。搜索入口在标签栏或侧边栏。
   Widget _cupertinoPage(
@@ -138,6 +164,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     AsyncValue<List<LibraryEntry>> entries,
     Set<MediaType> types,
     MediaType? type,
+    bool hasHistory,
   ) {
     final insets = cupertinoPageInsets(context);
     final empty = all.value?.isEmpty == true;
@@ -151,6 +178,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             icon: Icons.bookmark_border_rounded,
             title: context.l10n.libraryEmpty,
             description: context.l10n.libraryEmptyHint,
+            top: hasHistory ? 48 : null,
             actions: [
               CupertinoActionButton(
                 style: CupertinoActionStyle.prominent,
@@ -182,8 +210,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         builder: (context, constraints) => CustomScrollView(
           clipBehavior: cupertinoPadClip(context),
           slivers: [
-            if (!empty) ...[
+            if (!empty || hasHistory)
               const SliverToBoxAdapter(child: _ContinueSection()),
+            if (!empty)
               SliverPadding(
                 padding: insets,
                 sliver: SliverToBoxAdapter(
@@ -215,9 +244,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   ),
                 ),
               ),
-            ],
             if (status != null)
-              SliverFillRemaining(hasScrollBody: false, child: status)
+              SliverPadding(
+                // 上面有「继续」时可能要滚动，底部让出浮着的标签栏。
+                padding: EdgeInsets.only(
+                  bottom: empty && hasHistory
+                      ? 30 + MediaQuery.paddingOf(context).bottom
+                      : 0,
+                ),
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: status,
+                ),
+              )
             else
               SliverPadding(
                 // 分段控件的触控区已在上下各留 8。
@@ -256,6 +295,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     AsyncValue<List<LibraryEntry>> entries,
     Set<MediaType> types,
     MediaType? type,
+    bool hasHistory,
   ) {
     final insets = materialPageInsets(context);
     Widget page(Widget body) => AppPage(
@@ -265,20 +305,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     );
 
     if (all.value?.isEmpty == true) {
-      return page(
-        MaterialStatusView(
-          icon: Icons.bookmark_border,
-          title: context.l10n.libraryEmpty,
-          description: context.l10n.libraryEmptyHint,
-          actions: [
-            AppButton(
-              variant: AppButtonVariant.primary,
-              onPressed: () => showImportSourceDialog(context),
-              child: Text(context.l10n.importSource),
-            ),
-          ],
-        ),
+      final status = MaterialStatusView(
+        icon: Icons.bookmark_border,
+        title: context.l10n.libraryEmpty,
+        description: context.l10n.libraryEmptyHint,
+        top: hasHistory ? 48 : 160,
+        actions: [
+          AppButton(
+            variant: AppButtonVariant.primary,
+            onPressed: () => showImportSourceDialog(context),
+            child: Text(context.l10n.importSource),
+          ),
+        ],
       );
+      return page(hasHistory ? _belowContinue(status) : status);
     }
     final placeholder = switch (entries) {
       AsyncData(:final value) when value.isEmpty => (
@@ -373,44 +413,49 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     AsyncValue<List<LibraryEntry>> entries,
     Set<MediaType> types,
     MediaType? type,
+    bool hasHistory,
   ) {
     final insets = fluentPageInsets(context).copyWith(top: 0);
     final empty = all.value?.isEmpty == true;
     if (empty) {
       final colors = AppColors.of(context);
+      final status = Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          AppIcon(Icons.bookmark_border, size: 48, color: colors.textSecondary),
+          Text(
+            context.l10n.libraryEmpty,
+            style: AppTypography.of(context).groupTitle,
+          ),
+          Text(
+            context.l10n.libraryEmptyHintDrop,
+            textAlign: TextAlign.center,
+            style: AppTypography.of(context).body
+                .copyWith(color: colors.textSecondary),
+          ),
+          AppButton(
+            onPressed: () => showImportSourceDialog(context),
+            child: Text(context.l10n.importSource),
+          ),
+        ],
+      );
+      if (hasHistory) {
+        return AppPage(
+          title: context.l10n.library,
+          body: _belowContinue(
+            FluentEmptyPosition(top: 48, reserveTop: true, child: status),
+            insets: insets,
+          ),
+        );
+      }
       return Stack(
         fit: StackFit.expand,
         children: [
           AppPage(title: context.l10n.library, body: SizedBox.shrink()),
           Padding(
             padding: insets,
-            child: FluentEmptyPosition(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 12,
-                children: [
-                  AppIcon(
-                    Icons.bookmark_border,
-                    size: 48,
-                    color: colors.textSecondary,
-                  ),
-                  Text(
-                    context.l10n.libraryEmpty,
-                    style: AppTypography.of(context).groupTitle,
-                  ),
-                  Text(
-                    context.l10n.libraryEmptyHintDrop,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.of(context).body
-                        .copyWith(color: colors.textSecondary),
-                  ),
-                  AppButton(
-                    onPressed: () => showImportSourceDialog(context),
-                    child: Text(context.l10n.importSource),
-                  ),
-                ],
-              ),
-            ),
+            child: FluentEmptyPosition(child: status),
           ),
         ],
       );
