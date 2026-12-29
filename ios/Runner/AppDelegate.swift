@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMotion
 import Flutter
 import MediaPlayer
 import UIKit
@@ -11,6 +12,7 @@ import UIKit
   private var downloadChannel: FlutterMethodChannel?
   private var audioChannel: FlutterMethodChannel?
   private var mediaSession: PlaybackMediaSession?
+  private var uprightWatcher: UprightWatcher?
   private var audioObservers: [NSObjectProtocol] = []
   // AVAudioSession 没有 isActive 查询接口，记录本应用的激活状态。
   private var audioActive = false
@@ -28,6 +30,7 @@ import UIKit
     else { return }
     configureMediaSession(messenger: registrar.messenger())
     configureDisplay(messenger: registrar.messenger())
+    configurePosture(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
       binaryMessenger: registrar.messenger())
@@ -85,6 +88,27 @@ import UIKit
       let radius = probe.effectiveRadius(corner: .bottomLeft)
       probe.removeFromSuperview()
       result(radius > 0 ? Double(radius) : nil)
+    }
+  }
+
+  /// 退出全屏后等手机竖起来（architecture §5.2「移动端全屏」）。
+  private func configurePosture(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "io.github.tsumugi/posture", binaryMessenger: messenger)
+    uprightWatcher?.stop()
+    let watcher = UprightWatcher { channel.invokeMethod("upright", arguments: nil) }
+    uprightWatcher = watcher
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "start":
+        watcher.start()
+        result(nil)
+      case "stop":
+        watcher.stop()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
   }
 
@@ -240,6 +264,54 @@ struct DownloadTaskSlot {
     guard let current = identifier(for: generation), current == expected else { return nil }
     id = .invalid
     return current
+  }
+}
+
+/// 判断手机是否竖着：偏离竖直不超过 30° 并保持 0.5 s，平放不算。
+struct UprightDetector {
+  private var since: TimeInterval?
+
+  /// 加速度单位为 g，竖着时 y 为 -1；time 为单调时间（秒）。
+  mutating func update(x: Double, y: Double, z: Double, time: TimeInterval) -> Bool {
+    let inPlane = (x * x + y * y).squareRoot()
+    guard inPlane > abs(z) / 2, abs(atan2(x, -y)) <= .pi / 6 else {
+      since = nil
+      return false
+    }
+    let start = since ?? time
+    since = start
+    return time - start >= 0.5
+  }
+}
+
+/// 手机竖起来时回调一次。界面方向被锁定时系统不会报告转动，所以直接读加速度；
+/// iOS 15 上强制转屏会改写 UIDevice.orientation，不能用它判断。
+private final class UprightWatcher {
+  private let motion = CMMotionManager()
+  private let onUpright: () -> Void
+  private var detector = UprightDetector()
+
+  init(onUpright: @escaping () -> Void) {
+    self.onUpright = onUpright
+  }
+
+  func start() {
+    stop()
+    guard motion.isAccelerometerAvailable else { return }
+    motion.accelerometerUpdateInterval = 0.1
+    motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+      // 停止后队列里可能还有一次回调。
+      guard let self = self, self.motion.isAccelerometerActive, let data = data else { return }
+      let a = data.acceleration
+      guard self.detector.update(x: a.x, y: a.y, z: a.z, time: data.timestamp) else { return }
+      self.stop()
+      self.onUpright()
+    }
+  }
+
+  func stop() {
+    motion.stopAccelerometerUpdates()
+    detector = UprightDetector()
   }
 }
 

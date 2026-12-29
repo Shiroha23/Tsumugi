@@ -28,4 +28,24 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(slot.take(replacement, generation: 2))
   }
 
+  func testUprightNeedsHalfSecondNearVertical() {
+    var detector = UprightDetector()
+    // 横着、平放都不算。
+    XCTAssertFalse(detector.update(x: -1, y: 0, z: 0, time: 0))
+    XCTAssertFalse(detector.update(x: -1, y: 0, z: 0, time: 1))
+    XCTAssertFalse(detector.update(x: 0, y: -0.2, z: -0.98, time: 2))
+    XCTAssertFalse(detector.update(x: 0, y: -0.2, z: -0.98, time: 3))
+    // 竖起来不到 0.5 s 又转走，重新计时。
+    XCTAssertFalse(detector.update(x: 0, y: -1, z: 0, time: 4))
+    XCTAssertFalse(detector.update(x: 1, y: 0, z: 0, time: 4.4))
+    XCTAssertFalse(detector.update(x: 0, y: -1, z: 0, time: 4.5))
+    // 向后仰着拿也算竖着。
+    XCTAssertFalse(detector.update(x: 0.1, y: -0.7, z: -0.7, time: 4.9))
+    XCTAssertTrue(detector.update(x: 0.1, y: -0.7, z: -0.7, time: 5.1))
+    // 倒着不算。
+    detector = UprightDetector()
+    XCTAssertFalse(detector.update(x: 0, y: 1, z: 0, time: 6))
+    XCTAssertFalse(detector.update(x: 0, y: 1, z: 0, time: 7))
+  }
+
 }

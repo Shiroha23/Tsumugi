@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var mediaChannel: MethodChannel? = null
     private var audioFocus: AudioFocus? = null
+    private var upright: UprightWatcher? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -33,6 +34,22 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 else -> PlaybackService.handle(this, media, call, result)
+            }
+        }
+        val posture = MethodChannel(messenger, "io.github.tsumugi/posture")
+        val watcher = UprightWatcher(this) { posture.invokeMethod("upright", null) }
+        upright = watcher
+        posture.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    watcher.start()
+                    result.success(null)
+                }
+                "stop" -> {
+                    watcher.stop()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
         // 后台下载（architecture §4.5.1，#74）：Dart 的下载队列 ↔ 前台服务 DownloadService。
@@ -118,6 +135,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        upright?.stop()
+        upright = null
         audioFocus?.dispose()
         audioFocus = null
         mediaChannel?.setMethodCallHandler(null)
