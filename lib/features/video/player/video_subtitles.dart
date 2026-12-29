@@ -272,12 +272,16 @@ class VideoSubtitleOverlay extends StatelessWidget {
     super.key,
     required this.cues,
     this.minBottom = 0,
+    this.compact = false,
   });
 
   final ValueListenable<List<SubtitleCue>> cues;
 
   /// 底部字幕至少离画面下边这么多，免得压到控件。
   final double minBottom;
+
+  /// 画中画小窗：没有顶栏与底栏要让，四周只留 8。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -300,7 +304,7 @@ class VideoSubtitleOverlay extends StatelessWidget {
             for (final cue in value) {
               (groups[cue.position] ??= []).add(cue);
             }
-            final barSpace = height * 0.06 + 40;
+            final barSpace = compact ? 8.0 : height * 0.06 + 40;
             return Stack(
               children: [
                 for (final position in SubtitlePosition.values)
@@ -359,9 +363,9 @@ class VideoSubtitleOverlay extends StatelessWidget {
       child: Padding(
         // 留出控件顶栏与底栏的高度。
         padding: EdgeInsets.fromLTRB(
-          24,
+          compact ? 8 : 24,
           position == SubtitlePosition.top ? barSpace + topInset : 0,
-          24,
+          compact ? 8 : 24,
           position == SubtitlePosition.bottom ? max(barSpace, minBottom) : 0,
         ),
         child: Stack(

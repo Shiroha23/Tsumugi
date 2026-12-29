@@ -581,6 +581,8 @@
   "playbackProgress": "播放進度",
   "positionOfTotal": "{position}，共 {total}",
   "exitFullScreen": "結束全螢幕",
+  "pictureInPicture": "子母畫面",
+  "backToWindow": "回到原視窗",
   "labelAndValue": "{label}，{text}",
   "playbackError": "播放發生錯誤",
   "volume": "音量",

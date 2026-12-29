@@ -11,6 +11,7 @@ import '../features/sources/import_source_dialog.dart';
 import '../features/sources/sources_routes.dart';
 import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/window_fullscreen.dart';
+import '../shared/ui/window_pip.dart';
 import '../shared/ui/platform_style.dart';
 import 'theme.dart' show buildFluentTheme;
 import '../l10n/l10n.dart';
@@ -116,8 +117,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     _caption.addListener(_syncBack);
     _paneToggle.addListener(_syncBack);
     windowFullscreen.addListener(_onFullscreen);
+    windowPip.addListener(_onFullscreen);
     WindowChrome.listenForDrops((path) async {
-      if (!mounted) return;
+      if (!mounted || windowPip.value) return;
       final overlay =
           widget.router.routerDelegate.navigatorKey.currentState?.overlay;
       if (overlay != null) {
@@ -142,6 +144,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     setState(() => backdrop = actual);
     _syncBack();
   }
+
+  /// 全屏与画中画小窗都不显示标题栏。
+  bool get _captionHidden => windowFullscreen.value || windowPip.value;
 
   void _onFullscreen() {
     setState(() {});
@@ -169,7 +174,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         _syncBack();
       }
       // 全屏时标题栏不显示，整条都当客户区，不能拖动窗口。
-      final rects = windowFullscreen.value
+      final rects = _captionHidden
           ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
           : [
               if (enabled) back,
@@ -192,6 +197,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     WindowChrome.listenForDrops(null);
     widget.router.routerDelegate.removeListener(_syncBack);
     windowFullscreen.removeListener(_onFullscreen);
+    windowPip.removeListener(_onFullscreen);
     _caption.dispose();
     _paneToggle.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
@@ -261,7 +267,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         color: showMica ? Colors.transparent : base,
         child: Column(
           children: [
-            if (!windowFullscreen.value)
+            if (!_captionHidden)
               SizedBox(
                 height: height,
                 child: Material(

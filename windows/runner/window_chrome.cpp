@@ -55,7 +55,8 @@ WindowChrome::WindowChrome(HWND window, HWND child,
     : window_(window),
       child_(child),
       channel_(messenger, "tsumugi/window",
-               &flutter::StandardMethodCodec::GetInstance()) {
+               &flutter::StandardMethodCodec::GetInstance()),
+      pip_(window) {
   legacy_ = ForceLegacy() || !SupportsMica();
   SetWindowSubclass(child_, ChildProc, 1, reinterpret_cast<DWORD_PTR>(this));
   DragAcceptFiles(child_, TRUE);
@@ -65,7 +66,23 @@ WindowChrome::WindowChrome(HWND window, HWND child,
       result->Success(Value(legacy_ ? "legacy" : "mica"));
       return;
     }
-    if (method == "setDark") {
+    if (method == "enterPip" || method == "setPipAspect") {
+      const auto* aspect = std::get_if<double>(call.arguments());
+      if (!aspect || !std::isfinite(*aspect) || *aspect <= 0) {
+        return result->Error("arguments", "Expected aspect ratio");
+      }
+      if (method == "enterPip") {
+        pip_.Enter(*aspect);
+      } else {
+        pip_.SetAspect(*aspect);
+      }
+      return result->Success(Value(true));
+    }
+    if (method == "exitPip") {
+      pip_.Exit();
+    } else if (method == "dragPip") {
+      pip_.PostDrag();
+    } else if (method == "setDark") {
       const auto* dark = std::get_if<bool>(call.arguments());
       if (!dark) return result->Error("arguments", "Expected bool");
       dark_ = *dark;
@@ -138,6 +155,7 @@ void WindowChrome::SetCaption(double height,
 }
 
 bool WindowChrome::PassToFrame(POINT screen) const {
+  if (pip_.active()) return pip_.InTopStrip(screen);
   if (!height_) return false;
   ScreenToClient(window_, &screen);
   const double scale = GetDpiForWindow(window_) / 96.0;
@@ -176,7 +194,8 @@ LRESULT CALLBACK WindowChrome::ChildProc(HWND child, UINT message, WPARAM wp,
 }
 
 std::optional<LRESULT> WindowChrome::Handle(UINT message, WPARAM wp, LPARAM lp) {
-  if (!height_) return std::nullopt;
+  if (auto result = pip_.Handle(message, wp, lp, child_)) return result;
+  if (!height_ && !pip_.active()) return std::nullopt;
   if (message == WM_NCCALCSIZE && wp) {
     auto& client = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp)->rgrc[0];
     const LONG top = client.top;
@@ -191,12 +210,15 @@ std::optional<LRESULT> WindowChrome::Handle(UINT message, WPARAM wp, LPARAM lp) 
   LRESULT hit = 0;
   const BOOL handled = DwmDefWindowProc(window_, message, wp, lp, &hit);
   if (message == WM_NCHITTEST) {
-    if (handled && (hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE)) {
+    if (handled && !pip_.active() &&
+        (hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE)) {
       return hit;
     }
+    // The system buttons are still there, hidden behind the picture.
     POINT point = ScreenPoint(lp);
     const LRESULT edge = DefWindowProc(window_, message, wp, lp);
     if (edge >= HTLEFT && edge <= HTBOTTOMRIGHT) return edge;
+    if (pip_.active()) return pip_.HitTestTop(point);
     if (!PassToFrame(point)) return HTCLIENT;
     ScreenToClient(window_, &point);
     if (!IsZoomed(window_) && point.y < ResizeHeight(window_)) return HTTOP;

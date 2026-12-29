@@ -12,6 +12,7 @@ import '../../../app/theme.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/ui/window_fullscreen.dart';
+import '../../../shared/ui/window_pip.dart';
 import '../../../shared/download/providers.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/image/image_providers.dart';
@@ -29,6 +30,7 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import 'fluent_pip_controls.dart';
 import 'fluent_player_error.dart';
 import 'fluent_video_controls.dart';
 import 'video_audio_session.dart';
@@ -103,8 +105,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     return VideoPageFrame(
       data: _pageData(),
       unitTitle: _unitTitle,
-      fullscreen: _fullscreen.isFullscreen,
-      onExitFullscreen: _exitFullscreen,
+      // 小窗与全屏一样只有画面，返回先回到原窗口。
+      fullscreen: _fullscreen.isFullscreen || _pip,
+      onExitFullscreen: _pip ? _exitPip : _exitFullscreen,
       backOnPlayer: _missing || _error != null || _playerError != null,
       barMenus: fluent ? const [] : _barMenus(),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
@@ -296,6 +299,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
           volumeChanges: _player.stream.volume,
           onPrevious: previous == null ? null : () => _openEpisode(previous),
           onNext: next == null ? null : () => _openEpisode(next),
+          onPip: () => _enterPip(state).ignore(),
           menus: _fluentMenus(),
         ),
       ],
@@ -318,6 +322,44 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   Widget _subtitlesOnly(VideoState state) =>
       VideoSubtitleOverlay(cues: _subtitles);
 
+  Widget _pipSubtitles(VideoState state) =>
+      VideoSubtitleOverlay(cues: _subtitles, compact: true);
+
+  /// 小窗的控件；加载与出错也由它显示。
+  Widget _pipControls() {
+    final location = _location;
+    VoidCallback? neighbor(int delta) {
+      final at = location == null ? null : _playlist?.neighbor(location, delta);
+      return at == null ? null : () => _openEpisode(at);
+    }
+
+    final error = _error;
+    final verify =
+        error is SourceException &&
+        (error.code == SourceErrorCode.challenge ||
+            error.code == SourceErrorCode.loginRequired);
+    return FluentPipControls(
+      playback: _playback,
+      onPlayPause: _audioSession.cancelInterruptionResume,
+      onRestore: _exitPip,
+      onClose: _closePip,
+      onDrag: () => WindowPip.drag().ignore(),
+      onVolume: _player.setVolume,
+      volume: _player.state.volume,
+      volumeChanges: _player.stream.volume,
+      onPrevious: neighbor(-1),
+      onNext: neighbor(1),
+      loading: _loading,
+      notice: _missing
+          ? (text: context.l10n.episodeMissing, onRetry: null)
+          : verify
+          ? (text: context.l10n.verificationRequired, onRetry: null)
+          : error != null || _playerError != null
+          ? (text: context.l10n.playbackError, onRetry: _load)
+          : null,
+    );
+  }
+
   Widget _subtitlesAndDesktopControls(VideoState state) => Stack(
     children: [
       Positioned.fill(child: VideoSubtitleOverlay(cues: _subtitles)),
@@ -326,6 +368,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   );
 
   Widget _buildPlayer(BuildContext context) {
+    if (_pip && (_missing || _error != null)) {
+      return ColoredBox(color: Colors.black, child: _pipControls());
+    }
     if (_missing) return VideoPlayerNotice(context.l10n.episodeMissing);
     if (_error case final error?) {
       if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
@@ -364,7 +409,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
               if (_engine.controller case final controller?)
                 Video(
                   controller: controller,
-                  controls: touch || _loading
+                  controls: _pip
+                      ? _pipSubtitles
+                      : touch || _loading
                       ? _subtitlesOnly
                       : fluent
                       ? _fluentControls
@@ -381,7 +428,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                       ? defaultExitNativeFullscreen
                       : _exitWindowFullscreen,
                 ),
-              if (_loading)
+              if (_pip)
+                Positioned.fill(child: _pipControls())
+              else if (_loading)
                 Positioned.fill(child: VideoPlayerLoading(note: _loadingNote)),
               if (touch)
                 Positioned.fill(
@@ -415,7 +464,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                         : null,
                   ),
                 ),
-              if (_playerError case final message? when fluent)
+              if (_playerError case final message? when fluent && !_pip)
                 Positioned(
                   left: 0,
                   top: 0,

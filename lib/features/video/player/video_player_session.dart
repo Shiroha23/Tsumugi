@@ -171,6 +171,8 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       ..add(_player.stream.completed.listen(_onCompleted))
       ..add(_player.stream.duration.listen((_) => _updateSessionMetadata()))
       ..add(_player.stream.tracks.listen(_onTracks))
+      ..add(_player.stream.width.listen(_onVideoSize))
+      ..add(_player.stream.height.listen(_onVideoSize))
       ..add(
         _player.stream.rate.listen((r) {
           if (mounted) setState(() => _rate = r);
@@ -1102,8 +1104,85 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Windows：画中画（windows.md §5.9「画中画小窗」）
+
+  bool _pip = false;
+  Timer? _pipAspectTimer;
+
+  double get _aspectRatio {
+    final width = _player.state.width ?? 0;
+    final height = _player.state.height ?? 0;
+    return width > 0 && height > 0 ? width / height : 16 / 9;
+  }
+
+  /// [video] 可能是全屏路由里的那一个：先退出全屏，回来后是全屏之前的窗口。
+  Future<void> _enterPip(VideoState video) async {
+    if (_pip) return;
+    if (video.isFullscreen()) {
+      await video.exitFullscreen();
+      await _windowRestored();
+    }
+    if (!mounted || _pip) return;
+    _setPip(true);
+    var entered = false;
+    try {
+      entered = await WindowPip.enter(_aspectRatio);
+    } finally {
+      if (!entered && mounted) _setPip(false);
+    }
+  }
+
+  /// 等窗口真的退出全屏：media_kit 退出全屏路由时不等原生窗口。
+  Future<void> _windowRestored() async {
+    if (!windowFullscreen.value) return;
+    final restored = Completer<void>();
+    void check() {
+      if (!windowFullscreen.value && !restored.isCompleted) restored.complete();
+    }
+
+    windowFullscreen.addListener(check);
+    await restored.future;
+    windowFullscreen.removeListener(check);
+  }
+
+  void _setPip(bool value) {
+    windowPip.value = value;
+    setState(() => _pip = value);
+  }
+
+  void _exitPip() {
+    if (!_pip) return;
+    _pipAspectTimer?.cancel();
+    _setPip(false);
+    WindowPip.exit().ignore();
+  }
+
+  void _closePip() {
+    _audioSession.cancelInterruptionResume();
+    _player.pause().ignore();
+    _exitPip();
+  }
+
+  /// 换集后比例可能不同。宽与高分两次到达，合在一起处理。
+  void _onVideoSize(int? _) {
+    if (!_pip) return;
+    _pipAspectTimer?.cancel();
+    _pipAspectTimer = Timer(Duration.zero, () {
+      if ((_player.state.width ?? 0) > 0 && (_player.state.height ?? 0) > 0) {
+        WindowPip.setAspectRatio(_aspectRatio).ignore();
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _pipAspectTimer?.cancel();
+    if (_pip) {
+      WindowPip.exit().ignore();
+      // 拆除页面时不能让标题栏重建。
+      Future.microtask(() => windowPip.value = false).ignore();
+    }
     windowFullscreen.value = false;
     _report(immediate: true);
     _generation++; // 进行中的加载不再操作播放器

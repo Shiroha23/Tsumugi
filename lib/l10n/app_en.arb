@@ -581,6 +581,8 @@
   "playbackProgress": "Playback position",
   "positionOfTotal": "{position} of {total}",
   "exitFullScreen": "Exit full screen",
+  "pictureInPicture": "Picture in picture",
+  "backToWindow": "Back to window",
   "labelAndValue": "{label}, {text}",
   "playbackError": "Playback error",
   "volume": "Volume",
