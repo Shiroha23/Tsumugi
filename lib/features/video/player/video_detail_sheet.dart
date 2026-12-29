@@ -5,7 +5,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/ui/cupertino_motion.dart';
 import '../../../shared/ui/platform_style.dart';
 
-/// 手机视频页的详情面板：从底部升起，铺满 [child] 所在的区域，没有遮罩。
+/// 视频页的详情面板，铺满 [child] 所在的区域，没有遮罩。手机从底部升起，平板横屏的右栏从右边滑入。
 ///
 /// 安卓的动画同底部面板（android.md §4.5），iOS 同应用自己升起的页面（ios.md §7）。
 /// 「减弱动态效果」下安卓直接出现，iOS 淡入淡出。
@@ -13,11 +13,13 @@ class VideoDetailSheet extends StatefulWidget {
   const VideoDetailSheet({
     super.key,
     required this.open,
+    this.fromRight = false,
     required this.sheet,
     required this.child,
   });
 
   final bool open;
+  final bool fromRight;
   final WidgetBuilder sheet;
 
   /// 面板盖住的内容；打开时不接收触摸与焦点，读屏也读不到。
@@ -103,7 +105,9 @@ class _VideoDetailSheetState extends State<VideoDetailSheet>
               return fade
                   ? Opacity(opacity: t, child: sheet)
                   : FractionalTranslation(
-                      translation: Offset(0, 1 - t),
+                      translation: widget.fromRight
+                          ? Offset(1 - t, 0)
+                          : Offset(0, 1 - t),
                       child: sheet,
                     );
             },

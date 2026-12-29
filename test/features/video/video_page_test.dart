@@ -27,6 +27,7 @@ import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/image/source_image.dart' show CoverImage;
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
@@ -509,15 +510,15 @@ void main() {
     await closeVideoApp(tester, app);
   });
 
-  testWidgets('平板与 Windows：画面与信息一起滚动，点剧集后回到画面', (tester) async {
+  testWidgets('平板竖屏与 Windows：画面与信息一起滚动，点剧集后回到画面', (tester) async {
     // 画面高随宽度，都放不下整块信息。
     const sizes = {
       AppPlatformStyle.fluent: [Size(1301, 714), Size(720, 600)],
-      AppPlatformStyle.material: [Size(1280, 700), Size(820, 640)],
-      AppPlatformStyle.cupertino: [Size(1180, 660), Size(820, 640)],
+      AppPlatformStyle.material: [Size(820, 640)],
+      AppPlatformStyle.cupertino: [Size(820, 640)],
     };
-    for (final MapEntry(key: style, value: [wide, narrow]) in sizes.entries) {
-      for (final size in [wide, narrow]) {
+    for (final MapEntry(key: style, value: windows) in sizes.entries) {
+      for (final size in windows) {
         final reason = '${style.name} $size';
         final (app, players) = await videoApp(tester, style: style, size: size);
         openItem(app);
@@ -544,7 +545,7 @@ void main() {
         await wheel(before.topCenter + const Offset(0, 60), 60);
         expect(tester.getRect(player).top, before.top - 60, reason: reason);
         expect(tester.getRect(info).top, infoTop - 60, reason: reason);
-        if (size == wide) {
+        if (size.width >= 900) {
           // 右栏的剧集单独滚动。
           await wheel(Offset(size.width - 100, size.height - 60), 80);
           expect(tester.getRect(info).top, infoTop - 60, reason: reason);
@@ -739,12 +740,14 @@ void main() {
     await closeVideoApp(tester, app);
   });
 
-  testWidgets('平板与 Windows：没有封面时文字从左边开始，不留空位', (tester) async {
+  testWidgets('平板竖屏与 Windows：没有封面时文字从左边开始，不留空位', (tester) async {
     for (final style in AppPlatformStyle.values) {
       final (app, _) = await videoApp(
         tester,
         style: style,
-        size: const Size(1280, 900),
+        size: style == AppPlatformStyle.fluent
+            ? const Size(1280, 900)
+            : const Size(800, 1280),
         onDetail: (_) async => videoDetail(rich: false),
       );
       openItem(app);
@@ -1069,6 +1072,94 @@ void main() {
     await closeVideoApp(tester, phone);
   });
 
+  group('平板横屏', () {
+    for (final style in _phones) {
+      final material = style == AppPlatformStyle.material;
+      testWidgets('${style.name}：画面居中，信息在右栏，详情盖住右栏', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: const Size(1280, 800),
+        );
+        openItem(app);
+        await pumpFrames(tester, 60);
+        final picture = find.byKey(const ValueKey('video-picture'));
+        final column = tester.getRect(find.byType(VideoDetailSheet));
+        expect(column.left, 960);
+        expect(column.right, 1280);
+        expect(column.bottom, 800);
+        final rect = tester.getRect(picture);
+        expect(rect.size, const Size(960, 540));
+        expect(rect.center.dy, closeTo(column.center.dy, .5));
+        expect(find.byType(VideoWideInfo), findsNothing);
+
+        // 收藏与下载在作品名右侧，下面一行占满宽。
+        final title = tester.getRect(find.text(videoTitle));
+        final details = tester.getRect(find.text('详情 ›'));
+        final download = tester.getRect(
+          material ? findTooltip('下载') : find.byType(CupertinoRoundButton).last,
+        );
+        expect(title.left, 976);
+        expect(title.center.dy, closeTo(download.center.dy, 1));
+        // 按钮外观高 40 / 44。
+        expect(details.top, greaterThan(download.center.dy + 20));
+        expect(download.center.dx, closeTo(material ? 1244 : 1242, .5));
+
+        // 点作品名也能打开；画面不动，播放不中断。
+        await tester.tap(find.text(videoTitle));
+        await pumpFrames(tester, 20);
+        final sheet = find.byKey(const ValueKey('video-detail-sheet'));
+        expect(tester.getRect(sheet), column);
+        expect(tester.getRect(picture), rect);
+        expect(find.text('第2集').hitTestable(), findsNothing);
+        final next = find
+            .byIcon(material ? Icons.skip_next : Icons.skip_next_rounded)
+            .hitTestable();
+        if (next.evaluate().isEmpty) {
+          // 控件已自动隐藏，点画面唤出。
+          await tester.tapAt(rect.topLeft + const Offset(100, 100));
+          await pumpFrames(tester, 10);
+        }
+        await tester.tap(next);
+        await pumpFrames(tester);
+        expect(sheet, findsOneWidget);
+        expect(players.single.starts, hasLength(2));
+        expect(players.single.pauses, 0);
+        if (material) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(findTooltip('关闭'));
+        }
+        await pumpFrames(tester, 20);
+        expect(sheet, findsNothing);
+        expect(find.byType(VideoPage), findsOneWidget);
+        expect(find.text('第2集').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('${style.name}：窗口很矮时画面缩到放得下；只有一集时直接显示详情', (tester) async {
+        final (app, _) = await videoApp(
+          tester,
+          style: style,
+          size: const Size(1280, 480),
+          onDetail: (_) async => videoDetail(lines: 1, episodes: 1),
+        );
+        openItem(app);
+        await pumpFrames(tester, 60);
+        final picture = tester.getRect(
+          find.byKey(const ValueKey('video-picture')),
+        );
+        expect(picture.bottom, 480);
+        expect(picture.height, lessThan(540));
+        expect(find.byType(VideoInlineDetail), findsOneWidget);
+        expect(find.text('详情 ›'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await closeVideoApp(tester, app);
+      });
+    }
+  });
+
   group('详情面板', () {
     Rect area(WidgetTester tester) =>
         tester.getRect(find.byType(VideoDetailSheet));
@@ -1098,15 +1189,25 @@ void main() {
         await closeVideoApp(tester, app);
       });
 
-      for (final reduce in [false, true]) {
-        testWidgets('${style.name}：弹出与收起逐帧，减弱动态 $reduce', (tester) async {
+      for (final (reduce, side) in const [
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        final from = side ? '平板从右边' : '手机从底部';
+        testWidgets('${style.name}：$from弹出与收起逐帧，减弱动态 $reduce', (tester) async {
           tester.platformDispatcher.accessibilityFeaturesTestValue =
               FakeAccessibilityFeatures(disableAnimations: reduce);
           addTearDown(
             tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
           );
           final material = style == AppPlatformStyle.material;
-          final (app, _) = await videoApp(tester, style: style);
+          final (app, _) = await videoApp(
+            tester,
+            style: style,
+            size: side ? const Size(1280, 800) : const Size(390, 844),
+          );
           openItem(app);
           await pumpFrames(tester);
           final boundary = find
@@ -1157,11 +1258,18 @@ void main() {
                           )
                           .opacity;
                 expect(opacity, closeTo(expected, .01), reason: '$ms ms');
-                if (visible) expect(tester.getRect(sheet).top, box.top);
+                if (visible) expect(tester.getRect(sheet), box);
               } else {
-                final shown = visible
-                    ? 1 - (tester.getRect(sheet).top - box.top) / box.height
-                    : 0.0;
+                final at = visible ? tester.getRect(sheet) : null;
+                final shown = switch (at) {
+                  null => 0.0,
+                  _ when side => 1 - (at.left - box.left) / box.width,
+                  _ => 1 - (at.top - box.top) / box.height,
+                };
+                // 只朝一个方向移动。
+                if (at != null) {
+                  expect(side ? at.top : at.left, side ? box.top : box.left);
+                }
                 // 弹簧越过终点的部分截掉，面板底下不露缝。
                 expect(
                   shown,
@@ -1172,7 +1280,8 @@ void main() {
               await shot(
                 tester,
                 boundary,
-                'sheet-${style.name}-${reduce ? 'reduce' : 'full'}-'
+                'sheet-${side ? 'side-' : ''}${style.name}-'
+                '${reduce ? 'reduce' : 'full'}-'
                 '${open ? 'open' : 'close'}-${'$ms'.padLeft(3, '0')}',
               );
               await tester.pump(const Duration(milliseconds: 40));
@@ -1222,13 +1331,16 @@ void main() {
       await closeVideoApp(tester, app);
     });
 
-    testWidgets('变成平板布局时关闭，变回手机后不再打开', (tester) async {
+    testWidgets('变成平板横屏时还在，变成平板竖屏时关闭，变回手机后不再打开', (tester) async {
       final (app, _) = await videoApp(tester, style: AppPlatformStyle.material);
       openItem(app);
       await pumpFrames(tester);
       await tester.tap(find.text('详情 ›'));
       await pumpFrames(tester, 20);
       tester.view.physicalSize = const Size(1280, 800);
+      await pumpFrames(tester);
+      expect(tester.getRect(sheet).width, 320);
+      tester.view.physicalSize = const Size(800, 1280);
       await pumpFrames(tester);
       expect(sheet, findsNothing);
       tester.view.physicalSize = const Size(390, 844);

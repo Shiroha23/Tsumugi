@@ -116,11 +116,18 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     final fullscreen =
         widget.fullscreen || touch && isPhoneLandscape(View.of(context));
     final data = widget.data;
-    // 变成平板布局或只有一集时没有面板；全屏时先不显示，退出后还在。
-    if (!fullscreen && (!phone || data.single)) _detailOpen = false;
+    final side = touch && size.width >= videoSideBySideWidth;
+    // 平板竖屏与只有一集时没有面板；全屏时先不显示，退出后还在。
+    if (!fullscreen && (!phone && !side || data.single)) _detailOpen = false;
     return switch (style) {
       AppPlatformStyle.fluent => _fluent(context),
-      _ => _layout(context, phone: phone, style: style, fullscreen: fullscreen),
+      _ => _layout(
+        context,
+        phone: phone,
+        side: side,
+        style: style,
+        fullscreen: fullscreen,
+      ),
     };
   }
 
@@ -149,6 +156,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   Widget _layout(
     BuildContext context, {
     required bool phone,
+    bool side = false,
     required AppPlatformStyle style,
     required bool fullscreen,
     PreferredSizeWidget? appBar,
@@ -209,12 +217,14 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
       wide: phone
           ? null
           : (
-              info: SafeArea(
-                top: false,
-                right: false,
-                child: VideoWideInfo(data: data),
-              ),
-              episodes: _panel(fixedHeader: true),
+              info: side
+                  ? null
+                  : SafeArea(
+                      top: false,
+                      right: false,
+                      child: VideoWideInfo(data: data),
+                    ),
+              episodes: side ? _side() : _panel(fixedHeader: true),
               stacked: _stacked,
               controller: _wideScroll,
             ),
@@ -291,7 +301,12 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   );
 
   /// 手机：作品名一行与选集；详情面板盖在它们上面。给了 [player] 时画面也在里面，一起滚动。
-  Widget _phone({Widget? player}) {
+  Widget _phone({Widget? player}) => _withDetail(player: player);
+
+  /// 平板横屏的右栏：内容同手机，详情面板从右边滑入。
+  Widget _side() => _withDetail(side: true);
+
+  Widget _withDetail({Widget? player, bool side = false}) {
     final data = widget.data;
     if (data.single) {
       return Builder(
@@ -303,7 +318,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ?player,
-              VideoWorkRow(data: data, onDetails: null),
+              VideoWorkRow(data: data, onDetails: null, narrow: side),
               VideoInlineDetail(data: data),
             ],
           ),
@@ -312,6 +327,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     }
     return VideoDetailSheet(
       open: _detailOpen,
+      fromRight: side,
       sheet: (context) => data.detail == null
           ? const SizedBox.expand()
           : VideoDetailContent(data: data, onClose: () => _setDetail(false)),
@@ -320,10 +336,14 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?player,
-            VideoWorkRow(data: data, onDetails: () => _setDetail(true)),
+            VideoWorkRow(
+              data: data,
+              onDetails: () => _setDetail(true),
+              narrow: side,
+            ),
           ],
         ),
-        phone: true,
+        phone: !side,
         fixedHeader: player == null,
         controller: player == null ? null : _stackedScroll,
       ),
