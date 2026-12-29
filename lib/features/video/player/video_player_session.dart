@@ -417,7 +417,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       return;
     }
     final detail = _detail;
-    final title = _unitTitle ?? '视频';
+    final title = _unitTitle ?? context.l10n.video;
     final subtitle = [?detail?.detail.title, ?_sourceName].join(' · ');
     final duration = _player.state.duration;
     final at = _location;
@@ -507,7 +507,9 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       _audioSession.cancelInterruptionResume();
       _player.pause().ignore();
       _mediaSession?.failed(
-        error == null ? '播放失败' : backgroundPlaybackError(error),
+        error == null
+            ? context.l10n.playbackFailed
+            : backgroundPlaybackError(error, context.l10n),
       );
     }
     _exitFullscreen();
@@ -580,14 +582,19 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     if (local != null) {
       ref
           .read(downloadLibraryProvider)
-          .markBroken(widget.sourceId, widget.itemId, _unitId, '播放时文件不可用')
+          .markBroken(
+            widget.sourceId,
+            widget.itemId,
+            _unitId,
+            context.l10n.playbackFileUnavailable,
+          )
           .ignore();
     }
-    const text = '已下载的文件不可用，改为在线播放';
+    final text = context.l10n.downloadedUnavailableOnline;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       _loadingNote = text;
     } else {
-      showAppMessage(context, content: const Text(text));
+      showAppMessage(context, content: Text(text));
     }
     _load(start: position, skipLocal: true).whenComplete(() {
       if (mounted && _loadingNote != null) setState(() => _loadingNote = null);
@@ -638,13 +645,18 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       final content = await source.content(unitId);
       if (!_current(generation)) return;
       if (content is! VideoContent) {
-        throw const SourceException(SourceErrorCode.parse, '内容不是视频');
+        throw const SourceException(
+          SourceErrorCode.parse,
+          AppText(AppTextId.errNotVideo),
+        );
       }
       final streams = playableStreams(content);
       if (streams.isEmpty) {
         throw SourceException(
           SourceErrorCode.unsupported,
-          content.streams.isEmpty ? '没有可播放的流' : '暂不支持 DASH',
+          content.streams.isEmpty
+              ? const AppText(AppTextId.errNoPlayableStream)
+              : const AppText(AppTextId.errDashUnsupported),
         );
       }
       final from = await _resolveStart(start);
@@ -792,7 +804,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       _player.pause().ignore();
     }
     _backgroundLoad = false;
-    _mediaSession?.failed(backgroundPlaybackError(e));
+    _mediaSession?.failed(backgroundPlaybackError(e, context.l10n));
     _exitFullscreen();
     setState(() {
       _error = e;
@@ -1004,8 +1016,13 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
       _subtitleFailed(
-        '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
-        '${subtitleErrorMessage(e)}',
+        context.l10n.subtitleLoadFailed(
+          subtitleText(
+            context.l10n,
+            externalSubtitleLabel(_externalSubs, index),
+          ),
+          subtitleErrorMessage(e, context.l10n),
+        ),
       );
     } finally {
       if (generation == _subGeneration) _subPending.remove(index);
@@ -1072,7 +1089,12 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
       if (!chosen() || !mounted) return;
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      _subtitleFailed('字幕“$label”加载失败：${subtitleErrorMessage(e)}');
+      _subtitleFailed(
+        context.l10n.subtitleLoadFailed(
+          subtitleText(context.l10n, label),
+          subtitleErrorMessage(e, context.l10n),
+        ),
+      );
     }
   }
 

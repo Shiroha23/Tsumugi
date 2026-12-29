@@ -157,13 +157,13 @@ class AppAdaptiveRail extends StatelessWidget {
           ? _SpringTo(
               target: expanded ? 1 : 0,
               spring: Springs.expressiveDefaultSpatial,
-              builder: (context, t) => _layers(t, expanded: expanded),
+              builder: (context, t) => _layers(context, t, expanded: expanded),
             )
-          : _layers(modal.value, expanded: modal.isForwardOrCompleted),
+          : _layers(context, modal.value, expanded: modal.isForwardOrCompleted),
     );
   }
 
-  Widget _layers(double t, {required bool expanded}) {
+  Widget _layers(BuildContext context, double t, {required bool expanded}) {
     final progress = t.clamp(0.0, 1.0);
     final passed = expanded ? progress : 1 - progress;
     // 旧内容在前 35% 淡出，之后新内容淡入（与顶层页切换的淡出淡入一致）。
@@ -205,7 +205,9 @@ class AppAdaptiveRail extends StatelessWidget {
               left: 24 - 12 * t,
               top: 44 + 4 * progress,
               child: AppIconButton(
-                label: expanded ? '收起导航' : '展开导航',
+                label: expanded
+                    ? context.l10n.collapseNavigation
+                    : context.l10n.expandNavigation,
                 icon: const Icon(Icons.menu_rounded),
                 onPressed: onToggle,
               ),
@@ -292,11 +294,11 @@ class AppRailSearchButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: '搜索',
+      message: context.l10n.search,
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
-        label: '搜索',
+        label: context.l10n.search,
         child: _TapSurface(
           color: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
@@ -523,7 +525,7 @@ class AppSearchView extends StatelessWidget {
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
         leading: AppIconButton(
-          label: '返回',
+          label: context.l10n.back,
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: onBack,
         ),
@@ -552,7 +554,7 @@ class AppSearchView extends StatelessWidget {
             builder: (context, _) => controller.text.isEmpty
                 ? const SizedBox.shrink()
                 : AppIconButton(
-                    label: '清除',
+                    label: context.l10n.clear,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () {
                       controller.clear();

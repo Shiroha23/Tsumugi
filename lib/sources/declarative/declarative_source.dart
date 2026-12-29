@@ -16,6 +16,7 @@ import '../model/content.dart';
 import '../model/manifest.dart';
 import '../source.dart';
 import '../source_call.dart';
+import '../../core/text/app_text.dart';
 
 /// `engine: "declarative"` 的 [Source] 实现：把 [DeclarativeEngine] 产出的 JSON
 /// 转成 `lib/sources/model/` 中的模型，并把引擎错误映射为 [SourceException]。
@@ -40,7 +41,7 @@ class DeclarativeSource implements Source {
     if (manifest.engine != SourceEngine.declarative) {
       throw const SourceException(
         SourceErrorCode.unsupported,
-        'engine 不是 declarative',
+        AppText(AppTextId.errNotDeclarative),
       );
     }
     final errors = manifest.validate();
@@ -56,7 +57,10 @@ class DeclarativeSource implements Source {
         includeDetailLinks: app != null,
       );
     } on FormatException catch (e) {
-      throw SourceException(SourceErrorCode.parse, e.message);
+      throw SourceException(
+        SourceErrorCode.parse,
+        AppTextFormatException.of(e),
+      );
     }
 
     final logger = log ?? (_) {};
@@ -234,7 +238,10 @@ class DeclarativeSource implements Source {
       }
       if (e is SourceException || e is SourceCallCancelledException) rethrow;
       // 模型转换失败等。
-      throw SourceException(SourceErrorCode.parse, '$e');
+      throw SourceException(
+        SourceErrorCode.parse,
+        e is AppTextFormatException ? e.text : '$e',
+      );
     }
     if (ticket?.cancelled ?? false) {
       throw const SourceCallCancelledException();

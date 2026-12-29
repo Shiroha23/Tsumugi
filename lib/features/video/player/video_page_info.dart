@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/image/source_image.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -64,7 +65,8 @@ class VideoWorkRow extends StatelessWidget {
         : Row(
             spacing: 8,
             children: [
-              if (_metaParts(data) case final parts when parts.isNotEmpty)
+              if (_metaParts(data, context.l10n) case final parts
+                  when parts.isNotEmpty)
                 Flexible(
                   child: Text(
                     parts.join(' · '),
@@ -74,8 +76,8 @@ class VideoWorkRow extends StatelessWidget {
                   ),
                 ),
               Text(
-                '详情 ›',
-                semanticsLabel: '详情',
+                '${context.l10n.details} ›',
+                semanticsLabel: context.l10n.details,
                 maxLines: 1,
                 style: material
                     ? theme.textTheme.labelLarge!.copyWith(
@@ -132,7 +134,7 @@ class VideoWorkRow extends StatelessWidget {
                 ),
               )
           else if (material)
-            for (final action in _actionsOf(data))
+            for (final action in _actionsOf(data, context.l10n))
               AppIconButton(
                 variant: AppIconButtonVariant.tonal,
                 label: action.label,
@@ -143,7 +145,7 @@ class VideoWorkRow extends StatelessWidget {
             Row(
               spacing: 8,
               children: [
-                for (final action in _actionsOf(data))
+                for (final action in _actionsOf(data, context.l10n))
                   CupertinoRoundButton(
                     diameter: 44,
                     iconSize: 20,
@@ -160,27 +162,27 @@ class VideoWorkRow extends StatelessWidget {
 }
 
 List<({String label, String text, IconData icon, VoidCallback? onPressed})>
-_actionsOf(VideoPageData data) => [
+_actionsOf(VideoPageData data, AppLocalizations l10n) => [
   (
-    label: data.inLibrary ? '取消收藏' : '收藏',
-    text: data.inLibrary ? '已收藏' : '收藏',
+    label: data.inLibrary ? l10n.removeFromLibrary : l10n.addToLibrary,
+    text: data.inLibrary ? l10n.inLibrary : l10n.addToLibrary,
     icon: data.inLibrary
         ? Icons.bookmark_rounded
         : Icons.bookmark_border_rounded,
     onPressed: data.onLibrary,
   ),
   (
-    label: '下载',
-    text: '下载',
+    label: l10n.download,
+    text: l10n.download,
     icon: Icons.download_outlined,
     onPressed: data.onDownload,
   ),
 ];
 
-List<String> _metaParts(VideoPageData data) => [
+List<String> _metaParts(VideoPageData data, AppLocalizations l10n) => [
   ?data.author,
   ?data.sourceName,
-  ?seriesStatusLabel(data.detail!.status),
+  ?seriesStatusLabel(data.detail!.status, l10n),
 ];
 
 /// 「作者 · 源名 · 状态」，源名可点。
@@ -196,7 +198,8 @@ class _MetaLine extends StatelessWidget {
       if (data.author case final author?) Text(author, style: style),
       if (data.sourceName case final name?)
         _SourceLink(name: name, style: style, onTap: data.onSource),
-      if (seriesStatusLabel(data.detail!.status) case final status?)
+      if (seriesStatusLabel(data.detail!.status, context.l10n)
+          case final status?)
         Text(status, style: style),
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
@@ -398,8 +401,8 @@ class VideoDetailContent extends StatelessWidget {
           )
         : type.body.copyWith(color: colors.textSecondary);
     final status = [
-      ?seriesStatusLabel(data.detail!.status),
-      if (data.unitCount > 0) '${data.unitCount} 集',
+      ?seriesStatusLabel(data.detail!.status, context.l10n),
+      if (data.unitCount > 0) context.l10n.unitCount('episode', data.unitCount),
     ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -478,7 +481,7 @@ class VideoDetailContent extends StatelessWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  '详情',
+                  context.l10n.details,
                   style: Theme.of(context).textTheme.titleMedium!.copyWith(
                     fontSize: 18,
                     height: 24 / 18,
@@ -488,7 +491,7 @@ class VideoDetailContent extends StatelessWidget {
               ),
             ),
             AppIconButton(
-              label: '关闭',
+              label: context.l10n.close,
               icon: const Icon(Icons.close_rounded),
               onPressed: onClose,
             ),
@@ -505,7 +508,7 @@ class VideoDetailContent extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                '详情',
+                context.l10n.details,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 17,
@@ -597,7 +600,7 @@ class VideoWideInfo extends StatelessWidget {
                   : 25,
             )
         else
-          for (final action in _actionsOf(data))
+          for (final action in _actionsOf(data, context.l10n))
             if (fluent || material)
               AppButton(
                 variant: AppButtonVariant.secondary,
@@ -785,7 +788,7 @@ class CupertinoCloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoSheetButtonSurface(
     child: CupertinoControlButton(
-      label: '关闭',
+      label: context.l10n.close,
       onPressed: onPressed,
       child: SizedBox.square(
         dimension: 44,

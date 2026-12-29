@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/library/providers.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -19,11 +20,12 @@ import '../source_session.dart';
 
 // 详情页与视频页共用的部件与操作。
 
-String? seriesStatusLabel(SeriesStatus status) => switch (status) {
-  SeriesStatus.ongoing => '连载中',
-  SeriesStatus.completed => '已完结',
-  SeriesStatus.unknown => null,
-};
+String? seriesStatusLabel(SeriesStatus status, AppLocalizations l10n) =>
+    switch (status) {
+      SeriesStatus.ongoing => l10n.ongoing,
+      SeriesStatus.completed => l10n.completed,
+      SeriesStatus.unknown => null,
+    };
 
 /// 打开下载对话框，加入队列后提示。
 Future<void> addToDownloads(
@@ -37,8 +39,12 @@ Future<void> addToDownloads(
     context,
     content: Text(
       item.mediaType == MediaType.video
-          ? (n == 0 ? '所选剧集都已下载或已在队列中' : '已加入下载队列（$n 集）')
-          : (n == 0 ? '所选章节都已下载或已在队列中' : '已加入下载队列（$n 章）'),
+          ? (n == 0
+                ? context.l10n.episodesAllQueued
+                : context.l10n.episodesQueued(n))
+          : (n == 0
+                ? context.l10n.chaptersAllQueued
+                : context.l10n.chaptersQueued(n)),
     ),
   );
 }
@@ -57,8 +63,8 @@ Future<void> toggleLibrary(
     showAppMessage(
       context,
       replace: true,
-      content: Text('已取消收藏「${item.title}」'),
-      action: (label: '撤销', onPressed: undo),
+      content: Text(context.l10n.removedFromLibrary(item.title)),
+      action: (label: context.l10n.undo, onPressed: undo),
     );
   } else if (inLibrary) {
     await repo.remove(item.sourceId, item.itemId);
@@ -188,7 +194,7 @@ class _CupertinoDescriptionState extends State<CupertinoDescription> {
                       start: MediaQuery.textScalerOf(context).scale(32),
                     ),
                     child: Text(
-                      '更多',
+                      context.l10n.more,
                       style: style.copyWith(
                         color: AppColors.of(context).accent,
                       ),

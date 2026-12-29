@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/sync/sync_document.dart';
@@ -14,6 +15,7 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/registry/installed_source.dart';
 
 import 'sync_test_support.dart';
+import '../../support/l10n.dart';
 
 const _remotePath = '/Tsumugi/sync-v1.json';
 
@@ -112,7 +114,10 @@ void main() {
         conditionalUnsupported: true,
         attemptAt: lastSyncAt,
       );
-      await b.store.recordFailure('上次尝试失败', attemptAt: lastSyncAt);
+      await b.store.recordFailure(
+        const AppText.raw('上次尝试失败'),
+        attemptAt: lastSyncAt,
+      );
       await b.db
           .into(b.db.syncTombstones)
           .insert(
@@ -362,7 +367,10 @@ void main() {
     server.dav.force412 = 10;
     await expectLater(a.service.sync(), _syncError(SyncError.conflict));
     expect(server.dav.force412, 6, reason: '1 次 + 3 次重试');
-    expect((await a.store.ensureState()).lastError, contains('冲突'));
+    expect(
+      AppText.decode((await a.store.ensureState()).lastError!),
+      saysZh(contains('冲突')),
+    );
   });
 
   test(
@@ -544,7 +552,10 @@ void main() {
       a.service.sync(),
       _syncError(SyncError.unsupportedVersion),
     );
-    expect((await a.store.ensureState()).lastError, contains('更新'));
+    expect(
+      AppText.decode((await a.store.ensureState()).lastError!),
+      saysZh(contains('更新')),
+    );
   });
 
   test('wrong password is reported as an auth error', () async {

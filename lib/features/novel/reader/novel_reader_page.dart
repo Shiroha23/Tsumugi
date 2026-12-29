@@ -31,6 +31,7 @@ import 'novel_layout.dart';
 import 'novel_reader_preferences.dart';
 import 'novel_reader_sheet.dart';
 import 'novel_reader_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// 小说阅读器。
 ///
@@ -256,12 +257,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     switch (_detail) {
       case AsyncError():
         _retryChapters();
-        _toast('章节列表加载失败，正在重试');
+        _toast(context.l10n.chapterListRetrying);
         return true;
       case AsyncData():
         return false;
       default:
-        _toast('正在获取章节列表');
+        _toast(context.l10n.chapterListLoading);
         return true;
     }
   }
@@ -270,7 +271,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     if (_chaptersUnavailable()) return;
     final next = _neighbor(1);
     if (next == null) {
-      _toast('已经是最后一章');
+      _toast(context.l10n.alreadyLastChapter);
       return;
     }
     _openChapter(next);
@@ -280,7 +281,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     if (_chaptersUnavailable()) return;
     final prev = _neighbor(-1);
     if (prev == null) {
-      _toast('已经是第一章');
+      _toast(context.l10n.alreadyFirstChapter);
       return;
     }
     _openChapter(prev, position: toEnd ? -1 : 0);
@@ -675,7 +676,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       systemFont: cupertino ? appleSystemFont : null,
       explicitBold: SystemBoldText.explicitOf(context),
       fontFallback: fluent
-          ? const ['Segoe UI Variable', ...windowsCjkFontFallback]
+          ? [
+              'Segoe UI Variable',
+              ...windowsCjkFontFallback(Localizations.maybeLocaleOf(context)),
+            ]
           : const [],
     );
 
@@ -718,7 +722,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
             : _ReaderPane.settings;
       });
       return WindowCaptionContent(
-        title: title.isEmpty ? '小说阅读' : title,
+        title: title.isEmpty ? context.l10n.novelReading : title,
         onDetail: _openDetail,
         onSettings: toggleSettings,
         settingsSelected: _readerPane != null,
@@ -734,7 +738,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                   Row(
                     children: [
                       AppIconButton(
-                        label: '返回',
+                        label: context.l10n.back,
                         icon: Icon(Icons.arrow_back, color: theme.foreground),
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
@@ -748,7 +752,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                       if (MediaQuery.sizeOf(context).width >=
                           windowDetailMinWidth) ...[
                         WindowCaptionButton(
-                          label: '详情',
+                          label: context.l10n.details,
                           onPressed: _openDetail,
                           foreground: theme.foreground,
                         ),
@@ -833,12 +837,19 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                                                   AppSegment(
                                                     value: _ReaderPane.contents,
                                                     label: Text(
-                                                      '目录（${chapters.length}）',
+                                                      context.l10n
+                                                          .contentsCount(
+                                                            chapters.length,
+                                                          ),
                                                     ),
                                                   ),
-                                                  const AppSegment(
+                                                  AppSegment(
                                                     value: _ReaderPane.settings,
-                                                    label: Text('阅读设置'),
+                                                    label: Text(
+                                                      context
+                                                          .l10n
+                                                          .readingSettings,
+                                                    ),
                                                   ),
                                                 ],
                                                 onChanged: (value) => setState(
@@ -850,7 +861,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                                               key: const ValueKey(
                                                 'novel-reader-pane-close',
                                               ),
-                                              label: '收起阅读窗格',
+                                              label: context
+                                                  .l10n
+                                                  .collapseReadingPane,
                                               icon: const Icon(
                                                 Icons.close,
                                                 size: 14,
@@ -922,7 +935,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                 : _scrollFraction(),
             max: pages == null ? (readable ? 1 : 0) : pages - 1,
             divisions: pages != null && pages > 1 ? pages - 1 : null,
-            sliderLabel: '章节进度',
+            sliderLabel: context.l10n.chapterProgress,
             caption: readable ? '${p.percentOf(chapter.length)}%' : '',
             captionOf: (v) => pages == null
                 ? '${(v * 100).round()}%'
@@ -952,7 +965,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       onKeyEvent: _onKey,
       showControls: showToolbar,
       title: detail.value?.title ?? '',
-      subtitle: unit?.title ?? readerChapterStatus(detail),
+      subtitle: unit?.title ?? readerChapterStatus(detail, context.l10n),
       settingsIcon: Icons.format_size_rounded,
       onContents: () => _showContents(chapters),
       onSettings: () async {
@@ -972,7 +985,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
               : _scrollFraction(),
           max: pages == null ? (readable ? 1 : 0) : pages - 1,
           divisions: pages != null && pages > 1 ? pages - 1 : null,
-          sliderLabel: '章节进度',
+          sliderLabel: context.l10n.chapterProgress,
           start: !readable
               ? ''
               : pages == null
@@ -1018,18 +1031,18 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     _ensureMode(styles.prefs);
     if (chapter.blocks.isEmpty) {
       _pendingPosition = null;
-      return _endOfChapter(styles, '本章没有内容');
+      return _endOfChapter(styles, context.l10n.chapterEmpty);
     }
     final reader = styles.prefs.mode == NovelReaderMode.paged
         ? _buildPaged(styles, chapter, heading)
         : _buildScroll(styles, chapter, heading);
     return Semantics(
-      label: '小说阅读区',
+      label: context.l10n.novelReadingArea,
       customSemanticsActions:
           AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
               !_showToolbar
           ? {
-              const CustomSemanticsAction(label: '显示控件'): () =>
+              CustomSemanticsAction(label: context.l10n.showControls): () =>
                   setState(() => _showToolbar = true),
             }
           : null,
@@ -1163,7 +1176,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
               const SizedBox(height: 32),
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 160),
-                child: _endOfChapter(styles, '本章完'),
+                child: _endOfChapter(styles, context.l10n.chapterEnd),
               ),
             ],
           ),
@@ -1208,7 +1221,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
             itemCount: pages.length + 1,
             onPageChanged: (i) => _onPageChanged(i, pages, chapter),
             itemBuilder: (context, i) {
-              if (i >= pages.length) return _endOfChapter(styles, '本章完');
+              if (i >= pages.length) {
+                return _endOfChapter(styles, context.l10n.chapterEnd);
+              }
               return Padding(
                 padding: pad,
                 child: Column(
@@ -1355,7 +1370,9 @@ class _LocalNovelImageView extends StatelessWidget {
     final placeholder = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
-        alt == null ? '［图片］' : '［图片：$alt］',
+        alt == null
+            ? context.l10n.imagePlaceholder
+            : context.l10n.imagePlaceholderAlt(alt!),
         textAlign: TextAlign.center,
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
@@ -1404,13 +1421,19 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: muted),
           const SizedBox(height: 12),
           if (chapters is AsyncError)
-            ReaderEndButton(label: '重试获取章节', onPressed: onRetryChapters)
+            ReaderEndButton(
+              label: context.l10n.retryChapterList,
+              onPressed: onRetryChapters,
+            )
           else if (chapters is! AsyncData)
-            Text('正在获取章节列表…', style: muted)
+            Text(context.l10n.chapterListLoadingEllipsis, style: muted)
           else if (next != null)
-            ReaderEndButton(label: '下一章：${next.title}', onPressed: onNext)
+            ReaderEndButton(
+              label: context.l10n.nextChapterTitle(next.title),
+              onPressed: onNext,
+            )
           else
-            Text('已经是最后一章', style: muted),
+            Text(context.l10n.alreadyLastChapter, style: muted),
         ],
       ),
     );
@@ -1452,7 +1475,7 @@ class _BottomBar extends StatelessWidget {
       child: Row(
         children: [
           AppIconButton(
-            label: '上一章',
+            label: context.l10n.previousChapter,
             icon: const Icon(Icons.skip_previous),
             onPressed: hasPrevious ? onPrevious : null,
           ),
@@ -1492,7 +1515,7 @@ class _BottomBar extends StatelessWidget {
             ),
           ),
           AppIconButton(
-            label: '下一章',
+            label: context.l10n.nextChapter,
             icon: const Icon(Icons.skip_next),
             onPressed: hasNext ? onNext : null,
           ),
@@ -1529,7 +1552,7 @@ class _SeekSliderState extends State<_SeekSlider> {
   Widget build(BuildContext context) {
     final value = (_dragging ?? widget.value).clamp(0.0, widget.max);
     return AppSlider(
-      semanticLabel: '章节进度',
+      semanticLabel: context.l10n.chapterProgress,
       value: value,
       max: widget.max,
       divisions: widget.divisions,
@@ -1595,7 +1618,10 @@ class _ContentsState extends State<_Contents> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: current
-                      ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
+                      ? Icon(
+                          Icons.bookmark,
+                          semanticLabel: context.l10n.currentChapter,
+                        )
                       : null,
                   onTap: () => widget.onPick(unit),
                 );
@@ -1652,7 +1678,7 @@ class _SettingsSheet extends ConsumerWidget {
 
     final sliders = [
       slider(
-        label: '字号',
+        label: context.l10n.fontSize,
         value: prefs.fontSize,
         min: NovelReaderPreferences.minFontSize,
         max: NovelReaderPreferences.maxFontSize,
@@ -1661,7 +1687,7 @@ class _SettingsSheet extends ConsumerWidget {
         apply: (v) => prefs.copyWith(fontSize: v.roundToDouble()),
       ),
       slider(
-        label: '行距',
+        label: context.l10n.lineSpacing,
         value: prefs.lineHeight,
         min: 1.2,
         max: 2.6,
@@ -1670,7 +1696,7 @@ class _SettingsSheet extends ConsumerWidget {
         apply: (v) => prefs.copyWith(lineHeight: _round1(v)),
       ),
       slider(
-        label: '段距',
+        label: context.l10n.paragraphSpacing,
         value: prefs.paragraphSpacing,
         min: 0,
         max: 2,
@@ -1679,7 +1705,7 @@ class _SettingsSheet extends ConsumerWidget {
         apply: (v) => prefs.copyWith(paragraphSpacing: _round1(v)),
       ),
       slider(
-        label: '页边距',
+        label: context.l10n.pageMargins,
         value: prefs.margin,
         min: 4,
         max: 64,
@@ -1693,30 +1719,30 @@ class _SettingsSheet extends ConsumerWidget {
       children: [
         ...sliders,
         const SizedBox(height: 8),
-        const Text('字体'),
+        Text(context.l10n.font),
         AppDropdown<NovelFont>(
-          semanticLabel: '字体',
+          semanticLabel: context.l10n.font,
           isExpanded: true,
           value: prefs.font,
           items: [
             for (final font in NovelFont.values)
-              AppDropdownItem(value: font, label: font.label),
+              AppDropdownItem(value: font, label: font.label(context.l10n)),
           ],
           onChanged: (font) {
             if (font != null) notifier.change((p) => p.copyWith(font: font));
           },
         ),
         const SizedBox(height: 12),
-        const Text('背景'),
+        Text(context.l10n.background),
         Wrap(
           spacing: 8,
           children: [
             for (final theme in NovelReaderTheme.standard)
               f.Tooltip(
-                message: theme.label,
+                message: theme.label(context.l10n),
                 child: Semantics(
                   selected: prefs.theme == theme,
-                  label: theme.label,
+                  label: theme.label(context.l10n),
                   child: f.HoverButton(
                     onPressed: () =>
                         notifier.change((p) => p.copyWith(theme: theme)),
@@ -1742,7 +1768,7 @@ class _SettingsSheet extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
-        const Text('翻页'),
+        Text(context.l10n.pageTurning),
         RadioGroup<NovelReaderMode>(
           groupValue: prefs.mode,
           onChanged: (mode) {
@@ -1772,7 +1798,10 @@ class _SettingsSheet extends ConsumerWidget {
                       }
                     });
                   },
-                  child: f.RadioButton(value: mode, content: Text(mode.label)),
+                  child: f.RadioButton(
+                    value: mode,
+                    content: Text(mode.label(context.l10n)),
+                  ),
                 ),
             ],
           ),

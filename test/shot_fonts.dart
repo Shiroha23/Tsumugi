@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 
 const _shotDir = String.fromEnvironment('SHOT_DIR');
 
+/// 是否用真实字体。
+const shotFontsLoaded = _shotDir != '';
+
 /// 截图里代替各平台系统字体的中文字体文件。
 const _shotFont = String.fromEnvironment(
   'SHOT_FONT',

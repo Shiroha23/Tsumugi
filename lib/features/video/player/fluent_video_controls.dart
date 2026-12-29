@@ -11,6 +11,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/fluent_control_motion.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
+import '../../../l10n/l10n.dart';
 
 /// 按钮行右侧的一个菜单：字幕、清晰度或倍速。
 @immutable
@@ -180,7 +181,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
   Widget _volume(BuildContext context) => f.FlyoutTarget(
     controller: _volumeFlyout,
     child: AppIconButton(
-      label: '音量',
+      label: context.l10n.volume,
       icon: const Icon(f.WindowsIcons.volume3, size: 16),
       onPressed: () async {
         _onMenuOpenChanged(true);
@@ -195,7 +196,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                   stream: widget.volumeChanges,
                   initialData: _latestVolume,
                   builder: (context, value) => AppSlider(
-                    semanticLabel: '音量',
+                    semanticLabel: context.l10n.volume,
                     value: (value.data ?? _latestVolume).clamp(0, 100),
                     max: 100,
                     onChanged: widget.onVolume,
@@ -412,7 +413,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     final time = formatVideoTime(Duration(milliseconds: position.round()));
     final fullscreen = widget.fullscreen ?? isFullscreen(context);
     final slider = AppSlider(
-      semanticLabel: '播放进度',
+      semanticLabel: context.l10n.playbackProgress,
       max: duration > 0 ? duration : 1,
       value: duration > 0 ? position : 0,
       onChanged: duration <= 0
@@ -470,7 +471,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                 child: Row(
                   children: [
                     icon(
-                      state.playing ? '暂停' : '播放',
+                      state.playing ? context.l10n.pause : context.l10n.play,
                       state.playing
                           ? fsi.FluentIcons.pause_20_filled
                           : fsi.FluentIcons.play_20_filled,
@@ -478,11 +479,15 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                       size: 20,
                     ),
                     icon(
-                      '上一集',
+                      context.l10n.previousEpisode,
                       fsi.FluentIcons.previous_16_filled,
                       widget.onPrevious,
                     ),
-                    icon('下一集', fsi.FluentIcons.next_16_filled, widget.onNext),
+                    icon(
+                      context.l10n.nextEpisode,
+                      fsi.FluentIcons.next_16_filled,
+                      widget.onNext,
+                    ),
                     SizedBox.square(
                       dimension: _button,
                       child: _volume(context),
@@ -517,7 +522,9 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                       ),
                     // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
                     icon(
-                      fullscreen ? '退出全屏' : '全屏',
+                      fullscreen
+                          ? context.l10n.exitFullScreen
+                          : context.l10n.fullScreen,
                       fullscreen
                           ? f.WindowsIcons.back_to_window
                           : f.WindowsIcons.full_screen,
@@ -604,7 +611,7 @@ class _FluentVideoMoreButton extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: 40,
     child: AppIconButton(
-      label: '更多',
+      label: context.l10n.more,
       icon: const Icon(f.WindowsIcons.more, size: 16),
       onPressed: () => _open(context),
     ),

@@ -6,6 +6,7 @@ import '../model/common.dart';
 import '../model/manifest.dart';
 import 'repository_exception.dart';
 import 'repository_http_client.dart';
+import '../../core/text/app_text.dart';
 
 /// 客户端支持的索引 `repoVersion`（source-spec §7）。
 const supportedRepoVersions = {1};
@@ -80,12 +81,15 @@ Uri normalizeRepositoryUrl(String input, {bool allowLoopbackHttp = false}) {
   try {
     parsed = Uri.parse(input.trim());
   } on FormatException {
-    throw RepositoryException(RepositoryErrorKind.invalidUrl, '仓库地址无效：$input');
+    throw RepositoryException(
+      RepositoryErrorKind.invalidUrl,
+      AppText(AppTextId.errRepoUrlInvalid, [input]),
+    );
   }
   if (!parsed.hasScheme || parsed.host.isEmpty) {
     throw RepositoryException(
       RepositoryErrorKind.invalidUrl,
-      '仓库地址必须是完整的 https 地址：$input',
+      AppText(AppTextId.errRepoUrlHttps, [input]),
     );
   }
   checkRepositoryUri(parsed, allowLoopbackHttp: allowLoopbackHttp);
@@ -112,72 +116,88 @@ RepositoryIndex parseRepositoryIndex(
   Uri indexUrl, {
   bool allowLoopbackHttp = false,
 }) {
-  Never invalid(String message) =>
+  Never invalid(AppText message) =>
       throw RepositoryException(RepositoryErrorKind.invalidIndex, message);
 
   final String text;
   try {
     text = utf8.decode(bytes);
   } on FormatException {
-    invalid('索引不是 UTF-8 编码的文本');
+    invalid(const AppText(AppTextId.errIndexUtf8));
   }
   final Object? decoded;
   try {
     decoded = jsonDecode(text.startsWith('﻿') ? text.substring(1) : text);
   } on FormatException catch (e) {
-    invalid('索引 JSON 格式错误：${e.message}');
+    invalid(AppText(AppTextId.errIndexJson, [AppTextFormatException.of(e)]));
   }
-  if (decoded is! Map<String, dynamic>) invalid('索引必须是一个 JSON 对象');
+  if (decoded is! Map<String, dynamic>) {
+    invalid(const AppText(AppTextId.errIndexObject));
+  }
 
   final repoVersion = decoded['repoVersion'];
-  if (repoVersion is! int) invalid('索引缺少整数字段 repoVersion');
+  if (repoVersion is! int) {
+    invalid(const AppText(AppTextId.errIndexRepoVersion));
+  }
   if (!supportedRepoVersions.contains(repoVersion)) {
     throw RepositoryException(
       RepositoryErrorKind.unsupportedRepoVersion,
-      '该仓库需要更新版本的客户端（repoVersion 为 $repoVersion）',
+      AppText(AppTextId.errIndexNewerApp, [repoVersion]),
     );
   }
   final name = decoded['name'];
-  if (name is! String || name.trim().isEmpty) invalid('索引缺少字段 name');
+  if (name is! String || name.trim().isEmpty) {
+    invalid(const AppText(AppTextId.errIndexName));
+  }
   final sources = decoded['sources'];
-  if (sources is! List) invalid('索引缺少数组字段 sources');
+  if (sources is! List) invalid(const AppText(AppTextId.errIndexSources));
 
   final entries = <RepositoryEntry>[];
   final ids = <String>{};
   for (var i = 0; i < sources.length; i++) {
     final raw = sources[i];
-    final where = '第 ${i + 1} 个条目';
-    if (raw is! Map<String, dynamic>) invalid('$where 必须是 JSON 对象');
+    final where = AppText(AppTextId.errIndexEntry, [i + 1]);
+    if (raw is! Map<String, dynamic>) {
+      invalid(AppText(AppTextId.errIndexEntryObject, [where]));
+    }
     String str(String key) {
       final v = raw[key];
-      if (v is! String || v.isEmpty) invalid('$where 缺少字符串字段 $key');
+      if (v is! String || v.isEmpty) {
+        invalid(AppText(AppTextId.errIndexEntryString, [where, key]));
+      }
       return v;
     }
 
     final id = str('id');
-    if (!ids.add(id)) invalid('索引中 id 重复：$id');
+    if (!ids.add(id)) invalid(AppText(AppTextId.errIndexDuplicate, [id]));
     final type =
         MediaType.values.asNameMap()[str('type')] ??
-        invalid('$where 的 type 无效：${raw['type']}');
+        invalid(AppText(AppTextId.errIndexEntryType, [where, raw['type']]));
     final apiVersion = raw['apiVersion'];
-    if (apiVersion is! int) invalid('$where 缺少整数字段 apiVersion');
+    if (apiVersion is! int) {
+      invalid(AppText(AppTextId.errIndexEntryApiVersion, [where]));
+    }
     final hash = str('sha256');
     if (!_sha256Pattern.hasMatch(hash)) {
-      invalid('$where 的 sha256 必须是 64 位小写十六进制');
+      invalid(AppText(AppTextId.errIndexEntrySha, [where]));
     }
     final Uri url;
     try {
       url = indexUrl.resolve(str('url'));
     } on FormatException {
-      invalid('$where 的 url 无效');
+      invalid(AppText(AppTextId.errIndexEntryUrl, [where]));
     }
     if (!isAllowedRepositoryUri(url, allowLoopbackHttp: allowLoopbackHttp)) {
-      invalid('$where 的 url 必须是 https：$url');
+      invalid(AppText(AppTextId.errIndexEntryHttps, [where, url]));
     }
     final lang = raw['lang'];
-    if (lang != null && lang is! String) invalid('$where 的 lang 必须是字符串');
+    if (lang != null && lang is! String) {
+      invalid(AppText(AppTextId.errIndexEntryLang, [where]));
+    }
     final nsfw = raw['nsfw'];
-    if (nsfw != null && nsfw is! bool) invalid('$where 的 nsfw 必须是布尔值');
+    if (nsfw != null && nsfw is! bool) {
+      invalid(AppText(AppTextId.errIndexEntryNsfw, [where]));
+    }
     entries.add(
       RepositoryEntry(
         id: id,

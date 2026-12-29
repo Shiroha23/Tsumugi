@@ -19,14 +19,17 @@ import 'page_transition.dart';
 
 export '../shared/theme/app_tokens.dart';
 
-/// Windows 中文回退字体，避免逐字回退到不同字体造成同一词内字重不一。
-const windowsCjkFontFallback = ['Microsoft YaHei UI', 'Microsoft YaHei'];
+/// Windows 中文回退字体，避免逐字回退到不同字体造成同一词内字重不一；繁体界面用正黑体。
+List<String> windowsCjkFontFallback([Locale? locale]) =>
+    locale?.scriptCode == 'Hant'
+    ? const ['Microsoft JhengHei UI', 'Microsoft JhengHei']
+    : const ['Microsoft YaHei UI', 'Microsoft YaHei'];
 
 /// 当前平台的中文回退字体：Windows 为 [windowsCjkFontFallback]，其他平台为 null（用系统默认）。
 /// 自建 `ThemeData` 的页面也要传入它，否则不继承全局主题的回退字体。
-List<String>? get platformCjkFontFallback =>
+List<String>? platformCjkFontFallback([Locale? locale]) =>
     defaultTargetPlatform == TargetPlatform.windows
-    ? windowsCjkFontFallback
+    ? windowsCjkFontFallback(locale)
     : null;
 
 /// `cupertino_ui` 的默认样式，字体换成系统字体的本名。
@@ -168,7 +171,7 @@ ThemeData buildTheme(
   final base = ThemeData(
     colorScheme: scheme,
     fontFamily: appleSystemFont,
-    fontFamilyFallback: platformCjkFontFallback,
+    fontFamilyFallback: platformCjkFontFallback(),
     cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
       textTheme: _cupertinoText(c.accent, weightOf),
     ),
@@ -468,7 +471,7 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
   final base = Typography.englishLike2021.merge(
     ThemeData(
       colorScheme: scheme,
-      fontFamilyFallback: platformCjkFontFallback,
+      fontFamilyFallback: platformCjkFontFallback(),
     ).textTheme,
   );
   // 其他平台的组件文字样式都是 inherit: true，两边一致，主题动画才能插值。
@@ -492,7 +495,7 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
     ),
-    fontFamilyFallback: platformCjkFontFallback,
+    fontFamilyFallback: platformCjkFontFallback(),
     appBarTheme: AppBarTheme(
       toolbarHeight: 64,
       centerTitle: false,
@@ -671,8 +674,9 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
 f.FluentThemeData buildFluentTheme(
   Brightness brightness,
   AccentColorPair? accent,
-  bool highContrast,
-) {
+  bool highContrast, [
+  Locale? locale,
+]) {
   final dark = brightness == Brightness.dark;
   final foreground = dark ? Colors.white : Colors.black;
   final background = dark ? Colors.black : Colors.white;
@@ -707,7 +711,7 @@ f.FluentThemeData buildFluentTheme(
             : const f.ResourceDictionary.light());
   TextStyle style(double size, double line, {bool strong = false}) => TextStyle(
     fontFamily: 'Segoe UI Variable',
-    fontFamilyFallback: windowsCjkFontFallback,
+    fontFamilyFallback: windowsCjkFontFallback(locale),
     fontSize: size,
     height: line / size,
     fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
@@ -806,7 +810,7 @@ ThemeData fluentBridge(f.FluentThemeData theme, bool highContrast) {
     highlightColor: Colors.transparent,
     brightness: theme.brightness,
     fontFamily: 'Segoe UI Variable',
-    fontFamilyFallback: windowsCjkFontFallback,
+    fontFamilyFallback: t.body?.fontFamilyFallback ?? windowsCjkFontFallback(),
     colorScheme:
         ColorScheme.fromSeed(
           seedColor: accent,

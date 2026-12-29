@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/download/providers.dart';
-import '../../shared/export/export_models.dart' show ExportRange, unitGroupsOf;
+import '../../shared/export/export_models.dart'
+    show ExportRange, groupText, unitGroupsOf;
 import '../../shared/library/library_item.dart';
 import '../../shared/video/video_streams.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
 import '../../sources/runtime/source_runtime.dart';
+import '../../l10n/l10n.dart';
+import '../sources/labels.dart';
 
 /// 详情页「下载」：选择线路与章节范围（同导出），加入下载队列（architecture §4.5）。
 /// 视频另选一个清晰度（architecture §4.5.1：`content.streams` 中非 DASH 的流，取自所选线路的第一集；
@@ -54,7 +57,6 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
   List<Unit> get _units => _groups[_group].units;
 
   bool get _video => widget.item.mediaType == MediaType.video;
-  String get _unitWord => _video ? '集' : '章';
 
   /// 视频：所选线路第一集的清晰度（null：正在获取；空：取不到，下载时用第一个）。
   List<String>? _qualities;
@@ -154,7 +156,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         ? units.length
         : (_end - _start).abs() + 1;
     return AppDialog<int>(
-      title: const Text('下载'),
+      title: Text(context.l10n.download),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -162,7 +164,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_groups.length > 1) ...[
-              Text('线路', style: theme.textTheme.labelLarge),
+              Text(context.l10n.route, style: theme.textTheme.labelLarge),
               AppDropdown<int>(
                 isExpanded: true,
                 value: _group,
@@ -170,14 +172,18 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
                   for (final (i, g) in _groups.indexed)
                     AppDropdownItem(
                       value: i,
-                      label: '${g.name}（${g.units.length} $_unitWord）',
+                      label: context.l10n.groupUnitCount(
+                        unitKind(widget.item.mediaType),
+                        groupText(context.l10n, g.name),
+                        g.units.length,
+                      ),
                     ),
                 ],
                 onChanged: (v) => v == null ? null : _selectGroup(v),
               ),
               const SizedBox(height: 8),
             ],
-            Text('范围', style: theme.textTheme.labelLarge),
+            Text(context.l10n.range, style: theme.textTheme.labelLarge),
             AppRadioGroup<_RangeMode>(
               value: _mode,
               onChanged: (v) => setState(() => _mode = v ?? _mode),
@@ -185,18 +191,28 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
                 AppRadioOption(
                   value: _RangeMode.all,
                   label: _video
-                      ? '全部剧集（${units.length} 集）'
-                      : '全部章节（${units.length} 章）',
+                      ? context.l10n.allEpisodes(units.length)
+                      : context.l10n.allChapters(units.length),
                 ),
                 AppRadioOption(
                   value: _RangeMode.span,
-                  label: _video ? '起止剧集' : '起止章节',
+                  label: _video
+                      ? context.l10n.episodeRange
+                      : context.l10n.chapterRange,
                 ),
               ],
             ),
             if (_mode == _RangeMode.span && units.isNotEmpty) ...[
-              _unitPicker('从', _start, (v) => setState(() => _start = v)),
-              _unitPicker('到', _end, (v) => setState(() => _end = v)),
+              _unitPicker(
+                context.l10n.from,
+                _start,
+                (v) => setState(() => _start = v),
+              ),
+              _unitPicker(
+                context.l10n.to,
+                _end,
+                (v) => setState(() => _end = v),
+              ),
             ],
             if (_video) ..._qualityPicker(theme),
             const SizedBox(height: 8),
@@ -204,7 +220,9 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  _video ? '所选剧集都已下载或已在队列中。' : '所选章节都已下载或已在队列中。',
+                  _video
+                      ? context.l10n.episodesAllQueuedSentence
+                      : context.l10n.chaptersAllQueuedSentence,
                   style: theme.textTheme.bodyMedium,
                 ),
               ),
@@ -212,10 +230,14 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
             ],
             Text(
               _video
-                  ? '将下载 $count 集（已下载的剧集跳过），用于应用内离线播放。'
-                        '直播与不支持的加密方式不能下载。下载遵守该源的限速$_backgroundNote。'
-                  : '将下载 $count 章（已下载的章节跳过），用于应用内离线阅读。'
-                        '下载遵守该源的限速$_backgroundNote。',
+                  ? context.l10n.downloadEpisodesNote(
+                      count,
+                      _backgroundNote(context.l10n),
+                    )
+                  : context.l10n.downloadChaptersNote(
+                      count,
+                      _backgroundNote(context.l10n),
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -224,13 +246,13 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         ),
       ),
       actions: [
-        AppDialogAction<int>(onPressed: () => null, label: '取消'),
+        AppDialogAction<int>(onPressed: () => null, label: context.l10n.cancel),
         AppDialogAction<int>.stayOpen(
           isDefault: true,
           onPressed: units.isEmpty || _busy || (_video && _qualities == null)
               ? null
               : _download,
-          label: '开始下载',
+          label: context.l10n.startDownload,
         ),
       ],
     );
@@ -240,7 +262,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
     final qualities = _qualities;
     return [
       const SizedBox(height: 8),
-      Text('清晰度', style: theme.textTheme.labelLarge),
+      Text(context.l10n.quality, style: theme.textTheme.labelLarge),
       if (qualities == null)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
@@ -250,7 +272,7 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            '取不到清晰度列表，将下载每集的第一个清晰度',
+            context.l10n.qualityUnavailable,
             style: theme.textTheme.bodySmall,
           ),
         )
@@ -289,8 +311,9 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
 }
 
 /// 切到后台后的下载行为只在手机上说明（architecture §4.5.1）；桌面没有这个限制。
-String get _backgroundNote => switch (defaultTargetPlatform) {
-  TargetPlatform.android => '；切到后台后继续',
-  TargetPlatform.iOS => '；切到后台后只能继续约 30 秒',
-  _ => '',
-};
+String _backgroundNote(AppLocalizations l10n) =>
+    switch (defaultTargetPlatform) {
+      TargetPlatform.android => l10n.downloadContinuesInBackground,
+      TargetPlatform.iOS => l10n.downloadBackgroundLimited,
+      _ => '',
+    };

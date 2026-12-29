@@ -16,6 +16,10 @@ import '../../sources/registry/providers.dart';
 import '../../sources/source.dart';
 import '../download/video_manifest.dart' show VideoSubtitleEntry;
 import 'media_proxy_providers.dart';
+import '../../core/text/app_text.dart';
+import '../../l10n/l10n.dart';
+import '../../l10n/app_text_l10n.dart';
+import '../source_error_text.dart';
 
 export '../../core/network/source_http_client.dart' show NetCancellation;
 export '../../core/subtitle/subtitle_parser.dart'
@@ -28,11 +32,13 @@ export '../../core/subtitle/subtitle_parser.dart'
         SubtitleSpan;
 
 /// 字幕加载失败的提示文字。
-String subtitleErrorMessage(Object e) => switch (e) {
-  SubtitleFormatException(:final message) => message,
-  NetworkException() => e.toSourceException().message ?? e.kind.name,
-  SourceException(:final message) => message ?? e.code.name,
-  _ => '$e',
+String subtitleErrorMessage(Object e, AppLocalizations l10n) => switch (e) {
+  SubtitleFormatException(:final message) => l10n.text(message),
+  NetworkException() => l10n.message(
+    e.toSourceException().message ?? e.kind.name,
+  ),
+  SourceException(:final message) => l10n.message(message ?? e.code.name),
+  _ => errorText(e, l10n),
 };
 
 /// 取回并解析某个源的外挂字幕（architecture §6.4.7）：用与媒体代理相同的方式为该源新建客户端
@@ -53,7 +59,9 @@ final loadSubtitleProvider =
         if (installed == null || manifest == null) {
           throw SourceException(
             SourceErrorCode.unsupported,
-            installed == null ? '源未安装：$sourceId' : '源清单不可用：$sourceId',
+            installed == null
+                ? AppText(AppTextId.errSourceNotInstalled, [sourceId])
+                : AppText(AppTextId.errSourceManifestUnavailable, [sourceId]),
           );
         }
         final String url;
@@ -62,7 +70,10 @@ final loadSubtitleProvider =
               .resolve(subtitle.url.trim())
               .toString();
         } on FormatException {
-          throw SourceException(SourceErrorCode.parse, '无效的字幕地址');
+          throw SourceException(
+            SourceErrorCode.parse,
+            const AppText(AppTextId.errInvalidSubtitleUrl),
+          );
         }
         final client = ref.read(mediaProxyClientProvider)(manifest);
         try {
@@ -106,7 +117,7 @@ Future<SubtitleDocument> loadDownloadedSubtitle(
 ) async {
   final length = await file.length();
   if (length > maxSubtitleBytes) {
-    throw const SubtitleFormatException('字幕文件过大');
+    throw const SubtitleFormatException(AppText(AppTextId.errSubtitleTooLarge));
   }
   return parseSubtitleBytes(
     await file.readAsBytes(),

@@ -4,6 +4,7 @@ import 'app/app_models.dart';
 import 'common.dart';
 import 'cover_shape.dart';
 import 'manifest.dart';
+import '../../core/text/app_text.dart';
 
 export 'app/app_links.dart' show appDisplayText, normalizeLinkItems, parseLink;
 export 'app/app_models.dart';
@@ -13,10 +14,10 @@ const supportedAppVersion = 1;
 
 typedef AppStructureParse = ({
   AppStructure? structure,
-  List<String> problems,
+  List<AppText> problems,
 
   /// 不影响结构可用的提示。
-  List<String> warnings,
+  List<AppText> warnings,
   bool versionTooHigh,
 });
 
@@ -37,7 +38,9 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
   if (raw == null) {
     return (
       structure: null,
-      problems: manifest.hasInvalidAppShape ? const ['app 必须是对象'] : const [],
+      problems: manifest.hasInvalidAppShape
+          ? const [AppText(AppTextId.errAppObject)]
+          : const [],
       warnings: const [],
       versionTooHigh: false,
     );
@@ -47,7 +50,7 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
     return (
       structure: null,
       problems: [
-        'app.version 为 $version，当前客户端仅支持 $supportedAppVersion，已忽略应用结构',
+        AppText(AppTextId.errAppVersionNewer, [version, supportedAppVersion]),
       ],
       warnings: const [],
       versionTooHigh: true,
@@ -55,7 +58,7 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
   }
   final parser = _AppParser(manifest.engine);
   if (version != supportedAppVersion || version is! int) {
-    parser.problems.add('app.version 必须是受支持的正整数');
+    parser.problems.add(const AppText(AppTextId.errAppVersion));
   }
   final app = parser.parse(raw);
   if (manifest.rules?['detail'] case {'links': final links?}
@@ -72,12 +75,12 @@ AppStructureParse parseAppStructure(SourceManifest manifest) {
 
 /// 有上限的诊断列表，见 [maxAppProblems]。
 class _Problems {
-  final _items = <String>[];
+  final _items = <AppText>[];
   var _omitted = 0;
 
   bool get isEmpty => _items.isEmpty;
 
-  void add(String problem) {
+  void add(AppText problem) {
     if (_items.length < maxAppProblems) {
       _items.add(problem);
     } else {
@@ -85,8 +88,10 @@ class _Problems {
     }
   }
 
-  List<String> toList() =>
-      List.unmodifiable([..._items, if (_omitted > 0) '另有 $_omitted 处问题']);
+  List<AppText> toList() => List.unmodifiable([
+    ..._items,
+    if (_omitted > 0) AppText(AppTextId.errMoreProblems, [_omitted]),
+  ]);
 }
 
 /// 诊断路径中引用的、由源控制的键：超过 32 字符时截断显示。
@@ -118,7 +123,7 @@ class _AppParser {
     final pages = <String, AppPage>{};
     if (_rawPages.length > 50) {
       // 超限时不再逐页解析：结构已不可用，只报一条。
-      problems.add('app.pages 最多 50 个页面');
+      problems.add(const AppText(AppTextId.errAppPagesMax));
     }
     for (final entry in _rawPages.entries.take(50)) {
       final path = 'app.pages.${_key(entry.key)}';
@@ -247,7 +252,7 @@ class _AppParser {
           !_rawPages.containsKey(rawMore['page'])) {
         _checkPage(rawMore['page']! as String, '$path.more.page');
       } else {
-        problems.add('$path.more 必须是有效的条目、页面或搜索跳转，跳转参数最多 1024 字符');
+        problems.add(AppText(AppTextId.errAppMore, [path]));
       }
     }
     final maxLimit = switch (type) {
@@ -260,7 +265,7 @@ class _AppParser {
       if (raw is int && raw >= 1 && raw <= maxLimit) {
         limit = raw;
       } else {
-        problems.add('$path.limit 必须是 1–$maxLimit 的整数');
+        problems.add(AppText(AppTextId.errAppLimit, [path, maxLimit]));
       }
     }
     double? aspectRatio;
@@ -269,7 +274,7 @@ class _AppParser {
       if (raw is num && raw >= 0.1 && raw <= 10) {
         aspectRatio = raw.toDouble();
       } else {
-        problems.add('$path.aspectRatio 必须是 0.1–10 的数值');
+        problems.add(AppText(AppTextId.errAppAspectRatio, [path]));
       }
     }
     final fields = switch (type) {
@@ -320,7 +325,7 @@ class _AppParser {
     final dynamicOptions = map['optionsFrom'];
     final staticOptions = map['options'];
     if ((staticOptions == null) == (dynamicOptions == null)) {
-      problems.add('$path 的 options 与 optionsFrom 必须二选一');
+      problems.add(AppText(AppTextId.errAppOptionsEither, [path]));
     }
     final options = staticOptions == null
         ? null
@@ -366,10 +371,12 @@ class _AppParser {
         if (value != null) {
           // switch 的值同样代入 {{filter.*}}，与筛选选项同一上限。
           if (exceedsAppTextLimit(value, 256)) {
-            problems.add('$optionPath.value 最多 256 字符');
+            problems.add(AppText(AppTextId.errAppOptionValueMax, [optionPath]));
           }
           if (!siblingValues.add(value)) {
-            problems.add('$optionPath.value 与同一级选项重复');
+            problems.add(
+              AppText(AppTextId.errAppOptionValueDuplicate, [optionPath]),
+            );
           }
         }
         final children = _list(
@@ -378,7 +385,9 @@ class _AppParser {
           optional: true,
         );
         if (children.isNotEmpty && depth == maxDepth) {
-          problems.add('$optionPath.children 超过 $maxDepth 级');
+          problems.add(
+            AppText(AppTextId.errAppOptionDepth, [optionPath, maxDepth]),
+          );
         }
         options.add(
           FilterOption(
@@ -395,7 +404,7 @@ class _AppParser {
 
     final options = visit(raw, path, 1);
     if (count > 300) {
-      problems.add('$path 合计最多 300 个选项');
+      problems.add(AppText(AppTextId.errAppOptionsMax, [path]));
     }
     return options;
   }
@@ -413,10 +422,10 @@ class _AppParser {
     );
     if (value != null) {
       if (options == null && exceedsAppTextLimit(value, 256)) {
-        problems.add('$path.default 最多 256 字符');
+        problems.add(AppText(AppTextId.errAppDefaultMax, [path]));
       }
       if (options != null && findFilterOptionPath(options, value) == null) {
-        problems.add('$path.default 必须是已声明的选项值');
+        problems.add(AppText(AppTextId.errAppDefaultUnknown, [path]));
       }
       return value;
     }
@@ -427,14 +436,14 @@ class _AppParser {
     final map = _object(raw, path);
     if (engine == SourceEngine.script) {
       if (['request', 'list', 'fields', 'hasMore'].any(map.containsKey)) {
-        problems.add('$path 必须使用脚本数据规则');
+        problems.add(AppText(AppTextId.errAppScriptRule, [path]));
       }
       final key = map['key'];
       _checkName(key, '$path.key', _scriptKeyPattern, '[A-Za-z0-9._-]{1,64}');
       return ScriptAppDataRule(key is String ? key : '');
     }
     if (map.containsKey('key')) {
-      problems.add('$path 必须使用声明式数据规则');
+      problems.add(AppText(AppTextId.errAppDeclarativeRule, [path]));
     }
     final request = _object(map['request'], '$path.request');
     _string(request['url'], '$path.request.url');
@@ -446,7 +455,7 @@ class _AppParser {
     if (method != null &&
         method.toUpperCase() != 'GET' &&
         method.toUpperCase() != 'POST') {
-      problems.add('$path.request.method 必须是 GET 或 POST');
+      problems.add(AppText(AppTextId.errAppRequestMethod, [path]));
     }
     _string(
       request['body'],
@@ -460,7 +469,7 @@ class _AppParser {
       optional: true,
     );
     if (charset != null && normalizeCharset(charset) == null) {
-      problems.add('$path.request.charset 不是支持的字符集');
+      problems.add(AppText(AppTextId.errAppRequestCharset, [path]));
     }
     if (request['headers'] case final headers?) {
       _stringMap(headers, '$path.request.headers');
@@ -475,7 +484,7 @@ class _AppParser {
     final fields = _object(raw, path);
     for (final key in requiredFields) {
       if (!fields.containsKey(key)) {
-        problems.add('$path 缺少必需字段 $key');
+        problems.add(AppText(AppTextId.errAppFieldMissing, [path, key]));
       }
     }
     for (final entry in fields.entries) {
@@ -485,7 +494,7 @@ class _AppParser {
       } else {
         _string(entry.value, fieldPath);
         if (entry.key == 'children' && requiredFields.contains('value')) {
-          problems.add('$fieldPath 不支持声明式多级动态选项');
+          problems.add(AppText(AppTextId.errAppNestedDynamic, [fieldPath]));
         }
       }
     }
@@ -503,7 +512,7 @@ class _AppParser {
         map.keys.any(
           (key) => key != 'page' && key != 'params' && key != 'title',
         )) {
-      problems.add('$path 必须是条目、页面或搜索跳转对象');
+      problems.add(AppText(AppTextId.errAppLinkShape, [path]));
     }
     final page = _string(map['page'], '$path.page');
     if (page != null) {
@@ -519,7 +528,7 @@ class _AppParser {
 
   void _checkPage(String id, String path) {
     if (!_rawPages.containsKey(id)) {
-      problems.add('$path 指向未声明的页面 ${_key(id)}');
+      problems.add(AppText(AppTextId.errAppUnknownPage, [path, _key(id)]));
     }
   }
 
@@ -529,7 +538,7 @@ class _AppParser {
     }
     final name = value! as String;
     if (!names.add(name)) {
-      problems.add('$path 的名称 $name 在本页重复');
+      problems.add(AppText(AppTextId.errAppNameDuplicate, [path, name]));
     }
     return name;
   }
@@ -538,7 +547,7 @@ class _AppParser {
     if (value is String && pattern.firstMatch(value)?.end == value.length) {
       return true;
     }
-    problems.add('$path 必须符合 $format');
+    problems.add(AppText(AppTextId.errAppFormat, [path, format]));
     return false;
   }
 
@@ -557,7 +566,12 @@ class _AppParser {
         return candidate;
       }
     }
-    problems.add('$path 必须是 ${values.map((value) => value.name).join('、')} 之一');
+    problems.add(
+      AppText(AppTextId.errAppOneOf, [
+        path,
+        [for (final value in values) value.name],
+      ]),
+    );
     return fallback;
   }
 
@@ -565,7 +579,7 @@ class _AppParser {
     if (value is Map<String, Object?>) {
       return value;
     }
-    problems.add('$path 必须是对象');
+    problems.add(AppText(AppTextId.errObject, [path]));
     return const {};
   }
 
@@ -584,17 +598,17 @@ class _AppParser {
   }) {
     if (value is List<Object?>) {
       if (min != null && value.length < min) {
-        problems.add('$path 至少 $min 项');
+        problems.add(AppText(AppTextId.errAppMinItems, [path, min]));
       }
       if (max != null && value.length > max) {
         // 只处理前 max 项：结构已不可用，其余不再逐项诊断。
-        problems.add('$path 最多 $max 项');
+        problems.add(AppText(AppTextId.errAppMaxItems, [path, max]));
         return value.sublist(0, max);
       }
       return value;
     }
     if (value != null || !optional) {
-      problems.add('$path 必须是数组');
+      problems.add(AppText(AppTextId.errAppArray, [path]));
     }
     return const [];
   }
@@ -611,7 +625,12 @@ class _AppParser {
     if (value is String && (allowEmpty || value.trim().isNotEmpty)) {
       return value;
     }
-    problems.add('$path 必须是${allowEmpty ? '' : '非空'}字符串');
+    problems.add(
+      AppText(
+        allowEmpty ? AppTextId.errAppString : AppTextId.errNonEmptyString,
+        [path],
+      ),
+    );
     return null;
   }
 }

@@ -5,10 +5,11 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/webview/providers.dart';
 import '../../sources/model/source_settings.dart';
 import '../../sources/registry/installed_source.dart';
-import '../../sources/runtime/source_error_text.dart';
+import '../../shared/source_error_text.dart';
 import '../../sources/session/source_sessions.dart';
 import 'cleared_sessions.dart';
 import 'source_settings_dialog.dart';
+import '../../l10n/l10n.dart';
 
 /// 「源」页与源主页共用的源菜单动作。
 class SourceActions {
@@ -16,6 +17,8 @@ class SourceActions {
 
   final BuildContext context;
   final WidgetRef ref;
+
+  AppLocalizations get l10n => context.l10n;
 
   static bool hasSettings(InstalledSource source) {
     final manifest = source.manifest;
@@ -25,15 +28,12 @@ class SourceActions {
   Future<void> confirmClearSession(InstalledSource source) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('清除 Cookie 与登录状态'),
-      content: Text(
-        '确定清除「${source.name}」保存的 Cookie 与登录 / 验证状态吗？'
-        '之后访问需要登录或验证的内容时需重新完成。',
-      ),
+      title: Text(l10n.clearCookiesAndLogin),
+      content: Text(l10n.clearCookiesConfirm(source.name)),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: l10n.cancel, onPressed: () => false),
         AppDialogAction(
-          label: '清除',
+          label: l10n.clear,
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -43,13 +43,13 @@ class SourceActions {
     await ref.read(sourceSessionsProvider).clear(source.id);
     if (!context.mounted) return;
     ref.read(clearedSessionsProvider.notifier).add(source.id);
-    showAppSuccess(context, content: Text('已清除「${source.name}」的 Cookie 与登录状态'));
+    showAppSuccess(context, content: Text(l10n.cookiesClearedFor(source.name)));
   }
 
   Future<void> openSettings(InstalledSource source) async {
     final saved = await showSourceSettingsDialog(context, source);
     if (saved != true || !context.mounted) return;
-    showAppSuccess(context, content: Text('已保存「${source.name}」的设置，下一次请求时生效'));
+    showAppSuccess(context, content: Text(l10n.settingsSavedFor(source.name)));
   }
 
   /// 「登录 / 打开网页」：在 WebView 中打开清单的 `loginUrl`（architecture §5.3）。
@@ -63,14 +63,14 @@ class SourceActions {
       }
     } on Object catch (e) {
       if (!context.mounted) return;
-      final info = describeSourceError(e);
+      final info = describeSourceError(e, context.l10n);
       final reason = info.detail ?? info.title;
       showAppProblem(
         context,
         replace: true,
-        title: '无法打开登录页',
+        title: l10n.cannotOpenLogin,
         detail: reason,
-        message: '无法打开登录页：$reason',
+        message: l10n.cannotOpenLoginReason(reason),
       );
     }
   }

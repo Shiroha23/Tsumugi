@@ -9,6 +9,7 @@ import '../script/script_source_factory.dart';
 import '../script/script_ui.dart';
 import '../session/source_sessions.dart';
 import '../source.dart';
+import '../../core/text/app_text.dart';
 
 part 'source_factory.g.dart';
 
@@ -46,7 +47,7 @@ final class SourceFactories {
     if (factory == null) {
       throw SourceException(
         SourceErrorCode.unsupported,
-        '尚未支持 ${manifest.engine.name} 引擎',
+        AppText(AppTextId.errEngineUnsupported, [manifest.engine.name]),
       );
     }
     return factory.create(manifest, settings: settings);

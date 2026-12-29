@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
-
-const loginStorageKeysTitle = '登录后读取的网页存储';
+import '../../l10n/l10n.dart';
 
 List<Widget> loginStorageKeyPreview(
   BuildContext context,
@@ -12,10 +11,15 @@ List<Widget> loginStorageKeyPreview(
 ) => [
   if (preview.loginStorageKeys.isNotEmpty) ...[
     const SizedBox(height: 12),
-    Text(loginStorageKeysTitle, style: Theme.of(context).textTheme.titleSmall),
+    Text(
+      context.l10n.storageReadAfterLogin,
+      style: Theme.of(context).textTheme.titleSmall,
+    ),
     for (final key in preview.loginStorageKeys)
       AppSelectableText(
-        preview.newLoginStorageKeys.contains(key) ? '$key（新增）' : key,
+        preview.newLoginStorageKeys.contains(key)
+            ? context.l10n.newItem(key)
+            : key,
       ),
   ],
 ];
@@ -28,17 +32,19 @@ Future<bool> confirmNewSourcePermissions(
   return await showAppDialog<bool>(
         context: context,
         title: Text(
-          preview.newLoginStorageKeys.isEmpty ? '确认新增的主机' : '确认新增的源权限',
+          preview.newLoginStorageKeys.isEmpty
+              ? context.l10n.confirmNewHosts
+              : context.l10n.confirmNewPermissions,
         ),
         content: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
             // iOS 的警告框只能放文字（ios.md §4.7）。
             ? Text(
                 [
                   if (preview.newHosts.isNotEmpty)
-                    ['新增主机', ...preview.newHosts].join('\n'),
+                    [context.l10n.newHosts, ...preview.newHosts].join('\n'),
                   if (preview.newLoginStorageKeys.isNotEmpty)
                     [
-                      loginStorageKeysTitle,
+                      context.l10n.storageReadAfterLogin,
                       ...preview.newLoginStorageKeys,
                     ].join('\n'),
                 ].join('\n\n'),
@@ -48,21 +54,21 @@ Future<bool> confirmNewSourcePermissions(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (preview.newHosts.isNotEmpty) ...[
-                    const Text('新增主机'),
+                    Text(context.l10n.newHosts),
                     for (final host in preview.newHosts)
                       AppSelectableText(host),
                   ],
                   if (preview.newLoginStorageKeys.isNotEmpty) ...[
-                    const Text(loginStorageKeysTitle),
+                    Text(context.l10n.storageReadAfterLogin),
                     for (final key in preview.newLoginStorageKeys)
                       AppSelectableText(key),
                   ],
                 ],
               ),
         actions: [
-          AppDialogAction(label: '取消', onPressed: () => false),
+          AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
           AppDialogAction(
-            label: '确认并更新',
+            label: context.l10n.confirmAndUpdate,
             onPressed: () => true,
             isDefault: true,
           ),

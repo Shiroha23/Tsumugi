@@ -21,7 +21,7 @@ import '../../sources/model/app_structure.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
-import '../../sources/runtime/source_error_text.dart';
+import '../../shared/source_error_text.dart';
 import '../../sources/source.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
@@ -32,6 +32,7 @@ import 'source_app_banner.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
 import 'touch_cover_row.dart';
+import '../../l10n/l10n.dart';
 
 class SourceAppContent extends StatelessWidget {
   const SourceAppContent({
@@ -81,7 +82,7 @@ class SourceAppContent extends StatelessWidget {
       return _feed(context, contentInsets);
     }
 
-    final error = _commonVerificationError(page.sections);
+    final error = _commonVerificationError(page.sections, context.l10n);
     if (error != null) {
       final message = SourceErrorView(
         error: error,
@@ -154,7 +155,7 @@ class SourceAppContent extends StatelessWidget {
 
     void loadMore() => unawaited(controller.loadFeed(instance));
     void tap(SearchItem item) => _openItem(context, item);
-    const emptyMessage = '暂无内容';
+    final emptyMessage = context.l10n.noContent;
     final waiting =
         page.waitingForOptions ||
         (page.feed.page == 0 && page.feed.error == null);
@@ -288,7 +289,7 @@ class SourceAppContent extends StatelessWidget {
                 AppButton(
                   variant: AppButtonVariant.text,
                   onPressed: () => onLink(more),
-                  child: const Text('查看全部'),
+                  child: Text(context.l10n.viewAll),
                 ),
             ],
           ),
@@ -366,7 +367,7 @@ class SourceAppContent extends StatelessWidget {
           else if (empty)
             Padding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
-              child: const Text('暂无内容'),
+              child: Text(context.l10n.noContent),
             )
           else
             _data(context, section, result.requireValue),
@@ -411,7 +412,9 @@ class SourceAppContent extends StatelessWidget {
           ),
         );
       }
-      if (empty) return Padding(padding: insets, child: const Text('暂无内容'));
+      if (empty) {
+        return Padding(padding: insets, child: Text(context.l10n.noContent));
+      }
       switch (data) {
         case AppBannersResult(:final items):
           return SourceAppBanner(
@@ -591,7 +594,7 @@ class SourceAppContent extends StatelessWidget {
               padding: insets.copyWith(bottom: 2),
               child: CupertinoSectionHeader(
                 title: section.title ?? '',
-                actionLabel: section.more == null ? null : '更多',
+                actionLabel: section.more == null ? null : context.l10n.more,
                 onAction: section.more == null
                     ? null
                     : () => onLink(section.more!),
@@ -603,7 +606,7 @@ class SourceAppContent extends StatelessWidget {
               insets: EdgeInsets.symmetric(
                 horizontal: compact ? gutter + 4 : gutter,
               ),
-              actionLabel: section.more == null ? null : '更多',
+              actionLabel: section.more == null ? null : context.l10n.more,
               onAction: section.more == null
                   ? null
                   : () => onLink(section.more!),
@@ -838,15 +841,18 @@ bool _isEmpty(AppDataResult result) => switch (result) {
   AppFilterOptionsResult(:final options) => options.isEmpty,
 };
 
-Object? _commonVerificationError(List<AppSectionView> sections) {
+Object? _commonVerificationError(
+  List<AppSectionView> sections,
+  AppLocalizations l10n,
+) {
   final error = sections.firstOrNull?.result?.error;
   if (error == null) return null;
-  final info = describeSourceError(error);
+  final info = describeSourceError(error, l10n);
   if (!info.needsVerification) return null;
   return sections.every((section) {
         final other = section.result?.error;
         if (other == null) return false;
-        final details = describeSourceError(other);
+        final details = describeSourceError(other, l10n);
         return details.needsVerification && details.code == info.code;
       })
       ? error

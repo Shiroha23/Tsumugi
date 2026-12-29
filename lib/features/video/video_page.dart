@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
@@ -100,7 +101,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
         playlist: empty ? playlist : null,
       ),
       player: empty
-          ? const VideoPlayerNotice('没有剧集')
+          ? VideoPlayerNotice(context.l10n.noEpisodes)
           : const VideoPlayerLoading(),
     );
   }
@@ -122,7 +123,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final title = widget.preview?.title ?? '';
     final page = AppPage(
-      title: fluent ? (title.isEmpty ? '视频' : title) : null,
+      title: fluent ? (title.isEmpty ? context.l10n.video : title) : null,
       body: Padding(
         padding: fluent
             ? fluentPageInsets(context).copyWith(top: 0)
@@ -135,7 +136,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       ),
     );
     return fluent
-        ? WindowCaptionContent(title: title.isEmpty ? '视频' : title, child: page)
+        ? WindowCaptionContent(
+            title: title.isEmpty ? context.l10n.video : title,
+            child: page,
+          )
         : page;
   }
 }

@@ -20,6 +20,7 @@ import 'package:tsumugi/features/video/player/video_fullscreen.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/player_options.dart';
@@ -105,6 +106,10 @@ void main() {
             }),
             routerPlatformStyleProvider.overrideWithValue(style),
             appDatabaseProvider.overrideWithValue(db),
+            // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+            initialAppearanceProvider.overrideWithValue(
+              const AppearancePreferences(language: AppLanguage.zhHans),
+            ),
             sessionPersistenceProvider.overrideWithValue(null),
             subtitlePreferencesStoreProvider.overrideWithValue(
               MemorySubtitlePreferencesStore(),

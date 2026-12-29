@@ -24,6 +24,9 @@ import '../source_monogram.dart';
 import '../sources_routes.dart';
 import 'repository_install_dialog.dart';
 import '../source_message_box.dart';
+import '../../../l10n/l10n.dart';
+import 'repositories_page.dart';
+import '../../../shared/source_error_text.dart';
 
 /// 浏览一个仓库的源：按类型 / 语言 / NSFW 过滤，安装或更新。
 class RepositoryBrowsePage extends ConsumerStatefulWidget {
@@ -38,9 +41,9 @@ class RepositoryBrowsePage extends ConsumerStatefulWidget {
 }
 
 class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
-  static const _parents = [
-    ('源管理', SourcesRoutes.manage),
-    ('规则仓库', SourcesRoutes.repositories),
+  List<(String, String)> get _parents => [
+    (context.l10n.manageSources, SourcesRoutes.manage),
+    (context.l10n.ruleRepositories, SourcesRoutes.repositories),
   ];
 
   MediaType? _type;
@@ -63,7 +66,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     if (result == RepositoryInstallResult.installed && mounted) {
       showAppSuccess(
         context,
-        content: Text('已安装「${entry.name}」${entry.version}'),
+        content: Text(context.l10n.installedVersion(entry.name, entry.version)),
       );
     }
   }
@@ -104,7 +107,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           SizedBox(
             width: 200,
             child: f.TextBox(
-              placeholder: '筛选源',
+              placeholder: context.l10n.filterSources,
               onChanged: (value) =>
                   setState(() => _query = value.trim().toLowerCase()),
             ),
@@ -122,12 +125,18 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
             children: [
               FluentSelectorBar<Object>(
                 segments: [
-                  const AppSegment(value: '全部', label: Text('全部')),
+                  AppSegment(
+                    value: context.l10n.all,
+                    label: Text(context.l10n.all),
+                  ),
                   for (final type in MediaType.values)
                     if (types.contains(type))
-                      AppSegment(value: type, label: Text(type.label)),
+                      AppSegment(
+                        value: type,
+                        label: Text(type.label(context.l10n)),
+                      ),
                 ],
-                selected: type ?? '全部',
+                selected: type ?? context.l10n.all,
                 onChanged: (value) =>
                     setState(() => _type = value is MediaType ? value : null),
               ),
@@ -143,7 +152,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                       // 会显示居中的占位文字，而 WinUI 的选中项靠左。
                       child: AppDropdown<String>(
                         value: lang ?? '',
-                        semanticLabel: '语言',
+                        semanticLabel: context.l10n.language,
                         isExpanded: true,
                         overflow: TextOverflow.ellipsis,
                         onChanged: (value) => setState(
@@ -152,14 +161,17 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                               : value,
                         ),
                         items: [
-                          const AppDropdownItem(value: '', label: '全部语言'),
+                          AppDropdownItem(
+                            value: '',
+                            label: context.l10n.allLanguages,
+                          ),
                           for (final language in langs)
                             AppDropdownItem(value: language, label: language),
                         ],
                       ),
                     ),
                   f.Checkbox(
-                    content: const Text('隐藏 NSFW'),
+                    content: Text(context.l10n.hideNsfw),
                     checked: _hideNsfw,
                     onChanged: (value) =>
                         setState(() => _hideNsfw = value ?? false),
@@ -173,18 +185,20 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       fill: visible.isEmpty
           ? EmptyState(
               icon: Icons.extension_outlined,
-              message: repo.index == null ? '无法读取该仓库的索引，请刷新' : '没有符合条件的源',
+              message: repo.index == null
+                  ? context.l10n.repoIndexUnreadableRefresh
+                  : context.l10n.noSourcesMatch,
             )
           : null,
       children: [
-        if (repo.lastError case final error?)
+        if (repo.lastError != null)
           f.InfoBar(
             severity: f.InfoBarSeverity.error,
-            title: const Text('上次检查失败'),
+            title: Text(context.l10n.lastCheckFailed),
             content: Text(
               [
-                repo.lastErrorMessage ?? error.name,
-                if (repo.index != null) '以下为上次成功取得的列表。',
+                repositoryErrorText(repo, context.l10n),
+                if (repo.index != null) context.l10n.showingLastList,
               ].join('\n'),
             ),
           ),
@@ -203,16 +217,16 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     final insets = materialPageInsets(context);
     if (repo == null) {
       return AppPage(
-        title: '仓库详情',
+        title: context.l10n.repositoryDetails,
         body: switch (repositories) {
-          AsyncValue(value: _?) => const MaterialStatusView(
+          AsyncValue(value: _?) => MaterialStatusView(
             icon: Icons.inventory_2_outlined,
-            title: '仓库已退订',
+            title: context.l10n.repositoryGone,
           ),
           AsyncValue(:final error?) => MaterialStatusView(
             icon: Icons.error_outline,
-            title: '读取仓库失败',
-            description: '$error',
+            title: context.l10n.repositoriesLoadFailed,
+            description: errorText(error, context.l10n),
           ),
           _ => ListView.separated(
             padding: insets.copyWith(top: 84),
@@ -244,7 +258,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       subtitle: host == null || host.isEmpty ? null : host,
       actions: [
         AppPageAction(
-          label: _filtering ? '关闭筛选' : '筛选',
+          label: _filtering ? context.l10n.closeFilter : context.l10n.filter,
           icon: _filtering ? Icons.close : Icons.search,
           onPressed: () => setState(() {
             _filtering = !_filtering;
@@ -261,7 +275,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                 child: AppTextField(
                   key: const ValueKey('repository-filter'),
                   autofocus: true,
-                  labelText: '筛选源',
+                  labelText: context.l10n.filterSources,
                   onChanged: (value) =>
                       setState(() => _query = value.trim().toLowerCase()),
                 ),
@@ -279,16 +293,19 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     ...MediaType.values.where(types.contains),
                   ])
                     AppChoiceChip(
-                      label: Text(t?.label ?? '全部'),
+                      label: Text(t?.label(context.l10n) ?? context.l10n.all),
                       selected: type == t,
                       onSelected: (_) => setState(() => _type = t),
                     ),
                   if (langs.isNotEmpty)
                     AppMenuChip<String>(
-                      label: lang ?? '全部语言',
+                      label: lang ?? context.l10n.allLanguages,
                       selected: lang != null,
                       items: [
-                        const AppMenuItem(value: '', label: '全部语言'),
+                        AppMenuItem(
+                          value: '',
+                          label: context.l10n.allLanguages,
+                        ),
                         for (final l in langs) AppMenuItem(value: l, label: l),
                       ],
                       onSelected: (value) =>
@@ -305,21 +322,23 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: AppFilterChip(
-                    label: const Text('隐藏 NSFW'),
+                    label: Text(context.l10n.hideNsfw),
                     selected: _hideNsfw,
                     onSelected: (v) => setState(() => _hideNsfw = v),
                   ),
                 ),
               ),
             ),
-          if (repo.lastError case final error?)
+          if (repo.lastError != null)
             SliverPadding(
               padding: insets.copyWith(top: 10),
               sliver: SliverToBoxAdapter(
                 child: SourceMessageBox(
                   messages: [
-                    '上次检查失败：${repo.lastErrorMessage ?? error.name}',
-                    if (repo.index != null) '以下为上次成功取得的列表。',
+                    context.l10n.lastCheckFailedReason(
+                      repositoryErrorText(repo, context.l10n),
+                    ),
+                    if (repo.index != null) context.l10n.showingLastList,
                   ],
                   error: true,
                 ),
@@ -330,8 +349,12 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
               hasScrollBody: false,
               child: MaterialStatusView(
                 icon: Icons.extension_outlined,
-                title: repo.index == null ? '无法读取该仓库的索引' : '没有符合条件的源',
-                description: repo.index == null ? '返回「规则仓库」检查更新后重试。' : null,
+                title: repo.index == null
+                    ? context.l10n.repoIndexUnreadable
+                    : context.l10n.noSourcesMatch,
+                description: repo.index == null
+                    ? context.l10n.repoIndexUnreadableHint
+                    : null,
                 top: 48,
               ),
             )
@@ -360,16 +383,16 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
   ) {
     if (repo == null) {
       return CupertinoGroupedPage.slivers(
-        title: '仓库详情',
+        title: context.l10n.repositoryDetails,
         status: switch (repositories) {
-          AsyncValue(value: _?) => const CupertinoStatusView(
+          AsyncValue(value: _?) => CupertinoStatusView(
             icon: Icons.inventory_2_outlined,
-            title: '仓库已退订',
+            title: context.l10n.repositoryGone,
           ),
           AsyncValue(:final error?) => CupertinoStatusView(
             icon: Icons.error_outline_rounded,
-            title: '读取仓库失败',
-            description: '$error',
+            title: context.l10n.repositoriesLoadFailed,
+            description: errorText(error, context.l10n),
             screenTop: 270,
           ),
           _ => null,
@@ -416,18 +439,23 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
         if (repo.entries.isNotEmpty)
           AppPageAction.bar(
             AppBarItem(
-              label: '筛选',
+              label: context.l10n.filter,
               icon: Icons.filter_list_rounded,
               menu: [
-                item('全部类型', type == null, () => _type = null),
+                item(context.l10n.allTypes, type == null, () => _type = null),
                 for (final t in MediaType.values)
                   if (types.contains(t))
-                    item(t.label, type == t, () => _type = t),
+                    item(t.label(context.l10n), type == t, () => _type = t),
                 if (langs.isNotEmpty)
-                  item('全部语言', lang == null, () => _lang = null, divider: true),
+                  item(
+                    context.l10n.allLanguages,
+                    lang == null,
+                    () => _lang = null,
+                    divider: true,
+                  ),
                 for (final l in langs) item(l, lang == l, () => _lang = l),
                 item(
-                  '隐藏 NSFW',
+                  context.l10n.hideNsfw,
                   _hideNsfw,
                   () => _hideNsfw = !_hideNsfw,
                   divider: true,
@@ -437,10 +465,10 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           ),
       ],
       slivers: [
-        if (repo.lastError case final error?)
+        if (repo.lastError != null)
           SliverToBoxAdapter(
             child: CupertinoGroup(
-              footer: repo.index == null ? null : '以下为上次成功取得的列表。',
+              footer: repo.index == null ? null : context.l10n.showingLastList,
               children: [
                 CupertinoGroupRow(
                   leading: Icon(
@@ -448,8 +476,8 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                     size: 22,
                     color: AppleColors.orange.resolveFrom(context),
                   ),
-                  title: const Text('上次检查失败'),
-                  subtitle: Text(repo.lastErrorMessage ?? error.name),
+                  title: Text(context.l10n.lastCheckFailed),
+                  subtitle: Text(repositoryErrorText(repo, context.l10n)),
                 ),
               ],
             ),
@@ -457,7 +485,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
         if (repo.entries.isNotEmpty)
           CupertinoPinnedSearch(
             key: const ValueKey('repository-filter'),
-            hintText: '在此仓库中搜索',
+            hintText: context.l10n.searchThisRepository,
             onChanged: (value) =>
                 setState(() => _query = value.trim().toLowerCase()),
           ),
@@ -465,18 +493,22 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           SliverToBoxAdapter(
             child: CupertinoStatusView(
               icon: Icons.extension_outlined,
-              title: repo.index == null ? '无法读取该仓库的索引' : '没有符合条件的源',
-              description: repo.index == null ? '返回「规则仓库」检查更新后重试。' : null,
+              title: repo.index == null
+                  ? context.l10n.repoIndexUnreadable
+                  : context.l10n.noSourcesMatch,
+              description: repo.index == null
+                  ? context.l10n.repoIndexUnreadableHint
+                  : null,
               top: 64,
             ),
           )
         else
           CupertinoSliverGroup(
             title: [
-              '${visible.length} 个源',
-              ?type?.label,
+              context.l10n.sourceCount(visible.length),
+              ?type?.label(context.l10n),
               ?lang,
-              if (_hideNsfw) '隐藏 NSFW',
+              if (_hideNsfw) context.l10n.hideNsfw,
             ].join(' · '),
             itemCount: visible.length,
             itemBuilder: (context, i) =>
@@ -507,14 +539,20 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
       if (repo != null) return _buildFluent(repo, installed);
       return FluentSettingsPage(
         parents: _parents,
-        section: '仓库详情',
+        section: context.l10n.repositoryDetails,
         children: [
           if (repositories.error case final error?)
-            EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error')
+            EmptyState(
+              icon: Icons.error_outline,
+              message: context.l10n.repositoriesLoadFailedReason(error),
+            )
           else if (repos == null)
             for (var i = 0; i < 4; i++) _skeleton
           else
-            const EmptyState(icon: f.WindowsIcons.package, message: '仓库已退订'),
+            EmptyState(
+              icon: f.WindowsIcons.package,
+              message: context.l10n.repositoryGone,
+            ),
         ],
       );
     }
@@ -545,32 +583,34 @@ class _EntryTile extends StatelessWidget {
       state == RepositoryEntryState.updateAvailable
           ? 'v$installedVersion → v${e.version}'
           : 'v${e.version}',
-      e.type.label,
+      e.type.label(context.l10n),
       ?e.lang,
       if (e.nsfw) 'NSFW',
-      if (state == RepositoryEntryState.otherOrigin) '已从其他来源安装',
-      if (state == RepositoryEntryState.needsClientUpdate) '需要更新客户端',
+      if (state == RepositoryEntryState.otherOrigin)
+        context.l10n.installedElsewhere,
+      if (state == RepositoryEntryState.needsClientUpdate)
+        context.l10n.needsAppUpdate,
     ].join(' · ');
     final Widget trailing = switch (state) {
       RepositoryEntryState.notInstalled => AppButton(
         variant: AppButtonVariant.secondary,
         onPressed: onInstall,
-        child: const Text('安装'),
+        child: Text(context.l10n.install),
       ),
       RepositoryEntryState.updateAvailable => AppButton(
         onPressed: onInstall,
-        child: const Text('更新'),
+        child: Text(context.l10n.update),
       ),
-      RepositoryEntryState.installed => const AppButton(
+      RepositoryEntryState.installed => AppButton(
         variant: AppButtonVariant.text,
         onPressed: null,
-        child: Text('已安装'),
+        child: Text(context.l10n.installed),
       ),
       RepositoryEntryState.otherOrigin ||
-      RepositoryEntryState.needsClientUpdate => const AppButton(
+      RepositoryEntryState.needsClientUpdate => AppButton(
         variant: AppButtonVariant.text,
         onPressed: null,
-        child: Text('不可用'),
+        child: Text(context.l10n.unavailable),
       ),
     };
     final key = ValueKey('repo-entry-${e.id}');
@@ -595,17 +635,20 @@ class _EntryTile extends StatelessWidget {
         key: key,
         name: e.name,
         subtitle: state == RepositoryEntryState.needsClientUpdate
-            ? '需要更新的客户端'
+            ? context.l10n.needsNewerApp
             : subtitle,
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         trailing: trailing,
       );
     }
     final action = switch (state) {
-      RepositoryEntryState.notInstalled => (CupertinoActionStyle.tinted, '安装'),
+      RepositoryEntryState.notInstalled => (
+        CupertinoActionStyle.tinted,
+        context.l10n.install,
+      ),
       RepositoryEntryState.updateAvailable => (
         CupertinoActionStyle.filled,
-        '更新',
+        context.l10n.update,
       ),
       _ => null,
     };
@@ -617,11 +660,13 @@ class _EntryTile extends StatelessWidget {
       leading: SourceMonogram(name: e.name, size: 32),
       title: title,
       subtitle: state == RepositoryEntryState.needsClientUpdate
-          ? const Text('需要更新的客户端')
+          ? Text(context.l10n.needsNewerApp)
           : description,
       trailing: action == null
           ? Text(
-              state == RepositoryEntryState.installed ? '已安装' : '不可用',
+              state == RepositoryEntryState.installed
+                  ? context.l10n.installed
+                  : context.l10n.unavailable,
               style: TextStyle(
                 fontSize: 15,
                 height: 20 / 15,

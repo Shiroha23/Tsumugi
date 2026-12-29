@@ -22,6 +22,7 @@ import 'package:tsumugi/sources/model/common.dart';
 
 import '../../core/storage/test_database.dart';
 import '../../tooltip_finder.dart';
+import '../../support/l10n.dart';
 
 LibraryItem item(String id, {MediaType type = MediaType.comic}) => LibraryItem(
   sourceId: 'com.example.comic',
@@ -520,13 +521,19 @@ void main() {
 
   test('relativeTime', () {
     final now = DateTime(2026, 11, 12, 12);
-    expect(relativeTime(now, now), '刚刚');
+    expect(relativeTime(now, now, zh), '刚刚');
     expect(
-      relativeTime(now.subtract(const Duration(minutes: 5)), now),
+      relativeTime(now.subtract(const Duration(minutes: 5)), now, zh),
       '5 分钟前',
     );
-    expect(relativeTime(now.subtract(const Duration(hours: 3)), now), '3 小时前');
-    expect(relativeTime(now.subtract(const Duration(days: 2)), now), '2 天前');
-    expect(relativeTime(DateTime(2026, 1, 2), now), '2026-01-02');
+    expect(
+      relativeTime(now.subtract(const Duration(hours: 3)), now, zh),
+      '3 小时前',
+    );
+    expect(
+      relativeTime(now.subtract(const Duration(days: 2)), now, zh),
+      '2 天前',
+    );
+    expect(relativeTime(DateTime(2026, 1, 2), now, zh), '2026-01-02');
   });
 }

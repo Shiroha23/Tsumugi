@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
+import 'package:tsumugi/l10n/l10n.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 
@@ -28,12 +29,17 @@ void main() {
     bool sheet = false,
     String? menu,
     double scroll = 0,
+    Locale? locale,
+    bool detailPage = false,
   }) async {
     tester.view.padding = switch (style) {
       AppPlatformStyle.fluent => FakeViewPadding.zero,
       _ when size.height < 480 => const FakeViewPadding(left: 32, bottom: 16),
       _ => const FakeViewPadding(top: 32, bottom: 24),
     };
+    if (locale != null) {
+      tester.platformDispatcher.localesTestValue = [locale];
+    }
     final (app, _) = await videoApp(
       tester,
       style: style,
@@ -50,12 +56,14 @@ void main() {
       app: styledVideoApp(style, brightness, scale),
     );
     app.router.push(
-      VideoRoutes.play(videoSource, videoItem),
+      detailPage
+          ? VideoRoutes.detail(videoSource, videoItem)
+          : VideoRoutes.play(videoSource, videoItem),
       extra: const SearchItem(id: videoItem, title: videoTitle),
     );
     await pumpFrames(tester, 20);
     if (sheet) {
-      await tester.tap(find.text('详情 ›'));
+      await tester.tap(find.textContaining(' ›'));
       await pumpFrames(tester, 20);
     }
     if (scroll > 0) {
@@ -216,6 +224,42 @@ void main() {
           sheet: value.sheet,
         );
       });
+    }
+    for (final locale in const [localeZhHans, localeZhHant, localeEn]) {
+      final tag = locale.scriptCode ?? locale.languageCode;
+      for (final (key, size, scale, sheet, detailPage) in [
+        if (windows) ...[
+          ('wide', const Size(1280, 800), 1.0, false, false),
+          ('compact', const Size(560, 800), 1.0, false, false),
+          ('large', const Size(1280, 800), 2.0, false, false),
+          ('detail', const Size(1280, 800), 1.0, false, true),
+        ] else ...[
+          ('phone', const Size(390, 844), 1.0, false, false),
+          ('sheet', const Size(390, 844), 1.0, true, false),
+          ('landscape', const Size(844, 390), 1.0, false, false),
+          ('tablet', const Size(1280, 800), 1.0, false, false),
+          ('large', const Size(390, 844), 2.0, false, false),
+          ('detail', const Size(390, 844), 1.0, false, true),
+        ],
+      ]) {
+        testWidgets(
+          '${style.name} $tag $key',
+          (tester) async {
+            await run(
+              tester,
+              '${style.name}-$tag-$key',
+              style: style,
+              size: size,
+              scale: scale,
+              sheet: sheet,
+              detailPage: detailPage,
+              locale: locale,
+            );
+          },
+          // 测试字体每个字母都是方块，比真实字体宽一倍，英文是否放得下只能用真实字体看。
+          skip: locale == localeEn && !shotFontsLoaded,
+        );
+      }
     }
     testWidgets('${style.name} 深色', (tester) async {
       await run(

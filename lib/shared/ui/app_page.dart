@@ -13,6 +13,7 @@ import 'fluent_layout.dart';
 import 'platform_style.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/window_class.dart';
+import '../../l10n/l10n.dart';
 
 /// 标题栏操作。带角标的按钮、文字按钮和源菜单可以保留原控件。
 class AppPageAction {
@@ -171,7 +172,11 @@ class AppPage extends StatelessWidget {
                 onPressed: action.onPressed,
               ),
       if (more.isNotEmpty)
-        AppBarItem(label: '更多', icon: Icons.more_horiz, menu: more),
+        AppBarItem(
+          label: context.l10n.more,
+          icon: Icons.more_horiz,
+          menu: more,
+        ),
     ];
     final leadingItem = switch (leading) {
       _ when sidebarRoot && (pad?.sidebar ?? false) => null,
@@ -180,7 +185,7 @@ class AppPage extends StatelessWidget {
           when !largeTitle &&
               (ModalRoute.of(context)?.impliesAppBarDismissal ?? false) =>
         AppBarItem(
-          label: '返回',
+          label: context.l10n.back,
           icon: Icons.arrow_back,
           onPressed: () => Navigator.maybePop(context),
         ),
@@ -488,7 +493,7 @@ class AppPage extends StatelessWidget {
         : WindowClass.of(context) == WindowClass.compact
         ? 20.0
         : 12.0;
-    final buttons = _buttons();
+    final buttons = _buttons(context);
     Widget refresh(Widget child) => onRefresh == null
         ? child
         : AppRefreshIndicator(
@@ -540,7 +545,7 @@ class AppPage extends StatelessWidget {
     );
   }
 
-  List<Widget>? _buttons() {
+  List<Widget>? _buttons(BuildContext context) {
     final more = actions.where((a) => a.overflow);
     return actions.isEmpty
         ? null
@@ -555,7 +560,7 @@ class AppPage extends StatelessWidget {
                     ),
             if (more.isNotEmpty)
               AppMenuButton<AppPageAction>(
-                tooltip: '更多',
+                tooltip: context.l10n.more,
                 items: [
                   for (final a in more)
                     AppMenuItem(value: a, label: a.label, icon: a.icon),
@@ -602,12 +607,12 @@ class AppPage extends StatelessWidget {
           if (a.overflow) command(i, a),
       ],
       overflowItemBuilder: (show) => f.CommandBarButton(
-        tooltip: '更多',
+        tooltip: context.l10n.more,
         icon: KeyTipScope.wrap(
           context,
           'M',
           show,
-          const Icon(f.WindowsIcons.more, semanticLabel: '更多'),
+          Icon(f.WindowsIcons.more, semanticLabel: context.l10n.more),
         ),
         onPressed: show,
       ),
@@ -634,7 +639,7 @@ class AppPage extends StatelessWidget {
                   !captionBack &&
                   (ModalRoute.canPopOf(context) ?? false)
               ? AppIconButton(
-                  label: '返回',
+                  label: context.l10n.back,
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => Navigator.maybePop(context),
                 )

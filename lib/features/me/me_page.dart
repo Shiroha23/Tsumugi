@@ -16,6 +16,7 @@ import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
 import '../settings/fluent_settings_page.dart';
 import '../settings/material_settings_page.dart';
 import 'me_routes.dart';
+import '../../l10n/l10n.dart';
 
 /// 「我的」：记录（历史、下载）与设置（architecture §4.7）。原设置页并入这里。
 class MePage extends StatelessWidget {
@@ -30,22 +31,22 @@ class MePage extends StatelessWidget {
           AppListTile(
             setting: true,
             leading: const Icon(Icons.palette_outlined),
-            title: const Text('外观'),
-            subtitle: const Text('主题与颜色'),
+            title: Text(context.l10n.appearance),
+            subtitle: Text(context.l10n.appearanceHint),
             onTap: () => context.push(MeRoutes.appearance),
           ),
           AppListTile(
             setting: true,
             leading: const Icon(Icons.sync),
-            title: const Text('WebDAV 同步'),
-            subtitle: const Text('在多台设备间同步收藏、进度与源'),
+            title: Text(context.l10n.webdavSync),
+            subtitle: Text(context.l10n.webdavSyncHint),
             onTap: () => context.push(MeRoutes.sync),
           ),
           AppListTile(
             setting: true,
             leading: const Icon(Icons.info_outline),
-            title: const Text('关于 Tsumugi'),
-            subtitle: const Text('版本、许可证与源码'),
+            title: Text(context.l10n.aboutTsumugi),
+            subtitle: Text(context.l10n.aboutHint),
             onTap: () => context.push(MeRoutes.about),
           ),
         ],
@@ -86,7 +87,7 @@ class _CupertinoMePage extends ConsumerWidget {
     );
     return CupertinoGroupedPage(
       // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
-      title: sidebar ? '设置' : '我的',
+      title: sidebar ? context.l10n.settings : context.l10n.me,
       root: true,
       children: [
         if (!sidebar)
@@ -95,13 +96,13 @@ class _CupertinoMePage extends ConsumerWidget {
               row(
                 Icons.history_rounded,
                 AppleColors.indigo,
-                '历史',
+                context.l10n.history,
                 MeRoutes.history,
               ),
               row(
                 Icons.download_rounded,
                 AppleColors.green,
-                '下载',
+                context.l10n.downloads,
                 MeRoutes.downloads,
                 bytes == null || bytes == 0 ? null : formatBytes(bytes),
               ),
@@ -112,35 +113,35 @@ class _CupertinoMePage extends ConsumerWidget {
             row(
               Icons.contrast_rounded,
               AppleColors.blue,
-              '外观',
+              context.l10n.appearance,
               MeRoutes.appearance,
               switch (theme) {
-                ThemeMode.system => '自动',
-                ThemeMode.light => '浅色',
-                ThemeMode.dark => '深色',
+                ThemeMode.system => context.l10n.automatic,
+                ThemeMode.light => context.l10n.lightTheme,
+                ThemeMode.dark => context.l10n.darkTheme,
               },
             ),
             row(
               Icons.play_arrow_rounded,
               AppleColors.orange,
-              '视频',
+              context.l10n.video,
               MeRoutes.video,
             ),
             row(
               Icons.sync_rounded,
               AppleColors.mint,
-              'WebDAV 同步',
+              context.l10n.webdavSync,
               MeRoutes.sync,
               sync == null
                   ? null
                   : sync.configured && sync.enabled
-                  ? '开'
-                  : '关',
+                  ? context.l10n.on
+                  : context.l10n.off,
             ),
             row(
               Icons.info_outline_rounded,
               CupertinoColors.systemGrey,
-              '关于 Tsumugi',
+              context.l10n.aboutTsumugi,
               MeRoutes.about,
             ),
           ],
@@ -168,36 +169,65 @@ class _MaterialMePage extends ConsumerWidget {
           onTap: () => context.push(route),
         );
     return MaterialSettingsPage(
-      title: '我的',
+      title: context.l10n.me,
       largeTitle: true,
       children: [
-        const AppGroupTitle('记录', padding: EdgeInsets.fromLTRB(4, 4, 4, 8)),
+        AppGroupTitle(
+          context.l10n.records,
+          padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+        ),
         AppSettingsGroup(
           children: [
-            row(Icons.history, '历史', '最近阅读与观看的进度', MeRoutes.history),
-            row(Icons.download_outlined, '下载', switch (downloads) {
-              AsyncValue(value: final items?) when items.isEmpty => '还没有下载',
-              AsyncValue(value: final items?) => [
-                '已下载 ${items.length} 部',
-                if (bytes != null) '占用 ${formatBytes(bytes)}',
-              ].join(' · '),
-              AsyncError() => '无法统计占用',
-              _ => '正在统计…',
-            }, MeRoutes.downloads),
+            row(
+              Icons.history,
+              context.l10n.history,
+              context.l10n.historyHint,
+              MeRoutes.history,
+            ),
+            row(
+              Icons.download_outlined,
+              context.l10n.downloads,
+              switch (downloads) {
+                AsyncValue(value: final items?) when items.isEmpty =>
+                  context.l10n.noDownloads,
+                AsyncValue(value: final items?) => [
+                  context.l10n.downloadedWorks(items.length),
+                  if (bytes != null) context.l10n.usesSize(formatBytes(bytes)),
+                ].join(' · '),
+                AsyncError() => context.l10n.usageUnavailable,
+                _ => context.l10n.usageCalculating,
+              },
+              MeRoutes.downloads,
+            ),
           ],
         ),
         AppSettingsGroup(
-          title: '设置',
+          title: context.l10n.settings,
           children: [
-            row(Icons.contrast, '外观', '主题与颜色', MeRoutes.appearance),
+            row(
+              Icons.contrast,
+              context.l10n.appearance,
+              context.l10n.appearanceHint,
+              MeRoutes.appearance,
+            ),
             row(
               Icons.smart_display_outlined,
-              '视频',
-              '后台播放与锁屏控制',
+              context.l10n.video,
+              context.l10n.videoSettingsHint,
               MeRoutes.video,
             ),
-            row(Icons.sync, 'WebDAV 同步', '在多台设备间同步收藏、进度与源', MeRoutes.sync),
-            row(Icons.info_outline, '关于 Tsumugi', '版本、许可证与源码', MeRoutes.about),
+            row(
+              Icons.sync,
+              context.l10n.webdavSync,
+              context.l10n.webdavSyncHint,
+              MeRoutes.sync,
+            ),
+            row(
+              Icons.info_outline,
+              context.l10n.aboutTsumugi,
+              context.l10n.aboutHint,
+              MeRoutes.about,
+            ),
           ],
         ),
       ],

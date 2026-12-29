@@ -9,26 +9,27 @@ import 'shared/appearance/appearance_preferences.dart';
 import 'shared/webview/providers.dart';
 import 'sources/registry/providers.dart';
 import 'sources/runtime/no_retry.dart';
+import 'shared/appearance/app_locale.dart';
 
 Future<void> main() async {
   AppBinding.ensureInitialized();
   // 视频播放（libmpv，architecture §6.4）。
   MediaKit.ensureInitialized();
-  // 原生组件（libmpv / FFmpeg 等）的许可证，「关于 → 第三方许可证」中显示（architecture §6.4.1）。
-  registerNativeLicenses();
   // 外观设置在首帧前读取，避免先按默认主题绘制再切换（architecture §4.8）。
   final appearance = await FileAppearancePreferencesStore().load();
+  final container = ProviderContainer(
+    retry: noRetry,
+    overrides: [
+      initialAppearanceProvider.overrideWithValue(appearance),
+      // 脚本宿主 API `tsumugi.ui` 接入 WebView 验证页与 SnackBar（architecture §5.3）。
+      scriptUiProvider.overrideWith(
+        (ref) => ref.watch(webViewScriptUiProvider),
+      ),
+    ],
+  );
+  // 原生组件（libmpv / FFmpeg 等）的许可证，「关于 → 第三方许可证」中显示（architecture §6.4.1）。
+  registerNativeLicenses(() => container.read(l10nProvider));
   runApp(
-    ProviderScope(
-      retry: noRetry,
-      overrides: [
-        initialAppearanceProvider.overrideWithValue(appearance),
-        // 脚本宿主 API `tsumugi.ui` 接入 WebView 验证页与 SnackBar（architecture §5.3）。
-        scriptUiProvider.overrideWith(
-          (ref) => ref.watch(webViewScriptUiProvider),
-        ),
-      ],
-      child: const TsumugiApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const TsumugiApp()),
   );
 }

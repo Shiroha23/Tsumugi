@@ -1,6 +1,7 @@
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/ui/cupertino_motion.dart';
 import '../../../shared/ui/platform_style.dart';
 
@@ -110,7 +111,7 @@ class _VideoDetailSheetState extends State<VideoDetailSheet>
               scopesRoute: true,
               namesRoute: true,
               explicitChildNodes: true,
-              label: '详情',
+              label: context.l10n.details,
               child: Material(
                 key: const ValueKey('video-detail-sheet'),
                 color: Theme.of(context).scaffoldBackgroundColor,

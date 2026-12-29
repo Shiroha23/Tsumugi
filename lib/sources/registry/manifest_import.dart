@@ -6,6 +6,7 @@ import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/cover_shape.dart';
 import '../model/manifest.dart';
+import '../../core/text/app_text.dart';
 
 /// 导入失败的原因。
 enum SourceImportError {
@@ -29,18 +30,18 @@ enum SourceImportError {
 }
 
 class SourceImportException implements Exception {
-  SourceImportException(this.error, List<String> messages)
+  SourceImportException(this.error, List<AppText> messages)
     : messages = List.unmodifiable(messages);
 
-  SourceImportException.single(SourceImportError error, String message)
+  SourceImportException.single(SourceImportError error, AppText message)
     : this(error, [message]);
 
   final SourceImportError error;
 
-  /// 面向用户的说明（中文），至少一条。
-  final List<String> messages;
+  /// 面向用户的说明，至少一条。
+  final List<AppText> messages;
 
-  String get message => messages.join('\n');
+  AppText get message => AppText.lines(messages);
 
   @override
   String toString() => 'SourceImportException(${error.name}: $message)';
@@ -109,7 +110,7 @@ String decodeManifestBytes(List<int> bytes) {
   } on FormatException {
     throw SourceImportException.single(
       SourceImportError.invalidJson,
-      '文件不是 UTF-8 编码的文本',
+      const AppText(AppTextId.errManifestUtf8),
     );
   }
 }
@@ -124,13 +125,13 @@ ParsedManifest parseManifest(String text, {List<int>? rawBytes}) {
   } on FormatException catch (e) {
     throw SourceImportException.single(
       SourceImportError.invalidJson,
-      'JSON 格式错误：${e.message}',
+      AppText(AppTextId.errManifestJson, [AppTextFormatException.of(e)]),
     );
   }
   if (decoded is! Map<String, dynamic>) {
     throw SourceImportException.single(
       SourceImportError.invalidJson,
-      '清单必须是一个 JSON 对象',
+      const AppText(AppTextId.errManifestObject),
     );
   }
 
@@ -139,26 +140,28 @@ ParsedManifest parseManifest(String text, {List<int>? rawBytes}) {
   if (api is! int) {
     throw SourceImportException.single(
       SourceImportError.invalidManifest,
-      api == null ? '缺少 apiVersion 字段' : 'apiVersion 必须是整数',
+      api == null
+          ? const AppText(AppTextId.errManifestNoApiVersion)
+          : const AppText(AppTextId.errManifestApiVersionInt),
     );
   }
   if (!supportedApiVersions.contains(api)) {
-    final supported = (supportedApiVersions.toList()..sort()).join('、');
+    final supported = (supportedApiVersions.toList()..sort());
     final newest = supportedApiVersions.reduce((a, b) => a > b ? a : b);
     throw SourceImportException.single(
       SourceImportError.unsupportedApiVersion,
       api > newest
-          ? '该源需要更新版本的客户端（源的 apiVersion 为 $api，当前客户端支持 $supported）'
-          : '该源的 apiVersion $api 已不再受支持（当前客户端支持 $supported），请联系源作者更新',
+          ? AppText(AppTextId.errManifestNeedsNewerApp, [api, supported])
+          : AppText(AppTextId.errManifestTooOld, [api, supported]),
     );
   }
 
-  final errors = <String>[
+  final errors = <AppText>[
     for (final (key, check, hint) in _requiredFields)
       if (decoded[key] == null)
-        '缺少必填字段 $key'
+        AppText(AppTextId.errManifestFieldMissing, [key])
       else if (!check(decoded[key]))
-        '字段 $key $hint',
+        hint(key),
   ];
   if (errors.isNotEmpty) {
     throw SourceImportException(SourceImportError.invalidManifest, errors);
@@ -170,7 +173,7 @@ ParsedManifest parseManifest(String text, {List<int>? rawBytes}) {
   } catch (e) {
     throw SourceImportException.single(
       SourceImportError.invalidManifest,
-      '清单字段类型错误：$e',
+      AppText(AppTextId.errManifestFieldType, [e]),
     );
   }
   final validation = manifest.validate();
@@ -196,19 +199,20 @@ bool _isString(Object? v) => v is String;
 bool Function(Object?) _isEnum(List<Enum> values) =>
     (v) => v is String && values.any((e) => e.name == v);
 
-final _requiredFields = <(String, bool Function(Object?), String)>[
-  ('id', _isString, '必须是字符串'),
-  ('name', _isString, '必须是字符串'),
-  (
-    'type',
-    _isEnum(MediaType.values),
-    '必须是 ${MediaType.values.map((e) => e.name).join(' / ')} 之一',
-  ),
-  ('version', _isString, '必须是字符串'),
-  ('baseUrl', _isString, '必须是字符串'),
-  (
-    'engine',
-    _isEnum(SourceEngine.values),
-    '必须是 ${SourceEngine.values.map((e) => e.name).join(' / ')} 之一',
-  ),
-];
+AppText _notString(String key) =>
+    AppText(AppTextId.errManifestFieldString, [key]);
+AppText Function(String key) _notOneOf(List<Enum> values) =>
+    (key) => AppText(AppTextId.errManifestFieldOneOf, [
+      key,
+      values.map((e) => e.name).join(' / '),
+    ]);
+
+final _requiredFields =
+    <(String, bool Function(Object?), AppText Function(String))>[
+      ('id', _isString, _notString),
+      ('name', _isString, _notString),
+      ('type', _isEnum(MediaType.values), _notOneOf(MediaType.values)),
+      ('version', _isString, _notString),
+      ('baseUrl', _isString, _notString),
+      ('engine', _isEnum(SourceEngine.values), _notOneOf(SourceEngine.values)),
+    ];

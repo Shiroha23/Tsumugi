@@ -17,6 +17,8 @@ import 'download_manager.dart';
 import 'download_repository.dart';
 import 'disk_space.dart';
 import 'download_store.dart';
+import '../../core/text/app_text.dart';
+import '../appearance/app_locale.dart';
 
 export 'background_downloads.dart';
 export 'download_library.dart';
@@ -56,7 +58,10 @@ DownloadManager downloadManager(Ref ref) {
       final manifest = (await ref.read(sourceRegistryProvider).get(sourceId))
           ?.manifest;
       if (manifest == null) {
-        throw SourceUnavailableException(sourceId, '源未安装或清单不可用');
+        throw SourceUnavailableException(
+          sourceId,
+          const AppText(AppTextId.errSourceMissingOrBroken),
+        );
       }
       return (
         ref.read(mediaProxyClientProvider)(manifest),
@@ -72,7 +77,7 @@ DownloadManager downloadManager(Ref ref) {
 /// 平台的后台下载支持（Android 前台服务 / iOS 后台任务）；测试中覆盖。
 @Riverpod(keepAlive: true)
 BackgroundDownloadPlatform backgroundDownloadPlatform(Ref ref) =>
-    defaultBackgroundDownloadPlatform();
+    defaultBackgroundDownloadPlatform(() => ref.read(l10nProvider));
 
 /// 后台下载（architecture §4.5.1，#74）：把下载队列接到平台的后台支持上。`TsumugiApp` 启动时创建。
 @Riverpod(keepAlive: true)
@@ -82,6 +87,7 @@ BackgroundDownloadController backgroundDownloads(Ref ref) {
     repository: ref.watch(downloadRepositoryProvider),
     platform: ref.watch(backgroundDownloadPlatformProvider),
     usesBackgroundTask: defaultTargetPlatform == TargetPlatform.iOS,
+    l10n: () => ref.read(l10nProvider),
   )..attach();
   ref.onDispose(controller.dispose);
   return controller;

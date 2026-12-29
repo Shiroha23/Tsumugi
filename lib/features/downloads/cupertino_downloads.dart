@@ -31,19 +31,19 @@ class CupertinoDownloadsPage extends ConsumerWidget {
           .add(item);
     }
     return CupertinoGroupedPage.slivers(
-      title: '下载',
+      title: context.l10n.downloads,
       sidebarRoot: true,
       gap: 18,
       actions: [
         if (units.any(_isActive))
           AppPageAction(
-            label: '全部暂停',
+            label: context.l10n.pauseAll,
             icon: Icons.pause_rounded,
             onPressed: manager.pauseAll,
           )
         else if (units.any((u) => u.status == DownloadStatus.paused))
           AppPageAction(
-            label: '全部继续',
+            label: context.l10n.resumeAll,
             icon: Icons.play_arrow_rounded,
             onPressed: () async {
               for (final item in items.value ?? const <DownloadItem>[]) {
@@ -53,21 +53,21 @@ class CupertinoDownloadsPage extends ConsumerWidget {
           ),
         if (units.isNotEmpty)
           AppPageAction(
-            label: '清空下载',
+            label: context.l10n.clearDownloads,
             icon: Icons.delete_outline_rounded,
             onPressed: onClear,
           ),
       ],
       status: switch (items) {
-        AsyncData(:final value) when value.isEmpty => const CupertinoStatusView(
+        AsyncData(:final value) when value.isEmpty => CupertinoStatusView(
           icon: Icons.download_rounded,
-          title: '还没有下载',
-          description: '在详情页点「下载」，选好章节后会显示在这里。',
+          title: context.l10n.noDownloads,
+          description: context.l10n.noDownloadsHint,
         ),
         AsyncError(:final error) => CupertinoStatusView(
           icon: Icons.error_outline_rounded,
-          title: '下载列表加载失败',
-          description: '$error',
+          title: context.l10n.downloadsLoadFailed,
+          description: errorText(error, context.l10n),
         ),
         _ => null,
       },
@@ -77,16 +77,16 @@ class CupertinoDownloadsPage extends ConsumerWidget {
           const SliverToBoxAdapter(child: CupertinoSkeletonGroup())
         else
           for (final (title, group) in [
-            ('正在下载', active),
-            ('已下载', done),
-            ('未完成', other),
+            (context.l10n.downloadingNow, active),
+            (context.l10n.downloaded, done),
+            (context.l10n.unfinished, other),
           ])
             if (group.isNotEmpty)
               CupertinoSliverGroup(
                 title: title,
                 // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
                 footer: group == active && DownloadsList._iosHint
-                    ? '切到后台约 30 秒后下载会暂停，回到应用时自动继续。'
+                    ? context.l10n.downloadsBackgroundHint
                     : null,
                 itemCount: group.length,
                 itemBuilder: (_, i) => _CupertinoDownloadRow(
@@ -143,8 +143,9 @@ class _CupertinoStorageCard extends ConsumerWidget {
         ? 'iPhone'
         : 'iPad';
     final note = [
-      for (final (type, size) in parts) '${type.label} ${formatBytes(size)}',
-      if (free != null) '$device 剩余 ${formatBytes(free)}',
+      for (final (type, size) in parts)
+        '${type.label(context.l10n)} ${formatBytes(size)}',
+      if (free != null) context.l10n.deviceFree(device, formatBytes(free)),
     ].join(' · ');
     // 按 KB 分配宽度，避免超出 flex 的整数范围。
     int flex(int bytes) => (bytes / 1024).ceil();
@@ -166,12 +167,12 @@ class _CupertinoStorageCard extends ConsumerWidget {
               alignment: WrapAlignment.spaceBetween,
               spacing: 16,
               children: [
-                Text('已占用', style: body),
+                Text(context.l10n.usedSpace, style: body),
                 Text(
                   switch (total) {
                     AsyncData(:final value) => formatBytes(value),
-                    AsyncError() => '无法统计占用',
-                    _ => '正在统计…',
+                    AsyncError() => context.l10n.usageUnavailable,
+                    _ => context.l10n.usageCalculating,
                   },
                   style: body.copyWith(
                     color: AppColors.of(context).textSecondary,
@@ -272,11 +273,7 @@ class _CupertinoDownloadRow extends ConsumerWidget {
         .where((u) => u.status == DownloadStatus.running)
         .toList();
     final done = units.where((u) => u.status == DownloadStatus.done).toList();
-    final label = switch (item.item.mediaType) {
-      MediaType.video => '集',
-      MediaType.novel => '章',
-      _ => '话',
-    };
+    final kind = unitKind(item.item.mediaType);
     final size = formatBytes(done.fold(0, (sum, u) => sum + u.bytes));
     final partial = running.fold(
       0.0,
@@ -286,15 +283,18 @@ class _CupertinoDownloadRow extends ConsumerWidget {
               ? (u.completedFiles / u.totalFiles).clamp(0.0, 1.0)
               : 0.0),
     );
-    final state = DownloadsList._summary(units).replaceFirst(' · ', '');
+    final state = DownloadsList._summary(
+      units,
+      context.l10n,
+    ).replaceFirst(' · ', '');
     final sources = ref.watch(installedSourcesProvider()).value;
     final removed =
         sources != null && sources.every((s) => s.id != item.sourceId);
     final progress = running.isNotEmpty
-        ? '第 ${done.length + 1}/${units.length} $label'
+        ? context.l10n.unitProgress(kind, done.length + 1, units.length)
         : done.length == units.length
-        ? '${done.length} $label · $size'
-        : '$state · 已完成 ${done.length}/${units.length} $label';
+        ? '${context.l10n.unitCount(kind, done.length)} · $size'
+        : '$state · ${context.l10n.unitsCompleted(kind, done.length, units.length)}';
     void open() =>
         context.push(DownloadRoutes.item(item.sourceId, item.itemId));
     void pause() => manager.pauseItem(item.sourceId, item.itemId);
@@ -307,18 +307,18 @@ class _CupertinoDownloadRow extends ConsumerWidget {
       position: position,
       actions: [
         AppDialogAction(
-          label: '打开',
+          label: context.l10n.open,
           icon: Icons.open_in_new,
           onPressed: () => open,
         ),
         if (active)
           AppDialogAction(
-            label: '暂停',
+            label: context.l10n.pause,
             icon: Icons.pause,
             onPressed: () => pause,
           ),
         AppDialogAction(
-          label: '删除',
+          label: context.l10n.delete,
           icon: Icons.delete_outline,
           isDestructive: true,
           onPressed: () => () async {
@@ -352,11 +352,16 @@ class _CupertinoDownloadRow extends ConsumerWidget {
           ),
           subtitle: _CupertinoDownloadState(
             // 删除源时可保留下载（architecture §4.5）。
-            text: removed ? '源已删除 · $progress' : progress,
+            text: removed
+                ? context.l10n.sourceDeletedProgress(progress)
+                : progress,
             progress: active ? (done.length + partial) / units.length : null,
           ),
           trailing: active
-              ? CupertinoGlyphButton.stop(label: '暂停', onPressed: pause)
+              ? CupertinoGlyphButton.stop(
+                  label: context.l10n.pause,
+                  onPressed: pause,
+                )
               : null,
           disclosure: !active,
           onTap: open,
@@ -389,14 +394,14 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final groups = [
       (
-        '未完成',
+        context.l10n.unfinished,
         [
           for (final u in units)
             if (u.status != DownloadStatus.done) u,
         ],
       ),
       (
-        '已下载',
+        context.l10n.downloaded,
         [
           for (final u in units)
             if (u.status == DownloadStatus.done) u,
@@ -419,7 +424,7 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
             CupertinoSliverGroup(
               title: label,
               footer: index == groups.length - 1
-                  ? '向左轻扫可删除。删除下载不影响阅读进度。'
+                  ? context.l10n.downloadsSwipeHint
                   : null,
               itemCount: units.length,
               itemBuilder: (_, i) => KeyedSubtree(

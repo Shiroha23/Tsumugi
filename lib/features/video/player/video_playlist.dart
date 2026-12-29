@@ -1,4 +1,5 @@
-import '../../../shared/export/export_models.dart' show unitGroupsOf;
+import '../../../shared/export/export_models.dart'
+    show defaultGroupName, unitGroupsOf;
 import '../../../sources/model/common.dart';
 
 export '../../../shared/video/video_streams.dart';
@@ -23,7 +24,10 @@ final class VideoPlaylist {
         for (final u in g.units) u.id,
     };
     if (detail.units.any((u) => !listed.contains(u.id))) {
-      return [...groups, UnitGroup(name: '默认', units: detail.units)];
+      return [
+        ...groups,
+        UnitGroup(name: defaultGroupName, units: detail.units),
+      ];
     }
     return groups;
   }

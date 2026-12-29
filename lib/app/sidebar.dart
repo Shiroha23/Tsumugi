@@ -20,6 +20,7 @@ import '../shared/widgets/window_class.dart';
 import '../sources/registry/providers.dart';
 import 'back_navigation.dart';
 import 'fluent_sidebar_motion.dart';
+import '../l10n/l10n.dart';
 
 /// 侧栏（宽屏）中的固定项。
 enum SidebarItem { library, history, downloads, sources, settings }
@@ -106,21 +107,24 @@ const _railItems = [
   SidebarItem.settings,
 ];
 
-List<AppNavigationDestination> _railDestinations(List<SidebarItem> items) => [
+List<AppNavigationDestination> _railDestinations(
+  BuildContext context,
+  List<SidebarItem> items,
+) => [
   for (final item in items)
     if (switch (item) {
-          SidebarItem.library => AppIcons.destinations[0],
-          SidebarItem.sources => AppIcons.destinations[1],
-          SidebarItem.settings => AppIcons.destinations[2],
+          SidebarItem.library => AppDestinations(context.l10n).all[0],
+          SidebarItem.sources => AppDestinations(context.l10n).all[1],
+          SidebarItem.settings => AppDestinations(context.l10n).all[2],
           SidebarItem.history => (
             icon: Icons.history_rounded,
             selected: Icons.history_rounded,
-            label: '历史',
+            label: context.l10n.history,
           ),
           SidebarItem.downloads => (
             icon: Icons.download_outlined,
             selected: Icons.download_rounded,
-            label: '下载',
+            label: context.l10n.downloads,
           ),
         }
         case final d)
@@ -305,7 +309,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     search: AppRailSearchButton(
       onPressed: () => openSearchPage(context, widget.location),
     ),
-    sections: [(title: null, destinations: _railDestinations(_railRoots))],
+    sections: [
+      (title: null, destinations: _railDestinations(context, _railRoots)),
+    ],
     selectedIndex: switch (sidebarSelection(widget.location)) {
       SidebarItem.library => 0,
       SidebarItem.sources => 1,
@@ -338,7 +344,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           key: const ValueKey('sidebar-search'),
           controller: _search,
           focusNode: focus,
-          hintText: '搜索收藏和所有源',
+          hintText: context.l10n.searchLibraryAndSources,
           onSubmitted: (query) {
             if (query.trim().isEmpty) return;
             close?.call();
@@ -347,10 +353,10 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
       ),
       sections: [
-        (title: null, destinations: _railDestinations(_railItems)),
+        (title: null, destinations: _railDestinations(context, _railItems)),
         if (shown.isNotEmpty)
           (
-            title: '常用源',
+            title: context.l10n.frequentSources,
             destinations: [
               for (final s in shown)
                 AppNavigationDestination(
@@ -521,9 +527,19 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       () => _select(value),
     );
     final items = <f.NavigationPaneItem>[
-      fixed(SidebarItem.library, 'L', '收藏', Icons.bookmark_border),
-      fixed(SidebarItem.history, 'H', '历史', Icons.history),
-      fixed(SidebarItem.downloads, 'D', '下载', Icons.download_outlined),
+      fixed(
+        SidebarItem.library,
+        'L',
+        context.l10n.library,
+        Icons.bookmark_border,
+      ),
+      fixed(SidebarItem.history, 'H', context.l10n.history, Icons.history),
+      fixed(
+        SidebarItem.downloads,
+        'D',
+        context.l10n.downloads,
+        Icons.download_outlined,
+      ),
       f.PaneItemWidgetAdapter(
         applyPadding: false,
         child: f.Divider(
@@ -555,8 +571,18 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         ),
     ];
     final footer = [
-      fixed(SidebarItem.sources, 'S', '源管理', Icons.apps_outlined),
-      fixed(SidebarItem.settings, 'G', '设置', Icons.settings_outlined),
+      fixed(
+        SidebarItem.sources,
+        'S',
+        context.l10n.manageSources,
+        Icons.apps_outlined,
+      ),
+      fixed(
+        SidebarItem.settings,
+        'G',
+        context.l10n.settings,
+        Icons.settings_outlined,
+      ),
     ];
     _indicatorAnchors.removeWhere((key, _) => !anchorKeys.contains(key));
     final base = WindowCaptionScope.maybeOf(context)?.mica == true
@@ -631,12 +657,12 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   openWidth: AppSidebar.fluentWidth,
                   compactWidth: AppSidebar.fluentCompactWidth,
                 ),
-                autoSuggestBoxReplacement: const f.Tooltip(
-                  message: '搜索（Ctrl+K）',
+                autoSuggestBoxReplacement: f.Tooltip(
+                  message: context.l10n.searchWithShortcut,
                   child: Icon(
                     f.WindowsIcons.search,
                     size: 16,
-                    semanticLabel: '搜索',
+                    semanticLabel: context.l10n.search,
                   ),
                 ),
                 autoSuggestBox: CallbackShortcuts(
@@ -651,7 +677,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                     key: const ValueKey('sidebar-search'),
                     controller: _search,
                     focusNode: _focus,
-                    placeholder: '搜索收藏和所有源',
+                    placeholder: context.l10n.searchLibraryAndSources,
                     textInputAction: TextInputAction.search,
                     onSubmitted: _submit,
                     suffix: Row(
@@ -662,10 +688,10 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                           builder: (context, value, _) => value.text.isEmpty
                               ? const SizedBox.shrink()
                               : f.IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     f.WindowsIcons.chrome_close,
                                     size: 10,
-                                    semanticLabel: '清除搜索',
+                                    semanticLabel: context.l10n.clearSearch,
                                   ),
                                   onPressed: () {
                                     _search.clear();
@@ -674,12 +700,12 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                                 ),
                         ),
                         f.Tooltip(
-                          message: '搜索（Ctrl+K）',
+                          message: context.l10n.searchWithShortcut,
                           child: f.IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               f.WindowsIcons.search,
                               size: 16,
-                              semanticLabel: '搜索',
+                              semanticLabel: context.l10n.search,
                             ),
                             onPressed: () => _submit(_search.text),
                           ),

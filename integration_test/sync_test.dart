@@ -13,6 +13,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
@@ -191,6 +192,10 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(b.db),
+        // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+        initialAppearanceProvider.overrideWithValue(
+          const AppearancePreferences(language: AppLanguage.zhHans),
+        ),
         credentialStoreProvider.overrideWithValue(b.credentials),
         webDavClientFactoryProvider.overrideWithValue(b.client),
         sessionPersistenceProvider.overrideWithValue(null),

@@ -5,6 +5,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
+import '../../l10n/l10n.dart';
 
 /// 源应用内容的左右边距（android.md §2）：手机 16，更宽 24。
 double materialSourceGutter(BuildContext context) =>
@@ -159,7 +160,7 @@ class MaterialSourceSearchEntry extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          '在此源中搜索',
+                          context.l10n.searchThisSource,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(

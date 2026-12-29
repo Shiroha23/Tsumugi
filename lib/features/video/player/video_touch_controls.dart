@@ -8,6 +8,7 @@ import '../../common/cupertino_media_controls.dart';
 import 'cupertino_video_controls.dart';
 import 'material_video_controls.dart';
 import 'video_playback.dart';
+import '../../../l10n/l10n.dart';
 
 /// `m:ss`，一小时以上为 `h:mm:ss`。
 String formatVideoTime(Duration d) {
@@ -229,7 +230,11 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           fit: StackFit.expand,
           children: [
             Semantics(
-              label: loading ? null : (_visible ? '隐藏播放控件' : '显示播放控件'),
+              label: loading
+                  ? null
+                  : (_visible
+                        ? context.l10n.hidePlayerControls
+                        : context.l10n.showPlayerControls),
               child: GestureDetector(
                 key: const ValueKey('video-gesture-area'),
                 behavior: HitTestBehavior.opaque,
@@ -274,7 +279,9 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                 child: IgnorePointer(
                   child: _Badge(
                     key: const ValueKey('video-boost-indicator'),
-                    text: '${_rateLabel(widget.boostRate)} 倍速中',
+                    text: context.l10n.boostingSpeed(
+                      _rateLabel(widget.boostRate),
+                    ),
                   ),
                 ),
               ),

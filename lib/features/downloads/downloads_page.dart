@@ -8,6 +8,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import 'downloads_view.dart';
+import '../../l10n/l10n.dart';
 
 /// 「我的 › 下载」（architecture §4.7）：顶部为已下载内容的总占用与「清空」，下面是下载的条目。
 class DownloadsPage extends ConsumerWidget {
@@ -20,7 +21,7 @@ class DownloadsPage extends ConsumerWidget {
           ref.watch(allDownloadUnitsProvider).value?.isNotEmpty == true;
       final total = ref.watch(downloadTotalBytesProvider);
       return AppPage(
-        title: '下载',
+        title: context.l10n.downloads,
         actions: [
           AppPageAction.custom(
             AppButton(
@@ -28,7 +29,7 @@ class DownloadsPage extends ConsumerWidget {
               onPressed: hasTasks
                   ? ref.read(downloadManagerProvider).pauseAll
                   : null,
-              child: const Text('全部暂停'),
+              child: Text(context.l10n.pauseAll),
             ),
           ),
           AppPageAction.custom(
@@ -37,7 +38,7 @@ class DownloadsPage extends ConsumerWidget {
               onPressed: total.value == null || total.value == 0
                   ? null
                   : () => DownloadUsageTile._confirmClear(context, ref),
-              child: const Text('清空'),
+              child: Text(context.l10n.clearAll),
             ),
           ),
         ],
@@ -73,12 +74,12 @@ class DownloadUsageTile extends ConsumerWidget {
     final ok = await showAppDialog<bool>(
       context: context,
       actionSheet: true,
-      title: const Text('清空下载'),
-      content: const Text('确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。'),
+      title: Text(context.l10n.clearDownloads),
+      content: Text(context.l10n.clearDownloadsConfirm),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
         AppDialogAction(
-          label: '清空',
+          label: context.l10n.clearAll,
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -95,9 +96,9 @@ class DownloadUsageTile extends ConsumerWidget {
     listenDownloadUsage(ref);
     final count = ref.watch(downloadItemsProvider).value?.length;
     final usage = switch (total) {
-      AsyncData(:final value) => '已占用 ${formatBytes(value)}',
-      AsyncError() => '无法统计占用',
-      _ => '正在统计…',
+      AsyncData(:final value) => context.l10n.usedSize(formatBytes(value)),
+      AsyncError() => context.l10n.usageUnavailable,
+      _ => context.l10n.usageCalculating,
     };
     final free = ref.watch(downloadFreeBytesProvider).value;
     final used = total.value;
@@ -114,13 +115,15 @@ class DownloadUsageTile extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  count == null ? usage : '$usage · 共 $count 部',
+                  count == null
+                      ? usage
+                      : context.l10n.usageAndWorks(usage, count),
                   style: theme.typography.body,
                 ),
               ),
               if (free != null)
                 Text(
-                  '磁盘剩余 ${formatBytes(free)}',
+                  context.l10n.diskFree(formatBytes(free)),
                   style: theme.typography.caption?.copyWith(
                     color: theme.resources.textFillColorSecondary,
                   ),

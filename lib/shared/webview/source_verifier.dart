@@ -4,6 +4,7 @@ import '../../core/network/source_session.dart';
 import '../../sources/source.dart';
 import 'webview_models.dart';
 import 'webview_throttle.dart';
+import '../../core/text/app_text.dart';
 
 /// 编排一次 WebView 验证 / 登录（docs/architecture.md §5.3）：
 ///
@@ -54,32 +55,44 @@ class SourceVerifier {
   }) {
     if (!request.policy.isAllowed(request.url)) {
       return Future.error(
-        const SourceException(SourceErrorCode.hostNotAllowed, '验证页地址不在源的白名单内'),
+        const SourceException(
+          SourceErrorCode.hostNotAllowed,
+          AppText(AppTextId.errVerifyUrlNotAllowed),
+        ),
       );
     }
     if (_inFlight case final current?) {
       if (!userInitiated) {
         // 不让脚本搭上已打开的验证页：那样会绕过前台检查与冷却，并让该次调用长时间等待。
         return Future.error(
-          const SourceException(SourceErrorCode.challenge, '已有验证页打开'),
+          const SourceException(
+            SourceErrorCode.challenge,
+            AppText(AppTextId.errVerifyAlreadyOpen),
+          ),
         );
       }
       if (current.sourceId == request.sourceId) return current.future;
       return Future.error(
-        const SourceException(SourceErrorCode.challenge, '已有其他源的验证页打开'),
+        const SourceException(
+          SourceErrorCode.challenge,
+          AppText(AppTextId.errVerifyOtherOpen),
+        ),
       );
     }
     if (!userInitiated) {
       if (!_isForeground()) {
         return Future.error(
-          const SourceException(SourceErrorCode.challenge, '应用不在前台，未打开验证页'),
+          const SourceException(
+            SourceErrorCode.challenge,
+            AppText(AppTextId.errVerifyNotForeground),
+          ),
         );
       }
       if (throttle.blockedFor(request.sourceId) case final left?) {
         return Future.error(
           SourceException(
             SourceErrorCode.challenge,
-            '验证页打开过于频繁，请 ${left.inSeconds + 1} 秒后再试',
+            AppText(AppTextId.errVerifyThrottled, [left.inSeconds + 1]),
           ),
         );
       }
@@ -105,7 +118,7 @@ class SourceVerifier {
       _log('clear WebView cookies failed: $e');
       throw const SourceException(
         SourceErrorCode.unsupported,
-        '无法清空 WebView 的 Cookie',
+        AppText(AppTextId.errClearCookies),
       );
     }
     var synced = false;
@@ -115,7 +128,7 @@ class SourceVerifier {
       _log('clear WebView data failed');
       throw const SourceException(
         SourceErrorCode.unsupported,
-        '无法清空 WebView 的网页数据',
+        AppText(AppTextId.errClearWebData),
       );
     }
     try {
@@ -148,13 +161,13 @@ class SourceVerifier {
         if (synced) return true;
         throw const SourceException(
           SourceErrorCode.unsupported,
-          '无法清空 WebView 的网页数据',
+          AppText(AppTextId.errClearWebData),
         );
       }
       if (outcome.completed && !synced) {
         throw const SourceException(
           SourceErrorCode.unsupported,
-          '验证页关闭前没有同步 Cookie',
+          AppText(AppTextId.errVerifyNotSynced),
         );
       }
       return outcome.completed;
@@ -200,7 +213,7 @@ class SourceVerifier {
         _log('[${request.sourceId}] read cookies for $target failed: $e');
         throw SourceException(
           SourceErrorCode.unsupported,
-          '读取验证页 Cookie 失败（${target.host}）：$e',
+          AppText(AppTextId.errReadCookies, [target.host, e]),
         );
       }
       final fresh = [

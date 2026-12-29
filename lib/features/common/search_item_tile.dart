@@ -3,6 +3,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/l10n.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/platform_style.dart';
@@ -30,8 +31,8 @@ void openSearchItem(
     case MediaType.music:
       showAppProblem(
         context,
-        title: '还不支持${type.label}',
-        message: '${type.label}详情页尚未实现',
+        title: context.l10n.typeUnsupported(type.label),
+        message: context.l10n.typeDetailUnavailable(type.label),
       );
   }
 }
@@ -92,7 +93,7 @@ class SearchItemTile extends StatelessWidget {
                       .scale(wideRank ? 32 : 20),
                   child: Text(
                     '$rank',
-                    semanticsLabel: '第 $rank 名',
+                    semanticsLabel: context.l10n.rankNumber(rank),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     softWrap: false,

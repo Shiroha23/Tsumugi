@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/download/download_paths.dart';
 import 'package:tsumugi/shared/download/providers.dart';
@@ -451,7 +452,7 @@ void main() {
       h.comicPages['/c/1'] = ['https://img.example.com/1.png'];
       h.sourceErrors[_comicSource] = const SourceUnavailableException(
         _comicSource,
-        '已禁用',
+        AppText.raw('已禁用'),
       );
       await h.enqueue(_comicSource, '/b/1', MediaType.comic, ['/c/1']);
       await h.enqueue(_otherSource, '/b/2', MediaType.comic, ['/c/1']);

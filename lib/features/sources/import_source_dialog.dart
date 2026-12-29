@@ -12,6 +12,10 @@ import 'manifest_file_picker.dart';
 import 'material_source_views.dart';
 import 'source_permissions.dart';
 import 'source_message_box.dart';
+import '../../l10n/l10n.dart';
+import '../../l10n/app_text_l10n.dart';
+import '../../shared/appearance/app_locale.dart';
+import '../../shared/source_error_text.dart';
 
 /// 导入源：粘贴 JSON / 剪贴板 / 选择文件 → 预览（名称、类型、版本、访问的主机）→ 安装。
 ///
@@ -60,9 +64,15 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     try {
       await action();
     } on SourceImportException catch (e) {
-      if (mounted) setState(() => _errors = e.messages);
+      if (mounted) {
+        setState(
+          () => _errors = [
+            for (final message in e.messages) context.l10n.text(message),
+          ],
+        );
+      }
     } catch (e) {
-      if (mounted) setState(() => _errors = ['$e']);
+      if (mounted) setState(() => _errors = [errorText(e, context.l10n)]);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -71,11 +81,11 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   void _parseText() => _run(() async {
     final text = _text.text.trim();
     if (text.isEmpty) {
-      setState(() => _errors = ['请先粘贴源清单 JSON']);
+      setState(() => _errors = [context.l10n.pasteManifestFirst]);
       return;
     }
     final preview = await _registry.prepareImport(text);
-    if (mounted) _showPreview(preview, '来自粘贴的内容');
+    if (mounted) _showPreview(preview, context.l10n.fromPasted);
   });
 
   void _showPreview(ImportPreview preview, String origin) => setState(() {
@@ -87,12 +97,12 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim() ?? '';
     if (text.isEmpty) {
-      setState(() => _errors = ['剪贴板中没有文本']);
+      setState(() => _errors = [context.l10n.clipboardEmpty]);
       return;
     }
     _text.text = text;
     final preview = await _registry.prepareImport(text);
-    if (mounted) _showPreview(preview, '来自剪贴板');
+    if (mounted) _showPreview(preview, context.l10n.fromClipboard);
   });
 
   @override
@@ -104,13 +114,17 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   void _pickFile([File? dropped]) => _run(() async {
     final file = dropped == null
         ? await ref.read(manifestFilePickerProvider).pick()
-        : await PlatformManifestFilePicker.readDropped(dropped);
+        : await PlatformManifestFilePicker.readDropped(
+            dropped,
+            // 拖入文件时从 initState 调用，这时还不能用 context 取文字。
+            ref.read(l10nProvider),
+          );
     if (file == null) return;
     final preview = await _registry.prepareImportBytes(
       file.bytes,
       origin: SourceOrigin.local(file.name),
     );
-    if (mounted) _showPreview(preview, '来自文件 ${file.name}');
+    if (mounted) _showPreview(preview, context.l10n.fromFile(file.name));
   });
 
   void _install() => _run(() async {
@@ -131,8 +145,10 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     return AppDialog<InstalledSource>(
       sheet: true,
       formChildren: preview == null ? _cupertinoInput() : null,
-      subtitle: Text(preview == null ? '从文件、剪贴板或粘贴的内容导入。' : _origin),
-      title: Text(preview == null ? '导入源' : _previewTitle(preview)),
+      subtitle: Text(preview == null ? context.l10n.importIntro : _origin),
+      title: Text(
+        preview == null ? context.l10n.importSource : _previewTitle(preview),
+      ),
       content: SizedBox(
         width: 520,
         child: Column(
@@ -156,20 +172,20 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
         if (preview == null) ...[
           AppDialogAction<InstalledSource>(
             onPressed: _busy ? null : () => null,
-            label: '取消',
+            label: context.l10n.cancel,
           ),
           // iOS 选好文件或读到剪贴板就直接进入核对。
           if (!cupertino)
             AppDialogAction<InstalledSource>.stayOpen(
               isDefault: true,
               onPressed: _busy ? null : _parseText,
-              label: '下一步',
+              label: context.l10n.next,
             ),
         ] else ...[
           if (material)
             AppDialogAction<InstalledSource>(
               onPressed: _busy ? null : () => null,
-              label: '取消',
+              label: context.l10n.cancel,
             )
           else
             AppDialogAction<InstalledSource>.stayOpen(
@@ -179,15 +195,15 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
                       _preview = null;
                       _errors = null;
                     }),
-              label: '返回',
+              label: context.l10n.back,
             ),
           AppDialogAction<InstalledSource>.stayOpen(
             isDefault: true,
             onPressed: _busy ? null : _install,
             label: switch (preview.action) {
-              ImportAction.install => '安装',
-              ImportAction.upgrade => '更新',
-              ImportAction.reinstall => '覆盖',
+              ImportAction.install => context.l10n.install,
+              ImportAction.upgrade => context.l10n.update,
+              ImportAction.reinstall => context.l10n.overwrite,
             },
           ),
         ],
@@ -196,15 +212,15 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   }
 
   String _previewTitle(ImportPreview p) => switch (p.action) {
-    ImportAction.install => '安装源',
-    ImportAction.upgrade => '更新源',
-    ImportAction.reinstall => '覆盖源',
+    ImportAction.install => context.l10n.installSource,
+    ImportAction.upgrade => context.l10n.updateSource,
+    ImportAction.reinstall => context.l10n.overwriteSource,
   };
 
   /// iOS（ios.md §5.8）：两种来源各一行。
   List<Widget> _cupertinoInput() => [
     CupertinoGroup(
-      footer: '只导入你信任的源。导入前会显示源请求的权限。',
+      footer: context.l10n.importTrustNoteSheet,
       children: [
         CupertinoGroupRow(
           leading: AppIcon(
@@ -212,7 +228,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             size: 22,
             color: Theme.of(context).colorScheme.primary,
           ),
-          title: const Text('从文件导入'),
+          title: Text(context.l10n.importFromFile),
           disclosure: true,
           enabled: !_busy,
           onTap: _pickFile,
@@ -223,7 +239,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             size: 22,
             color: Theme.of(context).colorScheme.primary,
           ),
-          title: const Text('从剪贴板导入'),
+          title: Text(context.l10n.importFromClipboard),
           disclosure: true,
           enabled: !_busy,
           onTap: _pasteClipboard,
@@ -243,7 +259,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
       minLines: 8,
       maxLines: 14,
       style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-      hintText: '在此粘贴源清单 JSON',
+      hintText: context.l10n.pasteManifestHere,
     ),
     const SizedBox(height: 8),
     Wrap(
@@ -253,19 +269,19 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
           variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pasteClipboard,
           icon: const Icon(Icons.content_paste),
-          child: const Text('从剪贴板粘贴'),
+          child: Text(context.l10n.pasteFromClipboard),
         ),
         AppButton(
           variant: AppButtonVariant.text,
           onPressed: _busy ? null : _pickFile,
           icon: const Icon(Icons.file_open_outlined),
-          child: const Text('选择文件'),
+          child: Text(context.l10n.chooseFile),
         ),
       ],
     ),
     const SizedBox(height: 4),
     Text(
-      '只导入你信任的源。源会以你的设备访问它声明的网站。',
+      context.l10n.importTrustNote,
       style: Theme.of(context).textTheme.bodySmall,
     ),
   ];
@@ -290,14 +306,14 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
         Text(d),
       ],
       const SizedBox(height: 12),
-      _InfoRow('类型', m.type.label),
-      _InfoRow('版本', version),
-      _InfoRow('引擎', m.engine.label),
+      _InfoRow(context.l10n.type, m.type.label(context.l10n)),
+      _InfoRow(context.l10n.version, version),
+      _InfoRow(context.l10n.engine, m.engine.label(context.l10n)),
       _InfoRow('ID', m.id),
-      if (m.author case final a?) _InfoRow('作者', a),
-      if (m.lang case final l?) _InfoRow('语言', l),
+      if (m.author case final a?) _InfoRow(context.l10n.author, a),
+      if (m.lang case final l?) _InfoRow(context.l10n.language, l),
       const SizedBox(height: 12),
-      Text('将访问的主机', style: theme.textTheme.titleSmall),
+      Text(context.l10n.hostsToAccess, style: theme.textTheme.titleSmall),
       const SizedBox(height: 4),
       for (final host in p.hosts)
         Padding(
@@ -308,7 +324,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
               const SizedBox(width: 8),
               Expanded(
                 child: AppSelectableText(
-                  p.newHosts.contains(host) ? '$host（新增）' : host,
+                  p.newHosts.contains(host) ? context.l10n.newItem(host) : host,
                 ),
               ),
             ],
@@ -317,7 +333,10 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
       ...loginStorageKeyPreview(context, p),
       if (p.warnings.isNotEmpty) ...[
         const SizedBox(height: 12),
-        SourceMessageBox(messages: p.warnings, error: false),
+        SourceMessageBox(
+          messages: [for (final w in p.warnings) context.l10n.text(w)],
+          error: false,
+        ),
       ],
     ];
   }

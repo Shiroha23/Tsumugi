@@ -15,6 +15,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../me/me_routes.dart';
 import 'about_page.dart';
 import 'fluent_licenses_page.dart' show licensesByPackageProvider;
+import '../../../l10n/l10n.dart';
 
 /// iOS「关于」（ios.md §5.15）。
 class CupertinoAboutPage extends ConsumerWidget {
@@ -26,7 +27,7 @@ class CupertinoAboutPage extends ConsumerWidget {
     final type = AppTypography.of(context);
     final colors = AppColors.of(context);
     return CupertinoGroupedPage(
-      title: '关于',
+      title: context.l10n.about,
       top: 8,
       gap: 24,
       children: [
@@ -57,19 +58,19 @@ class CupertinoAboutPage extends ConsumerWidget {
             ),
             Text('Tsumugi', style: type.sectionTitle),
             Text(
-              '版本 ${version ?? '…'}',
+              context.l10n.versionLabel(version ?? '…'),
               key: const ValueKey('about-version'),
               style: type.body.copyWith(color: colors.textSecondary),
             ),
           ],
         ),
         CupertinoGroup(
-          footer: '本程序是自由软件，按 GPL-3.0-or-later 发布，不提供任何担保。',
+          footer: context.l10n.licenseShort,
           children: [
-            const _LinkRow('源码仓库', sourceRepositoryUrl),
-            const _LinkRow('原生组件源码包', releasesUrl),
+            _LinkRow(context.l10n.sourceRepository, sourceRepositoryUrl),
+            _LinkRow(context.l10n.nativeSources, releasesUrl),
             CupertinoGroupRow(
-              title: const Text('第三方许可证'),
+              title: Text(context.l10n.thirdPartyLicenses),
               disclosure: true,
               onTap: () => context.push(MeRoutes.licenses),
             ),
@@ -98,7 +99,10 @@ class _LinkRowState extends ConsumerState<_LinkRow> {
   Widget build(BuildContext context) => CupertinoGroupRow(
     title: Text(widget.title),
     subtitle: _copied
-        ? Semantics(liveRegion: true, child: const Text('无法打开浏览器，已复制链接'))
+        ? Semantics(
+            liveRegion: true,
+            child: Text(context.l10n.browserFailedCopied),
+          )
         : null,
     trailing: AppIcon(
       Icons.arrow_outward_rounded,
@@ -139,12 +143,12 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
         if (key.toLowerCase().contains(query)) (key, value.length),
     ];
     return CupertinoGroupedPage.slivers(
-      title: '第三方许可证',
+      title: context.l10n.thirdPartyLicenses,
       gap: 12,
       status: licenses.hasError
           ? CupertinoStatusView(
               icon: Icons.error_outline_rounded,
-              title: '无法读取许可证',
+              title: context.l10n.licensesLoadFailed,
               description: '${licenses.error}',
               screenTop: 270,
             )
@@ -152,13 +156,13 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
       slivers: [
         SliverToBoxAdapter(
           child: Text(
-            'Tsumugi 使用的开源组件及其许可证，按包名排序。',
+            context.l10n.licensesIntroCupertino,
             style: AppTypography.of(context).supporting,
           ),
         ),
         CupertinoPinnedSearch(
           key: const ValueKey('licenses-filter'),
-          hintText: '搜索包名',
+          hintText: context.l10n.searchPackages,
           onChanged: (value) => setState(() => _filter = value),
         ),
         if (!licenses.hasValue)
@@ -168,7 +172,7 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
         else if (packages.isEmpty)
           SliverToBoxAdapter(
             child: Text(
-              '没有匹配的包',
+              context.l10n.noMatchingPackages,
               textAlign: TextAlign.center,
               style: AppTypography.of(context).supporting,
             ),
@@ -181,7 +185,7 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
               return CupertinoGroupRow(
                 key: ValueKey('license-package-$name'),
                 title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                value: '$count 条',
+                value: context.l10n.entryCount(count),
                 disclosure: true,
                 onTap: () => context.push(MeRoutes.license(name)),
               );

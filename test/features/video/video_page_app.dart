@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/l10n/l10n.dart';
+import 'package:tsumugi/shared/appearance/app_locale.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 const videoShotBoundary = ValueKey('video-shot');
@@ -42,10 +44,14 @@ Widget styledVideoApp(
       ),
     );
     final router = ref.watch(routerProvider);
+    final locale = ref.watch(appLocaleProvider);
     return style == AppPlatformStyle.fluent
         ? f.FluentApp.router(
             debugShowCheckedModeBanner: false,
-            theme: buildFluentTheme(brightness, null, false),
+            theme: buildFluentTheme(brightness, null, false, locale),
+            localizationsDelegates: appLocalizations,
+            supportedLocales: appLocales,
+            locale: locale,
             routerConfig: router,
             builder: (context, child) => Theme(
               data: theme,
@@ -55,6 +61,9 @@ Widget styledVideoApp(
         : MaterialApp.router(
             debugShowCheckedModeBanner: false,
             theme: theme,
+            localizationsDelegates: appLocalizations,
+            supportedLocales: appLocales,
+            locale: locale,
             routerConfig: router,
             builder: frame,
           );

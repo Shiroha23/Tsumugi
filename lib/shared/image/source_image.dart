@@ -14,6 +14,7 @@ import '../ui/platform_style.dart';
 import '../widgets/skeleton.dart';
 import 'image_providers.dart';
 import 'source_image_provider.dart';
+import '../../l10n/l10n.dart';
 
 /// 便捷方法：为 [ref] 构造使用全局加载器的 [SourceImageProvider]。
 extension SourceImageRefX on WidgetRef {
@@ -176,7 +177,10 @@ class ImageErrorPlaceholder extends StatelessWidget {
           children: [
             AppIcon(Icons.broken_image_outlined, color: color),
             if (!compact && onRetry != null)
-              Text('点击重试', style: TextStyle(color: color, fontSize: 12)),
+              Text(
+                context.l10n.tapToRetry,
+                style: TextStyle(color: color, fontSize: 12),
+              ),
           ],
         ),
       ),
@@ -185,7 +189,7 @@ class ImageErrorPlaceholder extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '重试加载图片',
+      label: context.l10n.retryImage,
       child: placeholder,
     );
   }

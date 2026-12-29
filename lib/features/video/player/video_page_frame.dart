@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/fluent_layout.dart' show fluentRepositionCurve;
@@ -101,7 +102,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
       ?widget.data.title,
       ?widget.unitTitle,
     ].where((part) => part.isNotEmpty).join(' · ');
-    final shown = title.isEmpty ? '播放' : title;
+    final shown = title.isEmpty ? context.l10n.playback : title;
     return WindowCaptionContent(
       title: shown,
       child: _layout(
@@ -132,7 +133,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
             !(ModalRoute.canPopOf(context) ?? false) &&
             GoRouter.maybeOf(context) != null
         ? AppIconButton(
-            label: '返回',
+            label: context.l10n.back,
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () => context.go('/library'),
           )

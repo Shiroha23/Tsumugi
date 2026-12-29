@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import '../../l10n/l10n.dart';
 
 /// A non-interactive placeholder for the final content.
 class SkeletonBox extends StatelessWidget {
@@ -128,7 +129,7 @@ class SkeletonLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = DefaultTextStyle.of(context).style;
     final painter = TextPainter(
-      text: TextSpan(text: '标题', style: style),
+      text: TextSpan(text: context.l10n.titleWord, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),

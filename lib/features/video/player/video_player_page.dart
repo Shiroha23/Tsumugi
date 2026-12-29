@@ -46,6 +46,8 @@ import 'video_playlist.dart';
 import 'video_progress.dart';
 import 'video_subtitles.dart';
 import 'video_touch_controls.dart';
+import '../../../l10n/l10n.dart';
+import '../../../core/text/app_text.dart';
 
 part 'video_player_session.dart';
 
@@ -132,7 +134,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   List<AppBarItem> _barItems() => [
     if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
       AppBarItem(
-        label: '字幕',
+        label: context.l10n.subtitles,
         icon: _subChoice is SubtitleChoiceOff
             ? Icons.subtitles_off_outlined
             : Icons.subtitles,
@@ -145,18 +147,27 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
             ),
         ],
       ),
-    AppBarItem(label: '更多', icon: Icons.more_horiz, menu: _moreItems()),
+    AppBarItem(
+      label: context.l10n.more,
+      icon: Icons.more_horiz,
+      menu: _moreItems(),
+    ),
   ];
 
   List<AppMenuItem<VoidCallback>> _moreItems({bool fullscreen = false}) => [
     if (!fullscreen)
-      AppMenuItem(value: () => _chooseRate(context), label: '倍速 · $_rate×'),
+      AppMenuItem(
+        value: () => _chooseRate(context),
+        label: context.l10n.speedLabel(_rate),
+      ),
     if (_streams.length > 1)
       AppMenuItem(
         value: () => _chooseStream(context),
         label: _streamIndex < 0
-            ? '清晰度'
-            : '清晰度 · ${streamLabel(_streams, _streamIndex)}',
+            ? context.l10n.quality
+            : context.l10n.qualityLabel(
+                streamText(context.l10n, streamLabel(_streams, _streamIndex)),
+              ),
       ),
   ];
 
@@ -170,13 +181,15 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
       ),
       if (_playlist != null)
         Builder(
-          builder: (context) =>
-              VideoTextButton('选集', onPressed: () => _showEpisodes(context)),
+          builder: (context) => VideoTextButton(
+            context.l10n.selectEpisode,
+            onPressed: () => _showEpisodes(context),
+          ),
         ),
     ],
     if (!fullscreen || _streams.length > 1)
       AppMenuButton<VoidCallback>(
-        tooltip: '更多',
+        tooltip: context.l10n.more,
         onSelected: (open) => open(),
         items: _moreItems(fullscreen: fullscreen),
       ),
@@ -187,14 +200,16 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     if (_streams.length > 1)
       Builder(
         builder: (context) => CupertinoVideoPill(
-          label: '清晰度',
-          text: _streamIndex < 0 ? '清晰度' : streamLabel(_streams, _streamIndex),
+          label: context.l10n.quality,
+          text: _streamIndex < 0
+              ? context.l10n.quality
+              : streamText(context.l10n, streamLabel(_streams, _streamIndex)),
           onPressed: () => _chooseStream(context),
         ),
       ),
     Builder(
       builder: (context) => CupertinoVideoPill(
-        label: '倍速',
+        label: context.l10n.speed,
         text: '$_rate×',
         onPressed: () => _chooseRate(context),
       ),
@@ -204,7 +219,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   Future<void> _showSubtitleChoices() async {
     final choice = await showVideoChoices<SubtitleChoice>(
       context,
-      title: '字幕',
+      title: context.l10n.subtitles,
       items: _subtitleItems(),
     );
     if (choice != null && mounted) _chooseSubtitle(choice);
@@ -213,7 +228,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   Future<void> _chooseRate(BuildContext context) async {
     final rate = await showVideoChoices<double>(
       context,
-      title: '倍速',
+      title: context.l10n.speed,
       items: [
         for (final s in _speeds)
           AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
@@ -226,13 +241,13 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     final streams = _streams;
     final index = await showVideoChoices<int>(
       context,
-      title: '清晰度',
+      title: context.l10n.quality,
       items: [
         for (var i = 0; i < streams.length; i++)
           AppMenuItem(
             value: i,
             selected: i == _streamIndex,
-            label: streamLabel(streams, i),
+            label: streamText(context.l10n, streamLabel(streams, i)),
           ),
       ],
     );
@@ -278,13 +293,13 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     return [
       if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
         FluentVideoMenu(
-          label: '字幕',
+          label: context.l10n.subtitles,
           icon: _subChoice is SubtitleChoiceOff
               ? Icons.subtitles_off_outlined
               : Icons.subtitles,
           text:
               subtitles.where((item) => item.selected).firstOrNull?.label ??
-              '关闭',
+              context.l10n.close,
           items: [
             for (final item in subtitles)
               AppMenuItem(
@@ -296,19 +311,21 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
         ),
       if (_streams.length > 1)
         FluentVideoMenu(
-          label: '清晰度',
-          text: _streamIndex >= 0 ? streamLabel(_streams, _streamIndex) : '清晰度',
+          label: context.l10n.quality,
+          text: _streamIndex >= 0
+              ? streamText(context.l10n, streamLabel(_streams, _streamIndex))
+              : context.l10n.quality,
           items: [
             for (var i = 0; i < _streams.length; i++)
               AppMenuItem(
                 value: () => _switchStream(i),
                 selected: i == _streamIndex,
-                label: streamLabel(_streams, i),
+                label: streamText(context.l10n, streamLabel(_streams, i)),
               ),
           ],
         ),
       FluentVideoMenu(
-        label: '倍速',
+        label: context.l10n.speed,
         text: '$_rate×',
         items: [
           for (final s in _speeds)
@@ -323,7 +340,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   }
 
   Widget _subtitleMenu() => AppMenuButton<SubtitleChoice>(
-    tooltip: '字幕',
+    tooltip: context.l10n.subtitles,
     onSelected: _chooseSubtitle,
     icon: Icon(
       _subChoice is SubtitleChoiceOff
@@ -337,13 +354,16 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     AppMenuItem(
       value: const SubtitleChoiceOff(),
       selected: _subChoice is SubtitleChoiceOff,
-      label: '关闭',
+      label: context.l10n.close,
     ),
     for (var i = 0; i < _externalSubs.length; i++)
       AppMenuItem(
         value: SubtitleChoiceExternal(i),
         selected: _subChoice == SubtitleChoiceExternal(i),
-        label: externalSubtitleLabel(_externalSubs, i),
+        label: subtitleText(
+          context.l10n,
+          externalSubtitleLabel(_externalSubs, i),
+        ),
       ),
     for (var i = 0; i < _embeddedSubs.length; i++)
       AppMenuItem(
@@ -351,7 +371,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
         selected:
             _subChoice ==
             SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
-        label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
+        label: context.l10n.embeddedNamed(
+          subtitleText(context.l10n, embeddedSubtitleLabel(_embeddedSubs, i)),
+        ),
       ),
   ];
 
@@ -406,7 +428,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   );
 
   Widget _buildPlayer(BuildContext context) {
-    if (_missing) return const VideoPlayerNotice('找不到这一集');
+    if (_missing) return VideoPlayerNotice(context.l10n.episodeMissing);
     if (_error case final error?) {
       if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
         return FluentPlayerError(
@@ -504,11 +526,11 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
             color: Theme.of(context).colorScheme.errorContainer,
             child: AppListTile(
               leading: const Icon(Icons.error_outline),
-              title: Text('播放出错：$message'),
+              title: Text(context.l10n.playbackErrorReason(message)),
               trailing: AppButton(
                 variant: AppButtonVariant.text,
                 onPressed: _load,
-                child: const Text('重试'),
+                child: Text(context.l10n.retry),
               ),
             ),
           ),

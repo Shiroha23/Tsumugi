@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../network/network_exception.dart';
 import '../network/source_http_client.dart';
 import 'subtitle_parser.dart';
+import '../../core/text/app_text.dart';
 
 /// 经源的网络层取回外挂字幕并解析（architecture §6.4.7）。
 ///
@@ -47,7 +48,9 @@ Future<SubtitleDocument> fetchSubtitle(
 SubtitleFormat? declaredSubtitleFormat(String? format) {
   final declared = SubtitleFormat.parse(format);
   if (!SubtitleFormat.isBlank(format) && declared == null) {
-    throw SubtitleFormatException('不支持的字幕格式：$format');
+    throw SubtitleFormatException(
+      AppText(AppTextId.errSubtitleFormatUnsupported, [format]),
+    );
   }
   return declared;
 }
@@ -179,6 +182,6 @@ Future<SubtitleDocument> parseSubtitleBytes(
 /// 超过这个大小的字幕在后台 isolate 中解析。
 const isolateThreshold = 256 * 1024;
 
-String _tooLarge(int maxBytes) => maxBytes >= 1024 * 1024
-    ? '字幕文件超过 ${maxBytes ~/ (1024 * 1024)} MB'
-    : '字幕文件超过 ${maxBytes ~/ 1024} KB';
+AppText _tooLarge(int maxBytes) => maxBytes >= 1024 * 1024
+    ? AppText(AppTextId.errSubtitleFileMb, [maxBytes ~/ (1024 * 1024)])
+    : AppText(AppTextId.errSubtitleFileKb, [maxBytes ~/ 1024]);

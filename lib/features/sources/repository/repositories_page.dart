@@ -23,6 +23,9 @@ import '../sources_routes.dart';
 import 'repository_browse_page.dart';
 import 'repository_install_dialog.dart';
 import '../source_message_box.dart';
+import '../../../l10n/l10n.dart';
+import '../../../l10n/app_text_l10n.dart';
+import '../../../shared/source_error_text.dart';
 
 /// 规则仓库列表：添加、检查更新（下拉刷新 / 按钮）、退订、「全部更新」（architecture §4.4）。
 class RepositoriesPage extends StatelessWidget {
@@ -62,7 +65,9 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
       form: true,
       builder: (_) => const AddRepositoryDialog(),
     );
-    if (added != null && mounted) _showSuccess('已订阅「${added.name}」');
+    if (added != null && mounted) {
+      _showSuccess(context.l10n.repoSubscribed(added.name));
+    }
   }
 
   Future<void> _refresh() async {
@@ -72,9 +77,13 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     } on Object catch (e) {
       if (!mounted) return;
       if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-        setState(() => _problem = '检查更新失败：$e');
+        setState(() => _problem = context.l10n.checkUpdatesFailed(e));
       } else {
-        showAppMessage(context, replace: true, content: Text('检查更新失败：$e'));
+        showAppMessage(
+          context,
+          replace: true,
+          content: Text(context.l10n.checkUpdatesFailed(e)),
+        );
       }
     }
   }
@@ -92,12 +101,12 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
   Future<bool> _askUnsubscribe(SubscribedRepository repo) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      title: const Text('退订仓库'),
-      content: Text('确定退订「${repo.name}」吗？已安装的源会保留，但不再检查更新。'),
+      title: Text(context.l10n.unsubscribeRepo),
+      content: Text(context.l10n.unsubscribeConfirm(repo.name)),
       actions: [
-        AppDialogAction(label: '取消', onPressed: () => false),
+        AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
         AppDialogAction(
-          label: '退订',
+          label: context.l10n.unsubscribe,
           onPressed: () => true,
           isDestructive: true,
         ),
@@ -108,7 +117,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
 
   Future<void> _unsubscribe(SubscribedRepository repo) async {
     await _service.unsubscribe(repo.url);
-    if (mounted) _showSuccess('已退订「${repo.name}」');
+    if (mounted) _showSuccess(context.l10n.repoUnsubscribed(repo.name));
   }
 
   /// 逐个弹出预览，不批量跳过确认。
@@ -131,7 +140,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     } finally {
       if (mounted) setState(() => _updating = false);
     }
-    if (mounted) _showSuccess('已更新 $done 个源');
+    if (mounted) _showSuccess(context.l10n.sourcesUpdated(done));
   }
 
   /// iOS（ios.md §5.9、画板 9）。
@@ -139,38 +148,44 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     AsyncValue<List<SubscribedRepository>> repos,
     List<SourceUpdateAvailable> updates,
   ) => CupertinoGroupedPage.slivers(
-    title: '规则仓库',
+    title: context.l10n.ruleRepositories,
     gap: 12,
     onRefresh: _refresh,
     actions: [
       if (repos.value?.isNotEmpty ?? false)
         AppPageAction.bar(
           AppBarItem(
-            label: _checking ? '正在检查更新' : '检查更新',
+            label: _checking
+                ? context.l10n.checkingUpdates
+                : context.l10n.checkUpdates,
             icon: Icons.refresh_rounded,
             busy: _checking,
             onPressed: _check,
           ),
         ),
-      AppPageAction(onPressed: _add, label: '添加仓库', icon: Icons.add_rounded),
+      AppPageAction(
+        onPressed: _add,
+        label: context.l10n.addRepository,
+        icon: Icons.add_rounded,
+      ),
     ],
     status: switch (repos) {
       AsyncValue(:final value?) when value.isEmpty => CupertinoStatusView(
         icon: Icons.inventory_2_outlined,
-        title: '还没有订阅任何仓库',
-        description: '仓库只是分发渠道，只订阅你信任的仓库。',
+        title: context.l10n.noRepositories,
+        description: context.l10n.repoTrustNote,
         actions: [
           CupertinoActionButton(
             style: CupertinoActionStyle.prominent,
-            label: '添加仓库',
+            label: context.l10n.addRepository,
             onPressed: _add,
           ),
         ],
       ),
       AsyncValue(value: null, :final error?) => CupertinoStatusView(
         icon: Icons.error_outline_rounded,
-        title: '读取仓库失败',
-        description: '$error',
+        title: context.l10n.repositoriesLoadFailed,
+        description: errorText(error, context.l10n),
         screenTop: 270,
       ),
       _ => null,
@@ -205,9 +220,9 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
                   icon: Icons.arrow_downward_rounded,
                   color: AppleColors.blue,
                 ),
-                title: Text('${updates.length} 个源可更新'),
+                title: Text(context.l10n.updatesAvailable(updates.length)),
                 trailing: CupertinoActionButton(
-                  label: '全部更新',
+                  label: context.l10n.updateAll,
                   onPressed: _updating ? null : () => _updateAll(updates),
                 ),
               ),
@@ -216,8 +231,8 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         ),
       if (repos.value case final value?)
         CupertinoSliverGroup(
-          title: '已订阅',
-          footer: '仓库只是分发渠道，只订阅你信任的仓库。向左轻扫可退订。',
+          title: context.l10n.subscribed,
+          footer: context.l10n.repoSwipeNote,
           itemCount: value.length,
           itemBuilder: (context, i) => _cupertinoRow(context, value[i]),
         )
@@ -241,7 +256,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         _showActions(context, r, position, open);
     return CupertinoSwipeAction(
       key: ValueKey(r.url),
-      label: '退订',
+      label: context.l10n.unsubscribe,
       confirm: () => _askUnsubscribe(r),
       onAction: () => _unsubscribe(r),
       child: AppActionRegion(
@@ -255,11 +270,15 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
           title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             failed
-                ? '检查失败：${r.lastErrorMessage ?? r.lastError!.name}'
+                ? context.l10n.checkFailedReason(
+                    repositoryErrorText(r, context.l10n),
+                  )
                 : [
                     Uri.tryParse(r.url)?.host ?? r.url,
-                    '${r.entries.length} 个源',
-                    checked == null ? '尚未检查' : friendlyTime(checked),
+                    context.l10n.sourceCount(r.entries.length),
+                    checked == null
+                        ? context.l10n.neverChecked
+                        : friendlyTime(checked, context.l10n),
                   ].join(' · '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -294,12 +313,12 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     position: position,
     actions: [
       AppDialogAction(
-        label: '打开',
+        label: context.l10n.open,
         icon: Icons.open_in_new,
         onPressed: () => open,
       ),
       AppDialogAction(
-        label: '退订',
+        label: context.l10n.unsubscribe,
         icon: Icons.delete_outline,
         isDestructive: true,
         onPressed: () =>
@@ -316,18 +335,22 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
   ) {
     final empty = repos.value?.isEmpty == true;
     return AppPage(
-      title: '规则仓库',
+      title: context.l10n.ruleRepositories,
       actions: [
         if (!empty)
           AppPageAction(
             onPressed: () => _refreshKey.currentState?.show(),
-            label: '检查更新',
+            label: context.l10n.checkUpdates,
             icon: Icons.refresh,
           ),
       ],
       floatingActionButton: empty || !repos.hasValue
           ? null
-          : AppExtendedFab(label: '添加仓库', icon: Icons.add, onPressed: _add),
+          : AppExtendedFab(
+              label: context.l10n.addRepository,
+              icon: Icons.add,
+              onPressed: _add,
+            ),
       body: AppRefreshIndicator(
         indicatorKey: _refreshKey,
         onRefresh: _refresh,
@@ -339,10 +362,13 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
                 hasScrollBody: false,
                 child: MaterialStatusView(
                   icon: Icons.inventory_2_outlined,
-                  title: '还没有订阅任何仓库',
-                  description: '仓库只是分发渠道，只订阅你信任的仓库。',
+                  title: context.l10n.noRepositories,
+                  description: context.l10n.repoTrustNote,
                   actions: [
-                    AppButton(onPressed: _add, child: const Text('添加仓库')),
+                    AppButton(
+                      onPressed: _add,
+                      child: Text(context.l10n.addRepository),
+                    ),
                   ],
                 ),
               ),
@@ -356,12 +382,14 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
               if (updates.isNotEmpty) ...[
                 AppInfoCard(
                   icon: Icons.info_outline,
-                  title: '有更新',
-                  message: '${updates.length} 个源可更新。',
+                  title: context.l10n.hasUpdates,
+                  message: context.l10n.updatesAvailableSentence(
+                    updates.length,
+                  ),
                   actions: [
                     AppButton(
                       onPressed: _updating ? null : () => _updateAll(updates),
-                      child: const Text('全部更新'),
+                      child: Text(context.l10n.updateAll),
                     ),
                   ],
                 ),
@@ -375,7 +403,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
                 child: Text(
-                  '仓库只是分发渠道，只订阅你信任的仓库。长按仓库可退订。',
+                  context.l10n.repoLongPressNote,
                   style: AppTypography.of(context).supporting
                       .copyWith(height: 1.5),
                 ),
@@ -386,8 +414,8 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
             children: [
               MaterialStatusView(
                 icon: Icons.error_outline,
-                title: '读取仓库失败',
-                description: '$error',
+                title: context.l10n.repositoriesLoadFailed,
+                description: errorText(error, context.l10n),
               ),
             ],
           ),
@@ -419,10 +447,19 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           failed
-              ? '检查失败：${r.lastErrorMessage ?? r.lastError!.name}'
+              ? context.l10n.checkFailedReason(
+                  repositoryErrorText(r, context.l10n),
+                )
               : [
-                  '${Uri.tryParse(r.url)?.host ?? r.url} · ${r.entries.length} 个源',
-                  checked == null ? '尚未检查' : '上次检查 ${friendlyTime(checked)}',
+                  context.l10n.repoHostAndCount(
+                    Uri.tryParse(r.url)?.host ?? r.url,
+                    r.entries.length,
+                  ),
+                  checked == null
+                      ? context.l10n.neverChecked
+                      : context.l10n.lastChecked(
+                          friendlyTime(checked, context.l10n),
+                        ),
                 ].join('\n'),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
@@ -445,18 +482,18 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     final add = AppButton(
       onPressed: _add,
       icon: const Icon(f.WindowsIcons.add),
-      child: const Text('添加仓库'),
+      child: Text(context.l10n.addRepository),
     );
     return FluentSettingsPage(
-      parents: const [('源管理', SourcesRoutes.manage)],
-      section: '规则仓库',
+      parents: [(context.l10n.manageSources, SourcesRoutes.manage)],
+      section: context.l10n.ruleRepositories,
       actions: [
         AppPageAction.custom(
           AppButton(
             variant: AppButtonVariant.secondary,
             onPressed: _refresh,
             icon: const Icon(f.WindowsIcons.refresh),
-            child: const Text('检查更新'),
+            child: Text(context.l10n.checkUpdates),
           ),
         ),
         AppPageAction.custom(add),
@@ -464,8 +501,8 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
       fill: repos.value?.isEmpty == true
           ? EmptyState(
               icon: f.WindowsIcons.package,
-              message: '还没有订阅任何仓库',
-              description: '仓库只是分发渠道，只订阅你信任的仓库。',
+              message: context.l10n.noRepositories,
+              description: context.l10n.repoTrustNote,
               action: add,
             )
           : null,
@@ -481,10 +518,10 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
                   child: Row(
                     spacing: 12,
                     children: [
-                      const Text('有更新'),
+                      Text(context.l10n.hasUpdates),
                       Expanded(
                         child: Text(
-                          '${updates.length} 个源可更新。',
+                          context.l10n.updatesAvailableSentence(updates.length),
                           style: TextStyle(
                             fontWeight: systemWeight(context, FontWeight.w400),
                           ),
@@ -493,7 +530,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
                       AppButton(
                         variant: AppButtonVariant.secondary,
                         onPressed: _updating ? null : () => _updateAll(updates),
-                        child: const Text('全部更新'),
+                        child: Text(context.l10n.updateAll),
                       ),
                     ],
                   ),
@@ -510,7 +547,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              '点击仓库查看并安装其中的源；「···」菜单里可退订（已安装的源保留）。',
+              context.l10n.repoListHint,
               style: theme.typography.caption?.copyWith(
                 color: theme.resources.textFillColorSecondary,
               ),
@@ -518,7 +555,10 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
           ),
         ],
         AsyncValue(:final error?) => [
-          EmptyState(icon: Icons.error_outline, message: '读取仓库失败：$error'),
+          EmptyState(
+            icon: Icons.error_outline,
+            message: context.l10n.repositoriesLoadFailedReason(error),
+          ),
         ],
         _ => [for (var i = 0; i < 4; i++) _skeleton],
       },
@@ -566,19 +606,19 @@ class _RepositoryTile extends StatelessWidget {
     final r = repository;
     final checked = r.lastCheckedAt;
     final status = r.lastError != null
-        ? '检查失败：${r.lastErrorMessage ?? r.lastError!.name}'
+        ? context.l10n.checkFailedReason(repositoryErrorText(r, context.l10n))
         : checked == null
-        ? '尚未检查'
-        : '上次检查 ${_formatTime(checked.toLocal())}';
+        ? context.l10n.neverChecked
+        : context.l10n.lastChecked(_formatTime(checked.toLocal()));
     final title = Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis);
     final menu = AppMenuButton<VoidCallback>(
-      tooltip: '仓库菜单',
+      tooltip: context.l10n.repositoryMenu,
       icon: const Icon(f.WindowsIcons.more),
       onSelected: (action) => action(),
       items: [
         AppMenuItem(
           value: onUnsubscribe,
-          label: '退订',
+          label: context.l10n.unsubscribe,
           icon: Icons.delete_outline,
           isDestructive: true,
         ),
@@ -591,7 +631,7 @@ class _RepositoryTile extends StatelessWidget {
       title: title,
       subtitle: Text(
         r.lastError == null
-            ? '${r.url} · ${r.entries.length} 个源 · $status'
+            ? context.l10n.repoSummary(r.url, r.entries.length, status)
             : status,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -603,6 +643,13 @@ class _RepositoryTile extends StatelessWidget {
     );
   }
 }
+
+/// 上次检查失败的原因。
+String repositoryErrorText(SubscribedRepository r, AppLocalizations l10n) =>
+    switch (r.lastErrorMessage) {
+      null => r.lastError!.name,
+      final message => l10n.text(message),
+    };
 
 String _formatTime(DateTime t) {
   String two(int v) => v.toString().padLeft(2, '0');
@@ -619,8 +666,6 @@ class AddRepositoryDialog extends ConsumerStatefulWidget {
 }
 
 class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
-  static const _trustNote = '仓库只是分发渠道：源的能力仍受沙箱与主机白名单限制，安装与更新前都会让你确认。只订阅你信任的仓库。';
-
   final _url = TextEditingController();
   RepositoryIndex? _index;
   String? _error;
@@ -640,9 +685,9 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
     try {
       await action();
     } on RepositoryException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = context.l10n.text(e.message));
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = errorText(e, context.l10n));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -651,7 +696,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
   void _fetch() => _run(() async {
     final input = _url.text.trim();
     if (input.isEmpty) {
-      setState(() => _error = '请输入仓库地址');
+      setState(() => _error = context.l10n.enterRepositoryUrl);
       return;
     }
     final index = await ref.read(repositoryServiceProvider).fetchIndex(input);
@@ -680,10 +725,10 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
       formChildren: index == null
           ? [
               CupertinoGroup(
-                footer: _trustNote,
+                footer: context.l10n.repoSubscribeNote,
                 children: [
                   CupertinoFieldRow(
-                    label: '地址',
+                    label: context.l10n.address,
                     controller: _url,
                     enabled: !_busy,
                     autofocus: true,
@@ -698,7 +743,11 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
               ...status,
             ]
           : null,
-      title: Text(index == null ? '添加仓库' : '订阅仓库'),
+      title: Text(
+        index == null
+            ? context.l10n.addRepository
+            : context.l10n.subscribeRepository,
+      ),
       content: SizedBox(
         width: 480,
         child: Column(
@@ -711,18 +760,21 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
                 enabled: !_busy,
                 autofocus: true,
                 keyboardType: TextInputType.url,
-                labelText: '仓库地址',
+                labelText: context.l10n.repositoryUrl,
                 hintText: 'https://example.com/index.json',
                 onSubmitted: (_) => _busy ? null : _fetch(),
               ),
               const SizedBox(height: 8),
-              Text(_trustNote, style: theme.textTheme.bodySmall),
+              Text(
+                context.l10n.repoSubscribeNote,
+                style: theme.textTheme.bodySmall,
+              ),
             ] else ...[
               Text(index.name, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               AppSelectableText(index.url.toString()),
               const SizedBox(height: 8),
-              Text('共 ${index.entries.length} 个源'),
+              Text(context.l10n.totalSources(index.entries.length)),
             ],
             ...status,
           ],
@@ -737,12 +789,12 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
                     _index = null;
                     _error = null;
                   }),
-            label: '返回',
+            label: context.l10n.back,
           )
         else
           AppDialogAction<SubscribedRepository>(
             onPressed: _busy ? null : () => null,
-            label: '取消',
+            label: context.l10n.cancel,
           ),
         AppDialogAction<SubscribedRepository>.stayOpen(
           isDefault: true,
@@ -750,7 +802,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
               _busy || (cupertino && index == null && _url.text.trim().isEmpty)
               ? null
               : (index == null ? _fetch : _subscribe),
-          label: index == null ? '下一步' : '订阅',
+          label: index == null ? context.l10n.next : context.l10n.subscribe,
         ),
       ],
     );

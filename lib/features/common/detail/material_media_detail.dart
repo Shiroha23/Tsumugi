@@ -11,8 +11,8 @@ const _materialUnitHeight = 52.0;
 const _tagsBesideCover = 4;
 
 /// 主按钮第二行：「第 12 话 · 第 9 页」「第 3 集 · 12:34」。
-String _materialProgress(ItemProgress p) =>
-    [p.unitTitle, ?_progressPosition(p)].join(' · ');
+String _materialProgress(ItemProgress p, AppLocalizations l10n) =>
+    [p.unitTitle, ?_progressPosition(p, l10n)].join(' · ');
 
 TextStyle _materialTitleStyle(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall!.copyWith(height: 30 / 24);
@@ -137,14 +137,14 @@ class _MaterialDetailFrame extends StatelessWidget {
       children: [
         leading ??
             AppIconButton(
-              label: '返回',
+              label: context.l10n.back,
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () => Navigator.of(context).maybePop(),
             ),
         const Spacer(),
         if (menu.isNotEmpty)
           AppMenuButton<DetailAction>(
-            tooltip: '更多',
+            tooltip: context.l10n.more,
             items: [
               for (final action in menu)
                 AppMenuItem(
@@ -279,8 +279,8 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
       ),
     );
     final status = [
-      ?seriesStatusLabel(detail.status),
-      if (detail.updatedAt case final updated?) '更新于 $updated',
+      ?seriesStatusLabel(detail.status, context.l10n),
+      if (detail.updatedAt case final updated?) context.l10n.updatedAt(updated),
     ].join(' · ');
     final tags = detail.tags.isEmpty
         ? null
@@ -355,7 +355,9 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         title: Semantics(
           header: true,
           child: Text(
-            '${widget.mediaType._video ? '选集' : '章节'}（${units.length}）',
+            widget.mediaType._video
+                ? context.l10n.selectEpisodeCount(units.length)
+                : context.l10n.chaptersCount(units.length),
             style: AppTypography.of(context).groupTitle,
           ),
         ),
@@ -363,7 +365,11 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           variant: AppButtonVariant.text,
           icon: columns == null ? const Icon(Icons.swap_vert) : null,
           onPressed: widget.onToggleOrder,
-          child: Text(widget.descending ? '倒序' : '正序'),
+          child: Text(
+            widget.descending
+                ? context.l10n.descending
+                : context.l10n.ascending,
+          ),
         ),
       ),
       if (widget.groups.length > 1)
@@ -376,7 +382,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
               children: [
                 for (final (i, group) in widget.groups.indexed)
                   AppChoiceChip(
-                    label: Text(group.name),
+                    label: Text(groupText(context.l10n, group.name)),
                     selected: i == widget.group,
                     onSelected: (_) => widget.onGroup(i),
                   ),
@@ -388,7 +394,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         SliverToBoxAdapter(
           child: MaterialStatusView(
             icon: Icons.list,
-            title: '没有${widget.mediaType._units}',
+            title: widget.mediaType._empty(context.l10n),
             top: 24,
           ),
         )
@@ -424,23 +430,23 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
   bool _isRead(Unit unit) => widget.read.contains(unit.id);
 
   String? _titleLabel(Unit unit) => _isRead(unit) && !_isCurrent(unit)
-      ? '${unit.title}，${widget.mediaType._done}'
+      ? widget.mediaType._doneLabel(context.l10n, unit.title)
       : null;
 
   /// 当前章节的「读到第 9 页」。
   String? _position(Unit unit) =>
-      _isCurrent(unit) ? _currentLabel(widget.progress!) : null;
+      _isCurrent(unit) ? _currentLabel(widget.progress!, context.l10n) : null;
 
   Widget? _downloadMark(Unit unit) => switch (widget.downloads[unit.id]) {
-    DownloadStatus.done => const AppIcon(
+    DownloadStatus.done => AppIcon(
       Icons.download_outlined,
       size: 18,
-      semanticLabel: '已下载',
+      semanticLabel: context.l10n.downloaded,
     ),
-    DownloadStatus.queued || DownloadStatus.running => const AppIcon(
+    DownloadStatus.queued || DownloadStatus.running => AppIcon(
       Icons.downloading,
       size: 18,
-      semanticLabel: '下载中',
+      semanticLabel: context.l10n.downloading,
     ),
     _ => null,
   };

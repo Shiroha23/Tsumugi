@@ -13,6 +13,7 @@ import 'package:tsumugi/sources/runtime/source_runtime.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../core/network/mock_support.dart';
+import '../support/l10n.dart';
 
 /// mock 服务器上 GBK / Big5 编码的虚构页面，经真实的 HTTP 客户端与声明式引擎解码。
 void main() {
@@ -146,7 +147,7 @@ void main() {
         throwsA(
           isA<SourceException>()
               .having((e) => e.code, 'code', SourceErrorCode.parse)
-              .having((e) => e.message, 'message', contains('charset')),
+              .having((e) => e.message, 'message', saysZh(contains('charset'))),
         ),
       );
     });

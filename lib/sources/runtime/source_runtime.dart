@@ -9,6 +9,7 @@ import '../registry/providers.dart';
 import '../script/script_source.dart';
 import '../source.dart';
 import 'no_retry.dart';
+import '../../core/text/app_text.dart';
 
 part 'source_runtime.g.dart';
 
@@ -32,8 +33,8 @@ class SourceUnavailableException implements Exception {
 
   final String sourceId;
 
-  /// 面向用户的说明（中文）。
-  final String reason;
+  /// 面向用户的说明。
+  final AppText reason;
 
   @override
   String toString() => 'SourceUnavailableException($sourceId: $reason)';
@@ -119,17 +120,26 @@ class SourceRuntime {
   Future<Source> _create(String sourceId, _Entry entry) async {
     final installed = await _registry.get(sourceId);
     if (installed == null) {
-      throw SourceUnavailableException(sourceId, '源未安装或已被删除');
+      throw SourceUnavailableException(
+        sourceId,
+        const AppText(AppTextId.errSourceDeleted),
+      );
     }
     entry.revision = SourceRevision(installed);
     if (!installed.enabled) {
-      throw SourceUnavailableException(sourceId, '「${installed.name}」已禁用');
+      throw SourceUnavailableException(
+        sourceId,
+        AppText(AppTextId.errSourceDisabled, [installed.name]),
+      );
     }
     final manifest = installed.manifest;
     if (manifest == null) {
       throw SourceUnavailableException(
         sourceId,
-        '「${installed.name}」的清单无法加载：${installed.loadError ?? '未知原因'}',
+        AppText(AppTextId.errSourceManifest, [
+          installed.name,
+          installed.loadError ?? const AppText(AppTextId.errUnknownReason),
+        ]),
       );
     }
     return _factories.create(manifest, settings: installed.settings);

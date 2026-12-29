@@ -13,6 +13,7 @@ import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/platform_style.dart';
 import 'theme.dart' show buildFluentTheme;
+import '../l10n/l10n.dart';
 
 // 标题栏内容由页面提供；shared 层的页面（如验证页）也要用，所以定义在 shared/ui。
 export '../shared/ui/platform_style.dart' show WindowCaptionContent;
@@ -273,10 +274,10 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                           child: captionElement(
                             f.IconButton(
                               onPressed: _goBack,
-                              icon: const Icon(
+                              icon: Icon(
                                 f.WindowsIcons.back,
                                 size: 16,
-                                semanticLabel: '返回',
+                                semanticLabel: context.l10n.back,
                               ),
                             ),
                           ),
@@ -311,10 +312,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                       captionElement(
                                         f.IconButton(
                                           onPressed: paneActions.toggle,
-                                          icon: const Icon(
+                                          icon: Icon(
                                             f.WindowsIcons.global_nav_button,
                                             size: 16,
-                                            semanticLabel: '导航菜单',
+                                            semanticLabel:
+                                                context.l10n.navigationMenu,
                                           ),
                                         ),
                                       ),
@@ -396,7 +398,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                                       child: captionElement(
                                                         WindowCaptionButton(
                                                           key: _detailButton,
-                                                          label: '详情',
+                                                          label: context
+                                                              .l10n
+                                                              .details,
                                                           onPressed: action,
                                                         ),
                                                       ),
@@ -462,7 +466,7 @@ class WindowReadingSettingsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WindowCaptionButton(
-    label: 'Aa 阅读设置',
+    label: context.l10n.readingSettingsAa,
     onPressed: onPressed,
     selected: selected,
     foreground: foreground,

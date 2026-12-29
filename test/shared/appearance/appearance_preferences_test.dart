@@ -24,6 +24,7 @@ void main() {
       'themeMode': 'dark',
       'accent': 'teal',
       'followSystemAccent': true,
+      'language': 'system',
     });
     expect(AppearancePreferences.fromJson(json), custom);
   });

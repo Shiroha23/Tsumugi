@@ -6,6 +6,7 @@ import 'package:tsumugi/shared/webview/login_storage_capture.dart';
 import 'package:tsumugi/shared/webview/webview_models.dart';
 
 import 'webview_fakes.dart';
+import '../../support/l10n.dart';
 
 void main() {
   test('网页存储结果拒绝非对象、未知键、非字符串输入与无效 JSON', () {
@@ -62,7 +63,7 @@ void main() {
       ..onReadStorage = (keys) => parseLocalStorage('{"key":"saved"}', keys);
     expect(await capture.capture(store), isNull);
     store.onReadStorage = (keys) => parseLocalStorage('$atLimit!', keys);
-    expect(await capture.capture(store), contains('读取网页存储失败'));
+    expect(await capture.capture(store), saysZh(contains('读取网页存储失败')));
     expect(capture.values, {'key': 'saved'});
   });
 
@@ -116,7 +117,7 @@ void main() {
     expect(await finish.timeout(const Duration(seconds: 8)), isNull);
     expect(lastRead.isCompleted, isTrue);
     expect(await superseded, isNull);
-    expect(await first, contains('读取网页存储失败'));
+    expect(await first, saysZh(contains('读取网页存储失败')));
     expect(store.storageReads, 2);
     expect(capture.values, {'key': 'final'});
     blocked.complete(parseLocalStorage('{"key":"late"}', ['key']));

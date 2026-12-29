@@ -112,7 +112,10 @@ class _FluentSelectorBarState<T extends Object>
                         key: _items.putIfAbsent(segment.value, GlobalKey.new),
                         selected: segment.value == widget.selected,
                         inMutuallyExclusiveGroup: true,
-                        label: '第 ${index + 1} 项，共 ${segments.length} 项',
+                        label: context.l10n.segmentPosition(
+                          index + 1,
+                          segments.length,
+                        ),
                         child: Stack(
                           alignment: Alignment.bottomCenter,
                           children: [

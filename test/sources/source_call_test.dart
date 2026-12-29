@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
-import 'package:tsumugi/sources/runtime/source_error_text.dart';
+import 'package:tsumugi/shared/source_error_text.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/sources/source_call.dart';
+
+import '../support/l10n.dart';
 
 /// 可控的源：search 在 [gate] 完成前一直等待；[waiting] 模拟“正在等待用户”。
 class _FakeSource implements Source, UserWaitReporting {
@@ -200,6 +202,7 @@ void main() {
   test('error text: timeouts, cancellation and suspension', () {
     final plain = describeSourceError(
       SourceCallTimeoutException(const Duration(seconds: 30)),
+      zh,
     );
     expect(plain.title, '请求超时');
     expect(plain.needsVerification, isFalse);
@@ -209,16 +212,18 @@ void main() {
         const Duration(seconds: 30),
         awaitedUser: true,
       ),
+      zh,
     );
     expect(verify.title, '验证后仍然超时');
     expect(verify.needsVerification, isTrue);
 
     expect(
-      describeSourceError(const SourceCallCancelledException()).title,
+      describeSourceError(const SourceCallCancelledException(), zh).title,
       '请求已取消',
     );
     final suspended = describeSourceError(
       const SourceSuspendedException('示例源'),
+      zh,
     );
     expect(suspended.title, '「示例源」暂时不可用');
     expect(suspended.needsVerification, isFalse);

@@ -4,6 +4,8 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
+import '../../../shared/export/export_models.dart';
 import '../../../shared/history/providers.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
@@ -85,15 +87,17 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
   List<Unit> get _units => _lines.isEmpty ? const [] : _lines[_line].units;
   bool get _loading => widget.playlist == null;
 
-  String _lineName(int i) =>
-      _lines[i].name.isEmpty ? '线路 ${i + 1}' : _lines[i].name;
+  String _lineName(int i) => _lines[i].name.isEmpty
+      ? context.l10n.routeNumber(i + 1)
+      : groupText(context.l10n, _lines[i].name);
 
   void _switchTo(int i) {
     if (i != _line) widget.onSwitchLine(i);
   }
 
   void _toggleOrder() => setState(() => _descending = !_descending);
-  String get _orderLabel => _descending ? '正序' : '倒序';
+  String get _orderLabel =>
+      _descending ? context.l10n.ascending : context.l10n.descending;
 
   /// 显示顺序里的第 [i] 格是这条线路的第几集。
   int _indexAt(int i) => _descending ? _units.length - 1 - i : i;
@@ -131,8 +135,12 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
     if (style == AppPlatformStyle.fluent) return _fluent(context);
     final material = style == AppPlatformStyle.material;
     final heading = material
-        ? _materialHeading(context)
-        : _cupertinoHeading(context);
+        ? LayoutBuilder(
+            builder: (context, box) => _materialHeading(context, box.maxWidth),
+          )
+        : LayoutBuilder(
+            builder: (context, box) => _cupertinoHeading(context, box.maxWidth),
+          );
     final bottom = MediaQuery.paddingOf(context).bottom;
     return _frame(
       context,
@@ -142,6 +150,46 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
       cell: material ? _materialCell : _cupertinoCell,
       skeletonRadius: material ? 12 : 10,
     );
+  }
+
+  double _textWidth(BuildContext context, String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// 标题、线路与排序在一行里放不下时，后两者另起一行。线路名至少留 64，不够才算放不下。
+  /// [orderExtra]、[lineExtra] 为按钮里除文字以外的宽度与间距。
+  bool _stackHeading(
+    BuildContext context,
+    double width, {
+    required double title,
+    required TextStyle? style,
+    required double orderExtra,
+    double? lineExtra,
+  }) {
+    var left = width - title;
+    if (_units.length > 1) {
+      left -= orderExtra + _textWidth(context, _orderLabel, style);
+    }
+    if (lineExtra != null) {
+      left -=
+          lineExtra +
+          math.min(
+            _textWidth(context, _lineName(_line), style),
+            MediaQuery.textScalerOf(context).scale(64),
+          );
+    }
+    return left < 0;
   }
 
   Widget _frame(
@@ -184,7 +232,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: Text(
-                    '没有剧集',
+                    context.l10n.noEpisodes,
                     style: TextStyle(
                       color: AppColors.of(context).textSecondary,
                     ),
@@ -253,14 +301,15 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
 
   String? _semanticLabel(int index) {
     final unit = _units[index];
-    final notes = [
-      if (_playing(index))
-        '正在播放'
-      else if (widget.readUnitIds.contains(unit.id))
-        '已看',
-      if (_isDownloaded(unit)) '已下载',
-    ];
-    return notes.isEmpty ? null : [unit.title, ...notes].join('，');
+    final l10n = context.l10n;
+    final label = _playing(index)
+        ? l10n.unitPlayingLabel(unit.title)
+        : widget.readUnitIds.contains(unit.id)
+        ? l10n.unitWatchedLabel(unit.title)
+        : null;
+    return _isDownloaded(unit)
+        ? l10n.unitDownloadedLabel(label ?? unit.title)
+        : label;
   }
 
   /// 已下载的剧集：右上角 12 的图标，距格子外观的边 4。[inset] 为格子占位比外观多出的上边距。
@@ -319,8 +368,58 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
     inset: 2,
   );
 
-  Widget _materialHeading(BuildContext context) {
+  Widget _materialHeading(BuildContext context, double width) {
     final lines = _lines;
+    final theme = Theme.of(context).textTheme;
+    final stacked =
+        !_loading &&
+        _stackHeading(
+          context,
+          width - 2 * widget.horizontal + 8,
+          title: _textWidth(
+            context,
+            context.l10n.selectEpisodeCount(_units.length),
+            theme.titleMedium,
+          ),
+          style: theme.labelLarge,
+          // 左右内边距 8、图标 18 与间距 4。
+          orderExtra: 38,
+          lineExtra: widget.phone && lines.length > 1 ? 38 : null,
+        );
+    final title = _loading
+        ? const SkeletonBox(width: 72, height: 16)
+        : Semantics(
+            header: true,
+            child: Text(
+              context.l10n.selectEpisodeCount(_units.length),
+              maxLines: 1,
+              style: theme.titleMedium,
+            ),
+          );
+    final actions = [
+      if (_loading)
+        const Padding(
+          padding: EdgeInsets.only(right: 8),
+          child: SkeletonBox(width: 56, height: 16),
+        ),
+      if (widget.phone && lines.length > 1)
+        Flexible(
+          child: _lineMenu(
+            (open) => _MaterialHeaderButton(
+              label: _lineName(_line),
+              semanticLabel: context.l10n.routeNamed(_lineName(_line)),
+              trailing: Icons.keyboard_arrow_down_rounded,
+              onPressed: open,
+            ),
+          ),
+        ),
+      if (_units.length > 1)
+        _MaterialHeaderButton(
+          label: _orderLabel,
+          leading: Icons.swap_vert_rounded,
+          onPressed: _toggleOrder,
+        ),
+    ];
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
@@ -329,50 +428,28 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
           left: widget.horizontal,
           right: widget.horizontal - 8,
         ),
-        child: Row(
-          children: [
-            if (_loading)
-              const SkeletonBox(width: 72, height: 16)
-            else
-              Semantics(
-                header: true,
-                child: Text(
-                  '选集（${_units.length}）',
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+        child: stacked && actions.isNotEmpty
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_loading)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: SkeletonBox(width: 56, height: 16),
+                  title,
+                  Transform.translate(
+                    offset: const Offset(-8, 0),
+                    child: Row(children: actions),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  title,
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: actions,
                     ),
-                  if (widget.phone && lines.length > 1)
-                    Flexible(
-                      child: _lineMenu(
-                        (open) => _MaterialHeaderButton(
-                          label: _lineName(_line),
-                          semanticLabel: '线路：${_lineName(_line)}',
-                          trailing: Icons.keyboard_arrow_down_rounded,
-                          onPressed: open,
-                        ),
-                      ),
-                    ),
-                  if (_units.length > 1)
-                    _MaterialHeaderButton(
-                      label: _orderLabel,
-                      leading: Icons.swap_vert_rounded,
-                      onPressed: _toggleOrder,
-                    ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
     );
     // 按钮组、芯片与剧集的占位都比外观高，间距相应减少。
@@ -429,7 +506,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
 
   Widget _lineMenu(Widget Function(VoidCallback? open) trigger) =>
       AppMenuButton<int>(
-        tooltip: '线路',
+        tooltip: context.l10n.route,
         onSelected: _switchTo,
         items: [
           for (var i = 0; i < _lines.length; i++)
@@ -478,11 +555,29 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
     inset: 0,
   );
 
-  Widget _cupertinoHeading(BuildContext context) {
+  Widget _cupertinoHeading(BuildContext context, double width) {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     final lines = _lines;
-    final large = cupertinoLargeText(context);
+    final titleStyle = type.groupTitle.copyWith(
+      fontWeight: systemWeight(context, FontWeight.w600),
+    );
+    final stacked =
+        !_loading &&
+        (cupertinoLargeText(context) ||
+            _stackHeading(
+              context,
+              width - 2 * widget.horizontal,
+              title: _textWidth(
+                context,
+                '${context.l10n.episodes} ${_units.length}',
+                titleStyle,
+              ),
+              style: const TextStyle(fontSize: 17, letterSpacing: 0),
+              orderExtra: 20,
+              // 图标 16、间距 4 与左边的 20。
+              lineExtra: widget.phone && lines.length > 1 ? 40 : null,
+            ));
     final title = _loading
         ? const Align(
             alignment: AlignmentDirectional.centerStart,
@@ -492,10 +587,8 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
             header: true,
             child: Text.rich(
               TextSpan(
-                text: '剧集',
-                style: type.groupTitle.copyWith(
-                  fontWeight: systemWeight(context, FontWeight.w600),
-                ),
+                text: context.l10n.episodes,
+                style: titleStyle,
                 children: [
                   TextSpan(
                     text: ' ${_units.length}',
@@ -511,7 +604,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
           );
     final lineMenu = _lineMenu(
       (open) => CupertinoControlButton(
-        label: '线路：${lines.isEmpty ? '' : _lineName(_line)}',
+        label: context.l10n.routeNamed(lines.isEmpty ? '' : _lineName(_line)),
         onPressed: open,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -575,7 +668,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
-            child: large && actions.isNotEmpty
+            child: stacked && actions.isNotEmpty
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -629,20 +722,38 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          FluentSectionHeading(
-            '剧集',
-            action: _units.length > 1
-                ? AppButton(
-                    variant: AppButtonVariant.text,
-                    onPressed: _toggleOrder,
-                    child: Text(_orderLabel),
-                  )
-                : null,
+          LayoutBuilder(
+            builder: (context, box) {
+              final theme = f.FluentTheme.of(context).typography;
+              final order = _units.length > 1
+                  ? AppButton(
+                      variant: AppButtonVariant.text,
+                      onPressed: _toggleOrder,
+                      child: Text(_orderLabel),
+                    )
+                  : null;
+              final title = context.l10n.episodes;
+              final stacked = _stackHeading(
+                context,
+                box.maxWidth,
+                title: _textWidth(context, title, theme.subtitle),
+                style: theme.body,
+                // 按钮左右内边距 11、边框 1 与间距 8。
+                orderExtra: 32,
+              );
+              if (!stacked || order == null) {
+                return FluentSectionHeading(title, action: order);
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [FluentSectionHeading(title), order],
+              );
+            },
           ),
           if (lines.isNotEmpty)
             AppDropdown<int>(
               value: _line,
-              semanticLabel: '线路',
+              semanticLabel: context.l10n.route,
               isExpanded: true,
               items: [
                 for (var i = 0; i < lines.length; i++)
@@ -674,9 +785,11 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
     final progress = widget.progress;
     final position = progress?.unitId == unit.id ? progress!.position ?? 0 : 0;
     final status = position > 0
-        ? '看到 ${formatPlaybackPosition(Duration(milliseconds: position))}'
+        ? context.l10n.watchedTo(
+            formatPlaybackPosition(Duration(milliseconds: position)),
+          )
         : _isDownloaded(unit)
-        ? '已下载'
+        ? context.l10n.downloaded
         : null;
     return Semantics(
       selected: playing,

@@ -39,6 +39,7 @@ import '../fluent_control_motion.dart';
 import '../fluent_layout.dart';
 import '../platform_style.dart';
 import 'tsumugi_styles.dart';
+import '../../../l10n/l10n.dart';
 
 part 'app_button.dart';
 part 'app_surfaces.dart';

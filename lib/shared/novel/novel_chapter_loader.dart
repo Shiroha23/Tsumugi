@@ -4,6 +4,7 @@ import '../../sources/model/common.dart';
 import '../../sources/model/content.dart';
 import '../../sources/source.dart';
 import 'novel_document.dart';
+import '../../core/text/app_text.dart';
 
 /// 一章最多拼接的分页数（docs/source-spec.md §2.2.1）。
 const maxNovelChapterPages = 100;
@@ -36,7 +37,10 @@ Future<NovelChapter> loadNovelChapter(
   for (var page = 0; page < maxNovelChapterPages; page++) {
     final content = await source.content(id);
     if (content is! NovelContent) {
-      throw const SourceException(SourceErrorCode.parse, '不是小说内容');
+      throw const SourceException(
+        SourceErrorCode.parse,
+        AppText(AppTextId.errNotNovel),
+      );
     }
     blocks.addAll(novelBlocksFromContent(content, baseUrl: baseUrl));
     final next = content.nextPageId?.trim();

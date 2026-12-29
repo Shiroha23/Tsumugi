@@ -4,10 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/shared/export/txt_writer.dart';
 
 import 'export_fixtures.dart';
+import '../../support/l10n.dart';
 
 void main() {
   test('头部、章节标题与正文；HTML 转纯文本（br 换行、ruby 取正文、图片占位）', () {
-    final text = buildNovelTxtText(sampleBook(skipped: ['第三章 雨季']));
+    final text = buildNovelTxtText(sampleBook(skipped: ['第三章 雨季']), zh);
     expect(
       text,
       '书名：青石巷的钟表匠 <测试> & "引号"\n'
@@ -48,17 +49,17 @@ void main() {
 
   test('UTF-8 编码；可选 BOM', () {
     final book = sampleBook();
-    final plain = buildNovelTxt(book);
+    final plain = buildNovelTxt(book, zh);
     expect(plain.take(3), isNot([0xEF, 0xBB, 0xBF]));
-    expect(utf8.decode(plain), buildNovelTxtText(book));
+    expect(utf8.decode(plain), buildNovelTxtText(book, zh));
 
-    final withBom = buildNovelTxt(book, bom: true);
+    final withBom = buildNovelTxt(book, zh, bom: true);
     expect(withBom.take(3), [0xEF, 0xBB, 0xBF]);
     expect(withBom.sublist(3), plain);
   });
 
   test('作者为空时写“未知”，没有简介时不写简介段', () {
-    final text = buildNovelTxtText(sampleBook(withMeta: false));
+    final text = buildNovelTxtText(sampleBook(withMeta: false), zh);
     expect(text, contains('作者：未知\n'));
     expect(text, isNot(contains('简介')));
   });

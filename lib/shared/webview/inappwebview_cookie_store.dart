@@ -9,6 +9,7 @@ import '../../core/network/source_session.dart';
 import '../../sources/source.dart';
 import 'login_storage_capture.dart';
 import 'webview_models.dart';
+import '../../core/text/app_text.dart';
 
 /// 本应用支持 WebView 的平台。
 bool get webViewSupported =>
@@ -31,7 +32,7 @@ class InAppWebViewEnvironment {
     if (!webViewSupported) {
       throw const SourceException(
         SourceErrorCode.unsupported,
-        '此平台不支持 WebView',
+        AppText(AppTextId.errWebviewUnsupported),
       );
     }
     if (!Platform.isWindows) return null;
@@ -39,7 +40,7 @@ class InAppWebViewEnvironment {
     if (version == null) {
       throw const SourceException(
         SourceErrorCode.unsupported,
-        '未安装 Microsoft Edge WebView2 Runtime，无法打开验证页',
+        AppText(AppTextId.errWebviewRuntime),
       );
     }
     final support = await getApplicationSupportDirectory();

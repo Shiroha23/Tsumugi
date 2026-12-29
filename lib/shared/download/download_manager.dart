@@ -22,6 +22,7 @@ import 'download_store.dart';
 import 'novel_chapter_codec.dart';
 import 'unit_manifest.dart';
 import 'video_downloader.dart';
+import '../../core/text/app_text.dart';
 
 /// 由 sourceId 取得源实例（`SourceRuntime.get`，与阅读器同一缓存实例）。
 typedef DownloadSourceResolver = Future<Source> Function(String sourceId);
@@ -556,7 +557,10 @@ class DownloadManager {
     if (kind == DownloadKind.comic) {
       final content = await source.content(u.unitId);
       if (content is! ComicContent) {
-        throw const SourceException(SourceErrorCode.parse, '不是漫画内容');
+        throw const SourceException(
+          SourceErrorCode.parse,
+          AppText(AppTextId.errNotComic),
+        );
       }
       refs = content.images;
       if (refs.length > maxComicPages) {

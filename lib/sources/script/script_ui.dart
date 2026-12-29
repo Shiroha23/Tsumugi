@@ -1,6 +1,7 @@
 import '../../core/network/source_http_client.dart';
 import '../../core/network/source_session.dart';
 import '../source.dart';
+import '../../core/text/app_text.dart';
 
 /// 脚本请求打开 WebView（`tsumugi.ui.openWebView`，docs/source-spec.md §4.2）。
 class WebViewRequest {
@@ -49,7 +50,10 @@ class UnavailableScriptUi implements ScriptUi {
 
   @override
   Future<void> openWebView(WebViewRequest request) async =>
-      throw const SourceException(SourceErrorCode.unsupported, 'WebView 尚未接入');
+      throw const SourceException(
+        SourceErrorCode.unsupported,
+        AppText(AppTextId.errWebviewNotConnected),
+      );
 
   @override
   void toast(String sourceId, String message) =>

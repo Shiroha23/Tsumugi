@@ -94,9 +94,11 @@ Future<T?> showAppDialog<T>({
         message: content,
         actions: [
           for (final action in actions!)
-            if (action.label != '取消') action,
+            if (action.label != context.l10n.cancel) action,
         ],
-        cancel: actions.firstWhere((action) => action.label == '取消'),
+        cancel: actions.firstWhere(
+          (action) => action.label == context.l10n.cancel,
+        ),
       );
     }
     return _showCupertinoAlert<T>(
@@ -239,8 +241,8 @@ class AppDialog<T> extends StatelessWidget {
       bool primary(AppDialogAction<T> a) => a.isDefault || a.isDestructive;
       final defaultFirst = [
         ...actions.where(primary),
-        ...actions.where((a) => !primary(a) && a.label != '取消'),
-        ...actions.where((a) => !primary(a) && a.label == '取消'),
+        ...actions.where((a) => !primary(a) && a.label != context.l10n.cancel),
+        ...actions.where((a) => !primary(a) && a.label == context.l10n.cancel),
       ];
       // 宽度随内容（同 WinUI ContentDialog），最小 420 照画板、最大 548 照 WinUI；
       // fluent_ui 的按钮行用 Expanded，会把对话框撑到最大宽，所以先按内容的固有宽度定宽。
@@ -312,7 +314,8 @@ Future<T?> showAppActionSheet<T>({
     );
   }
   final cancelAction =
-      cancel ?? AppDialogAction<T>(label: '取消', onPressed: () => null);
+      cancel ??
+      AppDialogAction<T>(label: context.l10n.cancel, onPressed: () => null);
   return _showCupertinoActionSheet<T>(
     context,
     title: title,

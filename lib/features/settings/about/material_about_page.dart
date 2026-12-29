@@ -14,6 +14,8 @@ import '../../me/me_routes.dart';
 import '../material_settings_page.dart';
 import 'about_page.dart';
 import 'fluent_licenses_page.dart' show licensesByPackageProvider;
+import '../../../l10n/l10n.dart';
+import '../../../shared/source_error_text.dart';
 
 /// 安卓「关于」（android.md §5.8、画板 A1-18）。
 class MaterialAboutPage extends ConsumerWidget {
@@ -25,7 +27,7 @@ class MaterialAboutPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return MaterialSettingsPage(
-      title: '关于',
+      title: context.l10n.about,
       top: 8,
       children: [
         Center(
@@ -58,7 +60,7 @@ class MaterialAboutPage extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '版本 ${version ?? '…'} · GPL-3.0-or-later',
+          context.l10n.versionAndLicense(version ?? '…'),
           key: const ValueKey('about-version'),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -68,28 +70,31 @@ class MaterialAboutPage extends ConsumerWidget {
         const SizedBox(height: 20),
         AppSettingsGroup(
           children: [
-            const _LinkRow(
+            _LinkRow(
               icon: Icons.code,
-              title: '源码仓库',
-              subtitle: '在浏览器中打开',
+              title: context.l10n.sourceRepository,
+              subtitle: context.l10n.openInBrowser,
               url: sourceRepositoryUrl,
             ),
-            const _LinkRow(
+            _LinkRow(
               icon: Icons.inventory_2_outlined,
-              title: '发布与原生组件源码包',
-              subtitle: '每个版本附 libmpv / FFmpeg 等的对应源码',
+              title: context.l10n.releasesAndNative,
+              subtitle: context.l10n.nativeSourcesHint,
               url: releasesUrl,
             ),
             AppListTile(
               leading: const Icon(Icons.description_outlined),
-              title: const Text('第三方许可证'),
-              subtitle: const Text('Dart 包、Flutter 引擎与原生组件'),
+              title: Text(context.l10n.thirdPartyLicenses),
+              subtitle: Text(context.l10n.thirdPartyLicensesHint),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push(MeRoutes.licenses),
             ),
           ],
         ),
-        const _Note(aboutLegalese, padding: EdgeInsets.fromLTRB(4, 14, 4, 0)),
+        _Note(
+          context.l10n.copyrightNotice,
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+        ),
       ],
     );
   }
@@ -121,7 +126,10 @@ class _LinkRow extends ConsumerWidget {
         // 没有可用的浏览器时改为复制地址。
         await Clipboard.setData(ClipboardData(text: url));
         if (context.mounted) {
-          showAppMessage(context, content: const Text('无法打开浏览器，已复制链接'));
+          showAppMessage(
+            context,
+            content: Text(context.l10n.browserFailedCopied),
+          );
         }
       }
     },
@@ -168,10 +176,10 @@ class _MaterialLicensesPageState extends ConsumerState<MaterialLicensesPage> {
     ];
     final insets = materialPageInsets(context);
     return AppPage(
-      title: '第三方许可证',
+      title: context.l10n.thirdPartyLicenses,
       actions: [
         AppPageAction(
-          label: _filtering ? '关闭筛选' : '筛选',
+          label: _filtering ? context.l10n.closeFilter : context.l10n.filter,
           icon: _filtering ? Icons.close : Icons.search,
           onPressed: () => setState(() {
             _filtering = !_filtering;
@@ -182,8 +190,8 @@ class _MaterialLicensesPageState extends ConsumerState<MaterialLicensesPage> {
       body: switch (licenses) {
         AsyncError(:final error) => MaterialStatusView(
           icon: Icons.error_outline,
-          title: '无法读取许可证',
-          description: '$error',
+          title: context.l10n.licensesLoadFailed,
+          description: errorText(error, context.l10n),
         ),
         AsyncData() => CustomScrollView(
           slivers: [
@@ -191,8 +199,8 @@ class _MaterialLicensesPageState extends ConsumerState<MaterialLicensesPage> {
               padding: insets,
               sliver: SliverList.list(
                 children: [
-                  const _Note(
-                    'Flutter 自动收集的 Dart 包与引擎许可证，以及原生组件。',
+                  _Note(
+                    context.l10n.licensesIntroMaterial,
                     padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
                   ),
                   if (_filtering)
@@ -201,7 +209,7 @@ class _MaterialLicensesPageState extends ConsumerState<MaterialLicensesPage> {
                       child: AppTextField(
                         key: const ValueKey('licenses-filter'),
                         autofocus: true,
-                        labelText: '筛选',
+                        labelText: context.l10n.filter,
                         onChanged: (value) => setState(() => _filter = value),
                       ),
                     ),
@@ -230,7 +238,7 @@ class _MaterialLicensesPageState extends ConsumerState<MaterialLicensesPage> {
                         spacing: 12,
                         children: [
                           Text(
-                            '$count 条',
+                            context.l10n.entryCount(count),
                             style: AppTypography.of(context).supporting,
                           ),
                           const Icon(Icons.chevron_right),
@@ -262,7 +270,9 @@ class MaterialLicenseDetailPage extends ConsumerWidget {
     final entries = ref.watch(licensesByPackageProvider).value?[package];
     return AppPage(
       title: package,
-      subtitle: entries == null ? null : '${entries.length} 条许可证',
+      subtitle: entries == null
+          ? null
+          : context.l10n.licenseCount(entries.length),
       body: entries == null
           ? const Center(child: AppProgressRing())
           : SelectionArea(

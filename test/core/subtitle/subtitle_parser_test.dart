@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/subtitle/subtitle_parser.dart';
 
+import '../../support/l10n.dart';
+
 const _dir = 'test/fixtures/mock_site/video/subs';
 
 List<int> _bytes(String name) => File('$_dir/$name').readAsBytesSync();
@@ -131,7 +133,7 @@ void main() {
           isA<SubtitleFormatException>().having(
             (e) => e.message,
             'message',
-            '无法识别的字幕格式',
+            saysZh('无法识别的字幕格式'),
           ),
         ),
       );

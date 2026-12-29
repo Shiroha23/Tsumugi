@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import '../novel/novel_document.dart';
 import 'export_models.dart';
+import '../../l10n/l10n.dart';
 
 /// 章节 / 书名页 / 封面页 `body` 内允许出现的元素：docs/source-spec.md §2.2.1 的白名单。
 /// 文档骨架（`html` / `head` / `title` / `link` / `body`）另计；目录页 nav.xhtml 由生成器写死，
@@ -43,7 +44,7 @@ const epubBodyTags = {
 /// 正文由 [NovelChapter] 的块重新生成，只使用 [epubBodyTags] 中的元素、不带任何属性
 /// （`img` 除外，只有 `src` / `alt`）。正文图片取自 [ExportBook.images]（导出任务经统一图片加载
 /// 下载），按首次出现的顺序编号并登记到 OPF manifest；不在其中的图片以“［图片：alt］”占位。
-Uint8List buildNovelEpub(ExportBook book) {
+Uint8List buildNovelEpub(ExportBook book, AppLocalizations l10n) {
   final info = book.info;
   final lang = _language(info.language);
   final archive = Archive();
@@ -67,8 +68,8 @@ Uint8List buildNovelEpub(ExportBook book) {
       archive.add(ArchiveFile.string('OEBPS/$name', content));
 
   add('content.opf', _opf(book, lang, chapters, coverHref, images));
-  add('nav.xhtml', _nav(info, lang, chapters));
-  add('toc.ncx', _ncx(book, chapters));
+  add('nav.xhtml', _nav(info, lang, chapters, l10n));
+  add('toc.ncx', _ncx(book, chapters, l10n));
   add('style.css', _css);
   if (cover != null && coverHref != null) {
     archive.add(ArchiveFile.bytes('OEBPS/$coverHref', cover.bytes));
@@ -76,14 +77,14 @@ Uint8List buildNovelEpub(ExportBook book) {
       'cover.xhtml',
       _xhtml(
         lang: lang,
-        title: '封面',
+        title: l10n.exportCover,
         body: '<div><img src="$coverHref" alt="${_attr(info.title)}"/></div>',
       ),
     );
   }
-  add('title.xhtml', _titlePage(book, lang));
+  add('title.xhtml', _titlePage(book, lang, l10n));
   for (final c in chapters) {
-    add(c.href, _chapter(c.chapter, lang, imageHrefs));
+    add(c.href, _chapter(c.chapter, lang, imageHrefs, l10n));
   }
   for (final i in images) {
     archive.add(ArchiveFile.bytes('OEBPS/${i.href}', i.image.bytes));
@@ -224,23 +225,32 @@ String _opf(
   return out.toString();
 }
 
-String _nav(ExportBookInfo info, String lang, List<_ChapterEntry> chapters) {
+String _nav(
+  ExportBookInfo info,
+  String lang,
+  List<_ChapterEntry> chapters,
+  AppLocalizations l10n,
+) {
   final items = StringBuffer()
     ..writeln('<li><a href="title.xhtml">${_text(info.title)}</a></li>');
   for (final c in chapters) {
     items.writeln(
-      '<li><a href="${c.href}">${_text(_title(c.chapter.title))}</a></li>',
+      '<li><a href="${c.href}">${_text(_title(c.chapter.title, l10n))}</a></li>',
     );
   }
   return _xhtml(
     lang: lang,
-    title: '目录',
+    title: l10n.exportContents,
     body:
-        '<nav epub:type="toc" id="toc">\n<h1>目录</h1>\n<ol>\n$items</ol>\n</nav>',
+        '<nav epub:type="toc" id="toc">\n<h1>${l10n.exportContents}</h1>\n<ol>\n$items</ol>\n</nav>',
   );
 }
 
-String _ncx(ExportBook book, List<_ChapterEntry> chapters) {
+String _ncx(
+  ExportBook book,
+  List<_ChapterEntry> chapters,
+  AppLocalizations l10n,
+) {
   final info = book.info;
   final points = StringBuffer();
   var order = 1;
@@ -255,7 +265,7 @@ String _ncx(ExportBook book, List<_ChapterEntry> chapters) {
 
   point('title.xhtml', info.title);
   for (final c in chapters) {
-    point(c.href, _title(c.chapter.title));
+    point(c.href, _title(c.chapter.title, l10n));
   }
   return '''<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
@@ -272,15 +282,17 @@ $points  </navMap>
 ''';
 }
 
-String _titlePage(ExportBook book, String lang) {
+String _titlePage(ExportBook book, String lang, AppLocalizations l10n) {
   final info = book.info;
   final body = StringBuffer()..writeln('<h1>${_text(info.title)}</h1>');
   if (_nonEmpty(info.author) case final author?) {
-    body.writeln('<p>作者：${_text(author)}</p>');
+    body.writeln('<p>${_text(l10n.exportAuthor(author))}</p>');
   }
   body
-    ..writeln('<p>来源：${_text(info.sourceName)}</p>')
-    ..writeln('<p>导出时间：${_text(formatExportTime(info.exportedAt))}</p>');
+    ..writeln('<p>${_text(l10n.exportSource(info.sourceName))}</p>')
+    ..writeln(
+      '<p>${_text(l10n.exportTime(formatExportTime(info.exportedAt)))}</p>',
+    );
   if (_nonEmpty(info.description) case final d?) {
     body.writeln('<hr/>');
     for (final p in novelBlocksFromText(d)) {
@@ -290,7 +302,9 @@ String _titlePage(ExportBook book, String lang) {
   if (book.skipped.isNotEmpty) {
     body
       ..writeln('<hr/>')
-      ..writeln('<p>以下 ${book.skipped.length} 章导出失败，未包含在本书中：</p>');
+      ..writeln(
+        '<p>${_text(l10n.exportFailedInBook(book.skipped.length))}</p>',
+      );
     for (final t in book.skipped) {
       body.writeln('<p>${_text(t)}</p>');
     }
@@ -302,34 +316,38 @@ String _chapter(
   ExportedChapter chapter,
   String lang,
   Map<String, String> imageHrefs,
+  AppLocalizations l10n,
 ) {
-  final title = _title(chapter.title);
+  final title = _title(chapter.title, l10n);
   final body = StringBuffer()..writeln('<h2>${_text(title)}</h2>');
   for (final block in chapter.content.blocks) {
-    body.writeln(_block(block, imageHrefs));
+    body.writeln(_block(block, imageHrefs, l10n));
   }
   return _xhtml(lang: lang, title: title, body: body.toString());
 }
 
-String _block(NovelBlock block, Map<String, String> imageHrefs) =>
-    switch (block) {
-      NovelParagraph(:final kind) => switch (kind) {
-        NovelParagraphKind.body => '<p>${_spans(block.spans)}</p>',
-        NovelParagraphKind.quote =>
-          '<blockquote>${_spans(block.spans)}</blockquote>',
-        NovelParagraphKind.heading1 => '<h1>${_spans(block.spans)}</h1>',
-        NovelParagraphKind.heading2 => '<h2>${_spans(block.spans)}</h2>',
-        NovelParagraphKind.heading3 => '<h3>${_spans(block.spans)}</h3>',
-        NovelParagraphKind.heading4 => '<h4>${_spans(block.spans)}</h4>',
-      },
-      NovelImage(:final url, :final alt) => switch (imageHrefs[url]) {
-        final href? =>
-          '<div><img src="$href" alt="${_attr(alt ?? '')}"/></div>',
-        // 未下载（失败 / 超限 / 格式不支持）：保留占位。
-        null => '<p>${_text(alt == null ? '［图片］' : '［图片：$alt］')}</p>',
-      },
-      NovelDivider() => '<hr/>',
-    };
+String _block(
+  NovelBlock block,
+  Map<String, String> imageHrefs,
+  AppLocalizations l10n,
+) => switch (block) {
+  NovelParagraph(:final kind) => switch (kind) {
+    NovelParagraphKind.body => '<p>${_spans(block.spans)}</p>',
+    NovelParagraphKind.quote =>
+      '<blockquote>${_spans(block.spans)}</blockquote>',
+    NovelParagraphKind.heading1 => '<h1>${_spans(block.spans)}</h1>',
+    NovelParagraphKind.heading2 => '<h2>${_spans(block.spans)}</h2>',
+    NovelParagraphKind.heading3 => '<h3>${_spans(block.spans)}</h3>',
+    NovelParagraphKind.heading4 => '<h4>${_spans(block.spans)}</h4>',
+  },
+  NovelImage(:final url, :final alt) => switch (imageHrefs[url]) {
+    final href? => '<div><img src="$href" alt="${_attr(alt ?? '')}"/></div>',
+    // 未下载（失败 / 超限 / 格式不支持）：保留占位。
+    null =>
+      '<p>${_text(alt == null ? l10n.imagePlaceholder : l10n.imagePlaceholderAlt(alt))}</p>',
+  },
+  NovelDivider() => '<hr/>',
+};
 
 /// 行内片段：粗 / 斜 / 下划线 / 删除线分别为 `b` / `i` / `u` / `s`。
 /// 同一 `ruby` 分组（[NovelSpan.ruby]）的全部片段整体还原为一个 `<ruby>`：其中每段连续的基字后接
@@ -421,9 +439,9 @@ String _language(String lang) => _langTag.hasMatch(lang) ? lang : 'zh';
 
 String _pad(int n) => n.toString().padLeft(4, '0');
 
-String _title(String t) {
+String _title(String t, AppLocalizations l10n) {
   final s = t.trim();
-  return s.isEmpty ? '无标题' : s;
+  return s.isEmpty ? l10n.exportUntitled : s;
 }
 
 String? _nonEmpty(String? s) {

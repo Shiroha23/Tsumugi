@@ -12,6 +12,7 @@ import '../../sources/model/cover_shape.dart';
 import '../../sources/model/manifest.dart';
 import 'paged_feed.dart';
 import 'search_item_grid.dart';
+import '../../l10n/l10n.dart';
 
 /// 只看清单判断搜索入口：声明式检查规则，脚本静态识别 search 导出。
 bool supportsSourceSearch(SourceManifest manifest) => switch (manifest.engine) {
@@ -49,7 +50,7 @@ class _SourceSearchFieldState extends State<SourceSearchField> {
   @override
   Widget build(BuildContext context) {
     const key = ValueKey('source-home-search');
-    const hint = '在此源中搜索';
+    final hint = context.l10n.searchThisSource;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       // 在导航栏里，一直是玻璃（ios.md §4.5）。
       return CupertinoSearchBar(
@@ -118,7 +119,7 @@ class SourceSearchResults extends StatelessWidget {
       feed: feed,
       onLoadMore: onLoadMore,
       active: active,
-      emptyMessage: '没有搜索结果',
+      emptyMessage: context.l10n.noSearchResults,
       // 没有结果或整页出错时只显示提示。
       header: count == 0 && (!loading || feed.error != null)
           ? null
@@ -126,9 +127,10 @@ class SourceSearchResults extends StatelessWidget {
               padding: cupertinoPageInsets(context).copyWith(top: 4, bottom: 8),
               child: Text(
                 loading
-                    ? '在$sourceName中搜索'
-                    : '在$sourceName中 · '
-                          '${feed.hasMore ? '已加载 ' : ''}$count 个结果',
+                    ? context.l10n.searchInSource(sourceName)
+                    : feed.hasMore
+                    ? context.l10n.inSourceResultsLoaded(sourceName, count)
+                    : context.l10n.inSourceResults(sourceName, count),
                 style: AppTypography.of(context).supporting,
               ),
             ),
@@ -137,7 +139,10 @@ class SourceSearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => keyword.isEmpty
-      ? const EmptyState(icon: Icons.search, message: '输入关键词搜索此源')
+      ? EmptyState(
+          icon: Icons.search,
+          message: context.l10n.searchThisSourceHint,
+        )
       : AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
       ? _cupertino(context)
       : KeyedSubtree(
@@ -149,7 +154,7 @@ class SourceSearchResults extends StatelessWidget {
             feed: feed,
             onLoadMore: onLoadMore,
             active: active,
-            emptyMessage: '没有搜索结果',
+            emptyMessage: context.l10n.noSearchResults,
             shape: shape,
           ),
         );

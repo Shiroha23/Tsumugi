@@ -12,6 +12,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../../tooltip_finder.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
+import '../../support/l10n.dart';
 
 /// 详情页“导出”：选择格式与范围 → 进度 → 失败暂停（验证 / 跳过）→ 保存。
 const _sourceId = 'com.example.novel';
@@ -52,6 +53,7 @@ void main() {
         novelExporterProvider.overrideWith(
           (ref) => NovelExporter(
             sourceFor: ref.watch(sourceRuntimeProvider).get,
+            l10n: zhL10n,
             buildInIsolate: false,
           ),
         ),

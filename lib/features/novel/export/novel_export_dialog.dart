@@ -5,7 +5,8 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/export/providers.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
-import '../../../sources/runtime/source_error_text.dart';
+import '../../../shared/source_error_text.dart';
+import '../../../l10n/l10n.dart';
 
 /// 打开小说导出对话框：选择格式与范围 → 逐章导出（进度、暂停 / 重试 / 跳过 / 取消）→ 保存。
 Future<void> showNovelExportDialog(
@@ -146,14 +147,14 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         ? units.length
         : (_end - _start).abs() + 1;
     return AppDialog<void>(
-      title: const Text('导出小说'),
+      title: Text(context.l10n.exportNovel),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('格式', style: theme.textTheme.labelLarge),
+            Text(context.l10n.format, style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             AppSegmented<ExportFormat>(
               segments: [
@@ -168,12 +169,12 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
                 contentPadding: EdgeInsets.zero,
                 value: _bom,
                 onChanged: (v) => setState(() => _bom = v),
-                title: const Text('添加 UTF-8 BOM'),
-                subtitle: const Text('兼容旧版 Windows 记事本'),
+                title: Text(context.l10n.addBom),
+                subtitle: Text(context.l10n.addBomHint),
               ),
             const SizedBox(height: 16),
             if (_groups.length > 1) ...[
-              Text('线路', style: theme.textTheme.labelLarge),
+              Text(context.l10n.route, style: theme.textTheme.labelLarge),
               AppDropdown<int>(
                 isExpanded: true,
                 value: _group,
@@ -181,32 +182,46 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
                   for (final (i, g) in _groups.indexed)
                     AppDropdownItem(
                       value: i,
-                      label: '${g.name}（${g.units.length} 章）',
+                      label: context.l10n.groupChapterCount(
+                        groupText(context.l10n, g.name),
+                        g.units.length,
+                      ),
                     ),
                 ],
                 onChanged: (v) => v == null ? null : _selectGroup(v),
               ),
               const SizedBox(height: 8),
             ],
-            Text('范围', style: theme.textTheme.labelLarge),
+            Text(context.l10n.range, style: theme.textTheme.labelLarge),
             AppRadioGroup<_RangeMode>(
               value: _mode,
               onChanged: (v) => setState(() => _mode = v ?? _mode),
               options: [
                 AppRadioOption(
                   value: _RangeMode.all,
-                  label: '全部章节（${units.length} 章）',
+                  label: context.l10n.allChapters(units.length),
                 ),
-                AppRadioOption(value: _RangeMode.span, label: '起止章节'),
+                AppRadioOption(
+                  value: _RangeMode.span,
+                  label: context.l10n.chapterRange,
+                ),
               ],
             ),
             if (_mode == _RangeMode.span && units.isNotEmpty) ...[
-              _unitPicker('从', _start, (v) => setState(() => _start = v)),
-              _unitPicker('到', _end, (v) => setState(() => _end = v)),
+              _unitPicker(
+                context.l10n.from,
+                _start,
+                (v) => setState(() => _start = v),
+              ),
+              _unitPicker(
+                context.l10n.to,
+                _end,
+                (v) => setState(() => _end = v),
+              ),
             ],
             const SizedBox(height: 8),
             Text(
-              '将导出 $count 章。章节按顺序逐一请求，遵守该源的限速，章节较多时需要一些时间。',
+              context.l10n.exportNote(count),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -215,11 +230,11 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         ),
       ),
       actions: [
-        AppDialogAction<void>(onPressed: () {}, label: '取消'),
+        AppDialogAction<void>(onPressed: () {}, label: context.l10n.cancel),
         AppDialogAction<void>.stayOpen(
           isDefault: true,
           onPressed: units.isEmpty ? null : _beginExport,
-          label: '开始导出',
+          label: context.l10n.startExport,
         ),
       ],
     );
@@ -266,19 +281,30 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
           const SizedBox(height: 12),
           Text(
             s.phase == ExportPhase.building
-                ? '正在生成 ${_format.label} 文件…'
-                : '正在导出 ${s.completed + 1} / ${s.total}：${s.current?.title ?? ''}',
+                ? context.l10n.exportBuilding(_format.label)
+                : context.l10n.exportProgress(
+                    s.completed + 1,
+                    s.total,
+                    s.current?.title ?? '',
+                  ),
           ),
         ]);
         actions.add(
-          AppDialogAction<void>.stayOpen(onPressed: _close, label: '取消导出'),
+          AppDialogAction<void>.stayOpen(
+            onPressed: _close,
+            label: context.l10n.cancelExport,
+          ),
         );
       case ExportPhase.paused:
         children.addAll([
           AppProgressBar(value: s.fraction),
           const SizedBox(height: 12),
           Text(
-            '「${s.current?.title ?? ''}」导出失败（${s.completed + 1} / ${s.total}）',
+            context.l10n.exportChapterFailed(
+              s.current?.title ?? '',
+              s.completed + 1,
+              s.total,
+            ),
           ),
           SourceErrorView(
             error: s.error!,
@@ -286,40 +312,60 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             onRetry: job.retry,
           ),
         ]);
-        final verify = describeSourceError(s.error!).needsVerification;
+        final verify = describeSourceError(
+          s.error!,
+          context.l10n,
+        ).needsVerification;
         actions.addAll([
-          AppDialogAction<void>.stayOpen(onPressed: _close, label: '取消导出'),
-          AppDialogAction<void>.stayOpen(onPressed: job.skip, label: '跳过本章'),
+          AppDialogAction<void>.stayOpen(
+            onPressed: _close,
+            label: context.l10n.cancelExport,
+          ),
+          AppDialogAction<void>.stayOpen(
+            onPressed: job.skip,
+            label: context.l10n.skipChapter,
+          ),
           if (!verify)
             AppDialogAction<void>.stayOpen(
               onPressed: () => job.skip(all: true),
-              label: '跳过所有失败章节',
+              label: context.l10n.skipAllFailed,
             ),
         ]);
       case ExportPhase.done:
         final file = s.file!;
         children.addAll([
           Text(
-            '已导出 ${s.total - s.failures.length} / ${s.total} 章'
-            '（${_formatSize(file.bytes.length)}）',
+            context.l10n.exportDone(
+              s.total - s.failures.length,
+              s.total,
+              _formatSize(file.bytes.length),
+            ),
           ),
           const SizedBox(height: 4),
           Text(file.fileName, style: muted),
           if (_savedTo case final where?) ...[
             const SizedBox(height: 8),
-            Text('已保存到：$where'),
+            Text(context.l10n.savedTo(where)),
           ],
           if (_saveError case final e?) ...[
             const SizedBox(height: 8),
-            Text('保存失败：$e', style: TextStyle(color: theme.colorScheme.error)),
+            Text(
+              context.l10n.saveFailed(e),
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
           ],
         ]);
         actions.addAll([
-          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+          AppDialogAction<void>.stayOpen(
+            onPressed: _close,
+            label: context.l10n.close,
+          ),
           AppDialogAction<void>.stayOpen(
             isDefault: true,
             icon: Icons.save_alt,
-            label: _savedTo == null ? '保存文件' : '另存为',
+            label: _savedTo == null
+                ? context.l10n.saveFile
+                : context.l10n.saveAs,
             onPressed: _saving ? null : () => _save(file),
           ),
         ]);
@@ -327,35 +373,47 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
         children.add(
           Text(
             s.error is NothingToExportException
-                ? '没有成功导出的章节'
-                : '生成文件失败：${s.error}',
+                ? context.l10n.exportNoChapters
+                : context.l10n.exportFileFailed(s.error!),
             style: TextStyle(color: theme.colorScheme.error),
           ),
         );
         actions.add(
-          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+          AppDialogAction<void>.stayOpen(
+            onPressed: _close,
+            label: context.l10n.close,
+          ),
         );
       case ExportPhase.cancelled:
-        children.add(const Text('已取消导出'));
+        children.add(Text(context.l10n.exportCancelled));
         actions.add(
-          AppDialogAction<void>.stayOpen(onPressed: _close, label: '关闭'),
+          AppDialogAction<void>.stayOpen(
+            onPressed: _close,
+            label: context.l10n.close,
+          ),
         );
     }
 
     if (s.failures.isNotEmpty) {
       children.addAll([
         const SizedBox(height: 12),
-        Text('已跳过 ${s.failures.length} 章：', style: theme.textTheme.labelLarge),
+        Text(
+          context.l10n.exportSkipped(s.failures.length),
+          style: theme.textTheme.labelLarge,
+        ),
         for (final f in s.failures)
           Text(
-            '· ${f.unit.title}：${describeSourceError(f.error).title}',
+            context.l10n.exportSkippedItem(
+              f.unit.title,
+              describeSourceError(f.error, context.l10n).title,
+            ),
             style: muted,
           ),
       ]);
     }
 
     return AppDialog<void>(
-      title: const Text('导出小说'),
+      title: Text(context.l10n.exportNovel),
       content: SizedBox(
         width: 420,
         child: Column(

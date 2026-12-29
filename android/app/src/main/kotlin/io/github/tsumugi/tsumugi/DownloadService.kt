@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 
 /**
@@ -27,6 +28,7 @@ class DownloadService : Service() {
         const val ACTION_PAUSE_ALL = "io.github.tsumugi.download.PAUSE_ALL"
         const val EXTRA_TEXT = "text"
         const val EXTRA_PROGRESS = "progress"
+        const val EXTRA_LABELS = "labels"
         private const val CHANNEL_ID = "downloads"
         const val NOTIFICATION_ID = 1001
 
@@ -37,20 +39,27 @@ class DownloadService : Service() {
         @Volatile
         var running = false
 
-        fun ensureChannel(context: Context) {
+        /** 通知的固定文字，由 Dart 按应用当前的语言给出。 */
+        val labelKeys = listOf("title", "pauseAll", "channelName", "channelDescription")
+
+        fun ensureChannel(context: Context, labels: Bundle) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(NotificationManager::class.java)
-            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+            // 渠道已存在时，再次创建只更新名称与说明。
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "下载", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "下载进度"
+                NotificationChannel(
+                    CHANNEL_ID,
+                    labels.getString("channelName") ?: "Tsumugi",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = labels.getString("channelDescription")
                     setShowBadge(false)
                 },
             )
         }
 
-        fun build(context: Context, text: String, progress: Int): Notification {
-            ensureChannel(context)
+        fun build(context: Context, text: String, progress: Int, labels: Bundle): Notification {
+            ensureChannel(context, labels)
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(context, CHANNEL_ID)
             } else {
@@ -73,7 +82,7 @@ class DownloadService : Service() {
             )
             builder
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle("Tsumugi 正在下载")
+                .setContentTitle(labels.getString("title") ?: "Tsumugi")
                 .setContentText(text)
                 .setContentIntent(open)
                 .setOngoing(true)
@@ -87,7 +96,7 @@ class DownloadService : Service() {
             builder.addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, android.R.drawable.ic_media_pause),
-                    "暂停全部",
+                    labels.getString("pauseAll").orEmpty(),
                     pause,
                 ).build(),
             )
@@ -108,7 +117,9 @@ class DownloadService : Service() {
             else -> {
                 val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
                 val progress = intent?.getIntExtra(EXTRA_PROGRESS, -1) ?: -1
-                val notification = build(this, text, progress)
+                val notification = build(
+                    this, text, progress, intent?.getBundleExtra(EXTRA_LABELS) ?: Bundle.EMPTY,
+                )
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         startForeground(

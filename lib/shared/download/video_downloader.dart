@@ -26,6 +26,7 @@ import '../video/video_streams.dart';
 import 'download_paths.dart';
 import 'download_store.dart';
 import 'video_manifest.dart';
+import '../../core/text/app_text.dart';
 
 /// 写入下载目录失败（磁盘满等），对应错误码 `E_STORAGE`（architecture §4.5.1）。
 final class DownloadStorageException implements Exception {
@@ -135,7 +136,9 @@ class VideoDownloadTask {
     if (streams.isEmpty) {
       throw SourceException(
         SourceErrorCode.unsupported,
-        content.streams.isEmpty ? '没有可下载的流' : '暂不支持 DASH',
+        content.streams.isEmpty
+            ? '没有可下载的流'
+            : const AppText(AppTextId.errDashUnsupported),
       );
     }
     _streamIndex = pickStream(streams, preferredLabel);
@@ -151,7 +154,10 @@ class VideoDownloadTask {
     try {
       root = baseUrl.resolve(_stream.url.trim());
     } on FormatException {
-      throw const SourceException(SourceErrorCode.parse, '无效的视频地址');
+      throw const SourceException(
+        SourceErrorCode.parse,
+        AppText(AppTextId.errInvalidVideoUrl),
+      );
     }
 
     VideoManifest? existing;
@@ -549,7 +555,10 @@ class VideoDownloadTask {
       } on HlsUnsupportedException catch (e) {
         throw SourceException(SourceErrorCode.unsupported, e.message);
       } on FormatException catch (e) {
-        throw SourceException(SourceErrorCode.parse, e.message);
+        throw SourceException(
+          SourceErrorCode.parse,
+          AppTextFormatException.of(e),
+        );
       }
     }
 
@@ -797,7 +806,9 @@ class VideoDownloadTask {
               (state.initialization == null &&
                   (range == null || range.$1 == 0))) &&
           !looksLikeWebVtt(bytes)) {
-        throw const SubtitleFormatException('字幕分片不是 WebVTT');
+        throw const SubtitleFormatException(
+          AppText(AppTextId.errSubtitleSegmentNotVtt),
+        );
       }
       final raw = decodeHlsWebVtt(bytes);
       final decodedBytes = utf8.encode(raw).length;
@@ -827,7 +838,9 @@ class VideoDownloadTask {
                 prefix: true,
               );
               if (!looksLikeWebVtt(prefix)) {
-                throw const SubtitleFormatException('字幕资源不是 WebVTT');
+                throw const SubtitleFormatException(
+                  AppText(AppTextId.errSubtitleNotVtt),
+                );
               }
               state.fileMaps[url] = webVttTimestampMap(
                 decodeSubtitle(prefix, charset: 'utf-8'),
@@ -1162,7 +1175,10 @@ class VideoDownloadTask {
     final head = Uint8List.sublistView(data, 0, min(data.length, _sniffBytes));
     if (subtitle) {
       if (!looksLikeWebVtt(head)) {
-        throw const SourceException(SourceErrorCode.parse, '字幕分片不是 WebVTT');
+        throw const SourceException(
+          SourceErrorCode.parse,
+          AppText(AppTextId.errSubtitleSegmentNotVtt),
+        );
       }
       return 'vtt';
     }

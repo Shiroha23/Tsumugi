@@ -20,6 +20,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../../core/network/mock_support.dart';
 import '../../core/storage/test_database.dart';
 import '../../sources/runtime/runtime_support.dart';
+import '../../support/l10n.dart';
 
 const _sourceId = 'com.example.novel';
 
@@ -56,6 +57,7 @@ NovelExportJob _job(
   int maxImageBytes = NovelExportJob.defaultMaxImageBytes,
   int maxTotalImageBytes = NovelExportJob.defaultMaxTotalImageBytes,
 }) => NovelExportJob(
+  l10n: zhL10n,
   request: NovelExportRequest(
     sourceId: _sourceId,
     itemId: _detail.id,
@@ -368,6 +370,7 @@ void main() {
       var calls = 0;
       final seen = <String, Headers?>{};
       final file = await NovelExportJob(
+        l10n: zhL10n,
         request: NovelExportRequest(
           sourceId: _sourceId,
           itemId: _detail.id,
@@ -438,6 +441,7 @@ void main() {
       onContent: (id) async => NovelContent(text: '$id 正文'),
     );
     final file = await NovelExportJob(
+      l10n: zhL10n,
       request: NovelExportRequest(
         sourceId: _sourceId,
         itemId: _detail.id,
@@ -475,6 +479,7 @@ void main() {
 
       final sw = Stopwatch()..start();
       final file = await NovelExportJob(
+        l10n: zhL10n,
         request: NovelExportRequest(
           sourceId: id,
           itemId: '/novel/book/1',
@@ -548,6 +553,7 @@ void main() {
       const unit = Unit(id: 'c1', title: '第一章');
       final sw = Stopwatch()..start();
       final file = await NovelExportJob(
+        l10n: zhL10n,
         request: const NovelExportRequest(
           sourceId: _sourceId,
           itemId: '/book/1',
@@ -596,6 +602,7 @@ void main() {
       final detail = await source.detail('/gbk/book/1');
 
       final file = await NovelExportJob(
+        l10n: zhL10n,
         request: NovelExportRequest(
           sourceId: id,
           itemId: '/gbk/book/1',

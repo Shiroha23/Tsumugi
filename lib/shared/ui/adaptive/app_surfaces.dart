@@ -445,7 +445,13 @@ void showAppProblem(
       content: detail == null
           ? null
           : Text(detail, textAlign: TextAlign.center),
-      actions: [AppDialogAction(label: '好', isDefault: true, onPressed: () {})],
+      actions: [
+        AppDialogAction(
+          label: context.l10n.ok,
+          isDefault: true,
+          onPressed: () {},
+        ),
+      ],
     ),
   );
 }

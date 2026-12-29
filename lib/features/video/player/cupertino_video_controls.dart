@@ -7,6 +7,7 @@ import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
+import '../../../l10n/l10n.dart';
 
 // iOS 播放页画面上的控件（docs/design/ios.md §5.20）。
 
@@ -76,7 +77,7 @@ class CupertinoVideoControls extends StatelessWidget {
           child: CupertinoControlsOpacity(
             child: IconTheme.merge(
               data: const IconThemeData(color: Colors.white),
-              child: _buttons(),
+              child: _buttons(context.l10n),
             ),
           ),
         ),
@@ -85,13 +86,13 @@ class CupertinoVideoControls extends StatelessWidget {
           right: insets.right,
           bottom: insets.bottom - (_target - _bar) / 2,
           height: _target,
-          child: _controlBar(),
+          child: _controlBar(context.l10n),
         ),
       ],
     );
   }
 
-  Widget _buttons() {
+  Widget _buttons(AppLocalizations l10n) {
     final size = fullscreen ? 64.0 : 60.0;
     return SizedBox(
       width: fullscreen ? 260 : 220,
@@ -99,7 +100,7 @@ class CupertinoVideoControls extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           CupertinoControlIcon(
-            label: '上一集',
+            label: l10n.previousEpisode,
             icon: Icons.skip_previous_rounded,
             iconSize: 34,
             onPressed: onPrevious,
@@ -107,7 +108,7 @@ class CupertinoVideoControls extends StatelessWidget {
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
             child: CupertinoControlButton(
-              label: state.playing ? '暂停' : '播放',
+              label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
               child: SizedBox.square(
                 dimension: size,
@@ -125,7 +126,7 @@ class CupertinoVideoControls extends StatelessWidget {
             ),
           ),
           CupertinoControlIcon(
-            label: '下一集',
+            label: l10n.nextEpisode,
             icon: Icons.skip_next_rounded,
             iconSize: 34,
             onPressed: onNext,
@@ -135,7 +136,7 @@ class CupertinoVideoControls extends StatelessWidget {
     );
   }
 
-  Widget _controlBar() {
+  Widget _controlBar(AppLocalizations l10n) {
     final max = state.duration.inMilliseconds / 1000;
     final seekable = max > 0;
     Duration at(double seconds) =>
@@ -144,13 +145,13 @@ class CupertinoVideoControls extends StatelessWidget {
         ? onSubtitles == null
               ? null
               : CupertinoControlIcon(
-                  label: '字幕',
+                  label: l10n.subtitles,
                   icon: Icons.subtitles_outlined,
                   iconSize: 20,
                   onPressed: onSubtitles,
                 )
         : CupertinoControlIcon(
-            label: '全屏',
+            label: l10n.fullScreen,
             icon: Icons.fullscreen_rounded,
             iconSize: 22,
             onPressed: onEnterFullscreen,
@@ -190,7 +191,7 @@ class CupertinoVideoControls extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: CupertinoTrackSlider(
-                          label: '播放进度',
+                          label: l10n.playbackProgress,
                           value: (position.inMilliseconds / 1000).clamp(
                             0,
                             seekable ? max : 0,
@@ -200,8 +201,10 @@ class CupertinoVideoControls extends StatelessWidget {
                           thumb: 0,
                           color: Colors.white,
                           trackColor: Colors.white.withValues(alpha: .3),
-                          format: (v) =>
-                              '${formatVideoTime(at(v))}，共 ${formatVideoTime(state.duration)}',
+                          format: (v) => l10n.positionOfTotal(
+                            formatVideoTime(at(v)),
+                            formatVideoTime(state.duration),
+                          ),
                           onChanged: seekable ? (v) => onScrub(at(v)) : null,
                           onChangeEnd: seekable ? (v) => onSeek(at(v)) : null,
                         ),
@@ -253,7 +256,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
             CupertinoGlass(
               style: CupertinoGlassStyle.dark,
               child: CupertinoControlIcon(
-                label: '退出全屏',
+                label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
                 onPressed: onClose,
               ),
@@ -316,7 +319,7 @@ class CupertinoVideoPill extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoGlass(
     style: CupertinoGlassStyle.dark,
     child: CupertinoControlButton(
-      label: '$label，$text',
+      label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,
       child: Container(
         height: 44,

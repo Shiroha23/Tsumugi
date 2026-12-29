@@ -3,6 +3,7 @@ import '../common.dart';
 import 'app_links.dart';
 import 'app_models.dart';
 import 'app_normalization.dart';
+import '../../../core/text/app_text.dart';
 
 enum AppDataOutput { searchItems, banners, links, filterOptions }
 
@@ -137,11 +138,17 @@ AppDataResult normalizeAppDataResult(
 }) {
   if (request.output == AppDataOutput.filterOptions) {
     final options = normalizeFilterOptions(json, log: log);
-    if (options == null) throw const FormatException('应用筛选选项应为数组');
+    if (options == null) {
+      throw AppTextFormatException(
+        const AppText(AppTextId.errFilterOptionsArray),
+      );
+    }
     return AppFilterOptionsResult(options);
   }
   final result = readAppItemsResult(json);
-  if (result == null) throw const FormatException('应用数据应为带 items 数组的对象');
+  if (result == null) {
+    throw AppTextFormatException(const AppText(AppTextId.errAppDataShape));
+  }
   return switch (request.output) {
     AppDataOutput.searchItems => AppSearchItemsResult(
       normalizeSearchItems(
