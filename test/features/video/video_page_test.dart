@@ -519,6 +519,37 @@ void main() {
     await closeVideoApp(tester, app);
   });
 
+  for (final style in AppPlatformStyle.values) {
+    testWidgets('${style.name}：播放不在剧集列表里的下载，离开时保存进度并关闭播放器', (tester) async {
+      const removed = '已移除的一集';
+      final (app, players) = await videoApp(
+        tester,
+        style: style,
+        size: sizeOf(style),
+        downloads: FakeVideoDownloads(
+          (id) async => id == removed ? FakeVideoDownloads.local : null,
+          snapshot: videoDetail(),
+        ),
+        downloaded: [downloadedUnit(removed, '旧的第3集')],
+      );
+      app.router
+          .push(VideoRoutes.episode(videoSource, videoItem, removed))
+          .ignore();
+      await pumpFrames(tester);
+      expect(players.single.starts, [Duration.zero]);
+      players.single.setPosition(_seen);
+      app.router.pop();
+      await pumpFrames(tester, 20);
+      expect(tester.takeException(), isNull);
+      expect(players.single.disposed, isTrue);
+      final progress = await saved(tester, app);
+      expect(progress?.unitId, removed);
+      expect(progress?.unitTitle, '旧的第3集');
+      expect(progress?.position, _seen.inMilliseconds);
+      await closeVideoApp(tester, app);
+    });
+  }
+
   testWidgets('加载中点源名离开，迟到的视频打开后保持暂停', (tester) async {
     final content = Completer<MediaContent>();
     final (app, players) = await videoApp(

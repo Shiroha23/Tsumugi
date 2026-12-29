@@ -62,6 +62,13 @@ class FakeVideoPlayer extends PlatformPlayer {
 
   final starts = <Duration>[];
   int pauses = 0;
+  bool disposed = false;
+
+  @override
+  Future<void> dispose() {
+    disposed = true;
+    return super.dispose();
+  }
 
   @override
   Future<void> open(Playable playable, {bool play = true}) async {

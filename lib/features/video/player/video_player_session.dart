@@ -199,6 +199,11 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
         );
     }
     ref.listenManual(
+      downloadUnitsProvider(widget.sourceId, widget.itemId),
+      (_, next) => _downloads = next.value ?? const [],
+      fireImmediately: true,
+    );
+    ref.listenManual(
       videoPlayerDetailProvider((widget.sourceId, widget.itemId)),
       (_, next) => _onDetail(next),
       fireImmediately: true,
@@ -405,10 +410,8 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
         widget.title;
   }
 
-  /// 这部作品的下载；build 里监听着。
-  List<DownloadUnit> get _downloads =>
-      ref.read(downloadUnitsProvider(widget.sourceId, widget.itemId)).value ??
-      const [];
+  /// 这部作品的下载。离开页面时还要用它报告进度，那时已不能用 ref 读取。
+  List<DownloadUnit> _downloads = const [];
 
   (int, String, String, Duration, bool, bool)? _sessionDescription;
 
