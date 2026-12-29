@@ -454,6 +454,14 @@ void main() {
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
 
+    /// 等菜单打开或收起。菜单开着时播放控件不隐藏，进度条一直在动，
+    /// pumpAndSettle 会一直等到这一集播完、换集后菜单关掉。
+    Future<void> settleMenu(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
     /// 当前清晰度：安卓与 iOS 是「更多」菜单里的选项，Windows 直接显示在按钮上。
     Future<void> expectQuality(
       WidgetTester tester,
@@ -466,10 +474,10 @@ void main() {
       }
       await showInlineBar(tester);
       await tester.tap(findTooltip('更多'));
-      await tester.pumpAndSettle();
+      await settleMenu(tester);
       expect(find.text(label), findsOneWidget, reason: reason);
       await tester.tapAt(const Offset(4, 300));
-      await tester.pumpAndSettle();
+      await settleMenu(tester);
     }
 
     /// 换到清晰度 [label]。给出 [current] 时先核对当前的清晰度：每集只有 6 秒，
@@ -486,9 +494,8 @@ void main() {
       } else {
         await showInlineBar(tester);
         await tester.tap(findTooltip('更多'));
-        await tester.pumpAndSettle();
       }
-      await tester.pumpAndSettle();
+      await settleMenu(tester);
       await tester.tap(find.text(label).last);
       await tester.pump();
       // Material 的 MenuItemButton 在帧末才回调选择，加载圈要到下一帧才出现；
@@ -569,7 +576,7 @@ void main() {
       await showDesktopControls(tester);
       await showInlineBar(tester);
       await tester.tap(findTooltip('字幕'));
-      await tester.pumpAndSettle();
+      await settleMenu(tester);
       await tester.tap(find.text(label).last);
       await tester.pump();
       // 与 chooseQuality 相同：Material 的菜单在帧末才回调选择。
