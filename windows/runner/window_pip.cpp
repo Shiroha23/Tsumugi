@@ -185,6 +185,17 @@ bool WindowPip::InTopStrip(POINT screen) const {
   return screen.y >= 0 && screen.y < Insets(GetDpiForWindow(window_)).bottom;
 }
 
+LRESULT WindowPip::HitTestTop(POINT screen) const {
+  if (!InTopStrip(screen)) return HTCLIENT;
+  RECT client{};
+  GetClientRect(window_, &client);
+  ScreenToClient(window_, &screen);
+  const LONG corner = 2 * Insets(GetDpiForWindow(window_)).bottom;
+  if (screen.x < corner) return HTTOPLEFT;
+  if (screen.x >= client.right - corner) return HTTOPRIGHT;
+  return HTTOP;
+}
+
 void WindowPip::Resize(WPARAM edge, RECT* rect) const {
   const UINT dpi = GetDpiForWindow(window_);
   const RECT insets = Insets(dpi);

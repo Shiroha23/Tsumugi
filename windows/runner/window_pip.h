@@ -23,6 +23,8 @@ class WindowPip {
   // Whether a point is in the top resize strip, which lies inside the client
   // area because the window has no visible caption.
   bool InTopStrip(POINT screen) const;
+  // HTTOP or a top corner in that strip, HTCLIENT elsewhere.
+  LRESULT HitTestTop(POINT screen) const;
   std::optional<LRESULT> Handle(UINT message, WPARAM wp, LPARAM lp,
                                 HWND child);
 

@@ -218,7 +218,8 @@ std::optional<LRESULT> WindowChrome::Handle(UINT message, WPARAM wp, LPARAM lp) 
     POINT point = ScreenPoint(lp);
     const LRESULT edge = DefWindowProc(window_, message, wp, lp);
     if (edge >= HTLEFT && edge <= HTBOTTOMRIGHT) return edge;
-    if (pip_.active() || !PassToFrame(point)) return HTCLIENT;
+    if (pip_.active()) return pip_.HitTestTop(point);
+    if (!PassToFrame(point)) return HTCLIENT;
     ScreenToClient(window_, &point);
     if (!IsZoomed(window_) && point.y < ResizeHeight(window_)) return HTTOP;
     return HTCAPTION;
