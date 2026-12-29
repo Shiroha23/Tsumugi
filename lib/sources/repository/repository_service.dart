@@ -12,6 +12,7 @@ import '../registry/version.dart';
 import 'repository_exception.dart';
 import 'repository_http_client.dart';
 import 'repository_index.dart';
+import '../../core/text/app_text.dart';
 
 /// 一个已订阅的仓库。
 final class SubscribedRepository {
@@ -36,7 +37,10 @@ final class SubscribedRepository {
       addedAt: row.addedAt,
       lastCheckedAt: row.lastCheckedAt,
       lastError: RepositoryErrorKind.values.asNameMap()[row.lastErrorCode],
-      lastErrorMessage: row.lastErrorMessage,
+      lastErrorMessage: switch (row.lastErrorMessage) {
+        null => null,
+        final text => AppText.decode(text),
+      },
       index: index,
     );
   }
@@ -49,7 +53,7 @@ final class SubscribedRepository {
 
   /// 上次检查失败的原因；null 表示成功或尚未检查。
   final RepositoryErrorKind? lastError;
-  final String? lastErrorMessage;
+  final AppText? lastErrorMessage;
 
   /// 上次成功取得的索引。
   final RepositoryIndex? index;
@@ -226,7 +230,7 @@ class RepositoryService {
     if (await _exists(url.toString())) {
       throw RepositoryException(
         RepositoryErrorKind.alreadySubscribed,
-        '已订阅该仓库：$url',
+        AppText(AppTextId.errRepoSubscribed, [url]),
       );
     }
     return _fetch(url);
@@ -247,7 +251,7 @@ class RepositoryService {
         if (await _exists(url)) {
           throw RepositoryException(
             RepositoryErrorKind.alreadySubscribed,
-            '已订阅该仓库：$url',
+            AppText(AppTextId.errRepoSubscribed, [url]),
           );
         }
         final now = _clock();
@@ -280,13 +284,16 @@ class RepositoryService {
     } on RepositoryException catch (e) {
       error = e;
     } on Object catch (e) {
-      error = RepositoryException(RepositoryErrorKind.network, '$e');
+      error = RepositoryException(
+        RepositoryErrorKind.network,
+        AppText.raw('$e'),
+      );
     }
     await (_db.update(_t)..where((t) => t.url.equals(url))).write(
       SourceRepositoriesCompanion(
         lastCheckedAt: Value(_clock()),
         lastErrorCode: Value(error?.kind.name),
-        lastErrorMessage: Value(error?.message),
+        lastErrorMessage: Value(error?.message.encode()),
         name: index == null ? const Value.absent() : Value(index.name),
         indexJson: index == null ? const Value.absent() : Value(index.rawJson),
         indexSha256: index == null ? const Value.absent() : Value(index.sha256),
@@ -318,7 +325,7 @@ class RepositoryService {
     if (!entry.apiSupported) {
       throw RepositoryException(
         RepositoryErrorKind.unsupportedApiVersion,
-        '「${entry.name}」需要更新版本的客户端（apiVersion ${entry.apiVersion}）',
+        AppText(AppTextId.errEntryNewerApp, [entry.name, entry.apiVersion]),
       );
     }
     final existing = await _registry.get(entry.id);
@@ -327,9 +334,12 @@ class RepositoryService {
             RepositoryEntryState.otherOrigin) {
       throw RepositoryException(
         RepositoryErrorKind.otherOrigin,
-        '已安装的「${existing.name}」来自'
-        '${existing.origin.kind == SourceOriginKind.local ? '本地导入' : '其他仓库'}，'
-        '不能由这个仓库安装或更新。如需改用这个仓库的版本，请先删除已安装的源。',
+        AppText(
+          existing.origin.kind == SourceOriginKind.local
+              ? AppTextId.errOriginLocalInstall
+              : AppTextId.errOriginOtherInstall,
+          [existing.name],
+        ),
       );
     }
     final res = await _http.get(
@@ -340,7 +350,7 @@ class RepositoryService {
     if (hash != entry.sha256) {
       throw RepositoryException(
         RepositoryErrorKind.hashMismatch,
-        '「${entry.name}」的清单与仓库索引中的 sha256 不符，已拒绝安装',
+        AppText(AppTextId.errShaMismatch, [entry.name]),
       );
     }
     // 先与条目比对（在按清单 id 查已装源之前），错误信息才指向真正的问题。
@@ -349,16 +359,25 @@ class RepositoryService {
       rawBytes: res.bytes,
     ).manifest;
     final mismatched = [
-      if (m.id != entry.id) 'id（索引 ${entry.id}，清单 ${m.id}）',
+      if (m.id != entry.id)
+        AppText(AppTextId.errMismatchField, ['id', entry.id, m.id]),
       if (m.version != entry.version)
-        'version（索引 ${entry.version}，清单 ${m.version}）',
+        AppText(AppTextId.errMismatchField, [
+          'version',
+          entry.version,
+          m.version,
+        ]),
       if (m.apiVersion != entry.apiVersion)
-        'apiVersion（索引 ${entry.apiVersion}，清单 ${m.apiVersion}）',
+        AppText(AppTextId.errMismatchField, [
+          'apiVersion',
+          entry.apiVersion,
+          m.apiVersion,
+        ]),
     ];
     if (mismatched.isNotEmpty) {
       throw RepositoryException(
         RepositoryErrorKind.manifestMismatch,
-        '清单与仓库索引不一致：${mismatched.join('、')}，已拒绝安装',
+        AppText(AppTextId.errManifestMismatch, [mismatched]),
       );
     }
     final preview = await _registry.prepareImportBytes(

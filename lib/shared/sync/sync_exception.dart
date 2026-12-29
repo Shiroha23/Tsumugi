@@ -1,3 +1,5 @@
+import '../../core/text/app_text.dart';
+
 /// 同步失败的类别。
 enum SyncError {
   /// 未配置或配置无效（地址、目录、缺少密码）。
@@ -25,12 +27,12 @@ enum SyncError {
   conflict,
 }
 
-/// 同步失败；[message] 是给用户看的中文说明。
+/// 同步失败；[message] 是给用户看的说明。
 class SyncException implements Exception {
   const SyncException(this.error, this.message);
 
   final SyncError error;
-  final String message;
+  final AppText message;
 
   @override
   String toString() => 'SyncException(${error.name}: $message)';

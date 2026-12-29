@@ -1,4 +1,5 @@
 import 'manifest.dart';
+import '../../core/text/app_text.dart';
 
 /// 源设置（docs/source-spec.md §1.1）支持的控件类型。
 enum SourceSettingType {
@@ -55,35 +56,45 @@ extension SourceSettingX on SourceSetting {
 }
 
 /// 校验清单的 `settings`（由 [SourceManifest.validate] 调用），返回错误信息。
-List<String> validateSettingDefinitions(List<SourceSetting> settings) {
-  final errors = <String>[];
+List<AppText> validateSettingDefinitions(List<SourceSetting> settings) {
+  final errors = <AppText>[];
   final seen = <String>{};
   for (final s in settings) {
     final where = 'settings.${s.key}';
     if (!_keyPattern.hasMatch(s.key)) {
-      errors.add('settings 的 key 只能包含 [A-Za-z0-9_]，长度 1–64: ${s.key}');
+      errors.add(AppText(AppTextId.errSettingKey, [s.key]));
     } else if (!seen.add(s.key)) {
-      errors.add('settings 的 key 重复: ${s.key}');
+      errors.add(AppText(AppTextId.errSettingKeyDuplicate, [s.key]));
     }
-    if (s.label.trim().isEmpty) errors.add('$where 的 label 不能为空');
+    if (s.label.trim().isEmpty) {
+      errors.add(AppText(AppTextId.errSettingLabel, [where]));
+    }
     switch (s.kind) {
       case SourceSettingType.select:
         if (s.options.isEmpty) {
-          errors.add('$where 为 select 时 options 不能为空');
+          errors.add(AppText(AppTextId.errSettingOptionsEmpty, [where]));
         } else if (s.options.any((o) => o.isEmpty)) {
-          errors.add('$where 的 options 不能包含空字符串');
+          errors.add(AppText(AppTextId.errSettingOptionBlank, [where]));
         } else if (s.options.toSet().length != s.options.length) {
-          errors.add('$where 的 options 不能重复');
+          errors.add(AppText(AppTextId.errSettingOptionDuplicate, [where]));
         }
       case SourceSettingType.switchType || SourceSettingType.text || null:
     }
     final def = s.defaultValue;
     if (s.kind != null && def != null && !s.accepts(def)) {
       errors.add(switch (s.kind!) {
-        SourceSettingType.select => '$where 的 default 不在 options 中: $def',
-        SourceSettingType.switchType => '$where 的 default 必须是布尔值',
-        SourceSettingType.text =>
-          '$where 的 default 必须是不含控制字符、最长 $maxSettingTextLength 字符的字符串',
+        SourceSettingType.select => AppText(AppTextId.errSettingDefaultOption, [
+          where,
+          def,
+        ]),
+        SourceSettingType.switchType => AppText(
+          AppTextId.errSettingDefaultBool,
+          [where],
+        ),
+        SourceSettingType.text => AppText(AppTextId.errSettingDefaultText, [
+          where,
+          maxSettingTextLength,
+        ]),
       });
     }
   }

@@ -5,6 +5,7 @@ import '../model/app_structure.dart';
 import '../model/common.dart';
 import '../model/manifest.dart';
 import '../model/source_settings.dart';
+import '../../core/text/app_text.dart';
 
 /// 源的安装来源。
 final class SourceOrigin {
@@ -67,7 +68,7 @@ final class InstalledSource {
   /// 原因写入 [loadError]，其余字段仍可用于列表展示与删除。
   factory InstalledSource.fromRow(InstalledSourceRow row) {
     SourceManifest? manifest;
-    String? error;
+    AppText? error;
     try {
       manifest = SourceManifest.fromJson(
         jsonDecode(row.manifestJson) as Map<String, dynamic>,
@@ -75,10 +76,10 @@ final class InstalledSource {
       final errors = manifest.validate();
       if (errors.isNotEmpty) {
         manifest = null;
-        error = errors.join('\n');
+        error = AppText.lines(errors);
       }
     } catch (e) {
-      error = '清单无法解析：$e';
+      error = AppText(AppTextId.errManifestParse, [e]);
     }
     return InstalledSource(
       id: row.id,
@@ -124,7 +125,7 @@ final class InstalledSource {
 
   /// 数据库中保存的用户设置原值（未按清单过滤）。读取请用 [settings]。
   final Map<String, Object?> storedSettings;
-  final String? loadError;
+  final AppText? loadError;
 
   /// 每个设置项的有效值（docs/source-spec.md §1.1）；清单不可用时为空。
   Map<String, Object?> get settings {

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/features/sources/import_source_dialog.dart';
 import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/source_permissions.dart';
@@ -36,7 +37,10 @@ class _Repositories implements RepositoryService {
 
   @override
   Future<RepositoryIndex> fetchIndex(String input) async => fail
-      ? throw RepositoryException(RepositoryErrorKind.network, '无法连接')
+      ? throw RepositoryException(
+          RepositoryErrorKind.network,
+          AppText.raw('无法连接'),
+        )
       : RepositoryIndex(
           rawJson: '{}',
           sha256: '0' * 64,

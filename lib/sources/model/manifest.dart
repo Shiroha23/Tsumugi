@@ -4,6 +4,7 @@ import '../../core/network/host_policy.dart';
 import 'common.dart';
 import 'cover_shape.dart';
 import 'source_settings.dart';
+import '../../core/text/app_text.dart';
 
 part 'manifest.freezed.dart';
 part 'manifest.g.dart';
@@ -89,18 +90,22 @@ abstract class SourceManifest with _$SourceManifest {
   static final _idPattern = RegExp(r'^[a-z0-9._-]+$');
 
   /// 返回所有校验错误；为空表示通过。
-  List<String> validate() {
-    final errors = <String>[];
+  List<AppText> validate() {
+    final errors = <AppText>[];
     if (!supportedApiVersions.contains(apiVersion)) {
-      errors.add('不支持的 apiVersion: $apiVersion');
+      errors.add(AppText(AppTextId.errManifestApiVersion, [apiVersion]));
     }
-    if (!_idPattern.hasMatch(id)) errors.add('id 只能包含 [a-z0-9._-]: $id');
-    if (name.trim().isEmpty) errors.add('name 不能为空');
+    if (!_idPattern.hasMatch(id)) {
+      errors.add(AppText(AppTextId.errManifestId, [id]));
+    }
+    if (name.trim().isEmpty) {
+      errors.add(const AppText(AppTextId.errManifestName));
+    }
     final base = Uri.tryParse(baseUrl);
     if (base == null ||
         !(base.isScheme('http') || base.isScheme('https')) ||
         base.host.isEmpty) {
-      errors.add('baseUrl 必须是 http(s) 绝对地址: $baseUrl');
+      errors.add(AppText(AppTextId.errManifestBaseUrl, [baseUrl]));
     } else if (loginUrl != null) {
       final login = _resolveLoginUrl(base);
       if (login == null ||
@@ -108,26 +113,26 @@ abstract class SourceManifest with _$SourceManifest {
             baseUrl: base,
             allowedHosts: allowedHosts,
           ).isAllowed(login)) {
-        errors.add('loginUrl 必须是白名单内的 http(s) 地址: $loginUrl');
+        errors.add(AppText(AppTextId.errManifestLoginUrl, [loginUrl]));
       }
     }
     if (loginStorageKeys.length > 16) {
-      errors.add('loginStorageKeys 最多声明 16 个键');
+      errors.add(const AppText(AppTextId.errManifestKeysMax));
     }
     if (loginStorageKeys.toSet().length != loginStorageKeys.length) {
-      errors.add('loginStorageKeys 不能包含重复的键');
+      errors.add(const AppText(AppTextId.errManifestKeysDuplicate));
     }
     if (loginStorageKeys.any(
       (key) => _loginStorageKeyPattern.firstMatch(key)?.end != key.length,
     )) {
-      errors.add('loginStorageKeys 的键必须包含 1–64 个字符，且只能使用 [A-Za-z0-9_.:@/-]');
+      errors.add(const AppText(AppTextId.errManifestKeysFormat));
     }
     errors.addAll(validateSettingDefinitions(settings));
     switch (engine) {
       case SourceEngine.declarative when rules == null:
-        errors.add('engine=declarative 时必须提供 rules');
+        errors.add(const AppText(AppTextId.errManifestRules));
       case SourceEngine.script when script == null || script!.trim().isEmpty:
-        errors.add('engine=script 时必须提供 script');
+        errors.add(const AppText(AppTextId.errManifestScript));
       default:
     }
     return errors;
@@ -164,7 +169,7 @@ Object? _readLoginStorageKeys(Map<dynamic, dynamic> json, String key) {
   if (!json.containsKey(key)) return null;
   final value = json[key];
   if (value is! List || value.any((item) => item is! String)) {
-    throw const FormatException('loginStorageKeys 必须是字符串数组');
+    throw AppTextFormatException(const AppText(AppTextId.errManifestKeysArray));
   }
   return value;
 }

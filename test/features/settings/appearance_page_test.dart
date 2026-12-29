@@ -106,7 +106,13 @@ void main() {
             ),
           );
         }
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('appearance-theme-mode')),
+            matching: find.byIcon(Icons.check_rounded),
+          ),
+          findsOneWidget,
+        );
       }
 
       expectSelected('自动');

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import '../encoding/charset_sniffing.dart';
 import '../encoding/text_decoding.dart';
+import '../../core/text/app_text.dart';
 
 enum SubtitleFormat {
   srt,
@@ -33,7 +34,7 @@ enum SubtitleFormat {
 class SubtitleFormatException implements Exception {
   const SubtitleFormatException(this.message);
 
-  final String message;
+  final AppText message;
 
   @override
   String toString() => 'SubtitleFormatException: $message';
@@ -220,7 +221,7 @@ String decodeSubtitle(
   }
   final text = decodeBytes(bytes, encoding);
   if (text.contains('\u0000')) {
-    throw const SubtitleFormatException('字幕文件不是文本');
+    throw const SubtitleFormatException(AppText(AppTextId.errSubtitleNotText));
   }
   return text;
 }
@@ -255,11 +256,16 @@ SubtitleFormat? sniffSubtitleFormat(String text) {
 SubtitleDocument parseSubtitle(String text, {SubtitleFormat? declared}) {
   final format = sniffSubtitleFormat(text);
   if (format == null) {
-    throw const SubtitleFormatException('无法识别的字幕格式');
+    throw const SubtitleFormatException(
+      AppText(AppTextId.errSubtitleFormatUnknown),
+    );
   }
   if (declared != null && declared != format) {
     throw SubtitleFormatException(
-      '字幕格式与声明不符（声明 ${declared.name}，实际 ${format.name}）',
+      AppText(AppTextId.errSubtitleFormatMismatch, [
+        declared.name,
+        format.name,
+      ]),
     );
   }
   final body = _stripBom(text);
@@ -268,7 +274,9 @@ SubtitleDocument parseSubtitle(String text, {SubtitleFormat? declared}) {
     SubtitleFormat.vtt => _parseVtt(body),
     SubtitleFormat.ass => _parseAss(body),
   };
-  if (cues.isEmpty) throw const SubtitleFormatException('字幕文件中没有有效的字幕');
+  if (cues.isEmpty) {
+    throw const SubtitleFormatException(AppText(AppTextId.errSubtitleEmpty));
+  }
   // 稳定排序：同一开始时间保持文件中的顺序。
   final indexed = cues.indexed.toList()
     ..sort((a, b) {
@@ -317,7 +325,7 @@ WebVttSegment parseWebVttSegment(String text) {
   final body = _stripBom(text);
   if (sniffSubtitleFormat(body) != SubtitleFormat.vtt) {
     throw const SubtitleFormatException(
-      '\u5B57\u5E55\u5206\u7247\u4E0D\u662F WebVTT',
+      AppText(AppTextId.errSubtitleSegmentNotVtt),
     );
   }
   return WebVttSegment(_parseVtt(body), webVttTimestampMap(body));

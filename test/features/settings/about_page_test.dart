@@ -19,6 +19,7 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 import '../../sources/runtime/runtime_support.dart';
 import '../../tooltip_finder.dart';
 import '../app_harness.dart';
+import '../../support/l10n.dart';
 
 /// 直接从仓库的 `assets/` 读取，验证引用的许可证文件确实存在。
 class _DiskBundle extends CachingAssetBundle {
@@ -58,6 +59,7 @@ void main() {
       final entries = await nativeLicenseEntries(
         _DiskBundle(),
         TargetPlatform.windows,
+        zh,
       ).toList();
       String header(String name) => entries
           .firstWhere((e) => e.packages.contains(name))
@@ -123,6 +125,7 @@ void main() {
       final text = await nativeLicenseEntries(
         _DiskBundle(),
         TargetPlatform.android,
+        zh,
       ).firstWhere((e) => e.packages.contains('material_3_expressive'));
       expect(
         text.paragraphs.map((p) => p.text).join('\n'),
@@ -149,7 +152,11 @@ void main() {
         TargetPlatform.android,
         TargetPlatform.iOS,
       ]) {
-        final entries = await nativeLicenseEntries(bundle, platform).toList();
+        final entries = await nativeLicenseEntries(
+          bundle,
+          platform,
+          zh,
+        ).toList();
         final names = entries.expand((e) => e.packages).toSet();
         expect(names, containsAll(['Tsumugi', 'mpv (libmpv)', 'FFmpeg']));
         final ffmpeg = entries.firstWhere((e) => e.packages.contains('FFmpeg'));
@@ -160,12 +167,14 @@ void main() {
       final android = await nativeLicenseEntries(
         bundle,
         TargetPlatform.android,
+        zh,
       ).expand((e) => e.packages).toList();
       expect(android, contains('media-kit-android-helper'));
       expect(android, isNot(contains('ANGLE')));
       final windows = await nativeLicenseEntries(
         bundle,
         TargetPlatform.windows,
+        zh,
       ).expand((e) => e.packages).toList();
       expect(windows, containsAll(['ANGLE', 'libplacebo']));
       expect(windows, isNot(contains('uchardet')));
@@ -173,6 +182,7 @@ void main() {
       final ios = await nativeLicenseEntries(
         bundle,
         TargetPlatform.iOS,
+        zh,
       ).expand((e) => e.packages).toList();
       expect(ios, containsAll(['libplacebo', 'libass', 'dav1d']));
       expect(ios, isNot(contains('ANGLE')));

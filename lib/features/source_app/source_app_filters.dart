@@ -15,10 +15,11 @@ import '../../shared/widgets/window_class.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/app_structure.dart';
-import '../../sources/runtime/source_error_text.dart';
+import '../../shared/source_error_text.dart';
 import 'fluent_horizontal_scroll.dart';
 import 'material_source_app.dart';
 import 'source_app_controller.dart';
+import '../../l10n/l10n.dart';
 
 class SourceAppFilters extends StatelessWidget {
   const SourceAppFilters({
@@ -73,8 +74,10 @@ class SourceAppFilters extends StatelessWidget {
     final changed = hidden.where((filter) => filter.changed).length;
     return AppPageAction.bar(
       AppBarItem(
-        label: '筛选',
-        text: changed == 0 ? '筛选' : '筛选 · $changed',
+        label: context.l10n.filter,
+        text: changed == 0
+            ? context.l10n.filter
+            : context.l10n.filterCount(changed),
         onPressed: () => SourceAppFilters(
           page: page,
           controller: controller,
@@ -150,7 +153,7 @@ class SourceAppFilters extends StatelessWidget {
                       SizedBox(width: materialSourceGutter(sheetContext)),
                       Expanded(
                         child: Text(
-                          '更多筛选',
+                          context.l10n.moreFilters,
                           style: Theme.of(sheetContext).textTheme.titleLarge,
                         ),
                       ),
@@ -158,7 +161,9 @@ class SourceAppFilters extends StatelessWidget {
                       const SizedBox(width: 16),
                       Expanded(
                         child: Text(
-                          cupertino ? '筛选' : '更多筛选',
+                          cupertino
+                              ? context.l10n.filter
+                              : context.l10n.moreFilters,
                           style: cupertino
                               ? AppTypography.of(sheetContext).groupTitle
                               : null,
@@ -166,7 +171,7 @@ class SourceAppFilters extends StatelessWidget {
                       ),
                     ],
                     AppIconButton(
-                      label: '关闭',
+                      label: context.l10n.close,
                       onPressed: close,
                       icon: const Icon(Icons.close),
                     ),
@@ -269,12 +274,20 @@ class SourceAppFilters extends StatelessWidget {
                   ? AppActionChip(
                       avatar: const Icon(Icons.tune),
                       onPressed: () => openSheet(context),
-                      label: Text(changed == 0 ? '更多筛选' : '更多筛选 · $changed'),
+                      label: Text(
+                        changed == 0
+                            ? context.l10n.moreFilters
+                            : context.l10n.moreFiltersCount(changed),
+                      ),
                     )
                   : AppButton(
                       variant: AppButtonVariant.text,
                       onPressed: () => openSheet(context),
-                      child: Text(changed == 0 ? '更多筛选' : '更多筛选（$changed）'),
+                      child: Text(
+                        changed == 0
+                            ? context.l10n.moreFilters
+                            : context.l10n.moreFiltersCountLabel(changed),
+                      ),
                     ),
             ),
         ],
@@ -355,11 +368,11 @@ class _FilterGroup extends StatelessWidget {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: AppTooltip(
-                  message: describeSourceError(error).title,
+                  message: describeSourceError(error, context.l10n).title,
                   child: AppButton(
                     variant: AppButtonVariant.text,
                     onPressed: onRetry,
-                    child: const Text('重试'),
+                    child: Text(context.l10n.retry),
                   ),
                 ),
               ),
@@ -428,7 +441,9 @@ class _FilterGroup extends StatelessWidget {
             child: SourceErrorView(
               error: error,
               compact: true,
-              compactMessage: '「${filter.definition.name}」加载失败',
+              compactMessage: context.l10n.filterLoadFailed(
+                filter.definition.name,
+              ),
               onRetry: onRetry,
             ),
           )

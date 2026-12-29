@@ -8,6 +8,7 @@ import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/platform_style.dart';
 import 'material_settings_page.dart';
 import '../../shared/video/video_settings.dart';
+import '../../l10n/l10n.dart';
 
 /// 「视频」设置（Android / iOS 的后台播放开关）。Windows 不提供这一页
 /// （始终在后台继续播放，docs/design/windows.md §5.7），路由会重定向回设置根页。
@@ -60,7 +61,10 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
       if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
         setState(() => _failed = true);
       } else {
-        showAppMessage(context, content: Text('无法保存视频设置'));
+        showAppMessage(
+          context,
+          content: Text(context.l10n.videoSettingsSaveFailed),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -71,16 +75,17 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
   Widget build(BuildContext context) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return MaterialSettingsPage(
-        title: '视频',
+        title: context.l10n.video,
         children: [
-          const AppGroupTitle('播放', padding: EdgeInsets.fromLTRB(4, 0, 4, 8)),
+          AppGroupTitle(
+            context.l10n.playback,
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
+          ),
           AppSettingsGroup(
             children: [
               AppSwitchTile(
-                title: const Text('后台继续播放'),
-                subtitle: const Text(
-                  '切到后台或锁屏时继续播放声音，并在锁屏和通知栏显示播放控件。下次打开播放页时生效。',
-                ),
+                title: Text(context.l10n.backgroundPlayback),
+                subtitle: Text(context.l10n.backgroundPlaybackNoteAndroid),
                 value: _settings?.backgroundPlayback ?? false,
                 onChanged: _settings == null || _saving
                     ? null
@@ -92,18 +97,18 @@ class _VideoSettingsPageState extends ConsumerState<VideoSettingsPage> {
       );
     }
     return CupertinoGroupedPage(
-      title: '视频',
+      title: context.l10n.video,
       children: [
         CupertinoGroup(
-          footer: '切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和控制中心显示播放控件。下次打开播放页时生效。',
+          footer: context.l10n.backgroundPlaybackNoteIos,
           children: [
             AppSwitchTile(
-              title: const Text('后台继续播放'),
+              title: Text(context.l10n.backgroundPlayback),
               subtitle: _failed
                   ? Semantics(
                       liveRegion: true,
                       child: Text(
-                        '无法保存，请再试一次',
+                        context.l10n.saveFailedRetry,
                         style: TextStyle(
                           color: AppleColors.red.resolveFrom(context),
                         ),

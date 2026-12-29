@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/video/subtitle_providers.dart';
 import '../../../sources/model/content.dart';
 import 'video_playback.dart';
+import '../../../l10n/l10n.dart';
 
 /// 播放页的字幕选择（architecture §5.2「字幕」、§6.4.7）。
 sealed class SubtitleChoice {
@@ -82,6 +83,19 @@ class EmbeddedSubtitle {
 String? _nonEmpty(String? s) {
   final t = s?.trim();
   return t == null || t.isEmpty ? null : t;
+}
+
+final _unnamedSubtitle = RegExp(r'^(内嵌)?字幕 (\d+)( \d+)?$');
+
+/// 字幕标签在界面上的文字。标签会记进偏好并用来匹配，不随语言变化。
+String subtitleText(AppLocalizations l10n, String label) {
+  final match = _unnamedSubtitle.firstMatch(label);
+  if (match == null) return label;
+  final number = match[2]!;
+  return (match[1] == null
+          ? l10n.subtitleNumber(number)
+          : l10n.embeddedSubtitleNumber(number)) +
+      (match[3] ?? '');
 }
 
 /// 外挂字幕的标签：`lang`，缺省为“字幕 n”。

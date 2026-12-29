@@ -9,6 +9,7 @@ import 'package:tsumugi/sources/registry/manifest_import.dart';
 import 'package:tsumugi/sources/registry/source_registry.dart';
 
 import '../../core/storage/test_database.dart';
+import '../../support/l10n.dart';
 
 Map<String, dynamic> _fixture([String engine = 'declarative']) => jsonDecode(
   File('test/fixtures/sources/app_${engine}_comic.json').readAsStringSync(),
@@ -242,7 +243,7 @@ void main() {
       final result = parseAppStructure(manifest);
       expect(result.structure, isNull);
       expect(result.versionTooHigh, isFalse);
-      expect(result.problems, contains(contains(problem)));
+      expect(result.problems, contains(saysZh(contains(problem))));
       expect(manifest.validate(), isEmpty);
     });
   }
@@ -253,7 +254,7 @@ void main() {
     _set(json, '$selection.default', 'v' * 257);
     final result = parseAppStructure(SourceManifest.fromJson(json));
     expect(result.structure, isNull);
-    expect(result.problems, contains(contains('value 最多 256 字符')));
+    expect(result.problems, contains(saysZh(contains('value 最多 256 字符'))));
   });
 
   test('超大数组与超长键不会放大诊断', () {
@@ -284,8 +285,11 @@ void main() {
       final result = parseAppStructure(SourceManifest.fromJson(json));
       expect(result.structure, isNull);
       expect(result.problems.length, lessThanOrEqualTo(maxAppProblems + 1));
-      expect(result.problems.last, startsWith('另有 '));
-      final total = result.problems.fold<int>(0, (n, p) => n + p.length);
+      expect(result.problems.last, saysZh(startsWith('另有 ')));
+      final total = result.problems.fold<int>(
+        0,
+        (n, p) => n + zhText(p).length,
+      );
       expect(total, lessThan(10000));
     }
   });
@@ -296,7 +300,7 @@ void main() {
     _set(json, '$home.sections.3.limit', 0);
     expect(
       parseAppStructure(SourceManifest.fromJson(json)).problems,
-      contains(contains('limit 必须是 1–30')),
+      contains(saysZh(contains('limit 必须是 1–30'))),
     );
   });
 
@@ -321,7 +325,7 @@ void main() {
       _set(json, data, malformed);
       final result = parseAppStructure(SourceManifest.fromJson(json));
       expect(result.structure, isNull);
-      expect(result.problems, contains(startsWith(data)));
+      expect(result.problems, contains(saysZh(startsWith(data))));
     }
   });
 
@@ -336,7 +340,10 @@ void main() {
     _set(json, '$section.type', 'unknown');
     expect(
       parseAppStructure(SourceManifest.fromJson(json)).problems,
-      containsAll([contains('tabs[0].page'), contains('sections[0].type')]),
+      containsAll([
+        saysZh(contains('tabs[0].page')),
+        saysZh(contains('sections[0].type')),
+      ]),
     );
   });
 
@@ -386,7 +393,10 @@ void main() {
       if (future) {
         // 版本过高不是问题（§9.7）：预览不提示，诊断只留作调试信息。
         expect(preview.warnings, isEmpty);
-        expect(preview.parsed.appParse.problems.single, contains('当前客户端仅支持'));
+        expect(
+          preview.parsed.appParse.problems.single,
+          saysZh(contains('当前客户端仅支持')),
+        );
       } else {
         expect(preview.warnings, preview.parsed.appParse.problems);
         expect(preview.warnings, isNotEmpty);

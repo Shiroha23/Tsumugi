@@ -26,6 +26,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../../../core/storage/test_database.dart';
 import '../../../shared/image/image_fakes.dart';
 import '../../../tooltip_finder.dart';
+import '../../../support/l10n.dart';
 
 const _sourceId = 'com.example.comic';
 const _itemId = '/comic/book/1';
@@ -192,7 +193,7 @@ void main() {
       find.byType(AppSlider),
       find.widgetWithText(AppButton, '下一章'),
       find.byType(VerticalDivider),
-      find.text(ReaderMode.leftToRight.label),
+      find.text(ReaderMode.leftToRight.label(zh)),
     ];
     final positions = [
       for (final control in controls) tester.getRect(control).left,
@@ -257,7 +258,7 @@ void main() {
 
       Future<void> switchMode(ReaderMode mode, {bool wait = false}) async {
         final before = last().pageIndex;
-        await select(tester, mouse, mode.label, wait: wait);
+        await select(tester, mouse, mode.label(zh), wait: wait);
         expect(prefs.value.mode, mode);
         expect(last().pageIndex, before);
         if (mode.isPaged) {

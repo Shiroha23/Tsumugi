@@ -12,6 +12,7 @@ import '../sources/cleared_sessions.dart';
 import '../sources/labels.dart';
 import '../sources/source_actions.dart';
 import '../sources/source_monogram.dart';
+import '../../l10n/l10n.dart';
 
 class SourceTitle extends ConsumerWidget {
   const SourceTitle({super.key, required this.source, this.large = false});
@@ -40,7 +41,7 @@ class SourceTitle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final source = this.source;
-    if (source == null) return const Text('源主页');
+    if (source == null) return Text(context.l10n.sourceHome);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return Row(
         spacing: 12,
@@ -70,7 +71,7 @@ class SourceTitle extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   )
-                : AppPageTitle(source.name, source.type.label),
+                : AppPageTitle(source.name, source.type.label(context.l10n)),
           ),
         ],
       );
@@ -87,7 +88,7 @@ class SourceTitle extends ConsumerWidget {
           Semantics(
             liveRegion: true,
             child: Text(
-              ClearedSessions.label,
+              context.l10n.cookiesCleared,
               style: AppTypography.of(context).supporting,
             ),
           ),
@@ -107,7 +108,9 @@ class SourceTitle extends ConsumerWidget {
               Semantics(
                 liveRegion: cleared,
                 child: Text(
-                  cleared ? ClearedSessions.label : source.type.label,
+                  cleared
+                      ? context.l10n.cookiesCleared
+                      : source.type.label(context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium,
@@ -137,7 +140,7 @@ class SourceMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
       AppMenuButton<VoidCallback>(
-        tooltip: '源菜单',
+        tooltip: context.l10n.sourceMenu,
         onSelected: (action) => action(),
         items: _items(context, ref),
       );
@@ -147,7 +150,7 @@ class SourceMenu extends ConsumerWidget {
       AppPageAction.custom(
         this,
         bar: AppBarItem(
-          label: '源菜单',
+          label: context.l10n.sourceMenu,
           icon: Icons.more_horiz,
           menu: _items(context, ref),
         ),
@@ -157,15 +160,29 @@ class SourceMenu extends ConsumerWidget {
     final actions = SourceActions(context, ref);
     return [
       if (onRefresh case final refresh?)
-        AppMenuItem(value: refresh, label: '刷新', icon: Icons.refresh),
+        AppMenuItem(
+          value: refresh,
+          label: context.l10n.refresh,
+          icon: Icons.refresh,
+        ),
       if (onExitSearch case final exit?)
-        AppMenuItem(value: exit, label: '退出源内搜索', icon: Icons.close),
-      AppMenuItem(value: () => actions.openLogin(source), label: '登录 / 打开网页'),
+        AppMenuItem(
+          value: exit,
+          label: context.l10n.exitSourceSearch,
+          icon: Icons.close,
+        ),
+      AppMenuItem(
+        value: () => actions.openLogin(source),
+        label: context.l10n.loginOrOpenWeb,
+      ),
       if (SourceActions.hasSettings(source))
-        AppMenuItem(value: () => actions.openSettings(source), label: '源设置'),
+        AppMenuItem(
+          value: () => actions.openSettings(source),
+          label: context.l10n.sourceSettings,
+        ),
       AppMenuItem(
         value: () => actions.confirmClearSession(source),
-        label: '清除 Cookie 与登录状态',
+        label: context.l10n.clearCookiesAndLogin,
         isDestructive: true,
       ),
     ];

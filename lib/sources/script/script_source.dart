@@ -15,6 +15,7 @@ import '../source.dart';
 import '../source_call.dart';
 import 'script_host.dart';
 import 'script_ui.dart';
+import '../../core/text/app_text.dart';
 
 export 'script_host.dart' show ScriptHostLimits;
 export 'script_ui.dart';
@@ -54,7 +55,7 @@ class ScriptSource implements Source, UserWaitReporting {
     if (manifest.engine != SourceEngine.script) {
       throw const SourceException(
         SourceErrorCode.unsupported,
-        'engine 不是 script',
+        AppText(AppTextId.errNotScript),
       );
     }
     final errors = manifest.validate();
@@ -65,7 +66,7 @@ class ScriptSource implements Source, UserWaitReporting {
     if (_looksLikePath(script)) {
       throw const SourceException(
         SourceErrorCode.unsupported,
-        '尚不支持以相对路径引用脚本，请把脚本内联到清单的 script 字段',
+        AppText(AppTextId.errScriptPath),
       );
     }
 
@@ -115,12 +116,15 @@ class ScriptSource implements Source, UserWaitReporting {
       final mapped = _toSourceException(e);
       throw SourceException(
         mapped.code,
-        '脚本加载失败: ${mapped.message}',
+        AppText(AppTextId.errScriptLoad, [mapped.message]),
         mapped.status,
       );
     } on Object catch (e) {
       source.dispose();
-      throw SourceException(SourceErrorCode.parse, '脚本加载失败: $e');
+      throw SourceException(
+        SourceErrorCode.parse,
+        AppText(AppTextId.errScriptLoad, [e]),
+      );
     }
     return source;
   }
@@ -158,7 +162,9 @@ class ScriptSource implements Source, UserWaitReporting {
 
   @override
   Future<List<ExploreCategory>> explore() => _run('explore', const [], (v) {
-    if (v is! List) throw const FormatException('explore() 应返回数组');
+    if (v is! List) {
+      throw AppTextFormatException(const AppText(AppTextId.errExploreReturn));
+    }
     return [
       for (final c in v)
         ExploreCategory.fromJson({
@@ -246,7 +252,10 @@ class ScriptSource implements Source, UserWaitReporting {
     final ticket = SourceCallTicket.current;
     final result = _tail.then((_) async {
       if (_disposed) {
-        throw const SourceException(SourceErrorCode.unsupported, '源已释放');
+        throw const SourceException(
+          SourceErrorCode.unsupported,
+          AppText(AppTextId.errSourceReleased),
+        );
       }
       // 排队期间已被取消（如界面超时）：不再执行，队列继续往下走。
       if (ticket != null && ticket.cancelled) {
@@ -274,7 +283,10 @@ class ScriptSource implements Source, UserWaitReporting {
       } on SourceException {
         rethrow;
       } on Object catch (e) {
-        throw SourceException(SourceErrorCode.parse, '$export() 的返回值无效: $e');
+        throw SourceException(
+          SourceErrorCode.parse,
+          AppText(AppTextId.errExportReturn, [export, e]),
+        );
       }
     });
     _tail = result.then<void>((_) {}, onError: (_) {});
@@ -304,7 +316,11 @@ class ScriptSource implements Source, UserWaitReporting {
     // 未捕获的普通 JS 异常、未知错误码：视为脚本未能解析出结果。
     return SourceException(
       code ?? SourceErrorCode.parse,
-      code == null && e.code != null ? '${e.code}: ${e.message}' : e.message,
+      code == null && e.code != null
+          ? '${e.code}: ${e.message}'
+          : e.message == undeclaredLoginKeyMessage
+          ? const AppText(AppTextId.errUndeclaredLoginKey)
+          : e.message,
       code == SourceErrorCode.http ? e.status : null,
     );
   }
@@ -314,7 +330,9 @@ class ScriptSource implements Source, UserWaitReporting {
   static Map<String, dynamic> _map(Object? v) {
     if (v is Map<String, dynamic>) return v;
     if (v is Map) return v.cast<String, dynamic>();
-    throw FormatException('应返回对象，实际为 ${v.runtimeType}');
+    throw AppTextFormatException(
+      AppText(AppTextId.errReturnObject, [v.runtimeType]),
+    );
   }
 
   Map<String, dynamic> _item(Object? j) {
@@ -349,7 +367,9 @@ class ScriptSource implements Source, UserWaitReporting {
                   if (headers) 'headers': _mergeHeaders(r['headers']),
                 },
                 // 非法元素不能被静默丢弃（source-spec §4.1：不符合结构 → E_PARSE）。
-                _ => throw FormatException('无效的条目: ${jsonEncode(r)}'),
+                _ => throw AppTextFormatException(
+                  AppText(AppTextId.errInvalidEntry, [jsonEncode(r)]),
+                ),
               },
           ]
         : list;

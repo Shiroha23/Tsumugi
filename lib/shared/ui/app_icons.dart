@@ -2,25 +2,30 @@ import 'package:fluent_ui/fluent_ui.dart' show WindowsIcons;
 import 'package:material_ui/material_ui.dart';
 
 import 'platform_style.dart';
+import '../../l10n/l10n.dart';
 
-abstract final class AppIcons {
-  static const destinations = [
+/// 顶层栏目的图标与名称。
+extension type AppDestinations(AppLocalizations l10n) {
+  List<({IconData icon, String label, IconData selected})> get all => [
     (
       icon: Icons.bookmark_border_rounded,
       selected: Icons.bookmark_rounded,
-      label: '收藏',
+      label: l10n.library,
     ),
     (
       icon: Icons.grid_view_outlined,
       selected: Icons.grid_view_rounded,
-      label: '源',
+      label: l10n.sources,
     ),
     (
       icon: Icons.person_outline_rounded,
       selected: Icons.person_rounded,
-      label: '我的',
+      label: l10n.me,
     ),
   ];
+}
+
+abstract final class AppIcons {
   static IconData? of(BuildContext context, IconData? icon) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       return switch (icon) {

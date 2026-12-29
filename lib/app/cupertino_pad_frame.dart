@@ -19,6 +19,7 @@ import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/bold_text.dart';
 import '../shared/widgets/app_route_page.dart';
 import 'sidebar.dart';
+import '../l10n/l10n.dart';
 
 /// 用户对侧边栏的切换，横屏与竖屏各记一个；没有切换过时为 null。只在本次运行内有效。
 final padSidebarProvider =
@@ -160,7 +161,7 @@ class CupertinoPadFrame extends ConsumerWidget {
                   open,
                   shown,
                   _SidebarToggle(
-                    label: '显示侧边栏',
+                    label: context.l10n.showSidebar,
                     glass: true,
                     onPressed: () => show(true),
                   ),
@@ -294,21 +295,29 @@ class _PadSidebar extends ConsumerWidget {
               ),
               child: Align(
                 alignment: Alignment.centerRight,
-                child: _SidebarToggle(label: '隐藏侧边栏', onPressed: onHide),
+                child: _SidebarToggle(
+                  label: context.l10n.hideSidebar,
+                  onPressed: onHide,
+                ),
               ),
             ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                 children: [
-                  row(PadItem.search, Icons.search_rounded, '搜索', onSearch),
+                  row(
+                    PadItem.search,
+                    Icons.search_rounded,
+                    context.l10n.search,
+                    onSearch,
+                  ),
                   row(
                     PadItem.library,
                     Icons.bookmark_border_rounded,
-                    '收藏',
+                    context.l10n.library,
                     () => onPick('/library'),
                   ),
-                  heading('源'),
+                  heading(context.l10n.sources),
                   for (final source in sources)
                     _PadRow(
                       key: ValueKey('sidebar-source-${source.id}'),
@@ -320,26 +329,26 @@ class _PadSidebar extends ConsumerWidget {
                   row(
                     PadItem.manage,
                     Icons.grid_view_rounded,
-                    '源管理',
+                    context.l10n.manageSources,
                     () => onPick(SourcesRoutes.manage),
                   ),
-                  heading('我的'),
+                  heading(context.l10n.me),
                   row(
                     PadItem.history,
                     Icons.history_rounded,
-                    '历史',
+                    context.l10n.history,
                     () => onPick(MeRoutes.history),
                   ),
                   row(
                     PadItem.downloads,
                     Icons.download_rounded,
-                    '下载',
+                    context.l10n.downloads,
                     () => onPick(MeRoutes.downloads),
                   ),
                   row(
                     PadItem.me,
                     Icons.settings_outlined,
-                    '设置',
+                    context.l10n.settings,
                     () => onPick(MeRoutes.root),
                   ),
                 ],
@@ -443,7 +452,11 @@ class _PadTabs extends StatelessWidget {
   final int? selected;
   final ValueChanged<int> onSelect;
 
-  static const _labels = ['收藏', '源', '我的'];
+  static List<String> _labels(AppLocalizations l10n) => [
+    l10n.library,
+    l10n.sources,
+    l10n.me,
+  ];
   static const _maxScale = 1.3;
 
   static TextStyle _style(BuildContext context, bool selected) => TextStyle(
@@ -475,7 +488,8 @@ class _PadTabs extends StatelessWidget {
   }
 
   static double widthOf(BuildContext context) =>
-      _labels.fold(8.0 + 36, (sum, label) => sum + _tabWidth(context, label));
+      _labels(context.l10n)
+          .fold(8.0 + 36, (sum, label) => sum + _tabWidth(context, label));
 
   @override
   Widget build(BuildContext context) {
@@ -486,7 +500,7 @@ class _PadTabs extends StatelessWidget {
       return MergeSemantics(
         child: Semantics(
           selected: active,
-          label: '$label，第 ${index + 1} 个标签，共 4 个',
+          label: context.l10n.sidebarTabLabel(label, index + 1),
           child: c.CupertinoButton(
             key: ValueKey('pad-tab-$index'),
             padding: EdgeInsets.zero,
@@ -522,7 +536,7 @@ class _PadTabs extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final (i, label) in _labels.indexed)
+              for (final (i, label) in _labels(context.l10n).indexed)
                 tab(
                   i,
                   _tabWidth(context, label),
@@ -543,7 +557,7 @@ class _PadTabs extends StatelessWidget {
                   size: 20,
                   color: selected == 3 ? blue : AppColors.of(context).text,
                 ),
-                '搜索',
+                context.l10n.search,
               ),
             ],
           ),

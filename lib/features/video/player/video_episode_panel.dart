@@ -11,6 +11,8 @@ import '../../../sources/model/common.dart';
 
 import 'video_playlist.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/export/export_models.dart';
 
 /// 播放页的选集面板：线路切换（多于一条时）、上一集 / 下一集与当前线路的剧集列表。
 class VideoEpisodePanel extends StatelessWidget {
@@ -54,19 +56,19 @@ class VideoEpisodePanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
             children: [
-              const FluentSectionHeading('剧集'),
+              FluentSectionHeading(context.l10n.episodes),
               if (lines.isNotEmpty)
                 AppDropdown<int>(
                   value: line,
-                  semanticLabel: '线路',
+                  semanticLabel: context.l10n.route,
                   isExpanded: true,
                   items: [
                     for (final (index, group) in lines.indexed)
                       AppDropdownItem(
                         value: index,
                         label: group.name.isEmpty
-                            ? '线路 ${index + 1}'
-                            : group.name,
+                            ? context.l10n.routeNumber(index + 1)
+                            : groupText(context.l10n, group.name),
                       ),
                   ],
                   onChanged: (value) {
@@ -75,7 +77,7 @@ class VideoEpisodePanel extends StatelessWidget {
                 ),
               Expanded(
                 child: units.isEmpty
-                    ? const Center(child: Text('没有剧集'))
+                    ? Center(child: Text(context.l10n.noEpisodes))
                     : ListView.separated(
                         itemCount: units.length,
                         separatorBuilder: (context, i) =>
@@ -154,8 +156,9 @@ class VideoEpisodePanel extends StatelessWidget {
   Widget _cupertino(BuildContext context, int line, List<Unit> units) {
     final lines = playlist.lines;
     final colors = AppColors.of(context);
-    String nameOf(int i) =>
-        lines[i].name.isEmpty ? '线路 ${i + 1}' : lines[i].name;
+    String nameOf(int i) => lines[i].name.isEmpty
+        ? context.l10n.routeNumber(i + 1)
+        : groupText(context.l10n, lines[i].name);
     void switchTo(int i) {
       if (i != line) onSwitchLine(i);
     }
@@ -169,7 +172,7 @@ class VideoEpisodePanel extends StatelessWidget {
           // 标题行高 44，文字上下各多出约 9。
           padding: const EdgeInsets.fromLTRB(16, 13, 16, 0),
           sliver: SliverToBoxAdapter(
-            child: CupertinoSectionHeader(title: '剧集'),
+            child: CupertinoSectionHeader(title: context.l10n.episodes),
           ),
         ),
         if (lines.length > 1)
@@ -189,7 +192,7 @@ class VideoEpisodePanel extends StatelessWidget {
                   : Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: AppMenuButton<int>(
-                        tooltip: '线路',
+                        tooltip: context.l10n.route,
                         icon: const Icon(Icons.unfold_more_rounded),
                         onSelected: switchTo,
                         items: [
@@ -213,7 +216,7 @@ class VideoEpisodePanel extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Center(
                 child: Text(
-                  '没有剧集',
+                  context.l10n.noEpisodes,
                   style: style.copyWith(color: colors.textSecondary),
                 ),
               ),
@@ -254,9 +257,9 @@ class VideoEpisodePanel extends StatelessWidget {
                   return CupertinoEpisodeCell(
                     title: unit.title,
                     semanticLabel: playing
-                        ? '${unit.title}，正在播放'
+                        ? context.l10n.unitPlayingLabel(unit.title)
                         : read
-                        ? '${unit.title}，已看'
+                        ? context.l10n.unitWatchedLabel(unit.title)
                         : null,
                     muted: read,
                     selected: playing,
@@ -276,8 +279,9 @@ class VideoEpisodePanel extends StatelessWidget {
   Widget _material(BuildContext context, int line, List<Unit> units) {
     const gap = 12.0;
     final lines = playlist.lines;
-    String nameOf(int i) =>
-        lines[i].name.isEmpty ? '线路 ${i + 1}' : lines[i].name;
+    String nameOf(int i) => lines[i].name.isEmpty
+        ? context.l10n.routeNumber(i + 1)
+        : groupText(context.l10n, lines[i].name);
     void switchTo(int i) {
       if (i != line) onSwitchLine(i);
     }
@@ -291,7 +295,10 @@ class VideoEpisodePanel extends StatelessWidget {
           sliver: SliverToBoxAdapter(
             child: Semantics(
               header: true,
-              child: Text('选集', style: Theme.of(context).textTheme.titleMedium),
+              child: Text(
+                context.l10n.selectEpisode,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           ),
         ),
@@ -335,10 +342,10 @@ class VideoEpisodePanel extends StatelessWidget {
         else
           const SliverPadding(padding: EdgeInsets.only(top: gap - 2)),
         if (units.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('没有剧集')),
+              child: Center(child: Text(context.l10n.noEpisodes)),
             ),
           )
         else
@@ -364,9 +371,9 @@ class VideoEpisodePanel extends StatelessWidget {
                   return AppEpisodeCell(
                     title: unit.title,
                     semanticLabel: playing
-                        ? '${unit.title}，正在播放'
+                        ? context.l10n.unitPlayingLabel(unit.title)
                         : read
-                        ? '${unit.title}，已看'
+                        ? context.l10n.unitWatchedLabel(unit.title)
                         : null,
                     muted: read,
                     selected: playing,

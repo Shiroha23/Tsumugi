@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'cupertino_motion.dart';
+import '../../l10n/l10n.dart';
 
 /// 搜索框的高度：44，字号放大时跟着变高。
 double cupertinoSearchHeight(BuildContext context) =>
@@ -31,7 +32,7 @@ class CupertinoSearchCancel extends StatelessWidget {
                 child: AppIcon(
                   Icons.close_rounded,
                   size: 20,
-                  semanticLabel: '取消',
+                  semanticLabel: context.l10n.cancel,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -41,7 +42,14 @@ class CupertinoSearchCancel extends StatelessWidget {
       : CupertinoButton(
           padding: const EdgeInsets.only(left: 10),
           onPressed: onPressed,
-          child: const Text('取消', maxLines: 1),
+          // 放大字号时英文比「取消」长得多，超过这个宽度就缩小，给输入框留出位置。
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 104),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(context.l10n.cancel, maxLines: 1),
+            ),
+          ),
         );
 }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
@@ -54,7 +55,7 @@ SubscribedRepository _repository(List<RepositoryEntry> entries) =>
       addedAt: _now,
       lastCheckedAt: _now,
       lastError: RepositoryErrorKind.network,
-      lastErrorMessage: '示例连接失败',
+      lastErrorMessage: const AppText.raw('示例连接失败'),
       index: RepositoryIndex(
         url: Uri.parse(_url),
         repoVersion: 1,

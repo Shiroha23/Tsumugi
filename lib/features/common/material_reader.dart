@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../sources/model/common.dart';
+import '../../l10n/l10n.dart';
 
 // 安卓漫画与小说阅读器共用的部分（docs/design/android.md §5.10，画板 A1-22 至 A1-24）。
 
@@ -153,15 +154,19 @@ class _TopBar extends StatelessWidget {
                     ),
                   ),
                   child: button(
-                    '返回',
+                    context.l10n.back,
                     Icons.arrow_back_rounded,
                     () => Navigator.of(context).maybePop(),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Expanded(child: AppPageTitle(title, subtitle)),
-                button('目录', Icons.format_list_bulleted_rounded, onContents),
-                button('阅读设置', Icons.tune, onSettings),
+                button(
+                  context.l10n.contents,
+                  Icons.format_list_bulleted_rounded,
+                  onContents,
+                ),
+                button(context.l10n.readingSettings, Icons.tune, onSettings),
               ],
             ),
           ),
@@ -230,7 +235,7 @@ class _ReaderControlBarState extends State<ReaderControlBar> {
             spacing: 8,
             children: [
               AppIconButton(
-                label: '上一章',
+                label: context.l10n.previousChapter,
                 icon: const Icon(Icons.skip_previous),
                 variant: AppIconButtonVariant.tonalLarge,
                 onPressed: widget.onPrevious,
@@ -261,7 +266,7 @@ class _ReaderControlBarState extends State<ReaderControlBar> {
                 ),
               ),
               AppIconButton(
-                label: '下一章',
+                label: context.l10n.nextChapter,
                 icon: const Icon(Icons.skip_next),
                 variant: AppIconButtonVariant.tonalLarge,
                 onPressed: widget.onNext,
@@ -371,7 +376,7 @@ class _ReaderContentsListState extends State<ReaderContentsList> {
           selectedColor: Theme.of(context).colorScheme.primary,
           title: Text(unit.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: current
-              ? const Icon(Icons.bookmark, semanticLabel: '当前章节')
+              ? Icon(Icons.bookmark, semanticLabel: context.l10n.currentChapter)
               : null,
           onTap: () => widget.onPick(unit),
         );

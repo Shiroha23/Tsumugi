@@ -12,6 +12,7 @@ import '../../sources/registry/providers.dart';
 import '../../sources/session/source_sessions.dart';
 import '../../sources/source.dart';
 import 'player_options.dart';
+import '../../core/text/app_text.dart';
 
 export '../../core/network/media/hls_playlist.dart' show HlsSubtitleRendition;
 
@@ -107,14 +108,19 @@ final openProxiedStreamProvider =
         if (installed == null || manifest == null) {
           throw SourceException(
             SourceErrorCode.unsupported,
-            installed == null ? '源未安装：$sourceId' : '源清单不可用：$sourceId',
+            installed == null
+                ? AppText(AppTextId.errSourceNotInstalled, [sourceId])
+                : AppText(AppTextId.errSourceManifestUnavailable, [sourceId]),
           );
         }
         final Uri url;
         try {
           url = Uri.parse(manifest.baseUrl).resolve(stream.url.trim());
         } on FormatException {
-          throw SourceException(SourceErrorCode.parse, '无效的视频地址');
+          throw SourceException(
+            SourceErrorCode.parse,
+            const AppText(AppTextId.errInvalidVideoUrl),
+          );
         }
         final proxy = await ref.read(mediaProxyProvider.future);
         final client = ref.read(mediaProxyClientProvider)(manifest);

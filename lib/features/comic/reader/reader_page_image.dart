@@ -127,7 +127,9 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
                 splashFactory: NoSplash.splashFactory,
                 highlightColor: Colors.transparent,
                 brightness: Brightness.dark,
-                fontFamilyFallback: platformCjkFontFallback,
+                fontFamilyFallback: platformCjkFontFallback(
+                  Localizations.maybeLocaleOf(context),
+                ),
               ),
               child: ImageErrorPlaceholder(onRetry: _retry),
             ),

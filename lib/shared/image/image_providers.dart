@@ -11,6 +11,7 @@ import '../../sources/session/source_sessions.dart';
 import '../../sources/source.dart';
 import 'image_cache.dart';
 import 'source_image_loader.dart';
+import '../../core/text/app_text.dart';
 
 part 'image_providers.g.dart';
 
@@ -65,7 +66,9 @@ class RegistryImageHttpClients implements ImageHttpClients {
     if (installed == null || manifest == null) {
       throw SourceException(
         SourceErrorCode.unsupported,
-        installed == null ? '源未安装：$sourceId' : '源清单不可用：$sourceId',
+        installed == null
+            ? AppText(AppTextId.errSourceNotInstalled, [sourceId])
+            : AppText(AppTextId.errSourceManifestUnavailable, [sourceId]),
       );
     }
     _manifestSha[sourceId] = installed.manifestSha256;

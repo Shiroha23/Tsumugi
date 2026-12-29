@@ -13,6 +13,7 @@ import 'source_verification.dart';
 import 'source_verifier.dart';
 import 'webview_models.dart';
 import 'webview_script_ui.dart';
+import '../appearance/app_locale.dart';
 
 export 'source_verification.dart';
 export 'source_verifier.dart';
@@ -70,6 +71,7 @@ SourceVerification sourceVerification(Ref ref) => RegistrySourceVerification(
   registry: ref.watch(sourceRegistryProvider),
   sessions: ref.watch(sourceSessionsProvider),
   verifier: ref.watch(sourceVerifierProvider),
+  l10n: () => ref.read(l10nProvider),
 );
 
 /// 覆盖 `scriptUiProvider` 用的界面实现（见 `lib/main.dart`）。
@@ -80,6 +82,7 @@ ScriptUi webViewScriptUi(Ref ref) {
   return WebViewScriptUi(
     verifier: ref.watch(sourceVerifierProvider),
     isForeground: ref.watch(appInForegroundProvider),
+    l10n: () => ref.read(l10nProvider),
     showToast: (sourceId, message) {
       final rootContext = navigator.currentState?.overlay?.context;
       if (rootContext == null) return;

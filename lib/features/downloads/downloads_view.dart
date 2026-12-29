@@ -21,7 +21,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
-import '../../sources/runtime/source_error_text.dart';
+import '../../shared/source_error_text.dart';
 import '../../sources/source.dart';
 import '../comic/reader/reader_route.dart';
 import '../me/me_routes.dart';
@@ -30,6 +30,8 @@ import '../settings/fluent_settings_page.dart';
 import '../sources/labels.dart';
 import '../video/video_routes.dart';
 import 'download_routes.dart';
+import '../../l10n/l10n.dart';
+import '../../shared/export/export_models.dart';
 
 part 'cupertino_downloads.dart';
 part 'material_downloads.dart';
@@ -48,9 +50,9 @@ class DownloadsList extends ConsumerWidget {
     return switch (items) {
       AsyncData(:final value) when value.isEmpty => Padding(
         padding: insets,
-        child: const EmptyState(
+        child: EmptyState(
           icon: Icons.download_outlined,
-          message: '还没有下载的内容',
+          message: context.l10n.noDownloadedContent,
         ),
       ),
       AsyncData(:final value) => _fluentList(
@@ -64,7 +66,7 @@ class DownloadsList extends ConsumerWidget {
         padding: insets,
         child: EmptyState(
           icon: Icons.error_outline,
-          message: '下载列表加载失败：$error',
+          message: context.l10n.downloadsLoadFailedReason(error),
         ),
       ),
       _ => SkeletonList(
@@ -108,8 +110,11 @@ class DownloadsList extends ConsumerWidget {
         DownloadRoutes.item(item.sourceId, item.itemId, inShell: true),
       );
 
-      final label = item.item.mediaType == MediaType.video ? '集' : '章';
-      final completed = '${done.length}/${mine.length} $label';
+      final completed = context.l10n.unitsOf(
+        unitKind(item.item.mediaType),
+        done.length,
+        mine.length,
+      );
       final partial = running.fold(0.0, (sum, unit) {
         final total = unit.totalFiles;
         return sum +
@@ -132,7 +137,7 @@ class DownloadsList extends ConsumerWidget {
           ),
           subtitle: running.isEmpty
               ? Text(
-                  '$completed · ${formatBytes(done.fold(0, (sum, unit) => sum + unit.bytes))}${_summary(mine)}',
+                  '$completed · ${formatBytes(done.fold(0, (sum, unit) => sum + unit.bytes))}${_summary(mine, context.l10n)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 )
@@ -141,7 +146,7 @@ class DownloadsList extends ConsumerWidget {
                   spacing: 4,
                   children: [
                     Text(
-                      '$completed${_summary(mine)}',
+                      '$completed${_summary(mine, context.l10n)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -167,7 +172,7 @@ class DownloadsList extends ConsumerWidget {
                       await manager.pause(unit);
                     }
                   },
-                  child: const Text('暂停'),
+                  child: Text(context.l10n.pause),
                 ),
           onPressed: open,
         ),
@@ -182,9 +187,9 @@ class DownloadsList extends ConsumerWidget {
     }
     final rows = <Widget>[
       for (final (title, rows) in [
-        ('正在下载', active),
-        ('已下载', downloaded),
-        ('其他下载', other),
+        (context.l10n.downloadingNow, active),
+        (context.l10n.downloaded, downloaded),
+        (context.l10n.otherDownloads, other),
       ])
         if (rows.isNotEmpty) ...[
           Padding(
@@ -207,12 +212,20 @@ class DownloadsList extends ConsumerWidget {
     );
   }
 
-  static String _summary(List<DownloadUnit> units) {
-    if (units.any((u) => u.status == DownloadStatus.running)) return ' · 下载中';
-    if (units.any((u) => u.pausesSource)) return ' · 已暂停（需要处理）';
-    if (units.any((u) => u.status == DownloadStatus.failed)) return ' · 有失败';
-    if (units.any((u) => u.status == DownloadStatus.queued)) return ' · 排队中';
-    if (units.any((u) => u.status == DownloadStatus.paused)) return ' · 已暂停';
+  static String _summary(List<DownloadUnit> units, AppLocalizations l10n) {
+    if (units.any((u) => u.status == DownloadStatus.running)) {
+      return l10n.suffixDownloading;
+    }
+    if (units.any((u) => u.pausesSource)) return l10n.suffixPausedAction;
+    if (units.any((u) => u.status == DownloadStatus.failed)) {
+      return l10n.suffixFailed;
+    }
+    if (units.any((u) => u.status == DownloadStatus.queued)) {
+      return l10n.suffixQueued;
+    }
+    if (units.any((u) => u.status == DownloadStatus.paused)) {
+      return l10n.suffixPaused;
+    }
     return '';
   }
 }
@@ -252,16 +265,16 @@ class DownloadItemPage extends ConsumerWidget {
   }) async =>
       await showAppDialog<bool>(
         context: context,
-        title: const Text('删除下载'),
+        title: Text(context.l10n.deleteDownload),
         content: Text(
           unit == null
-              ? '确定删除「$title」的全部下载吗？阅读进度会保留。'
-              : '确定删除「${unit.title}」的下载吗？',
+              ? context.l10n.deleteWorkDownloadsConfirm(title)
+              : context.l10n.deleteUnitDownloadConfirm(unit.title),
         ),
         actions: [
-          AppDialogAction(label: '取消', onPressed: () => false),
+          AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
           AppDialogAction(
-            label: '删除',
+            label: context.l10n.delete,
             onPressed: () => true,
             isDestructive: true,
           ),
@@ -318,12 +331,22 @@ class DownloadItemPage extends ConsumerWidget {
       return FluentSettingsPage(
         section: title,
         sectionMaxLines: 1,
-        parents: const [('下载', MeRoutes.downloads)],
+        parents: [(context.l10n.downloads, MeRoutes.downloads)],
         actions: [
-          if (active) action('全部暂停', () => manager.pauseItem(sourceId, itemId)),
+          if (active)
+            action(
+              context.l10n.pauseAll,
+              () => manager.pauseItem(sourceId, itemId),
+            ),
           if (resumable)
-            action('全部继续', () => manager.resumeItem(sourceId, itemId)),
-          action('删除全部', () => _confirmDelete(context, ref, title)),
+            action(
+              context.l10n.resumeAll,
+              () => manager.resumeItem(sourceId, itemId),
+            ),
+          action(
+            context.l10n.deleteAll,
+            () => _confirmDelete(context, ref, title),
+          ),
         ],
         // 一部作品可能有成百上千个章节，只构建可见的行。
         itemCount: loading ? 0 : units.length,
@@ -341,18 +364,18 @@ class DownloadItemPage extends ConsumerWidget {
     final actions = [
       if (active)
         AppPageAction(
-          label: '全部暂停',
+          label: context.l10n.pauseAll,
           icon: Icons.pause,
           onPressed: () => manager.pauseItem(sourceId, itemId),
         ),
       if (resumable)
         AppPageAction(
-          label: '全部继续',
+          label: context.l10n.resumeAll,
           icon: Icons.play_arrow,
           onPressed: () => manager.resumeItem(sourceId, itemId),
         ),
       AppPageAction(
-        label: '删除全部下载',
+        label: context.l10n.deleteAllDownloads,
         icon: Icons.delete_outline,
         overflow: material,
         onPressed: () => _confirmDelete(context, ref, title),
@@ -361,11 +384,7 @@ class DownloadItemPage extends ConsumerWidget {
     if (material) {
       return _MaterialDownloadItemPage(
         title: title,
-        unitLabel: switch (item?.item.mediaType) {
-          MediaType.video => '集',
-          MediaType.novel => '章',
-          _ => '话',
-        },
+        kind: unitKind(item?.item.mediaType),
         units: units,
         loading: loading,
         pausing: pausing,
@@ -399,13 +418,13 @@ class _SourcePausedBanner extends ConsumerWidget {
     if (code == null) {
       if (fluent) {
         return f.InfoBar(
-          title: const Text('源不可用，该源的下载已暂停'),
-          content: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
+          title: Text(context.l10n.sourceUnavailablePaused),
+          content: Text(context.l10n.sourceUnavailablePausedHint),
           severity: f.InfoBarSeverity.warning,
           action: AppButton(
             variant: AppButtonVariant.secondary,
             onPressed: resume,
-            child: const Text('继续'),
+            child: Text(context.l10n.resume),
           ),
         );
       }
@@ -413,11 +432,14 @@ class _SourcePausedBanner extends ConsumerWidget {
         return CupertinoCard(
           child: CupertinoGroupRow(
             trailingInset: 12,
-            title: Text('源不可用，该源的下载已暂停', style: AppTypography.of(context).body),
-            subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
+            title: Text(
+              context.l10n.sourceUnavailablePaused,
+              style: AppTypography.of(context).body,
+            ),
+            subtitle: Text(context.l10n.sourceUnavailablePausedHint),
             trailing: CupertinoActionButton(
               style: CupertinoActionStyle.tinted,
-              label: '继续',
+              label: context.l10n.resume,
               onPressed: resume,
             ),
           ),
@@ -427,22 +449,22 @@ class _SourcePausedBanner extends ConsumerWidget {
         margin: const EdgeInsets.all(12),
         child: AppListTile(
           leading: const Icon(Icons.pause_circle_outline),
-          title: const Text('源不可用，该源的下载已暂停'),
-          subtitle: const Text('源已被删除、禁用或清单无法加载。恢复后点「继续」。'),
+          title: Text(context.l10n.sourceUnavailablePaused),
+          subtitle: Text(context.l10n.sourceUnavailablePausedHint),
           trailing: AppButton(
             variant: AppButtonVariant.text,
             onPressed: resume,
-            child: const Text('继续'),
+            child: Text(context.l10n.resume),
           ),
         ),
       );
     }
     final errorView = SourceErrorView(
-      error: SourceException(code, '该源的下载已暂停，完成验证 / 登录后自动继续'),
+      error: SourceException(code, context.l10n.sourceVerificationPaused),
       sourceId: unit.sourceId,
       onRetry: resume,
       compact: true,
-      compactMessage: '该源的下载已暂停，完成验证 / 登录后自动继续',
+      compactMessage: context.l10n.sourceVerificationPaused,
     );
     return switch (AppPlatformStyle.of(context)) {
       AppPlatformStyle.fluent || AppPlatformStyle.cupertino => errorView,
@@ -475,23 +497,27 @@ class _UnitTile extends ConsumerWidget {
     final cupertino =
         AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final status = switch (u.status) {
-      DownloadStatus.done => '已下载',
+      DownloadStatus.done => context.l10n.downloaded,
       DownloadStatus.running => [
-        '下载中',
+        context.l10n.downloading,
         if (u.totalFiles > 1)
           cupertino
-              ? ' · ${u.completedFiles}/${u.totalFiles} 页'
+              ? context.l10n.suffixPages(u.completedFiles, u.totalFiles)
               : ' ${u.completedFiles} / ${u.totalFiles}',
         if (u.bytes > 0) ' · ${formatBytes(u.bytes)}',
       ].join(),
-      DownloadStatus.queued => '排队中',
-      DownloadStatus.paused => u.pausesSource ? '已暂停（需要处理）' : '已暂停',
-      DownloadStatus.failed => '失败：${_errorText(u.errorCode)}',
+      DownloadStatus.queued => context.l10n.queued,
+      DownloadStatus.paused =>
+        u.pausesSource ? context.l10n.pausedAction : context.l10n.paused,
+      DownloadStatus.failed => context.l10n.failedReason(
+        _errorText(u.errorCode, context.l10n),
+      ),
     };
     final size = u.status == DownloadStatus.done
         ? ' · ${formatBytes(u.bytes)}'
         : '';
-    final subtitle = '${showGroup ? '${u.groupName} · ' : ''}$status$size';
+    final subtitle =
+        '${showGroup ? '${groupText(context.l10n, u.groupName)} · ' : ''}$status$size';
     final title = Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis);
     final showProgress = u.status == DownloadStatus.running && u.totalFiles > 1;
     final pause =
@@ -507,24 +533,24 @@ class _UnitTile extends ConsumerWidget {
       actions: [
         if (onOpen != null)
           AppDialogAction(
-            label: '打开',
+            label: context.l10n.open,
             icon: Icons.open_in_new,
             onPressed: () => onOpen,
           ),
         if (pause)
           AppDialogAction(
-            label: '暂停',
+            label: context.l10n.pause,
             icon: Icons.pause,
             onPressed: () => pauseUnit,
           ),
         if (resume || retry)
           AppDialogAction(
-            label: resume ? '继续' : '重试',
+            label: resume ? context.l10n.resume : context.l10n.retry,
             icon: resume ? Icons.play_arrow : Icons.refresh,
             onPressed: () => resumeUnit,
           ),
         AppDialogAction(
-          label: '删除',
+          label: context.l10n.delete,
           icon: Icons.delete_outline,
           isDestructive: true,
           onPressed: () => onDelete,
@@ -557,14 +583,18 @@ class _UnitTile extends ConsumerWidget {
             ? AppButton(
                 variant: AppButtonVariant.secondary,
                 onPressed: pause ? pauseUnit : resumeUnit,
-                child: Text(pause ? '暂停' : (resume ? '继续' : '重试')),
+                child: Text(
+                  pause
+                      ? context.l10n.pause
+                      : (resume ? context.l10n.resume : context.l10n.retry),
+                ),
               )
             : null,
         trailingActionAlwaysVisible: true,
         trailingAction: SizedBox.square(
           dimension: 32,
           child: AppIconButton(
-            label: '删除',
+            label: context.l10n.delete,
             icon: const Icon(Icons.close, size: 12),
             onPressed: onDelete,
           ),
@@ -607,7 +637,9 @@ class _UnitTile extends ConsumerWidget {
             children: [
               if (pause || resume || retry)
                 AppIconButton(
-                  label: pause ? '暂停' : (resume ? '继续' : '重试'),
+                  label: pause
+                      ? context.l10n.pause
+                      : (resume ? context.l10n.resume : context.l10n.retry),
                   variant: AppIconButtonVariant.tonal,
                   icon: Icon(
                     pause
@@ -617,7 +649,7 @@ class _UnitTile extends ConsumerWidget {
                   onPressed: pause ? pauseUnit : resumeUnit,
                 ),
               AppIconButton(
-                label: '删除',
+                label: context.l10n.delete,
                 variant: AppIconButtonVariant.small,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: onDelete,
@@ -643,10 +675,13 @@ class _UnitTile extends ConsumerWidget {
             progress: showProgress ? u.completedFiles / u.totalFiles : null,
           ),
           trailing: pause
-              ? CupertinoGlyphButton.stop(label: '暂停', onPressed: pauseUnit)
+              ? CupertinoGlyphButton.stop(
+                  label: context.l10n.pause,
+                  onPressed: pauseUnit,
+                )
               : resume || retry
               ? CupertinoGlyphButton(
-                  label: resume ? '继续' : '重试',
+                  label: resume ? context.l10n.resume : context.l10n.retry,
                   icon: resume
                       ? Icons.play_circle_outline_rounded
                       : Icons.refresh_rounded,
@@ -661,16 +696,20 @@ class _UnitTile extends ConsumerWidget {
     );
   }
 
-  static String _errorText(String? code) => switch (code) {
-    downloadFilesMissing => '本地文件缺失或损坏',
-    downloadIoError || downloadStorageError => '写入文件失败（存储空间不足？）',
-    downloadSourceUnavailable => '源不可用',
-    null => '未知错误',
-    final c => switch (SourceErrorCode.fromWire(c)) {
-      final known? => describeSourceError(SourceException(known)).title,
-      null => c,
-    },
-  };
+  static String _errorText(String? code, AppLocalizations l10n) =>
+      switch (code) {
+        downloadFilesMissing => l10n.localFileDamaged,
+        downloadIoError || downloadStorageError => l10n.storageFailed,
+        downloadSourceUnavailable => l10n.sourceUnavailable,
+        null => l10n.unknownError,
+        final c => switch (SourceErrorCode.fromWire(c)) {
+          final known? => describeSourceError(
+            SourceException(known),
+            l10n,
+          ).title,
+          null => c,
+        },
+      };
 }
 
 /// 只在 unit 增删或状态变化时重新统计占用（下载中的进度更新不触发全目录扫描）。

@@ -12,6 +12,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart';
 import '../common/search_item_grid.dart';
+import '../../l10n/l10n.dart';
 
 class SourceAppBanner extends StatefulWidget {
   const SourceAppBanner({
@@ -138,7 +139,9 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                   final captioned = title.isNotEmpty || subtitle.isNotEmpty;
                   return Semantics(
                     button: link != null,
-                    label: link != null && !captioned ? '打开横幅内容' : null,
+                    label: link != null && !captioned
+                        ? context.l10n.openBanner
+                        : null,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -295,7 +298,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                         link != null &&
                             (item.title?.isNotEmpty != true) &&
                             (item.subtitle?.isNotEmpty != true)
-                        ? '打开横幅内容'
+                        ? context.l10n.openBanner
                         : null,
                     child: InkWell(
                       onTap: link == null ? null : () => widget.onLink(link),

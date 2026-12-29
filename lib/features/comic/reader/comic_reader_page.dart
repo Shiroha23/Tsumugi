@@ -30,6 +30,9 @@ import '../detail/comic_routes.dart';
 import 'reader_page_image.dart';
 import 'reader_preferences.dart';
 import 'reader_providers.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/source_error_text.dart';
+import '../../../l10n/app_text_l10n.dart';
 
 /// 漫画阅读器。
 ///
@@ -188,7 +191,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     );
     ref
         .read(downloadLibraryProvider)
-        .markBroken(_sourceId, widget.itemId, unitId, '页面无法解码')
+        .markBroken(
+          _sourceId,
+          widget.itemId,
+          unitId,
+          context.l10n.comicPageUndecodable,
+        )
         .whenComplete(() {
           if (mounted) ref.invalidate(provider);
         })
@@ -306,12 +314,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     switch (_detail) {
       case AsyncError():
         _retryChapters();
-        _toast('章节列表加载失败，正在重试');
+        _toast(context.l10n.chapterListRetrying);
         return true;
       case AsyncData():
         return false;
       default:
-        _toast('正在获取章节列表');
+        _toast(context.l10n.chapterListLoading);
         return true;
     }
   }
@@ -321,7 +329,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     if (_chaptersUnavailable()) return;
     final next = _neighbor(1);
     if (next == null) {
-      _toast('已经是最后一章');
+      _toast(context.l10n.alreadyLastChapter);
       return;
     }
     if (explicit || _prefs.autoNextChapter) _openChapter(next);
@@ -331,7 +339,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     if (_chaptersUnavailable()) return;
     final prev = _neighbor(-1);
     if (prev == null) {
-      _toast('已经是第一章');
+      _toast(context.l10n.alreadyFirstChapter);
       return;
     }
     _openChapter(prev, page: toLastPage ? -1 : 0);
@@ -692,7 +700,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       final prefs = settings.value ?? const ReaderPreferences();
       final dark = const f.ResourceDictionary.dark();
       return WindowCaptionContent(
-        title: title.isEmpty ? '漫画阅读' : title,
+        title: title.isEmpty ? context.l10n.comicReading : title,
         onDetail: _openDetail,
         child: f.FluentTheme(
           data: buildFluentTheme(
@@ -712,7 +720,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                     Row(
                       children: [
                         AppIconButton(
-                          label: '返回',
+                          label: context.l10n.back,
                           icon: Icon(
                             Icons.arrow_back,
                             color: dark.textFillColorPrimary,
@@ -729,7 +737,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                         if (MediaQuery.sizeOf(context).width >=
                             windowDetailMinWidth)
                           WindowCaptionButton(
-                            label: '详情',
+                            label: context.l10n.details,
                             onPressed: _openDetail,
                           ),
                       ],
@@ -791,20 +799,20 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                                       onNext: () =>
                                           _nextChapterIntent(explicit: true),
                                       modeMenu: AppMenuButton<Object>(
-                                        tooltip: '翻页方式',
+                                        tooltip: context.l10n.pageDirection,
                                         onOpenChanged: _onModeMenuChanged,
                                         items: [
                                           for (final mode in ReaderMode.values)
                                             AppMenuItem(
                                               value: mode,
-                                              label: mode.label,
+                                              label: mode.label(context.l10n),
                                               selected: prefs.mode == mode,
                                             ),
                                           AppMenuItem(
                                             value: #autoNext,
                                             selected: prefs.autoNextChapter,
                                             dividerBefore: true,
-                                            label: '自动进入下一章',
+                                            label: context.l10n.autoNextChapter,
                                           ),
                                         ],
                                         onSelected: (value) {
@@ -822,7 +830,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                                             );
                                           }
                                         },
-                                        child: Text(prefs.mode.label),
+                                        child: Text(
+                                          prefs.mode.label(context.l10n),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -860,13 +870,17 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
         ),
         badge: count == 0
             ? null
-            : _PageBadge(text: _atTrailer ? '本章完' : '${_page + 1} / $count'),
+            : _PageBadge(
+                text: _atTrailer
+                    ? context.l10n.chapterEnd
+                    : '${_page + 1} / $count',
+              ),
         controls: ReaderControlBar(
           value: _page.toDouble(),
           max: count - 1.0,
           divisions: count > 1 ? count - 1 : null,
           rtl: _mode == ReaderMode.rightToLeft,
-          sliderLabel: '漫画页码',
+          sliderLabel: context.l10n.comicPageNumber,
           caption: count == 0 ? '' : '${_page + 1} / $count',
           captionOf: (v) => '${v.round() + 1} / $count',
           onSeek: (v) => _jumpTo(v.round()),
@@ -892,7 +906,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
       showControls: _showToolbar || chapter.hasError || images?.isEmpty == true,
       title: detail.value?.title ?? '',
-      subtitle: unit?.title ?? readerChapterStatus(detail),
+      subtitle: unit?.title ?? readerChapterStatus(detail, context.l10n),
       settingsIcon: Icons.tune_rounded,
       onContents: _showContents,
       onSettings: () => showCupertinoGroupedSheet<void>(
@@ -901,14 +915,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       ),
       badge: count == 0
           ? null
-          : _PageBadge(text: _atTrailer ? '本章完' : '${_page + 1} / $count'),
+          : _PageBadge(
+              text: _atTrailer
+                  ? context.l10n.chapterEnd
+                  : '${_page + 1} / $count',
+            ),
       controls: CupertinoReaderBar(
         glass: glass,
         value: _page.toDouble(),
         max: count - 1.0,
         divisions: count > 1 ? count - 1 : null,
         rtl: _mode == ReaderMode.rightToLeft,
-        sliderLabel: '漫画页码',
+        sliderLabel: context.l10n.comicPageNumber,
         start: count == 0 ? '' : '${_page + 1}',
         startOf: (v) => '${v.round() + 1}',
         end: count == 0 ? '' : '$count',
@@ -949,7 +967,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ReaderSheetTitle('目录（${chapters.length}）'),
+                ReaderSheetTitle(context.l10n.contentsCount(chapters.length)),
                 Flexible(
                   child: ReaderContentsList(
                     chapters: chapters,
@@ -1030,16 +1048,16 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
     final images = chapter.images;
     _ensureControllers(prefs.mode, images.length);
     if (images.isEmpty) {
-      return _endOfChapter('本章没有图片');
+      return _endOfChapter(context.l10n.chapterNoImages);
     }
     final reader = prefs.mode.isPaged
         ? _buildPaged(prefs.mode, chapter)
         : _buildVertical(chapter);
     return Semantics(
-      label: '漫画阅读区',
+      label: context.l10n.comicReadingArea,
       customSemanticsActions: _cupertino && !_showToolbar
           ? {
-              const CustomSemanticsAction(label: '显示控件'): () =>
+              CustomSemanticsAction(label: context.l10n.showControls): () =>
                   setState(() => _showToolbar = true),
             }
           : null,
@@ -1076,7 +1094,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
           // 章末页同样用滚轮前后翻页。
           return _WheelCatcher(
             onWheel: _onPagedWheel,
-            child: _endOfChapter('本章完'),
+            child: _endOfChapter(context.l10n.chapterEnd),
           );
         }
         final zoom = _zoomFor(i);
@@ -1130,7 +1148,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                     itemExtentBuilder: (i, _) => _extentOf(i, count),
                     itemBuilder: (context, i) {
                       if (i >= count) {
-                        return _endOfChapter('本章完');
+                        return _endOfChapter(context.l10n.chapterEnd);
                       }
                       final page = ReaderPageImage(
                         key: ValueKey('page-$_unitId-$i'),
@@ -1300,11 +1318,13 @@ class _ErrorView extends ConsumerWidget {
     };
     final message = switch (error) {
       SourceException(code: SourceErrorCode.challenge) =>
-        '站点要求人机验证，请打开验证页手动完成后重试',
-      SourceException(code: SourceErrorCode.loginRequired) => '需要登录',
-      SourceException(code: SourceErrorCode.hostNotAllowed) => '源请求了白名单外的地址',
-      SourceException(:final message?) => message,
-      _ => '$error',
+        context.l10n.challengeRequiredShort,
+      SourceException(code: SourceErrorCode.loginRequired) =>
+        context.l10n.loginRequired,
+      SourceException(code: SourceErrorCode.hostNotAllowed) =>
+        context.l10n.sourceBlockedAddress,
+      SourceException(:final message?) => context.l10n.message(message),
+      _ => errorText(error, context.l10n),
     };
     return Center(
       child: Padding(
@@ -1315,7 +1335,7 @@ class _ErrorView extends ConsumerWidget {
             const AppIcon(Icons.error_outline, color: Colors.white54, size: 40),
             const SizedBox(height: 12),
             Text(
-              '章节加载失败\n$message',
+              context.l10n.chapterLoadFailed(message),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70),
             ),
@@ -1334,16 +1354,21 @@ class _ErrorView extends ConsumerWidget {
                         if (done && context.mounted) onRetry();
                       } on Object catch (e) {
                         if (context.mounted) {
-                          showAppMessage(context, content: Text('无法打开验证页：$e'));
+                          showAppMessage(
+                            context,
+                            content: Text(
+                              context.l10n.cannotOpenVerification(e),
+                            ),
+                          );
                         }
                       }
                     },
-                    child: const Text('打开验证页'),
+                    child: Text(context.l10n.openVerification),
                   ),
                 AppButton(
                   variant: AppButtonVariant.secondary,
                   onPressed: onRetry,
-                  child: const Text('重试'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ),
@@ -1385,15 +1410,21 @@ class _EndOfChapter extends StatelessWidget {
           Text(message, style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 12),
           if (chapters is AsyncError) ...[
-            Text('章节列表加载失败', style: hint),
+            Text(context.l10n.chapterListFailed, style: hint),
             const SizedBox(height: 8),
-            ReaderEndButton(label: '重试获取章节', onPressed: onRetryChapters),
+            ReaderEndButton(
+              label: context.l10n.retryChapterList,
+              onPressed: onRetryChapters,
+            ),
           ] else if (chapters is! AsyncData)
-            Text('正在获取章节列表…', style: hint)
+            Text(context.l10n.chapterListLoadingEllipsis, style: hint)
           else if (next != null)
-            ReaderEndButton(label: '下一章：${next.title}', onPressed: onNext)
+            ReaderEndButton(
+              label: context.l10n.nextChapterTitle(next.title),
+              onPressed: onNext,
+            )
           else
-            Text('已经是最后一章', style: hint),
+            Text(context.l10n.alreadyLastChapter, style: hint),
         ],
       ),
     );
@@ -1425,10 +1456,10 @@ class _PageBadge extends StatelessWidget {
 class _SettingsSheet extends ConsumerWidget {
   const _SettingsSheet();
 
-  static const _modes = [
-    (ReaderMode.rightToLeft, '右→左', '从右往左翻页'),
-    (ReaderMode.leftToRight, '左→右', '从左往右翻页'),
-    (ReaderMode.vertical, '纵向滚动', '纵向滚动'),
+  static List<(ReaderMode, String, String)> _modes(AppLocalizations l10n) => [
+    (ReaderMode.rightToLeft, l10n.rtlShort, l10n.rtlPaging),
+    (ReaderMode.leftToRight, l10n.ltrShort, l10n.ltrPaging),
+    (ReaderMode.vertical, l10n.verticalScroll, l10n.verticalScroll),
   ];
 
   @override
@@ -1444,9 +1475,9 @@ class _SettingsSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ReaderSheetTitle('阅读设置'),
-            const AppGroupTitle(
-              '翻页方式',
+            ReaderSheetTitle(context.l10n.readingSettings),
+            AppGroupTitle(
+              context.l10n.pageDirection,
               // 按钮组的触控区上下各多出 4。
               padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
             ),
@@ -1455,7 +1486,7 @@ class _SettingsSheet extends ConsumerWidget {
               child: AppSegmented<ReaderMode>(
                 expand: true,
                 segments: [
-                  for (final (mode, label, spoken) in _modes)
+                  for (final (mode, label, spoken) in _modes(context.l10n))
                     AppSegment(
                       value: mode,
                       label: Text(label, semanticsLabel: spoken),
@@ -1470,8 +1501,8 @@ class _SettingsSheet extends ConsumerWidget {
               child: AppSettingsGroup(
                 children: [
                   AppSwitchTile(
-                    title: const Text('自动进入下一章'),
-                    subtitle: const Text('读到本章末尾后继续翻页即可'),
+                    title: Text(context.l10n.autoNextChapter),
+                    subtitle: Text(context.l10n.autoNextChapterHint),
                     value: prefs.autoNextChapter,
                     onChanged: (v) =>
                         notifier.change((p) => p.copyWith(autoNextChapter: v)),
@@ -1496,15 +1527,27 @@ class _CupertinoSettings extends ConsumerWidget {
         ref.watch(readerSettingsProvider).value ?? const ReaderPreferences();
     final notifier = ref.read(readerSettingsProvider.notifier);
     return CupertinoSheetBody(
-      title: '阅读设置',
+      title: context.l10n.readingSettings,
       children: [
         CupertinoGroup(
-          title: '翻页方式',
+          title: context.l10n.pageDirection,
           children: [
-            for (final (mode, label, spoken) in const [
-              (ReaderMode.rightToLeft, '右→左翻页', '从右往左翻页'),
-              (ReaderMode.leftToRight, '左→右翻页', '从左往右翻页'),
-              (ReaderMode.vertical, '纵向滚动', '纵向滚动'),
+            for (final (mode, label, spoken) in [
+              (
+                ReaderMode.rightToLeft,
+                context.l10n.rtlPagingShort,
+                context.l10n.rtlPaging,
+              ),
+              (
+                ReaderMode.leftToRight,
+                context.l10n.ltrPagingShort,
+                context.l10n.ltrPaging,
+              ),
+              (
+                ReaderMode.vertical,
+                context.l10n.verticalScroll,
+                context.l10n.verticalScroll,
+              ),
             ])
               CupertinoGroupRow(
                 title: Text(label, semanticsLabel: spoken),
@@ -1517,7 +1560,7 @@ class _CupertinoSettings extends ConsumerWidget {
         CupertinoGroup(
           children: [
             AppSwitchTile(
-              title: const Text('自动进入下一章'),
+              title: Text(context.l10n.autoNextChapter),
               value: prefs.autoNextChapter,
               onChanged: (v) =>
                   notifier.change((p) => p.copyWith(autoNextChapter: v)),
@@ -1567,7 +1610,7 @@ class _BottomBar extends StatelessWidget {
               AppButton(
                 variant: AppButtonVariant.subtle,
                 onPressed: hasPrevious ? onPrevious : null,
-                child: const Text('上一章'),
+                child: Text(context.l10n.previousChapter),
               ),
               if (count > 0) Text('${page + 1} / $count'),
               Expanded(
@@ -1587,7 +1630,7 @@ class _BottomBar extends StatelessWidget {
               AppButton(
                 variant: AppButtonVariant.subtle,
                 onPressed: hasNext ? onNext : null,
-                child: const Text('下一章'),
+                child: Text(context.l10n.nextChapter),
               ),
               SizedBox(
                 height: 20,
@@ -1630,7 +1673,7 @@ class _PageSliderState extends State<_PageSlider> {
     final max = (widget.count - 1).toDouble();
     final value = (_dragging ?? widget.page.toDouble()).clamp(0.0, max);
     return AppSlider(
-      semanticLabel: '漫画页码',
+      semanticLabel: context.l10n.comicPageNumber,
       value: value,
       max: max,
       divisions: widget.count - 1,

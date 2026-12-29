@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import 'dart:convert';
@@ -207,7 +208,7 @@ void main() {
   ) async {
     await configure();
     final store = SyncStore(db);
-    await store.recordFailure('用户名或密码错误', attemptAt: 0);
+    await store.recordFailure(const AppText.raw('用户名或密码错误'), attemptAt: 0);
     await (db.update(db.syncState)..where((t) => t.id.equals(1))).write(
       const SyncStateCompanion(conditionalUnsupported: Value(true)),
     );

@@ -7,6 +7,7 @@ import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 
 import 'android_test_host.dart';
+import '../support/l10n.dart';
 
 double _contrast(Color a, Color b) {
   final (la, lb) = (a.computeLuminance(), b.computeLuminance());
@@ -112,8 +113,8 @@ void main() {
           material.background,
         ),
         // 米黄的两个颜色照画板，只有 3.36。
-        greaterThanOrEqualTo(material.label == '米黄' ? 3.3 : 4.5),
-        reason: material.label,
+        greaterThanOrEqualTo(paper.paperLabel(zh) == '米黄' ? 3.3 : 4.5),
+        reason: paper.paperLabel(zh),
       );
     }
   });

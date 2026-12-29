@@ -2,6 +2,7 @@ import 'model/app/app_data.dart';
 import 'model/common.dart';
 import 'model/content.dart';
 import 'model/manifest.dart';
+import '../core/text/app_text.dart';
 
 export 'model/app/app_data.dart' hide normalizeAppDataResult;
 
@@ -48,7 +49,9 @@ class SourceException implements Exception {
   const SourceException(this.code, [this.message, this.status]);
 
   final SourceErrorCode code;
-  final String? message;
+
+  /// 说明：源、服务器给出的文字（`String`，原样显示），或待翻译的 [AppText]。
+  final Object? message;
 
   /// 仅 [SourceErrorCode.http] 时有值。
   final int? status;
@@ -67,8 +70,8 @@ class SourceSuspendedException extends SourceException {
     : super(
         SourceErrorCode.limit,
         processWide
-            ? '当前有其他源的脚本长时间无响应，暂时无法启动新的脚本，请稍后重试'
-            : '该源的脚本长时间没有响应，已暂时停用，请稍后重试',
+            ? const AppText(AppTextId.errScriptsBusy)
+            : const AppText(AppTextId.errSourceSuspended),
       );
 
   final String sourceName;

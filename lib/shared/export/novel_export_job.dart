@@ -10,6 +10,7 @@ import '../novel/novel_document.dart';
 import 'epub_writer.dart';
 import 'export_models.dart';
 import 'txt_writer.dart';
+import '../../l10n/l10n.dart';
 
 /// 由 sourceId 取得源实例（与阅读器共用 `SourceRuntime` 缓存的同一实例，因此共用限速队列、
 /// 白名单、Cookie 与默认 headers）。每章都重新取一次：源被升级 / 禁用时拿到新状态。
@@ -123,7 +124,7 @@ class NothingToExportException implements Exception {
   const NothingToExportException();
 
   @override
-  String toString() => '没有成功导出的章节';
+  String toString() => 'NothingToExportException';
 }
 
 enum _Decision { retry, skip, skipAll, cancel }
@@ -146,6 +147,7 @@ class NovelExportJob extends ChangeNotifier {
   NovelExportJob({
     required this.request,
     required this.sourceFor,
+    required this.l10n,
     this.loadImage,
     DateTime Function()? clock,
     this.buildInIsolate = true,
@@ -160,6 +162,9 @@ class NovelExportJob extends ChangeNotifier {
 
   final NovelExportRequest request;
   final ExportSourceResolver sourceFor;
+
+  /// 写进导出文件的说明文字用的当前语言。
+  final AppLocalizations Function() l10n;
 
   /// 封面与正文图片的加载器；为 null 时不放封面、正文图片全部占位。
   final ExportImageLoader? loadImage;
@@ -296,8 +301,8 @@ class NovelExportJob extends ChangeNotifier {
       );
       final format = request.format;
       final bytes = buildInIsolate
-          ? await _buildInIsolate(book, format, request.txtBom)
-          : _build(book, format, request.txtBom);
+          ? await _buildInIsolate(book, format, request.txtBom, l10n())
+          : _build(book, format, request.txtBom, l10n());
       if (isCancelled) return _cancelled(total, failures);
       final file = ExportFile(
         fileName: '${safeFileStem(detail.title)}.${format.extension}',
@@ -470,15 +475,20 @@ class NovelExportJob extends ChangeNotifier {
   }
 }
 
-Uint8List _build(ExportBook book, ExportFormat format, bool bom) =>
-    switch (format) {
-      ExportFormat.txt => buildNovelTxt(book, bom: bom),
-      ExportFormat.epub => buildNovelEpub(book),
-    };
+Uint8List _build(
+  ExportBook book,
+  ExportFormat format,
+  bool bom,
+  AppLocalizations l10n,
+) => switch (format) {
+  ExportFormat.txt => buildNovelTxt(book, l10n, bom: bom),
+  ExportFormat.epub => buildNovelEpub(book, l10n),
+};
 
 /// 顶层函数：闭包只捕获参数，不会把任务对象（含 Completer 等不可发送的状态）带进 isolate。
 Future<Uint8List> _buildInIsolate(
   ExportBook book,
   ExportFormat format,
   bool bom,
-) => Isolate.run(() => _build(book, format, bom));
+  AppLocalizations l10n,
+) => Isolate.run(() => _build(book, format, bom, l10n));

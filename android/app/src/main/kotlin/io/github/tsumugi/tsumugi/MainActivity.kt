@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -50,6 +51,11 @@ class MainActivity : FlutterActivity() {
                         show(
                             call.argument<String>("text") ?: "",
                             call.argument<Int>("progress") ?: -1,
+                            Bundle().apply {
+                                DownloadService.labelKeys.forEach {
+                                    putString(it, call.argument<String>(it))
+                                }
+                            },
                         ),
                     )
                 }
@@ -82,12 +88,12 @@ class MainActivity : FlutterActivity() {
     }
 
     /** 启动或更新前台服务；无法启动时返回 false。 */
-    private fun show(text: String, progress: Int): Boolean {
+    private fun show(text: String, progress: Int, labels: Bundle): Boolean {
         if (DownloadService.running) {
             // 已在前台：只更新通知（从后台再次启动前台服务会被系统拒绝）。
             getSystemService(NotificationManager::class.java).notify(
                 DownloadService.NOTIFICATION_ID,
-                DownloadService.build(this, text, progress),
+                DownloadService.build(this, text, progress, labels),
             )
             return true
         }
@@ -95,6 +101,7 @@ class MainActivity : FlutterActivity() {
             .setAction(DownloadService.ACTION_UPDATE)
             .putExtra(DownloadService.EXTRA_TEXT, text)
             .putExtra(DownloadService.EXTRA_PROGRESS, progress)
+            .putExtra(DownloadService.EXTRA_LABELS, labels)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(intent)

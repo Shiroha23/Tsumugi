@@ -60,12 +60,16 @@ class NativeBarButtons extends StatelessWidget {
   static const leadingWidth = margin + 44 + 8;
 
   /// 角标在 iOS 26 的工具栏上画不出来，数量改写在文字里；只有图标的按钮改为「更新 · N」。
-  static String? _title(AppBarItem item) => switch (item) {
-    AppBarItem(:final text, badge: > 0) => '${text ?? '更新'} · ${item.badge}',
-    AppBarItem(:final text) => text,
-  };
+  static String? _title(AppBarItem item, AppLocalizations l10n) =>
+      switch (item) {
+        AppBarItem(:final text, badge: > 0) => l10n.updatesBadge(
+          text ?? l10n.update,
+          item.badge,
+        ),
+        AppBarItem(:final text) => text,
+      };
 
-  static bool _isText(AppBarItem item) => _title(item) != null;
+  static bool _isText(AppBarItem item) => item.text != null || item.badge > 0;
 
   static double trailingWidth(BuildContext context, List<AppBarItem> items) {
     if (items.isEmpty) return margin;
@@ -74,7 +78,7 @@ class NativeBarButtons extends StatelessWidget {
       if (index > 0 && (_isText(item) || _isText(items[index - 1]))) {
         width += 12;
       }
-      if (_title(item) case final title?) {
+      if (_title(item, context.l10n) case final title?) {
         final painter = TextPainter(
           text: TextSpan(
             text: title,
@@ -92,7 +96,7 @@ class NativeBarButtons extends StatelessWidget {
   }
 
   n.CNToolbarItem _item(BuildContext context, String id, AppBarItem item) {
-    final title = _title(item);
+    final title = _title(item, context.l10n);
     final icon = title == null ? item.icon : null;
     if (item.menu case final menu?) {
       final native = _nativeMenu(menu);
@@ -226,7 +230,7 @@ class CupertinoBarButton extends StatelessWidget {
             child: Text(
               text,
               semanticsLabel: item.badge > 0
-                  ? '$text，${item.badge} 个可更新'
+                  ? context.l10n.updatesBadgeLabel(text, item.badge)
                   : null,
               style: _textStyle(
                 context,

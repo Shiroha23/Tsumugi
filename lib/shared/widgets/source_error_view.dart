@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../sources/runtime/source_error_text.dart';
+import '../source_error_text.dart';
 import '../theme/app_tokens.dart';
 import '../theme/cupertino_tokens.dart';
 import '../webview/providers.dart';
@@ -10,6 +10,8 @@ import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
 import '../ui/platform_style.dart';
 import 'empty_state.dart';
+import '../../l10n/l10n.dart';
+import '../../sources/source.dart';
 
 /// 显示源调用失败的原因（§6 错误码的中文提示），可选「重试」。
 ///
@@ -81,8 +83,10 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       }
     } on Object catch (e) {
       if (mounted) {
-        final info = describeSourceError(e);
-        final text = '无法打开验证页：${info.detail ?? info.title}';
+        final info = describeSourceError(e, context.l10n);
+        final text = context.l10n.cannotOpenVerification(
+          info.detail ?? info.title,
+        );
         if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
           setState(() => _problem = text);
         } else {
@@ -96,12 +100,16 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
 
   @override
   Widget build(BuildContext context) {
-    final info = describeSourceError(widget.error);
+    final info = describeSourceError(widget.error, context.l10n);
     final onRetry = widget.onRetry;
     final verify = info.needsVerification && widget.sourceId != null;
     final description = info.description;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final title = Text(info.needsVerification ? '需要验证' : '加载失败');
+      final title = Text(
+        info.needsVerification
+            ? context.l10n.verificationRequired
+            : context.l10n.loadFailed,
+      );
       final message = DefaultTextStyle.merge(
         style: const TextStyle(fontWeight: FontWeight.w400),
         child: Text(description),
@@ -110,7 +118,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
         if (verify)
           f.Button(
             onPressed: _verifying ? null : _openVerification,
-            child: const Text('打开验证页'),
+            child: Text(context.l10n.openVerification),
           ),
         if (onRetry != null)
           AppButton(
@@ -118,7 +126,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
                 ? AppButtonVariant.subtle
                 : AppButtonVariant.secondary,
             onPressed: onRetry,
-            child: const Text('重试'),
+            child: Text(context.l10n.retry),
           ),
       ];
       return FluentContentWidth(
@@ -162,12 +170,14 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       );
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
-      final heading = info.needsVerification ? info.title : '加载失败';
+      final heading = info.needsVerification
+          ? info.title
+          : context.l10n.loadFailed;
       final buttons = [
         if (verify)
           AppButton(
             onPressed: _verifying ? null : _openVerification,
-            child: const Text('打开验证页'),
+            child: Text(context.l10n.openVerification),
           ),
         if (onRetry != null)
           AppButton(
@@ -175,7 +185,7 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
                 ? AppButtonVariant.outlined
                 : AppButtonVariant.primary,
             onPressed: onRetry,
-            child: const Text('重试'),
+            child: Text(context.l10n.retry),
           ),
       ];
       final icon = info.needsVerification
@@ -187,7 +197,11 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
               child: AppInfoCard(
                 icon: icon,
                 // 验证的说明已经讲清原因（画板 A1-2）。
-                title: heading == '需要验证' ? null : heading,
+                title:
+                    info.code == SourceErrorCode.challenge &&
+                        !info.verifiedButTimedOut
+                    ? null
+                    : heading,
                 message: description,
                 // 详情可能是源脚本抛出的长文本。
                 messageMaxLines: 4,
@@ -206,10 +220,10 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     if (widget.compact) {
       final warn = AppleColors.orange.resolveFrom(context);
       final button = verify
-          ? ('去验证', _verifying ? null : _openVerification)
+          ? (context.l10n.goVerify, _verifying ? null : _openVerification)
           : onRetry == null
           ? null
-          : ('重试', onRetry);
+          : (context.l10n.retry, onRetry);
       return CupertinoCard(
         child: CupertinoGroupRow(
           minHeight: 54,
@@ -219,11 +233,11 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
               : Icon(Icons.warning_rounded, size: 22, color: warn),
           title: Text(
             widget.compactMessage ??
-                switch (info.title) {
-                  '需要验证' => '需要在网页中完成验证',
-                  '需要登录' => '需要在网页中登录',
-                  final title when info.needsVerification => title,
-                  _ => '加载失败：$description',
+                switch (info.code) {
+                  _ when info.verifiedButTimedOut => info.title,
+                  SourceErrorCode.challenge => context.l10n.verifyOnWebPage,
+                  SourceErrorCode.loginRequired => context.l10n.loginOnWebPage,
+                  _ => context.l10n.loadFailedReason(description),
                 },
             // 详情可能是源脚本抛出的长文本。
             maxLines: 4,
@@ -254,18 +268,18 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       icon: info.needsVerification
           ? Icons.gpp_maybe_outlined
           : Icons.error_outline_rounded,
-      title: info.needsVerification ? info.title : '加载失败',
+      title: info.needsVerification ? info.title : context.l10n.loadFailed,
       description: [description, ?_problem].join('\n'),
       screenTop: 270,
       actions: [
         if (verify)
           CupertinoActionButton(
             style: CupertinoActionStyle.prominent,
-            label: '打开验证页',
+            label: context.l10n.openVerification,
             onPressed: _verifying ? null : _openVerification,
           ),
         if (onRetry != null)
-          CupertinoActionButton(label: '重试', onPressed: onRetry),
+          CupertinoActionButton(label: context.l10n.retry, onPressed: onRetry),
       ],
     );
   }

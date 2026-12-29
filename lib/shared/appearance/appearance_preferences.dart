@@ -3,60 +3,95 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show Color, ThemeMode;
+import 'package:material_ui/material_ui.dart' show Color, Locale, ThemeMode;
 import 'package:path_provider/path_provider.dart';
+
+import '../../l10n/l10n.dart';
 
 /// 强调色预设（architecture §4.8）。深色下用提亮的同色相，文字对背景对比度 ≥ 4.5:1。
 enum AccentColor {
-  blue('蓝', Color(0xFF2F6BFF), Color(0xFF6B98FF)),
-  red('红', Color(0xFFE5484D), Color(0xFFFF6B70)),
-  teal('青绿', Color(0xFF12A594), Color(0xFF2EC4AE)),
-  orange('橙', Color(0xFFF76B15), Color(0xFFFF8A47));
+  blue(Color(0xFF2F6BFF), Color(0xFF6B98FF)),
+  red(Color(0xFFE5484D), Color(0xFFFF6B70)),
+  teal(Color(0xFF12A594), Color(0xFF2EC4AE)),
+  orange(Color(0xFFF76B15), Color(0xFFFF8A47));
 
-  const AccentColor(this.label, this.light, this.dark);
+  const AccentColor(this.light, this.dark);
 
-  final String label;
   final Color light;
   final Color dark;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    blue => l10n.blue,
+    red => l10n.red,
+    teal => l10n.teal,
+    orange => l10n.orange,
+  };
 }
 
-/// 「外观」设置：主题模式与强调色。
+/// 界面语言；[system] 跟随系统（architecture §4.9）。
+enum AppLanguage {
+  system(null),
+  zhHans(localeZhHans),
+  zhHant(localeZhHant),
+  en(localeEn);
+
+  const AppLanguage(this.locale);
+
+  final Locale? locale;
+
+  /// 语言名用它自己的文字写，看不懂当前界面的人也能找到。
+  String label(AppLocalizations l10n) => switch (this) {
+    system => l10n.followSystemLanguage,
+    zhHans => '简体中文',
+    zhHant => '繁體中文',
+    en => 'English',
+  };
+}
+
+/// 「外观」设置：主题模式、强调色与语言。
 final class AppearancePreferences {
   const AppearancePreferences({
     this.themeMode = ThemeMode.system,
     this.accent = AccentColor.blue,
     this.followSystemAccent = false,
+    this.language = AppLanguage.system,
   });
 
-  factory AppearancePreferences.fromJson(Map<String, dynamic> json) =>
-      AppearancePreferences(
-        themeMode:
-            ThemeMode.values.asNameMap()[json['themeMode']] ?? ThemeMode.system,
-        accent:
-            AccentColor.values.asNameMap()[json['accent']] ?? AccentColor.blue,
-        followSystemAccent: json.containsKey('followSystemAccent')
-            ? json['followSystemAccent'] == true
-            : defaultTargetPlatform == TargetPlatform.android,
-      );
+  factory AppearancePreferences.fromJson(
+    Map<String, dynamic> json,
+  ) => AppearancePreferences(
+    themeMode:
+        ThemeMode.values.asNameMap()[json['themeMode']] ?? ThemeMode.system,
+    accent: AccentColor.values.asNameMap()[json['accent']] ?? AccentColor.blue,
+    followSystemAccent: json.containsKey('followSystemAccent')
+        ? json['followSystemAccent'] == true
+        : defaultTargetPlatform == TargetPlatform.android,
+    language:
+        AppLanguage.values.asNameMap()[json['language']] ?? AppLanguage.system,
+  );
 
   final ThemeMode themeMode;
   final AccentColor accent;
   final bool followSystemAccent;
+  final AppLanguage language;
 
   AppearancePreferences copyWith({
     ThemeMode? themeMode,
     AccentColor? accent,
     bool? followSystemAccent,
+    AppLanguage? language,
   }) => AppearancePreferences(
     themeMode: themeMode ?? this.themeMode,
     accent: accent ?? this.accent,
     followSystemAccent: followSystemAccent ?? this.followSystemAccent,
+    language: language ?? this.language,
   );
 
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode.name,
     'accent': accent.name,
     'followSystemAccent': followSystemAccent,
+    'language': language.name,
   };
 
   @override
@@ -64,10 +99,12 @@ final class AppearancePreferences {
       other is AppearancePreferences &&
       other.themeMode == themeMode &&
       other.accent == accent &&
-      other.followSystemAccent == followSystemAccent;
+      other.followSystemAccent == followSystemAccent &&
+      other.language == language;
 
   @override
-  int get hashCode => Object.hash(themeMode, accent, followSystemAccent);
+  int get hashCode =>
+      Object.hash(themeMode, accent, followSystemAccent, language);
 }
 
 abstract interface class AppearancePreferencesStore {
@@ -168,6 +205,9 @@ class AppearanceSettings extends Notifier<AppearancePreferences> {
 
   Future<void> setFollowSystemAccent(bool follow) =>
       change((p) => p.copyWith(followSystemAccent: follow));
+
+  Future<void> setLanguage(AppLanguage language) =>
+      change((p) => p.copyWith(language: language));
 }
 
 final appearanceSettingsProvider =

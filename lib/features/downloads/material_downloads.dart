@@ -19,17 +19,17 @@ class MaterialDownloadsPage extends ConsumerWidget {
     final active = units.any(_isActive);
     final resumable = units.any((u) => u.status == DownloadStatus.paused);
     return AppPage(
-      title: '下载',
+      title: context.l10n.downloads,
       actions: [
         if (active)
           AppPageAction(
-            label: '全部暂停',
+            label: context.l10n.pauseAll,
             icon: Icons.pause,
             onPressed: manager.pauseAll,
           )
         else if (resumable)
           AppPageAction(
-            label: '全部继续',
+            label: context.l10n.resumeAll,
             icon: Icons.play_arrow,
             onPressed: () async {
               for (final item in items.value ?? const <DownloadItem>[]) {
@@ -39,23 +39,23 @@ class MaterialDownloadsPage extends ConsumerWidget {
           ),
         if (units.isNotEmpty)
           AppPageAction(
-            label: '清空下载',
+            label: context.l10n.clearDownloads,
             icon: Icons.delete_outline,
             overflow: true,
             onPressed: onClear,
           ),
       ],
       body: switch (items) {
-        AsyncData(:final value) when value.isEmpty => const MaterialStatusView(
+        AsyncData(:final value) when value.isEmpty => MaterialStatusView(
           icon: Icons.download_outlined,
-          title: '还没有下载',
-          description: '在详情页点「下载」，选好章节后会显示在这里。',
+          title: context.l10n.noDownloads,
+          description: context.l10n.noDownloadsHint,
         ),
         AsyncData(:final value) => _list(context, value, units),
         AsyncError(:final error) => MaterialStatusView(
           icon: Icons.error_outline,
-          title: '下载列表加载失败',
-          description: '$error',
+          title: context.l10n.downloadsLoadFailed,
+          description: errorText(error, context.l10n),
         ),
         _ => const _MaterialDownloadsSkeleton(),
       },
@@ -98,9 +98,9 @@ class MaterialDownloadsPage extends ConsumerWidget {
           sliver: const SliverToBoxAdapter(child: _MaterialStorageCard()),
         ),
         for (final (title, rows) in [
-          ('正在下载', active),
-          ('已下载', done),
-          ('未完成', other),
+          (context.l10n.downloadingNow, active),
+          (context.l10n.downloaded, done),
+          (context.l10n.unfinished, other),
         ])
           if (rows.isNotEmpty)
             SliverPadding(
@@ -140,9 +140,9 @@ class _MaterialStorageCard extends ConsumerWidget {
     final free = ref.watch(downloadFreeBytesProvider).value;
     final used = total.value;
     final usage = switch (total) {
-      AsyncData(:final value) => '已占用 ${formatBytes(value)}',
-      AsyncError() => '无法统计占用',
-      _ => '正在统计…',
+      AsyncData(:final value) => context.l10n.usedSize(formatBytes(value)),
+      AsyncError() => context.l10n.usageUnavailable,
+      _ => context.l10n.usageCalculating,
     };
     final theme = Theme.of(context);
     return DecoratedBox(
@@ -163,12 +163,14 @@ class _MaterialStorageCard extends ConsumerWidget {
               spacing: 16,
               children: [
                 Text(
-                  count == null ? usage : '$usage · 共 $count 部',
+                  count == null
+                      ? usage
+                      : context.l10n.usageAndWorks(usage, count),
                   style: theme.textTheme.bodyLarge,
                 ),
                 if (free != null)
                   Text(
-                    '剩余 ${formatBytes(free)}',
+                    context.l10n.freeSize(formatBytes(free)),
                     style: AppTypography.of(context).supporting,
                   ),
               ],
@@ -202,11 +204,7 @@ class _MaterialDownloadRow extends ConsumerWidget {
     final manager = ref.read(downloadManagerProvider);
     final active = units.any(_isActive);
     final done = units.where((u) => u.status == DownloadStatus.done).toList();
-    final label = item.item.mediaType == MediaType.video
-        ? '集'
-        : item.item.mediaType == MediaType.novel
-        ? '章'
-        : '话';
+    final kind = unitKind(item.item.mediaType);
     final size = formatBytes(done.fold(0, (sum, u) => sum + u.bytes));
     final partial = units
         .where((u) => u.status == DownloadStatus.running)
@@ -218,17 +216,22 @@ class _MaterialDownloadRow extends ConsumerWidget {
                   ? (u.completedFiles / u.totalFiles).clamp(0.0, 1.0)
                   : 0.0),
         );
-    final state = DownloadsList._summary(units).replaceFirst(' · ', '');
+    final state = DownloadsList._summary(
+      units,
+      context.l10n,
+    ).replaceFirst(' · ', '');
     final sources = ref.watch(installedSourcesProvider()).value;
     final removed =
         sources != null && sources.every((s) => s.id != item.sourceId);
     final progress = active
-        ? '$state · 已完成 ${done.length}/${units.length} $label'
+        ? '$state · ${context.l10n.unitsCompleted(kind, done.length, units.length)}'
         : done.length == units.length
-        ? '${done.length} $label · $size'
-        : '$state · 已完成 ${done.length}/${units.length} $label · $size';
+        ? '${context.l10n.unitCount(kind, done.length)} · $size'
+        : '$state · ${context.l10n.unitsCompleted(kind, done.length, units.length)} · $size';
     // 删除源时可保留下载（architecture §4.5）。
-    final subtitle = removed ? '源已删除 · $progress' : progress;
+    final subtitle = removed
+        ? context.l10n.sourceDeletedProgress(progress)
+        : progress;
     Widget cover() => CoverImage(
       width: 56,
       aspectRatio: 1,
@@ -249,13 +252,13 @@ class _MaterialDownloadRow extends ConsumerWidget {
       position: position,
       actions: [
         AppDialogAction(
-          label: '打开',
+          label: context.l10n.open,
           icon: Icons.open_in_new,
           onPressed: () => open,
         ),
         if (active)
           AppDialogAction(
-            label: '暂停',
+            label: context.l10n.pause,
             icon: Icons.pause,
             onPressed: () =>
                 () => manager.pauseItem(item.sourceId, item.itemId),
@@ -295,7 +298,7 @@ class _MaterialDownloadRow extends ConsumerWidget {
         ),
         trailing: active
             ? AppIconButton(
-                label: '暂停',
+                label: context.l10n.pause,
                 variant: AppIconButtonVariant.tonal,
                 icon: const Icon(Icons.pause),
                 onPressed: () => manager.pauseItem(item.sourceId, item.itemId),
@@ -328,7 +331,7 @@ class _MaterialDownloadsSkeleton extends StatelessWidget {
 class _MaterialDownloadItemPage extends StatelessWidget {
   const _MaterialDownloadItemPage({
     required this.title,
-    required this.unitLabel,
+    required this.kind,
     required this.units,
     required this.loading,
     required this.pausing,
@@ -337,7 +340,7 @@ class _MaterialDownloadItemPage extends StatelessWidget {
   });
 
   final String title;
-  final String unitLabel;
+  final String kind;
   final List<DownloadUnit> units;
   final bool loading;
   final DownloadUnit? pausing;
@@ -357,7 +360,7 @@ class _MaterialDownloadItemPage extends StatelessWidget {
       title: title,
       subtitle: loading
           ? null
-          : '已下载 ${done.length} $unitLabel · ${formatBytes(bytes)}',
+          : '${context.l10n.unitsDownloaded(kind, done.length)} · ${formatBytes(bytes)}',
       actions: actions,
       body: loading
           ? const SkeletonList(tile: SkeletonTile(subtitleLines: 1))
@@ -366,8 +369,8 @@ class _MaterialDownloadItemPage extends StatelessWidget {
                 if (pausing case final unit?)
                   SliverToBoxAdapter(child: _SourcePausedBanner(unit: unit)),
                 for (final (index, (label, group)) in [
-                  ('未完成', pending),
-                  ('已下载', done),
+                  (context.l10n.unfinished, pending),
+                  (context.l10n.downloaded, done),
                 ].where((g) => g.$2.isNotEmpty).indexed)
                   SliverPadding(
                     padding: insets,

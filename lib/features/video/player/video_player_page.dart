@@ -47,6 +47,8 @@ import 'video_playlist.dart';
 import 'video_progress.dart';
 import 'video_subtitles.dart';
 import 'video_touch_controls.dart';
+import '../../../l10n/l10n.dart';
+import '../../../core/text/app_text.dart';
 
 /// 视频播放页（architecture §5.2「视频播放」、§6.4）：取 `content(unitId)` 的流，经本地媒体代理交给
 /// media_kit（libmpv）播放。桌面用 media_kit 的桌面控件（快捷键、窗口全屏）；Android / iOS 用
@@ -432,7 +434,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       return;
     }
     final detail = _detail;
-    final title = _unitTitle ?? '视频';
+    final title = _unitTitle ?? context.l10n.video;
     final subtitle = [?detail?.detail.title, ?_sourceName].join(' · ');
     final duration = _player.state.duration;
     final at = _location;
@@ -527,7 +529,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _audioSession.cancelInterruptionResume();
       _player.pause().ignore();
       _mediaSession?.failed(
-        error == null ? '播放失败' : backgroundPlaybackError(error),
+        error == null
+            ? context.l10n.playbackFailed
+            : backgroundPlaybackError(error, context.l10n),
       );
     }
     _exitFullscreen();
@@ -685,14 +689,19 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     if (local != null) {
       ref
           .read(downloadLibraryProvider)
-          .markBroken(widget.sourceId, widget.itemId, _unitId, '播放时文件不可用')
+          .markBroken(
+            widget.sourceId,
+            widget.itemId,
+            _unitId,
+            context.l10n.playbackFileUnavailable,
+          )
           .ignore();
     }
-    const text = '已下载的文件不可用，改为在线播放';
+    final text = context.l10n.downloadedUnavailableOnline;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
       _loadingNote = text;
     } else {
-      showAppMessage(context, content: const Text(text));
+      showAppMessage(context, content: Text(text));
     }
     _load(start: position, skipLocal: true).whenComplete(() {
       if (mounted && _loadingNote != null) setState(() => _loadingNote = null);
@@ -745,13 +754,18 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       final content = await source.content(unitId);
       if (!_current(generation)) return;
       if (content is! VideoContent) {
-        throw const SourceException(SourceErrorCode.parse, '内容不是视频');
+        throw const SourceException(
+          SourceErrorCode.parse,
+          AppText(AppTextId.errNotVideo),
+        );
       }
       final streams = playableStreams(content);
       if (streams.isEmpty) {
         throw SourceException(
           SourceErrorCode.unsupported,
-          content.streams.isEmpty ? '没有可播放的流' : '暂不支持 DASH',
+          content.streams.isEmpty
+              ? const AppText(AppTextId.errNoPlayableStream)
+              : const AppText(AppTextId.errDashUnsupported),
         );
       }
       final from = await _resolveStart(start);
@@ -896,7 +910,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _player.pause().ignore();
     }
     _backgroundLoad = false;
-    _mediaSession?.failed(backgroundPlaybackError(e));
+    _mediaSession?.failed(backgroundPlaybackError(e, context.l10n));
     _exitFullscreen();
     setState(() {
       _error = e;
@@ -1108,8 +1122,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
       _subtitleFailed(
-        '字幕“${externalSubtitleLabel(_externalSubs, index)}”加载失败：'
-        '${subtitleErrorMessage(e)}',
+        context.l10n.subtitleLoadFailed(
+          subtitleText(
+            context.l10n,
+            externalSubtitleLabel(_externalSubs, index),
+          ),
+          subtitleErrorMessage(e, context.l10n),
+        ),
       );
     } finally {
       if (generation == _subGeneration) _subPending.remove(index);
@@ -1176,7 +1195,12 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       if (!chosen() || !mounted) return;
       _subAuto = false;
       _setSubtitle(const SubtitleChoiceOff());
-      _subtitleFailed('字幕“$label”加载失败：${subtitleErrorMessage(e)}');
+      _subtitleFailed(
+        context.l10n.subtitleLoadFailed(
+          subtitleText(context.l10n, label),
+          subtitleErrorMessage(e, context.l10n),
+        ),
+      );
     }
   }
 
@@ -1241,14 +1265,25 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             !(WindowCaptionScope.maybeOf(context)?.hasBack ?? false),
         titleSpacing: fluent ? null : 0,
         title: fluent
-            ? Text(title.isNotEmpty ? title : _unitTitle ?? '播放')
+            ? Text(
+                title.isNotEmpty ? title : _unitTitle ?? context.l10n.playback,
+              )
             : cupertino
-            ? _CupertinoTitle(_item?.title ?? '', _unitTitle ?? '播放')
-            : AppPageTitle(_item?.title ?? '', _unitTitle ?? '播放'),
+            ? _CupertinoTitle(
+                _item?.title ?? '',
+                _unitTitle ?? context.l10n.playback,
+              )
+            : AppPageTitle(
+                _item?.title ?? '',
+                _unitTitle ?? context.l10n.playback,
+              ),
         actions: fluent
             ? [
                 if (MediaQuery.sizeOf(context).width >= windowDetailMinWidth)
-                  WindowCaptionButton(label: '详情', onPressed: _openDetail),
+                  WindowCaptionButton(
+                    label: context.l10n.details,
+                    onPressed: _openDetail,
+                  ),
               ]
             : _touchActions(),
       ),
@@ -1257,7 +1292,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     );
     return fluent
         ? WindowCaptionContent(
-            title: title.isEmpty ? '播放' : title,
+            title: title.isEmpty ? context.l10n.play : title,
             onDetail: _openDetail,
             child: ExcludeFocus(
               excluding: _leaving,
@@ -1277,14 +1312,16 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
       ),
       if (_playlist != null)
         Builder(
-          builder: (context) =>
-              VideoTextButton('选集', onPressed: () => _showEpisodes(context)),
+          builder: (context) => VideoTextButton(
+            context.l10n.selectEpisode,
+            onPressed: () => _showEpisodes(context),
+          ),
         ),
     ],
     if (!fullscreen || _streams.length > 1)
       Builder(
         builder: (context) => AppMenuButton<VoidCallback>(
-          tooltip: '更多',
+          tooltip: context.l10n.more,
           icon: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
               ? const Icon(Icons.more_horiz)
               : null,
@@ -1293,14 +1330,19 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             if (!fullscreen)
               AppMenuItem(
                 value: () => _chooseRate(context),
-                label: '倍速 · $_rate×',
+                label: context.l10n.speedLabel(_rate),
               ),
             if (_streams.length > 1)
               AppMenuItem(
                 value: () => _chooseStream(context),
                 label: _streamIndex < 0
-                    ? '清晰度'
-                    : '清晰度 · ${streamLabel(_streams, _streamIndex)}',
+                    ? context.l10n.quality
+                    : context.l10n.qualityLabel(
+                        streamText(
+                          context.l10n,
+                          streamLabel(_streams, _streamIndex),
+                        ),
+                      ),
               ),
           ],
         ),
@@ -1312,14 +1354,16 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     if (_streams.length > 1)
       Builder(
         builder: (context) => CupertinoVideoPill(
-          label: '清晰度',
-          text: _streamIndex < 0 ? '清晰度' : streamLabel(_streams, _streamIndex),
+          label: context.l10n.quality,
+          text: _streamIndex < 0
+              ? context.l10n.quality
+              : streamText(context.l10n, streamLabel(_streams, _streamIndex)),
           onPressed: () => _chooseStream(context),
         ),
       ),
     Builder(
       builder: (context) => CupertinoVideoPill(
-        label: '倍速',
+        label: context.l10n.speed,
         text: '$_rate×',
         onPressed: () => _chooseRate(context),
       ),
@@ -1329,7 +1373,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   Future<void> _showSubtitleChoices() async {
     final choice = await showVideoChoices<SubtitleChoice>(
       context,
-      title: '字幕',
+      title: context.l10n.subtitles,
       items: _subtitleItems(),
     );
     if (choice != null && mounted) _chooseSubtitle(choice);
@@ -1338,7 +1382,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   Future<void> _chooseRate(BuildContext context) async {
     final rate = await showVideoChoices<double>(
       context,
-      title: '倍速',
+      title: context.l10n.speed,
       items: [
         for (final s in _speeds)
           AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
@@ -1351,13 +1395,13 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     final streams = _streams;
     final index = await showVideoChoices<int>(
       context,
-      title: '清晰度',
+      title: context.l10n.quality,
       items: [
         for (var i = 0; i < streams.length; i++)
           AppMenuItem(
             value: i,
             selected: i == _streamIndex,
-            label: streamLabel(streams, i),
+            label: streamText(context.l10n, streamLabel(streams, i)),
           ),
       ],
     );
@@ -1400,7 +1444,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
   }) => [
     if (_streams.length > 1)
       AppMenuButton<int>(
-        tooltip: '清晰度',
+        tooltip: context.l10n.quality,
         onOpenChanged: onMenuOpenChanged,
         onSelected: _switchStream,
         items: [
@@ -1408,18 +1452,20 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             AppMenuItem(
               value: i,
               selected: i == _streamIndex,
-              label: streamLabel(_streams, i),
+              label: streamText(context.l10n, streamLabel(_streams, i)),
             ),
         ],
         child: Text(
-          _streamIndex >= 0 ? streamLabel(_streams, _streamIndex) : '',
+          _streamIndex >= 0
+              ? streamText(context.l10n, streamLabel(_streams, _streamIndex))
+              : '',
         ),
       ),
     if (includeSubtitles &&
         (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty))
       _subtitleMenu(onMenuOpenChanged: onMenuOpenChanged),
     AppMenuButton<double>(
-      tooltip: '倍速',
+      tooltip: context.l10n.speed,
       onOpenChanged: onMenuOpenChanged,
       onSelected: _player.setRate,
       items: [
@@ -1434,7 +1480,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     bool label = false,
     ValueChanged<bool>? onMenuOpenChanged,
   }) => AppMenuButton<SubtitleChoice>(
-    tooltip: '字幕',
+    tooltip: context.l10n.subtitles,
     onOpenChanged: onMenuOpenChanged,
     onSelected: _chooseSubtitle,
     icon: Icon(
@@ -1443,20 +1489,23 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
           : Icons.subtitles,
     ),
     items: _subtitleItems(),
-    child: label ? const Text('字幕') : null,
+    child: label ? Text(context.l10n.subtitles) : null,
   );
 
   List<AppMenuItem<SubtitleChoice>> _subtitleItems() => [
     AppMenuItem(
       value: const SubtitleChoiceOff(),
       selected: _subChoice is SubtitleChoiceOff,
-      label: '关闭',
+      label: context.l10n.close,
     ),
     for (var i = 0; i < _externalSubs.length; i++)
       AppMenuItem(
         value: SubtitleChoiceExternal(i),
         selected: _subChoice == SubtitleChoiceExternal(i),
-        label: externalSubtitleLabel(_externalSubs, i),
+        label: subtitleText(
+          context.l10n,
+          externalSubtitleLabel(_externalSubs, i),
+        ),
       ),
     for (var i = 0; i < _embeddedSubs.length; i++)
       AppMenuItem(
@@ -1464,7 +1513,9 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
         selected:
             _subChoice ==
             SubtitleChoiceEmbedded(embeddedSubtitleLabel(_embeddedSubs, i)),
-        label: '${embeddedSubtitleLabel(_embeddedSubs, i)}（内嵌）',
+        label: context.l10n.embeddedNamed(
+          subtitleText(context.l10n, embeddedSubtitleLabel(_embeddedSubs, i)),
+        ),
       ),
   ];
 
@@ -1648,11 +1699,11 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
             color: Theme.of(context).colorScheme.errorContainer,
             child: AppListTile(
               leading: const Icon(Icons.error_outline),
-              title: Text('播放出错：$message'),
+              title: Text(context.l10n.playbackErrorReason(message)),
               trailing: AppButton(
                 variant: AppButtonVariant.text,
                 onPressed: _load,
-                child: const Text('重试'),
+                child: Text(context.l10n.retry),
               ),
             ),
           ),

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import 'download_manager.dart';
 import 'download_repository.dart';
+import '../../l10n/l10n.dart';
 
 /// 平台一侧的后台下载支持（architecture §4.5.1「后台下载」）。下载本身仍在 Dart 中执行
 /// （同一个 isolate 与网络层），平台只负责让进程在后台继续运行：
@@ -54,7 +55,7 @@ enum BackgroundDownloadEvent {
 /// 经 `MethodChannel` 与 `MainActivity` / `AppDelegate` 中的原生实现通信（不引入第三方插件）。
 class MethodChannelBackgroundDownloadPlatform
     implements BackgroundDownloadPlatform {
-  MethodChannelBackgroundDownloadPlatform([MethodChannel? channel])
+  MethodChannelBackgroundDownloadPlatform(this._l10n, [MethodChannel? channel])
     : _channel = channel ?? const MethodChannel(channelName) {
     _channel.setMethodCallHandler((call) async {
       final event = switch (call.method) {
@@ -88,6 +89,9 @@ class MethodChannelBackgroundDownloadPlatform
   static const channelName = 'io.github.tsumugi/background_download';
 
   final MethodChannel _channel;
+
+  /// 通知文字用的当前语言。
+  final AppLocalizations Function() _l10n;
   final _events = StreamController<BackgroundDownloadEvent>.broadcast();
 
   @override
@@ -110,6 +114,10 @@ class MethodChannelBackgroundDownloadPlatform
         'text': text,
         // 千分比；-1 表示进度未知。
         'progress': progress == null ? -1 : (progress * 1000).round(),
+        'title': _l10n().notificationTitle,
+        'pauseAll': _l10n().notificationPauseAll,
+        'channelName': _l10n().notificationChannelDownloads,
+        'channelDescription': _l10n().notificationChannelDownloadsHint,
       }) ??
       false;
 
@@ -162,9 +170,10 @@ class NoopBackgroundDownloadPlatform implements BackgroundDownloadPlatform {
 }
 
 /// 当前平台的实现：Android / iOS 用原生通道，其余为空实现。
-BackgroundDownloadPlatform defaultBackgroundDownloadPlatform() =>
-    !kIsWeb && (Platform.isAndroid || Platform.isIOS)
-    ? MethodChannelBackgroundDownloadPlatform()
+BackgroundDownloadPlatform defaultBackgroundDownloadPlatform(
+  AppLocalizations Function() l10n,
+) => !kIsWeb && (Platform.isAndroid || Platform.isIOS)
+    ? MethodChannelBackgroundDownloadPlatform(l10n)
     : const NoopBackgroundDownloadPlatform();
 
 /// 把下载队列接到平台的后台支持上（漫画 / 小说 / 视频共用同一队列，#74）。
@@ -180,6 +189,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
     required this.repository,
     required this.platform,
     required this.usesBackgroundTask,
+    required this.l10n,
     this.safetyMargin = const Duration(seconds: 5),
     this.updateInterval = const Duration(seconds: 1),
   });
@@ -190,6 +200,9 @@ class BackgroundDownloadController with WidgetsBindingObserver {
 
   /// iOS：没有常驻通知，只在进入后台时申请宽限时间。
   final bool usesBackgroundTask;
+
+  /// 通知文字用的当前语言。
+  final AppLocalizations Function() l10n;
   final Duration safetyMargin;
 
   /// 通知更新的最小间隔。
@@ -243,7 +256,10 @@ class BackgroundDownloadController with WidgetsBindingObserver {
   ];
 
   /// 通知文字与总进度（下载中的 unit 已完成文件数之和 / 总数之和）。
-  static (String, double?) describe(List<DownloadUnit> active) {
+  static (String, double?) describe(
+    List<DownloadUnit> active,
+    AppLocalizations l10n,
+  ) {
     final running = [
       for (final u in active)
         if (u.status == DownloadStatus.running) u,
@@ -251,8 +267,8 @@ class BackgroundDownloadController with WidgetsBindingObserver {
     final total = running.fold(0, (n, u) => n + u.totalFiles);
     final done = running.fold(0, (n, u) => n + u.completedFiles);
     final text = running.isEmpty
-        ? '排队中：${active.length} 项'
-        : '正在下载 ${running.length} 项，剩余 ${active.length} 项';
+        ? l10n.notificationQueued(active.length)
+        : l10n.notificationDownloading(running.length, active.length);
     return (text, total > 0 ? (done / total).clamp(0.0, 1.0) : null);
   }
 
@@ -297,7 +313,7 @@ class BackgroundDownloadController with WidgetsBindingObserver {
       platform.requestNotificationPermission().ignore();
     }
     _shown = true;
-    final (text, progress) = describe(active);
+    final (text, progress) = describe(active, l10n());
     platform.show(text: text, progress: progress).then((ok) {
       if (!ok) _markServiceUnavailable();
     }).ignore();

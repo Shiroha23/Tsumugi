@@ -10,6 +10,7 @@ import 'package:tsumugi/core/network/dio_source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/media_session/audio_session.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -44,6 +45,10 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+        initialAppearanceProvider.overrideWithValue(
+          const AppearancePreferences(language: AppLanguage.zhHans),
+        ),
         sessionPersistenceProvider.overrideWithValue(null),
         subtitlePreferencesStoreProvider.overrideWithValue(
           MemorySubtitlePreferencesStore(),

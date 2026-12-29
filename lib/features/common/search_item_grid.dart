@@ -18,6 +18,7 @@ import '../../sources/model/cover_shape.dart';
 import 'paged_feed.dart';
 import 'search_item_card.dart';
 import 'search_item_tile.dart';
+import '../../l10n/l10n.dart';
 
 /// 可自动翻页的封面网格。隐藏时保留滚动位置，暂停自动翻页。
 class SearchItemGrid extends SearchItemFeed {
@@ -63,7 +64,7 @@ abstract class SearchItemFeed extends StatefulWidget {
     required this.feed,
     required this.onLoadMore,
     this.active = true,
-    this.emptyMessage = '这个分类暂时没有内容',
+    this.emptyMessage,
     this.onItemTap,
     this.header,
     this.list = false,
@@ -78,7 +79,9 @@ abstract class SearchItemFeed extends StatefulWidget {
   final PagedFeed feed;
   final VoidCallback onLoadMore;
   final bool active;
-  final String emptyMessage;
+
+  /// 没有条目时的说明，缺省为「这个分类暂时没有内容」。
+  final String? emptyMessage;
   final ValueChanged<SearchItem>? onItemTap;
   final bool list;
   final Widget? header;
@@ -144,7 +147,7 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
       } else if (!feed.hasMore) {
         placeholder = EmptyState(
           icon: Icons.inbox_outlined,
-          message: widget.emptyMessage,
+          message: widget.emptyMessage ?? context.l10n.categoryEmpty,
         );
       }
     }

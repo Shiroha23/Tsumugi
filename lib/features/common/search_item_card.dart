@@ -10,6 +10,7 @@ import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import 'cover_action.dart';
 import 'search_item_tile.dart';
+import '../../l10n/l10n.dart';
 
 /// 一个条目的封面和标题；点击进入详情。
 class SearchItemCard extends ConsumerWidget {
@@ -34,7 +35,10 @@ class SearchItemCard extends ConsumerWidget {
       style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
     final painter = TextPainter(
-      text: TextSpan(text: List.filled(lines, '标题').join('\n'), style: style),
+      text: TextSpan(
+        text: List.filled(lines, context.l10n.titleWord).join('\n'),
+        style: style,
+      ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
@@ -108,9 +112,17 @@ class SearchItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => CoverAction(
-    label:
-        '${rank == null ? '' : '第 $rank 名，'}'
-        '${item.title}，${watchCoverSourceName(ref, sourceId)}',
+    label: switch (rank) {
+      null => context.l10n.titleAndSource(
+        item.title,
+        watchCoverSourceName(ref, sourceId),
+      ),
+      final rank => context.l10n.rankedTitleAndSource(
+        rank,
+        item.title,
+        watchCoverSourceName(ref, sourceId),
+      ),
+    },
     onTap:
         onTap ??
         () =>

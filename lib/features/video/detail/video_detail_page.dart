@@ -4,6 +4,7 @@ import '../../../sources/model/common.dart';
 import '../../common/detail/media_detail_page.dart';
 import '../player/video_playlist.dart' show formatPlaybackPosition;
 import '../video_routes.dart';
+import '../../../l10n/l10n.dart';
 
 /// 视频详情：通用详情页 + 播放页地址（从“上次看到”的剧集继续时带上位置）。
 class VideoDetailPage extends StatelessWidget {
@@ -31,10 +32,11 @@ class VideoDetailPage extends StatelessWidget {
       position: resume?.position,
     ),
     progressLabel: (p) => switch (p.position) {
-      final ms? when ms > 0 =>
-        '上次看到：${p.unitTitle} '
-            '${formatPlaybackPosition(Duration(milliseconds: ms))}',
-      _ => '上次看到：${p.unitTitle}',
+      final ms? when ms > 0 => context.l10n.lastWatchedUnitAt(
+        p.unitTitle,
+        formatPlaybackPosition(Duration(milliseconds: ms)),
+      ),
+      _ => context.l10n.lastWatchedUnit(p.unitTitle),
     },
   );
 }

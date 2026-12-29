@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/sources/model/cover_shape.dart';
 import 'package:tsumugi/sources/registry/manifest_import.dart';
 
+import '../../support/l10n.dart';
+
 Map<String, dynamic> _fixture() => jsonDecode(
   File('test/fixtures/sources/cover_shape.json').readAsStringSync(),
 ) as Map<String, dynamic>;
@@ -94,6 +96,6 @@ void main() {
     expect(result.structure, isNotNull);
     expect(result.problems, isEmpty);
     expect(result.warnings, hasLength(21));
-    expect(result.warnings.last, '另有 2 处问题');
+    expect(result.warnings.last, saysZh('另有 2 处问题'));
   });
 }

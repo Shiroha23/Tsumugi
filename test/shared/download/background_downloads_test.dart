@@ -14,6 +14,7 @@ import 'package:tsumugi/sources/model/manifest.dart';
 
 import '../../core/storage/test_database.dart';
 import '../../sources/runtime/runtime_support.dart';
+import '../../support/l10n.dart';
 
 const _source = 'com.example.comic';
 const _item = '/book/1';
@@ -135,6 +136,7 @@ void main() {
         repository: repo,
         platform: platform,
         usesBackgroundTask: ios,
+        l10n: zhL10n,
         safetyMargin: const Duration(seconds: 29, milliseconds: 900),
         updateInterval: Duration.zero,
       )..attach();
@@ -271,11 +273,13 @@ void main() {
       u(DownloadStatus.running, 3, 4),
       u(DownloadStatus.running, 1, 4),
       u(DownloadStatus.queued, 0, 0),
-    ]);
+    ], zh);
     expect(text, '正在下载 2 项，剩余 3 项');
     expect(progress, 0.5);
     expect(
-      BackgroundDownloadController.describe([u(DownloadStatus.queued, 0, 0)]),
+      BackgroundDownloadController.describe([
+        u(DownloadStatus.queued, 0, 0),
+      ], zh),
       ('排队中：1 项', null),
     );
   });
@@ -440,7 +444,7 @@ void main() {
       messenger.setMockMethodCallHandler(channel, null);
       channel.setMethodCallHandler(null);
     });
-    final bridge = MethodChannelBackgroundDownloadPlatform(channel);
+    final bridge = MethodChannelBackgroundDownloadPlatform(zhL10n, channel);
     var suspensions = 0;
     bridge.onExpiring = () async {
       suspensions++;

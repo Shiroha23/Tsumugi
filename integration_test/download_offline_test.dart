@@ -31,6 +31,7 @@ import 'package:tsumugi/features/comic/reader/reader_preferences.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/image/image_cache.dart';
 import 'package:tsumugi/shared/image/image_providers.dart';
@@ -60,6 +61,10 @@ class _App {
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
+      // 模拟器的系统语言是英文；测试按简体中文的文字查找。
+      initialAppearanceProvider.overrideWithValue(
+        const AppearancePreferences(language: AppLanguage.zhHans),
+      ),
       sessionPersistenceProvider.overrideWithValue(null),
       sourceFactoriesProvider.overrideWith(
         (ref) => adapterFactories(

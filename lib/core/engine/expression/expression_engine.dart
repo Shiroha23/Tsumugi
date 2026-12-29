@@ -7,6 +7,7 @@ import 'package:json_path/json_path.dart';
 import 'expression.dart';
 import 'html_xpath.dart';
 import 'js_evaluator.dart';
+import '../../../core/text/app_text.dart';
 
 /// 调试日志回调。表达式求值失败不会抛出，只经由这里记录（source-spec §3.3）。
 typedef DebugLog = void Function(String message);
@@ -136,7 +137,11 @@ class ExpressionEngine {
     if (source == null || input == null) return const [];
     final expr = parse(source);
     if (expr == null) {
-      if (throwOnFailure) throw const FormatException('列表表达式语法错误');
+      if (throwOnFailure) {
+        throw AppTextFormatException(
+          const AppText(AppTextId.errListExpression),
+        );
+      }
       return const [];
     }
     // 只有所有分支都求值失败时才抛出：有分支正常求值（哪怕零匹配）就是“空列表”。

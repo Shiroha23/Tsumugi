@@ -5,6 +5,7 @@ import '../../../sources/model/common.dart';
 import '../../common/detail/media_detail_page.dart';
 import '../export/novel_export_dialog.dart';
 import '../novel_routes.dart';
+import '../../../l10n/l10n.dart';
 
 /// 小说详情：通用详情页 + 小说阅读器地址（从“上次读到”的章节继续时带上字符偏移）+ “导出”。
 class NovelDetailPage extends StatelessWidget {
@@ -31,10 +32,10 @@ class NovelDetailPage extends StatelessWidget {
       unitId,
       position: resume?.position,
     ),
-    progressLabel: (p) => '上次读到：${p.unitTitle}',
+    progressLabel: (p) => context.l10n.lastReadUnit(p.unitTitle),
     extraActions: (context, detail, coverHeaders) => [
       (
-        label: '导出',
+        label: context.l10n.export,
         icon: Icons.file_download_outlined,
         onPressed: unitGroupsOf(detail).every((g) => g.units.isEmpty)
             ? null

@@ -1,0 +1,2824 @@
+{
+  "@@locale": "zh",
+  "showSidebar": "显示侧边栏",
+  "hideSidebar": "隐藏侧边栏",
+  "search": "搜索",
+  "library": "收藏",
+  "sources": "源",
+  "manageSources": "源管理",
+  "me": "我的",
+  "history": "历史",
+  "downloads": "下载",
+  "settings": "设置",
+  "sidebarTabLabel": "{label}，第 {number} 个标签，共 4 个",
+  "@sidebarTabLabel": {
+    "placeholders": {
+      "label": {},
+      "number": {}
+    }
+  },
+  "searchLibraryAndSources": "搜索收藏和所有源",
+  "frequentSources": "常用源",
+  "searchWithShortcut": "搜索（Ctrl+K）",
+  "clearSearch": "清除搜索",
+  "navigationMenu": "导航菜单",
+  "details": "详情",
+  "readingSettingsAa": "Aa 阅读设置",
+  "comicPageUndecodable": "页面无法解码",
+  "chapterListRetrying": "章节列表加载失败，正在重试",
+  "chapterListLoading": "正在获取章节列表",
+  "alreadyLastChapter": "已经是最后一章",
+  "alreadyFirstChapter": "已经是第一章",
+  "comicReading": "漫画阅读",
+  "pageDirection": "翻页方式",
+  "autoNextChapter": "自动进入下一章",
+  "chapterEnd": "本章完",
+  "comicPageNumber": "漫画页码",
+  "contentsCount": "目录（{count}）",
+  "@contentsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "chapterNoImages": "本章没有图片",
+  "comicReadingArea": "漫画阅读区",
+  "showControls": "显示控件",
+  "challengeRequiredShort": "站点要求人机验证，请打开验证页手动完成后重试",
+  "loginRequired": "需要登录",
+  "sourceBlockedAddress": "源请求了白名单外的地址",
+  "chapterLoadFailed": "章节加载失败\n{message}",
+  "@chapterLoadFailed": {
+    "placeholders": {
+      "message": {}
+    }
+  },
+  "cannotOpenVerification": "无法打开验证页：{error}",
+  "@cannotOpenVerification": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "openVerification": "打开验证页",
+  "retry": "重试",
+  "chapterListFailed": "章节列表加载失败",
+  "retryChapterList": "重试获取章节",
+  "chapterListLoadingEllipsis": "正在获取章节列表…",
+  "nextChapterTitle": "下一章：{title}",
+  "@nextChapterTitle": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "rtlShort": "右→左",
+  "rtlPaging": "从右往左翻页",
+  "ltrShort": "左→右",
+  "ltrPaging": "从左往右翻页",
+  "verticalScroll": "纵向滚动",
+  "readingSettings": "阅读设置",
+  "autoNextChapterHint": "读到本章末尾后继续翻页即可",
+  "rtlPagingShort": "右→左翻页",
+  "ltrPagingShort": "左→右翻页",
+  "previousChapter": "上一章",
+  "nextChapter": "下一章",
+  "unknownSource": "未知源",
+  "open": "打开",
+  "chapterListFailedHint": "章节列表加载失败，点目录重试",
+  "contents": "目录",
+  "noChapters": "没有章节",
+  "more": "更多",
+  "updatedAt": "更新于 {updated}",
+  "@updatedAt": {
+    "placeholders": {
+      "updated": {}
+    }
+  },
+  "chapters": "章节",
+  "descending": "倒序",
+  "ascending": "正序",
+  "unitReadLabel": "{title}，已读",
+  "@unitReadLabel": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "lastWatchedHere": "上次看到",
+  "watchedTo": "看到 {position}",
+  "@watchedTo": {
+    "placeholders": {
+      "position": {}
+    }
+  },
+  "lastReadHere": "上次读到",
+  "readTo": "读到{position}",
+  "@readTo": {
+    "placeholders": {
+      "position": {}
+    }
+  },
+  "downloading": "下载中",
+  "downloaded": "已下载",
+  "chaptersCount": "章节（{count}）",
+  "@chaptersCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "read": "已读",
+  "readToPage": "读到第 {number} 页",
+  "@readToPage": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "pageNumber": "第 {number} 页",
+  "@pageNumber": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "ongoing": "连载中",
+  "completed": "已完结",
+  "episodesAllQueued": "所选剧集都已下载或已在队列中",
+  "episodesQueued": "已加入下载队列（{n} 集）",
+  "@episodesQueued": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chaptersAllQueued": "所选章节都已下载或已在队列中",
+  "chaptersQueued": "已加入下载队列（{n} 章）",
+  "@chaptersQueued": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "removedFromLibrary": "已取消收藏「{title}」",
+  "@removedFromLibrary": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "undo": "撤销",
+  "play": "播放",
+  "startReading": "开始阅读",
+  "removeFromLibrary": "取消收藏",
+  "startPlaying": "开始播放",
+  "inLibrary": "已收藏",
+  "currentChapter": "当前章节",
+  "titleWord": "标题",
+  "categoryEmpty": "这个分类暂时没有内容",
+  "typeUnsupported": "还不支持{label}",
+  "@typeUnsupported": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "typeDetailUnavailable": "{label}详情页尚未实现",
+  "@typeDetailUnavailable": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "rankNumber": "第 {rank} 名",
+  "@rankNumber": {
+    "placeholders": {
+      "rank": {}
+    }
+  },
+  "sourceHome": "源主页",
+  "sourceMenu": "源菜单",
+  "refresh": "刷新",
+  "exitSourceSearch": "退出源内搜索",
+  "loginOrOpenWeb": "登录 / 打开网页",
+  "sourceSettings": "源设置",
+  "clearCookiesAndLogin": "清除 Cookie 与登录状态",
+  "searchThisSource": "在此源中搜索",
+  "noSearchResults": "没有搜索结果",
+  "searchInSource": "在{sourceName}中搜索",
+  "@searchInSource": {
+    "placeholders": {
+      "sourceName": {}
+    }
+  },
+  "searchThisSourceHint": "输入关键词搜索此源",
+  "pauseAll": "全部暂停",
+  "resumeAll": "全部继续",
+  "clearDownloads": "清空下载",
+  "noDownloads": "还没有下载",
+  "noDownloadsHint": "在详情页点「下载」，选好章节后会显示在这里。",
+  "downloadsLoadFailed": "下载列表加载失败",
+  "downloadingNow": "正在下载",
+  "unfinished": "未完成",
+  "downloadsBackgroundHint": "切到后台约 30 秒后下载会暂停，回到应用时自动继续。",
+  "deviceFree": "{device} 剩余 {size}",
+  "@deviceFree": {
+    "placeholders": {
+      "device": {},
+      "size": {}
+    }
+  },
+  "usedSpace": "已占用",
+  "usageUnavailable": "无法统计占用",
+  "usageCalculating": "正在统计…",
+  "pause": "暂停",
+  "delete": "删除",
+  "sourceDeletedProgress": "源已删除 · {progress}",
+  "@sourceDeletedProgress": {
+    "placeholders": {
+      "progress": {}
+    }
+  },
+  "downloadsSwipeHint": "向左轻扫可删除。删除下载不影响阅读进度。",
+  "route": "线路",
+  "range": "范围",
+  "allEpisodes": "全部剧集（{count} 集）",
+  "@allEpisodes": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "allChapters": "全部章节（{count} 章）",
+  "@allChapters": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "episodeRange": "起止剧集",
+  "chapterRange": "起止章节",
+  "from": "从",
+  "to": "到",
+  "episodesAllQueuedSentence": "所选剧集都已下载或已在队列中。",
+  "chaptersAllQueuedSentence": "所选章节都已下载或已在队列中。",
+  "downloadEpisodesNote": "将下载 {count} 集（已下载的剧集跳过），用于应用内离线播放。直播与不支持的加密方式不能下载。下载遵守该源的限速{backgroundNote}。",
+  "@downloadEpisodesNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "backgroundNote": {}
+    }
+  },
+  "downloadChaptersNote": "将下载 {count} 章（已下载的章节跳过），用于应用内离线阅读。下载遵守该源的限速{backgroundNote}。",
+  "@downloadChaptersNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "backgroundNote": {}
+    }
+  },
+  "startDownload": "开始下载",
+  "quality": "清晰度",
+  "qualityUnavailable": "取不到清晰度列表，将下载每集的第一个清晰度",
+  "downloadContinuesInBackground": "；切到后台后继续",
+  "downloadBackgroundLimited": "；切到后台后只能继续约 30 秒",
+  "clearAll": "清空",
+  "clearDownloadsConfirm": "确定删除全部已下载的漫画与小说吗？阅读进度会保留，此操作不可撤销。",
+  "usedSize": "已占用 {size}",
+  "@usedSize": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "usageAndWorks": "{usage} · 共 {count} 部",
+  "@usageAndWorks": {
+    "placeholders": {
+      "usage": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diskFree": "磁盘剩余 {size}",
+  "@diskFree": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "noDownloadedContent": "还没有下载的内容",
+  "downloadsLoadFailedReason": "下载列表加载失败：{error}",
+  "@downloadsLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "otherDownloads": "其他下载",
+  "suffixDownloading": " · 下载中",
+  "suffixPausedAction": " · 已暂停（需要处理）",
+  "suffixFailed": " · 有失败",
+  "suffixQueued": " · 排队中",
+  "suffixPaused": " · 已暂停",
+  "deleteDownload": "删除下载",
+  "deleteWorkDownloadsConfirm": "确定删除「{title}」的全部下载吗？阅读进度会保留。",
+  "@deleteWorkDownloadsConfirm": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "deleteUnitDownloadConfirm": "确定删除「{title}」的下载吗？",
+  "@deleteUnitDownloadConfirm": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "deleteAll": "删除全部",
+  "deleteAllDownloads": "删除全部下载",
+  "sourceUnavailablePaused": "源不可用，该源的下载已暂停",
+  "sourceUnavailablePausedHint": "源已被删除、禁用或清单无法加载。恢复后点「继续」。",
+  "resume": "继续",
+  "sourceVerificationPaused": "该源的下载已暂停，完成验证 / 登录后自动继续",
+  "suffixPages": " · {completedFiles}/{totalFiles} 页",
+  "@suffixPages": {
+    "placeholders": {
+      "completedFiles": {},
+      "totalFiles": {}
+    }
+  },
+  "queued": "排队中",
+  "pausedAction": "已暂停（需要处理）",
+  "paused": "已暂停",
+  "failedReason": "失败：{reason}",
+  "@failedReason": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "localFileDamaged": "本地文件缺失或损坏",
+  "storageFailed": "写入文件失败（存储空间不足？）",
+  "sourceUnavailable": "源不可用",
+  "unknownError": "未知错误",
+  "freeSize": "剩余 {size}",
+  "@freeSize": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "historyClearAll": "清除全部",
+  "historyClearAllLong": "清除全部历史",
+  "historyEmpty": "还没有阅读记录",
+  "historyEmptyHint": "读过或看过的内容会按日期列在这里。",
+  "historyLoadFailed": "历史加载失败",
+  "historyLoadFailedReason": "历史加载失败：{error}",
+  "@historyLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "historySwipeHint": "向左轻扫可删除单条记录。",
+  "historyDeletedOne": "已删除 1 条记录",
+  "historyClearQuestion": "清除全部历史？",
+  "historyClearQuestionLong": "清除全部历史记录？",
+  "historyClear": "清空历史",
+  "historyClearNoteFull": "所有阅读与观看记录都会删除，收藏和下载不受影响。此操作无法撤销。",
+  "historyClearNote": "阅读进度会一起清除，此操作不可撤销。",
+  "historyClearConfirm": "确定清空全部阅读历史与进度吗？此操作不可撤销。",
+  "clear": "清除",
+  "today": "今天",
+  "yesterday": "昨天",
+  "viewDetails": "查看详情",
+  "deleteEntry": "删除记录",
+  "viewDetailsOf": "查看详情：{title}",
+  "@viewDetailsOf": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "unitAndPage": "{unitTitle} · 第 {number} 页",
+  "@unitAndPage": {
+    "placeholders": {
+      "unitTitle": {},
+      "number": {}
+    }
+  },
+  "unitAndPageOf": "{unitTitle} · 第 {number}/{count} 页",
+  "@unitAndPageOf": {
+    "placeholders": {
+      "unitTitle": {},
+      "number": {},
+      "count": {}
+    }
+  },
+  "justNow": "刚刚",
+  "minutesAgo": "{minutes} 分钟前",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{hours} 小时前",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{days} 天前",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "removeFromLibraryQuestion": "确定对「{title}」取消收藏吗？阅读进度会保留。",
+  "@removeFromLibraryQuestion": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "confirmRemoveFromLibrary": "确认取消收藏",
+  "all": "全部",
+  "libraryEmpty": "还没有收藏",
+  "libraryEmptyHint": "先导入一个源，再从源里收藏作品。",
+  "importSource": "导入源",
+  "libraryNoDownloaded": "收藏里还没有已下载的条目",
+  "libraryLoadFailed": "收藏加载失败",
+  "libraryEmptyHintDrop": "先导入一个源，或把源清单文件拖进窗口。",
+  "libraryLoadFailedReason": "收藏加载失败：{error}",
+  "@libraryLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "allHistory": "全部历史",
+  "continueCardLabel": "继续：{title}，{source}，{progress}",
+  "@continueCardLabel": {
+    "placeholders": {
+      "title": {},
+      "source": {},
+      "progress": {}
+    }
+  },
+  "titleAndSource": "{title}，{source}",
+  "@titleAndSource": {
+    "placeholders": {
+      "title": {},
+      "source": {}
+    }
+  },
+  "readToUnit": "读到{unitTitle}",
+  "@readToUnit": {
+    "placeholders": {
+      "unitTitle": {}
+    }
+  },
+  "typeNotSupported": "{label}尚未支持",
+  "@typeNotSupported": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "detailUnavailable": "详情页暂不可用",
+  "appearance": "外观",
+  "appearanceHint": "主题与颜色",
+  "webdavSync": "WebDAV 同步",
+  "webdavSyncHint": "在多台设备间同步收藏、进度与源",
+  "aboutTsumugi": "关于 Tsumugi",
+  "aboutHint": "版本、许可证与源码",
+  "automatic": "自动",
+  "lightTheme": "浅色",
+  "darkTheme": "深色",
+  "video": "视频",
+  "on": "开",
+  "off": "关",
+  "records": "记录",
+  "historyHint": "最近阅读与观看的进度",
+  "downloadedWorks": "已下载 {count} 部",
+  "@downloadedWorks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "usesSize": "占用 {size}",
+  "@usesSize": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "videoSettingsHint": "后台播放与锁屏控制",
+  "lastReadUnit": "上次读到：{unitTitle}",
+  "@lastReadUnit": {
+    "placeholders": {
+      "unitTitle": {}
+    }
+  },
+  "export": "导出",
+  "exportNovel": "导出小说",
+  "format": "格式",
+  "addBom": "添加 UTF-8 BOM",
+  "addBomHint": "兼容旧版 Windows 记事本",
+  "groupChapterCount": "{name}（{count} 章）",
+  "@groupChapterCount": {
+    "placeholders": {
+      "name": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportNote": "将导出 {count} 章。章节按顺序逐一请求，遵守该源的限速，章节较多时需要一些时间。",
+  "@exportNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "startExport": "开始导出",
+  "exportBuilding": "正在生成 {label} 文件…",
+  "@exportBuilding": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "exportProgress": "正在导出 {number} / {total}：{title}",
+  "@exportProgress": {
+    "placeholders": {
+      "number": {},
+      "total": {},
+      "title": {}
+    }
+  },
+  "cancelExport": "取消导出",
+  "exportChapterFailed": "「{title}」导出失败（{number} / {total}）",
+  "@exportChapterFailed": {
+    "placeholders": {
+      "title": {},
+      "number": {},
+      "total": {}
+    }
+  },
+  "skipChapter": "跳过本章",
+  "skipAllFailed": "跳过所有失败章节",
+  "exportDone": "已导出 {count} / {total} 章（{size}）",
+  "@exportDone": {
+    "placeholders": {
+      "count": {},
+      "total": {},
+      "size": {}
+    }
+  },
+  "savedTo": "已保存到：{where}",
+  "@savedTo": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "saveFailed": "保存失败：{error}",
+  "@saveFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "saveFile": "保存文件",
+  "saveAs": "另存为",
+  "exportNoChapters": "没有成功导出的章节",
+  "exportFileFailed": "生成文件失败：{error}",
+  "@exportFileFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "exportCancelled": "已取消导出",
+  "exportSkipped": "已跳过 {count} 章：",
+  "@exportSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportSkippedItem": "· {title}：{reason}",
+  "@exportSkippedItem": {
+    "placeholders": {
+      "title": {},
+      "reason": {}
+    }
+  },
+  "font": "字体",
+  "spacing": "行距与段距",
+  "pageMargins": "页边距",
+  "pageTurning": "翻页",
+  "lineSpacing": "行距",
+  "paragraphSpacing": "段距",
+  "fontSize": "字号",
+  "standard": "标准",
+  "novelReading": "小说阅读",
+  "collapseReadingPane": "收起阅读窗格",
+  "chapterProgress": "章节进度",
+  "chapterEmpty": "本章没有内容",
+  "novelReadingArea": "小说阅读区",
+  "imagePlaceholder": "［图片］",
+  "imagePlaceholderAlt": "［图片：{alt}］",
+  "@imagePlaceholderAlt": {
+    "placeholders": {
+      "alt": {}
+    }
+  },
+  "background": "背景",
+  "scrollVertically": "上下滚动",
+  "turnPages": "左右翻页",
+  "paletteLight": "亮色",
+  "paletteDark": "暗色",
+  "paletteEyeCare": "护眼",
+  "paletteGreen": "浅绿",
+  "paletteWhite": "白色",
+  "paletteCream": "米黄",
+  "fontSystemDefault": "系统默认",
+  "fontSerifLong": "宋体 / 衬线",
+  "fontSansLong": "黑体 / 无衬线",
+  "fontMonospace": "等宽",
+  "fontSystem": "系统",
+  "fontSerif": "宋体",
+  "fontSans": "黑体",
+  "fontLabel": "字体：{label}",
+  "@fontLabel": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "searchResultsFor": "“{query}”的搜索结果",
+  "@searchResultsFor": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "searchHintLong": "输入关键词后，各个源的结果会分别列出。",
+  "noEnabledSourcesHint": "在「源」页的「管理」里导入并启用。",
+  "sourcesNoResult": "{count} 个源没有结果",
+  "@sourcesNoResult": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noEnabledSourcesHintManage": "在「源」页的「源管理」里导入并启用。",
+  "noResults": "没有结果",
+  "searchHintAll": "输入关键词，搜索收藏和所有已启用的源",
+  "inLibrarySection": "收藏中",
+  "viewAll": "查看全部",
+  "copyrightNotice": "Copyright © Tsumugi contributors\n本程序是自由软件，按 GNU 通用公共许可证第 3 版或（按你的选择）任何更新版本（GPL-3.0-or-later）发布，不提供任何担保。",
+  "about": "关于",
+  "versionAndLicense": "版本 {version} · GPL-3.0-or-later",
+  "@versionAndLicense": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "sourceRepository": "源码仓库",
+  "thirdPartyLicenses": "第三方许可证",
+  "thirdPartyLicensesHint": "Dart 包、Flutter 引擎与原生组件",
+  "releasesAndNative": "发布与原生组件源码包",
+  "releasesAndNativeHint": "每个版本的 Release 附有 libmpv / FFmpeg 等原生组件的对应源码",
+  "copied": "已复制",
+  "copyAddress": "复制地址",
+  "versionLabel": "版本 {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "licenseShort": "本程序是自由软件，按 GPL-3.0-or-later 发布，不提供任何担保。",
+  "nativeSources": "原生组件源码包",
+  "browserFailedCopied": "无法打开浏览器，已复制链接",
+  "licensesLoadFailed": "无法读取许可证",
+  "licensesIntroCupertino": "Tsumugi 使用的开源组件及其许可证，按包名排序。",
+  "searchPackages": "搜索包名",
+  "noMatchingPackages": "没有匹配的包",
+  "entryCount": "{count} 条",
+  "@entryCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "filter": "筛选",
+  "licensesIntroFluent": "Tsumugi 使用了以下开源组件：Dart 包、Flutter 引擎与原生库。点击查看许可证全文。",
+  "licensesLoadFailedReason": "无法读取许可证：{error}",
+  "@licensesLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "licenseCount": "{count} 条许可证",
+  "@licenseCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "openInBrowser": "在浏览器中打开",
+  "nativeSourcesHint": "每个版本附 libmpv / FFmpeg 等的对应源码",
+  "closeFilter": "关闭筛选",
+  "licensesIntroMaterial": "Flutter 自动收集的 Dart 包与引擎许可证，以及原生组件。",
+  "theme": "主题",
+  "themeHint": "更改应用的浅色或深色外观",
+  "useSystemSetting": "使用系统设置",
+  "themeAutomaticNote": "「自动」跟随系统的浅色与深色外观。",
+  "followSystem": "跟随系统",
+  "colors": "颜色",
+  "useWallpaperColors": "使用壁纸颜色",
+  "wallpaperColorsHint": "按壁纸自动生成配色",
+  "wallpaperColorsUnavailable": "系统未提供壁纸颜色，使用预设颜色",
+  "presetColors": "预设颜色",
+  "pendingSourceWarning": "这个源来自同步文件，不是你在本机导入的。只安装你信任的源。",
+  "updateSyncedSource": "更新同步来的源",
+  "installSyncedSource": "安装同步来的源",
+  "update": "更新",
+  "install": "安装",
+  "syncedOriginUnverified": "{origin}（同步文件中记录，未验证）",
+  "@syncedOriginUnverified": {
+    "placeholders": {
+      "origin": {}
+    }
+  },
+  "allowNewHosts": "允许访问新增的 {count} 个主机",
+  "@allowNewHosts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allowNewStorageKeys": "允许读取上方新增的网页存储键",
+  "allowNewHostsAndKeys": "允许访问新增主机并读取新增的网页存储键",
+  "type": "类型",
+  "version": "版本",
+  "engine": "引擎",
+  "origin": "来源",
+  "hostsToAccess": "将访问的主机",
+  "newItem": "{name}（新增）",
+  "@newItem": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "autoSync": "自动同步",
+  "operationFailed": "操作失败：{error}",
+  "@operationFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "connectionOk": "连接成功",
+  "saved": "已保存",
+  "deleteWebdavQuestion": "删除 WebDAV 配置？",
+  "deleteSyncQuestion": "删除同步配置？",
+  "deleteSyncNoteKeychain": "服务器地址、用户名和保存在钥匙串中的密码都会删除。",
+  "deleteSyncNote": "将删除服务器地址、用户名与保存的密码，并停止自动同步。本机与服务器上的数据都不会被删除。",
+  "deleteConfiguration": "删除配置",
+  "syncConfigurationDeleted": "已删除同步配置",
+  "server": "服务器",
+  "serverNoteKeychain": "只支持 https。密码保存在钥匙串中。",
+  "address": "地址",
+  "userName": "用户名",
+  "password": "密码",
+  "remoteFolder": "远端目录",
+  "syncScopeNote": "同步收藏、阅读进度与历史、已安装的源、规则仓库订阅；不同步 Cookie 与登录状态、已下载的文件、阅读器偏好。\n同步文件不加密，能读取该目录的人都能看到你的收藏与阅读记录。",
+  "save": "保存",
+  "testConnection": "测试连接",
+  "webdavAddress": "WebDAV 地址",
+  "httpsOnly": "只支持 https",
+  "passwordKeepHint": "留空则保留已保存的密码（仅限同一服务器与用户名）",
+  "passwordSecureHint": "保存在系统的安全存储中",
+  "autoSyncHint": "启动、回到前台、以及本地有改动后 2 分钟内",
+  "neverSynced": "尚未同步",
+  "lastSyncAt": "上次同步：{time}",
+  "@lastSyncAt": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "autoSyncOnNote": "{when}自动同步。",
+  "@autoSyncOnNote": {
+    "placeholders": {
+      "when": {}
+    }
+  },
+  "autoSyncOffNote": "自动同步已关闭。",
+  "syncing": "正在同步…",
+  "syncNow": "立即同步",
+  "syncFailed": "同步失败",
+  "lastAttempt": "最近一次尝试：{time}",
+  "@lastAttempt": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "syncNoEtag": "服务器不支持并发保护",
+  "autoSyncOnSentence": "启动、回到前台、以及本地有改动后 2 分钟内自动同步。",
+  "lastSync": "上次同步",
+  "syncFailedReason": "同步失败：{error}",
+  "@syncFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "syncNoEtagNote": "服务器没有返回 ETag。多台设备同时同步时，后写入的一方可能覆盖另一方的改动；删除记录将一直保留，以免长期未同步的设备恢复已删除的内容。建议换用支持 ETag 的服务器。",
+  "autoSyncOn": "启动、回到前台、以及本地有改动后 2 分钟内自动同步",
+  "autoSyncOff": "自动同步已关闭",
+  "pendingSources": "待安装的源",
+  "pendingSourcesNote": "其他设备上安装或更新了这些源。同步来的源和本地导入一样，需要你预览确认后才会安装。",
+  "ignore": "忽略",
+  "preview": "预览",
+  "ignoredVersion": "已忽略 · {version}",
+  "@ignoredVersion": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "restore": "恢复",
+  "syncIncludes": "同步：收藏、阅读进度与历史、已安装的源（清单、设置、启用与排序）、规则仓库订阅。",
+  "syncExcludes": "不同步：Cookie 与登录状态、脚本源的存储、已下载的文件、阅读器与播放器偏好。",
+  "syncFileNote": "同步文件 sync-v1.json 是压缩的明文 JSON，存放在你自己的服务器上，不加密；能读取该目录的人都能看到你的收藏与阅读记录。密码只保存在本机系统的安全存储中。",
+  "videoSettingsSaveFailed": "无法保存视频设置",
+  "backgroundPlayback": "后台继续播放",
+  "backgroundPlaybackNoteAndroid": "切到后台或锁屏时继续播放声音，并在锁屏和通知栏显示播放控件。下次打开播放页时生效。",
+  "backgroundPlaybackNoteIos": "切到后台或锁屏时继续播放声音（不显示画面），并在锁屏和控制中心显示播放控件。下次打开播放页时生效。",
+  "saveFailedRetry": "无法保存，请再试一次",
+  "openBanner": "打开横幅内容",
+  "noContent": "暂无内容",
+  "filterCount": "筛选 · {count}",
+  "@filterCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "moreFilters": "更多筛选",
+  "moreFiltersCount": "更多筛选 · {count}",
+  "@moreFiltersCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "moreFiltersCountLabel": "更多筛选（{count}）",
+  "@moreFiltersCountLabel": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "filterLoadFailed": "「{name}」加载失败",
+  "@filterLoadFailed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "sourceApp": "源应用",
+  "pageNotFound": "页面不存在",
+  "sourceNotFound": "源不存在",
+  "sourceManifestUnavailable": "源清单不可用",
+  "sourceDisabled": "这个源已禁用",
+  "sourceNoExplore": "这个源没有发现页分类\n可在此源中搜索",
+  "cookiesCleared": "已清除 Cookie 与登录状态",
+  "pasteManifestFirst": "请先粘贴源清单 JSON",
+  "fromPasted": "来自粘贴的内容",
+  "clipboardEmpty": "剪贴板中没有文本",
+  "fromClipboard": "来自剪贴板",
+  "fromFile": "来自文件 {name}",
+  "@fromFile": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "importIntro": "从文件、剪贴板或粘贴的内容导入。",
+  "next": "下一步",
+  "overwrite": "覆盖",
+  "installSource": "安装源",
+  "updateSource": "更新源",
+  "overwriteSource": "覆盖源",
+  "pasteManifestHere": "在此粘贴源清单 JSON",
+  "pasteFromClipboard": "从剪贴板粘贴",
+  "chooseFile": "选择文件",
+  "importTrustNote": "只导入你信任的源。源会以你的设备访问它声明的网站。",
+  "author": "作者",
+  "language": "语言",
+  "comic": "漫画",
+  "novel": "小说",
+  "music": "音乐",
+  "engineDeclarative": "声明式",
+  "engineScript": "脚本",
+  "manifestTooLarge": "文件过大（超过 4 MB），不像是源清单",
+  "chooseManifest": "选择源清单",
+  "sort": "排序",
+  "done": "完成",
+  "sortNote": "拖动排序。启动台与宽屏导航轨里的常用源也按这个顺序，最近打开过的源排在前面。",
+  "dragToSort": "拖动排序",
+  "networkRequests": "网络请求",
+  "cookieLogin": "Cookie（登录）",
+  "storageReadAfterLoginColon": "登录后读取的网页存储：",
+  "listSeparator": "、",
+  "description": "简介",
+  "accessedDomains": "访问的域名",
+  "requiredPermissions": "需要的权限",
+  "idAndOrigin": "标识与来源",
+  "authorNamed": "作者 {author}",
+  "@authorNamed": {
+    "placeholders": {
+      "author": {}
+    }
+  },
+  "languageNamed": "语言 {lang}",
+  "@languageNamed": {
+    "placeholders": {
+      "lang": {}
+    }
+  },
+  "repoSubscribed": "已订阅「{name}」",
+  "@repoSubscribed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "checkUpdatesFailed": "检查更新失败：{error}",
+  "@checkUpdatesFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "unsubscribeRepo": "退订仓库",
+  "unsubscribeConfirm": "确定退订「{name}」吗？已安装的源会保留，但不再检查更新。",
+  "@unsubscribeConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "unsubscribe": "退订",
+  "repoUnsubscribed": "已退订「{name}」",
+  "@repoUnsubscribed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "sourcesUpdated": "已更新 {count} 个源",
+  "@sourcesUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleRepositories": "规则仓库",
+  "checkingUpdates": "正在检查更新",
+  "checkUpdates": "检查更新",
+  "addRepository": "添加仓库",
+  "noRepositories": "还没有订阅任何仓库",
+  "repoTrustNote": "仓库只是分发渠道，只订阅你信任的仓库。",
+  "repositoriesLoadFailed": "读取仓库失败",
+  "updatesAvailable": "{count} 个源可更新",
+  "@updatesAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updateAll": "全部更新",
+  "subscribed": "已订阅",
+  "repoSwipeNote": "仓库只是分发渠道，只订阅你信任的仓库。向左轻扫可退订。",
+  "checkFailedReason": "检查失败：{reason}",
+  "@checkFailedReason": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "sourceCount": "{count} 个源",
+  "@sourceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "neverChecked": "尚未检查",
+  "hasUpdates": "有更新",
+  "updatesAvailableSentence": "{count} 个源可更新。",
+  "@updatesAvailableSentence": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repoLongPressNote": "仓库只是分发渠道，只订阅你信任的仓库。长按仓库可退订。",
+  "repoHostAndCount": "{host} · {count} 个源",
+  "@repoHostAndCount": {
+    "placeholders": {
+      "host": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lastChecked": "上次检查 {time}",
+  "@lastChecked": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "repoListHint": "点击仓库查看并安装其中的源；「···」菜单里可退订（已安装的源保留）。",
+  "repositoriesLoadFailedReason": "读取仓库失败：{error}",
+  "@repositoriesLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "repositoryMenu": "仓库菜单",
+  "repoSummary": "{url} · {count} 个源 · {status}",
+  "@repoSummary": {
+    "placeholders": {
+      "url": {},
+      "count": {
+        "type": "int"
+      },
+      "status": {}
+    }
+  },
+  "enterRepositoryUrl": "请输入仓库地址",
+  "subscribeRepository": "订阅仓库",
+  "repositoryUrl": "仓库地址",
+  "repoSubscribeNote": "仓库只是分发渠道：源的能力仍受沙箱与主机白名单限制，安装与更新前都会让你确认。只订阅你信任的仓库。",
+  "totalSources": "共 {count} 个源",
+  "@totalSources": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscribe": "订阅",
+  "installedVersion": "已安装「{name}」{version}",
+  "@installedVersion": {
+    "placeholders": {
+      "name": {},
+      "version": {}
+    }
+  },
+  "filterSources": "筛选源",
+  "allLanguages": "全部语言",
+  "hideNsfw": "隐藏 NSFW",
+  "repoIndexUnreadableRefresh": "无法读取该仓库的索引，请刷新",
+  "noSourcesMatch": "没有符合条件的源",
+  "lastCheckFailed": "上次检查失败",
+  "showingLastList": "以下为上次成功取得的列表。",
+  "repositoryDetails": "仓库详情",
+  "repositoryGone": "仓库已退订",
+  "lastCheckFailedReason": "上次检查失败：{reason}",
+  "@lastCheckFailedReason": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "repoIndexUnreadable": "无法读取该仓库的索引",
+  "repoIndexUnreadableHint": "返回「规则仓库」检查更新后重试。",
+  "allTypes": "全部类型",
+  "searchThisRepository": "在此仓库中搜索",
+  "installedElsewhere": "已从其他来源安装",
+  "needsAppUpdate": "需要更新客户端",
+  "installed": "已安装",
+  "unavailable": "不可用",
+  "needsNewerApp": "需要更新的客户端",
+  "fromRepository": "来自仓库 {name}",
+  "@fromRepository": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "titleWithPosition": "{title}（{position}）",
+  "@titleWithPosition": {
+    "placeholders": {
+      "title": {},
+      "position": {}
+    }
+  },
+  "confirmNewPermissionsNote": "更新前需要再次确认新增的权限",
+  "stop": "停止",
+  "skip": "跳过",
+  "repository": "仓库",
+  "manifest": "清单",
+  "newBadge": "新增",
+  "clearCookiesConfirm": "确定清除「{name}」保存的 Cookie 与登录 / 验证状态吗？之后访问需要登录或验证的内容时需重新完成。",
+  "@clearCookiesConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "cookiesClearedFor": "已清除「{name}」的 Cookie 与登录状态",
+  "@cookiesClearedFor": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "settingsSavedFor": "已保存「{name}」的设置，下一次请求时生效",
+  "@settingsSavedFor": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "cannotOpenLogin": "无法打开登录页",
+  "cannotOpenLoginReason": "无法打开登录页：{reason}",
+  "@cannotOpenLoginReason": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "storageReadAfterLogin": "登录后读取的网页存储",
+  "confirmNewHosts": "确认新增的主机",
+  "confirmNewPermissions": "确认新增的源权限",
+  "newHosts": "新增主机",
+  "confirmAndUpdate": "确认并更新",
+  "settingTextLimit": "最长 {max} 个字符，且不能包含控制字符",
+  "@settingTextLimit": {
+    "placeholders": {
+      "max": {}
+    }
+  },
+  "settingsNotSaved": "源不可用，设置未保存",
+  "settingsSaveFailed": "保存设置失败：{error}",
+  "@settingsSaveFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "sourceSettingsNamed": "源设置 · {name}",
+  "@sourceSettingsNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "settingsApplyNote": "保存后从下一次请求起生效。",
+  "restoreDefaults": "恢复默认",
+  "manageSourcesUpdates": "源管理，{count} 个可更新",
+  "@manageSourcesUpdates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manage": "管理",
+  "noBrowsableSources": "没有提供分类或源应用的已启用源",
+  "noBrowsableSourcesOfType": "当前类型没有提供分类或源应用的源",
+  "typeUpdatable": "{label} · 可更新",
+  "@typeUpdatable": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "searchOnlyHint": "没有首页可逛，参与全局搜索",
+  "searchOnly": "仅支持搜索",
+  "searchOnlyCount": "仅支持搜索（{count}）",
+  "@searchOnlyCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "noEnabledSources": "还没有启用的源",
+  "noEnabledSourcesInstall": "导入一个源，或从规则仓库安装。",
+  "browseRepositories": "浏览规则仓库",
+  "installedNamed": "已安装「{name}」",
+  "@installedNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "deleteSourceConfirm": "确定删除「{name}」吗？此操作不可撤销。",
+  "@deleteSourceConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "deleteSource": "删除源",
+  "deleteSourceConfirmDownloads": "确定删除「{name}」吗？此操作不可撤销。保留的下载仍可离线阅读。",
+  "@deleteSourceConfirmDownloads": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "deleteSourceKeepDownloads": "删除源，保留下载",
+  "deleteSourceAndDownloads": "删除源和下载",
+  "deleteSourceDownloads": "同时删除该源的下载",
+  "deleteSourceDownloadsHint": "不勾选则保留，仍可离线阅读",
+  "updatedToVersion": "已更新「{name}」到 {version}",
+  "@updatedToVersion": {
+    "placeholders": {
+      "name": {},
+      "version": {}
+    }
+  },
+  "repositoriesUpdates": "规则仓库，{count} 个可更新",
+  "@repositoriesUpdates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSources": "还没有安装任何源",
+  "noSourcesHint": "从文件、剪贴板导入源，或从规则仓库安装。",
+  "sourcesLoadFailed": "读取已安装的源失败",
+  "sourcesReorderHint": "长按拖动可调整顺序；向左轻扫可删除源。",
+  "enableNamed": "启用 {name}",
+  "@enableNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "labelCount": "{label}（{count}）",
+  "@labelCount": {
+    "placeholders": {
+      "label": {},
+      "count": {}
+    }
+  },
+  "disabled": "已停用",
+  "updatable": "可更新",
+  "versionNeedsApp": "{version} 需要更新客户端",
+  "@versionNeedsApp": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "repositoryRemoved": "仓库已移除",
+  "sourcesLoadFailedReason": "读取已安装的源失败：{error}",
+  "@sourcesLoadFailedReason": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "dragToReorder": "拖动调整顺序",
+  "repositoriesCount": "规则仓库（{count}）",
+  "@repositoriesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "noSourcesMatchFilter": "没有符合筛选条件的源",
+  "versionUpdatable": "v{from} → v{to} 可更新",
+  "@versionUpdatable": {
+    "placeholders": {
+      "from": {},
+      "to": {}
+    }
+  },
+  "updateToVersion": "更新到 v{version}",
+  "@updateToVersion": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "sourceActions": "源操作",
+  "updatableToVersion": "可更新到 {version}",
+  "@updatableToVersion": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "lastWatchedUnitAt": "上次看到：{unitTitle} {position}",
+  "@lastWatchedUnitAt": {
+    "placeholders": {
+      "unitTitle": {},
+      "position": {}
+    }
+  },
+  "lastWatchedUnit": "上次看到：{unitTitle}",
+  "@lastWatchedUnit": {
+    "placeholders": {
+      "unitTitle": {}
+    }
+  },
+  "previousEpisode": "上一集",
+  "nextEpisode": "下一集",
+  "subtitles": "字幕",
+  "fullScreen": "全屏",
+  "playbackProgress": "播放进度",
+  "positionOfTotal": "{position}，共 {total}",
+  "@positionOfTotal": {
+    "placeholders": {
+      "position": {},
+      "total": {}
+    }
+  },
+  "exitFullScreen": "退出全屏",
+  "labelAndValue": "{label}，{text}",
+  "@labelAndValue": {
+    "placeholders": {
+      "label": {},
+      "text": {}
+    }
+  },
+  "playbackError": "播放出错",
+  "volume": "音量",
+  "cannotPlay": "无法播放",
+  "episodes": "剧集",
+  "routeNumber": "线路 {number}",
+  "@routeNumber": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "noEpisodes": "没有剧集",
+  "unitPlayingLabel": "{title}，正在播放",
+  "@unitPlayingLabel": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "unitWatchedLabel": "{title}，已看",
+  "@unitWatchedLabel": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "selectEpisode": "选集",
+  "verifyInApp": "需要验证，请回到应用",
+  "playbackFailed": "播放失败",
+  "playbackFileUnavailable": "播放时文件不可用",
+  "downloadedUnavailableOnline": "已下载的文件不可用，改为在线播放",
+  "errNotVideo": "内容不是视频",
+  "errNoPlayableStream": "没有可播放的流",
+  "errDashUnsupported": "暂不支持 DASH",
+  "subtitleLoadFailed": "字幕“{label}”加载失败：{reason}",
+  "@subtitleLoadFailed": {
+    "placeholders": {
+      "label": {},
+      "reason": {}
+    }
+  },
+  "speedLabel": "倍速 · {rate}×",
+  "@speedLabel": {
+    "placeholders": {
+      "rate": {}
+    }
+  },
+  "qualityLabel": "清晰度 · {quality}",
+  "@qualityLabel": {
+    "placeholders": {
+      "quality": {}
+    }
+  },
+  "speed": "倍速",
+  "embeddedNamed": "{label}（内嵌）",
+  "@embeddedNamed": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "playbackErrorReason": "播放出错：{message}",
+  "@playbackErrorReason": {
+    "placeholders": {
+      "message": {}
+    }
+  },
+  "defaultLabel": "默认",
+  "subtitleNumber": "字幕 {number}",
+  "@subtitleNumber": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "embeddedSubtitleNumber": "内嵌字幕 {number}",
+  "@embeddedSubtitleNumber": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "hidePlayerControls": "隐藏播放控件",
+  "showPlayerControls": "显示播放控件",
+  "boostingSpeed": "{rate} 倍速中",
+  "@boostingSpeed": {
+    "placeholders": {
+      "rate": {}
+    }
+  },
+  "blue": "蓝",
+  "red": "红",
+  "teal": "青绿",
+  "orange": "橙",
+  "notificationQueued": "排队中：{count} 项",
+  "@notificationQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationDownloading": "正在下载 {running} 项，剩余 {total} 项",
+  "@notificationDownloading": {
+    "placeholders": {
+      "running": {},
+      "total": {}
+    }
+  },
+  "tapToRetry": "点击重试",
+  "retryImage": "重试加载图片",
+  "segmentPosition": "第 {number} 项，共 {count} 项",
+  "@segmentPosition": {
+    "placeholders": {
+      "number": {},
+      "count": {}
+    }
+  },
+  "ok": "好",
+  "clearText": "清除文本",
+  "updatesBadgeLabel": "{text}，{badge} 个可更新",
+  "@updatesBadgeLabel": {
+    "placeholders": {
+      "text": {},
+      "badge": {}
+    }
+  },
+  "tabPosition": "{label}，第 {number} 个标签，共 {count} 个",
+  "@tabPosition": {
+    "placeholders": {
+      "label": {},
+      "number": {},
+      "count": {}
+    }
+  },
+  "collapseNavigation": "收起导航",
+  "expandNavigation": "展开导航",
+  "todayAt": "今天 {clock}",
+  "@todayAt": {
+    "placeholders": {
+      "clock": {}
+    }
+  },
+  "yesterdayAt": "昨天 {clock}",
+  "@yesterdayAt": {
+    "placeholders": {
+      "clock": {}
+    }
+  },
+  "streamNumber": "流 {number}",
+  "@streamNumber": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "errWebUiNotReady": "界面尚未就绪",
+  "invalidAddress": "无效地址",
+  "webPageOutsideAllowlist": "当前页面不在源的白名单内，请先返回",
+  "cookieSyncFailed": "同步 Cookie 失败：{reason}。可再点「完成」重试，或关闭。",
+  "@cookieSyncFailed": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "nothingReadYet": "没有读取到任何 Cookie 或登录令牌，可能还没有完成验证或登录。再点一次「完成」可直接关闭。",
+  "tokensIncomplete": "Cookie 已同步，但登录令牌没有完整读取。再点一次「完成」可直接关闭。",
+  "tokensSaved": "已保存 {count} 个登录令牌",
+  "@tokensSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cookiesSynced": "已同步验证页 Cookie",
+  "nothingRead": "没有从验证页读取到任何 Cookie 或登录令牌",
+  "webPageOpenFailed": "网页无法打开",
+  "webPageSaysHost": "「{host}」的网页显示：",
+  "@webPageSaysHost": {
+    "placeholders": {
+      "host": {}
+    }
+  },
+  "webPageSays": "网页显示：",
+  "loadingStopped": "已停止加载",
+  "pageNotAllowed": "该页面不在源的白名单内。",
+  "backToStart": "返回起始页",
+  "pageNotAllowedStopped": "该页面不在源的白名单内，已停止加载",
+  "loadFailed": "加载失败",
+  "verifyOrLogin": "验证 / 登录",
+  "syncingShort": "同步中…",
+  "dismissMessage": "关闭提示",
+  "blockedNavigation": "已阻止跳转到白名单外的地址：{blocked}",
+  "@blockedNavigation": {
+    "placeholders": {
+      "blocked": {}
+    }
+  },
+  "verifyInstructionManual": "请在下方页面中手动完成验证或登录，然后点「完成」。",
+  "verifyInstructionAuto": "请在下方页面中手动完成验证或登录，完成后将自动关闭。",
+  "pageLoadProgress": "页面加载进度",
+  "gotIt": "知道了",
+  "verifyOrLoginHost": "验证 / 登录 · {host}",
+  "@verifyOrLoginHost": {
+    "placeholders": {
+      "host": {}
+    }
+  },
+  "navigationBlocked": "已阻止跳转",
+  "blockedAddress": "白名单外的地址：{blocked}",
+  "@blockedAddress": {
+    "placeholders": {
+      "blocked": {}
+    }
+  },
+  "verifyOrLoginNamed": "{name} · 验证 / 登录",
+  "@verifyOrLoginNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "loginNamed": "{name} · 登录",
+  "@loginNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "verificationRequired": "需要验证",
+  "goVerify": "去验证",
+  "verifyOnWebPage": "需要在网页中完成验证",
+  "loginOnWebPage": "需要在网页中登录",
+  "loadFailedReason": "加载失败：{description}",
+  "@loadFailedReason": {
+    "placeholders": {
+      "description": {}
+    }
+  },
+  "loginRequiredHint": "站点要求登录，请打开验证页手动登录后重试。",
+  "challengeRequiredHint": "站点要求人机验证，请打开验证页手动完成后重试。",
+  "titleAndDetail": "{title}：{detail}",
+  "@titleAndDetail": {
+    "placeholders": {
+      "title": {},
+      "detail": {}
+    }
+  },
+  "scriptsBusy": "暂时无法启动脚本源",
+  "sourceSuspended": "「{sourceName}」暂时不可用",
+  "@sourceSuspended": {
+    "placeholders": {
+      "sourceName": {}
+    }
+  },
+  "scriptsBusyDetail": "其他源的脚本长时间没有响应，暂时不能启动新的脚本。请稍后重试",
+  "sourceSuspendedDetail": "该源的脚本长时间没有响应，已暂时停用。请稍后重试；若反复出现，建议禁用或删除该源",
+  "networkError": "网络错误或超时",
+  "serverError": "服务器返回错误",
+  "serverErrorStatus": "服务器返回错误（HTTP {status}）",
+  "@serverErrorStatus": {
+    "placeholders": {
+      "status": {}
+    }
+  },
+  "parseError": "解析失败，源规则可能已失效",
+  "hostNotAllowed": "源请求了白名单外的主机",
+  "sandboxLimit": "超出脚本沙箱限制",
+  "sourceUnsupported": "该源不支持此功能",
+  "timeoutAfterVerification": "验证后仍然超时",
+  "timeoutAfterVerificationDetail": "本次请求中打开过验证页，之后源仍未及时返回；若仍需验证，可再次打开验证页后重试",
+  "requestTimeout": "请求超时",
+  "requestTimeoutDetail": "源长时间没有返回结果，已取消本次请求，可稍后重试",
+  "requestCancelled": "请求已取消",
+  "errUnknownCategory": "不存在的发现页分类: {categoryId}",
+  "@errUnknownCategory": {
+    "placeholders": {
+      "categoryId": {}
+    }
+  },
+  "errUnknownMediaType": "未知的媒体类型: {mediaType}",
+  "@errUnknownMediaType": {
+    "placeholders": {
+      "mediaType": {}
+    }
+  },
+  "errUrlParamEmpty": "地址参数 {urlParam} 为空",
+  "@errUrlParamEmpty": {
+    "placeholders": {
+      "urlParam": {}
+    }
+  },
+  "errInvalidUrl": "非法 URL: {rendered}",
+  "@errInvalidUrl": {
+    "placeholders": {
+      "rendered": {}
+    }
+  },
+  "errRuleMissing": "规则未定义 {what}",
+  "@errRuleMissing": {
+    "placeholders": {
+      "what": {}
+    }
+  },
+  "errRuleMethod": "{path}.method 只能是 GET 或 POST: {method}",
+  "@errRuleMethod": {
+    "placeholders": {
+      "path": {},
+      "method": {}
+    }
+  },
+  "errRuleCharset": "{path}.charset 不是支持的字符集: {charset}",
+  "@errRuleCharset": {
+    "placeholders": {
+      "path": {},
+      "charset": {}
+    }
+  },
+  "errRuleReverse": "{path}.reverse 必须是布尔值",
+  "@errRuleReverse": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errNonEmptyString": "{path} 必须是非空字符串",
+  "@errNonEmptyString": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errStringOrObject": "{path} 必须是字符串或对象",
+  "@errStringOrObject": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errFieldsUrl": "{path}.fields.url 必须是非空字符串",
+  "@errFieldsUrl": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errExploreArray": "rules.explore 必须是数组",
+  "errObject": "{path} 必须是对象",
+  "@errObject": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errKeyNonEmptyString": "{path}.{key} 必须是非空字符串",
+  "@errKeyNonEmptyString": {
+    "placeholders": {
+      "path": {},
+      "key": {}
+    }
+  },
+  "errKeyString": "{path}.{key} 必须是字符串",
+  "@errKeyString": {
+    "placeholders": {
+      "path": {},
+      "key": {}
+    }
+  },
+  "errExpressionEmpty": "表达式为空",
+  "errExpressionPrefix": "缺少引擎前缀（css/xpath/json/regex/js）",
+  "errExpressionJsEmpty": "js 代码为空",
+  "errSelectorEmpty": "选择器为空",
+  "errListExpression": "列表表达式语法错误",
+  "errPlaylistBytes": "播放列表展开后的地址总字节数超过 {maxBytes}",
+  "@errPlaylistBytes": {
+    "placeholders": {
+      "maxBytes": {}
+    }
+  },
+  "errPlaylistUris": "播放列表地址数超过 {maxUris}",
+  "@errPlaylistUris": {
+    "placeholders": {
+      "maxUris": {}
+    }
+  },
+  "errSubtitlePlaylistInvalid": "字幕播放列表无效",
+  "errSubtitleSegmentCount": "字幕分片超过 {max} 个",
+  "@errSubtitleSegmentCount": {
+    "placeholders": {
+      "max": {}
+    }
+  },
+  "errSubtitlePlaylistOrRange": "字幕播放列表或字节区间无效",
+  "errSubtitleSegmentUrl": "字幕分片地址无效",
+  "errSubtitleInitNotVtt": "字幕初始化分片不是 WebVTT",
+  "errSubtitleNotVtt": "字幕资源不是 WebVTT",
+  "errSubtitleSegmentUtf8": "字幕分片不是有效的 UTF-8",
+  "errSubtitleNotText": "字幕文件不是文本",
+  "errSubtitleSegmentNotVtt": "字幕分片不是 WebVTT",
+  "errSubtitleRangeInvalid": "字幕字节区间响应无效",
+  "errSubtitleRangeIncomplete": "字幕字节区间响应不完整",
+  "errSubtitleTrackMb": "字幕轨超过 {size} MB",
+  "@errSubtitleTrackMb": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "errSubtitleSegmentMb": "字幕分片超过 {size} MB",
+  "@errSubtitleSegmentMb": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "errSubtitleSegmentKb": "字幕分片超过 {size} KB",
+  "@errSubtitleSegmentKb": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "errSubtitleFormatUnsupported": "不支持的字幕格式：{format}",
+  "@errSubtitleFormatUnsupported": {
+    "placeholders": {
+      "format": {}
+    }
+  },
+  "errSubtitleFileMb": "字幕文件超过 {size} MB",
+  "@errSubtitleFileMb": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "errSubtitleFileKb": "字幕文件超过 {size} KB",
+  "@errSubtitleFileKb": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "errSubtitleFormatUnknown": "无法识别的字幕格式",
+  "errSubtitleFormatMismatch": "字幕格式与声明不符（声明 {declared}，实际 {actual}）",
+  "@errSubtitleFormatMismatch": {
+    "placeholders": {
+      "declared": {},
+      "actual": {}
+    }
+  },
+  "errSubtitleEmpty": "字幕文件中没有有效的字幕",
+  "errNotComic": "不是漫画内容",
+  "errSourceMissingOrBroken": "源未安装或清单不可用",
+  "errInvalidVideoUrl": "无效的视频地址",
+  "errSourceNotInstalled": "源未安装：{sourceId}",
+  "@errSourceNotInstalled": {
+    "placeholders": {
+      "sourceId": {}
+    }
+  },
+  "errSourceManifestUnavailable": "源清单不可用：{sourceId}",
+  "@errSourceManifestUnavailable": {
+    "placeholders": {
+      "sourceId": {}
+    }
+  },
+  "errNotNovel": "不是小说内容",
+  "errSyncNotJson": "远端同步文件不是有效的 JSON",
+  "errSyncTooDeep": "远端同步文件嵌套过深",
+  "errSyncBadFormat": "远端同步文件格式错误",
+  "errSyncNoVersion": "远端同步文件缺少 syncVersion",
+  "errSyncNewerVersion": "远端同步文件来自更新版本的客户端，请先更新 Tsumugi",
+  "errSyncDataTooLarge": "要同步的数据超过 20 MiB",
+  "errSyncNotGzip": "远端同步文件不是 gzip 格式",
+  "errSyncCorrupt": "远端同步文件已损坏",
+  "errSyncUnzippedTooLarge": "远端同步文件解压后超过 20 MiB",
+  "errSyncNotConfigured": "尚未配置 WebDAV 服务器",
+  "errSyncNoPassword": "没有保存密码，请重新填写",
+  "errSyncNoUser": "请填写用户名",
+  "errSyncPasswordAgain": "更换了服务器或用户名，请重新填写密码",
+  "errSyncFailed": "同步失败：{error}",
+  "@errSyncFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errSyncConflict": "其他设备正在同步，多次重试后仍冲突，请稍后再试",
+  "errServerUrlInvalid": "服务器地址无效",
+  "errServerHttpsOnly": "只支持 https 地址（本机回环地址除外）",
+  "errServerUrlCredentials": "地址中不能包含用户名或密码，请分别填写",
+  "errServerUrlQuery": "地址中不能包含 ? 或 #",
+  "errRemoteFolderInvalid": "远端目录无效",
+  "errServerTimeout": "连接服务器超时",
+  "errServerRead": "读取服务器响应失败：{error}",
+  "@errServerRead": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errServerCertificate": "服务器证书无效",
+  "errServerConnect": "无法连接服务器：{reason}",
+  "@errServerConnect": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "errSyncFileTooLarge": "远端同步文件超过 20 MiB",
+  "errServerAuth": "用户名或密码错误，或没有访问该目录的权限",
+  "errServerRedirect": "服务器返回了重定向，请填写最终的 WebDAV 地址",
+  "errServerFull": "服务器空间不足",
+  "errServerAction": "{action}失败（HTTP {code}）",
+  "@errServerAction": {
+    "placeholders": {
+      "action": {},
+      "code": {}
+    }
+  },
+  "errActionDownload": "下载同步文件",
+  "errActionUpload": "上传同步文件",
+  "errActionList": "读取远端目录",
+  "errActionCreate": "创建远端目录",
+  "errServerNotFound": "服务器地址不存在（HTTP 404）",
+  "errInvalidSubtitleUrl": "无效的字幕地址",
+  "errSubtitleTooLarge": "字幕文件过大",
+  "errWebviewUnsupported": "此平台不支持 WebView",
+  "errWebviewRuntime": "未安装 Microsoft Edge WebView2 Runtime，无法打开验证页",
+  "errWebviewNotCreated": "WebView 尚未创建",
+  "webDataClearFailed": "无法清空 WebView 的网页数据或记录待清理地址",
+  "errStorageUrlChanged": "网页地址已变化，本次未读取登录令牌",
+  "errStorageInvalid": "网页存储值无效：{names}",
+  "@errStorageInvalid": {
+    "placeholders": {
+      "names": {}
+    }
+  },
+  "errStorageReadFailed": "读取网页存储失败，保留此前读到的登录令牌",
+  "errLoginUrlNotAllowed": "loginUrl 不在该源的白名单内",
+  "errVerifyUrlNotAllowed": "验证页地址不在源的白名单内",
+  "errVerifyAlreadyOpen": "已有验证页打开",
+  "errVerifyOtherOpen": "已有其他源的验证页打开",
+  "errVerifyNotForeground": "应用不在前台，未打开验证页",
+  "errVerifyThrottled": "验证页打开过于频繁，请 {seconds} 秒后再试",
+  "@errVerifyThrottled": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errClearCookies": "无法清空 WebView 的 Cookie",
+  "errClearWebData": "无法清空 WebView 的网页数据",
+  "errVerifyNotSynced": "验证页关闭前没有同步 Cookie",
+  "errReadCookies": "读取验证页 Cookie 失败（{host}）：{error}",
+  "@errReadCookies": {
+    "placeholders": {
+      "host": {},
+      "error": {}
+    }
+  },
+  "errVerifyCancelled": "用户取消了验证",
+  "errNotDeclarative": "engine 不是 declarative",
+  "errFilterOptionsArray": "应用筛选选项应为数组",
+  "errAppDataShape": "应用数据应为带 items 数组的对象",
+  "errAppObject": "app 必须是对象",
+  "errAppVersionNewer": "app.version 为 {version}，当前客户端仅支持 {supported}，已忽略应用结构",
+  "@errAppVersionNewer": {
+    "placeholders": {
+      "version": {},
+      "supported": {}
+    }
+  },
+  "errAppVersion": "app.version 必须是受支持的正整数",
+  "errMoreProblems": "另有 {count} 处问题",
+  "@errMoreProblems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "errAppPagesMax": "app.pages 最多 50 个页面",
+  "errAppMore": "{path}.more 必须是有效的条目、页面或搜索跳转，跳转参数最多 1024 字符",
+  "@errAppMore": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppLimit": "{path}.limit 必须是 1–{max} 的整数",
+  "@errAppLimit": {
+    "placeholders": {
+      "path": {},
+      "max": {}
+    }
+  },
+  "errAppAspectRatio": "{path}.aspectRatio 必须是 0.1–10 的数值",
+  "@errAppAspectRatio": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppOptionsEither": "{path} 的 options 与 optionsFrom 必须二选一",
+  "@errAppOptionsEither": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppOptionValueMax": "{path}.value 最多 256 字符",
+  "@errAppOptionValueMax": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppOptionValueDuplicate": "{path}.value 与同一级选项重复",
+  "@errAppOptionValueDuplicate": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppOptionDepth": "{path}.children 超过 {max} 级",
+  "@errAppOptionDepth": {
+    "placeholders": {
+      "path": {},
+      "max": {}
+    }
+  },
+  "errAppOptionsMax": "{path} 合计最多 300 个选项",
+  "@errAppOptionsMax": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppDefaultMax": "{path}.default 最多 256 字符",
+  "@errAppDefaultMax": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppDefaultUnknown": "{path}.default 必须是已声明的选项值",
+  "@errAppDefaultUnknown": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppScriptRule": "{path} 必须使用脚本数据规则",
+  "@errAppScriptRule": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppDeclarativeRule": "{path} 必须使用声明式数据规则",
+  "@errAppDeclarativeRule": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppRequestMethod": "{path}.request.method 必须是 GET 或 POST",
+  "@errAppRequestMethod": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppRequestCharset": "{path}.request.charset 不是支持的字符集",
+  "@errAppRequestCharset": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppFieldMissing": "{path} 缺少必需字段 {key}",
+  "@errAppFieldMissing": {
+    "placeholders": {
+      "path": {},
+      "key": {}
+    }
+  },
+  "errAppNestedDynamic": "{path} 不支持声明式多级动态选项",
+  "@errAppNestedDynamic": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppLinkShape": "{path} 必须是条目、页面或搜索跳转对象",
+  "@errAppLinkShape": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppUnknownPage": "{path} 指向未声明的页面 {page}",
+  "@errAppUnknownPage": {
+    "placeholders": {
+      "path": {},
+      "page": {}
+    }
+  },
+  "errAppNameDuplicate": "{path} 的名称 {name} 在本页重复",
+  "@errAppNameDuplicate": {
+    "placeholders": {
+      "path": {},
+      "name": {}
+    }
+  },
+  "errAppFormat": "{path} 必须符合 {format}",
+  "@errAppFormat": {
+    "placeholders": {
+      "path": {},
+      "format": {}
+    }
+  },
+  "errAppOneOf": "{path} 必须是 {values} 之一",
+  "@errAppOneOf": {
+    "placeholders": {
+      "path": {},
+      "values": {}
+    }
+  },
+  "errAppMinItems": "{path} 至少 {min} 项",
+  "@errAppMinItems": {
+    "placeholders": {
+      "path": {},
+      "min": {}
+    }
+  },
+  "errAppMaxItems": "{path} 最多 {max} 项",
+  "@errAppMaxItems": {
+    "placeholders": {
+      "path": {},
+      "max": {}
+    }
+  },
+  "errAppArray": "{path} 必须是数组",
+  "@errAppArray": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errAppString": "{path} 必须是字符串",
+  "@errAppString": {
+    "placeholders": {
+      "path": {}
+    }
+  },
+  "errCoverShape": "{path} 不是 {values} 之一，已忽略",
+  "@errCoverShape": {
+    "placeholders": {
+      "path": {},
+      "values": {}
+    }
+  },
+  "errManifestApiVersion": "不支持的 apiVersion: {apiVersion}",
+  "@errManifestApiVersion": {
+    "placeholders": {
+      "apiVersion": {}
+    }
+  },
+  "errManifestId": "id 只能包含 [a-z0-9._-]: {id}",
+  "@errManifestId": {
+    "placeholders": {
+      "id": {}
+    }
+  },
+  "errManifestName": "name 不能为空",
+  "errManifestBaseUrl": "baseUrl 必须是 http(s) 绝对地址: {baseUrl}",
+  "@errManifestBaseUrl": {
+    "placeholders": {
+      "baseUrl": {}
+    }
+  },
+  "errManifestLoginUrl": "loginUrl 必须是白名单内的 http(s) 地址: {loginUrl}",
+  "@errManifestLoginUrl": {
+    "placeholders": {
+      "loginUrl": {}
+    }
+  },
+  "errManifestKeysMax": "loginStorageKeys 最多声明 16 个键",
+  "errManifestKeysDuplicate": "loginStorageKeys 不能包含重复的键",
+  "errManifestKeysFormat": "loginStorageKeys 的键必须包含 1–64 个字符，且只能使用 [A-Za-z0-9_.:@/-]",
+  "errManifestRules": "engine=declarative 时必须提供 rules",
+  "errManifestScript": "engine=script 时必须提供 script",
+  "errManifestKeysArray": "loginStorageKeys 必须是字符串数组",
+  "errSettingKey": "settings 的 key 只能包含 [A-Za-z0-9_]，长度 1–64: {key}",
+  "@errSettingKey": {
+    "placeholders": {
+      "key": {}
+    }
+  },
+  "errSettingKeyDuplicate": "settings 的 key 重复: {key}",
+  "@errSettingKeyDuplicate": {
+    "placeholders": {
+      "key": {}
+    }
+  },
+  "errSettingLabel": "{where} 的 label 不能为空",
+  "@errSettingLabel": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errSettingOptionsEmpty": "{where} 为 select 时 options 不能为空",
+  "@errSettingOptionsEmpty": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errSettingOptionBlank": "{where} 的 options 不能包含空字符串",
+  "@errSettingOptionBlank": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errSettingOptionDuplicate": "{where} 的 options 不能重复",
+  "@errSettingOptionDuplicate": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errSettingDefaultOption": "{where} 的 default 不在 options 中: {value}",
+  "@errSettingDefaultOption": {
+    "placeholders": {
+      "where": {},
+      "value": {}
+    }
+  },
+  "errSettingDefaultBool": "{where} 的 default 必须是布尔值",
+  "@errSettingDefaultBool": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errSettingDefaultText": "{where} 的 default 必须是不含控制字符、最长 {max} 字符的字符串",
+  "@errSettingDefaultText": {
+    "placeholders": {
+      "where": {},
+      "max": {}
+    }
+  },
+  "errManifestParse": "清单无法解析：{error}",
+  "@errManifestParse": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errManifestUtf8": "文件不是 UTF-8 编码的文本",
+  "errManifestJson": "JSON 格式错误：{message}",
+  "@errManifestJson": {
+    "placeholders": {
+      "message": {}
+    }
+  },
+  "errManifestObject": "清单必须是一个 JSON 对象",
+  "errManifestNoApiVersion": "缺少 apiVersion 字段",
+  "errManifestApiVersionInt": "apiVersion 必须是整数",
+  "errManifestNeedsNewerApp": "该源需要更新版本的客户端（源的 apiVersion 为 {api}，当前客户端支持 {supported}）",
+  "@errManifestNeedsNewerApp": {
+    "placeholders": {
+      "api": {},
+      "supported": {}
+    }
+  },
+  "errManifestTooOld": "该源的 apiVersion {api} 已不再受支持（当前客户端支持 {supported}），请联系源作者更新",
+  "@errManifestTooOld": {
+    "placeholders": {
+      "api": {},
+      "supported": {}
+    }
+  },
+  "errManifestFieldMissing": "缺少必填字段 {key}",
+  "@errManifestFieldMissing": {
+    "placeholders": {
+      "key": {}
+    }
+  },
+  "errManifestFieldString": "字段 {key} 必须是字符串",
+  "@errManifestFieldString": {
+    "placeholders": {
+      "key": {}
+    }
+  },
+  "errManifestFieldOneOf": "字段 {key} 必须是 {values} 之一",
+  "@errManifestFieldOneOf": {
+    "placeholders": {
+      "key": {},
+      "values": {}
+    }
+  },
+  "errManifestFieldType": "清单字段类型错误：{error}",
+  "@errManifestFieldType": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errEngineUnsupported": "尚未支持 {name} 引擎",
+  "@errEngineUnsupported": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "warnUnknownFields": "清单包含未知字段（将被忽略）：{fields}",
+  "@warnUnknownFields": {
+    "placeholders": {
+      "fields": {}
+    }
+  },
+  "warnUnknownSettings": "以下设置的类型不受支持，将不显示并始终使用默认值：{settings}",
+  "@warnUnknownSettings": {
+    "placeholders": {
+      "settings": {}
+    }
+  },
+  "warnSettingType": "{key}（{type}）",
+  "@warnSettingType": {
+    "placeholders": {
+      "key": {},
+      "type": {}
+    }
+  },
+  "warnSameVersion": "版本号未变（{version}），但清单内容不同，将覆盖已安装的源",
+  "@warnSameVersion": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "errOriginLocalUpdate": "已安装的「{name}」来自本地导入，不能由这个仓库更新。如需改用这个仓库的版本，请先删除已安装的源。",
+  "@errOriginLocalUpdate": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errOriginOtherUpdate": "已安装的「{name}」来自其他仓库，不能由这个仓库更新。如需改用这个仓库的版本，请先删除已安装的源。",
+  "@errOriginOtherUpdate": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errDowngrade": "已安装更高版本的「{name}」（{installed}），不能降级到 {target}。如需降级，请先删除已安装的源。",
+  "@errDowngrade": {
+    "placeholders": {
+      "name": {},
+      "installed": {},
+      "target": {}
+    }
+  },
+  "errAlreadyInstalled": "「{name}」{version} 已安装",
+  "@errAlreadyInstalled": {
+    "placeholders": {
+      "name": {},
+      "version": {}
+    }
+  },
+  "errRepoTimeout": "请求超时（{seconds} 秒）：{url}",
+  "@errRepoTimeout": {
+    "placeholders": {
+      "seconds": {},
+      "url": {}
+    }
+  },
+  "errRepoNoLocation": "重定向缺少 Location：{uri}",
+  "@errRepoNoLocation": {
+    "placeholders": {
+      "uri": {}
+    }
+  },
+  "errRepoRedirects": "重定向超过 {max} 次：{url}",
+  "@errRepoRedirects": {
+    "placeholders": {
+      "max": {},
+      "url": {}
+    }
+  },
+  "errRepoRedirectInvalid": "重定向地址无效：{location}",
+  "@errRepoRedirectInvalid": {
+    "placeholders": {
+      "location": {}
+    }
+  },
+  "errRepoHttp": "服务器返回 HTTP {status}：{uri}",
+  "@errRepoHttp": {
+    "placeholders": {
+      "status": {},
+      "uri": {}
+    }
+  },
+  "errRepoTooLarge": "文件超过 {size} MiB 上限：{uri}",
+  "@errRepoTooLarge": {
+    "placeholders": {
+      "size": {},
+      "uri": {}
+    }
+  },
+  "errRepoRead": "读取响应失败：{error}",
+  "@errRepoRead": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errRepoConnect": "无法连接：{host}（{reason}）",
+  "@errRepoConnect": {
+    "placeholders": {
+      "host": {},
+      "reason": {}
+    }
+  },
+  "errRepoHttpsOnly": "只允许 https 地址，且不能指向本机：{uri}",
+  "@errRepoHttpsOnly": {
+    "placeholders": {
+      "uri": {}
+    }
+  },
+  "errRepoUrlInvalid": "仓库地址无效：{input}",
+  "@errRepoUrlInvalid": {
+    "placeholders": {
+      "input": {}
+    }
+  },
+  "errRepoUrlHttps": "仓库地址必须是完整的 https 地址：{input}",
+  "@errRepoUrlHttps": {
+    "placeholders": {
+      "input": {}
+    }
+  },
+  "errIndexUtf8": "索引不是 UTF-8 编码的文本",
+  "errIndexJson": "索引 JSON 格式错误：{message}",
+  "@errIndexJson": {
+    "placeholders": {
+      "message": {}
+    }
+  },
+  "errIndexObject": "索引必须是一个 JSON 对象",
+  "errIndexRepoVersion": "索引缺少整数字段 repoVersion",
+  "errIndexNewerApp": "该仓库需要更新版本的客户端（repoVersion 为 {repoVersion}）",
+  "@errIndexNewerApp": {
+    "placeholders": {
+      "repoVersion": {}
+    }
+  },
+  "errIndexName": "索引缺少字段 name",
+  "errIndexSources": "索引缺少数组字段 sources",
+  "errIndexEntry": "第 {number} 个条目",
+  "@errIndexEntry": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "errIndexEntryObject": "{where} 必须是 JSON 对象",
+  "@errIndexEntryObject": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errIndexEntryString": "{where} 缺少字符串字段 {key}",
+  "@errIndexEntryString": {
+    "placeholders": {
+      "where": {},
+      "key": {}
+    }
+  },
+  "errIndexDuplicate": "索引中 id 重复：{id}",
+  "@errIndexDuplicate": {
+    "placeholders": {
+      "id": {}
+    }
+  },
+  "errIndexEntryType": "{where} 的 type 无效：{type}",
+  "@errIndexEntryType": {
+    "placeholders": {
+      "where": {},
+      "type": {}
+    }
+  },
+  "errIndexEntryApiVersion": "{where} 缺少整数字段 apiVersion",
+  "@errIndexEntryApiVersion": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errIndexEntrySha": "{where} 的 sha256 必须是 64 位小写十六进制",
+  "@errIndexEntrySha": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errIndexEntryUrl": "{where} 的 url 无效",
+  "@errIndexEntryUrl": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errIndexEntryHttps": "{where} 的 url 必须是 https：{url}",
+  "@errIndexEntryHttps": {
+    "placeholders": {
+      "where": {},
+      "url": {}
+    }
+  },
+  "errIndexEntryLang": "{where} 的 lang 必须是字符串",
+  "@errIndexEntryLang": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errIndexEntryNsfw": "{where} 的 nsfw 必须是布尔值",
+  "@errIndexEntryNsfw": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "errRepoSubscribed": "已订阅该仓库：{url}",
+  "@errRepoSubscribed": {
+    "placeholders": {
+      "url": {}
+    }
+  },
+  "errEntryNewerApp": "「{name}」需要更新版本的客户端（apiVersion {apiVersion}）",
+  "@errEntryNewerApp": {
+    "placeholders": {
+      "name": {},
+      "apiVersion": {}
+    }
+  },
+  "errOriginLocalInstall": "已安装的「{name}」来自本地导入，不能由这个仓库安装或更新。如需改用这个仓库的版本，请先删除已安装的源。",
+  "@errOriginLocalInstall": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errOriginOtherInstall": "已安装的「{name}」来自其他仓库，不能由这个仓库安装或更新。如需改用这个仓库的版本，请先删除已安装的源。",
+  "@errOriginOtherInstall": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errShaMismatch": "「{name}」的清单与仓库索引中的 sha256 不符，已拒绝安装",
+  "@errShaMismatch": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errMismatchField": "{field}（索引 {index}，清单 {manifest}）",
+  "@errMismatchField": {
+    "placeholders": {
+      "field": {},
+      "index": {},
+      "manifest": {}
+    }
+  },
+  "errManifestMismatch": "清单与仓库索引不一致：{fields}，已拒绝安装",
+  "@errManifestMismatch": {
+    "placeholders": {
+      "fields": {}
+    }
+  },
+  "errSourceDeleted": "源未安装或已被删除",
+  "errSourceDisabled": "「{name}」已禁用",
+  "@errSourceDisabled": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errSourceManifest": "「{name}」的清单无法加载：{reason}",
+  "@errSourceManifest": {
+    "placeholders": {
+      "name": {},
+      "reason": {}
+    }
+  },
+  "errUnknownReason": "未知原因",
+  "errUndeclaredLoginKey": "登录令牌的键未在清单中声明。",
+  "errNotScript": "engine 不是 script",
+  "errScriptPath": "尚不支持以相对路径引用脚本，请把脚本内联到清单的 script 字段",
+  "errScriptLoad": "脚本加载失败: {error}",
+  "@errScriptLoad": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "errExploreReturn": "explore() 应返回数组",
+  "errSourceReleased": "源已释放",
+  "errExportReturn": "{export}() 的返回值无效: {error}",
+  "@errExportReturn": {
+    "placeholders": {
+      "export": {},
+      "error": {}
+    }
+  },
+  "errReturnObject": "应返回对象，实际为 {type}",
+  "@errReturnObject": {
+    "placeholders": {
+      "type": {}
+    }
+  },
+  "errInvalidEntry": "无效的条目: {value}",
+  "@errInvalidEntry": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "errWebviewNotConnected": "WebView 尚未接入",
+  "errScriptsBusy": "当前有其他源的脚本长时间无响应，暂时无法启动新的脚本，请稍后重试",
+  "errSourceSuspended": "该源的脚本长时间没有响应，已暂时停用，请稍后重试",
+  "errTemplateVariable": "模板变量 {name} 未定义",
+  "@errTemplateVariable": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "errDownloadItems": "下载条目数超过剩余额度 {max}",
+  "@errDownloadItems": {
+    "placeholders": {
+      "max": {}
+    }
+  },
+  "errPlaylistEntries": "变体与媒体轨合计超过 {max}，无法下载",
+  "@errPlaylistEntries": {
+    "placeholders": {
+      "max": {}
+    }
+  },
+  "languageHint": "更改应用界面的显示语言",
+  "followSystemLanguage": "跟随系统",
+  "addToLibrary": "收藏",
+  "download": "下载",
+  "lastReadPage": "上次读到：{unitTitle} 第 {number} 页",
+  "@lastReadPage": {
+    "placeholders": {
+      "unitTitle": {},
+      "number": {}
+    }
+  },
+  "continuePlayingUnit": "继续播放 · {unitTitle}",
+  "@continuePlayingUnit": {
+    "placeholders": {
+      "unitTitle": {}
+    }
+  },
+  "continueReadingUnit": "继续阅读 · {unitTitle}",
+  "@continueReadingUnit": {
+    "placeholders": {
+      "unitTitle": {}
+    }
+  },
+  "continuePlaying": "继续播放",
+  "continueReading": "继续阅读",
+  "rankedTitleAndSource": "第 {rank} 名，{title}，{source}",
+  "@rankedTitleAndSource": {
+    "placeholders": {
+      "rank": {},
+      "title": {},
+      "source": {}
+    }
+  },
+  "inSourceResults": "在{sourceName}中 · {count} 个结果",
+  "@inSourceResults": {
+    "placeholders": {
+      "sourceName": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inSourceResultsLoaded": "在{sourceName}中 · 已加载 {count} 个结果",
+  "@inSourceResultsLoaded": {
+    "placeholders": {
+      "sourceName": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unitProgress": "{kind, select, episode{第 {number}/{count} 集} chapter{第 {number}/{count} 章} other{第 {number}/{count} 话}}",
+  "@unitProgress": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "number": {},
+      "count": {}
+    }
+  },
+  "unitsCompleted": "{kind, select, episode{已完成 {done}/{count} 集} chapter{已完成 {done}/{count} 章} other{已完成 {done}/{count} 话}}",
+  "@unitsCompleted": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "done": {},
+      "count": {}
+    }
+  },
+  "unitsDownloaded": "{kind, select, episode{已下载 {count} 集} chapter{已下载 {count} 章} other{已下载 {count} 话}}",
+  "@unitsDownloaded": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupUnitCount": "{kind, select, episode{{name}（{count} 集）} other{{name}（{count} 章）}}",
+  "@groupUnitCount": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {},
+      "count": {}
+    }
+  },
+  "libraryNoneOfType": "收藏里还没有{type}",
+  "@libraryNoneOfType": {
+    "placeholders": {
+      "type": {}
+    }
+  },
+  "libraryNoItems": "收藏里还没有条目",
+  "noEnabledSourcesOfType": "没有已启用的{type}源",
+  "@noEnabledSourcesOfType": {
+    "placeholders": {
+      "type": {}
+    }
+  },
+  "noEnabledSourcesAny": "没有已启用的源",
+  "noEnabledSourcesOfTypeHint": "没有已启用的{type}源\n先在「源」›「管理」中导入并启用",
+  "@noEnabledSourcesOfTypeHint": {
+    "placeholders": {
+      "type": {}
+    }
+  },
+  "noEnabledSourcesAnyHint": "没有已启用的源\n先在「源」›「管理」中导入并启用",
+  "newSource": "新源",
+  "updatesBadge": "{text} · {badge}",
+  "@updatesBadge": {
+    "placeholders": {
+      "text": {},
+      "badge": {}
+    }
+  },
+  "importFromClipboard": "从剪贴板导入",
+  "importFromFile": "从文件导入",
+  "importTrustNoteSheet": "只导入你信任的源。导入前会显示源请求的权限。",
+  "exportCover": "封面",
+  "exportContents": "目录",
+  "exportAuthor": "作者：{author}",
+  "@exportAuthor": {
+    "placeholders": {
+      "author": {}
+    }
+  },
+  "exportSource": "来源：{source}",
+  "@exportSource": {
+    "placeholders": {
+      "source": {}
+    }
+  },
+  "exportTime": "导出时间：{time}",
+  "@exportTime": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "exportFailedInBook": "以下 {count} 章导出失败，未包含在本书中：",
+  "@exportFailedInBook": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportFailedInFile": "以下 {count} 章导出失败，未包含在本文件中：",
+  "@exportFailedInFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportUntitled": "无标题",
+  "exportSaveDialog": "保存导出文件",
+  "exportTitle": "书名：{title}",
+  "@exportTitle": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "exportDescription": "简介：",
+  "notificationTitle": "Tsumugi 正在下载",
+  "notificationChannelDownloads": "下载",
+  "notificationChannelDownloadsHint": "下载进度",
+  "notificationChannelPlayback": "媒体播放",
+  "loadingMedia": "正在加载",
+  "skipBackward": "快退",
+  "skipForward": "快进",
+  "sentenceSeparator": "。",
+  "reorderToStart": "移到最前",
+  "reorderToEnd": "移到最后",
+  "dismissLayer": "关闭弹层",
+  "actionMenu": "操作菜单",
+  "searchWeb": "搜索网页",
+  "back": "返回",
+  "close": "关闭",
+  "cancel": "取消",
+  "copy": "拷贝",
+  "dateWithYear": "{date}",
+  "@dateWithYear": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yyyy 年 M 月 d 日",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "dateWithoutYear": "{date}",
+  "@dateWithoutYear": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "M 月 d 日",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "unitsOf": "{kind, select, episode{{done}/{count} 集} other{{done}/{count} 章}}",
+  "@unitsOf": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "done": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "unitCount": "{kind, select, episode{{count} 集} chapter{{count} 章} other{{count} 话}}",
+  "@unitCount": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelSeparator": "，",
+  "textWithNote": "{text}（{note}）",
+  "@textWithNote": {
+    "placeholders": {
+      "text": {
+        "type": "Object"
+      },
+      "note": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseVersion": "版本：{version}",
+  "@licenseVersion": {
+    "placeholders": {
+      "version": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseName": "许可证：{license}",
+  "@licenseName": {
+    "placeholders": {
+      "license": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseSource": "源码：{source}",
+  "@licenseSource": {
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseSourceBundled": "源码：{source}（该版本的源码收在 Release 的原生组件源码包中）",
+  "@licenseSourceBundled": {
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseNoteMpv": "以 -Dgpl=false 构建，按 LGPL-2.1-or-later 提供。三个平台的版本都由本项目自建（Tsumugi-libmpv 仓库），构建脚本收在源码包中；Android 版带导出 mpv_lavc_set_java_vm 的补丁（media_kit 需要）。",
+  "licenseNoteFfmpeg": "以 --enable-version3 构建，不含 GPL / nonfree 组件。带本项目的补丁（http 协议不读取环境变量 http_proxy；iOS 版另有 VideoToolbox 高位深输出 BGRA），见源码包。LGPL-3.0 引用的 GPL-3.0 全文见「Tsumugi」条目。",
+  "licenseNoteFreetype": "按 FreeType License (FTL) 使用。Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.",
+  "licenseNoteGlad": "libplacebo 构建时由 glad 生成的 OpenGL 加载代码；生成器本身不随包分发。",
+  "licenseNoteMit": "按 MIT 使用。",
+  "licenseNoteMingw": "随交叉编译工具链 llvm-mingw 20261104 提供，静态链接进 libmpv-2.dll。",
+  "licenseNoteLlvm": "工具链运行库，静态链接进 libmpv-2.dll / libmpv.so（libplacebo / HarfBuzz 的 C++ 代码需要）与 libmediakitandroidhelper.so；iOS 的 Mpv.framework 只静态链接 compiler-rt 的内建函数，libc++ 用系统库。",
+  "licenseDependencyOf": "{name} 的依赖",
+  "@licenseDependencyOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "licenseNoteWebview2": "微软闭源组件，按 WebView2 SDK 的条款以动态库随包再分发，无源码。",
+  "licenseNoteQuickjs": "经 qjs 包从源码构建。",
+  "licenseNoteSqlite": "SQLite 为公有领域软件（https://sqlite.org/copyright.html），经 sqlite3 包随应用分发。",
+  "licenseNoteMaterialExpressive": "以下为该包的 NOTICE；含移植自 Android Open Source Project 与 Flutter 的代码。",
+  "exportUnknown": "未知",
+  "notificationPauseAll": "暂停全部",
+  "errDatabaseNewer": "数据库版本 {from} 高于客户端支持的 {to}，请更新客户端",
+  "@errDatabaseNewer": {
+    "placeholders": {
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
+  },
+  "playback": "播放"
+}

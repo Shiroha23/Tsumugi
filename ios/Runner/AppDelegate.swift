@@ -253,6 +253,8 @@ private final class PlaybackMediaSession {
   private var rate = 0.0
   private var playing = false
   private var loading = true
+  /// 「正在加载」，由 Dart 按应用当前的语言给出。
+  private var loadingText: String?
   private var error: String?
 
   init(channel: FlutterMethodChannel) {
@@ -263,6 +265,7 @@ private final class PlaybackMediaSession {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
     case "session.activate":
+      loadingText = args["loading"] as? String
       activate()
       result(true)
     case "session.deactivate":
@@ -383,7 +386,7 @@ private final class PlaybackMediaSession {
     if let error = error, !error.isEmpty {
       info[MPMediaItemPropertyArtist] = error
     } else if loading {
-      info[MPMediaItemPropertyArtist] = "正在加载"
+      info[MPMediaItemPropertyArtist] = loadingText
     }
     let now = Date().timeIntervalSince1970 * 1000
     let elapsed = playing && updatedAt > 0 ? max(0, now - updatedAt) * rate : 0

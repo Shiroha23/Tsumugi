@@ -8,6 +8,7 @@ import '../model/source_settings.dart';
 import 'installed_source.dart';
 import 'manifest_import.dart';
 import 'version.dart';
+import '../../core/text/app_text.dart';
 
 /// 导入预览确认后要执行的操作。
 enum ImportAction {
@@ -77,19 +78,23 @@ final class ImportPreview {
   }
 
   /// 给用户看的非致命警告。
-  List<String> get warnings => [
+  List<AppText> get warnings => [
     if (parsed.unknownFields.isNotEmpty)
-      '清单包含未知字段（将被忽略）：${parsed.unknownFields.join('、')}',
+      AppText(AppTextId.warnUnknownFields, [parsed.unknownFields]),
     // app.version 过高不是问题（source-spec §9.7）：只忽略 app，不提示。
     if (!parsed.appParse.versionTooHigh) ...parsed.appParse.problems,
     if (parsed.unknownCoverShape) unknownCoverShapeWarning('coverShape'),
     ...parsed.appParse.warnings,
     if (unknownTypeSettings(manifest) case final unknown
         when unknown.isNotEmpty)
-      '以下设置的类型不受支持，将不显示并始终使用默认值：'
-          '${unknown.map((s) => '${s.key}（${s.type}）').join('、')}',
+      AppText(AppTextId.warnUnknownSettings, [
+        [
+          for (final s in unknown)
+            AppText(AppTextId.warnSettingType, [s.key, s.type]),
+        ],
+      ]),
     if (action == ImportAction.reinstall)
-      '版本号未变（${manifest.version}），但清单内容不同，将覆盖已安装的源',
+      AppText(AppTextId.warnSameVersion, [manifest.version]),
   ];
 }
 
@@ -186,23 +191,32 @@ class SourceRegistry {
             existing.origin.repositoryUrl != origin.repositoryUrl)) {
       throw SourceImportException.single(
         SourceImportError.otherOrigin,
-        '已安装的「${existing.name}」来自'
-        '${existing.origin.kind == SourceOriginKind.local ? '本地导入' : '其他仓库'}，'
-        '不能由这个仓库更新。如需改用这个仓库的版本，请先删除已安装的源。',
+        AppText(
+          existing.origin.kind == SourceOriginKind.local
+              ? AppTextId.errOriginLocalUpdate
+              : AppTextId.errOriginOtherUpdate,
+          [existing.name],
+        ),
       );
     }
     final cmp = compareVersions(parsed.manifest.version, existing.version);
     if (cmp < 0) {
       throw SourceImportException.single(
         SourceImportError.downgrade,
-        '已安装更高版本的「${existing.name}」（${existing.version}），'
-        '不能降级到 ${parsed.manifest.version}。如需降级，请先删除已安装的源。',
+        AppText(AppTextId.errDowngrade, [
+          existing.name,
+          existing.version,
+          parsed.manifest.version,
+        ]),
       );
     }
     if (cmp == 0 && parsed.sha256 == existing.manifestSha256) {
       throw SourceImportException.single(
         SourceImportError.alreadyInstalled,
-        '「${existing.name}」${existing.version} 已安装',
+        AppText(AppTextId.errAlreadyInstalled, [
+          existing.name,
+          existing.version,
+        ]),
       );
     }
   }
