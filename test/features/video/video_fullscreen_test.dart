@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_fullscreen.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
@@ -304,7 +305,7 @@ void main() {
         onNext: () {},
         menus: [
           for (final (label, text) in [('清晰度', '1080P'), ('倍速', '1.0×')])
-            FluentVideoMenu(
+            VideoMenu(
               label: label,
               text: text,
               items: [AppMenuItem(value: () {}, label: text)],

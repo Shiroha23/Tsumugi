@@ -38,8 +38,8 @@ import 'video_player_detail.dart';
 import 'material_video_controls.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
-import 'cupertino_video_controls.dart';
 import 'video_playback.dart';
+import 'video_menu.dart';
 import 'video_page_data.dart';
 import 'video_page_frame.dart';
 import 'video_playlist.dart';
@@ -196,36 +196,6 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
       ),
   ];
 
-  /// iOS 全屏时顶部右侧的胶囊（ios.md §5.20）。
-  List<Widget> _cupertinoFullscreenActions() => [
-    if (_streams.length > 1)
-      Builder(
-        builder: (context) => CupertinoVideoPill(
-          label: context.l10n.quality,
-          text: _streamIndex < 0
-              ? context.l10n.quality
-              : streamText(context.l10n, streamLabel(_streams, _streamIndex)),
-          onPressed: () => _chooseStream(context),
-        ),
-      ),
-    Builder(
-      builder: (context) => CupertinoVideoPill(
-        label: context.l10n.speed,
-        text: '$_rate×',
-        onPressed: () => _chooseRate(context),
-      ),
-    ),
-  ];
-
-  Future<void> _showSubtitleChoices() async {
-    final choice = await showVideoChoices<SubtitleChoice>(
-      context,
-      title: context.l10n.subtitles,
-      items: _subtitleItems(),
-    );
-    if (choice != null && mounted) _chooseSubtitle(choice);
-  }
-
   Future<void> _chooseRate(BuildContext context) async {
     final rate = await showVideoChoices<double>(
       context,
@@ -288,30 +258,38 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     },
   );
 
-  /// Windows 按钮行右侧的菜单：字幕、清晰度、倍速。
-  List<FluentVideoMenu> _fluentMenus() {
+  /// Windows 按钮行右侧的菜单。
+  List<VideoMenu> _fluentMenus() => [?_subtitleChoices(), ..._streamAndRate()];
+
+  /// 没有字幕时为 null。
+  VideoMenu? _subtitleChoices() {
+    if (_externalSubs.isEmpty && _embeddedSubs.isEmpty) return null;
     final subtitles = _subtitleItems();
+    return VideoMenu(
+      label: context.l10n.subtitles,
+      icon: _subChoice is SubtitleChoiceOff
+          ? Icons.subtitles_off_outlined
+          : Icons.subtitles,
+      text:
+          subtitles.where((item) => item.selected).firstOrNull?.label ??
+          context.l10n.close,
+      items: [
+        for (final item in subtitles)
+          AppMenuItem(
+            value: () => _chooseSubtitle(item.value),
+            selected: item.selected,
+            label: item.label,
+          ),
+      ],
+    );
+  }
+
+  /// 清晰度（只有一个时没有）与倍速。
+  List<VideoMenu> _streamAndRate() {
+    final streams = _streams;
     return [
-      if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
-        FluentVideoMenu(
-          label: context.l10n.subtitles,
-          icon: _subChoice is SubtitleChoiceOff
-              ? Icons.subtitles_off_outlined
-              : Icons.subtitles,
-          text:
-              subtitles.where((item) => item.selected).firstOrNull?.label ??
-              context.l10n.close,
-          items: [
-            for (final item in subtitles)
-              AppMenuItem(
-                value: () => _chooseSubtitle(item.value),
-                selected: item.selected,
-                label: item.label,
-              ),
-          ],
-        ),
       if (_streams.length > 1)
-        FluentVideoMenu(
+        VideoMenu(
           label: context.l10n.quality,
           text: _streamIndex >= 0
               ? streamText(context.l10n, streamLabel(_streams, _streamIndex))
@@ -319,13 +297,16 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
           items: [
             for (var i = 0; i < _streams.length; i++)
               AppMenuItem(
-                value: () => _switchStream(i),
+                // 菜单开着时可能已自动换到下一集，序号对不上了。
+                value: () {
+                  if (identical(streams, _streams)) _switchStream(i);
+                },
                 selected: i == _streamIndex,
                 label: streamText(context.l10n, streamLabel(_streams, i)),
               ),
           ],
         ),
-      FluentVideoMenu(
+      VideoMenu(
         label: context.l10n.speed,
         text: '$_rate×',
         items: [
@@ -501,12 +482,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                     onNext: neighbor(1),
                     actions: material
                         ? _touchActions(fullscreen: true)
-                        : _cupertinoFullscreenActions(),
-                    onSubtitles:
-                        material ||
-                            _externalSubs.isEmpty && _embeddedSubs.isEmpty
-                        ? null
-                        : _showSubtitleChoices,
+                        : const [],
+                    menus: material ? const [] : _streamAndRate(),
+                    subtitles: material ? null : _subtitleChoices(),
                   ),
                 ),
               if (_playerError case final message? when fluent)

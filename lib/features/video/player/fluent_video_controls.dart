@@ -9,29 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/fluent_control_motion.dart';
+import 'video_menu.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
 import '../../../l10n/l10n.dart';
-
-/// 按钮行右侧的一个菜单：字幕、清晰度或倍速。
-@immutable
-class FluentVideoMenu {
-  const FluentVideoMenu({
-    required this.label,
-    this.icon,
-    required this.text,
-    required this.items,
-  });
-
-  final String label;
-
-  /// 非空时按钮只有图标，否则显示 [text]。
-  final IconData? icon;
-
-  /// 当前选择。
-  final String text;
-  final List<AppMenuItem<VoidCallback>> items;
-}
 
 /// 画面上的控件一律用深色主题，浅色模式下也一样；高对比度跟随系统。
 class FluentVideoDarkTheme extends StatelessWidget {
@@ -81,7 +62,7 @@ class FluentVideoControls extends StatefulWidget {
   final Stream<double> volumeChanges;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
-  final List<FluentVideoMenu> menus;
+  final List<VideoMenu> menus;
 
   /// 是否全屏；为 null 时读 media_kit 的全屏状态（全屏路由里的控件为 true）。
   final bool? fullscreen;
@@ -549,7 +530,7 @@ class _FluentVideoMenuButton extends StatelessWidget {
     required this.onOpenChanged,
   });
 
-  final FluentVideoMenu menu;
+  final VideoMenu menu;
   final ValueChanged<bool> onOpenChanged;
 
   @override
@@ -574,7 +555,7 @@ class _FluentVideoMoreButton extends StatelessWidget {
     required this.onOpenChanged,
   });
 
-  final List<FluentVideoMenu> menus;
+  final List<VideoMenu> menus;
   final ValueChanged<bool> onOpenChanged;
 
   Future<void> _open(BuildContext context) async {
@@ -587,7 +568,7 @@ class _FluentVideoMoreButton extends StatelessWidget {
     );
     onOpenChanged(true);
     try {
-      final menu = await showAppMenu<FluentVideoMenu>(
+      final menu = await showAppMenu<VideoMenu>(
         context: context,
         position: position,
         items: [

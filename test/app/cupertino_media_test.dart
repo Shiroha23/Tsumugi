@@ -13,6 +13,7 @@ import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
@@ -350,9 +351,20 @@ void main() {
           onNext: () {},
           onToggleFullscreen: () {},
           onBack: () {},
-          onSubtitles: onSubtitles,
-          actions: [
-            CupertinoVideoPill(label: '倍速', text: '1.0×', onPressed: () {}),
+          subtitles: onSubtitles == null
+              ? null
+              : VideoMenu(
+                  label: '字幕',
+                  icon: Icons.subtitles,
+                  text: '关闭',
+                  items: [AppMenuItem(value: onSubtitles, label: '简体中文')],
+                ),
+          menus: [
+            VideoMenu(
+              label: '倍速',
+              text: '1.0×',
+              items: [AppMenuItem(value: () {}, label: '1.0×')],
+            ),
           ],
         ),
         size: size,
@@ -423,7 +435,10 @@ void main() {
       expect(bar, const Rect.fromLTRB(60, 390 - 58, 784, 390 - 24));
       expect(findTooltip('全屏'), findsNothing);
       await tester.tap(findTooltip('字幕'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('简体中文'));
       expect(subtitles, 1);
+      await tester.pumpAndSettle();
 
       await pump(tester, size: const Size(844, 390), fullscreen: true);
       expect(findTooltip('字幕'), findsNothing);

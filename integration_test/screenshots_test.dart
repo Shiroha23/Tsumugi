@@ -22,6 +22,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
@@ -863,7 +864,7 @@ void registerScreenshots({bool layoutOnly = false}) {
                               ('清晰度', '1080P', null),
                               ('倍速', '1.0×', null),
                             ])
-                              FluentVideoMenu(
+                              VideoMenu(
                                 label: label,
                                 text: text,
                                 icon: icon,

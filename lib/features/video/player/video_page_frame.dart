@@ -205,7 +205,6 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
                   title: '',
                   subtitle: '',
                   onClose: _leaveFullscreen,
-                  actions: const [],
                 )
               : MaterialVideoTopBar(
                   title: '',

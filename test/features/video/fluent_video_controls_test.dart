@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -21,7 +22,7 @@ void main() {
     WidgetTester tester,
     StreamController<double> volumes, {
     Brightness brightness = Brightness.light,
-    List<FluentVideoMenu> menus = const [],
+    List<VideoMenu> menus = const [],
     bool highContrast = false,
     bool? fullscreen,
     bool playing = false,
@@ -114,7 +115,7 @@ void main() {
         volumes,
         brightness: brightness,
         menus: [
-          FluentVideoMenu(
+          VideoMenu(
             label: '倍速',
             text: '1.0×',
             items: [AppMenuItem(value: () {}, label: '1.0×', selected: true)],
@@ -215,7 +216,7 @@ void main() {
     final picked = <String>[];
     final menus = [
       for (final (label, text) in [('清晰度', '720P'), ('倍速', '1.0×')])
-        FluentVideoMenu(
+        VideoMenu(
           label: label,
           text: text,
           items: [
@@ -252,7 +253,7 @@ void main() {
       tester,
       volumes,
       menus: [
-        FluentVideoMenu(
+        VideoMenu(
           label: '倍速',
           text: '1.0×',
           items: [AppMenuItem(value: () {}, label: '1.5×')],
@@ -286,7 +287,7 @@ void main() {
         volumes,
         playing: true,
         menus: [
-          FluentVideoMenu(
+          VideoMenu(
             label: label,
             icon: data,
             text: current,
