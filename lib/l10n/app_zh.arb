@@ -1354,18 +1354,6 @@
       "reason": {}
     }
   },
-  "speedLabel": "倍速 · {rate}×",
-  "@speedLabel": {
-    "placeholders": {
-      "rate": {}
-    }
-  },
-  "qualityLabel": "清晰度 · {quality}",
-  "@qualityLabel": {
-    "placeholders": {
-      "quality": {}
-    }
-  },
   "speed": "倍速",
   "embeddedNamed": "{label}（内嵌）",
   "@embeddedNamed": {

@@ -454,7 +454,7 @@ void main() {
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
 
-    /// 当前清晰度：安卓与 iOS 写在「更多」菜单里，Windows 直接显示在按钮上。
+    /// 当前清晰度：安卓与 iOS 是「更多」菜单里的选项，Windows 直接显示在按钮上。
     Future<void> expectQuality(
       WidgetTester tester,
       String label, {
@@ -467,13 +467,7 @@ void main() {
       await showInlineBar(tester);
       await tester.tap(findTooltip('更多'));
       await tester.pumpAndSettle();
-      expect(
-        defaultTargetPlatform == TargetPlatform.iOS
-            ? find.text(label)
-            : find.text('清晰度 · $label'),
-        findsOneWidget,
-        reason: reason,
-      );
+      expect(find.text(label), findsOneWidget, reason: reason);
       await tester.tapAt(const Offset(4, 300));
       await tester.pumpAndSettle();
     }
@@ -493,10 +487,6 @@ void main() {
         await showInlineBar(tester);
         await tester.tap(findTooltip('更多'));
         await tester.pumpAndSettle();
-        // iOS 的菜单里直接是各个清晰度。
-        if (defaultTargetPlatform != TargetPlatform.iOS) {
-          await tester.tap(find.textContaining('清晰度 · ${current ?? ''}'));
-        }
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
@@ -587,7 +577,7 @@ void main() {
     }
 
     List<AppMenuItem<Object?>> subtitleItems(WidgetTester tester) => [
-      if (defaultTargetPlatform == TargetPlatform.iOS)
+      if (defaultTargetPlatform != TargetPlatform.windows)
         ...inlineVideoMenu(tester, '字幕')
       else
         for (final menu in tester.widgetList<AppMenuButton<Object?>>(

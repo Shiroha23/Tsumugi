@@ -8,6 +8,7 @@ import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../shared/source_error_text.dart';
 import '../../common/cupertino_media_controls.dart';
+import 'video_menu.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
 import '../../../l10n/l10n.dart';
@@ -244,13 +245,21 @@ class MaterialVideoTopBar extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onBack,
-    required this.actions,
+    this.menus = const [],
+    this.onEpisodes,
+    this.more,
+    this.onMenuOpenChanged,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback? onBack;
-  final List<Widget> actions;
+
+  /// 字幕与倍速，依次排在标题右边。
+  final List<VideoMenu> menus;
+  final ValueChanged<BuildContext>? onEpisodes;
+  final VideoMenu? more;
+  final ValueChanged<bool>? onMenuOpenChanged;
 
   @override
   Widget build(BuildContext context) => IconButtonTheme(
@@ -277,7 +286,13 @@ class MaterialVideoTopBar extends StatelessWidget {
                   child: AppPageTitle(title, subtitle),
                 ),
               ),
-              ...actions,
+              for (final menu in menus) _MenuButton(menu, onMenuOpenChanged),
+              if (onEpisodes case final open?)
+                VideoTextButton(
+                  context.l10n.selectEpisode,
+                  onPressed: () => open(context),
+                ),
+              if (more case final more?) _MenuButton(more, onMenuOpenChanged),
             ],
           ),
         ),
@@ -286,12 +301,67 @@ class MaterialVideoTopBar extends StatelessWidget {
   );
 }
 
+/// 不全屏时浮在画面上方的按钮，代替顶栏：返回、字幕与「⋮」。
+class MaterialVideoInlineBar extends StatelessWidget {
+  const MaterialVideoInlineBar({
+    super.key,
+    required this.onBack,
+    this.menus = const [],
+    this.onMenuOpenChanged,
+  });
+
+  final VoidCallback onBack;
+  final List<VideoMenu> menus;
+  final ValueChanged<bool>? onMenuOpenChanged;
+
+  @override
+  Widget build(BuildContext context) => IconButtonTheme(
+    data: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: Colors.white),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      child: Row(
+        children: [
+          AppIconButton(
+            label: context.l10n.back,
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: onBack,
+          ),
+          const Spacer(),
+          for (final menu in menus) _MenuButton(menu, onMenuOpenChanged),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 画面上打开 [menu] 的按钮：有图标时显示图标，否则显示当前值。
+class _MenuButton extends StatelessWidget {
+  _MenuButton(this.menu, this.onOpenChanged) : super(key: ValueKey(menu.label));
+
+  final VideoMenu menu;
+  final ValueChanged<bool>? onOpenChanged;
+
+  @override
+  Widget build(BuildContext context) => AppMenuButton<VoidCallback>(
+    tooltip: menu.label,
+    items: menu.items,
+    onSelected: (choose) => choose(),
+    onOpenChanged: onOpenChanged,
+    icon: menu.icon == null ? null : Icon(menu.icon),
+    triggerBuilder: menu.icon != null
+        ? null
+        : (open) => VideoTextButton(menu.text, onPressed: open),
+  );
+}
+
 /// 顶栏里的白色文字按钮（倍速、选集）。
 class VideoTextButton extends StatelessWidget {
   const VideoTextButton(this.label, {super.key, required this.onPressed});
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -307,52 +377,6 @@ class VideoTextButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 在底部面板里从 [items] 选一项（倍速、清晰度）。
-Future<T?> showVideoChoices<T>(
-  BuildContext context, {
-  required String title,
-  required List<AppMenuItem<T>> items,
-}) {
-  return showAppSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SingleChildScrollView(
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-            ),
-            for (final item in items)
-              AppListTile(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                minTileHeight: 56,
-                selected: item.selected,
-                selectedColor: Theme.of(context).colorScheme.primary,
-                title: Text(item.label),
-                trailing: item.selected
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () => Navigator.of(context).pop(item.value),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// 播放器报错时，还没有播放过就用整块说明代替 [child]；已经在播放的（包括没有时长的

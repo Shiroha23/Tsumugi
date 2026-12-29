@@ -25,8 +25,8 @@ const videoSideBySideWidth = 900.0;
 
 /// 平板与 Windows 的内容。
 ///
-/// - `info`：作品信息，在画面下方，与画面一起滚动；宽 ≥ 900 而没有它时，画面在左侧上下居中，
-///   其余为黑色。
+/// - `info`：作品信息，在画面下方，与画面一起滚动；宽 ≥ 900 而没有它时，播放器占满左侧，
+///   控件同全屏一样贴着上下两边。
 /// - `episodes`：宽 ≥ [videoSideBySideWidth] 时的右栏，单独滚动。
 /// - `stacked`：更窄时的整页，画面、信息与选集一起滚动。
 /// - `controller`：宽 ≥ 900 时画面与信息的滚动位置。
@@ -135,27 +135,22 @@ class VideoPlayerLayout extends StatelessWidget {
       final margin = fluent ? videoFluentMargin : 0.0;
       final playerWidth = (besides ? width - sideWidth : width) - margin * 2;
       final info = wide.info;
-      final alone = besides && info == null;
-      final pictureHeight = math.min(
-        playerWidth * 9 / 16,
-        alone
-            ? constraints.maxHeight
-            : math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
-      );
       final picture = Padding(
         padding: EdgeInsets.symmetric(horizontal: margin),
         child: SizedBox(
           key: const ValueKey('video-picture'),
-          height: pictureHeight,
+          height: besides && info == null
+              ? constraints.maxHeight
+              : math.min(
+                  playerWidth * 9 / 16,
+                  math.max(constraints.maxHeight - _infoPeek, _minPlayerHeight),
+                ),
           child: ClipRRect(
             borderRadius: fluent ? _fluentPictureRadius : BorderRadius.zero,
             child: inner(
               right: besides,
-              // 画面占满高度时，控件自己让出底部的系统栏。
-              bottom:
-                  !alone ||
-                  (constraints.maxHeight - pictureHeight) / 2 >=
-                      MediaQuery.paddingOf(context).bottom,
+              // 占满左侧时，控件自己让出底部的系统栏。
+              bottom: !besides || info != null,
             ),
           ),
         ),
@@ -166,10 +161,7 @@ class VideoPlayerLayout extends StatelessWidget {
         children: [
           Expanded(
             child: info == null
-                ? ColoredBox(
-                    color: Colors.black,
-                    child: Center(child: picture),
-                  )
+                ? ColoredBox(color: Colors.black, child: picture)
                 : SingleChildScrollView(
                     controller: wide.controller,
                     child: Column(

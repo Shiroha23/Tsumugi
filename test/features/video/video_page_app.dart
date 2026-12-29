@@ -9,6 +9,7 @@ import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/video/player/cupertino_video_controls.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/l10n/l10n.dart';
 import 'package:tsumugi/shared/appearance/app_locale.dart';
@@ -109,10 +110,14 @@ Future<TestGesture> _addMouse(WidgetTester tester) async {
   return mouse;
 }
 
-/// iPhone 竖屏：字幕与「···」随播放控件隐藏，点一下画面让它们显示；其他平台什么都不做。
+/// 安卓与 iOS：字幕与「更多」随播放控件隐藏，点一下画面让它们显示；Windows 什么都不做。
 Future<void> showInlineBar(WidgetTester tester) async {
-  if (defaultTargetPlatform != TargetPlatform.iOS) return;
-  final more = find.byType(CupertinoVideoInlineBar).hitTestable();
+  if (defaultTargetPlatform == TargetPlatform.windows) return;
+  final more = find
+      .byWidgetPredicate(
+        (w) => w is CupertinoVideoInlineBar || w is MaterialVideoInlineBar,
+      )
+      .hitTestable();
   if (more.evaluate().isNotEmpty) return;
   final picture = tester.getRect(find.byType(VideoTouchControls));
   await tester.tapAt(picture.centerLeft + const Offset(24, 0));
@@ -121,7 +126,7 @@ Future<void> showInlineBar(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// iPhone 竖屏画面上名为 [label] 的菜单里的选项；控件隐藏时也读得到，没有这个菜单时为空。
+/// 安卓与 iOS 画面上名为 [label] 的菜单里的选项；控件隐藏时也读得到，没有这个菜单时为空。
 List<AppMenuItem<VoidCallback>> inlineVideoMenu(
   WidgetTester tester,
   String label,

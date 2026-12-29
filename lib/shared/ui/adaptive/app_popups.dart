@@ -483,9 +483,12 @@ List<Widget> _menuItems<T>(
           : null,
       leadingIcon: item.selected
           ? const Icon(Icons.check_rounded)
-          : item.icon == null
-          ? null
-          : Icon(AppIcons.of(context, item.icon)),
+          : item.icon != null
+          ? Icon(AppIcons.of(context, item.icon))
+          // 有打勾的项时，其他项留出同样的位置，文字才对得齐。
+          : items.any((item) => item.selected)
+          ? const SizedBox(width: 24)
+          : null,
       child: Text(item.label),
     ),
   ],

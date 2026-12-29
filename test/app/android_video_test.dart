@@ -509,31 +509,4 @@ void main() {
     expect(find.text('播放出错'), findsNothing);
     expect(find.text('画面'), findsOneWidget);
   });
-
-  testWidgets('倍速面板：标出当前项，选中后带回', (tester) async {
-    double? picked;
-    await tester.pumpWidget(
-      androidHost(
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () async => picked = await showVideoChoices<double>(
-              context,
-              title: '倍速',
-              items: const [
-                AppMenuItem(value: 1, label: '1.0×', selected: true),
-                AppMenuItem(value: 1.5, label: '1.5×'),
-              ],
-            ),
-            child: const Text('打开'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('打开'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    await tester.tap(find.text('1.5×'));
-    await tester.pumpAndSettle();
-    expect(picked, 1.5);
-  });
 }

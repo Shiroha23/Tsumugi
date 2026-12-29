@@ -599,8 +599,6 @@
   "errNoPlayableStream": "No playable stream",
   "errDashUnsupported": "DASH isn’t supported yet",
   "subtitleLoadFailed": "Couldn’t load subtitles “{label}”: {reason}",
-  "speedLabel": "Speed · {rate}×",
-  "qualityLabel": "Quality · {quality}",
   "speed": "Speed",
   "embeddedNamed": "{label} (embedded)",
   "playbackErrorReason": "Playback error: {message}",
