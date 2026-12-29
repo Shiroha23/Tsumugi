@@ -85,6 +85,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
   }
 
+  /// 已打开的搜索页换关键词时可能沿用同一个页面，[initState] 不会再执行。
+  @override
+  void didUpdateWidget(SearchPage old) {
+    super.didUpdateWidget(old);
+    final query = widget.initialQuery?.trim() ?? '';
+    if (query.isEmpty || query == old.initialQuery?.trim()) return;
+    _text.text = query;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _submit();
+    });
+  }
+
   @override
   void dispose() {
     SearchFieldFocus._requests.removeListener(_focusField);

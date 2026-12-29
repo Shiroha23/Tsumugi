@@ -6,6 +6,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/rendering.dart'
     show RenderClipPath, RenderClipRRect, RenderClipRect, RenderStack;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/access_keys.dart';
@@ -16,6 +17,7 @@ import 'package:tsumugi/app/window_chrome.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/explore/explore_controller.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/search/search_controller.dart';
 import 'package:tsumugi/features/search/search_page.dart';
 import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/sources_launcher_page.dart';
@@ -398,6 +400,33 @@ void main() {
     } finally {
       await app.dispose(tester);
     }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('空的搜索页上从侧栏搜索，会真的开始搜索', (tester) async {
+    final app = await _pump(tester, const Size(1280, 800));
+    app.router.go('/search');
+    await tester.pumpAndSettle();
+    const hint = '输入关键词，搜索收藏和所有已启用的源';
+    expect(find.text(hint), findsOneWidget);
+    for (final query in ['星', '夜']) {
+      await tester.enterText(
+        find.byKey(const ValueKey('sidebar-search')),
+        query,
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('“$query”的搜索结果'), findsOneWidget);
+      expect(find.text(hint), findsNothing);
+      final page = tester.element(find.byType(SearchPage));
+      expect(
+        ProviderScope.containerOf(page)
+            .read(sourceSearchControllerProvider)
+            .keyword,
+        query,
+      );
+    }
+    await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('Compact overlay stays open-looking while collapsing', (
