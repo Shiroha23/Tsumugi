@@ -142,7 +142,7 @@ void main() {
         await tester.pump();
         final boundary = find.byKey(videoShotBoundary);
         final router = container.read(routerProvider);
-        router.push(VideoRoutes.item(_sourceId, _itemId)).ignore();
+        router.push(VideoRoutes.play(_sourceId, _itemId)).ignore();
         await until(
           tester,
           () => (player?.state.position ?? Duration.zero) > Duration.zero,

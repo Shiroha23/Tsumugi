@@ -11,9 +11,9 @@ import '../../sources/model/common.dart';
 import '../comic/detail/comic_routes.dart';
 import '../novel/novel_routes.dart';
 import '../sources/labels.dart';
-import '../video/video_routes.dart';
+import '../video/open_video.dart';
 
-/// 按源的媒体类型打开列表条目的详情页（搜索结果与发现页共用）。
+/// 按源的媒体类型打开列表条目的详情页；收藏过或看过的视频直接播放（搜索结果与发现页共用）。
 void openSearchItem(
   BuildContext context, {
   required String sourceId,
@@ -26,7 +26,7 @@ void openSearchItem(
     case MediaType.novel:
       context.push(NovelRoutes.detail(sourceId, item.id), extra: item);
     case MediaType.video:
-      context.push(VideoRoutes.item(sourceId, item.id), extra: item);
+      openVideoItem(context, sourceId: sourceId, item: item).ignore();
     case MediaType.music:
       showAppProblem(
         context,

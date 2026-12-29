@@ -50,7 +50,7 @@ void main() {
       app: styledVideoApp(style, brightness, scale),
     );
     app.router.push(
-      VideoRoutes.item(videoSource, videoItem),
+      VideoRoutes.play(videoSource, videoItem),
       extra: const SearchItem(id: videoItem, title: videoTitle),
     );
     await pumpFrames(tester, 20);

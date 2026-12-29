@@ -15,7 +15,7 @@ import 'player/video_player_detail.dart';
 import 'player/video_player_page.dart';
 import 'player/video_playlist.dart';
 
-/// 视频的详情与播放（architecture §5.2「视频详情与播放合并为一页」）。
+/// 视频的播放页，画面下面带详情（architecture §5.2「视频详情与播放」）。
 ///
 /// 这里决定播哪一集：地址指定的 → 上次看的 → 第一条线路的第一集；定了才创建播放器。
 /// 详情取不到、也没有下载快照时整页显示出错。

@@ -17,6 +17,9 @@ import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_page_info.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
+import 'package:tsumugi/features/common/search_item_tile.dart';
+import 'package:tsumugi/features/library/library_page.dart';
+import 'package:tsumugi/features/video/detail/video_detail_page.dart';
 import 'package:tsumugi/features/video/video_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/history/providers.dart';
@@ -49,7 +52,7 @@ void main() {
       : const Size(390, 844);
 
   void openItem(AppHarness app) =>
-      app.router.push(VideoRoutes.item(videoSource, videoItem)).ignore();
+      app.router.push(VideoRoutes.play(videoSource, videoItem)).ignore();
 
   String playing(WidgetTester tester) => tester
       .widget<VideoEpisodePanel>(find.byType(VideoEpisodePanel))
@@ -73,11 +76,11 @@ void main() {
       final uri = Uri.parse(
         VideoRoutes.episode(videoSource, videoItem, unitId(1, 3), position: 9),
       );
-      expect(uri.pathSegments, ['video', videoSource, videoItem]);
+      expect(uri.pathSegments, ['video', videoSource, videoItem, 'play']);
       expect(uri.queryParameters, {'ep': unitId(1, 3), 'pos': '9'});
       expect(
         VideoRoutes.episode('s', 'i', 'u', position: 0),
-        '/video/s/i?ep=u',
+        '/video/s/i/play?ep=u',
       );
     });
 
@@ -93,7 +96,7 @@ void main() {
         legacyRedirect(Uri.parse(old)),
         VideoRoutes.episode('s', videoItem, unitId(1, 3)),
       );
-      expect(legacyRedirect(Uri.parse('/video/s/i?ep=u')), isNull);
+      expect(legacyRedirect(Uri.parse('/video/s/i/play?ep=u')), isNull);
     });
   });
 
@@ -126,6 +129,115 @@ void main() {
         });
       }
 
+      testWidgets('没收藏也没看过时先到详情页，点「开始观看」才播放；看过后直接播放', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          app: styledVideoApp(style, Brightness.light, 1),
+        );
+        await pumpFrames(tester, 20);
+        void openItem() => openSearchItem(
+          tester.element(find.byType(LibraryPage)),
+          sourceId: videoSource,
+          type: MediaType.video,
+          item: const SearchItem(id: videoItem, title: videoTitle),
+        );
+        // 连点两下只打开一页。
+        openItem();
+        openItem();
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoDetailPage), findsOneWidget);
+        expect(
+          app.router.state.uri.toString(),
+          VideoRoutes.detail(videoSource, videoItem),
+        );
+        expect(players, isEmpty);
+        expect(find.textContaining('阅读'), findsNothing);
+        expect(find.textContaining('章节'), findsNothing);
+        await shot(
+          tester,
+          find.byKey(videoShotBoundary),
+          '${style.name}-detail',
+        );
+
+        await tester.tap(find.text('开始观看'));
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoPage), findsOneWidget);
+        expect(players.single.starts, [Duration.zero]);
+        expect(playing(tester), '第1集');
+        players.single.setPosition(const Duration(seconds: 64));
+        await tester.pump();
+        app.router.pop();
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoDetailPage), findsOneWidget);
+        expect(find.textContaining('继续观看'), findsOneWidget);
+        expect(find.textContaining('1:04'), findsWidgets);
+        await shot(
+          tester,
+          find.byKey(videoShotBoundary),
+          '${style.name}-detail-seen',
+        );
+
+        app.router.pop();
+        await pumpFrames(tester, 20);
+        expect(app.router.state.uri.path, Routes.library);
+        openItem();
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoDetailPage), findsNothing);
+        expect(players.last.starts, [const Duration(seconds: 64)]);
+        app.router.pop();
+        await pumpFrames(tester, 20);
+        expect(app.router.state.uri.path, Routes.library);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('收藏过但没看过：从收藏、搜索打开都直接播放', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+          shelved: true,
+        );
+        await pumpFrames(tester, 20);
+        await tester.tap(find.text(videoTitle).first);
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoPage), findsOneWidget);
+        expect(players.single.starts, [Duration.zero]);
+        app.router.pop();
+        await pumpFrames(tester, 20);
+        expect(app.router.state.uri.path, Routes.library);
+
+        openSearchItem(
+          tester.element(find.byType(LibraryPage)),
+          sourceId: videoSource,
+          type: MediaType.video,
+          item: const SearchItem(id: videoItem, title: videoTitle),
+        );
+        await pumpFrames(tester, 20);
+        expect(find.byType(VideoPage), findsOneWidget);
+        expect(find.byType(VideoDetailPage), findsNothing);
+        await closeVideoApp(tester, app);
+      });
+
+      testWidgets('详情页点某一集就播这一集', (tester) async {
+        final (app, players) = await videoApp(
+          tester,
+          style: style,
+          size: sizeOf(style),
+        );
+        app.router.push(VideoRoutes.detail(videoSource, videoItem)).ignore();
+        await pumpFrames(tester, 20);
+        final episode = find.text('第2集');
+        await tester.ensureVisible(episode);
+        await pumpFrames(tester);
+        await tester.tap(episode);
+        await pumpFrames(tester, 20);
+        expect(playing(tester), '第2集');
+        expect(players, hasLength(1));
+        await closeVideoApp(tester, app);
+      });
+
       testWidgets('没看过时从第一集开头播放；页内换集不改地址', (tester) async {
         final (app, players) = await videoApp(
           tester,
@@ -155,7 +267,7 @@ void main() {
         );
         app.router
             .push(
-              VideoRoutes.item(videoSource, videoItem),
+              VideoRoutes.play(videoSource, videoItem),
               extra: const SearchItem(id: videoItem, title: '入口标题'),
             )
             .ignore();

@@ -21,7 +21,7 @@ typedef OpenLibraryItem = void Function(
 
 /// 书架页点击条目时的跳转（测试中可覆盖）；为 null 时书架页提示“暂不可用”。
 ///
-/// - 从书架打开：进入详情页；视频没有单独的详情页，直接播放。
+/// - 从书架打开：进入详情页；视频直接播放。
 /// - 续看：进入阅读器；视频从记录的剧集与位置播放。
 /// - 尚未实现的媒体类型：提示。
 final openItemProvider = Provider<OpenLibraryItem?>((ref) => openLibraryItem);
@@ -55,21 +55,23 @@ void openLibraryItem(
               ),
       );
     case MediaType.video:
+      final preview = SearchItem(
+        id: item.itemId,
+        title: item.title,
+        cover: item.cover,
+        coverHeaders: item.coverHeaders,
+      );
+      // 收藏过的视频不经过详情页（architecture §5.2）。
       context.push(
         progress == null
-            ? VideoRoutes.item(item.sourceId, item.itemId)
+            ? VideoRoutes.play(item.sourceId, item.itemId)
             : VideoRoutes.episode(
                 item.sourceId,
                 item.itemId,
                 progress.unitId,
                 position: progress.position,
               ),
-        extra: SearchItem(
-          id: item.itemId,
-          title: item.title,
-          cover: item.cover,
-          coverHeaders: item.coverHeaders,
-        ),
+        extra: preview,
       );
     case MediaType.music:
       showAppProblem(

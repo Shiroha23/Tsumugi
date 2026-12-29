@@ -354,7 +354,7 @@ class _HistoryTile extends ConsumerWidget {
     final p = progress;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     void open() => openFromLibrary(context, ref, p.item, progress: p);
-    // 视频的详情就在播放页里，没有单独的「查看详情」。
+    // 看过的视频直接播放，没有「查看详情」（architecture §5.2）。
     final openDetail = p.item.mediaType == MediaType.video
         ? null
         : () => openFromLibrary(context, ref, p.item);

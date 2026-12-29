@@ -24,7 +24,7 @@ void main() {
   final routes = {
     MediaType.comic: ComicRoutes.detail,
     MediaType.novel: NovelRoutes.detail,
-    MediaType.video: VideoRoutes.item,
+    MediaType.video: VideoRoutes.detail,
   };
   for (final entry in routes.entries) {
     testWidgets('${entry.key.name} 详情简介下显示本源链接并处理各类跳转', (tester) async {

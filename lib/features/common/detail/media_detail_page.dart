@@ -39,6 +39,7 @@ import '../cover_action.dart';
 import '../reading_order.dart';
 import '../source_session.dart';
 import '../../source_home/source_home_routes.dart';
+import '../../video/player/video_playlist.dart' show formatPlaybackPosition;
 import 'detail_cover_size.dart';
 import 'detail_parts.dart';
 import 'media_detail_provider.dart';
@@ -61,7 +62,7 @@ typedef DetailActionsBuilder = List<DetailAction> Function(
 
 typedef DetailAction = ({String label, IconData icon, VoidCallback? onPressed});
 
-/// 作品详情（漫画 / 小说共用）：封面、标题、作者、简介、标签、状态、章节列表（多线路、正序 / 倒序）、
+/// 作品详情（漫画 / 小说 / 视频共用）：封面、标题、作者、简介、标签、状态、章节列表（多线路、正序 / 倒序）、
 /// 加入书架、继续 / 开始阅读、已读与“上次读到”标记。
 class MediaDetailPage extends ConsumerStatefulWidget {
   const MediaDetailPage({
@@ -216,6 +217,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       return style == AppPlatformStyle.material
           ? _MaterialDetail(
               sourceId: widget.sourceId,
+              mediaType: widget.mediaType,
               detail: detail,
               coverHeaders: coverHeaders,
               coverShape: coverShape,
@@ -235,6 +237,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             )
           : _CupertinoDetail(
               sourceId: widget.sourceId,
+              mediaType: widget.mediaType,
               detail: detail,
               coverHeaders: coverHeaders,
               coverShape: coverShape,
@@ -289,9 +292,13 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       final current = progress?.unitId == unit.id;
       final muted = Theme.of(context).colorScheme.onSurfaceVariant;
       final mark = current
-          ? const AppIcon(Icons.bookmark, semanticLabel: '上次读到')
+          ? AppIcon(Icons.bookmark, semanticLabel: _currentLabel(progress!))
           : read
-          ? AppIcon(Icons.check, color: muted, semanticLabel: '已读')
+          ? AppIcon(
+              Icons.check,
+              color: muted,
+              semanticLabel: widget.mediaType._done,
+            )
           : null;
       final download = _downloadMark(downloaded[unit.id], muted);
       void open() => context.push(
@@ -299,9 +306,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
       );
       final theme = f.FluentTheme.of(context);
       final status = current
-          ? progress?.page == null
-                ? '上次读到'
-                : '读到第 ${progress!.page! + 1} 页'
+          ? _currentLabel(progress!)
           : downloaded[unit.id] == DownloadStatus.done
           ? '已下载'
           : null;
@@ -391,7 +396,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   style: f.FluentTheme.of(context).typography.subtitle,
                   child: count == null
                       ? const SkeletonLine(width: 92)
-                      : Text('章节（$count）'),
+                      : Text('${widget.mediaType._units}（$count）'),
                 ),
               ),
               AppButton(
@@ -507,8 +512,10 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                     unitsHeader,
                     ?groupChips,
                     if (unitCount == 0)
-                      const SliverToBoxAdapter(
-                        child: AppListTile(title: Text('没有章节')),
+                      SliverToBoxAdapter(
+                        child: AppListTile(
+                          title: Text('没有${widget.mediaType._units}'),
+                        ),
                       )
                     else
                       SliverGrid.builder(
@@ -679,12 +686,33 @@ class _HeaderState extends ConsumerState<_Header> {
   ];
 }
 
-/// 当前章节里的位置：漫画为页码。
+/// 当前章节里的位置：漫画为页码，视频为时间。
 String? _progressPosition(ItemProgress p) =>
-    switch ((p.item.mediaType, p.page)) {
-      (MediaType.comic, final page?) => '第 ${page + 1} 页',
+    switch ((p.item.mediaType, p.page, p.position)) {
+      (MediaType.comic, final page?, _) => '第 ${page + 1} 页',
+      (MediaType.video, _, final ms?) when ms > 0 => formatPlaybackPosition(
+        Duration(milliseconds: ms),
+      ),
       _ => null,
     };
+
+/// 当前章节的标记：「读到第 9 页」「看到 12:04」。
+String _currentLabel(ItemProgress p) {
+  final position = _progressPosition(p);
+  return switch (p.item.mediaType) {
+    MediaType.video => position == null ? '上次看到' : '看到 $position',
+    _ => position == null ? '上次读到' : '读到$position',
+  };
+}
+
+/// 视频用「集」「看」，其他用「章节」「读」。
+extension on MediaType {
+  bool get _video => this == MediaType.video;
+  String get _units => _video ? '剧集' : '章节';
+  String get _start => _video ? '开始观看' : '开始阅读';
+  String get _resume => _video ? '继续观看' : '继续阅读';
+  String get _done => _video ? '已看' : '已读';
+}
 
 /// 书架与阅读入口：加入 / 移出书架；有进度时“继续阅读”，否则从第一章“开始阅读”。
 class _Actions extends ConsumerWidget {
@@ -737,7 +765,9 @@ class _Actions extends ConsumerWidget {
         primary: CupertinoActionButton(
           style: CupertinoActionStyle.prominent,
           expand: WindowClass.of(context) == WindowClass.compact,
-          label: progress == null ? '开始阅读' : '继续阅读 · ${progress.unitTitle}',
+          label: progress == null
+              ? mediaType._start
+              : '${mediaType._resume} · ${progress.unitTitle}',
           onPressed: read,
         ),
         others: [
@@ -780,7 +810,9 @@ class _Actions extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-              child: Text('${progress == null ? '开始' : '继续'}阅读'),
+              child: Text(
+                progress == null ? mediaType._start : mediaType._resume,
+              ),
             ),
           ),
           AppIconButton(
@@ -827,7 +859,9 @@ class _Actions extends ConsumerWidget {
         AppButton(
           onPressed: read,
           child: Text(
-            progress == null ? '开始阅读' : '继续阅读 · ${progress.unitTitle}',
+            progress == null
+                ? mediaType._start
+                : '${mediaType._resume} · ${progress.unitTitle}',
           ),
         ),
         AppButton(

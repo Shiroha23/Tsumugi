@@ -39,6 +39,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
     this.about = const [],
     required this.heading,
     this.groups,
+    this.empty = '没有章节',
     required this.unitCount,
     required this.unitBuilder,
   });
@@ -53,6 +54,9 @@ class _CupertinoDetailFrame extends StatelessWidget {
   final List<Widget> about;
   final Widget heading;
   final Widget? groups;
+
+  /// 没有章节时的说明。
+  final String empty;
   final int unitCount;
 
   /// [grid] 为 iPad 上的一格，否则是列表里的一行。
@@ -159,10 +163,10 @@ class _CupertinoDetailFrame extends StatelessWidget {
             ),
           ),
         if (unitCount == 0)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: CupertinoStatusView(icon: Icons.list, title: '没有章节'),
+              padding: const EdgeInsets.only(top: 24),
+              child: CupertinoStatusView(icon: Icons.list, title: empty),
             ),
           )
         else
@@ -312,6 +316,7 @@ class _CupertinoCoverShadow extends StatelessWidget {
 class _CupertinoDetail extends ConsumerWidget {
   const _CupertinoDetail({
     required this.sourceId,
+    required this.mediaType,
     required this.detail,
     required this.coverHeaders,
     required this.coverShape,
@@ -330,6 +335,7 @@ class _CupertinoDetail extends ConsumerWidget {
   });
 
   final String sourceId;
+  final MediaType mediaType;
   final Detail detail;
   final Headers? coverHeaders;
   final CoverShape coverShape;
@@ -425,7 +431,7 @@ class _CupertinoDetail extends ConsumerWidget {
               header: true,
               child: Text.rich(
                 TextSpan(
-                  text: '章节',
+                  text: mediaType._units,
                   style: type.groupTitle,
                   children: [
                     TextSpan(
@@ -459,6 +465,7 @@ class _CupertinoDetail extends ConsumerWidget {
                   ),
               ],
             ),
+      empty: '没有${mediaType._units}',
       unitCount: units.length,
       unitBuilder: _unit,
     );
@@ -472,7 +479,7 @@ class _CupertinoDetail extends ConsumerWidget {
     final row = CupertinoGroupRow(
       title: Text(
         unit.title,
-        semanticsLabel: seen ? '${unit.title}，已读' : null,
+        semanticsLabel: seen ? '${unit.title}，${mediaType._done}' : null,
         maxLines: grid ? 1 : 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -496,9 +503,8 @@ class _CupertinoDetail extends ConsumerWidget {
   /// 右侧的说明：读到的位置、下载状态，其余为更新时间（iPad 的格子里放不下，不显示）。
   String? _note(Unit unit, {required bool current, required bool grid}) {
     if (current) {
-      final position = _progressPosition(progress!);
       return [
-        position == null ? '上次读到' : '读到$position',
+        _currentLabel(progress!),
         // 加入下载后没有别的提示。
         if (!grid &&
             const {

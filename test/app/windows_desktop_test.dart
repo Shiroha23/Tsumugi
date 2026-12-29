@@ -233,7 +233,7 @@ void main() {
       routes: [
         GoRoute(path: '/', builder: (_, _) => const Text('上一页')),
         GoRoute(
-          path: VideoRoutes.pattern,
+          path: VideoRoutes.playPattern,
           pageBuilder: (_, state) => AppRoutePage<void>(
             key: state.pageKey,
             child: const PopScope(canPop: false, child: Text('播放器')),

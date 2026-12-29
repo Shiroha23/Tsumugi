@@ -29,6 +29,7 @@ import '../features/sources/repository/repository_browse_page.dart';
 import '../features/sources/sources_launcher_page.dart';
 import '../features/sources/sources_page.dart';
 import '../features/sources/sources_routes.dart';
+import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/platform_style.dart';
@@ -392,10 +393,23 @@ GoRouter router(Ref ref) {
         ),
       ],
     ),
+    GoRoute(
+      path: VideoRoutes.detailPattern,
+      pageBuilder: (_, state) => _framed(
+        state,
+        VideoDetailPage(
+          sourceId: state.pathParameters['sourceId']!,
+          itemId: state.pathParameters['itemId']!,
+          preview: state.extra is SearchItem
+              ? state.extra! as SearchItem
+              : null,
+        ),
+      ),
+    ),
   ];
-  // 视频：详情与播放在同一页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
+  // 视频播放页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
   final videoRoute = GoRoute(
-    path: VideoRoutes.pattern,
+    path: VideoRoutes.playPattern,
     pageBuilder: (_, state) => _page(
       state,
       videoPageFromState(state),
@@ -451,7 +465,7 @@ GoRouter router(Ref ref) {
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
 /// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台
-/// （[downloadsInShell]）重定向旧的下载章节地址。旧的视频播放地址重定向到视频页。
+/// （[downloadsInShell]）重定向旧的下载章节地址。旧的视频播放地址重定向到新地址。
 String? legacyRedirect(
   Uri uri, {
   bool fluent = false,

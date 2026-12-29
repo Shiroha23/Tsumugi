@@ -166,7 +166,7 @@ class FakeVideoDownloads implements DownloadLibrary {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// 启动应用并装好一个视频源；[progress] 非空时作品已收藏并看到这里。
+/// 启动应用并装好一个视频源；[progress] 非空时作品已收藏并看到这里，[shelved] 时只收藏、没看过。
 Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
   WidgetTester tester, {
   required AppPlatformStyle style,
@@ -174,6 +174,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
   Future<Detail> Function(String)? onDetail,
   Future<MediaContent> Function(String)? onContent,
   ({String unit, int position})? progress,
+  bool shelved = false,
   DownloadLibrary? downloads,
   List<DownloadUnit> downloaded = const [],
   bool videoControls = false,
@@ -216,7 +217,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
   await harness.install(tester, [
     fakeManifestJson(videoSource, name: '示例影视', type: MediaType.video),
   ]);
-  if (progress != null) {
+  if (progress != null || shelved) {
     await tester.runAsync(() async {
       const item = LibraryItem(
         sourceId: videoSource,
@@ -225,6 +226,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
         mediaType: MediaType.video,
       );
       await harness.container.read(libraryRepositoryProvider).add(item);
+      if (progress == null) return;
       await harness.container
           .read(historyRepositoryProvider)
           .recordProgress(

@@ -240,7 +240,7 @@ void main() {
     final router = container.read(routerProvider);
 
     // 1. 视频页「下载」：线路 A 第 1 集，清晰度默认第一个（720p）。
-    router.push(VideoRoutes.item(_sourceId, _itemId));
+    router.push(VideoRoutes.play(_sourceId, _itemId));
     await _pumpUntil(tester, () => _found(find.text('第 1 集')), reason: '详情');
     final downloadButton = findAction('下载');
     await tester.ensureVisible(downloadButton);

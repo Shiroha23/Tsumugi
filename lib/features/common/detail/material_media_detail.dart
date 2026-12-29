@@ -210,6 +210,7 @@ SliverGridDelegate _materialUnitGrid(BuildContext context, int columns) =>
 class _MaterialDetail extends ConsumerStatefulWidget {
   const _MaterialDetail({
     required this.sourceId,
+    required this.mediaType,
     required this.detail,
     required this.coverHeaders,
     required this.coverShape,
@@ -229,6 +230,7 @@ class _MaterialDetail extends ConsumerStatefulWidget {
   });
 
   final String sourceId;
+  final MediaType mediaType;
   final Detail detail;
   final Headers? coverHeaders;
   final CoverShape coverShape;
@@ -353,7 +355,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         title: Semantics(
           header: true,
           child: Text(
-            '章节（${units.length}）',
+            '${widget.mediaType._video ? '选集' : '章节'}（${units.length}）',
             style: AppTypography.of(context).groupTitle,
           ),
         ),
@@ -383,8 +385,12 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           ),
         ),
       if (units.isEmpty)
-        const SliverToBoxAdapter(
-          child: MaterialStatusView(icon: Icons.list, title: '没有章节', top: 24),
+        SliverToBoxAdapter(
+          child: MaterialStatusView(
+            icon: Icons.list,
+            title: '没有${widget.mediaType._units}',
+            top: 24,
+          ),
         )
       else if (columns == null)
         SliverList.builder(
@@ -417,16 +423,13 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
 
   bool _isRead(Unit unit) => widget.read.contains(unit.id);
 
-  String? _titleLabel(Unit unit) =>
-      _isRead(unit) && !_isCurrent(unit) ? '${unit.title}，已读' : null;
+  String? _titleLabel(Unit unit) => _isRead(unit) && !_isCurrent(unit)
+      ? '${unit.title}，${widget.mediaType._done}'
+      : null;
 
   /// 当前章节的「读到第 9 页」。
-  String? _position(Unit unit) {
-    if (!_isCurrent(unit)) return null;
-    final progress = widget.progress!;
-    final position = _progressPosition(progress);
-    return position == null ? '上次读到' : '读到$position';
-  }
+  String? _position(Unit unit) =>
+      _isCurrent(unit) ? _currentLabel(widget.progress!) : null;
 
   Widget? _downloadMark(Unit unit) => switch (widget.downloads[unit.id]) {
     DownloadStatus.done => const AppIcon(
