@@ -10,6 +10,7 @@ import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/ui/window_fullscreen.dart';
+import 'package:tsumugi/shared/ui/window_pip.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +101,38 @@ void main() {
     });
 
     windowFullscreen.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 32);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('画中画小窗：没有标题栏，拖入的文件不打开', (tester) async {
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const SizedBox.expand())],
+    );
+    addTearDown(router.dispose);
+    addTearDown(() => windowPip.value = false);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final content = find.byType(SizedBox).last;
+    windowPip.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(content).top, 0);
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(const MethodCall('dropFiles', ['a.json'])),
+      null,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(f.ContentDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    windowPip.value = false;
     await tester.pumpAndSettle();
     expect(tester.getRect(content).top, 32);
     await tester.pumpWidget(const SizedBox());

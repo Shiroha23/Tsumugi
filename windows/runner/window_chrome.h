@@ -9,6 +9,8 @@
 #include <optional>
 #include <vector>
 
+#include "window_pip.h"
+
 class WindowChrome {
  public:
   WindowChrome(HWND window, HWND child, flutter::BinaryMessenger* messenger);
@@ -29,6 +31,7 @@ class WindowChrome {
   std::vector<std::array<double, 4>> rects_;
   bool legacy_ = false;
   BOOL dark_ = FALSE;
+  WindowPip pip_;
 };
 
 #endif  // RUNNER_WINDOW_CHROME_H_

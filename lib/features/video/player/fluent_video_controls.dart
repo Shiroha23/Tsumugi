@@ -35,6 +35,85 @@ class FluentVideoDarkTheme extends StatelessWidget {
   }
 }
 
+/// 播放页的快捷键（windows.md §6）；画中画小窗也用它。
+Map<ShortcutActivator, VoidCallback> videoShortcuts({
+  required VideoPlayback playback,
+  required VoidCallback toggle,
+  required ValueChanged<int> adjustVolume,
+  required VoidCallback onFullscreen,
+  VoidCallback? onPrevious,
+  VoidCallback? onNext,
+}) {
+  void seekBy(int seconds) {
+    final state = playback.value;
+    if (state.duration <= Duration.zero) return;
+    final target = (state.position.inMilliseconds + seconds * 1000).clamp(
+      0,
+      state.duration.inMilliseconds,
+    );
+    playback.seek(Duration(milliseconds: target));
+  }
+
+  return {
+    const SingleActivator(LogicalKeyboardKey.space): toggle,
+    const SingleActivator(LogicalKeyboardKey.mediaPlayPause): toggle,
+    const SingleActivator(LogicalKeyboardKey.mediaPlay): playback.play,
+    const SingleActivator(LogicalKeyboardKey.mediaPause): playback.pause,
+    const SingleActivator(LogicalKeyboardKey.arrowLeft): () => seekBy(-5),
+    const SingleActivator(LogicalKeyboardKey.arrowRight): () => seekBy(5),
+    const SingleActivator(LogicalKeyboardKey.arrowUp): () => adjustVolume(5),
+    const SingleActivator(LogicalKeyboardKey.arrowDown): () => adjustVolume(-5),
+    const SingleActivator(LogicalKeyboardKey.keyJ): () => seekBy(-10),
+    const SingleActivator(LogicalKeyboardKey.keyI): () => seekBy(10),
+    const SingleActivator(LogicalKeyboardKey.keyF): onFullscreen,
+    const SingleActivator(LogicalKeyboardKey.f11): onFullscreen,
+    const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): ?onPrevious,
+    const SingleActivator(LogicalKeyboardKey.mediaTrackNext): ?onNext,
+  };
+}
+
+/// 按钮照 WinUI MediaTransportControls 的 AppBarButton：无底色、无边框，
+/// 悬停和按下用 subtle 填充；高 40，文字按钮左右 10，图标按钮宽 40。
+Widget fluentVideoButtons(f.ResourceDictionary resources, Widget child) {
+  final background = WidgetStateProperty.resolveWith<Color>(
+    (states) => states.isDisabled
+        ? resources.subtleFillColorDisabled
+        : states.isPressed
+        ? resources.subtleFillColorTertiary
+        : states.isHovered
+        ? resources.subtleFillColorSecondary
+        : resources.subtleFillColorTransparent,
+  );
+  final foreground = WidgetStateProperty.resolveWith<Color>(
+    (states) => states.isDisabled
+        ? resources.textFillColorDisabled
+        : resources.textFillColorPrimary,
+  );
+  const shape = WidgetStatePropertyAll<ShapeBorder>(
+    RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+  );
+  return f.ButtonTheme.merge(
+    data: f.ButtonThemeData(
+      defaultButtonStyle: f.ButtonStyle(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: shape,
+        padding: const WidgetStatePropertyAll(
+          EdgeInsetsDirectional.symmetric(horizontal: 10),
+        ),
+      ),
+      iconButtonStyle: f.ButtonStyle(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: shape,
+        iconSize: const WidgetStatePropertyAll(16),
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      ),
+    ),
+    child: child,
+  );
+}
+
 /// Windows 播放控件：贴着画面底边、没有卡片（windows.md §5.9「播放控件」）。
 class FluentVideoControls extends StatefulWidget {
   const FluentVideoControls({
@@ -47,6 +126,7 @@ class FluentVideoControls extends StatefulWidget {
     required this.volumeChanges,
     this.onPrevious,
     this.onNext,
+    this.onPip,
     this.menus = const [],
     this.fullscreen,
   });
@@ -62,6 +142,9 @@ class FluentVideoControls extends StatefulWidget {
   final Stream<double> volumeChanges;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  /// 缩成画中画小窗；为 null 时没有这个按钮。
+  final VoidCallback? onPip;
   final List<VideoMenu> menus;
 
   /// 是否全屏；为 null 时读 media_kit 的全屏状态（全屏路由里的控件为 true）。
@@ -149,16 +232,6 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     }
   }
 
-  void _seekBy(int seconds) {
-    final state = widget.playback.value;
-    if (state.duration <= Duration.zero) return;
-    final target = (state.position.inMilliseconds + seconds * 1000).clamp(
-      0,
-      state.duration.inMilliseconds,
-    );
-    widget.playback.seek(Duration(milliseconds: target));
-  }
-
   Widget _volume(BuildContext context) => f.FlyoutTarget(
     controller: _volumeFlyout,
     child: AppIconButton(
@@ -194,25 +267,14 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
 
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      const SingleActivator(LogicalKeyboardKey.space): _toggle,
-      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _toggle,
-      const SingleActivator(LogicalKeyboardKey.mediaPlay): widget.playback.play,
-      const SingleActivator(LogicalKeyboardKey.mediaPause):
-          widget.playback.pause,
-      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seekBy(-5),
-      const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seekBy(5),
-      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _adjustVolume(5),
-      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-          _adjustVolume(-5),
-      const SingleActivator(LogicalKeyboardKey.keyJ): () => _seekBy(-10),
-      const SingleActivator(LogicalKeyboardKey.keyI): () => _seekBy(10),
-      const SingleActivator(LogicalKeyboardKey.keyF): widget.onFullscreen,
-      const SingleActivator(LogicalKeyboardKey.f11): widget.onFullscreen,
-      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
-          ?widget.onPrevious,
-      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): ?widget.onNext,
-    },
+    bindings: videoShortcuts(
+      playback: widget.playback,
+      toggle: _toggle,
+      adjustVolume: _adjustVolume,
+      onFullscreen: widget.onFullscreen,
+      onPrevious: widget.onPrevious,
+      onNext: widget.onNext,
+    ),
     child: Focus(
       autofocus: true,
       onKeyEvent: (_, event) {
@@ -282,50 +344,6 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
     ),
   );
 
-  /// 按钮照 WinUI MediaTransportControls 的 AppBarButton：无底色、无边框，
-  /// 悬停和按下用 subtle 填充；高 40，文字按钮左右 10，图标按钮宽 40。
-  static Widget _subtleButtons(f.ResourceDictionary resources, Widget child) {
-    final background = WidgetStateProperty.resolveWith<Color>(
-      (states) => states.isDisabled
-          ? resources.subtleFillColorDisabled
-          : states.isPressed
-          ? resources.subtleFillColorTertiary
-          : states.isHovered
-          ? resources.subtleFillColorSecondary
-          : resources.subtleFillColorTransparent,
-    );
-    final foreground = WidgetStateProperty.resolveWith<Color>(
-      (states) => states.isDisabled
-          ? resources.textFillColorDisabled
-          : resources.textFillColorPrimary,
-    );
-    const shape = WidgetStatePropertyAll<ShapeBorder>(
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(4)),
-      ),
-    );
-    return f.ButtonTheme.merge(
-      data: f.ButtonThemeData(
-        defaultButtonStyle: f.ButtonStyle(
-          backgroundColor: background,
-          foregroundColor: foreground,
-          shape: shape,
-          padding: const WidgetStatePropertyAll(
-            EdgeInsetsDirectional.symmetric(horizontal: 10),
-          ),
-        ),
-        iconButtonStyle: f.ButtonStyle(
-          backgroundColor: background,
-          foregroundColor: foreground,
-          shape: shape,
-          iconSize: const WidgetStatePropertyAll(16),
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        ),
-      ),
-      child: child,
-    );
-  }
-
   /// 底部的压暗与控件；压暗只淡入淡出，控件同时上移。
   Widget _bottom(BuildContext context, VideoPlaybackState state, bool visible) {
     final resources = f.FluentTheme.of(context).resources;
@@ -344,7 +362,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
           top: contrast ? 0 : null,
           height: contrast ? null : _scrimHeight,
           child: IgnorePointer(
-            child: _FluentVideoMotion(
+            child: FluentVideoMotion(
               visible: visible,
               reduce: reduce,
               slide: false,
@@ -370,12 +388,12 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
             ),
           ),
         ),
-        _FluentVideoMotion(
+        FluentVideoMotion(
           visible: visible,
           reduce: reduce,
           child: IconTheme.merge(
             data: IconThemeData(color: resources.textFillColorPrimary),
-            child: _subtleButtons(resources, _controls(context, state)),
+            child: fluentVideoButtons(resources, _controls(context, state)),
           ),
         ),
       ],
@@ -501,6 +519,12 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
                         menus: widget.menus,
                         onOpenChanged: _onMenuOpenChanged,
                       ),
+                    if (widget.onPip case final onPip?)
+                      icon(
+                        context.l10n.pictureInPicture,
+                        f.WindowsIcons.mini_contract2_mirrored,
+                        onPip,
+                      ),
                     // 照 MediaTransportControls：全屏时换成 BackToWindow（E73F）。
                     icon(
                       fullscreen
@@ -599,8 +623,10 @@ class _FluentVideoMoreButton extends StatelessWidget {
   );
 }
 
-class _FluentVideoMotion extends StatefulWidget {
-  const _FluentVideoMotion({
+/// 控件与压暗的淡入淡出（windows.md §7「视频播放控件卡片」）。
+class FluentVideoMotion extends StatefulWidget {
+  const FluentVideoMotion({
+    super.key,
     required this.visible,
     required this.reduce,
     this.slide = true,
@@ -615,10 +641,10 @@ class _FluentVideoMotion extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_FluentVideoMotion> createState() => _FluentVideoMotionState();
+  State<FluentVideoMotion> createState() => _FluentVideoMotionState();
 }
 
-class _FluentVideoMotionState extends State<_FluentVideoMotion>
+class _FluentVideoMotionState extends State<FluentVideoMotion>
     with SingleTickerProviderStateMixin {
   late final _progress = AnimationController(
     vsync: this,
@@ -632,7 +658,7 @@ class _FluentVideoMotionState extends State<_FluentVideoMotion>
   var _offset = Tween<double>(begin: 0, end: 0);
 
   @override
-  void didUpdateWidget(_FluentVideoMotion oldWidget) {
+  void didUpdateWidget(FluentVideoMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.visible == oldWidget.visible &&
         widget.reduce == oldWidget.reduce) {

@@ -135,6 +135,8 @@ class _Proxy implements ProxiedStream {
   @override
   bool get isLocal => false;
   @override
+  Null get lastFailure => null;
+  @override
   void close() {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
