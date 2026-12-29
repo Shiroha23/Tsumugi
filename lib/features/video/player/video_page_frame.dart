@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +15,23 @@ import 'video_page_info.dart';
 import 'cupertino_video_controls.dart';
 import 'material_video_controls.dart';
 import 'video_fullscreen.dart';
+import 'video_menu.dart';
 import 'video_player_layout.dart';
+
+/// 离开视频页；没有上一页时（从通知、快捷方式进入）回到收藏。
+void leaveVideoPage(BuildContext context) {
+  if (!(ModalRoute.of(context)?.canPop ?? false) &&
+      GoRouter.maybeOf(context) != null) {
+    context.go('/library');
+  } else {
+    Navigator.maybePop(context);
+  }
+}
+
+/// iPhone 竖屏没有导航栏，按钮浮在画面上（ios.md §5.20）。
+bool videoBarOnPicture(BuildContext context) =>
+    AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
+    MediaQuery.sizeOf(context).width < WindowClass.mediumMinWidth;
 
 /// 视频页的外框：顶栏、画面、作品信息与选集，打开中与播放时共用
 /// （architecture §5.2「视频详情与播放合并为一页」）。
@@ -25,10 +42,10 @@ class VideoPageFrame extends StatefulWidget {
     this.unitTitle,
     required this.player,
     this.fullscreen = false,
-    this.fullscreenBack = true,
+    this.backOnPlayer = true,
     this.onExitFullscreen,
     this.actions = const [],
-    this.barItems = const [],
+    this.barMenus = const [],
   });
 
   final VideoPageData data;
@@ -40,15 +57,15 @@ class VideoPageFrame extends StatefulWidget {
   /// 用按钮或转动手机进入了全屏。手机横着时不管它是什么都铺满整屏。
   final bool fullscreen;
 
-  /// 全屏时左上角加一个返回按钮；播放控件自己有顶栏时为 false。
-  final bool fullscreenBack;
+  /// 全屏或没有导航栏时，在画面上加返回按钮；播放控件自己有时为 false。
+  final bool backOnPlayer;
   final VoidCallback? onExitFullscreen;
 
   /// 安卓顶栏右侧的按钮。
   final List<Widget> actions;
 
-  /// iOS 顶栏右侧的按钮。
-  final List<AppBarItem> barItems;
+  /// iOS 顶栏右侧的菜单：在 iPad 的导航栏上，或 iPhone 的画面上。
+  final List<VideoMenu> barMenus;
 
   @override
   State<VideoPageFrame> createState() => _VideoPageFrameState();
@@ -139,6 +156,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     final data = widget.data;
     final material = style == AppPlatformStyle.material;
     final cupertino = style == AppPlatformStyle.cupertino;
+    final onPicture = videoBarOnPicture(context);
     // 没有上一页时（从通知、快捷方式进入）回到收藏。
     final fallback =
         material &&
@@ -147,7 +165,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
         ? AppIconButton(
             label: context.l10n.back,
             icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: () => context.go('/library'),
+            onPressed: () => leaveVideoPage(context),
           )
         : null;
     return VideoPlayerLayout(
@@ -162,16 +180,29 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
           (cupertino
               ? null
               : AppBar(leading: fallback, actions: widget.actions)),
-      scaffold: cupertino
+      scaffold: onPicture
+          ? _barless
+          : cupertino
           ? (body) => AppPage(
               actions: [
-                for (final item in widget.barItems) AppPageAction.bar(item),
+                for (final menu in widget.barMenus)
+                  AppPageAction.bar(
+                    AppBarItem(
+                      label: menu.label,
+                      icon: menu.icon,
+                      menu: menu.items,
+                    ),
+                  ),
               ],
               body: body,
             )
           : null,
-      player: fullscreen && widget.fullscreenBack
-          ? _withBack(widget.player, cupertino: cupertino)
+      player: widget.backOnPlayer && (fullscreen || onPicture)
+          ? _withBack(
+              widget.player,
+              cupertino: cupertino,
+              fullscreen: fullscreen,
+            )
           : widget.player,
       panel: phone ? _phone() : const SizedBox.shrink(),
       stacked: phone ? (player) => _phone(player: player) : null,
@@ -190,8 +221,22 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     );
   }
 
-  /// 加载、出错等没有播放控件时，全屏的返回按钮；位置与控件的顶栏一致。
-  Widget _withBack(Widget player, {required bool cupertino}) => Stack(
+  /// 没有导航栏的页面：画面紧接状态栏。
+  Widget _barless(Widget body) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: Theme.of(context).brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark,
+    child: Scaffold(
+      body: SafeArea(left: false, right: false, bottom: false, child: body),
+    ),
+  );
+
+  /// 加载、出错等没有播放控件时，画面上的返回按钮；位置与控件的顶栏一致。
+  Widget _withBack(
+    Widget player, {
+    required bool cupertino,
+    required bool fullscreen,
+  }) => Stack(
     fit: StackFit.expand,
     children: [
       player,
@@ -200,7 +245,12 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
         top: 0,
         right: 0,
         child: VideoOverlayTheme(
-          child: cupertino
+          child: !fullscreen
+              ? CupertinoVideoInlineBar(
+                  onBack: () => leaveVideoPage(context),
+                  menus: widget.barMenus,
+                )
+              : cupertino
               ? CupertinoVideoTopBar(
                   title: '',
                   subtitle: '',

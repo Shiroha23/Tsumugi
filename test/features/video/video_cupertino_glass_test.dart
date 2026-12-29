@@ -1,4 +1,4 @@
-// iOS 26 起全屏播放的控件用系统的液态玻璃（ios.md §5.20「材质」）。
+// iOS 26 起播放画面上的控件用系统的液态玻璃（ios.md §5.20「材质」）。
 // 玻璃本身只有模拟器或真机才画得出来，这里检查给它的配置、位置与操作。
 import 'package:cupertino_native_better/cupertino_native_better.dart' as n;
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +70,11 @@ void main() {
           onBack: () => events.add('back'),
           onToggleFullscreen: () => events.add('fullscreen'),
           menus: const [VideoMenu(label: '倍速', text: '1.0×', items: [])],
+          onLeave: fullscreen ? null : () => events.add('leave'),
+          inlineMenus: const [
+            VideoMenu(label: '字幕', icon: Icons.subtitles, text: '', items: []),
+            VideoMenu(label: '更多', icon: Icons.more_horiz, text: '', items: []),
+          ],
         ),
         native: native,
         highContrast: highContrast,
@@ -197,10 +202,41 @@ void main() {
     }
   }, variant: _ios);
 
-  testWidgets('不全屏、iOS 26 以前仍是 Flutter 画的底色', (tester) async {
-    await pump(tester, fullscreen: false);
+  testWidgets('不全屏：返回、字幕与「···」、播放键、控件条也是系统玻璃，隐藏后留着', (tester) async {
+    final (_, events) = await pump(tester, fullscreen: false);
+    expect(find.byType(BackdropFilter), findsNothing);
+    final rects = [
+      for (final element in glass.evaluate())
+        tester.getRect(find.byElementPredicate((e) => e == element)),
+    ];
+    expect(rects, hasLength(4));
+    expect(
+      rects,
+      containsAll([
+        const Rect.fromLTWH(12, 4, 44, 44),
+        const Rect.fromLTRB(844 - 12 - 88, 4, 844 - 12, 48),
+      ]),
+    );
+    final before = hiddenGlass.evaluate().toList();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
     expect(glass, findsNothing);
-    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expect(hiddenGlass.evaluate().toList(), before);
+    // 隐藏时点不到返回，点一下先叫出控件。
+    await tester.tapAt(const Offset(34, 26));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(events, isEmpty);
+    await tester.tap(findTooltip('返回'));
+    expect(events, ['leave']);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  }, variant: _ios);
+
+  testWidgets('iOS 26 以前仍是 Flutter 画的底色', (tester) async {
+    await pump(tester, native: false, fullscreen: false);
+    expect(glass, findsNothing);
+    expect(find.byType(BackdropFilter), findsNWidgets(4));
     await pump(tester, native: false);
     expect(glass, findsNothing);
     expect(find.byType(BackdropFilter), findsNWidgets(4));

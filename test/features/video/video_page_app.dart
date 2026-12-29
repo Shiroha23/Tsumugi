@@ -1,14 +1,18 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kDoubleTapTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/video/player/cupertino_video_controls.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/l10n/l10n.dart';
 import 'package:tsumugi/shared/appearance/app_locale.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 const videoShotBoundary = ValueKey('video-shot');
@@ -104,3 +108,27 @@ Future<TestGesture> _addMouse(WidgetTester tester) async {
   });
   return mouse;
 }
+
+/// iPhone 竖屏：字幕与「···」随播放控件隐藏，点一下画面让它们显示；其他平台什么都不做。
+Future<void> showInlineBar(WidgetTester tester) async {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return;
+  final more = find.byType(CupertinoVideoInlineBar).hitTestable();
+  if (more.evaluate().isNotEmpty) return;
+  final picture = tester.getRect(find.byType(VideoTouchControls));
+  await tester.tapAt(picture.centerLeft + const Offset(24, 0));
+  // 双击判定结束后才当作单击，再等淡入。
+  await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// iPhone 竖屏画面上名为 [label] 的菜单里的选项；控件隐藏时也读得到，没有这个菜单时为空。
+List<AppMenuItem<VoidCallback>> inlineVideoMenu(
+  WidgetTester tester,
+  String label,
+) => [
+  for (final controls in tester.widgetList<VideoTouchControls>(
+    find.byType(VideoTouchControls),
+  ))
+    for (final menu in controls.inlineMenus)
+      if (menu.label == label) ...menu.items,
+];

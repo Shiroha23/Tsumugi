@@ -11,7 +11,7 @@ import '../../l10n/l10n.dart';
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
 
 /// 浮动控件的底色：用底色加背景模糊代替系统的液态玻璃（§5.25）。
-/// iOS 26 起的全屏播放改用系统的，见 [CupertinoGlass.native]。
+/// iOS 26 起画面上的播放控件改用系统的，见 [CupertinoGlass.native]。
 enum CupertinoGlassStyle {
   /// 漫画阅读、「深色」背景的小说阅读、横屏视频的顶部。
   dark(Color(0xB828282C), 16, Colors.white),

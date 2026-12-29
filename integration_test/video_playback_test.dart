@@ -464,9 +464,16 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: reason);
         return;
       }
+      await showInlineBar(tester);
       await tester.tap(findTooltip('更多'));
       await tester.pumpAndSettle();
-      expect(find.text('清晰度 · $label'), findsOneWidget, reason: reason);
+      expect(
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? find.text(label)
+            : find.text('清晰度 · $label'),
+        findsOneWidget,
+        reason: reason,
+      );
       await tester.tapAt(const Offset(4, 300));
       await tester.pumpAndSettle();
     }
@@ -483,9 +490,13 @@ void main() {
         await showDesktopControls(tester);
         await tester.tap(findTooltip('清晰度'));
       } else {
+        await showInlineBar(tester);
         await tester.tap(findTooltip('更多'));
         await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('清晰度 · ${current ?? ''}'));
+        // iOS 的菜单里直接是各个清晰度。
+        if (defaultTargetPlatform != TargetPlatform.iOS) {
+          await tester.tap(find.textContaining('清晰度 · ${current ?? ''}'));
+        }
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
@@ -566,6 +577,7 @@ void main() {
 
     Future<void> chooseSubtitle(WidgetTester tester, String label) async {
       await showDesktopControls(tester);
+      await showInlineBar(tester);
       await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
@@ -575,10 +587,15 @@ void main() {
     }
 
     List<AppMenuItem<Object?>> subtitleItems(WidgetTester tester) => [
-      for (final menu in tester.widgetList<AppMenuButton<Object?>>(
-        find.byWidgetPredicate((w) => w is AppMenuButton && w.tooltip == '字幕'),
-      ))
-        ...menu.items,
+      if (defaultTargetPlatform == TargetPlatform.iOS)
+        ...inlineVideoMenu(tester, '字幕')
+      else
+        for (final menu in tester.widgetList<AppMenuButton<Object?>>(
+          find.byWidgetPredicate(
+            (w) => w is AppMenuButton && w.tooltip == '字幕',
+          ),
+        ))
+          ...menu.items,
     ];
 
     /// 关掉播放页再打开，从头播放：不清掉进度会接着上次的位置，可能只剩片尾。
@@ -622,12 +639,8 @@ void main() {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         // 没有提示条，原因写在字幕的位置（ios.md §4.6）；菜单里选中的是「关闭」。
         expect(subtitleText(tester), contains('加载失败'));
-        final menu = tester.widget<AppMenuButton<Object?>>(
-          find.byWidgetPredicate(
-            (w) => w is AppMenuButton && w.tooltip == '字幕',
-          ),
-        );
-        expect(menu.items.singleWhere((item) => item.selected).label, '关闭');
+        final items = inlineVideoMenu(tester, '字幕');
+        expect(items.singleWhere((item) => item.selected).label, '关闭');
       } else {
         expect(subtitleText(tester), '');
         // 提示停在底部，会盖住字幕按钮，等它消失。

@@ -106,9 +106,9 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
       unitTitle: _unitTitle,
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
-      fullscreenBack: _missing || _error != null || _playerError != null,
+      backOnPlayer: _missing || _error != null || _playerError != null,
       actions: cupertino ? const [] : _touchActions(),
-      barItems: cupertino ? _barItems() : const [],
+      barMenus: cupertino ? _barMenus() : const [],
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
     );
   }
@@ -132,26 +132,22 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   }
 
   /// iOS 顶栏右侧：字幕与「···」。
-  List<AppBarItem> _barItems() => [
-    if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty)
-      AppBarItem(
-        label: context.l10n.subtitles,
-        icon: _subChoice is SubtitleChoiceOff
-            ? Icons.subtitles_off_outlined
-            : Icons.subtitles,
-        menu: [
-          for (final item in _subtitleItems())
-            AppMenuItem(
-              value: () => _chooseSubtitle(item.value),
-              selected: item.selected,
-              label: item.label,
-            ),
-        ],
-      ),
-    AppBarItem(
+  List<VideoMenu> _barMenus() => [
+    ?_subtitleChoices(),
+    VideoMenu(
       label: context.l10n.more,
       icon: Icons.more_horiz,
-      menu: _moreItems(),
+      text: '',
+      items: [
+        for (final (group, menu) in _streamAndRate().indexed)
+          for (final (index, item) in menu.items.indexed)
+            AppMenuItem(
+              value: item.value,
+              label: item.label,
+              selected: item.selected,
+              dividerBefore: group > 0 && index == 0,
+            ),
+      ],
     ),
   ];
 
@@ -476,6 +472,11 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                     fullscreen: _fullscreen.isFullscreen,
                     onToggleFullscreen: _toggleFullscreen,
                     onBack: _exitFullscreen,
+                    // 播放中途出错时按钮由外框加上，不重复。
+                    onLeave: videoBarOnPicture(context) && _playerError == null
+                        ? () => leaveVideoPage(context)
+                        : null,
+                    inlineMenus: material ? const [] : _barMenus(),
                     title: _workTitle,
                     subtitle: _unitTitle,
                     onPrevious: neighbor(-1),

@@ -31,6 +31,7 @@ class VideoTouchControls extends StatefulWidget {
     this.fullscreen = false,
     this.loading = false,
     this.onBack,
+    this.onLeave,
     this.onPlayPause,
     this.title,
     this.subtitle,
@@ -38,6 +39,7 @@ class VideoTouchControls extends StatefulWidget {
     this.onNext,
     this.subtitles,
     this.menus = const [],
+    this.inlineMenus = const [],
     this.actions = const [],
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
@@ -56,6 +58,9 @@ class VideoTouchControls extends StatefulWidget {
 
   /// 全屏顶栏的返回按钮。
   final VoidCallback? onBack;
+
+  /// iPhone 竖屏、不全屏时画面上方的返回按钮；为 null 时画面上方没有按钮。
+  final VoidCallback? onLeave;
   final String? title;
 
   /// 标题下的集数。
@@ -70,6 +75,9 @@ class VideoTouchControls extends StatefulWidget {
 
   /// iOS 全屏顶栏右侧的菜单（清晰度、倍速）。
   final List<VideoMenu> menus;
+
+  /// iPhone 竖屏、不全屏时画面上方右侧的菜单（字幕、「···」）。
+  final List<VideoMenu> inlineMenus;
 
   /// 安卓全屏顶栏右侧的按钮（清晰度、倍速、选集）。
   final List<Widget> actions;
@@ -366,8 +374,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   List<Widget> _cupertinoLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
-    // 全屏的玻璃是原生视图，隐藏时留着。
-    final keepAlive = widget.fullscreen && AppNativeControls.of(context);
+    // 玻璃是原生视图，隐藏时留着。
+    final keepAlive = AppNativeControls.of(context);
     return [
       if (!loading) ...[
         IgnorePointer(
@@ -420,6 +428,21 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
               subtitle: widget.subtitle ?? '',
               onClose: widget.onBack,
               menus: widget.menus,
+              onMenuOpenChanged: _onMenuOpenChanged,
+            ),
+          ),
+        )
+      else if (widget.onLeave case final onLeave?)
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: CupertinoControlsFade(
+            visible: _visible || loading,
+            keepAlive: keepAlive,
+            child: CupertinoVideoInlineBar(
+              onBack: onLeave,
+              menus: widget.inlineMenus,
               onMenuOpenChanged: _onMenuOpenChanged,
             ),
           ),

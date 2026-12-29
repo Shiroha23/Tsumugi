@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
 
-/// 画面上的一个菜单：字幕、清晰度或倍速。Windows 与 iOS 全屏共用。
+/// 播放页的一个菜单：字幕、清晰度、倍速或「···」。Windows 与 iOS 共用。
 @immutable
 class VideoMenu {
   const VideoMenu({

@@ -315,26 +315,6 @@ Future<T?> showVideoChoices<T>(
   required String title,
   required List<AppMenuItem<T>> items,
 }) {
-  if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-    return showCupertinoGroupedSheet<T>(
-      context,
-      builder: (context) => CupertinoSheetBody(
-        title: title,
-        children: [
-          CupertinoGroup(
-            children: [
-              for (final item in items)
-                CupertinoGroupRow(
-                  title: Text(item.label),
-                  checked: item.selected,
-                  onTap: () => Navigator.of(context).pop(item.value),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
   return showAppSheet<T>(
     context: context,
     isScrollControlled: true,

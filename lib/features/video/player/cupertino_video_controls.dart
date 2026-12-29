@@ -26,7 +26,7 @@ EdgeInsets _fullscreenInsets(BuildContext context) {
   );
 }
 
-/// 底部控件条在 iOS 26 起的全屏时用系统的液态玻璃；真机上播放卡顿时，用构建参数
+/// 底部控件条在 iOS 26 起用系统的液态玻璃；真机上播放卡顿时，用构建参数
 /// `VIDEO_BAR_GLASS=false` 单独退回 Flutter 画的底色。
 const _barGlass = bool.fromEnvironment('VIDEO_BAR_GLASS', defaultValue: true);
 
@@ -66,7 +66,7 @@ class CupertinoVideoControls extends StatelessWidget {
   final VideoMenu? subtitles;
   final ValueChanged<bool>? onMenuOpenChanged;
 
-  /// 全屏时控件条用系统的液态玻璃。
+  /// 控件条用系统的液态玻璃。
   final bool barGlass;
 
   // 控件条看得见的部分高 34，触控区 44。
@@ -120,7 +120,7 @@ class CupertinoVideoControls extends StatelessWidget {
           ),
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
-            native: fullscreen,
+            native: true,
             child: CupertinoControlButton(
               label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
@@ -184,7 +184,7 @@ class CupertinoVideoControls extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
           child: CupertinoGlass(
             style: CupertinoGlassStyle.video,
-            native: fullscreen && barGlass,
+            native: barGlass,
           ),
         ),
         CupertinoControlsOpacity(
@@ -336,6 +336,62 @@ class CupertinoVideoTopBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// iPhone 竖屏时浮在画面上方的按钮，代替导航栏：返回、字幕与「···」。
+class CupertinoVideoInlineBar extends StatelessWidget {
+  const CupertinoVideoInlineBar({
+    super.key,
+    required this.onBack,
+    this.menus = const [],
+    this.onMenuOpenChanged,
+  });
+
+  final VoidCallback onBack;
+
+  /// 右侧同一个胶囊里的图标，都要有 [VideoMenu.icon]。
+  final List<VideoMenu> menus;
+  final ValueChanged<bool>? onMenuOpenChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        CupertinoGlass(
+          style: CupertinoGlassStyle.video,
+          native: true,
+          child: CupertinoControlIcon(
+            label: context.l10n.back,
+            icon: Icons.arrow_back_ios_new_rounded,
+            onPressed: onBack,
+          ),
+        ),
+        if (menus.isNotEmpty)
+          CupertinoGlass(
+            style: CupertinoGlassStyle.video,
+            native: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final menu in menus)
+                  _VideoMenuButton(
+                    key: ValueKey(menu.label),
+                    menu: menu,
+                    onOpenChanged: onMenuOpenChanged,
+                    builder: (open) => CupertinoControlIcon(
+                      label: menu.label,
+                      icon: menu.icon!,
+                      onPressed: open,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20）。

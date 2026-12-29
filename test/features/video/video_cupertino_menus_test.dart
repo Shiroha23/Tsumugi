@@ -1,4 +1,4 @@
-// iOS 全屏时的倍速、清晰度、字幕菜单（ios.md §5.20）。
+// iOS 的倍速、清晰度、字幕菜单（ios.md §5.20）。
 import 'package:cupertino_ui/cupertino_ui.dart' as c;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -133,6 +133,48 @@ void main() {
       await closeVideoApp(tester, app);
     });
   }
+
+  testWidgets('竖屏：「···」里直接选清晰度与倍速，没有底部表单，选中后生效', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.cupertino,
+      videoControls: true,
+      onContent: (_) async => _content,
+      app: styledVideoApp(AppPlatformStyle.cupertino, Brightness.light, 1),
+    );
+    app.router.push(VideoRoutes.play(videoSource, videoItem)).ignore();
+    await pumpFrames(tester, 20);
+    final player = tester.getRect(find.byType(VideoTouchControls));
+    expect(player.top, 54);
+    expect(
+      tester.getRect(findTooltip('返回')),
+      const Rect.fromLTWH(12, 58, 44, 44),
+    );
+    await shot(tester, find.byKey(videoShotBoundary), 'ios-portrait-bar');
+    await tester.tap(findTooltip('更多'));
+    await pumpFrames(tester, 20);
+    expect(item, findsNWidgets(9));
+    expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+    expectDark(tester);
+    await shot(tester, find.byKey(videoShotBoundary), 'ios-portrait-more');
+    final rate = find.widgetWithText(c.CupertinoMenuItem, '1.5×');
+    await tester.ensureVisible(rate);
+    await pumpFrames(tester);
+    await tester.tap(rate);
+    await pumpFrames(tester, 40);
+    expect(players.last.state.rate, 1.5);
+    expect(item, findsNothing);
+    expect(find.byType(CupertinoGroupRow), findsNothing);
+
+    await tester.tap(findTooltip('字幕'));
+    await pumpFrames(tester, 20);
+    expect(item, findsNWidgets(4));
+    await shot(tester, find.byKey(videoShotBoundary), 'ios-portrait-subtitles');
+    await tester.tapAt(const Offset(200, 780));
+    await pumpFrames(tester, 40);
+    await closeVideoApp(tester, app);
+  });
 
   testWidgets('点菜单外面只收起菜单，控件重新计时', (tester) async {
     final (app, player) = await landscape(tester);

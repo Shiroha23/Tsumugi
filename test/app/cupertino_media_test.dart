@@ -532,37 +532,5 @@ void main() {
       expect(findTooltip('重试'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-
-    testWidgets('倍速从表单里选：标出当前项，选中后带回', (tester) async {
-      double? picked;
-      await _pump(
-        tester,
-        Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async => picked = await showVideoChoices<double>(
-                context,
-                title: '倍速',
-                items: [
-                  for (final rate in [1.0, 1.5])
-                    AppMenuItem(
-                      value: rate,
-                      label: '$rate×',
-                      selected: rate == 1,
-                    ),
-                ],
-              ),
-              child: const Text('打开'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('打开'));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-      await tester.tap(find.text('1.5×'));
-      await tester.pumpAndSettle();
-      expect(picked, 1.5);
-    });
   });
 }
