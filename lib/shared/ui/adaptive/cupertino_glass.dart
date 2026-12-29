@@ -8,6 +8,7 @@ class CupertinoGlassSurface extends StatelessWidget {
     required this.radius,
     this.tint,
     this.capsule = false,
+    this.dark = false,
     required this.child,
   });
 
@@ -18,6 +19,9 @@ class CupertinoGlassSurface extends StatelessWidget {
 
   /// 两端是整个半圆；[radius] 仍要给出高的一半，供旧系统使用。
   final bool capsule;
+
+  /// 固定深色外观，不随应用；只有系统的液态玻璃支持。
+  final bool dark;
   final Widget child;
 
   @visibleForTesting
@@ -39,6 +43,9 @@ class CupertinoGlassSurface extends StatelessWidget {
               : n.CNGlassEffectShape.rect,
           cornerRadius: radius,
           tint: tint,
+          appearance: dark
+              ? n.CNGlassAppearance.dark
+              : n.CNGlassAppearance.adaptive,
         ),
         // 弹出层打开时留着底板，否则侧边栏只剩文字。
         autoHideOnModal: false,

@@ -7,6 +7,7 @@ import '../../../shared/ui/platform_style.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'cupertino_video_controls.dart';
 import 'material_video_controls.dart';
+import 'video_menu.dart';
 import 'video_playback.dart';
 import '../../../l10n/l10n.dart';
 
@@ -35,7 +36,8 @@ class VideoTouchControls extends StatefulWidget {
     this.subtitle,
     this.onPrevious,
     this.onNext,
-    this.onSubtitles,
+    this.subtitles,
+    this.menus = const [],
     this.actions = const [],
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
@@ -63,10 +65,13 @@ class VideoTouchControls extends StatefulWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
-  /// iOS 全屏时底部控件条里的字幕按钮；没有字幕时为 null。
-  final VoidCallback? onSubtitles;
+  /// iOS 全屏时底部控件条里的字幕菜单；没有字幕时为 null。
+  final VideoMenu? subtitles;
 
-  /// 全屏顶栏右侧的菜单（清晰度 / 倍速）。
+  /// iOS 全屏顶栏右侧的菜单（清晰度、倍速）。
+  final List<VideoMenu> menus;
+
+  /// 安卓全屏顶栏右侧的按钮（清晰度、倍速、选集）。
   final List<Widget> actions;
 
   /// 播放中无操作多久后自动隐藏。
@@ -83,6 +88,9 @@ class VideoTouchControls extends StatefulWidget {
 class _VideoTouchControlsState extends State<VideoTouchControls> {
   bool _visible = true;
   Timer? _hideTimer;
+
+  /// iOS 的菜单开着：控件留着，收起后重新计时。
+  bool _menuOpen = false;
 
   /// 横向拖动：起点与目标位置。
   Duration? _dragFrom;
@@ -139,13 +147,18 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 
   void _scheduleHide() {
     _hideTimer?.cancel();
-    if (!_visible || !_playback.value.playing) return;
+    if (!_visible || _menuOpen || !_playback.value.playing) return;
     _hideTimer = Timer(widget.hideAfter, () {
       if (!mounted || _scrub != null) return;
       // 读屏逐项浏览比自动隐藏慢，控件一隐藏，打开着的菜单也读不到了。
       if (MediaQuery.accessibleNavigationOf(context)) return;
       setState(() => _visible = false);
     });
+  }
+
+  void _onMenuOpenChanged(bool open) {
+    _menuOpen = open;
+    if (mounted) _scheduleHide();
   }
 
   /// 控件上的操作：保持显示并重新计时。
@@ -353,6 +366,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   List<Widget> _cupertinoLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
+    // 全屏的玻璃是原生视图，隐藏时留着。
+    final keepAlive = widget.fullscreen && AppNativeControls.of(context);
     return [
       if (!loading) ...[
         IgnorePointer(
@@ -368,6 +383,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         CupertinoControlsFade(
           // 横向拖动定位时画面中央显示目标时间。
           visible: _visible && _dragTarget == null,
+          keepAlive: keepAlive,
           child: CupertinoVideoControls(
             state: state,
             position: scrub == null
@@ -386,7 +402,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
               _touch();
               widget.onToggleFullscreen();
             },
-            onSubtitles: widget.onSubtitles,
+            subtitles: widget.subtitles,
+            onMenuOpenChanged: _onMenuOpenChanged,
           ),
         ),
       ],
@@ -397,11 +414,13 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           top: 0,
           child: CupertinoControlsFade(
             visible: _visible || loading,
+            keepAlive: keepAlive,
             child: CupertinoVideoTopBar(
               title: widget.title ?? '',
               subtitle: widget.subtitle ?? '',
               onClose: widget.onBack,
-              actions: widget.actions,
+              menus: widget.menus,
+              onMenuOpenChanged: _onMenuOpenChanged,
             ),
           ),
         ),

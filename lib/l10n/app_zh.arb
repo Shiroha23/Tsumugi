@@ -166,7 +166,7 @@
   "play": "播放",
   "startReading": "开始阅读",
   "removeFromLibrary": "取消收藏",
-  "startPlaying": "开始播放",
+  "startPlaying": "开始观看",
   "inLibrary": "已收藏",
   "currentChapter": "当前章节",
   "titleWord": "标题",
@@ -2524,7 +2524,7 @@
       "number": {}
     }
   },
-  "continuePlayingUnit": "继续播放 · {unitTitle}",
+  "continuePlayingUnit": "继续观看 · {unitTitle}",
   "@continuePlayingUnit": {
     "placeholders": {
       "unitTitle": {}
@@ -2536,7 +2536,7 @@
       "unitTitle": {}
     }
   },
-  "continuePlaying": "继续播放",
+  "continuePlaying": "继续观看",
   "continueReading": "继续阅读",
   "rankedTitleAndSource": "第 {rank} 名，{title}，{source}",
   "@rankedTitleAndSource": {
@@ -2820,5 +2820,37 @@
       }
     }
   },
-  "playback": "播放"
+  "playback": "播放",
+  "episodesCount": "剧集（{count}）",
+  "@episodesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "selectEpisodeCount": "选集（{count}）",
+  "@selectEpisodeCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "routeNamed": "线路：{name}",
+  "@routeNamed": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "unitDownloadedLabel": "{title}，已下载",
+  "@unitDownloadedLabel": {
+    "placeholders": {
+      "title": {}
+    }
+  },
+  "watched": "已看",
+  "episodeMissing": "找不到这一集",
+  "resumeOf": "继续：{title}",
+  "@resumeOf": {
+    "placeholders": {
+      "title": {}
+    }
+  }
 }

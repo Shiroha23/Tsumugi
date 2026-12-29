@@ -50,7 +50,7 @@ class AppShortcuts extends StatelessWidget {
           router.canPop() &&
           (path == ComicRoutes.readerPattern ||
               path == NovelRoutes.readerPattern ||
-              path == VideoRoutes.playerPattern)) {
+              path == VideoRoutes.playPattern)) {
         router.pop();
         return KeyEventResult.handled;
       }

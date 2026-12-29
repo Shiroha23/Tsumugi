@@ -393,7 +393,6 @@ GoRouter router(Ref ref) {
         ),
       ],
     ),
-    // M4 视频（技术验证）：详情与最小播放页。
     GoRoute(
       path: VideoRoutes.detailPattern,
       pageBuilder: (_, state) => _framed(
@@ -406,16 +405,18 @@ GoRouter router(Ref ref) {
               : null,
         ),
       ),
-      routes: [
-        GoRoute(
-          path: VideoRoutes.playerPattern,
-          parentNavigatorKey: fullWindowKey,
-          pageBuilder: (_, state) =>
-              _page(state, videoPlayerPageFromState(state)),
-        ),
-      ],
     ),
   ];
+  // 视频播放页（`?ep=` 剧集、`?pos=` 起始位置，毫秒），盖住整个窗口，不在外壳里。
+  final videoRoute = GoRoute(
+    path: VideoRoutes.playPattern,
+    pageBuilder: (_, state) => _page(
+      state,
+      videoPageFromState(state),
+      frame: _plainWindow,
+      coversFrame: true,
+    ),
+  );
   final router = GoRouter(
     navigatorKey: rootKey,
     initialLocation: Routes.library,
@@ -442,6 +443,7 @@ GoRouter router(Ref ref) {
               ),
               routes: contentRoutes,
             ),
+            videoRoute,
           ]
         : cupertino
         ? [
@@ -453,8 +455,9 @@ GoRouter router(Ref ref) {
               ),
               routes: contentRoutes,
             ),
+            videoRoute,
           ]
-        : contentRoutes,
+        : [...contentRoutes, videoRoute],
   );
   ref.onDispose(router.dispose);
   return router;
@@ -462,12 +465,13 @@ GoRouter router(Ref ref) {
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
 /// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台
-/// （[downloadsInShell]）重定向旧的下载章节地址。
+/// （[downloadsInShell]）重定向旧的下载章节地址。旧的视频播放地址重定向到新地址。
 String? legacyRedirect(
   Uri uri, {
   bool fluent = false,
   bool downloadsInShell = false,
 }) {
+  if (VideoRoutes.fromLegacy(uri) case final target?) return target;
   const settings = '/settings';
   final path = uri.path;
   final String target;
@@ -497,6 +501,8 @@ AppRoutePage<void> _page(
   GoRouterState state,
   Widget child, {
   bool inFrame = false,
+  Widget Function(BuildContext context, Widget child) frame = _windowLayer,
+  bool coversFrame = false,
 }) => AppRoutePage<void>(
   key: state.pageKey,
   name: state.name ?? state.path,
@@ -509,7 +515,14 @@ AppRoutePage<void> _page(
       state.matchedLocation.startsWith('/comic/') ||
       state.matchedLocation.startsWith('/novel/') ||
       state.matchedLocation.startsWith('/video/'),
-  frame: inFrame ? null : _windowLayer,
+  frame: inFrame ? null : frame,
+  coversFrame: coversFrame,
+  child: child,
+);
+
+/// Windows 的视频页：不叠内容层的半透明底色与描边，与标题栏同一底色（windows.md §5.9）。
+Widget _plainWindow(BuildContext context, Widget child) => WindowLayer(
+  showSurface: AppPlatformStyle.of(context) != AppPlatformStyle.fluent,
   child: child,
 );
 

@@ -373,7 +373,10 @@ class _HistoryTile extends ConsumerWidget {
     final p = progress;
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     void open() => openFromLibrary(context, ref, p.item, progress: p);
-    void openDetail() => openFromLibrary(context, ref, p.item);
+    // 看过的视频直接播放，没有「查看详情」（architecture §5.2）。
+    final openDetail = p.item.mediaType == MediaType.video
+        ? null
+        : () => openFromLibrary(context, ref, p.item);
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _material(context, ref, open, openDetail);
     }
@@ -389,11 +392,12 @@ class _HistoryTile extends ConsumerWidget {
           icon: Icons.play_arrow,
           onPressed: () => open,
         ),
-        AppDialogAction(
-          label: context.l10n.viewDetails,
-          icon: Icons.open_in_new,
-          onPressed: () => openDetail,
-        ),
+        if (openDetail != null)
+          AppDialogAction(
+            label: context.l10n.viewDetails,
+            icon: Icons.open_in_new,
+            onPressed: () => openDetail,
+          ),
         AppDialogAction(
           label: context.l10n.deleteEntry,
           icon: Icons.close,
@@ -413,12 +417,16 @@ class _HistoryTile extends ConsumerWidget {
         child: FluentCardRow(
           listRow: true,
           leading: f.Tooltip(
-            message: context.l10n.viewDetails,
+            message: openDetail == null
+                ? context.l10n.resume
+                : context.l10n.viewDetails,
             excludeFromSemantics: true,
             child: f.HoverButton(
               cursor: SystemMouseCursors.click,
-              semanticLabel: context.l10n.viewDetailsOf(p.item.title),
-              onPressed: openDetail,
+              semanticLabel: openDetail == null
+                  ? context.l10n.resumeOf(p.item.title)
+                  : context.l10n.viewDetailsOf(p.item.title),
+              onPressed: openDetail ?? open,
               builder: (_, states) => DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
@@ -510,7 +518,7 @@ class _HistoryTile extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     VoidCallback open,
-    VoidCallback openDetail,
+    VoidCallback? openDetail,
   ) {
     final p = progress;
     final scheme = Theme.of(context).colorScheme;
@@ -540,11 +548,12 @@ class _HistoryTile extends ConsumerWidget {
         icon: Icons.play_arrow,
         onPressed: () => open,
       ),
-      AppDialogAction(
-        label: context.l10n.details,
-        icon: Icons.info_outline,
-        onPressed: () => openDetail,
-      ),
+      if (openDetail != null)
+        AppDialogAction(
+          label: context.l10n.details,
+          icon: Icons.info_outline,
+          onPressed: () => openDetail,
+        ),
       AppDialogAction(
         label: context.l10n.deleteEntry,
         icon: Icons.delete_outline,
@@ -587,11 +596,12 @@ class _HistoryTile extends ConsumerWidget {
               tooltip: context.l10n.more,
               small: true,
               items: [
-                AppMenuItem(
-                  value: openDetail,
-                  label: context.l10n.details,
-                  icon: Icons.info_outline,
-                ),
+                if (openDetail != null)
+                  AppMenuItem(
+                    value: openDetail,
+                    label: context.l10n.details,
+                    icon: Icons.info_outline,
+                  ),
                 AppMenuItem(
                   value: remove,
                   label: context.l10n.deleteEntry,

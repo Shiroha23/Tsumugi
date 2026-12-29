@@ -1010,5 +1010,12 @@
   "exportUnknown": "Unknown",
   "notificationPauseAll": "Pause all",
   "errDatabaseNewer": "Database version {from} is newer than this app supports ({to}). Update the app.",
-  "playback": "Playback"
+  "playback": "Playback",
+  "episodesCount": "Episodes ({count})",
+  "selectEpisodeCount": "Episodes ({count})",
+  "routeNamed": "Route: {name}",
+  "unitDownloadedLabel": "{title}, downloaded",
+  "watched": "Watched",
+  "episodeMissing": "Couldn’t find this episode",
+  "resumeOf": "Resume: {title}"
 }

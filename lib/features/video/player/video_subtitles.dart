@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -267,9 +268,16 @@ class VideoSubtitleController extends ValueNotifier<List<SubtitleCue>> {
 
 /// 画面顶部、中部与底部的字幕（白字黑边），不拦截手势。字号随画面高度变化。
 class VideoSubtitleOverlay extends StatelessWidget {
-  const VideoSubtitleOverlay({super.key, required this.cues});
+  const VideoSubtitleOverlay({
+    super.key,
+    required this.cues,
+    this.minBottom = 0,
+  });
 
   final ValueListenable<List<SubtitleCue>> cues;
+
+  /// 底部字幕至少离画面下边这么多，免得压到控件。
+  final double minBottom;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -354,7 +362,7 @@ class VideoSubtitleOverlay extends StatelessWidget {
           24,
           position == SubtitlePosition.top ? barSpace + topInset : 0,
           24,
-          position == SubtitlePosition.bottom ? barSpace : 0,
+          position == SubtitlePosition.bottom ? max(barSpace, minBottom) : 0,
         ),
         child: Stack(
           children: [

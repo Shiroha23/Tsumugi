@@ -3,21 +3,6 @@ part of 'media_detail_page.dart';
 // iOS 的详情页（docs/design/ios.md §5.3、§5.24，画板 iOS-Final-1 第 3 页、
 // iOS-Final-5 第 3 页）。
 
-/// 封面宽按类别固定，手机与 iPad 各一组（ios.md §5.3）。
-Size _cupertinoCoverSize(
-  double? aspectRatio,
-  CoverShape declared, {
-  required bool pad,
-}) => _coverSizeFor(
-  aspectRatio,
-  declared,
-  (shape) => switch (shape) {
-    CoverShape.portrait => pad ? 160 : 132,
-    CoverShape.square => pad ? 213 : 176,
-    CoverShape.landscape => pad ? 320 : 256,
-  },
-);
-
 /// 主按钮与两个圆钮。手机上主按钮占满剩余宽，iPad 上按文字取宽。
 Widget _cupertinoActionRow(
   BuildContext context, {
@@ -54,6 +39,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
     this.about = const [],
     required this.heading,
     this.groups,
+    this.empty = '',
     required this.unitCount,
     required this.unitBuilder,
   });
@@ -68,6 +54,9 @@ class _CupertinoDetailFrame extends StatelessWidget {
   final List<Widget> about;
   final Widget heading;
   final Widget? groups;
+
+  /// 没有章节时的说明。
+  final String empty;
   final int unitCount;
 
   /// [grid] 为 iPad 上的一格，否则是列表里的一行。
@@ -179,11 +168,8 @@ class _CupertinoDetailFrame extends StatelessWidget {
         if (unitCount == 0)
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: CupertinoStatusView(
-                icon: Icons.list,
-                title: context.l10n.noChapters,
-              ),
+              padding: const EdgeInsets.only(top: 24),
+              child: CupertinoStatusView(icon: Icons.list, title: empty),
             ),
           )
         else
@@ -331,106 +317,10 @@ class _CupertinoCoverShadow extends StatelessWidget {
   );
 }
 
-/// 最多 3 行的简介；放不下时行尾显示「更多」，点一下展开或收起。
-class _CupertinoDescription extends StatefulWidget {
-  const _CupertinoDescription(this.text);
-
-  final String text;
-
-  @override
-  State<_CupertinoDescription> createState() => _CupertinoDescriptionState();
-}
-
-class _CupertinoDescriptionState extends State<_CupertinoDescription> {
-  static const _lines = 3;
-
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = AppTypography.of(context).body.copyWith(
-      height: 1.45,
-      // 画板为 #3C3C43，即 secondaryLabel 去掉透明度。
-      color: CupertinoColors.secondaryLabel
-          .resolveFrom(context)
-          .withValues(alpha: 1),
-    );
-    final background = Theme.of(context).scaffoldBackgroundColor;
-    final text = Text(
-      widget.text,
-      style: style,
-      maxLines: _expanded ? null : _lines,
-      overflow: _expanded ? null : TextOverflow.ellipsis,
-    );
-    return LayoutBuilder(
-      builder: (context, box) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: widget.text,
-            style: boldAwareStyle(
-              context,
-              DefaultTextStyle.of(context).style.merge(style),
-            ),
-          ),
-          maxLines: _lines,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          locale: Localizations.maybeLocaleOf(context),
-        )..layout(maxWidth: box.maxWidth);
-        final clipped = painter.didExceedMaxLines;
-        painter.dispose();
-        if (!clipped) return text;
-        final content = Stack(
-          alignment: AlignmentDirectional.bottomEnd,
-          children: [
-            SizedBox(width: double.infinity, child: text),
-            if (!_expanded)
-              // 读屏读到的已经是全文。
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: [background.withValues(alpha: 0), background],
-                      stops: const [0, .4],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: MediaQuery.textScalerOf(context).scale(32),
-                    ),
-                    child: Text(
-                      context.l10n.more,
-                      style: style.copyWith(
-                        color: AppColors.of(context).accent,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: MediaQuery.disableAnimationsOf(context)
-              ? content
-              : AnimatedSize(
-                  duration: CupertinoMotion.settle,
-                  curve: CupertinoMotion.curve,
-                  alignment: Alignment.topCenter,
-                  child: content,
-                ),
-        );
-      },
-    );
-  }
-}
-
 class _CupertinoDetail extends ConsumerWidget {
   const _CupertinoDetail({
     required this.sourceId,
+    required this.mediaType,
     required this.detail,
     required this.coverHeaders,
     required this.coverShape,
@@ -449,6 +339,7 @@ class _CupertinoDetail extends ConsumerWidget {
   });
 
   final String sourceId;
+  final MediaType mediaType;
   final Detail detail;
   final Headers? coverHeaders;
   final CoverShape coverShape;
@@ -484,7 +375,7 @@ class _CupertinoDetail extends ConsumerWidget {
           sourceName,
           onTap: () => context.push(SourceHomeRoutes.path(sourceId)),
         ),
-      if (_statusLabel(detail.status, context.l10n) case final status?)
+      if (seriesStatusLabel(detail.status, context.l10n) case final status?)
         Text(status),
     ];
     final description = detail.description?.trim() ?? '';
@@ -496,7 +387,7 @@ class _CupertinoDetail extends ConsumerWidget {
           url: detail.cover,
           headers: coverHeaders,
           sizeOf: (aspectRatio) =>
-              _cupertinoCoverSize(aspectRatio, coverShape, pad: pad),
+              cupertinoCoverSize(aspectRatio, coverShape, pad: pad),
         ),
       ),
       title: AppSelectableText(detail.title),
@@ -528,7 +419,7 @@ class _CupertinoDetail extends ConsumerWidget {
       ],
       actions: actions,
       about: [
-        if (description.isNotEmpty) _CupertinoDescription(description),
+        if (description.isNotEmpty) CupertinoDescription(description),
         if (detail.tags.isNotEmpty)
           Wrap(
             spacing: 6,
@@ -538,7 +429,7 @@ class _CupertinoDetail extends ConsumerWidget {
             ],
           ),
         if (detail.links.isNotEmpty)
-          _DetailLinks(sourceId: sourceId, detail: detail),
+          DetailLinks(sourceId: sourceId, detail: detail),
       ],
       // 一行放不下（放大字号、英文）时，排序换到下一行。
       heading: SizedBox(
@@ -552,7 +443,9 @@ class _CupertinoDetail extends ConsumerWidget {
               header: true,
               child: Text.rich(
                 TextSpan(
-                  text: context.l10n.chapters,
+                  text: mediaType._video
+                      ? context.l10n.episodes
+                      : context.l10n.chapters,
                   style: type.groupTitle,
                   children: [
                     TextSpan(
@@ -588,6 +481,7 @@ class _CupertinoDetail extends ConsumerWidget {
                   ),
               ],
             ),
+      empty: mediaType._empty(context.l10n),
       unitCount: units.length,
       unitBuilder: _unit,
     );
@@ -601,7 +495,9 @@ class _CupertinoDetail extends ConsumerWidget {
     final row = CupertinoGroupRow(
       title: Text(
         unit.title,
-        semanticsLabel: seen ? context.l10n.unitReadLabel(unit.title) : null,
+        semanticsLabel: seen
+            ? mediaType._doneLabel(context.l10n, unit.title)
+            : null,
         maxLines: grid ? 1 : 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -630,13 +526,8 @@ class _CupertinoDetail extends ConsumerWidget {
     required bool grid,
   }) {
     if (current) {
-      final position = _progressPosition(progress!, l10n);
       return [
-        progress!.item.mediaType == MediaType.video
-            ? (position == null
-                  ? l10n.lastWatchedHere
-                  : l10n.watchedTo(position))
-            : (position == null ? l10n.lastReadHere : l10n.readTo(position)),
+        _currentLabel(progress!, l10n),
         // 加入下载后没有别的提示。
         if (!grid &&
             const {

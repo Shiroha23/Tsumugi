@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart' show appThemeOf;
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
+import 'video_menu.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
 import '../../../l10n/l10n.dart';
@@ -23,6 +26,10 @@ EdgeInsets _fullscreenInsets(BuildContext context) {
   );
 }
 
+/// 底部控件条在 iOS 26 起的全屏时用系统的液态玻璃；真机上播放卡顿时，用构建参数
+/// `VIDEO_BAR_GLASS=false` 单独退回 Flutter 画的底色。
+const _barGlass = bool.fromEnvironment('VIDEO_BAR_GLASS', defaultValue: true);
+
 /// 播放键、上一集与下一集、底部控件条。画面压暗由外面画。
 class CupertinoVideoControls extends StatelessWidget {
   const CupertinoVideoControls({
@@ -36,7 +43,9 @@ class CupertinoVideoControls extends StatelessWidget {
     required this.onScrub,
     required this.onSeek,
     required this.onEnterFullscreen,
-    this.onSubtitles,
+    this.subtitles,
+    this.onMenuOpenChanged,
+    this.barGlass = _barGlass,
   });
 
   final VideoPlaybackState state;
@@ -53,8 +62,12 @@ class CupertinoVideoControls extends StatelessWidget {
   /// 全屏时由左上角的关闭退出，控件条里没有全屏按钮。
   final VoidCallback onEnterFullscreen;
 
-  /// 全屏时控件条里的字幕按钮；没有字幕时为 null。
-  final VoidCallback? onSubtitles;
+  /// 全屏时控件条里的字幕菜单；没有字幕时为 null。
+  final VideoMenu? subtitles;
+  final ValueChanged<bool>? onMenuOpenChanged;
+
+  /// 全屏时控件条用系统的液态玻璃。
+  final bool barGlass;
 
   // 控件条看得见的部分高 34，触控区 44。
   static const _bar = 34.0;
@@ -107,6 +120,7 @@ class CupertinoVideoControls extends StatelessWidget {
           ),
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
+            native: fullscreen,
             child: CupertinoControlButton(
               label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
@@ -142,14 +156,19 @@ class CupertinoVideoControls extends StatelessWidget {
     Duration at(double seconds) =>
         Duration(milliseconds: (seconds * 1000).round());
     final trailing = fullscreen
-        ? onSubtitles == null
-              ? null
-              : CupertinoControlIcon(
-                  label: l10n.subtitles,
-                  icon: Icons.subtitles_outlined,
-                  iconSize: 20,
-                  onPressed: onSubtitles,
-                )
+        ? switch (subtitles) {
+            null => null,
+            final menu => _VideoMenuButton(
+              menu: menu,
+              onOpenChanged: onMenuOpenChanged,
+              builder: (open) => CupertinoControlIcon(
+                label: menu.label,
+                icon: Icons.subtitles_outlined,
+                iconSize: 20,
+                onPressed: open,
+              ),
+            ),
+          }
         : CupertinoControlIcon(
             label: l10n.fullScreen,
             icon: Icons.fullscreen_rounded,
@@ -161,9 +180,12 @@ class CupertinoVideoControls extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
-          child: CupertinoGlass(style: CupertinoGlassStyle.video),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
+          child: CupertinoGlass(
+            style: CupertinoGlassStyle.video,
+            native: fullscreen && barGlass,
+          ),
         ),
         CupertinoControlsOpacity(
           child: MediaQuery.withClampedTextScaling(
@@ -235,13 +257,17 @@ class CupertinoVideoTopBar extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onClose,
-    this.actions = const [],
+    this.menus = const [],
+    this.onMenuOpenChanged,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback? onClose;
-  final List<Widget> actions;
+
+  /// 右侧的胶囊：清晰度、倍速。
+  final List<VideoMenu> menus;
+  final ValueChanged<bool>? onMenuOpenChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -255,6 +281,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
           children: [
             CupertinoGlass(
               style: CupertinoGlassStyle.dark,
+              native: true,
               child: CupertinoControlIcon(
                 label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
@@ -293,8 +320,54 @@ class CupertinoVideoTopBar extends StatelessWidget {
                 ),
               ),
             ),
-            ...actions,
+            for (final menu in menus)
+              _VideoMenuButton(
+                key: ValueKey(menu.label),
+                menu: menu,
+                onOpenChanged: onMenuOpenChanged,
+                builder: (open) => CupertinoVideoPill(
+                  label: menu.label,
+                  text: menu.text,
+                  onPressed: open,
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20）。
+class _VideoMenuButton extends StatelessWidget {
+  const _VideoMenuButton({
+    super.key,
+    required this.menu,
+    required this.onOpenChanged,
+    required this.builder,
+  });
+
+  final VideoMenu menu;
+  final ValueChanged<bool>? onOpenChanged;
+  final Widget Function(VoidCallback? open) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = appThemeOf(context, Brightness.dark);
+    // 主题会带上自己的图标颜色；按钮仍用控件条的白色。
+    final icons = IconTheme.of(context);
+    return Theme(
+      data: dark,
+      // 外面已有 CupertinoTheme 时，Theme 不会改它的明暗。
+      child: CupertinoTheme(
+        data: MaterialBasedCupertinoThemeData(materialTheme: dark),
+        child: AppMenuButton<VoidCallback>(
+          tooltip: menu.label,
+          items: menu.items,
+          onSelected: (choose) => choose(),
+          onOpenChanged: onOpenChanged,
+          triggerBuilder: (open) =>
+              IconTheme(data: icons, child: builder(open)),
         ),
       ),
     );
@@ -313,11 +386,12 @@ class CupertinoVideoPill extends StatelessWidget {
   /// 读屏读的名称，后面接 [text]。
   final String label;
   final String text;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => CupertinoGlass(
     style: CupertinoGlassStyle.dark,
+    native: true,
     child: CupertinoControlButton(
       label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,

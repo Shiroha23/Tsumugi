@@ -22,6 +22,7 @@ import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_player_layout.dart';
@@ -857,15 +858,18 @@ void registerScreenshots({bool layoutOnly = false}) {
                           volumeChanges: const Stream.empty(),
                           onPrevious: () {},
                           onNext: () {},
-                          subtitle: AppButton(
-                            variant: AppButtonVariant.secondary,
-                            onPressed: () {},
-                            child: const Text('字幕'),
-                          ),
-                          options: const [
-                            Text('1080P'),
-                            SizedBox(width: 12),
-                            Text('1.0×'),
+                          menus: [
+                            for (final (label, text, icon) in [
+                              ('字幕', '中文', Icons.subtitles),
+                              ('清晰度', '1080P', null),
+                              ('倍速', '1.0×', null),
+                            ])
+                              VideoMenu(
+                                label: label,
+                                text: text,
+                                icon: icon,
+                                items: [AppMenuItem(value: () {}, label: text)],
+                              ),
                           ],
                         ),
                       ),

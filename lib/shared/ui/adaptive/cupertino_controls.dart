@@ -25,9 +25,17 @@ class CupertinoActionButton extends StatelessWidget {
     this.style = CupertinoActionStyle.plain,
     this.alignment = Alignment.center,
     this.expand = false,
+    this.icon,
+    this.large = false,
   });
 
   final String label;
+
+  /// 胶囊里文字前的图标，20。
+  final IconData? icon;
+
+  /// 着色胶囊用主按钮的高度 50 与字号 17。
+  final bool large;
 
   /// 胶囊占满可用宽度。
   final bool expand;
@@ -40,7 +48,7 @@ class CupertinoActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final large = style == CupertinoActionStyle.prominent;
+    final large = this.large || style == CupertinoActionStyle.prominent;
     final plain = style == CupertinoActionStyle.plain;
     final tinted = style == CupertinoActionStyle.tinted;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -60,6 +68,16 @@ class CupertinoActionButton extends StatelessWidget {
         color: plain || tinted ? colors.accent : colors.onAccent,
       ),
     );
+    final content = icon == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              AppIcon(icon!, size: 20, color: text.style!.color),
+              Flexible(child: text),
+            ],
+          );
     return _CupertinoPressable(
       onPressed: onPressed,
       alignment: alignment,
@@ -79,23 +97,28 @@ class CupertinoActionButton extends StatelessWidget {
                 shape: const StadiumBorder(),
               ),
               child: expand
-                  ? Center(widthFactor: 1, heightFactor: 1, child: text)
-                  : text,
+                  ? Center(widthFactor: 1, heightFactor: 1, child: content)
+                  : content,
             ),
     );
   }
 }
 
-/// 主按钮旁边直径 50 的着色圆钮：收藏、下载（§5.3）。
+/// 着色圆钮：收藏、下载。主按钮旁边直径 50（§5.3），视频页 44（§5.20）。
 class CupertinoRoundButton extends StatelessWidget {
   const CupertinoRoundButton({
     super.key,
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.diameter = size,
+    this.iconSize = 24,
   });
 
   static const size = 50.0;
+
+  final double diameter;
+  final double iconSize;
 
   final String label;
   final IconData icon;
@@ -110,13 +133,13 @@ class CupertinoRoundButton extends StatelessWidget {
       child: Semantics(
         label: label,
         child: Container(
-          width: size,
-          height: size,
+          width: diameter,
+          height: diameter,
           decoration: ShapeDecoration(
             color: accent.withValues(alpha: dark ? .22 : .14),
             shape: const CircleBorder(),
           ),
-          child: AppIcon(icon, size: 24, color: accent),
+          child: AppIcon(icon, size: iconSize, color: accent),
         ),
       ),
     );

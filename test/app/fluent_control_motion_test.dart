@@ -474,13 +474,14 @@ void main() {
             onVolume: (_) {},
             volume: 50,
             volumeChanges: const Stream.empty(),
-            options: const [],
           ),
           reduce: reduce,
         ),
       );
       final card = find.byKey(const ValueKey('fluent-video-controls-surface'));
+      final scrim = find.byKey(const ValueKey('fluent-video-controls-scrim'));
       final resting = tester.getTopLeft(card);
+      final scrimRect = tester.getRect(scrim);
       final crop = tester.getRect(card).inflate(20);
       await playback.play();
       await tester.pump();
@@ -498,6 +499,8 @@ void main() {
       await _ms(tester, reduce ? 41 : 150);
       expect(_opacity(tester, card), closeTo(reduce ? 41 / 83 : .5, .001));
       expect(tester.getTopLeft(card).dy, resting.dy + (reduce ? 0 : 25));
+      expect(_opacity(tester, scrim), _opacity(tester, card));
+      expect(tester.getRect(scrim), scrimRect, reason: '压暗层不移动');
       await _frame(tester, 'video-$reduce-show-mid', crop);
       await _ms(tester, reduce ? 42 : 150);
       expect(_opacity(tester, card), 1);

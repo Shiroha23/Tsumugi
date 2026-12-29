@@ -226,25 +226,18 @@ void main() {
   });
 
   testWidgets('Ctrl+W 可关闭全屏播放器路由', variant: windows, (tester) async {
-    const detailPath = '/video/:sourceId/:itemId';
-    final player = VideoRoutes.player('com.example.desktop', 'video', 'unit');
+    final player = VideoRoutes.episode('com.example.desktop', 'video', 'unit');
     // 用真实路由路径和 PopScope 模拟全屏行为，避免加载原生 libmpv。
     final router = GoRouter(
       observers: [BackRouteObserver()],
-      initialLocation: '/video/com.example.desktop/video',
       routes: [
+        GoRoute(path: '/', builder: (_, _) => const Text('上一页')),
         GoRoute(
-          path: detailPath,
-          builder: (_, _) => const Text('视频详情'),
-          routes: [
-            GoRoute(
-              path: VideoRoutes.playerPattern,
-              pageBuilder: (_, state) => AppRoutePage<void>(
-                key: state.pageKey,
-                child: const PopScope(canPop: false, child: Text('播放器')),
-              ),
-            ),
-          ],
+          path: VideoRoutes.playPattern,
+          pageBuilder: (_, state) => AppRoutePage<void>(
+            key: state.pageKey,
+            child: const PopScope(canPop: false, child: Text('播放器')),
+          ),
         ),
       ],
     );
@@ -260,7 +253,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('播放器'), findsOneWidget);
     await _control(tester, LogicalKeyboardKey.keyW);
-    expect(find.text('视频详情'), findsOneWidget);
+    expect(find.text('上一页'), findsOneWidget);
     expect(find.text('播放器'), findsNothing);
   });
 

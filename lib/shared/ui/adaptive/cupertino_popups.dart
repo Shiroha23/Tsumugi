@@ -130,6 +130,9 @@ Future<T?> _showCupertinoMenu<T>(
     );
     return path == null ? null : items[native.indices[path.single]].value;
   }
+  // 浮层不在按钮下面，按钮处的主题（如播放画面上固定的深色）要带过去。
+  final theme = Theme.of(context);
+  final cupertinoTheme = c.CupertinoTheme.of(context);
   final controller = MenuController();
   final result = Completer<T?>();
   var closing = false;
@@ -138,45 +141,51 @@ Future<T?> _showCupertinoMenu<T>(
     builder: (context) => Positioned.fromRect(
       rect: anchor,
       // 浮层里没有页面的 Material，补上默认文字样式。
-      child: Material(
-        type: MaterialType.transparency,
-        child: c.CupertinoMenuAnchor(
-          controller: controller,
-          // 打开时点外面只收起菜单；已经在收起时，外面的按钮照常可点。
-          consumeOutsideTaps: !closing,
-          onAnimationStatusChanged: (status) {
-            if (status == AnimationStatus.reverse) {
-              closing = true;
-              entry.markNeedsBuild();
-            }
-          },
-          useRootOverlay: true,
-          onClose: () => WidgetsBinding.instance.addPostFrameCallback((_) {
-            entry.remove();
-            entry.dispose();
-            if (!result.isCompleted) result.complete(null);
-          }),
-          menuChildren: [
-            for (final item in items) ...[
-              if (item.dividerBefore) const c.CupertinoMenuDivider(),
-              c.CupertinoMenuItem(
-                isDestructiveAction: item.isDestructive,
-                // 选中即生效，不等收起动画。
-                onPressed: () => result.complete(item.value),
-                leading: item.selected
-                    ? const AppIcon(Icons.check_rounded, size: 18)
-                    : null,
-                trailing: item.icon == null
-                    ? null
-                    : AppIcon(item.icon, size: 20),
-                child: Semantics(
-                  selected: item.selected,
-                  child: Text(item.label),
-                ),
-              ),
-            ],
-          ],
-          child: const SizedBox.expand(),
+      child: Theme(
+        data: theme,
+        child: c.CupertinoTheme(
+          data: cupertinoTheme,
+          child: Material(
+            type: MaterialType.transparency,
+            child: c.CupertinoMenuAnchor(
+              controller: controller,
+              // 打开时点外面只收起菜单；已经在收起时，外面的按钮照常可点。
+              consumeOutsideTaps: !closing,
+              onAnimationStatusChanged: (status) {
+                if (status == AnimationStatus.reverse) {
+                  closing = true;
+                  entry.markNeedsBuild();
+                }
+              },
+              useRootOverlay: true,
+              onClose: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+                entry.remove();
+                entry.dispose();
+                if (!result.isCompleted) result.complete(null);
+              }),
+              menuChildren: [
+                for (final item in items) ...[
+                  if (item.dividerBefore) const c.CupertinoMenuDivider(),
+                  c.CupertinoMenuItem(
+                    isDestructiveAction: item.isDestructive,
+                    // 选中即生效，不等收起动画。
+                    onPressed: () => result.complete(item.value),
+                    leading: item.selected
+                        ? const AppIcon(Icons.check_rounded, size: 18)
+                        : null,
+                    trailing: item.icon == null
+                        ? null
+                        : AppIcon(item.icon, size: 20),
+                    child: Semantics(
+                      selected: item.selected,
+                      child: Text(item.label),
+                    ),
+                  ),
+                ],
+              ],
+              child: const SizedBox.expand(),
+            ),
+          ),
         ),
       ),
     ),

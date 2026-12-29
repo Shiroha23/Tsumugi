@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
-import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import '../comic/detail/comic_routes.dart';
 import '../comic/reader/reader_route.dart';
@@ -23,8 +22,8 @@ typedef OpenLibraryItem = void Function(
 
 /// 书架页点击条目时的跳转（测试中可覆盖）；为 null 时书架页提示“暂不可用”。
 ///
-/// - 从书架打开：进入详情页。
-/// - 续看：进入阅读器；Windows 视频进入播放页。
+/// - 从书架打开：进入详情页；视频直接播放。
+/// - 续看：进入阅读器；视频从记录的剧集与位置播放。
 /// - 尚未实现的媒体类型：提示。
 final openItemProvider = Provider<OpenLibraryItem?>((ref) => openLibraryItem);
 
@@ -57,20 +56,23 @@ void openLibraryItem(
               ),
       );
     case MediaType.video:
-      final resume =
-          progress != null &&
-          AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
+      final preview = SearchItem(
+        id: item.itemId,
+        title: item.title,
+        cover: item.cover,
+        coverHeaders: item.coverHeaders,
+      );
+      // 收藏过的视频不经过详情页（architecture §5.2）。
       context.push(
-        resume
-            ? VideoRoutes.player(
+        progress == null
+            ? VideoRoutes.play(item.sourceId, item.itemId)
+            : VideoRoutes.episode(
                 item.sourceId,
                 item.itemId,
                 progress.unitId,
                 position: progress.position,
-                resume: true,
-              )
-            : VideoRoutes.detail(item.sourceId, item.itemId),
-        extra: resume ? progress.unitTitle : null,
+              ),
+        extra: preview,
       );
     case MediaType.music:
       showAppProblem(

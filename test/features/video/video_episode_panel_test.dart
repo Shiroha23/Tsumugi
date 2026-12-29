@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('列出当前线路的剧集，标出正在播放与已看', (tester) async {
     await pump(tester, playlist, (line: 0, index: 0), read: {'a2'});
-    expect(find.text('剧集'), findsOneWidget);
+    expect(find.text('剧集 2'), findsOneWidget);
     expect(find.text('线路 A'), findsOneWidget);
     expect(find.text('线路 B'), findsOneWidget);
     expect(find.bySemanticsLabel('第 1 集，正在播放'), findsOneWidget);

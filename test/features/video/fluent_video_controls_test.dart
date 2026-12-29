@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart' as fsi;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -19,8 +22,8 @@ void main() {
     WidgetTester tester,
     StreamController<double> volumes, {
     Brightness brightness = Brightness.light,
-    List<Widget> Function(ValueChanged<bool>)? optionsBuilder,
-    Widget Function(ValueChanged<bool>)? subtitleBuilder,
+    List<VideoMenu> menus = const [],
+    bool highContrast = false,
     bool? fullscreen,
     bool playing = false,
   }) async {
@@ -36,23 +39,31 @@ void main() {
         // 浮层画在 Navigator 的 Overlay 里，主题要包在 Navigator 外面。
         builder: (context, child) => AppPlatformStyleScope(
           style: AppPlatformStyle.fluent,
-          child: f.FluentTheme(
-            data: f.FluentThemeData(brightness: brightness),
-            child: child!,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(highContrast: highContrast),
+            child: f.FluentTheme(
+              data: buildFluentTheme(brightness, null, highContrast),
+              child: child!,
+            ),
           ),
         ),
         home: Scaffold(
-          body: FluentVideoControls(
-            playback: playback,
-            onPlayPause: () {},
-            onFullscreen: () {},
-            // 播放器异步回报音量，这里不立即回传，模拟连续按键。
-            onVolume: requested.add,
-            volume: 50,
-            volumeChanges: volumes.stream,
-            optionsBuilder: optionsBuilder,
-            subtitleBuilder: subtitleBuilder,
-            fullscreen: fullscreen,
+          body: RepaintBoundary(
+            key: const ValueKey('controls-on-white'),
+            child: ColoredBox(
+              color: Colors.white,
+              child: FluentVideoControls(
+                playback: playback,
+                onPlayPause: () {},
+                onFullscreen: () {},
+                // 播放器异步回报音量，这里不立即回传，模拟连续按键。
+                onVolume: requested.add,
+                volume: 50,
+                volumeChanges: volumes.stream,
+                menus: menus,
+                fullscreen: fullscreen,
+              ),
+            ),
           ),
         ),
       ),
@@ -61,128 +72,228 @@ void main() {
     return requested;
   }
 
-  testWidgets('视频控件随 Fluent 主题使用浅色浮层或深色 Acrylic', (tester) async {
-    final volumes = StreamController<double>.broadcast();
-    addTearDown(volumes.close);
-    await pumpControls(tester, volumes);
-    final bar = find.byWidgetPredicate(
-      (w) =>
-          w is DecoratedBox &&
-          w.decoration is BoxDecoration &&
-          (w.decoration as BoxDecoration).color ==
-              const Color.fromRGBO(249, 249, 249, .92),
-    );
-    final decoration =
-        tester.widget<DecoratedBox>(bar).decoration as BoxDecoration;
-    expect(decoration.borderRadius, BorderRadius.circular(8));
-    final shadow = decoration.boxShadow!.single;
-    expect(shadow.blurRadius, 24);
-    expect(shadow.offset, const Offset(0, 8));
-    expect(shadow.color.a, closeTo(.25, .002));
-    final bounds = tester.getRect(find.byType(FluentVideoControls));
-    expect(tester.getRect(bar).left - bounds.left, 16);
-    expect(bounds.right - tester.getRect(bar).right, 16);
-    expect(bounds.bottom - tester.getRect(bar).bottom, 16);
-    final time = find.text('10:00');
-    final theme = f.FluentTheme.of(tester.element(time));
-    expect(
-      tester.widget<Text>(time).style?.color,
-      theme.resources.textFillColorPrimary,
-    );
-    final play = find.byType(f.FilledButton);
-    expect(tester.getSize(play), const Size.square(40));
-    expect(
-      tester.widget<f.FilledButton>(play).style?.shape?.resolve({}),
-      const CircleBorder(),
-    );
+  Finder icon(IconData data) =>
+      find.ancestor(of: find.byIcon(data), matching: find.byType(f.IconButton));
+  final scrim = find.byKey(const ValueKey('fluent-video-controls-scrim'));
 
-    await pumpControls(tester, volumes, brightness: Brightness.dark);
-    expect(bar, findsNothing);
-    expect(find.byType(f.Acrylic), findsOneWidget);
-    expect(
-      tester.widget<Text>(time).style?.color,
-      const f.ResourceDictionary.dark().textFillColorPrimary,
-    );
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('控件卡片照画板：内边距 10/16/8，按钮为无边框的 subtle 按钮', (tester) async {
+  testWidgets('压暗从下往上平滑淡出，没有硬边', (tester) async {
     final volumes = StreamController<double>.broadcast();
     addTearDown(volumes.close);
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await pumpControls(
-      tester,
-      volumes,
-      optionsBuilder: (_) => [
-        AppMenuButton<double>(
-          tooltip: '倍速',
-          onSelected: (_) {},
-          items: const [AppMenuItem(value: 1.0, selected: true, label: '1.0×')],
-          child: const Text('1.0×'),
-        ),
-      ],
+    await pumpControls(tester, volumes);
+    // 亮的画面上才看得出边界。最左一列没有按钮和进度条。
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('controls-on-white')),
     );
-    final surface = tester.widget<Padding>(
-      find.byKey(const ValueKey('fluent-video-controls-surface')),
-    );
-    expect(surface.padding, const EdgeInsets.fromLTRB(16, 10, 16, 8));
-
-    // 倍速是文字按钮：静止时透明、无边框，高 32、左右内边距 10。
-    final rate = find.ancestor(
-      of: find.text('1.0×'),
-      matching: find.byType(f.Button),
-    );
-    final rateStyle = f.ButtonTheme.of(tester.element(rate))
-        .defaultButtonStyle!;
-    expect(rateStyle.backgroundColor!.resolve({})!.a, 0);
-    final rateShape = rateStyle.shape!.resolve({})! as RoundedRectangleBorder;
-    expect(rateShape.side, BorderSide.none);
-    expect(tester.getSize(rate).height, closeTo(32, 1));
-    expect(
-      tester.getRect(find.text('1.0×')).left - tester.getRect(rate).left,
-      10,
-    );
-
-    // 图标按钮宽 40、高 32，图标是 Segoe Fluent 字形（同 MediaTransportControls）。
-    for (final icon in [
-      fsi.FluentIcons.previous_16_filled,
-      fsi.FluentIcons.next_16_filled,
-      f.WindowsIcons.volume3,
-      f.WindowsIcons.full_screen,
-    ]) {
-      final button = find.ancestor(
-        of: find.byIcon(icon),
-        matching: find.byType(f.IconButton),
-      );
-      expect(tester.getSize(button), const Size(40, 32));
+    final column = (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      final values = [
+        for (var y = 0; y < image.height; y++)
+          data!.getUint8((y * image.width + 2) * 4),
+      ];
+      image.dispose();
+      return values;
+    }))!;
+    expect(column[800 - 165], 255);
+    expect(column[800 - 80], closeTo(255 * .45, 3));
+    expect(column[799], closeTo(255 * .25, 3));
+    for (var y = 800 - 165; y < 799; y++) {
+      expect((column[y] - column[y + 1]).abs(), lessThanOrEqualTo(4));
     }
   });
 
-  for (final (label, current, choice) in [
-    ('清晰度', '720P', '1080P'),
-    ('倍速', '1.0×', '1.5×'),
-    ('字幕', '字幕', '关闭'),
+  for (final brightness in Brightness.values) {
+    testWidgets('${brightness.name}：贴底、没有卡片，用深色主题', (tester) async {
+      final volumes = StreamController<double>.broadcast();
+      addTearDown(volumes.close);
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpControls(
+        tester,
+        volumes,
+        brightness: brightness,
+        menus: [
+          VideoMenu(
+            label: '倍速',
+            text: '1.0×',
+            items: [AppMenuItem(value: () {}, label: '1.0×', selected: true)],
+          ),
+        ],
+      );
+      expect(
+        tester.getRect(scrim),
+        const Rect.fromLTWH(0, 800 - 160, 1200, 160),
+      );
+      final gradient =
+          (tester.widget<DecoratedBox>(scrim).decoration as BoxDecoration)
+                  .gradient!
+              as LinearGradient;
+      expect(gradient.stops, [0, .5, 1]);
+      expect(gradient.colors.map((c) => c.a), [
+        closeTo(.75, .003),
+        closeTo(.55, .003),
+        0,
+      ]);
+      expect(find.byType(f.Acrylic), findsNothing);
+
+      // 进度条控件高 32，轨道离画面边 20。
+      final slider = find.byType(AppSlider);
+      expect(tester.getSize(slider).height, 32);
+      final track = tester.getRect(find.byType(Slider));
+      expect((track.left + 10, track.right - 10), (20, 1180));
+
+      // 按钮 40，左右 12、下 8；播放图标 20，其余 16。
+      final play = tester.getRect(icon(fsi.FluentIcons.play_20_filled));
+      expect(play, const Rect.fromLTWH(12, 800 - 8 - 40, 40, 40));
+      expect(
+        tester.getSize(find.byIcon(fsi.FluentIcons.play_20_filled)).width,
+        20,
+      );
+      var left = play.right;
+      for (final data in [
+        fsi.FluentIcons.previous_16_filled,
+        fsi.FluentIcons.next_16_filled,
+        f.WindowsIcons.volume3,
+      ]) {
+        final rect = tester.getRect(icon(data));
+        expect((rect.left, rect.size), (left, const Size.square(40)));
+        expect(tester.getSize(find.byIcon(data)), const Size.square(16));
+        left = rect.right;
+      }
+      final full = tester.getRect(icon(f.WindowsIcons.full_screen));
+      expect((full.right, full.size), (1188, const Size.square(40)));
+
+      final time = find.text('0:00 / 10:00');
+      expect(
+        tester.widget<Text>(time).style?.color,
+        const f.ResourceDictionary.dark().textFillColorPrimary,
+      );
+
+      // 倍速是文字按钮：静止时透明、无边框，高 40、左右内边距 10。
+      final rate = find.ancestor(
+        of: find.text('1.0×'),
+        matching: find.byType(f.Button),
+      );
+      final style = f.ButtonTheme.of(tester.element(rate)).defaultButtonStyle!;
+      expect(style.backgroundColor!.resolve({})!.a, 0);
+      expect(
+        (style.shape!.resolve({})! as RoundedRectangleBorder).side,
+        BorderSide.none,
+      );
+      expect(tester.getSize(rate).height, 40);
+      expect(
+        tester.getRect(find.text('1.0×')).left - tester.getRect(rate).left,
+        10,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('高对比度：控件后面是系统窗口色的实底', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await pumpControls(tester, volumes, highContrast: true);
+    expect(
+      (tester.widget<DecoratedBox>(scrim).decoration as BoxDecoration).color,
+      Colors.white,
+    );
+    expect(
+      tester.getRect(scrim),
+      tester.getRect(
+        find.byKey(const ValueKey('fluent-video-controls-surface')),
+      ),
+    );
+    expect(tester.getSize(scrim).height, FluentVideoControls.height);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('画面窄于 640：字幕、清晰度、倍速收进「更多」', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final picked = <String>[];
+    final menus = [
+      for (final (label, text) in [('清晰度', '720P'), ('倍速', '1.0×')])
+        VideoMenu(
+          label: label,
+          text: text,
+          items: [
+            for (final choice in ['甲', '乙'])
+              AppMenuItem(
+                value: () => picked.add('$label$choice'),
+                label: choice,
+              ),
+          ],
+        ),
+    ];
+    await tester.binding.setSurfaceSize(const Size(640, 480));
+    await pumpControls(tester, volumes, menus: menus);
+    expect(find.text('720P'), findsOneWidget);
+    expect(icon(f.WindowsIcons.more), findsNothing);
+    await tester.binding.setSurfaceSize(const Size(639, 480));
+    await tester.pumpAndSettle();
+    expect(find.text('720P'), findsNothing);
+    await tester.tap(icon(f.WindowsIcons.more));
+    await tester.pumpAndSettle();
+    expect(find.text('清晰度 · 720P'), findsOneWidget);
+    await tester.tap(find.text('倍速 · 1.0×'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('乙'));
+    await tester.pumpAndSettle();
+    expect(picked, ['倍速乙']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('浅色模式下菜单与音量也是深色', (tester) async {
+    final volumes = StreamController<double>.broadcast();
+    addTearDown(volumes.close);
+    await pumpControls(
+      tester,
+      volumes,
+      menus: [
+        VideoMenu(
+          label: '倍速',
+          text: '1.0×',
+          items: [AppMenuItem(value: () {}, label: '1.5×')],
+        ),
+      ],
+    );
+    Brightness brightnessOf(Finder finder) =>
+        f.FluentTheme.of(tester.element(finder)).brightness;
+    await tester.tap(find.text('1.0×'));
+    await tester.pumpAndSettle();
+    expect(brightnessOf(find.text('1.5×')), Brightness.dark);
+    await tester.tap(find.text('1.5×'));
+    await tester.pumpAndSettle();
+    await tester.tap(icon(f.WindowsIcons.volume3));
+    await tester.pumpAndSettle();
+    expect(brightnessOf(find.byType(f.FlyoutContent)), Brightness.dark);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final (label, current, choice, data) in [
+    ('清晰度', '720P', '1080P', null),
+    ('倍速', '1.0×', '1.5×', null),
+    ('字幕', '中文', '关闭', Icons.subtitles),
   ]) {
     testWidgets('播放时$label菜单打开超过 3 秒，控件和鼠标仍可用', (tester) async {
       final volumes = StreamController<double>.broadcast();
       addTearDown(volumes.close);
       String? selected;
-      Widget menu(ValueChanged<bool> onOpenChanged) => AppMenuButton<String>(
-        tooltip: label,
-        onOpenChanged: onOpenChanged,
-        onSelected: (value) => selected = value,
-        items: [AppMenuItem(value: choice, label: choice)],
-        child: Text(current),
-      );
       await pumpControls(
         tester,
         volumes,
         playing: true,
-        optionsBuilder: label == '字幕'
-            ? null
-            : (onOpenChanged) => [menu(onOpenChanged)],
-        subtitleBuilder: label == '字幕' ? menu : null,
+        menus: [
+          VideoMenu(
+            label: label,
+            icon: data,
+            text: current,
+            items: [AppMenuItem(value: () => selected = choice, label: choice)],
+          ),
+        ],
       );
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       final video = tester.getCenter(find.byType(FluentVideoControls));
@@ -198,10 +309,15 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      final play = find.byType(f.FilledButton).hitTestable();
+      final pause = icon(fsi.FluentIcons.pause_20_filled);
+      final play = pause.hitTestable();
       MouseCursor? cursor() =>
           RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
-      final trigger = find.text(current).hitTestable();
+      final trigger = find
+          .byWidgetPredicate(
+            (w) => w is AppMenuButton<VoidCallback> && w.tooltip == label,
+          )
+          .hitTestable();
       expect(trigger, findsOneWidget);
       await click(tester.getCenter(trigger));
       final item = find.text(choice);
@@ -218,10 +334,7 @@ void main() {
       expect(tester.widget<MouseRegion>(region).cursor, MouseCursor.defer);
       expect(cursor(), isNot(SystemMouseCursors.none));
       final pointerGate = find
-          .ancestor(
-            of: find.byType(f.FilledButton),
-            matching: find.byType(IgnorePointer),
-          )
+          .ancestor(of: pause, matching: find.byType(IgnorePointer))
           .first;
       expect(tester.widget<IgnorePointer>(pointerGate).ignoring, isFalse);
       final card = find

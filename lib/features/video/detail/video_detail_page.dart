@@ -6,7 +6,7 @@ import '../player/video_playlist.dart' show formatPlaybackPosition;
 import '../video_routes.dart';
 import '../../../l10n/l10n.dart';
 
-/// 视频详情：通用详情页 + 播放页地址（从“上次看到”的剧集继续时带上位置）。
+/// 视频详情：通用详情页，点「开始观看」或剧集进入播放页。没收藏也没看过的作品先到这里（architecture §5.2）。
 class VideoDetailPage extends StatelessWidget {
   const VideoDetailPage({
     super.key,
@@ -25,7 +25,7 @@ class VideoDetailPage extends StatelessWidget {
     itemId: itemId,
     preview: preview,
     mediaType: MediaType.video,
-    readerLocation: (unitId, resume) => VideoRoutes.player(
+    readerLocation: (unitId, resume) => VideoRoutes.episode(
       sourceId,
       itemId,
       unitId,

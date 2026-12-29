@@ -210,6 +210,7 @@ SliverGridDelegate _materialUnitGrid(BuildContext context, int columns) =>
 class _MaterialDetail extends ConsumerStatefulWidget {
   const _MaterialDetail({
     required this.sourceId,
+    required this.mediaType,
     required this.detail,
     required this.coverHeaders,
     required this.coverShape,
@@ -229,6 +230,7 @@ class _MaterialDetail extends ConsumerStatefulWidget {
   });
 
   final String sourceId;
+  final MediaType mediaType;
   final Detail detail;
   final Headers? coverHeaders;
   final CoverShape coverShape;
@@ -277,7 +279,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
       ),
     );
     final status = [
-      ?_statusLabel(detail.status, context.l10n),
+      ?seriesStatusLabel(detail.status, context.l10n),
       if (detail.updatedAt case final updated?) context.l10n.updatedAt(updated),
     ].join(' · ');
     final tags = detail.tags.isEmpty
@@ -298,7 +300,8 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
           url: detail.cover,
           headers: widget.coverHeaders,
           borderRadius: _materialCoverRadius,
-          sizeOf: (aspectRatio) => _coverSize(aspectRatio, widget.coverShape),
+          sizeOf: (aspectRatio) =>
+              materialCoverSize(aspectRatio, widget.coverShape),
         ),
         [
           AppSelectableText(detail.title, style: _materialTitleStyle(context)),
@@ -339,7 +342,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         ),
       ],
       if (detail.links.isNotEmpty)
-        _DetailLinks(sourceId: widget.sourceId, detail: detail),
+        DetailLinks(sourceId: widget.sourceId, detail: detail),
       const SizedBox(height: 6),
     ];
   }
@@ -352,7 +355,9 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         title: Semantics(
           header: true,
           child: Text(
-            context.l10n.chaptersCount(units.length),
+            widget.mediaType._video
+                ? context.l10n.selectEpisodeCount(units.length)
+                : context.l10n.chaptersCount(units.length),
             style: AppTypography.of(context).groupTitle,
           ),
         ),
@@ -389,7 +394,7 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
         SliverToBoxAdapter(
           child: MaterialStatusView(
             icon: Icons.list,
-            title: context.l10n.noChapters,
+            title: widget.mediaType._empty(context.l10n),
             top: 24,
           ),
         )
@@ -425,23 +430,12 @@ class _MaterialDetailState extends ConsumerState<_MaterialDetail> {
   bool _isRead(Unit unit) => widget.read.contains(unit.id);
 
   String? _titleLabel(Unit unit) => _isRead(unit) && !_isCurrent(unit)
-      ? context.l10n.unitReadLabel(unit.title)
+      ? widget.mediaType._doneLabel(context.l10n, unit.title)
       : null;
 
   /// 当前章节的「读到第 9 页」。
-  String? _position(Unit unit) {
-    if (!_isCurrent(unit)) return null;
-    final progress = widget.progress!;
-    final position = _progressPosition(progress, context.l10n);
-    if (progress.item.mediaType == MediaType.video) {
-      return position == null
-          ? context.l10n.lastWatchedHere
-          : context.l10n.watchedTo(position);
-    }
-    return position == null
-        ? context.l10n.lastReadHere
-        : context.l10n.readTo(position);
-  }
+  String? _position(Unit unit) =>
+      _isCurrent(unit) ? _currentLabel(widget.progress!, context.l10n) : null;
 
   Widget? _downloadMark(Unit unit) => switch (widget.downloads[unit.id]) {
     DownloadStatus.done => AppIcon(

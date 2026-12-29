@@ -12,8 +12,8 @@ import 'package:tsumugi/features/video/player/cupertino_video_controls.dart';
 import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
-import 'package:tsumugi/features/video/player/video_player_layout.dart';
 import 'package:tsumugi/features/video/player/video_playlist.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/cupertino_motion.dart';
@@ -351,9 +351,20 @@ void main() {
           onNext: () {},
           onToggleFullscreen: () {},
           onBack: () {},
-          onSubtitles: onSubtitles,
-          actions: [
-            CupertinoVideoPill(label: '倍速', text: '1.0×', onPressed: () {}),
+          subtitles: onSubtitles == null
+              ? null
+              : VideoMenu(
+                  label: '字幕',
+                  icon: Icons.subtitles,
+                  text: '关闭',
+                  items: [AppMenuItem(value: onSubtitles, label: '简体中文')],
+                ),
+          menus: [
+            VideoMenu(
+              label: '倍速',
+              text: '1.0×',
+              items: [AppMenuItem(value: () {}, label: '1.0×')],
+            ),
           ],
         ),
         size: size,
@@ -383,44 +394,6 @@ void main() {
       expect(find.text('-12:06'), findsOneWidget);
       expect(tester.getSize(find.byType(CupertinoTrackSlider)).height, 44);
       expect(findTooltip('全屏'), findsOneWidget);
-    });
-
-    testWidgets('手机横屏、不全屏：画面与剧集左右排列，不溢出', (tester) async {
-      await _pump(
-        tester,
-        VideoPlayerLayout(
-          fullscreen: false,
-          onExitFullscreen: () {},
-          appBar: AppBar(title: const Text('第七个夏天')),
-          player: const Placeholder(key: ValueKey('player')),
-          panel: const Placeholder(key: ValueKey('panel')),
-        ),
-        size: const Size(844, 390),
-      );
-      expect(tester.takeException(), isNull);
-      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
-      expect((panel.left, panel.width), (844 - 320, 320));
-      expect(
-        tester.getRect(find.byKey(const ValueKey('player'))).right,
-        panel.left,
-      );
-    });
-
-    testWidgets('左右布局：剧集让出右侧的刘海，宽度不变', (tester) async {
-      await _pump(
-        tester,
-        VideoPlayerLayout(
-          fullscreen: false,
-          onExitFullscreen: () {},
-          appBar: AppBar(title: const Text('第七个夏天')),
-          player: const Placeholder(key: ValueKey('player')),
-          panel: const Placeholder(key: ValueKey('panel')),
-        ),
-        size: const Size(844, 390),
-        padding: const EdgeInsets.fromLTRB(59, 0, 59, 21),
-      );
-      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
-      expect((panel.right, panel.width), (844 - 59, 320));
     });
 
     testWidgets('左右布局、不全屏时，控件条让出刘海与底部横条', (tester) async {
@@ -462,7 +435,10 @@ void main() {
       expect(bar, const Rect.fromLTRB(60, 390 - 58, 784, 390 - 24));
       expect(findTooltip('全屏'), findsNothing);
       await tester.tap(findTooltip('字幕'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('简体中文'));
       expect(subtitles, 1);
+      await tester.pumpAndSettle();
 
       await pump(tester, size: const Size(844, 390), fullscreen: true);
       expect(findTooltip('字幕'), findsNothing);

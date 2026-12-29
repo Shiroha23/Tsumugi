@@ -502,6 +502,7 @@ class AppMenuButton<T> extends StatelessWidget {
     this.icon,
     this.child,
     this.small = false,
+    this.triggerBuilder,
   });
 
   final String tooltip;
@@ -513,6 +514,9 @@ class AppMenuButton<T> extends StatelessWidget {
 
   /// 安卓列表行尾的小按钮（40，图标 20）。
   final bool small;
+
+  /// 自定义的触发按钮，参数是打开菜单的动作；为 null 时用 [icon] 或 [child] 的默认样子。
+  final Widget Function(VoidCallback? open)? triggerBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -534,6 +538,7 @@ class AppMenuButton<T> extends StatelessWidget {
               : controller.isOpen
               ? controller.close
               : controller.open;
+          if (triggerBuilder case final builder?) return builder(toggle);
           return child == null
               ? AppIconButton(
                   label: tooltip,
@@ -578,6 +583,7 @@ class AppMenuButton<T> extends StatelessWidget {
               notifyOpen?.call(false);
             }
           };
+    if (triggerBuilder case final builder?) return builder(onPressed);
     return child == null
         ? AppIconButton(
             label: tooltip,
@@ -779,6 +785,9 @@ Future<T?> _showFlyout<T>(
 }) async {
   final overlay = Overlay.of(context);
   final controller = f.FlyoutController();
+  // 浮出层画在 Overlay 里；触发处换过主题（画面上的深色控件）时要带过去。
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  Widget themed(BuildContext _) => themes.wrap(Builder(builder: builder));
   final entry = OverlayEntry(
     builder: (_) => Positioned.fromRelativeRect(
       rect: position,
@@ -795,13 +804,13 @@ Future<T?> _showFlyout<T>(
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted || !entry.mounted) return null;
     if (menu) {
-      return await _showFluentMenu<T>(controller, context, position, builder);
+      return await _showFluentMenu<T>(controller, context, position, themed);
     }
     if (!MediaQuery.disableAnimationsOf(context)) {
-      return await controller.showFlyout<T>(builder: builder);
+      return await controller.showFlyout<T>(builder: themed);
     }
     return await controller.showFlyout<T>(
-      builder: builder,
+      builder: themed,
       transitionDuration: const Duration(milliseconds: 83),
       transitionBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),

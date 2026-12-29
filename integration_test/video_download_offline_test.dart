@@ -31,12 +31,15 @@ import 'package:tsumugi/core/network/dio_source_http_client.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
+import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/download/video_downloader.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
+import 'package:tsumugi/shared/video/player_options.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
 import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
@@ -44,6 +47,8 @@ import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
+import '../test/features/video/video_page_app.dart';
+import '../test/features/video/video_page_host.dart' show FakeVideoPlayer;
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
@@ -177,8 +182,19 @@ void main() {
   testWidgets('下载一集（720p HLS + 字幕）→ 断网 → 本地会话离线播放并选字幕', (tester) async {
     final db = openTestDatabase();
     final subtitlePrefs = MemorySubtitlePreferencesStore();
+    // 视频页打开就会播放：下载那一步用不出画面的播放器，离线播放才用真实的。
+    var realPlayer = false;
     final container = ProviderContainer(
       overrides: [
+        videoPlayerFactoryProvider.overrideWithValue(() {
+          final player = realPlayer
+              ? createVideoPlayer()
+              : Player(platformPlayer: FakeVideoPlayer());
+          return (
+            player: player,
+            controller: realPlayer ? createVideoController(player) : null,
+          );
+        }),
         appDatabaseProvider.overrideWithValue(db),
         // 模拟器的系统语言是英文；测试按简体中文的文字查找。
         initialAppearanceProvider.overrideWithValue(
@@ -217,7 +233,10 @@ void main() {
         child: Consumer(
           builder: (context, ref, _) {
             ref.watch(downloadManagerProvider);
-            return MaterialApp.router(routerConfig: ref.watch(routerProvider));
+            // Windows 的页面要有 Fluent 主题，与真实应用一样。
+            return Platform.isWindows
+                ? styledVideoApp(AppPlatformStyle.fluent, Brightness.light, 1)
+                : MaterialApp.router(routerConfig: ref.watch(routerProvider));
           },
         ),
       ),
@@ -225,8 +244,8 @@ void main() {
     await tester.pump();
     final router = container.read(routerProvider);
 
-    // 1. 详情页「下载」：线路 A 第 1 集，清晰度默认第一个（720p）。
-    router.push(VideoRoutes.detail(_sourceId, _itemId));
+    // 1. 视频页「下载」：线路 A 第 1 集，清晰度默认第一个（720p）。
+    router.push(VideoRoutes.play(_sourceId, _itemId));
     await _pumpUntil(tester, () => _found(find.text('第 1 集')), reason: '详情');
     final downloadButton = findAction('下载');
     await tester.ensureVisible(downloadButton);
@@ -274,6 +293,10 @@ void main() {
         '/video/protected/subs/zh.srt',
       ]),
     );
+
+    // 离开视频页，之后的请求都不再来自它。
+    router.pop();
+    await tester.pump(const Duration(seconds: 1));
 
     // 2. 断网。
     await tester.runAsync(server.goOffline);
@@ -340,7 +363,8 @@ void main() {
     if (canPlayVideo) {
       // 记住的字幕为 HLS 字幕轨的语言（zh）：打开时按语言匹配自动选上。字幕层经本地会话取本地字幕分片（#84）。
       subtitlePrefs.values[_sourceId] = const SubtitleLabel('zh');
-      router.push(VideoRoutes.player(_sourceId, _itemId, _ep1));
+      realPlayer = true;
+      router.push(VideoRoutes.episode(_sourceId, _itemId, _ep1));
       bool playing() =>
           find.byType(AppProgressRing).evaluate().isEmpty &&
           _found(findTooltip('字幕'));
@@ -348,6 +372,7 @@ void main() {
       expect(find.textContaining('出错'), findsNothing);
       expect(findTooltip('清晰度'), findsNothing, reason: '只有一个清晰度');
       Future<void> choose(String label) async {
+        await showDesktopControls(tester);
         await tester.tap(findTooltip('字幕'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(label).last);
@@ -371,6 +396,7 @@ void main() {
         }.contains(subtitleText()),
         reason: '离线显示 HLS 字幕轨',
       );
+      await showDesktopControls(tester);
       await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       expect(find.text('HLS Chinese（内嵌）'), findsWidgets);

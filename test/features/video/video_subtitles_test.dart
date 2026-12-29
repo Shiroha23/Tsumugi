@@ -338,6 +338,29 @@ void main() {
     expect(find.byKey(const ValueKey('video-subtitle-text')), findsNothing);
   });
 
+  testWidgets('VideoSubtitleOverlay：小画面里底部字幕也不压到控件', (tester) async {
+    final cues = ValueNotifier([
+      const SubtitleCue(Duration.zero, Duration(seconds: 1), '字幕'),
+    ]);
+    addTearDown(cues.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 640,
+            height: 360,
+            child: VideoSubtitleOverlay(cues: cues, minBottom: 88),
+          ),
+        ),
+      ),
+    );
+    final area = tester.getRect(find.byType(VideoSubtitleOverlay));
+    final text = tester.getRect(
+      find.byKey(const ValueKey('video-subtitle-text')),
+    );
+    expect(area.bottom - text.bottom, 88);
+  });
+
   testWidgets('VideoSubtitleOverlay：三组位置、组内顺序与描边填充样式', (tester) async {
     final doc = parseSubtitle('''
 WEBVTT

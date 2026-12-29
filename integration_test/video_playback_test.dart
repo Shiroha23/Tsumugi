@@ -28,7 +28,10 @@ import 'package:tsumugi/core/network/media/media_proxy.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/core/subtitle/hls_subtitle_loader.dart';
+import 'package:tsumugi/features/video/player/fluent_video_controls.dart';
+import 'package:tsumugi/features/video/player/video_episode_panel.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -40,6 +43,7 @@ import 'package:tsumugi/sources/registry/providers.dart';
 import 'package:tsumugi/sources/session/source_sessions.dart';
 
 import '../test/core/storage/test_database.dart';
+import '../test/features/video/video_page_app.dart';
 import '../test/sources/runtime/runtime_support.dart';
 import '../test/tooltip_finder.dart';
 import 'test_mock.dart';
@@ -383,17 +387,19 @@ void main() {
       String unitId, {
       String source = sourceId,
       String item = itemId,
+      Duration? start,
     }) => tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         // 测试手势到不了 iOS 26 的系统控件，用 Flutter 绘制的那一套。
         child: AppNativeControlsScope(
           enabled: false,
-          child: MaterialApp(
-            home: VideoPlayerPage(
+          child: hostApp(
+            VideoPlayerPage(
               sourceId: source,
               itemId: item,
               unitId: unitId,
+              start: start,
             ),
           ),
         ),
@@ -413,7 +419,37 @@ void main() {
       }
     }
 
-    bool playing() => find.byType(AppProgressRing).evaluate().isEmpty;
+    /// 选集里正在播放的一集。
+    String? currentEpisode(WidgetTester tester) {
+      final panel = tester
+          .widgetList<VideoEpisodePanel>(find.byType(VideoEpisodePanel))
+          .firstOrNull;
+      final current = panel?.current;
+      return current == null ? null : panel!.playlist?.unitAt(current)?.title;
+    }
+
+    // Windows 的控件比加载圈消失晚一帧出现，等它出现才能操作。
+    bool playing() =>
+        find.byType(AppProgressRing).evaluate().isEmpty &&
+        (defaultTargetPlatform != TargetPlatform.windows ||
+            find.byType(FluentVideoControls).evaluate().isNotEmpty);
+
+    /// 播放器当前的播放位置。
+    Duration position(WidgetTester tester) =>
+        (defaultTargetPlatform == TargetPlatform.windows
+                ? tester
+                      .widget<FluentVideoControls>(
+                        find.byType(FluentVideoControls),
+                      )
+                      .playback
+                : tester
+                      .widget<VideoTouchControls>(
+                        find.byType(VideoTouchControls),
+                      )
+                      .playback)
+            .value
+            .position;
+
     Future<UnitProgress?> unit(String id) => container
         .read(historyRepositoryProvider)
         .unitProgress(sourceId, itemId, id);
@@ -444,6 +480,7 @@ void main() {
     }) async {
       if (defaultTargetPlatform == TargetPlatform.windows) {
         if (current != null) expect(find.text(current), findsOneWidget);
+        await showDesktopControls(tester);
         await tester.tap(findTooltip('清晰度'));
       } else {
         await tester.tap(findTooltip('更多'));
@@ -484,7 +521,7 @@ void main() {
       // 播完后自动播放第 2 集，第 1 集标为已看。
       await pumpUntil(
         tester,
-        () => find.widgetWithText(AppBar, '第 2 集').evaluate().isNotEmpty,
+        () => currentEpisode(tester) == '第 2 集',
         reason: '自动下一集',
       );
       await pumpUntil(tester, playing, reason: '第 2 集开始播放');
@@ -528,9 +565,12 @@ void main() {
     }
 
     Future<void> chooseSubtitle(WidgetTester tester, String label) async {
+      await showDesktopControls(tester);
       await tester.tap(findTooltip('字幕'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
+      await tester.pump();
+      // 与 chooseQuality 相同：Material 的菜单在帧末才回调选择。
       await tester.pump();
     }
 
@@ -590,6 +630,16 @@ void main() {
         expect(menu.items.singleWhere((item) => item.selected).label, '关闭');
       } else {
         expect(subtitleText(tester), '');
+        // 提示停在底部，会盖住字幕按钮，等它消失。
+        await pumpUntil(
+          tester,
+          () => find.textContaining('加载失败').evaluate().isEmpty,
+          reason: '提示消失',
+        );
+        // 每集只有 6 秒，等完提示快播完了，从头重新打开。
+        await tester.pumpWidget(const SizedBox());
+        await pumpPage(tester, '/video/api/play/b/1', start: Duration.zero);
+        await pumpUntil(tester, playing, reason: '提示消失后重新打开');
       }
       expect(subtitlePrefs.values[sourceId], const SubtitleLabel('简体中文（GBK）'));
 
@@ -647,26 +697,27 @@ void main() {
       // 播完自动下一集：按记住的标签自动选上新流的字幕轨，三条按顺序、各在自己的时间出现（#84 之前只出现第 3 条）。
       await pumpUntil(
         tester,
-        () => find.widgetWithText(AppBar, '第 2 集').evaluate().isNotEmpty,
+        () => currentEpisode(tester) == '第 2 集',
         reason: '自动下一集',
       );
       await pumpUntil(tester, playing, reason: '第 2 集开始播放');
-      // 对齐：以开始播放的时刻为 0，第 2 条约在 2 s 出现（忽略 X-TIMESTAMP-MAP 时提前 1.4 s）。
-      final clock = Stopwatch()..start();
+      // 对齐：第 2 条在播放位置约 2 s 出现（忽略 X-TIMESTAMP-MAP 时提前 1.4 s）。
+      // 不用秒表：慢的机器上看到「开始播放」时已经播了一段。
       final order = <String>[];
       final shownAt = <String, Duration>{};
       await pumpUntil(tester, () {
         final t = subtitleText(tester);
         if (t.isNotEmpty && (order.isEmpty || order.last != t)) {
           order.add(t);
-          shownAt[t] = clock.elapsed;
+          shownAt[t] = position(tester);
         }
         return t == 'HLS subtitle 3';
       }, reason: '下一集依次显示三条');
       expect(order, ['HLS subtitle 1', 'HLS subtitle 2', 'HLS subtitle 3']);
+      debugPrint('字幕出现时的播放位置 $shownAt');
       expect(
         shownAt['HLS subtitle 2']!.inMilliseconds,
-        inInclusiveRange(1500, 3000),
+        inInclusiveRange(1900, 3000),
         reason: '$shownAt',
       );
 
@@ -724,7 +775,7 @@ void main() {
       await tester.pump();
       await pumpUntil(
         tester,
-        () => find.widgetWithText(AppBar, '第 3 集').evaluate().isNotEmpty,
+        () => currentEpisode(tester) == '第 3 集',
         reason: '换到第 3 集',
       );
       await pumpUntil(tester, playing, reason: '第 3 集开始播放');
