@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,8 +61,14 @@ class MaterialVideoControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final side = fullscreen ? 24.0 : 12.0;
     final bottom = fullscreen ? 16.0 : 8.0;
-    // 时间一行高 22（全屏图标），进度条的手柄高 20，横屏时两者间距 4。
-    const row = 22.0;
+    // 时间一行高 22（全屏图标），字号放大后随文字变高；进度条的手柄高 20，横屏时两者间距 4。
+    const icon = 22.0;
+    const fontSize = 12.0;
+    const lineHeight = 16 / fontSize;
+    final row = math.max(
+      icon,
+      MediaQuery.textScalerOf(context).scale(fontSize) * lineHeight,
+    );
     final trackCenter = bottom + row + (fullscreen ? 4 : 0) + 10;
     final button = fullscreen ? 72.0 : 64.0;
     return IconButtonTheme(
@@ -100,14 +108,18 @@ class MaterialVideoControls extends StatelessWidget {
                         ? '${formatVideoTime(position)} / ${formatVideoTime(state.duration)}'
                         : formatVideoTime(position),
                     maxLines: 1,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: fontSize,
+                      height: lineHeight,
+                    ),
                   ),
                 ),
               ),
             ),
             // 触控区 48，图标中心在时间那一行。
             Positioned(
-              right: side + row / 2 - _target / 2,
+              right: side + icon / 2 - _target / 2,
               bottom: bottom + row / 2 - _target / 2,
               child: AppIconButton(
                 label: fullscreen
@@ -115,7 +127,7 @@ class MaterialVideoControls extends StatelessWidget {
                     : context.l10n.fullScreen,
                 icon: Icon(
                   fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                  size: row,
+                  size: icon,
                 ),
                 onPressed: onToggleFullscreen,
               ),

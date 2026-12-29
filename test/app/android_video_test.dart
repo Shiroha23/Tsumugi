@@ -138,6 +138,44 @@ void main() {
     await shot(tester, find.byKey(_boundary), 'video-portrait');
   });
 
+  testWidgets('字号放大后时间不被切掉，也不碰到进度条', (tester) async {
+    for (final (size, fullscreen, bottom) in const [
+      (Size(390, 219), false, 8.0),
+      (Size(844, 390), true, 16.0),
+    ]) {
+      for (final scale in const [1.0, 1.3, 2.0]) {
+        await pump(
+          tester,
+          size: size,
+          fullscreen: fullscreen,
+          textScale: scale,
+        );
+        final label = find.text('12:05 / 24:10');
+        final text = tester.renderObject<RenderBox>(label);
+        final box = tester.getRect(label);
+        // 分到的高度装得下整行。
+        expect(
+          box.height,
+          text.getMaxIntrinsicHeight(double.infinity),
+          reason: '$size $scale',
+        );
+        expect(box.bottom, lessThanOrEqualTo(size.height - bottom));
+        // 手柄高 20。
+        final track = tester.getCenter(find.byType(AppSlider)).dy;
+        expect(box.top, greaterThanOrEqualTo(track + 10));
+        final full = tester.getCenter(
+          find.byIcon(fullscreen ? Icons.fullscreen_exit : Icons.fullscreen),
+        );
+        expect(full.dy, closeTo(box.center.dy, 0.01));
+        await shot(
+          tester,
+          find.byKey(_boundary),
+          'video-time-${fullscreen ? 'full' : 'inline'}-$scale',
+        );
+      }
+    }
+  });
+
   testWidgets('竖屏时画面不在屏幕底部，控件不让出手势条；全屏时让出', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(bottom: 24);
