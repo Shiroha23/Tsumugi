@@ -534,6 +534,23 @@ void main() {
       await tester.pump();
     }
 
+    List<AppMenuItem<Object?>> subtitleItems(WidgetTester tester) => [
+      for (final menu in tester.widgetList<AppMenuButton<Object?>>(
+        find.byWidgetPredicate((w) => w is AppMenuButton && w.tooltip == '字幕'),
+      ))
+        ...menu.items,
+    ];
+
+    /// 关掉播放页再打开，从头播放：不清掉进度会接着上次的位置，可能只剩片尾。
+    Future<void> reopenFromStart(WidgetTester tester, String unitId) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 500)); // 离开时写入进度
+      await tester.runAsync(
+        () => container.read(historyRepositoryProvider).clearHistory(),
+      );
+      await pumpPage(tester, unitId);
+    }
+
     testWidgets('字幕：默认第一条外挂字幕；GBK / ASS；失败退回关闭；HLS 内嵌轨；按源记住', (tester) async {
       await pumpPage(tester, '/video/api/play/b/1');
       await pumpUntil(tester, playing, reason: '开始播放');
@@ -588,22 +605,23 @@ void main() {
 
       // 每集只有 6 秒，设备慢时前面几步就快播完了：重新打开一集，
       // 免得字幕还没取完就自动切到下一集，这次选择随之作废。
-      await tester.pumpWidget(const SizedBox());
-      await pumpPage(tester, '/video/api/play/b/1');
+      await reopenFromStart(tester, '/video/api/play/b/1');
       await pumpUntil(tester, playing, reason: '选 HLS 字幕前重新打开');
       // 流自带的字幕轨比开始播放稍晚进菜单。
+      const hlsLabel = 'HLS Chinese（内嵌）';
       await pumpUntil(
         tester,
-        () => tester
-            .widgetList<AppMenuButton<Object?>>(
-              find.byWidgetPredicate(
-                (w) => w is AppMenuButton && w.tooltip == '字幕',
-              ),
-            )
-            .any((m) => m.items.any((i) => i.label == 'HLS Chinese（内嵌）')),
+        () => subtitleItems(tester).any((i) => i.label == hlsLabel),
         reason: '菜单里有 HLS 字幕轨',
       );
-      await chooseSubtitle(tester, 'HLS Chinese（内嵌）');
+      await chooseSubtitle(tester, hlsLabel);
+      // 菜单收起后才换：在那之前仍显示按记录自动选上的 GBK 字幕，不算进 seen。
+      await pumpUntil(
+        tester,
+        () =>
+            subtitleItems(tester).any((i) => i.selected && i.label == hlsLabel),
+        reason: '已选中 HLS 字幕轨',
+      );
       await pumpUntil(tester, sawHlsCue, reason: '中途选中 HLS 字幕轨后显示');
       expect(
         seen,
@@ -654,8 +672,7 @@ void main() {
 
       // 每集只有 6 秒，第三条出现时快播完了：重新打开一集，
       // 免得换字幕与清晰度的途中自动切到下一集，把打开的菜单关掉。
-      await tester.pumpWidget(const SizedBox());
-      await pumpPage(tester, '/video/api/play/b/1');
+      await reopenFromStart(tester, '/video/api/play/b/1');
       await pumpUntil(tester, playing, reason: '重新打开后开始播放');
 
       // ASS：覆盖标签与绘图指令被去掉。
@@ -673,8 +690,7 @@ void main() {
       expect(subtitleText(tester), isNot(contains('m 0 0')));
 
       // 换清晰度：外挂字幕保持。同样先重新打开，留够开菜单的时间。
-      await tester.pumpWidget(const SizedBox());
-      await pumpPage(tester, '/video/api/play/b/1');
+      await reopenFromStart(tester, '/video/api/play/b/1');
       await pumpUntil(tester, playing, reason: '换清晰度前重新打开');
       await chooseSubtitle(tester, 'English');
       await chooseQuality(tester, '360p');
