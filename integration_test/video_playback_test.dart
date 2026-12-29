@@ -429,7 +429,9 @@ void main() {
     }
 
     // Windows 的控件比加载圈消失晚一帧出现，等它出现才能操作。
+    // iOS 加载中用系统的活动指示器，不是 AppProgressRing，所以还要看加载页。
     bool playing() =>
+        find.byType(VideoPlayerLoading).evaluate().isEmpty &&
         find.byType(AppProgressRing).evaluate().isEmpty &&
         (defaultTargetPlatform != TargetPlatform.windows ||
             find.byType(FluentVideoControls).evaluate().isNotEmpty);
