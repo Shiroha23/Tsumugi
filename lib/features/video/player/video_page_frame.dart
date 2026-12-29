@@ -3,8 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/fluent_layout.dart' show fluentRepositionCurve;
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/window_class.dart';
@@ -28,12 +26,8 @@ void leaveVideoPage(BuildContext context) {
   }
 }
 
-/// iPhone 竖屏没有导航栏，按钮浮在画面上（ios.md §5.20）。
-bool videoBarOnPicture(BuildContext context) =>
-    AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
-    MediaQuery.sizeOf(context).width < WindowClass.mediumMinWidth;
-
-/// 视频页的外框：顶栏、画面、作品信息与选集，打开中与播放时共用
+/// 视频页的外框：画面、作品信息与选集，打开中与播放时共用。安卓与 iOS 没有顶栏，
+/// 按钮浮在画面上（android.md §5.9、ios.md §5.20）
 /// （architecture §5.2「视频详情与播放合并为一页」）。
 class VideoPageFrame extends StatefulWidget {
   const VideoPageFrame({
@@ -44,7 +38,6 @@ class VideoPageFrame extends StatefulWidget {
     this.fullscreen = false,
     this.backOnPlayer = true,
     this.onExitFullscreen,
-    this.actions = const [],
     this.barMenus = const [],
   });
 
@@ -57,14 +50,11 @@ class VideoPageFrame extends StatefulWidget {
   /// 用按钮或转动手机进入了全屏。手机横着时不管它是什么都铺满整屏。
   final bool fullscreen;
 
-  /// 全屏或没有导航栏时，在画面上加返回按钮；播放控件自己有时为 false。
+  /// 安卓与 iOS：在画面上加返回按钮；播放控件自己有时为 false。
   final bool backOnPlayer;
   final VoidCallback? onExitFullscreen;
 
-  /// 安卓顶栏右侧的按钮。
-  final List<Widget> actions;
-
-  /// iOS 顶栏右侧的菜单：在 iPad 的导航栏上，或 iPhone 的画面上。
+  /// 安卓与 iOS 不全屏时，画面上方右侧的菜单。
   final List<VideoMenu> barMenus;
 
   @override
@@ -155,19 +145,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   }) {
     final data = widget.data;
     final material = style == AppPlatformStyle.material;
-    final cupertino = style == AppPlatformStyle.cupertino;
-    final onPicture = videoBarOnPicture(context);
-    // 没有上一页时（从通知、快捷方式进入）回到收藏。
-    final fallback =
-        material &&
-            !(ModalRoute.canPopOf(context) ?? false) &&
-            GoRouter.maybeOf(context) != null
-        ? AppIconButton(
-            label: context.l10n.back,
-            icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: () => leaveVideoPage(context),
-          )
-        : null;
+    final touch = style != AppPlatformStyle.fluent;
     return VideoPlayerLayout(
       fullscreen: fullscreen,
       exitsFullscreen: widget.fullscreen,
@@ -175,32 +153,12 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
       // iOS 的左缘右滑仍是返回上一页，只有安卓的返回先关面板。
       canPop: !(_detailOpen && material),
       onBlockedPop: () => _setDetail(false),
-      appBar:
-          appBar ??
-          (cupertino
-              ? null
-              : AppBar(leading: fallback, actions: widget.actions)),
-      scaffold: onPicture
-          ? _barless
-          : cupertino
-          ? (body) => AppPage(
-              actions: [
-                for (final menu in widget.barMenus)
-                  AppPageAction.bar(
-                    AppBarItem(
-                      label: menu.label,
-                      icon: menu.icon,
-                      menu: menu.items,
-                    ),
-                  ),
-              ],
-              body: body,
-            )
-          : null,
-      player: widget.backOnPlayer && (fullscreen || onPicture)
+      appBar: appBar,
+      scaffold: touch ? _barless : null,
+      player: touch && widget.backOnPlayer
           ? _withBack(
               widget.player,
-              cupertino: cupertino,
+              cupertino: style == AppPlatformStyle.cupertino,
               fullscreen: fullscreen,
             )
           : widget.player,
@@ -221,15 +179,22 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     );
   }
 
-  /// 没有导航栏的页面：画面紧接状态栏。
-  Widget _barless(Widget body) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: Theme.of(context).brightness == Brightness.dark
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark,
-    child: Scaffold(
-      body: SafeArea(left: false, right: false, bottom: false, child: body),
-    ),
-  );
+  /// 没有顶栏的页面：画面紧接状态栏。状态栏的样式原来由顶栏设置。
+  Widget _barless(Widget body) {
+    final brightness = Theme.of(context).brightness;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarBrightness: brightness,
+        statusBarIconBrightness: brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: Scaffold(
+        body: SafeArea(left: false, right: false, bottom: false, child: body),
+      ),
+    );
+  }
 
   /// 加载、出错等没有播放控件时，画面上的返回按钮；位置与控件的顶栏一致。
   Widget _withBack(
@@ -245,23 +210,26 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
         top: 0,
         right: 0,
         child: VideoOverlayTheme(
-          child: !fullscreen
-              ? CupertinoVideoInlineBar(
-                  onBack: () => leaveVideoPage(context),
-                  menus: widget.barMenus,
-                )
-              : cupertino
-              ? CupertinoVideoTopBar(
-                  title: '',
-                  subtitle: '',
-                  onClose: _leaveFullscreen,
-                )
-              : MaterialVideoTopBar(
-                  title: '',
-                  subtitle: '',
-                  onBack: _leaveFullscreen,
-                  actions: const [],
-                ),
+          child: switch ((cupertino, fullscreen)) {
+            (true, false) => CupertinoVideoInlineBar(
+              onBack: () => leaveVideoPage(context),
+              menus: widget.barMenus,
+            ),
+            (true, true) => CupertinoVideoTopBar(
+              title: '',
+              subtitle: '',
+              onClose: _leaveFullscreen,
+            ),
+            (false, false) => MaterialVideoInlineBar(
+              onBack: () => leaveVideoPage(context),
+              menus: widget.barMenus,
+            ),
+            (false, true) => MaterialVideoTopBar(
+              title: '',
+              subtitle: '',
+              onBack: _leaveFullscreen,
+            ),
+          },
         ),
       ),
     ],

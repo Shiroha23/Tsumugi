@@ -599,8 +599,6 @@
   "errNoPlayableStream": "沒有可播放的串流",
   "errDashUnsupported": "暫不支援 DASH",
   "subtitleLoadFailed": "字幕「{label}」載入失敗：{reason}",
-  "speedLabel": "播放速度 · {rate}×",
-  "qualityLabel": "畫質 · {quality}",
   "speed": "播放速度",
   "embeddedNamed": "{label}（內嵌）",
   "playbackErrorReason": "播放發生錯誤：{message}",

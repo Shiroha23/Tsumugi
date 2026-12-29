@@ -99,16 +99,14 @@ final videoPlayerFactoryProvider =
 class _VideoPlayerPageState extends _VideoPlayerSession {
   @override
   Widget build(BuildContext context) {
-    final cupertino =
-        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     return VideoPageFrame(
       data: _pageData(),
       unitTitle: _unitTitle,
       fullscreen: _fullscreen.isFullscreen,
       onExitFullscreen: _exitFullscreen,
       backOnPlayer: _missing || _error != null || _playerError != null,
-      actions: cupertino ? const [] : _touchActions(),
-      barMenus: cupertino ? _barMenus() : const [],
+      barMenus: fluent ? const [] : _barMenus(),
       player: KeyedSubtree(key: _playerKey, child: _buildPlayer(context)),
     );
   }
@@ -131,98 +129,30 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
     );
   }
 
-  /// iOS 顶栏右侧：字幕与「···」。
+  /// 不全屏时画面上方右侧：字幕与「更多」。
   List<VideoMenu> _barMenus() => [
     ?_subtitleChoices(),
-    VideoMenu(
-      label: context.l10n.more,
-      icon: Icons.more_horiz,
-      text: '',
-      items: [
-        for (final (group, menu) in _streamAndRate().indexed)
-          for (final (index, item) in menu.items.indexed)
-            AppMenuItem(
-              value: item.value,
-              label: item.label,
-              selected: item.selected,
-              dividerBefore: group > 0 && index == 0,
-            ),
-      ],
-    ),
+    _moreMenu(_streamAndRate()),
   ];
 
-  List<AppMenuItem<VoidCallback>> _moreItems({bool fullscreen = false}) => [
-    if (!fullscreen)
-      AppMenuItem(
-        value: () => _chooseRate(context),
-        label: context.l10n.speedLabel(_rate),
-      ),
-    if (_streams.length > 1)
-      AppMenuItem(
-        value: () => _chooseStream(context),
-        label: _streamIndex < 0
-            ? context.l10n.quality
-            : context.l10n.qualityLabel(
-                streamText(context.l10n, streamLabel(_streams, _streamIndex)),
-              ),
-      ),
-  ];
-
-  /// 安卓标题栏右侧的按钮；安卓全屏时倍速与选集单独列出（画板 A2-17）。
-  List<Widget> _touchActions({bool fullscreen = false}) => [
-    if (_externalSubs.isNotEmpty || _embeddedSubs.isNotEmpty) _subtitleMenu(),
-    if (fullscreen) ...[
-      Builder(
-        builder: (context) =>
-            VideoTextButton('$_rate×', onPressed: () => _chooseRate(context)),
-      ),
-      if (_playlist != null)
-        Builder(
-          builder: (context) => VideoTextButton(
-            context.l10n.selectEpisode,
-            onPressed: () => _showEpisodes(context),
-          ),
-        ),
-    ],
-    if (!fullscreen || _streams.length > 1)
-      AppMenuButton<VoidCallback>(
-        tooltip: context.l10n.more,
-        onSelected: (open) => open(),
-        items: _moreItems(fullscreen: fullscreen),
-      ),
-  ];
-
-  Future<void> _chooseRate(BuildContext context) async {
-    final rate = await showVideoChoices<double>(
-      context,
-      title: context.l10n.speed,
-      items: [
-        for (final s in _speeds)
-          AppMenuItem(value: s, selected: s == _rate, label: '$s×'),
-      ],
-    );
-    if (rate != null && mounted) await _player.setRate(rate);
-  }
-
-  Future<void> _chooseStream(BuildContext context) async {
-    final streams = _streams;
-    final index = await showVideoChoices<int>(
-      context,
-      title: context.l10n.quality,
-      items: [
-        for (var i = 0; i < streams.length; i++)
+  /// 「更多」：直接列出 [groups] 里的选项，每组之间一条分隔线。
+  VideoMenu _moreMenu(List<VideoMenu> groups) => VideoMenu(
+    label: context.l10n.more,
+    icon: AppPlatformStyle.of(context) == AppPlatformStyle.material
+        ? Icons.more_vert
+        : Icons.more_horiz,
+    text: '',
+    items: [
+      for (final (group, menu) in groups.indexed)
+        for (final (index, item) in menu.items.indexed)
           AppMenuItem(
-            value: i,
-            selected: i == _streamIndex,
-            label: streamText(context.l10n, streamLabel(streams, i)),
+            value: item.value,
+            label: item.label,
+            selected: item.selected,
+            dividerBefore: group > 0 && index == 0,
           ),
-      ],
-    );
-    // 面板打开期间可能已自动换到下一集，序号对不上了。
-    if (index != null && mounted && identical(streams, _streams)) {
-      _switchStream(index);
-    }
-  }
+    ],
+  );
 
   Future<void> _showEpisodes(BuildContext context) => showAppSheet<void>(
     context: context,
@@ -281,51 +211,41 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
   }
 
   /// 清晰度（只有一个时没有）与倍速。
-  List<VideoMenu> _streamAndRate() {
+  List<VideoMenu> _streamAndRate() => [?_streamMenu(), _rateMenu()];
+
+  VideoMenu? _streamMenu() {
     final streams = _streams;
-    return [
-      if (_streams.length > 1)
-        VideoMenu(
-          label: context.l10n.quality,
-          text: _streamIndex >= 0
-              ? streamText(context.l10n, streamLabel(_streams, _streamIndex))
-              : context.l10n.quality,
-          items: [
-            for (var i = 0; i < _streams.length; i++)
-              AppMenuItem(
-                // 菜单开着时可能已自动换到下一集，序号对不上了。
-                value: () {
-                  if (identical(streams, _streams)) _switchStream(i);
-                },
-                selected: i == _streamIndex,
-                label: streamText(context.l10n, streamLabel(_streams, i)),
-              ),
-          ],
-        ),
-      VideoMenu(
-        label: context.l10n.speed,
-        text: '$_rate×',
-        items: [
-          for (final s in _speeds)
-            AppMenuItem(
-              value: () => _player.setRate(s),
-              selected: s == _rate,
-              label: '$s×',
-            ),
-        ],
-      ),
-    ];
+    if (streams.length < 2) return null;
+    return VideoMenu(
+      label: context.l10n.quality,
+      text: _streamIndex >= 0
+          ? streamText(context.l10n, streamLabel(_streams, _streamIndex))
+          : context.l10n.quality,
+      items: [
+        for (var i = 0; i < _streams.length; i++)
+          AppMenuItem(
+            // 菜单开着时可能已自动换到下一集，序号对不上了。
+            value: () {
+              if (identical(streams, _streams)) _switchStream(i);
+            },
+            selected: i == _streamIndex,
+            label: streamText(context.l10n, streamLabel(_streams, i)),
+          ),
+      ],
+    );
   }
 
-  Widget _subtitleMenu() => AppMenuButton<SubtitleChoice>(
-    tooltip: context.l10n.subtitles,
-    onSelected: _chooseSubtitle,
-    icon: Icon(
-      _subChoice is SubtitleChoiceOff
-          ? Icons.subtitles_off_outlined
-          : Icons.subtitles,
-    ),
-    items: _subtitleItems(),
+  VideoMenu _rateMenu() => VideoMenu(
+    label: context.l10n.speed,
+    text: '$_rate×',
+    items: [
+      for (final s in _speeds)
+        AppMenuItem(
+          value: () => _player.setRate(s),
+          selected: s == _rate,
+          label: '$s×',
+        ),
+    ],
   );
 
   List<AppMenuItem<SubtitleChoice>> _subtitleItems() => [
@@ -473,19 +393,26 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                     onToggleFullscreen: _toggleFullscreen,
                     onBack: _exitFullscreen,
                     // 播放中途出错时按钮由外框加上，不重复。
-                    onLeave: videoBarOnPicture(context) && _playerError == null
+                    onLeave: _playerError == null
                         ? () => leaveVideoPage(context)
                         : null,
-                    inlineMenus: material ? const [] : _barMenus(),
+                    inlineMenus: _barMenus(),
                     title: _workTitle,
                     subtitle: _unitTitle,
                     onPrevious: neighbor(-1),
                     onNext: neighbor(1),
-                    actions: material
-                        ? _touchActions(fullscreen: true)
-                        : const [],
-                    menus: material ? const [] : _streamAndRate(),
-                    subtitles: material ? null : _subtitleChoices(),
+                    subtitles: _subtitleChoices(),
+                    // 安卓全屏时清晰度在「⋮」里（画板 A2-17）。
+                    menus: material ? [_rateMenu()] : _streamAndRate(),
+                    more: material
+                        ? switch (_streamMenu()) {
+                            final streams? => _moreMenu([streams]),
+                            null => null,
+                          }
+                        : null,
+                    onEpisodes: material && _playlist != null
+                        ? _showEpisodes
+                        : null,
                   ),
                 ),
               if (_playerError case final message? when fluent)

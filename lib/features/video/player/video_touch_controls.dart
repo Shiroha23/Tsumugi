@@ -40,7 +40,8 @@ class VideoTouchControls extends StatefulWidget {
     this.subtitles,
     this.menus = const [],
     this.inlineMenus = const [],
-    this.actions = const [],
+    this.more,
+    this.onEpisodes,
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
     this.dragSpan = const Duration(seconds: 90),
@@ -59,7 +60,7 @@ class VideoTouchControls extends StatefulWidget {
   /// 全屏顶栏的返回按钮。
   final VoidCallback? onBack;
 
-  /// iPhone 竖屏、不全屏时画面上方的返回按钮；为 null 时画面上方没有按钮。
+  /// 不全屏时画面上方的返回按钮；为 null 时画面上方没有按钮。
   final VoidCallback? onLeave;
   final String? title;
 
@@ -70,17 +71,20 @@ class VideoTouchControls extends StatefulWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
-  /// iOS 全屏时底部控件条里的字幕菜单；没有字幕时为 null。
+  /// 全屏时的字幕菜单：iOS 在底部控件条里，安卓在顶栏；没有字幕时为 null。
   final VideoMenu? subtitles;
 
-  /// iOS 全屏顶栏右侧的菜单（清晰度、倍速）。
+  /// 全屏顶栏右侧直接显示当前值的菜单（倍速，iOS 另有清晰度）。
   final List<VideoMenu> menus;
 
-  /// iPhone 竖屏、不全屏时画面上方右侧的菜单（字幕、「···」）。
+  /// 不全屏时画面上方右侧的菜单（字幕、「更多」）。
   final List<VideoMenu> inlineMenus;
 
-  /// 安卓全屏顶栏右侧的按钮（清晰度、倍速、选集）。
-  final List<Widget> actions;
+  /// 安卓全屏顶栏的「⋮」；没有内容时为 null。
+  final VideoMenu? more;
+
+  /// 安卓全屏顶栏的「选集」；为 null 时没有。
+  final ValueChanged<BuildContext>? onEpisodes;
 
   /// 播放中无操作多久后自动隐藏。
   final Duration hideAfter;
@@ -97,7 +101,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   bool _visible = true;
   Timer? _hideTimer;
 
-  /// iOS 的菜单开着：控件留着，收起后重新计时。
+  /// 菜单开着：控件留着，收起后重新计时。
   bool _menuOpen = false;
 
   /// 横向拖动：起点与目标位置。
@@ -312,7 +316,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     );
   }
 
-  /// 安卓：控件显示时整个画面压暗，按钮与进度条在上面；加载中只有全屏的顶栏。
+  /// 安卓：控件显示时整个画面压暗，按钮与进度条在上面；加载中只有上方的按钮。
   List<Widget> _materialLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
@@ -350,7 +354,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
             ),
           ),
         ),
-      if (widget.fullscreen)
+      if (widget.fullscreen || widget.onLeave != null)
         Positioned(
           left: 0,
           right: 0,
@@ -358,12 +362,21 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           child: AppFade(
             visible: _visible || loading,
             child: VideoOverlayTheme(
-              child: MaterialVideoTopBar(
-                title: widget.title ?? '',
-                subtitle: widget.subtitle ?? '',
-                onBack: widget.onBack,
-                actions: widget.actions,
-              ),
+              child: widget.fullscreen
+                  ? MaterialVideoTopBar(
+                      title: widget.title ?? '',
+                      subtitle: widget.subtitle ?? '',
+                      onBack: widget.onBack,
+                      menus: [?widget.subtitles, ...widget.menus],
+                      onEpisodes: widget.onEpisodes,
+                      more: widget.more,
+                      onMenuOpenChanged: _onMenuOpenChanged,
+                    )
+                  : MaterialVideoInlineBar(
+                      onBack: widget.onLeave!,
+                      menus: widget.inlineMenus,
+                      onMenuOpenChanged: _onMenuOpenChanged,
+                    ),
             ),
           ),
         ),

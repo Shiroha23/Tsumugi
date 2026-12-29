@@ -513,8 +513,8 @@ void main() {
     // 画面高随宽度，都放不下整块信息。
     const sizes = {
       AppPlatformStyle.fluent: [Size(1301, 714), Size(720, 600)],
-      AppPlatformStyle.material: [Size(1280, 700), Size(820, 640)],
-      AppPlatformStyle.cupertino: [Size(1180, 660), Size(820, 640)],
+      AppPlatformStyle.material: [Size(1280, 636), Size(820, 576)],
+      AppPlatformStyle.cupertino: [Size(1180, 604), Size(820, 584)],
     };
     for (final MapEntry(key: style, value: [wide, narrow]) in sizes.entries) {
       for (final size in [wide, narrow]) {
@@ -886,50 +886,78 @@ void main() {
     }
   });
 
-  testWidgets('iPhone 竖屏：加载中、出错、没有剧集时返回按钮一直在画面上', (tester) async {
-    const network = SourceException(SourceErrorCode.network);
-    final never = Completer<Never>();
-    final cases =
-        <
-          (
-            Future<Detail> Function(String)?,
-            Future<MediaContent> Function(String)?,
-          )
-        >[
-          ((_) => never.future, null),
-          ((_) async => throw network, null),
-          ((_) async => const Detail(id: videoItem, title: videoTitle), null),
-          (null, (_) => never.future),
-          (null, (_) async => throw network),
-        ];
-    for (final (index, (detail, content)) in cases.indexed) {
-      tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
-      final (app, _) = await videoApp(
+  for (final style in _phones) {
+    for (final (device, size) in const [
+      ('手机', Size(390, 844)),
+      ('平板横屏', Size(1280, 800)),
+      ('平板竖屏', Size(800, 1280)),
+    ]) {
+      testWidgets('${style.name} $device：没有顶栏；加载中、出错、没有剧集时返回一直在画面上', (
         tester,
-        style: AppPlatformStyle.cupertino,
-        onDetail: detail,
-        onContent: content,
-        app: styledVideoApp(AppPlatformStyle.cupertino, Brightness.light, 1),
-      );
-      final from = app.router.state.uri.path;
-      openItem(app);
-      await pumpFrames(tester, 20);
-      await tester.pump(const Duration(seconds: 5));
-      await pumpFrames(tester, 20);
-      expect(tester.takeException(), isNull, reason: '$index');
-      await shot(tester, find.byKey(videoShotBoundary), 'portrait-ios-$index');
-      final back = findTooltip('返回').hitTestable();
-      expect(back, findsOneWidget, reason: '$index');
-      // 详情取不到时整页没有画面，仍是普通的导航栏。
-      if (index != 1) {
-        expect(tester.getRect(back), const Rect.fromLTWH(12, 58, 44, 44));
-      }
-      await tester.tap(back);
-      await pumpFrames(tester, 20);
-      expect(app.router.state.uri.path, from, reason: '$index');
-      await closeVideoApp(tester, app);
+      ) async {
+        const network = SourceException(SourceErrorCode.network);
+        final never = Completer<Never>();
+        final cases =
+            <
+              (
+                Future<Detail> Function(String)?,
+                Future<MediaContent> Function(String)?,
+              )
+            >[
+              ((_) => never.future, null),
+              ((_) async => throw network, null),
+              (
+                (_) async => const Detail(id: videoItem, title: videoTitle),
+                null,
+              ),
+              (null, (_) => never.future),
+              (null, (_) async => throw network),
+            ];
+        for (final (index, (detail, content)) in cases.indexed) {
+          tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
+          final (app, _) = await videoApp(
+            tester,
+            style: style,
+            size: size,
+            onDetail: detail,
+            onContent: content,
+            app: styledVideoApp(style, Brightness.light, 1),
+          );
+          tester.view.display.size = size;
+          addTearDown(tester.view.display.reset);
+          final from = app.router.state.uri.path;
+          openItem(app);
+          await pumpFrames(tester, 20);
+          await tester.pump(const Duration(seconds: 5));
+          await pumpFrames(tester, 20);
+          expect(tester.takeException(), isNull, reason: '$index');
+          await shot(
+            tester,
+            find.byKey(videoShotBoundary),
+            'bar-${style.name}-${size.width.toInt()}-$index',
+          );
+          final back = findTooltip('返回').hitTestable();
+          expect(back, findsOneWidget, reason: '$index');
+          // 详情取不到时整页没有画面，仍是普通的顶栏。
+          if (index != 1) {
+            expect(
+              tester.getRect(back),
+              style == AppPlatformStyle.cupertino
+                  ? const Rect.fromLTWH(12, 58, 44, 44)
+                  // 量到的是图标，触控区四边各多 12。
+                  : const Rect.fromLTWH(4, 58, 48, 48).deflate(12),
+              reason: '$index',
+            );
+            expect(find.byType(AppBar), findsNothing, reason: '$index');
+          }
+          await tester.tap(back);
+          await pumpFrames(tester, 20);
+          expect(app.router.state.uri.path, from, reason: '$index');
+          await closeVideoApp(tester, app);
+        }
+      });
     }
-  });
+  }
 
   testWidgets('手机：播放出错时横过来也全屏，重试后接着播', (tester) async {
     var fail = true;
@@ -963,8 +991,7 @@ void main() {
       final (app, _) = await videoApp(
         tester,
         style: style,
-        // iPhone 没有标题栏，同样高的窗口下方更宽裕。
-        size: Size(390, style == AppPlatformStyle.cupertino ? 344 : 400),
+        size: const Size(390, 344),
         app: styledVideoApp(style, Brightness.light, 1),
       );
       tester.view.display.size = const Size(390, 844);
