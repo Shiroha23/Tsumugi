@@ -133,6 +133,10 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     _ => null,
   };
 
+  /// 最近一次调节的结果，提示淡出时用。
+  VideoLevel _lastLevel = VideoLevel.brightness;
+  double _lastValue = 0;
+
   /// 控件是否显示：调亮度与音量时让出画面。
   bool get _shown => _visible && _levelValue == null;
 
@@ -313,6 +317,10 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   }
 
   void _endLevel() {
+    if (_levelValue case final value?) {
+      _lastLevel = _level!;
+      _lastValue = value;
+    }
     _levelGesture++;
     _level = null;
     _levelFrom = null;
@@ -405,16 +413,19 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                   ),
                 ),
               ),
-            if (_levelValue case final value?)
-              Align(
-                alignment: const Alignment(0, -0.7),
-                child: IgnorePointer(
-                  child: _LevelBadge(
-                    key: const ValueKey('video-level-indicator'),
-                    level: _level!,
-                    value: value,
-                    material: material,
-                  ),
+            if (material)
+              if (_levelValue case final value?)
+                _levelBadge(_level!, value, material: true)
+              else
+                const SizedBox.shrink()
+            else if (widget.levels != null && widget.fullscreen)
+              CupertinoControlsFade(
+                visible: _levelValue != null,
+                keepAlive: AppNativeControls.of(context),
+                child: _levelBadge(
+                  _level ?? _lastLevel,
+                  _levelValue ?? _lastValue,
+                  material: false,
                 ),
               ),
             if (_boostFrom != null)
@@ -584,6 +595,22 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     ];
   }
 
+  Widget _levelBadge(
+    VideoLevel level,
+    double value, {
+    required bool material,
+  }) => Align(
+    alignment: const Alignment(0, -0.7),
+    child: IgnorePointer(
+      child: _LevelBadge(
+        key: const ValueKey('video-level-indicator'),
+        level: level,
+        value: value,
+        material: material,
+      ),
+    ),
+  );
+
   void _onScrub(Duration at) {
     _hideTimer?.cancel();
     setState(() => _scrub = at.inMilliseconds / 1000);
@@ -599,7 +626,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 String _rateLabel(double rate) =>
     rate == rate.roundToDouble() ? '${rate.toInt()}x' : '${rate}x';
 
-/// 图标加一条横条，外观同 [_Badge]；调节时放在上方，不挡画面中间。
+/// 图标加一条横条；调节时放在上方，不挡画面中间。
+/// Android 的外观同 [_Badge]，iOS 为玻璃胶囊（ios.md §5.20「上下滑动」）。
 class _LevelBadge extends StatelessWidget {
   const _LevelBadge({
     super.key,
@@ -629,45 +657,49 @@ class _LevelBadge extends StatelessWidget {
         l10n.volume,
       ),
     };
-    return Semantics(
-      label: label,
-      value: '${(value * 100).round()}%',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xAA000000),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              Icon(icon, size: 20, color: Colors.white),
-              SizedBox(
-                width: 120,
-                height: 4,
-                child: DecoratedBox(
-                  decoration: const ShapeDecoration(
-                    color: Color(0x4DFFFFFF),
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          Icon(icon, size: 20, color: Colors.white),
+          SizedBox(
+            width: 120,
+            height: 4,
+            child: DecoratedBox(
+              decoration: const ShapeDecoration(
+                color: Color(0x4DFFFFFF),
+                shape: StadiumBorder(),
+              ),
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: value,
+                child: const DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: Colors.white,
                     shape: StadiumBorder(),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: value,
-                    child: const DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: Colors.white,
-                        shape: StadiumBorder(),
-                      ),
-                    ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
+    );
+    return Semantics(
+      label: label,
+      value: '${(value * 100).round()}%',
+      child: material
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xAA000000),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: content,
+            )
+          // 调节时没有压暗层，用阅读器那种着色的玻璃。
+          : CupertinoGlass(style: CupertinoGlassStyle.dark, child: content),
     );
   }
 }

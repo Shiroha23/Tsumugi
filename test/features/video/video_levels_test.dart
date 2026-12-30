@@ -1,13 +1,16 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cupertino_native_better/cupertino_native_better.dart' as n;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/features/common/cupertino_media_controls.dart';
 import 'package:tsumugi/features/video/player/video_levels.dart';
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_touch_controls.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
 import '../../shot_fonts.dart';
@@ -47,6 +50,7 @@ void main() {
     bool fullscreen = true,
     bool loading = false,
     AppPlatformStyle style = AppPlatformStyle.material,
+    bool native = false,
     FakePlayback? playback,
     _FakeLevels? levels,
   }) async {
@@ -66,16 +70,19 @@ void main() {
         debugShowCheckedModeBanner: false,
         home: AppPlatformStyleScope(
           style: style,
-          child: ColoredBox(
-            color: const Color(0xFF5B7C99),
-            child: VideoTouchControls(
-              playback: playback,
-              levels: levels,
-              loading: loading,
-              fullscreen: fullscreen,
-              title: '作品',
-              onToggleFullscreen: () {},
-              onBack: () {},
+          child: AppNativeControlsScope(
+            enabled: native,
+            child: ColoredBox(
+              color: const Color(0xFF5B7C99),
+              child: VideoTouchControls(
+                playback: playback,
+                levels: levels,
+                loading: loading,
+                fullscreen: fullscreen,
+                title: '作品',
+                onToggleFullscreen: () {},
+                onBack: () {},
+              ),
             ),
           ),
         ),
@@ -126,6 +133,74 @@ void main() {
     expect(playback.calls, isEmpty);
     await tester.pumpAndSettle(const Duration(seconds: 4));
   });
+
+  testWidgets('iOS：提示是玻璃胶囊，淡入淡出，淡出时数值不变', (tester) async {
+    await pump(tester, style: AppPlatformStyle.cupertino);
+    expect(find.byKey(indicator), findsNothing);
+    final gesture = await start(tester, const Offset(600, 200));
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    double alpha() => tester
+        .widget<ColoredBox>(
+          find.descendant(
+            of: find.byKey(indicator),
+            matching: find.byType(ColoredBox),
+          ),
+        )
+        .color
+        .a;
+    double filled() => tester
+        .widget<FractionallySizedBox>(
+          find.descendant(
+            of: find.byKey(indicator),
+            matching: find.byType(FractionallySizedBox),
+          ),
+        )
+        .widthFactor!;
+    final full = CupertinoGlassStyle.dark.color.a;
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(alpha(), inExclusiveRange(0, full));
+    await tester.pumpAndSettle();
+    expect(alpha(), moreOrLessEquals(full, epsilon: .01));
+    expect(tester.getSize(find.byKey(indicator)), const Size(176, 36));
+    final value = filled();
+    expect(value, greaterThan(.5));
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(alpha(), inExclusiveRange(0, full));
+    expect(filled(), value);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(indicator), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('iOS 26：提示是着色的系统玻璃，隐藏后留着', (tester) async {
+    await pump(tester, style: AppPlatformStyle.cupertino, native: true);
+    // 控件包在调试模式下等 0.5 秒才创建原生视图。
+    await tester.pump(const Duration(milliseconds: 600));
+    Finder glass({bool skipOffstage = true}) => find.descendant(
+      of: find.byKey(indicator, skipOffstage: skipOffstage),
+      matching: find.byType(n.LiquidGlassContainer, skipOffstage: skipOffstage),
+      skipOffstage: skipOffstage,
+    );
+    expect(glass(), findsNothing);
+    expect(glass(skipOffstage: false), findsOneWidget);
+    final gesture = await start(tester, const Offset(200, 200));
+    await tester.pumpAndSettle();
+    final config = tester.widget<n.LiquidGlassContainer>(glass()).config;
+    expect(config.effect, n.CNGlassEffect.regular);
+    expect(config.appearance, n.CNGlassAppearance.dark);
+    expect(config.tint, CupertinoGlass.nativeTint);
+    expect(tester.getSize(glass()), const Size(176, 36));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(glass(), findsNothing);
+    expect(glass(skipOffstage: false), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('不全屏、加载中、从上下边缘开始、设备不能调时都不起作用', (tester) async {
     Future<void> expectIgnored(_FakeLevels levels, Offset at) async {
