@@ -1,8 +1,10 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoButton, CupertinoTheme;
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_motion.dart';
@@ -278,6 +280,44 @@ class CupertinoControlButton extends StatelessWidget {
               child: child,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20、§5.21）。
+class CupertinoDarkMenuButton extends StatelessWidget {
+  const CupertinoDarkMenuButton({
+    super.key,
+    required this.label,
+    required this.items,
+    this.onOpenChanged,
+    required this.builder,
+  });
+
+  final String label;
+  final List<AppMenuItem<VoidCallback>> items;
+  final ValueChanged<bool>? onOpenChanged;
+  final Widget Function(VoidCallback? open) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = appThemeOf(context, Brightness.dark);
+    // 主题会带上自己的图标颜色；按钮仍用控件条的白色。
+    final icons = IconTheme.of(context);
+    return Theme(
+      data: dark,
+      // 外面已有 CupertinoTheme 时，Theme 不会改它的明暗。
+      child: CupertinoTheme(
+        data: MaterialBasedCupertinoThemeData(materialTheme: dark),
+        child: AppMenuButton<VoidCallback>(
+          tooltip: label,
+          items: items,
+          onSelected: (choose) => choose(),
+          onOpenChanged: onOpenChanged,
+          triggerBuilder: (open) =>
+              IconTheme(data: icons, child: builder(open)),
         ),
       ),
     );

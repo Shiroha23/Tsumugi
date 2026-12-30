@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoActionSheet, CupertinoAlertDialog, CupertinoMenuItem;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,6 +60,7 @@ void main() {
     WidgetTester tester, {
     SessionPersistence? persistence,
     bool fluent = false,
+    bool cupertino = false,
   }) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
@@ -76,6 +79,11 @@ void main() {
                 child: f.FluentApp(home: SourcesPage()),
               )
             // 与外壳一样，页面外还有一层 Scaffold。
+            : cupertino
+            ? const AppPlatformStyleScope(
+                style: AppPlatformStyle.cupertino,
+                child: MaterialApp(home: Scaffold(body: SourcesPage())),
+              )
             : const MaterialApp(home: Scaffold(body: SourcesPage())),
       ),
     );
@@ -154,6 +162,25 @@ void main() {
     expect(find.text('删除'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    await unmount(tester);
+  });
+
+  testWidgets('iOS：点行从该行弹出菜单，不是底部的操作表', (tester) async {
+    await tester.runAsync(
+      () => registry.importText(fixture('declarative_comic.json')),
+    );
+    await pumpPage(tester, cupertino: true);
+    final row = tester.getRect(find.text('示例漫画'));
+    await tester.tap(find.text('示例漫画'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoMenuItem), findsWidgets);
+    expect(find.byType(CupertinoActionSheet), findsNothing);
+    final delete = find.widgetWithText(CupertinoMenuItem, '删除');
+    expect(tester.getRect(delete).top, lessThan(row.bottom + 400));
+    // 删除仍要确认。
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
     await unmount(tester);
   });
 

@@ -40,7 +40,8 @@ class CupertinoReaderFrame extends StatefulWidget {
     required this.subtitle,
     required this.settingsIcon,
     required this.onContents,
-    required this.onSettings,
+    this.onSettings,
+    this.settings,
     required this.controls,
     this.dim = false,
     this.badge,
@@ -59,7 +60,10 @@ class CupertinoReaderFrame extends StatefulWidget {
   final String subtitle;
   final IconData settingsIcon;
   final VoidCallback onContents;
-  final VoidCallback onSettings;
+  final VoidCallback? onSettings;
+
+  /// 设置只有几项时从按钮处弹出菜单，不用表单；非空时不用 [onSettings]。
+  final List<AppMenuItem<VoidCallback>>? settings;
   final Widget controls;
 
   /// 正文是图片，可能很亮：iOS 26 起显示控件时压暗（ios.md §5.21「材质」）。
@@ -187,6 +191,13 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
     );
   }
 
+  Widget _settingsButton(BuildContext context, VoidCallback? onPressed) =>
+      CupertinoControlIcon(
+        label: context.l10n.readingSettings,
+        icon: widget.settingsIcon,
+        onPressed: onPressed,
+      );
+
   /// 标题在屏幕正中，两侧各让出较宽一侧（目录与设置，88）的位置。
   Widget _topBar(BuildContext context) => Stack(
     alignment: Alignment.center,
@@ -212,11 +223,14 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
                   icon: Icons.format_list_bulleted_rounded,
                   onPressed: widget.onContents,
                 ),
-                CupertinoControlIcon(
-                  label: context.l10n.readingSettings,
-                  icon: widget.settingsIcon,
-                  onPressed: widget.onSettings,
-                ),
+                if (widget.settings case final items?)
+                  CupertinoDarkMenuButton(
+                    label: context.l10n.readingSettings,
+                    items: items,
+                    builder: (open) => _settingsButton(context, open),
+                  )
+                else
+                  _settingsButton(context, widget.onSettings),
               ],
             ),
           ),

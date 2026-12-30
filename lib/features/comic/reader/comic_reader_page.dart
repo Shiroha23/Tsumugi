@@ -910,10 +910,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       subtitle: unit?.title ?? readerChapterStatus(detail, context.l10n),
       settingsIcon: Icons.tune_rounded,
       onContents: _showContents,
-      onSettings: () => showCupertinoGroupedSheet<void>(
-        context,
-        builder: (_) => const _CupertinoSettings(),
-      ),
+      settings: _settingsMenu(),
       badge: count == 0
           ? null
           : _PageBadge(
@@ -944,6 +941,34 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       ),
       body: body,
     );
+  }
+
+  /// iOS 的阅读设置：翻页方式三选一，加「自动进入下一章」（ios.md §5.21）。
+  List<AppMenuItem<VoidCallback>> _settingsMenu() {
+    final l10n = context.l10n;
+    final prefs =
+        ref.watch(readerSettingsProvider).value ?? const ReaderPreferences();
+    final notifier = ref.read(readerSettingsProvider.notifier);
+    return [
+      for (final (mode, label) in [
+        (ReaderMode.rightToLeft, l10n.rtlPaging),
+        (ReaderMode.leftToRight, l10n.ltrPaging),
+        (ReaderMode.vertical, l10n.verticalScroll),
+      ])
+        AppMenuItem(
+          value: () => notifier.setMode(mode),
+          label: label,
+          selected: prefs.mode == mode,
+        ),
+      AppMenuItem(
+        value: () => notifier.change(
+          (p) => p.copyWith(autoNextChapter: !p.autoNextChapter),
+        ),
+        label: l10n.autoNextChapter,
+        selected: prefs.autoNextChapter,
+        dividerBefore: true,
+      ),
+    ];
   }
 
   bool get _cupertino =>
@@ -1514,61 +1539,6 @@ class _SettingsSheet extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// iOS 的阅读设置（ios.md §5.21）。
-class _CupertinoSettings extends ConsumerWidget {
-  const _CupertinoSettings();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prefs =
-        ref.watch(readerSettingsProvider).value ?? const ReaderPreferences();
-    final notifier = ref.read(readerSettingsProvider.notifier);
-    return CupertinoSheetBody(
-      title: context.l10n.readingSettings,
-      children: [
-        CupertinoGroup(
-          title: context.l10n.pageDirection,
-          children: [
-            for (final (mode, label, spoken) in [
-              (
-                ReaderMode.rightToLeft,
-                context.l10n.rtlPagingShort,
-                context.l10n.rtlPaging,
-              ),
-              (
-                ReaderMode.leftToRight,
-                context.l10n.ltrPagingShort,
-                context.l10n.ltrPaging,
-              ),
-              (
-                ReaderMode.vertical,
-                context.l10n.verticalScroll,
-                context.l10n.verticalScroll,
-              ),
-            ])
-              CupertinoGroupRow(
-                title: Text(label, semanticsLabel: spoken),
-                checked: prefs.mode == mode,
-                onTap: () => notifier.setMode(mode),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        CupertinoGroup(
-          children: [
-            AppSwitchTile(
-              title: Text(context.l10n.autoNextChapter),
-              value: prefs.autoNextChapter,
-              onChanged: (v) =>
-                  notifier.change((p) => p.copyWith(autoNextChapter: v)),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

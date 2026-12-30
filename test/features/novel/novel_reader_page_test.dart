@@ -319,8 +319,8 @@ void main() {
     await tester.tap(find.text('宋体 / 衬线'));
     await tester.pumpAndSettle();
     expect(prefs().font, NovelFont.serif);
-    await tester.tap(findTooltip('返回').last);
-    await tester.pumpAndSettle();
+    // 菜单选完即收起，仍在设置的第一级。
+    expect(find.text('宋体 / 衬线'), findsNothing);
     expect(find.text('宋体'), findsOneWidget);
 
     expect(find.text('20'), findsOneWidget);

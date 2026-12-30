@@ -16,6 +16,7 @@ import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/app_structure.dart';
 import '../../shared/source_error_text.dart';
+import '../common/cupertino_media_controls.dart';
 import 'fluent_horizontal_scroll.dart';
 import 'material_source_app.dart';
 import 'source_app_controller.dart';
@@ -119,6 +120,7 @@ class SourceAppFilters extends StatelessWidget {
     await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
+      grouped: cupertino,
       builder: (sheetContext) => Consumer(
         builder: (sheetContext, ref, _) {
           sheetRoute = ModalRoute.of(sheetContext);
@@ -146,41 +148,35 @@ class SourceAppFilters extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    if (AppPlatformStyle.of(sheetContext) ==
-                        AppPlatformStyle.material) ...[
-                      SizedBox(width: materialSourceGutter(sheetContext)),
-                      Expanded(
-                        child: Text(
-                          context.l10n.moreFilters,
-                          style: Theme.of(sheetContext).textTheme.titleLarge,
+                if (cupertino)
+                  CupertinoSheetHeader(title: context.l10n.filter)
+                else
+                  Row(
+                    children: [
+                      if (AppPlatformStyle.of(sheetContext) ==
+                          AppPlatformStyle.material) ...[
+                        SizedBox(width: materialSourceGutter(sheetContext)),
+                        Expanded(
+                          child: Text(
+                            context.l10n.moreFilters,
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
                         ),
-                      ),
-                    ] else ...[
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
-                          cupertino
-                              ? context.l10n.filter
-                              : context.l10n.moreFilters,
-                          style: cupertino
-                              ? AppTypography.of(sheetContext).groupTitle
-                              : null,
-                        ),
+                      ] else ...[
+                        const SizedBox(width: 16),
+                        Expanded(child: Text(context.l10n.moreFilters)),
+                      ],
+                      AppIconButton(
+                        label: context.l10n.close,
+                        onPressed: close,
+                        icon: const Icon(Icons.close),
                       ),
                     ],
-                    AppIconButton(
-                      label: context.l10n.close,
-                      onPressed: close,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
+                  ),
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: EdgeInsets.only(bottom: cupertino ? 24 : 8),
                     children: [
                       for (final (index, _) in view.filters.indexed.skip(
                         cupertino ? 1 : 3,

@@ -1,9 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme.dart' show appThemeOf;
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
@@ -400,7 +398,6 @@ class CupertinoVideoInlineBar extends StatelessWidget {
   );
 }
 
-/// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20）。
 class _VideoMenuButton extends StatelessWidget {
   const _VideoMenuButton({
     super.key,
@@ -414,26 +411,12 @@ class _VideoMenuButton extends StatelessWidget {
   final Widget Function(VoidCallback? open) builder;
 
   @override
-  Widget build(BuildContext context) {
-    final dark = appThemeOf(context, Brightness.dark);
-    // 主题会带上自己的图标颜色；按钮仍用控件条的白色。
-    final icons = IconTheme.of(context);
-    return Theme(
-      data: dark,
-      // 外面已有 CupertinoTheme 时，Theme 不会改它的明暗。
-      child: CupertinoTheme(
-        data: MaterialBasedCupertinoThemeData(materialTheme: dark),
-        child: AppMenuButton<VoidCallback>(
-          tooltip: menu.label,
-          items: menu.items,
-          onSelected: (choose) => choose(),
-          onOpenChanged: onOpenChanged,
-          triggerBuilder: (open) =>
-              IconTheme(data: icons, child: builder(open)),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CupertinoDarkMenuButton(
+    label: menu.label,
+    items: menu.items,
+    onOpenChanged: onOpenChanged,
+    builder: builder,
+  );
 }
 
 /// 顶部右侧的文字胶囊：清晰度。

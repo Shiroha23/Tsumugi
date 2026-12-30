@@ -298,35 +298,42 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
       onAction: () => _remove(source, _deleteDownloads),
       child: AppActionRegion(
         onContextMenu: showActions,
-        child: CupertinoGroupRow(
-          minHeight: 64,
-          trailingInset: CupertinoGroupRow.switchInset,
-          leading: SourceMonogram(name: source.name, size: 32),
-          title: Text(
-            source.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        child: Builder(
+          builder: (row) => CupertinoGroupRow(
+            minHeight: 64,
+            trailingInset: CupertinoGroupRow.switchInset,
+            leading: SourceMonogram(name: source.name, size: 32),
+            title: Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              _loadError(source, context.l10n) ??
+                  (cleared
+                      ? context.l10n.cookiesCleared
+                      : _sourceSubtitle(source, status, context.l10n)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: m == null
+                  ? TextStyle(color: AppleColors.red.resolveFrom(context))
+                  : null,
+            ),
+            trailing: AppSwitch(
+              value: source.enabled,
+              semanticLabel: context.l10n.enableNamed(source.name),
+              onChanged: m == null
+                  ? null
+                  : (v) => ref
+                        .read(sourceRegistryProvider)
+                        .setEnabled(source.id, v),
+            ),
+            // 点开看操作用菜单，不用操作表（HIG「Action sheets」）。
+            onTap: () {
+              final box = row.findRenderObject()! as RenderBox;
+              showActions(box.localToGlobal(box.size.center(Offset.zero)));
+            },
           ),
-          subtitle: Text(
-            _loadError(source, context.l10n) ??
-                (cleared
-                    ? context.l10n.cookiesCleared
-                    : _sourceSubtitle(source, status, context.l10n)),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: m == null
-                ? TextStyle(color: AppleColors.red.resolveFrom(context))
-                : null,
-          ),
-          trailing: AppSwitch(
-            value: source.enabled,
-            semanticLabel: context.l10n.enableNamed(source.name),
-            onChanged: m == null
-                ? null
-                : (v) =>
-                      ref.read(sourceRegistryProvider).setEnabled(source.id, v),
-          ),
-          onTap: showActions,
         ),
       ),
     );

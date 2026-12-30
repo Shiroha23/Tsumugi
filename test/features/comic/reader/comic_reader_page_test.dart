@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
@@ -774,13 +773,16 @@ void main() {
 
     await tester.tap(findTooltip('阅读设置'));
     await settle(tester);
-    await tester.tap(find.text('右→左翻页'));
+    // 从按钮弹出菜单，不是底部表单。
+    expect(findTooltip('关闭'), findsNothing);
+    await tester.tap(find.text('从右往左翻页'));
     await settle(tester);
-
-    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.tap(findTooltip('阅读设置'));
     await settle(tester);
-    await tester.tap(findTooltip('关闭'));
+    await tester.tap(find.text('自动进入下一章'));
     await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('自动进入下一章'), findsNothing);
 
     expect(prefs.value.mode, ReaderMode.rightToLeft);
     expect(prefs.value.autoNextChapter, isTrue);

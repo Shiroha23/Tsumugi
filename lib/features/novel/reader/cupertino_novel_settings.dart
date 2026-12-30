@@ -15,17 +15,13 @@ Future<bool?> showCupertinoNovelSettings(BuildContext context) =>
 
 enum _Page {
   root,
-  font,
   spacing,
-  margin,
-  mode;
+  margin;
 
   String title(AppLocalizations l10n) => switch (this) {
     root => l10n.readingSettings,
-    font => l10n.font,
     spacing => l10n.spacing,
     margin => l10n.pageMargins,
-    mode => l10n.pageTurning,
   };
 }
 
@@ -65,14 +61,6 @@ class _SettingsState extends ConsumerState<_Settings> {
             ),
       children: switch (_page) {
         _Page.root => _root(prefs, change),
-        _Page.font => [
-          _choices(
-            NovelFont.values,
-            prefs.font,
-            (font) => font.label(context.l10n),
-            (font) => change(prefs.copyWith(font: font)),
-          ),
-        ],
         _Page.spacing => [
           CupertinoGroup(
             children: [
@@ -113,14 +101,6 @@ class _SettingsState extends ConsumerState<_Settings> {
                     change(prefs.copyWith(margin: v.roundToDouble())),
               ),
             ],
-          ),
-        ],
-        _Page.mode => [
-          _choices(
-            const [NovelReaderMode.paged, NovelReaderMode.scroll],
-            prefs.mode,
-            (mode) => mode.label(context.l10n),
-            (mode) => change(prefs.copyWith(mode: mode)),
           ),
         ],
       },
@@ -194,11 +174,17 @@ class _SettingsState extends ConsumerState<_Settings> {
       ),
       CupertinoGroup(
         children: [
+          _choices(
+            context.l10n.font,
+            prefs.font.shortLabel(context.l10n),
+            NovelFont.values,
+            prefs.font,
+            (font) => font.label(context.l10n),
+            (font) => change(prefs.copyWith(font: font)),
+          ),
           for (final (page, value) in [
-            (_Page.font, prefs.font.shortLabel(context.l10n)),
             (_Page.spacing, null),
             (_Page.margin, margin == 24 ? context.l10n.standard : '$margin'),
-            (_Page.mode, prefs.mode.label(context.l10n)),
           ])
             CupertinoGroupRow(
               title: Text(page.title(context.l10n)),
@@ -206,25 +192,48 @@ class _SettingsState extends ConsumerState<_Settings> {
               disclosure: true,
               onTap: () => _open(page),
             ),
+          _choices(
+            context.l10n.pageTurning,
+            prefs.mode.label(context.l10n),
+            const [NovelReaderMode.paged, NovelReaderMode.scroll],
+            prefs.mode,
+            (mode) => mode.label(context.l10n),
+            (mode) => change(prefs.copyWith(mode: mode)),
+          ),
         ],
       ),
     ];
   }
 
+  /// 选项少的行直接弹出菜单，不再进下一级（HIG「Pop-up buttons」）。
   Widget _choices<T>(
+    String title,
+    String current,
     List<T> values,
     T selected,
     String Function(T) label,
     ValueChanged<T> onPick,
-  ) => CupertinoGroup(
-    children: [
+  ) => AppMenuButton<T>(
+    tooltip: title,
+    items: [
       for (final value in values)
-        CupertinoGroupRow(
-          title: Text(label(value)),
-          checked: value == selected,
-          onTap: () => onPick(value),
+        AppMenuItem(
+          value: value,
+          label: label(value),
+          selected: value == selected,
         ),
     ],
+    onSelected: onPick,
+    triggerBuilder: (open) => CupertinoGroupRow(
+      title: Text(title),
+      value: current,
+      trailing: AppIcon(
+        Icons.unfold_more_rounded,
+        size: 16,
+        color: CupertinoColors.tertiaryLabel.resolveFrom(context),
+      ),
+      onTap: open,
+    ),
   );
 }
 
