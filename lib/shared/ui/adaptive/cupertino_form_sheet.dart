@@ -1,9 +1,10 @@
 part of 'adaptive.dart';
 
-/// 底部表单的卡片（docs/design/ios.md §4.7）：距屏幕边 8、圆角 38，顶部有抓手；
-/// 下面两角贴着屏幕角时与屏幕圆角同心。键盘弹出时停在键盘上方。
-class _CupertinoSheetCard extends StatefulWidget {
-  const _CupertinoSheetCard({required this.child});
+/// 浮在页面上的卡片（docs/design/ios.md §4.7）：底部表单与视频的详情面板。距屏幕边 8、
+/// 圆角 38，贴着屏幕角时与屏幕圆角同心，键盘弹出时停在键盘上方。iOS 26 起底板是液态玻璃，
+/// 更早的系统是 [color] 实底。
+class CupertinoFloatingCard extends StatefulWidget {
+  const CupertinoFloatingCard({super.key, this.color, required this.child});
 
   static const barrier = c.CupertinoDynamicColor.withBrightness(
     color: Color(0x33000000),
@@ -12,14 +13,16 @@ class _CupertinoSheetCard extends StatefulWidget {
 
   static const _margin = 8.0;
 
+  /// iOS 26 以前的底色，缺省为 `systemGroupedBackground`。
+  final Color? color;
   final Widget child;
 
   @override
-  State<_CupertinoSheetCard> createState() => _CupertinoSheetCardState();
+  State<CupertinoFloatingCard> createState() => _CupertinoFloatingCardState();
 }
 
-class _CupertinoSheetCardState extends State<_CupertinoSheetCard> {
-  static const _margin = _CupertinoSheetCard._margin;
+class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
+  static const _margin = CupertinoFloatingCard._margin;
   static const _radius = 38.0;
   static const _display = OptionalMethodChannel('io.github.tsumugi/display');
 
@@ -57,9 +60,17 @@ class _CupertinoSheetCardState extends State<_CupertinoSheetCard> {
 
   Widget _card(BuildContext context, double width) {
     final media = MediaQuery.of(context);
-    final radius = BorderRadius.vertical(
-      top: const Radius.circular(_radius),
-      bottom: Radius.circular(_bottomRadius(media, width)),
+    final corner = _bottomRadius(media, width);
+    final content = MediaQuery(
+      // 内容自己在底部留 24；卡片又高出 8，只补安全区多出的部分。
+      data: media
+          .removeViewInsets(removeBottom: true)
+          .copyWith(
+            padding: media.padding.copyWith(
+              bottom: math.max(0, media.padding.bottom - _margin - 24),
+            ),
+          ),
+      child: widget.child,
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -68,50 +79,46 @@ class _CupertinoSheetCardState extends State<_CupertinoSheetCard> {
         _margin,
         _margin + media.viewInsets.bottom,
       ),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(borderRadius: radius),
-          shadows: const [
-            BoxShadow(
-              color: Color(0x1F000000),
-              offset: Offset(0, -8),
-              blurRadius: 40,
-            ),
-          ],
-        ),
-        child: ClipRSuperellipse(
-          borderRadius: radius,
-          child: Material(
-            color: c.CupertinoColors.systemGroupedBackground.resolveFrom(
-              context,
-            ),
-            child: MediaQuery(
-              // 内容自己在底部留 24；卡片又高出 8，只补安全区多出的部分。
-              data: media
-                  .removeViewInsets(removeBottom: true)
-                  .copyWith(
-                    padding: media.padding.copyWith(
-                      bottom: math.max(0, media.padding.bottom - _margin - 24),
-                    ),
-                  ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    key: const ValueKey('sheet-grabber'),
-                    width: 36,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: ShapeDecoration(
-                      color: c.CupertinoColors.systemGrey3.resolveFrom(context),
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                  Flexible(child: widget.child),
-                ],
+      child: AppNativeControls.of(context)
+          // 系统的玻璃四个角只能同一个圆角，上面两角跟着下面的（§4.7）。
+          ? CupertinoGlassSurface(
+              radius: corner,
+              // 空白处也要接住点按，否则会穿到遮罩上把表单关掉。
+              child: MetaData(
+                behavior: HitTestBehavior.opaque,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: content,
+                ),
               ),
-            ),
+            )
+          : _solid(context, corner, content),
+    );
+  }
+
+  Widget _solid(BuildContext context, double corner, Widget content) {
+    final radius = BorderRadius.vertical(
+      top: const Radius.circular(_radius),
+      bottom: Radius.circular(corner),
+    );
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(borderRadius: radius),
+        shadows: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            offset: Offset(0, -8),
+            blurRadius: 40,
           ),
+        ],
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: radius,
+        child: Material(
+          color:
+              widget.color ??
+              c.CupertinoColors.systemGroupedBackground.resolveFrom(context),
+          child: content,
         ),
       ),
     );

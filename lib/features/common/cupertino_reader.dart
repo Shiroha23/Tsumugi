@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,13 +28,34 @@ String readerChapterStatus(
   _ => l10n.chapterListLoadingEllipsis,
 };
 
+/// 几行像素（RGBA）的平均亮度是否偏亮。[before] 是上次的结果，在分界附近不来回变。
+@visibleForTesting
+bool readerPictureIsBright(
+  ByteData pixels, {
+  required int width,
+  required int fromRow,
+  required int toRow,
+  bool? before,
+}) {
+  final (start, end) = (fromRow * width * 4, toRow * width * 4);
+  var sum = 0.0;
+  for (var i = start; i < end; i += 4) {
+    sum +=
+        .2126 * pixels.getUint8(i) +
+        .7152 * pixels.getUint8(i + 1) +
+        .0722 * pixels.getUint8(i + 2);
+  }
+  final luma = sum / ((end - start) / 4) / 255;
+  return luma > (before == null ? .5 : (before ? .45 : .55));
+}
+
 /// 阅读器的骨架：正文铺满，控件显示时上方三个、下方一条浮动控件，状态栏一起变化。
 class CupertinoReaderFrame extends StatefulWidget {
   const CupertinoReaderFrame({
     super.key,
     required this.background,
     required this.pageTheme,
-    required this.glass,
+    this.glass,
     required this.focusNode,
     required this.onKeyEvent,
     required this.body,
@@ -43,7 +67,6 @@ class CupertinoReaderFrame extends StatefulWidget {
     this.onSettings,
     this.settings,
     required this.controls,
-    this.dim = false,
     this.badge,
   });
 
@@ -51,7 +74,10 @@ class CupertinoReaderFrame extends StatefulWidget {
 
   /// 正文与状态栏按它的明暗配色。
   final ThemeData pageTheme;
-  final CupertinoGlassStyle glass;
+
+  /// 控件的深浅。正文是图片时为 null：iOS 26 起跟着控件后面的画面，更早的系统
+  /// 跟着系统外观（ios.md §5.21「材质」）。
+  final CupertinoGlassStyle? glass;
   final FocusNode focusNode;
   final FocusOnKeyEventCallback onKeyEvent;
   final Widget body;
@@ -64,10 +90,7 @@ class CupertinoReaderFrame extends StatefulWidget {
 
   /// 设置只有几项时从按钮处弹出菜单，不用表单；非空时不用 [onSettings]。
   final List<AppMenuItem<VoidCallback>>? settings;
-  final Widget controls;
-
-  /// 正文是图片，可能很亮：iOS 26 起显示控件时压暗（ios.md §5.21「材质」）。
-  final bool dim;
+  final Widget Function(CupertinoGlassStyle glass) controls;
 
   /// 控件隐藏时右下角的页码。
   final Widget? badge;
@@ -80,6 +103,17 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
   Size? _size;
   double _top = 0;
 
+  final _body = GlobalKey();
+  Timer? _watch;
+  bool _measuring = false;
+
+  /// 上方与下方控件后面的画面是否偏亮；还没量过时为 null。
+  bool? _topBright;
+  bool? _bottomBright;
+
+  bool get _followsPicture =>
+      widget.glass == null && AppNativeControls.of(context);
+
   @override
   void initState() {
     super.initState();
@@ -87,15 +121,82 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateWatch();
+  }
+
+  /// 系统的玻璃会随后面的画面变浅或变深，但不告诉 Flutter；图标是 Flutter 画的，
+  /// 只好自己量画面的亮度，让玻璃与图标用同一个结果。
+  void _updateWatch() {
+    if (!_followsPicture || !widget.showControls) {
+      _watch?.cancel();
+      _watch = null;
+    } else if (_watch == null) {
+      _watch = Timer.periodic(
+        const Duration(milliseconds: 400),
+        (_) => _measure(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+  }
+
+  Future<void> _measure() async {
+    if (!mounted || _measuring || _watch == null) return;
+    final body = _body.currentContext?.findRenderObject();
+    if (body is! RenderRepaintBoundary || !body.hasSize) return;
+    if (kDebugMode && body.debugNeedsPaint) return;
+    _measuring = true;
+    try {
+      final media = MediaQuery.of(context);
+      final size = body.size;
+      final scale = 32 / size.shortestSide;
+      final image = await body.toImage(pixelRatio: scale);
+      final data = await image.toByteData();
+      final (width, height) = (image.width, image.height);
+      image.dispose();
+      if (!mounted || data == null) return;
+      bool bright(double from, double to, bool? before) =>
+          readerPictureIsBright(
+            data,
+            width: width,
+            fromRow: (from * scale).floor().clamp(0, height - 1),
+            toRow: (to * scale).ceil().clamp(1, height),
+            before: before,
+          );
+      final bottom = size.height - math.max(16, media.padding.bottom);
+      final top = bright(_top + 4, _top + 48, _topBright);
+      final low = bright(bottom - 56, bottom, _bottomBright);
+      if (top != _topBright || low != _bottomBright) {
+        setState(() {
+          _topBright = top;
+          _bottomBright = low;
+        });
+      }
+    } finally {
+      _measuring = false;
+    }
+  }
+
+  CupertinoGlassStyle _glass(BuildContext context, bool? bright) =>
+      widget.glass ??
+      ((_followsPicture ? bright : null) ??
+              Theme.of(context).brightness == Brightness.light
+          ? CupertinoGlassStyle.light
+          : CupertinoGlassStyle.dark);
+
+  @override
   void didUpdateWidget(CupertinoReaderFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.showControls != widget.showControls) {
       _setStatusBar(widget.showControls);
     }
+    _updateWatch();
   }
 
   @override
   void dispose() {
+    _watch?.cancel();
     if (!widget.showControls) _setStatusBar(true);
     super.dispose();
   }
@@ -117,7 +218,13 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
     final padding = media.padding.copyWith(top: _top);
     final left = math.max(16.0, padding.left);
     final right = math.max(16.0, padding.right);
-    final brightness = widget.pageTheme.brightness;
+    final topGlass = _glass(context, _topBright);
+    final bottomGlass = _glass(context, _bottomBright);
+    // 状态栏与上方的控件浮在同一处，深浅一致。
+    final brightness = topGlass == CupertinoGlassStyle.light
+        ? Brightness.light
+        : Brightness.dark;
+    final app = Theme.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: brightness == Brightness.dark
           ? SystemUiOverlayStyle.light
@@ -133,22 +240,11 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: Theme(data: widget.pageTheme, child: widget.body),
-                ),
-                if (widget.dim && AppNativeControls.of(context))
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CupertinoControlsFade(
-                        visible: widget.showControls,
-                        child: const CupertinoControlsOpacity(
-                          child: ColoredBox(
-                            key: ValueKey('reader-dim'),
-                            color: CupertinoGlass.dim,
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: RepaintBoundary(
+                    key: _body,
+                    child: Theme(data: widget.pageTheme, child: widget.body),
                   ),
+                ),
                 if (widget.badge case final badge?)
                   Positioned(
                     key: const ValueKey('reader-badge'),
@@ -177,7 +273,10 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
                         data: widget.pageTheme,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [_topBar(context), widget.controls],
+                          children: [
+                            _topBar(context, topGlass, app),
+                            widget.controls(bottomGlass),
+                          ],
                         ),
                       ),
                     ),
@@ -199,14 +298,18 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
       );
 
   /// 标题在屏幕正中，两侧各让出较宽一侧（目录与设置，88）的位置。
-  Widget _topBar(BuildContext context) => Stack(
+  Widget _topBar(
+    BuildContext context,
+    CupertinoGlassStyle glass,
+    ThemeData app,
+  ) => Stack(
     alignment: Alignment.center,
     children: [
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           CupertinoGlass(
-            style: widget.glass,
+            style: glass,
             child: CupertinoControlIcon(
               label: context.l10n.back,
               icon: Icons.arrow_back_ios_new_rounded,
@@ -214,7 +317,7 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
             ),
           ),
           CupertinoGlass(
-            style: widget.glass,
+            style: glass,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -224,10 +327,18 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
                   onPressed: widget.onContents,
                 ),
                 if (widget.settings case final items?)
-                  CupertinoDarkMenuButton(
-                    label: context.l10n.readingSettings,
-                    items: items,
-                    builder: (open) => _settingsButton(context, open),
+                  // 菜单跟着应用的外观，不跟着正文。
+                  Theme(
+                    data: app,
+                    child: AppMenuButton<VoidCallback>(
+                      tooltip: context.l10n.readingSettings,
+                      items: items,
+                      onSelected: (choose) => choose(),
+                      triggerBuilder: (open) => IconTheme(
+                        data: IconThemeData(color: glass.foreground),
+                        child: _settingsButton(context, open),
+                      ),
+                    ),
                   )
                 else
                   _settingsButton(context, widget.onSettings),
@@ -240,11 +351,11 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 88 + 8),
           child: CupertinoGlass(
-            style: widget.glass,
+            style: glass,
             child: _ReaderTitle(
               widget.title,
               widget.subtitle,
-              secondary: widget.glass == CupertinoGlassStyle.light
+              secondary: glass == CupertinoGlassStyle.light
                   ? CupertinoColors.systemGrey
                   : Colors.white.withValues(alpha: .8),
             ),

@@ -85,7 +85,7 @@ void main() {
       onContents: () {},
       onSettings: () {},
       badge: const Text('9/20'),
-      controls: CupertinoReaderBar(
+      controls: (glass) => CupertinoReaderBar(
         glass: glass,
         value: value,
         max: max,

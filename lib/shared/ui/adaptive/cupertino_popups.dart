@@ -199,6 +199,9 @@ Future<T?> _showCupertinoMenu<T>(
 
 /// iOS 26 起是系统警告框，所以标题与内容只能是 [Text]（docs/design/ios.md §4.7）；
 /// 更早的系统由 Flutter 绘制。
+///
+/// 这里的操作都是用户自己点出来的，删除与清除的按钮也不用红字（HIG「Alerts」：destructive
+/// 只用于用户没有主动要求的破坏性操作）。
 Future<T?> _showCupertinoAlert<T>(
   BuildContext context, {
   required Widget title,
@@ -219,7 +222,6 @@ Future<T?> _showCupertinoAlert<T>(
             value: index,
             isCancel: action.label == context.l10n.cancel,
             isDefault: action.isDefault,
-            isDestructive: action.isDestructive,
             enabled: action.onPressed != null,
           ),
       ],
@@ -256,10 +258,130 @@ class _CupertinoAlert<T> extends StatelessWidget {
         for (final action in actions)
           c.CupertinoDialogAction(
             isDefaultAction: action.isDefault,
-            isDestructiveAction: action.isDestructive,
             onPressed: action._activate(context),
             child: Text(action.label),
           ),
+      ],
+    ),
+  );
+}
+
+/// 只填一行文字的警告框（docs/design/ios.md §4.7）；取消时返回 null。
+Future<String?> showCupertinoPrompt(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirm,
+  String? placeholder,
+  String initialText = '',
+}) async {
+  if (!AppNativeControls.of(context)) {
+    return c.showCupertinoDialog<String>(
+      context: context,
+      builder: (_) => _CupertinoPrompt(
+        title: title,
+        message: message,
+        confirm: confirm,
+        placeholder: placeholder,
+        initialText: initialText,
+      ),
+    );
+  }
+  while (true) {
+    final result = await n.CNAlert.show<bool>(
+      context: context,
+      title: title,
+      message: message,
+      textFields: [
+        n.CNAlertTextField(placeholder: placeholder, initialText: initialText),
+      ],
+      actions: [
+        n.CNAlertAction(
+          label: context.l10n.cancel,
+          value: false,
+          isCancel: true,
+        ),
+        n.CNAlertAction(label: confirm, value: true, isDefault: true),
+      ],
+    );
+    if (result?.value != true) return null;
+    final text = result!.textFields.first.trim();
+    if (text.isNotEmpty) return text;
+    // 插件不能随输入停用按钮，没填就点时再问一次。
+    if (!context.mounted) return null;
+  }
+}
+
+class _CupertinoPrompt extends StatefulWidget {
+  const _CupertinoPrompt({
+    required this.title,
+    required this.message,
+    required this.confirm,
+    required this.placeholder,
+    required this.initialText,
+  });
+
+  final String title;
+  final String message;
+  final String confirm;
+  final String? placeholder;
+  final String initialText;
+
+  @override
+  State<_CupertinoPrompt> createState() => _CupertinoPromptState();
+}
+
+class _CupertinoPromptState extends State<_CupertinoPrompt> {
+  late final _text = TextEditingController(text: widget.initialText);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _text.text.trim();
+    if (text.isNotEmpty) Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) => ForcedBoldText(
+    child: c.CupertinoAlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        children: [
+          const SizedBox(height: 2),
+          Text(widget.message),
+          const SizedBox(height: 16),
+          c.CupertinoTextField(
+            controller: _text,
+            autofocus: true,
+            autocorrect: false,
+            keyboardType: TextInputType.url,
+            placeholder: widget.placeholder,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.CupertinoColors.secondarySystemFill.resolveFrom(context),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        c.CupertinoDialogAction(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.cancel),
+        ),
+        ListenableBuilder(
+          listenable: _text,
+          builder: (context, _) => c.CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: _text.text.trim().isEmpty ? null : _submit,
+            child: Text(widget.confirm),
+          ),
+        ),
       ],
     ),
   );

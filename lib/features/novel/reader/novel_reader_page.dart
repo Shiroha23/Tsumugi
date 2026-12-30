@@ -973,7 +973,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
           await _showContents(chapters);
         }
       },
-      controls: ValueListenableBuilder(
+      controls: (glass) => ValueListenableBuilder(
         valueListenable: _progress,
         builder: (context, p, _) => CupertinoReaderBar(
           glass: glass,

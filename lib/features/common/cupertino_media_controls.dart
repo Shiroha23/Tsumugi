@@ -15,10 +15,10 @@ import '../../l10n/l10n.dart';
 /// 浮动控件的外观。底色与模糊只用于 iOS 26 以前；iOS 26 起是系统的液态玻璃，
 /// 见 [CupertinoGlass.native]。
 enum CupertinoGlassStyle {
-  /// 漫画阅读、「深色」背景的小说阅读、全屏播放时顶部的按钮。
+  /// 深色的漫画阅读、「深色」背景的小说阅读、全屏播放时顶部的按钮。
   dark(Color(0xB828282C), 16, Colors.white),
 
-  /// 浅色背景的小说阅读。
+  /// 浅色的漫画阅读、浅色背景的小说阅读。
   light(Color(0xD9FFFFFF), 16, Colors.black),
 
   /// 画面上的其他播放控件。
@@ -137,6 +137,7 @@ class CupertinoGlass extends StatelessWidget {
     super.key,
     required this.style,
     this.native = true,
+    this.clear = false,
     this.child,
   });
 
@@ -145,8 +146,10 @@ class CupertinoGlass extends StatelessWidget {
   /// iOS 26 起用系统的液态玻璃，深浅固定为 [style] 的，不随应用；更早的系统不变。
   final bool native;
 
-  /// 系统的玻璃浮在漫画与视频上时，后面叠的暗层（HIG「Materials」；§5.20「材质」）。
-  /// 没有它，深色玻璃盖在很亮的画面上会自己变浅，白色图标看不见。
+  /// 视频画面上的控件用更透明的 clear，与 [dim] 一起用（§1.2）；只影响系统的玻璃。
+  final bool clear;
+
+  /// 系统的玻璃浮在视频上时，后面叠的暗层（HIG「Materials」；§5.20「材质」）。
   static const dim = Color(0x59000000);
 
   /// 平时不着色，「增强对比度」开启时不透明。
@@ -170,6 +173,7 @@ class CupertinoGlass extends StatelessWidget {
           child: CupertinoGlassSurface(
             radius: 22,
             capsule: true,
+            clear: clear,
             brightness: style == CupertinoGlassStyle.light
                 ? Brightness.light
                 : Brightness.dark,
@@ -286,7 +290,7 @@ class CupertinoControlButton extends StatelessWidget {
   }
 }
 
-/// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20、§5.21）。
+/// 从按钮处弹出的菜单，固定深色，不随应用的外观（§5.20）。
 class CupertinoDarkMenuButton extends StatelessWidget {
   const CupertinoDarkMenuButton({
     super.key,
@@ -324,23 +328,34 @@ class CupertinoDarkMenuButton extends StatelessWidget {
   }
 }
 
-/// 灰底的底部表单（§4.7）：顶部一行标题与关闭，下面是分组列表。
+/// 底部表单（§4.7）：顶部一行标题与关闭，下面是分组列表。
+/// [dim] 为 false 时后面不压暗，用于改的就是后面内容的表单。
 Future<T?> showCupertinoGroupedSheet<T>(
   BuildContext context, {
+  bool dim = true,
   required WidgetBuilder builder,
 }) => showAppSheet<T>(
   context: context,
   isScrollControlled: true,
   grouped: true,
+  dim: dim,
   builder: builder,
 );
 
-/// 表单顶部：居中的标题，右侧关闭，左侧可放一个按钮。
+/// 表单顶部：居中的标题，左侧关闭（HIG「Sheets」：取消与关闭在前），右侧可放一个按钮。
 class CupertinoSheetHeader extends StatelessWidget {
-  const CupertinoSheetHeader({super.key, required this.title, this.leading});
+  const CupertinoSheetHeader({
+    super.key,
+    required this.title,
+    this.leading,
+    this.trailing,
+  });
 
   final String title;
+
+  /// 代替关闭按钮，用于返回上一级。
   final Widget? leading;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -350,7 +365,13 @@ class CupertinoSheetHeader extends StatelessWidget {
       child: SizedBox(
         height: 44,
         child: NavigationToolbar(
-          leading: leading,
+          leading:
+              leading ??
+              CupertinoSheetButton(
+                label: context.l10n.close,
+                icon: Icons.close_rounded,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
           middle: Semantics(
             header: true,
             child: Text(
@@ -365,11 +386,7 @@ class CupertinoSheetHeader extends StatelessWidget {
               ),
             ),
           ),
-          trailing: CupertinoSheetButton(
-            label: context.l10n.close,
-            icon: Icons.close_rounded,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          trailing: trailing,
         ),
       ),
     ),
@@ -417,11 +434,13 @@ class CupertinoSheetBody extends StatelessWidget {
     super.key,
     required this.title,
     this.leading,
+    this.trailing,
     required this.children,
   });
 
   final String title;
   final Widget? leading;
+  final Widget? trailing;
   final List<Widget> children;
 
   @override
@@ -429,7 +448,7 @@ class CupertinoSheetBody extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      CupertinoSheetHeader(title: title, leading: leading),
+      CupertinoSheetHeader(title: title, leading: leading, trailing: trailing),
       Flexible(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(

@@ -73,13 +73,14 @@ class DownloadUsageTile extends ConsumerWidget {
   static Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final ok = await showAppDialog<bool>(
       context: context,
-      actionSheet: true,
       title: Text(context.l10n.clearDownloads),
       content: Text(context.l10n.clearDownloadsConfirm),
       actions: [
         AppDialogAction(label: context.l10n.cancel, onPressed: () => false),
         AppDialogAction(
-          label: context.l10n.clearAll,
+          label: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+              ? context.l10n.clear
+              : context.l10n.clearAll,
           onPressed: () => true,
           isDestructive: true,
         ),

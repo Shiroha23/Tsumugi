@@ -656,7 +656,11 @@ class _IndicatorSurface extends StatelessWidget {
           painter: AppNativeControls.of(context)
               ? CupertinoGlassDim(CupertinoControlsOpacity.of(context))
               : null,
-          child: CupertinoGlass(style: CupertinoGlassStyle.dark, child: child),
+          child: CupertinoGlass(
+            style: CupertinoGlassStyle.dark,
+            clear: true,
+            child: child,
+          ),
         );
 }
 

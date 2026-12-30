@@ -9,6 +9,7 @@ class CupertinoGlassSurface extends StatelessWidget {
     this.tint,
     this.capsule = false,
     this.brightness,
+    this.clear = false,
     required this.child,
   });
 
@@ -22,6 +23,9 @@ class CupertinoGlassSurface extends StatelessWidget {
 
   /// 固定浅色或深色外观，缺省随应用；只有系统的液态玻璃支持。
   final Brightness? brightness;
+
+  /// 更透明的 clear，只用于视频画面上的控件（ios.md §1.2）。
+  final bool clear;
   final Widget child;
 
   @visibleForTesting
@@ -38,6 +42,7 @@ class CupertinoGlassSurface extends StatelessWidget {
     if (AppNativeControls.of(context)) {
       return n.LiquidGlassContainer(
         config: n.LiquidGlassConfig(
+          effect: clear ? n.CNGlassEffect.clear : n.CNGlassEffect.regular,
           shape: capsule
               ? n.CNGlassEffectShape.capsule
               : n.CNGlassEffectShape.rect,

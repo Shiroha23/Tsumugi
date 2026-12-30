@@ -1257,6 +1257,25 @@ void main() {
         await tester.tap(find.text('详情 ›'));
         await pumpFrames(tester, 20);
         expect(tester.getRect(sheet), area(tester));
+        if (style == AppPlatformStyle.cupertino) {
+          // 浮动卡片：四周各留 8，标题栏距上边 16，关闭在左。
+          final card = area(tester).deflate(8);
+          expect(
+            tester.getRect(
+              find
+                  .descendant(
+                    of: sheet,
+                    matching: find.byType(ClipRSuperellipse),
+                  )
+                  .first,
+            ),
+            card,
+          );
+          expect(
+            tester.getRect(findTooltip('关闭')),
+            Rect.fromLTWH(card.left + 16, card.top + 16, 44, 44),
+          );
+        }
         expect(find.text('第2集').hitTestable(), findsNothing);
         // 往下拖不会关闭。
         await tester.dragFrom(

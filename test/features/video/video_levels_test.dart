@@ -191,7 +191,7 @@ void main() {
     final gesture = await start(tester, const Offset(200, 200));
     await tester.pumpAndSettle();
     final config = tester.widget<n.LiquidGlassContainer>(glass()).config;
-    expect(config.effect, n.CNGlassEffect.regular);
+    expect(config.effect, n.CNGlassEffect.clear);
     expect(config.appearance, n.CNGlassAppearance.dark);
     expect(config.tint, isNull);
     expect(

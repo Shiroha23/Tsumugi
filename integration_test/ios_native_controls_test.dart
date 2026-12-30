@@ -358,8 +358,8 @@ void main() {
       title: '删除源',
       message: '确定删除「示例源」吗？此操作不可撤销。保留的下载仍可离线阅读。',
       actions: const [
-        CNAlertAction(label: '删除源，保留下载', value: true, isDestructive: true),
-        CNAlertAction(label: '删除源和下载', value: true, isDestructive: true),
+        CNAlertAction(label: '删除源，保留下载', value: true),
+        CNAlertAction(label: '删除源和下载', value: true),
         CNAlertAction(label: '取消', value: false, isCancel: true),
       ],
     );
@@ -564,8 +564,8 @@ Future<void> _readers(WidgetTester tester) async {
             style == light ? Brightness.light : Brightness.dark,
             style: AppPlatformStyle.cupertino,
           ),
-          glass: style,
-          dim: name.startsWith('comic'),
+          // 漫画的控件跟着后面的画面。
+          glass: name.startsWith('comic') ? null : style,
           focusNode: focus,
           onKeyEvent: (_, _) => KeyEventResult.ignored,
           body: ClipRect(
@@ -581,8 +581,8 @@ Future<void> _readers(WidgetTester tester) async {
           settingsIcon: Icons.tune_rounded,
           onContents: () {},
           onSettings: () {},
-          controls: CupertinoReaderBar(
-            glass: style,
+          controls: (glass) => CupertinoReaderBar(
+            glass: glass,
             value: 8,
             max: 19,
             divisions: 19,

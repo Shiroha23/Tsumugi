@@ -2,10 +2,12 @@ import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/cupertino_motion.dart';
 import '../../../shared/ui/platform_style.dart';
 
-/// 视频页的详情面板，铺满 [child] 所在的区域，没有遮罩。手机从底部升起，平板横屏的右栏从右边滑入。
+/// 视频页的详情面板，没有遮罩。安卓铺满 [child] 所在的区域；iOS 是四周留 8 的浮动卡片。
+/// 手机从底部升起，平板横屏的右栏从右边滑入。
 ///
 /// 安卓的动画同底部面板（android.md §4.5），iOS 同应用自己升起的页面（ios.md §7）。
 /// 「减弱动态效果」下安卓直接出现，iOS 淡入淡出。
@@ -116,11 +118,20 @@ class _VideoDetailSheetState extends State<VideoDetailSheet>
               namesRoute: true,
               explicitChildNodes: true,
               label: context.l10n.details,
-              child: Material(
-                key: const ValueKey('video-detail-sheet'),
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: Builder(builder: widget.sheet),
-              ),
+              child: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+                  ? Padding(
+                      key: const ValueKey('video-detail-sheet'),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: CupertinoFloatingCard(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: Builder(builder: widget.sheet),
+                      ),
+                    )
+                  : Material(
+                      key: const ValueKey('video-detail-sheet'),
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: Builder(builder: widget.sheet),
+                    ),
             ),
           ),
         ],

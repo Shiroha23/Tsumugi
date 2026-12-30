@@ -97,7 +97,7 @@ class CupertinoVideoControls extends StatelessWidget {
           right: insets.right,
           bottom: insets.bottom - (_target - _bar) / 2,
           height: _target,
-          child: _controlBar(context.l10n),
+          child: _controlBar(context, context.l10n),
         ),
       ],
     );
@@ -118,6 +118,7 @@ class CupertinoVideoControls extends StatelessWidget {
           ),
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
+            clear: true,
             child: CupertinoControlButton(
               label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
@@ -147,7 +148,7 @@ class CupertinoVideoControls extends StatelessWidget {
     );
   }
 
-  Widget _controlBar(AppLocalizations l10n) {
+  Widget _controlBar(BuildContext context, AppLocalizations l10n) {
     final max = state.duration.inMilliseconds / 1000;
     final seekable = max > 0;
     Duration at(double seconds) =>
@@ -181,6 +182,7 @@ class CupertinoVideoControls extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: (_target - _bar) / 2),
           child: CupertinoGlass(
             style: CupertinoGlassStyle.video,
+            clear: true,
             native: barGlass,
           ),
         ),
@@ -191,12 +193,14 @@ class CupertinoVideoControls extends StatelessWidget {
               data: const IconThemeData(color: Colors.white),
               child: DefaultTextStyle.merge(
                 maxLines: 1,
-                style: const TextStyle(
+                // clear 玻璃上的小字要粗一些才看得清（§1.2）。
+                style: TextStyle(
                   color: Colors.white,
                   fontSize: 12,
                   height: 16 / 12,
                   letterSpacing: 0,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontWeight: systemWeight(context, FontWeight.w600),
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
                 child: Padding(
                   padding: EdgeInsets.only(
@@ -278,6 +282,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
           children: [
             CupertinoGlass(
               style: CupertinoGlassStyle.dark,
+              clear: true,
               child: CupertinoControlIcon(
                 label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
@@ -324,6 +329,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
                 builder: (open) => switch (menu.icon) {
                   final icon? => CupertinoGlass(
                     style: CupertinoGlassStyle.dark,
+                    clear: true,
                     child: CupertinoControlIcon(
                       label: context.l10n.labelAndValue(menu.label, menu.text),
                       icon: icon,
@@ -367,6 +373,7 @@ class CupertinoVideoInlineBar extends StatelessWidget {
       children: [
         CupertinoGlass(
           style: CupertinoGlassStyle.video,
+          clear: true,
           child: CupertinoControlIcon(
             label: context.l10n.back,
             icon: Icons.arrow_back_ios_new_rounded,
@@ -376,6 +383,7 @@ class CupertinoVideoInlineBar extends StatelessWidget {
         if (menus.isNotEmpty)
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
+            clear: true,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -436,6 +444,7 @@ class CupertinoVideoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoGlass(
     style: CupertinoGlassStyle.dark,
+    clear: true,
     child: CupertinoControlButton(
       label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,
@@ -446,7 +455,11 @@ class CupertinoVideoPill extends StatelessWidget {
         child: Text(
           text,
           maxLines: 1,
-          style: const TextStyle(fontSize: 15, letterSpacing: 0),
+          style: TextStyle(
+            fontSize: 15,
+            letterSpacing: 0,
+            fontWeight: systemWeight(context, FontWeight.w600),
+          ),
         ),
       ),
     ),

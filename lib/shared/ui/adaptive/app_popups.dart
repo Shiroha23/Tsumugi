@@ -39,7 +39,6 @@ class AppDialogAction<T> {
   }
 }
 
-/// [actionSheet] 为 true 时 iOS 改用操作表（清空这类操作，ios.md §4.7）。
 /// [form] 为 true 时 iOS 改用底部表单（要填写或核对内容的流程），内容须为 [AppDialog]。
 /// [sheet] 为 true 时安卓改用底部面板，内容须为 [AppDialog.sheet] 的 [AppDialog]。
 Future<T?> showAppDialog<T>({
@@ -52,7 +51,6 @@ Future<T?> showAppDialog<T>({
   bool barrierDismissible = true,
   bool sheet = false,
   bool form = false,
-  bool actionSheet = false,
 }) {
   assert(
     builder == null
@@ -87,20 +85,6 @@ Future<T?> showAppDialog<T>({
     );
   }
   if (_cupertino(context) && builder == null) {
-    if (actionSheet) {
-      return _showCupertinoActionSheet<T>(
-        context,
-        title: title,
-        message: content,
-        actions: [
-          for (final action in actions!)
-            if (action.label != context.l10n.cancel) action,
-        ],
-        cancel: actions.firstWhere(
-          (action) => action.label == context.l10n.cancel,
-        ),
-      );
-    }
     return _showCupertinoAlert<T>(
       context,
       title: title!,
@@ -709,6 +693,7 @@ Future<T?> showAppSheet<T>({
   bool grouped = false,
   bool dismissible = true,
   bool root = false,
+  bool dim = true,
 }) {
   if (_fluent(context)) {
     final size = Overlay.of(context).context.size!;
@@ -747,7 +732,9 @@ Future<T?> showAppSheet<T>({
     // 下拉等同于取消（HIG「Sheets」）。
     enableDrag: grouped || dismissible,
     barrierColor: grouped
-        ? _CupertinoSheetCard.barrier.resolveFrom(context)
+        ? dim
+              ? CupertinoFloatingCard.barrier.resolveFrom(context)
+              : Colors.transparent
         : null,
     useSafeArea: grouped,
     backgroundColor: grouped ? Colors.transparent : background,
@@ -762,7 +749,13 @@ Future<T?> showAppSheet<T>({
     builder: grouped
         ? (context) => c.CupertinoUserInterfaceLevel(
             data: c.CupertinoUserInterfaceLevelData.elevated,
-            child: _CupertinoSheetCard(child: Builder(builder: builder)),
+            child: CupertinoFloatingCard(
+              // 高度不能调，所以没有抓手（HIG「Sheets」）。
+              child: Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Builder(builder: builder),
+              ),
+            ),
           )
         : builder,
   );

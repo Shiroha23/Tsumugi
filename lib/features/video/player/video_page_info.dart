@@ -536,10 +536,11 @@ class VideoDetailContent extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Row(
         children: [
-          const SizedBox(width: 44),
+          // 关闭在前（HIG「Sheets」）。
+          CupertinoCloseButton(onPressed: onClose),
           Expanded(
             child: Semantics(
               header: true,
@@ -555,7 +556,7 @@ class VideoDetailContent extends StatelessWidget {
               ),
             ),
           ),
-          CupertinoCloseButton(onPressed: onClose),
+          const SizedBox(width: 44),
         ],
       ),
     );

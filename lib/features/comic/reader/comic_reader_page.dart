@@ -22,7 +22,6 @@ import '../../../shared/widgets/source_error_view.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/source.dart';
-import '../../common/cupertino_media_controls.dart';
 import '../../common/cupertino_reader.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
@@ -896,12 +895,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       );
     }
     final count = images?.length ?? 0;
-    const glass = CupertinoGlassStyle.dark;
     return CupertinoReaderFrame(
       background: Colors.black,
       pageTheme: appThemeOf(context, Brightness.dark),
-      glass: glass,
-      dim: true,
       focusNode: _focusNode,
       onKeyEvent: _onKey,
       // 没有图片可点时控件常驻，保证能返回、换章或打开目录。
@@ -918,7 +914,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                   ? context.l10n.chapterEnd
                   : '${_page + 1} / $count',
             ),
-      controls: CupertinoReaderBar(
+      controls: (glass) => CupertinoReaderBar(
         glass: glass,
         value: _page.toDouble(),
         max: count - 1.0,

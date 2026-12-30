@@ -597,31 +597,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(confirmed, isNull);
 
-      final sheets = _mock('cn_action_sheet', [0]);
-      await tester.pumpWidget(
-        button(
-          (context) async => confirmed = await showAppDialog<bool>(
-            context: context,
-            actionSheet: true,
-            title: const Text('清空下载'),
-            content: const Text('不可撤销'),
-            actions: [
-              AppDialogAction(label: '取消', onPressed: () => false),
-              AppDialogAction(
-                label: '清空',
-                isDestructive: true,
-                onPressed: () => true,
-              ),
-            ],
-          ),
-          true,
-        ),
-      );
-      await tester.tap(find.text('打开'));
-      await tester.pumpAndSettle();
-      expect(confirmed, isTrue);
-      expect(sheets, hasLength(1));
-
       // 分隔线也占一个序号，选中的仍是第二项。
       final menus = _mock('cn_context_menu', [
         [2],
@@ -665,32 +640,73 @@ void main() {
       expect(find.text('还不支持音乐'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('旧系统：清空类操作用操作表，取消返回其结果', (tester) async {
-      bool? confirmed;
+    testWidgets('用户自己点的删除，警告框按钮不用红字', (tester) async {
+      Future<void> delete(BuildContext context) => showAppDialog<void>(
+        context: context,
+        title: const Text('清空下载'),
+        content: const Text('不可撤销'),
+        actions: [
+          AppDialogAction(label: '取消', onPressed: () {}),
+          AppDialogAction(label: '清除', isDestructive: true, onPressed: () {}),
+        ],
+      );
+      await tester.pumpWidget(button(delete, false));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(find.byType(c.CupertinoActionSheet), findsNothing);
+      for (final action in tester.widgetList<c.CupertinoDialogAction>(
+        find.byType(c.CupertinoDialogAction),
+      )) {
+        expect(action.isDestructiveAction, isFalse);
+      }
+      await tester.tap(find.text('清除'));
+      await tester.pumpAndSettle();
+
+      final alerts = _mock('cn_alert', [
+        {'index': 1},
+      ]);
+      await tester.pumpWidget(button(delete, true));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect('${alerts.single.arguments}', isNot(contains('estructive: true')));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('系统警告框里的输入框：没填就点「下一步」时再问一次，取消返回空', (tester) async {
+      final alerts = _mock('cn_alert', [
+        {
+          'index': 1,
+          'textFields': [' '],
+        },
+        {
+          'index': 1,
+          'textFields': [' https://example.com '],
+        },
+        {
+          'index': 0,
+          'textFields': ['x'],
+        },
+      ]);
+      final results = <String?>[];
       await tester.pumpWidget(
         button(
-          (context) async => confirmed = await showAppDialog<bool>(
-            context: context,
-            actionSheet: true,
-            title: const Text('清空下载'),
-            content: const Text('不可撤销'),
-            actions: [
-              AppDialogAction(label: '取消', onPressed: () => false),
-              AppDialogAction(label: '清空', onPressed: () => true),
-            ],
+          (context) async => results.add(
+            await showCupertinoPrompt(
+              context,
+              title: '添加仓库',
+              message: '说明',
+              confirm: '下一步',
+            ),
           ),
-          false,
+          true,
         ),
       );
-      for (final (label, result) in [('清空', true), ('取消', false)]) {
-        await tester.tap(find.text('打开'));
-        await tester.pumpAndSettle();
-        expect(find.byType(c.CupertinoActionSheet), findsOneWidget);
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-        expect(confirmed, result);
-      }
-    });
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect((alerts.length, results.single), (2, 'https://example.com'));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(results.last, isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('长按列表行：菜单从手指处展开；读屏触发时从行的中间展开', (tester) async {
       _phone(tester);

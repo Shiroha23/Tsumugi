@@ -108,8 +108,8 @@ void main() {
       expect(configs, hasLength(4));
       for (final config in configs) {
         expect(config.appearance, n.CNGlassAppearance.dark);
-        // HIG：不着色，靠 35% 的压暗层保证清楚。
-        expect(config.effect, n.CNGlassEffect.regular);
+        // HIG：画面上的控件用 clear，不着色，靠 35% 的压暗层保证清楚。
+        expect(config.effect, n.CNGlassEffect.clear);
         expect(config.shape, n.CNGlassEffectShape.capsule);
         expect(config.tint, isNull);
         // 点按由 Flutter 处理，玻璃不能接走触摸。

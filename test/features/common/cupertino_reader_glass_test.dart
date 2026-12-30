@@ -1,5 +1,7 @@
 // iOS 26 起漫画与小说阅读器的控件用系统的液态玻璃（ios.md §5.21「材质」）。
 // 玻璃本身只有模拟器或真机才画得出来，这里检查给它的配置、位置与操作。
+import 'dart:typed_data';
+
 import 'package:cupertino_native_better/cupertino_native_better.dart' as n;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,8 @@ void main() {
     CupertinoGlassStyle style = CupertinoGlassStyle.dark,
     Brightness app = Brightness.light,
     bool native = true,
+    bool followsPicture = false,
+    Widget body = const SizedBox.expand(),
     bool visible = true,
     bool highContrast = false,
     VoidCallback? onNext,
@@ -53,18 +57,18 @@ void main() {
                         : Brightness.dark,
                     style: AppPlatformStyle.cupertino,
                   ),
-                  glass: style,
+                  glass: followsPicture ? null : style,
                   focusNode: focus,
                   onKeyEvent: (_, _) => KeyEventResult.ignored,
-                  body: const SizedBox.expand(),
+                  body: body,
                   showControls: visible,
                   title: '星之栖处',
                   subtitle: '第 12 话',
                   settingsIcon: Icons.tune_rounded,
                   onContents: () {},
                   onSettings: () {},
-                  controls: CupertinoReaderBar(
-                    glass: style,
+                  controls: (glass) => CupertinoReaderBar(
+                    glass: glass,
                     value: 8,
                     max: 19,
                     divisions: 19,
@@ -141,6 +145,86 @@ void main() {
       }
     }, variant: _ios);
   }
+
+  Color? icon(WidgetTester tester, IconData icon) =>
+      IconTheme.of(tester.element(find.byIcon(icon))).color;
+
+  for (final (app, name, foreground) in [
+    (Brightness.light, '浅色', Colors.black),
+    (Brightness.dark, '深色', Colors.white),
+  ]) {
+    testWidgets('正文是图片：iOS 26 以前控件跟着应用的$name外观', (tester) async {
+      await pump(tester, followsPicture: true, app: app, native: false);
+      expect(icon(tester, Icons.format_list_bulleted_rounded), foreground);
+      expect(icon(tester, Icons.tune_rounded), foreground);
+    }, variant: _ios);
+  }
+
+  testWidgets('正文是图片：iOS 26 起玻璃与图标随后面的画面变，上下各自判断，不加暗层', (tester) async {
+    Future<void> show(Color top, Color bottom, Brightness app) async {
+      await pump(
+        tester,
+        followsPicture: true,
+        app: app,
+        body: Column(
+          children: [
+            Expanded(
+              child: ColoredBox(color: top, child: const SizedBox.expand()),
+            ),
+            Expanded(
+              child: ColoredBox(color: bottom, child: const SizedBox.expand()),
+            ),
+          ],
+        ),
+      );
+      // 读回画面要等真实的时间。
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await show(Colors.white, Colors.black, Brightness.dark);
+    expect(icon(tester, Icons.format_list_bulleted_rounded), Colors.black);
+    expect(configs(tester).map((c) => c.appearance), [
+      for (var i = 0; i < 3; i++) n.CNGlassAppearance.light,
+      n.CNGlassAppearance.dark,
+    ]);
+    expect(configs(tester).map((c) => c.effect).toSet(), {
+      n.CNGlassEffect.regular,
+    });
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == CupertinoGlass.dim,
+      ),
+      findsNothing,
+    );
+    await show(Colors.black, Colors.white, Brightness.light);
+    expect(icon(tester, Icons.format_list_bulleted_rounded), Colors.white);
+    expect(configs(tester).last.appearance, n.CNGlassAppearance.light);
+  }, variant: _ios);
+
+  test('画面亮度在分界附近不来回变', () {
+    bool bright(int grey, bool? before) => readerPictureIsBright(
+      ByteData.sublistView(
+        Uint8List.fromList([
+          // 第一行不在量的范围里。
+          for (var i = 0; i < 2; i++) ...[0, 0, 0, 255],
+          for (var i = 0; i < 2; i++) ...[grey, grey, grey, 255],
+        ]),
+      ),
+      width: 2,
+      fromRow: 1,
+      toRow: 2,
+      before: before,
+    );
+    expect([bright(255, null), bright(0, null)], [true, false]);
+    // 128 / 255 ≈ 0.5。
+    expect([bright(125, true), bright(131, false)], [true, false]);
+    expect([bright(100, true), bright(150, false)], [false, true]);
+  });
 
   testWidgets('增强对比度时玻璃不透明', (tester) async {
     await pump(tester, highContrast: true);
