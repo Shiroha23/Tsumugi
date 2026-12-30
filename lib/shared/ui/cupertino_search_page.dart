@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNScrollEdgeStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
@@ -197,7 +199,13 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
     );
     return !native
         ? list
-        : CupertinoScrollEdges(top: top, topStart: () => _extent, child: list);
+        : CupertinoScrollEdges(
+            top: top,
+            topStart: () => _extent,
+            // 停住后这里只有玻璃控件，没有标题文字，与 iOS 27 的 App Store 一样用柔和。
+            style: CNScrollEdgeStyle.soft,
+            child: list,
+          );
   }
 
   @override

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show CNScrollEdgeEffect;
+    show CNScrollEdgeEffect, CNScrollEdgeStyle;
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +142,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(below(tester), 0, reason: '滚到底后底部的效果消失');
+  });
+
+  testWidgets('iOS 27：导航栏用系统默认样式，底部没有效果', (tester) async {
+    CupertinoScrollEdges.debugIOSVersion = 27;
+    addTearDown(() => CupertinoScrollEdges.debugIOSVersion = null);
+    await pump(tester, page());
+    expect(effect(tester, top).style, CNScrollEdgeStyle.automatic);
+    expect(bottom, findsNothing);
   });
 
   testWidgets('内容不满一屏时两边都没有效果', (tester) async {

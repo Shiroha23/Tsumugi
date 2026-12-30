@@ -216,9 +216,17 @@ Flutter 绘制的文字不设字距：HIG 的字距表针对 SF Pro，界面以�
 
 HIG「Scroll views」：滚动的内容从工具栏等浮动控件下面经过时，由这个效果把两者分开。HIG「Layout」：控件下面不垫实色或半透明的底，改用这个效果。
 
-- **由系统画**：iOS 26 起用控件包的 `CNScrollEdgeEffect`（系统的 `UIScrollEdgeEffect`），样式用默认的 `automatic`（HIG 建议）：iOS 26 是柔和的渐隐加模糊，iOS 27 由系统改为较硬的边。不自己画渐变。
-- **何时出现**：只在有内容位于控件下面时。停在顶部时顶部没有，滚到底时底部没有，内容不满一屏时两边都没有；大标题完全收起之后才算有内容从顶部经过。
-- **高度**：顶部从屏幕上缘到导航栏下缘，有停住的搜索框时到搜索框下缘；底部为标签栏让出的高度，没有标签栏时为主屏指示条的高度。
+- **由系统画**：iOS 26 起用控件包的 `CNScrollEdgeEffect`（系统的 `UIScrollEdgeEffect`），不自己画渐变。
+- **两种样式**：柔和（soft）是渐隐加模糊；硬边（hard）是近乎不透明的页面底色，到栏的下缘截止并有一条分隔线（UIKit、SwiftUI 文档）。HIG 建议尽量用默认的 `automatic`，由系统选：iOS 26 是柔和，iOS 27 是硬边。
+
+| 位置 | iOS 26 | iOS 27 | 依据 |
+|---|---|---|---|
+| 导航栏（标题文字不在玻璃上）、它下面停住的搜索框 | 柔和 | 硬边 | `automatic`；HIG：控件多、文字在玻璃之外、有停住的表头时，要更不透明的分隔 |
+| iPhone 搜索标签页（停住后只有玻璃控件） | 柔和 | 柔和 | 指定 `soft`；iOS 27 App Store 搜索页的截图里状态栏后面是模糊的 |
+| 标签栏、主屏指示条 | 柔和 | 没有 | iOS 27 App Store 的截图里，标签栏后面的内容是清楚的；硬边会把它们整条盖住 |
+
+- **何时出现**：只在有内容位于控件下面时。停在顶部时顶部没有，滚到底时底部没有（iOS 27 底部一直没有），内容不满一屏时两边都没有；大标题完全收起之后才算有内容从顶部经过。
+- **高度**：顶部从屏幕上缘到导航栏下缘，有停住的搜索框时到搜索框下缘；底部（iOS 26）为标签栏让出的高度，没有标签栏时为主屏指示条的高度。
 - **一个滚动视图一份**（HIG）：源应用的每个标签各一份，只有显示中的那份有效。iPad 的侧边栏浮在内容旁边，效果只覆盖内容一栏。
 - 静止时内容的位置与没有效果时相同。下拉刷新的指示在导航栏下面。
 - iOS 26 上深色内容经过时系统会把效果变深，标题与状态栏文字随之变白。
@@ -724,7 +732,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 画板 | 内容 |
 |---|---|
 | `iOS-Final-1` / `iOS-Final-2` | 全部页面 23 页，浅色 / 深色；编号即 §5.1–5.23 |
-| `iOS-Final-3` / `iOS-Final-4` | 状态与弹出层 S1–S23，浅色 / 深色 |
+| `iOS-Final-3` / `iOS-Final-4` | 状态与弹出层 S1–S25，浅色 / 深色 |
 | `iOS-Final-5` / `iOS-Final-6` | iPad 6 页（横屏 4、竖屏 2），浅色 / 深色 |
 | `iOS-Final-7` | 控件状态，浅色与深色并排 |
 
@@ -740,8 +748,9 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | S8 | 长按封面：上下文菜单 | S17 | 播放出错 |
 | S9 | 清除历史：警告框 | S18 | 视频横屏全屏 |
 | S19 | 收藏 · 空状态（有历史） | S20 | 源管理 · 点行（菜单） |
-| S21 | 源应用 · 点筛选（表单） | S22 | 收藏 · 滚动中（边缘效果，照 iOS 26 的样子画） |
-| S23 | 历史 · 滚动中（边缘效果，同上） | | |
+| S21 | 源应用 · 点筛选（表单） | S22 | 收藏 · 滚动中（iOS 26，柔和） |
+| S23 | 历史 · 滚动中（iOS 26，柔和） | S24 | 收藏 · 滚动中（iOS 27，硬边） |
+| S25 | 历史 · 滚动中（iOS 27，硬边） | | |
 
 第九轮「视频详情与播放合并」：`Video-iOS`，1 iPhone 竖屏、2 详情面板、3 正在打开、4 需要验证、5 深色、6 iPad 横屏、7 iPad 竖屏、8 横屏全屏点倍速、9 横屏全屏点字幕（控件按 iOS 26 的 clear 液态玻璃画，S18 相同）、10 iPad 横屏点详情。`Video-Phone-Sheet` 的 7、8 另画了 100 集与只有一集的样子。它取代 §5.20 的竖屏布局，控件仍照第八轮。
 
@@ -771,7 +780,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 父视图透明度小于 1 时材质可能显示不对 | UIKit `UIVisualEffectView`「Setting the Correct Alpha Value」 |
 | 菜单从按钮处展开、当前项打勾；单独指定深色 | HIG「Menus」「Pop-up buttons」；UIKit `UIButton.showsMenuAsPrimaryAction`、`UIMenuElement.State`、`UIView.overrideUserInterfaceStyle` |
 | iOS 26 以前的菜单宽 250 / 262、圆角 13 | `cupertino_ui` 1.1.8 `menu_anchor.dart`：宽度写明在 iOS 与 iPadOS 18.5 模拟器上量得；圆角没有写来源，未在系统上核对。只有 Flutter 绘制的旧系统菜单用到 |
-| 滚动边缘效果：用途、默认样式、一个视图一份；控件下面不垫底色 | HIG「Scroll views」「Layout」「Materials」；UIKit `UIScrollEdgeEffect`（2026-12-31 核对） |
+| 滚动边缘效果：用途、默认样式、一个视图一份；控件下面不垫底色 | HIG「Scroll views」「Layout」「Materials」；UIKit `UIScrollEdgeEffect.Style`、SwiftUI `ScrollEdgeEffectStyle`（2026-12-31 核对） |
 | 分段数上限 5 | HIG「Segmented controls」 |
 | 分组列表、披露箭头的含义 | HIG「Lists and tables」；UIKit `UITableView.Style.insetGrouped` |
 | 分隔线缩进，有图片时对齐 | UIKit `UITableView.separatorInset` |

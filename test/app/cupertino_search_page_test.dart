@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show CNScrollEdgeEffect;
+    show CNScrollEdgeEffect, CNScrollEdgeStyle;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -174,6 +174,7 @@ void main() {
     expect(edge, findsNothing);
     final effect = tester.widget<CNScrollEdgeEffect>(edgeEffect);
     expect(effect.height, _safeTop + 44);
+    expect(effect.style, CNScrollEdgeStyle.soft);
     final metrics = effect.scrollMetrics!.value!;
     expect(
       metrics.extentBefore,

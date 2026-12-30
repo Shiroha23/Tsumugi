@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show CNScrollEdge, CNScrollEdgeEffect;
+    show CNScrollEdge, CNScrollEdgeEffect, CNScrollEdgeStyle, PlatformVersion;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
@@ -224,9 +224,19 @@ class CupertinoScrollEdges extends StatefulWidget {
     this.enabled = true,
     this.top,
     this.topStart,
+    this.style = CNScrollEdgeStyle.automatic,
     this.band,
     required this.child,
   });
+
+  /// iOS 26 的标签栏后面有柔和的渐隐；iOS 27 没有效果，内容直接从玻璃下面经过
+  /// （照 iOS 27 的 App Store）。那里的默认样式是不透明的硬边，会把内容盖住。
+  static bool get hasBottomEdge => debugIOSVersion != null
+      ? debugIOSVersion! < 27
+      : (PlatformVersion.iosVersion ?? 26) < 27;
+
+  @visibleForTesting
+  static int? debugIOSVersion;
 
   /// 为 false 时不放效果，但仍记着滚动位置（没有显示的标签）。
   final bool enabled;
@@ -236,6 +246,10 @@ class CupertinoScrollEdges extends StatefulWidget {
 
   /// 滚过多少才算有内容位于顶部的效果下面，缺省为 0。
   final double Function()? topStart;
+
+  /// 顶部的样式。栏里有不在玻璃上的标题文字时用系统默认（iOS 27 为硬边）；只有玻璃
+  /// 控件时用柔和（ios.md §3.4）。
+  final CNScrollEdgeStyle style;
 
   /// 顶部的效果是深色还是浅色，见 [CupertinoBandContent]。
   final ValueNotifier<Brightness?>? band;
@@ -307,13 +321,14 @@ class _CupertinoScrollEdgesState extends State<CupertinoScrollEdges> {
             builder: (context, header, _) => CNScrollEdgeEffect(
               key: const ValueKey('scroll-edge-top'),
               height: top + header,
+              style: widget.style,
               scrollMetrics: _top,
               backgroundColor: color,
               brightness: theme.brightness,
               onAppearanceChanged: (value) => widget.band?.value = value,
             ),
           ),
-        if (widget.enabled && bottom > 0)
+        if (widget.enabled && bottom > 0 && CupertinoScrollEdges.hasBottomEdge)
           CNScrollEdgeEffect(
             key: const ValueKey('scroll-edge-bottom'),
             edge: CNScrollEdge.bottom,
