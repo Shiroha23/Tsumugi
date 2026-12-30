@@ -35,8 +35,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // 本机与 CI 的构建用调试签名；发版时由 release.yml 的 sign-android 任务换成正式签名
+            // （tool/release/sign_android.sh），构建过程接触不到正式密钥。
             signingConfig = signingConfigs.getByName("debug")
         }
     }
