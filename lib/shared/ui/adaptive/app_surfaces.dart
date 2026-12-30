@@ -866,3 +866,52 @@ class AppIcon extends StatelessWidget {
     );
   }
 }
+
+/// Windows：[child] 里的文字被截断时，鼠标停上去显示全文 [message]（windows.md §6）。
+class TruncationTooltip extends StatefulWidget {
+  const TruncationTooltip({
+    super.key,
+    required this.message,
+    required this.child,
+  });
+
+  final String message;
+
+  /// 限制了行数的 [Text]。
+  final Widget child;
+
+  @override
+  State<TruncationTooltip> createState() => _TruncationTooltipState();
+}
+
+class _TruncationTooltipState extends State<TruncationTooltip> {
+  bool _truncated = false;
+
+  /// 鼠标移上来时才检查，不必在每次布局时计算。
+  void _check(PointerEnterEvent _) {
+    RenderParagraph? paragraph;
+    void find(RenderObject node) {
+      if (node is RenderParagraph) paragraph ??= node;
+      if (paragraph == null) node.visitChildren(find);
+    }
+
+    context.findRenderObject()?.visitChildren(find);
+    final truncated = paragraph?.didExceedMaxLines ?? false;
+    if (truncated != _truncated) setState(() => _truncated = truncated);
+  }
+
+  @override
+  Widget build(BuildContext context) => _fluent(context)
+      ? MouseRegion(
+          opaque: false,
+          onEnter: _check,
+          child: _truncated
+              ? f.Tooltip(
+                  message: widget.message,
+                  excludeFromSemantics: true,
+                  child: widget.child,
+                )
+              : widget.child,
+        )
+      : widget.child;
+}

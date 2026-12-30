@@ -130,10 +130,13 @@ class DownloadsList extends ConsumerWidget {
             url: item.item.cover,
             headers: item.item.coverHeaders,
           ),
-          title: Text(
-            item.item.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          title: TruncationTooltip(
+            message: item.item.title,
+            child: Text(
+              item.item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           subtitle: running.isEmpty
               ? Text(
@@ -522,7 +525,10 @@ class _UnitTile extends ConsumerWidget {
         : '';
     final subtitle =
         '${showGroup ? '${groupText(context.l10n, u.groupName)} · ' : ''}$status$size';
-    final title = Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final title = TruncationTooltip(
+      message: u.title,
+      child: Text(u.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
     final showProgress = u.status == DownloadStatus.running && u.totalFiles > 1;
     final pause =
         u.status == DownloadStatus.queued || u.status == DownloadStatus.running;

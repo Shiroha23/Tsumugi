@@ -140,7 +140,10 @@ class SearchItemTile extends StatelessWidget {
         width: coverWidth,
         aspectRatio: coverAspectRatio,
       ),
-      title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: TruncationTooltip(
+        message: item.title,
+        child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
       subtitle: subtitle.isEmpty
           ? null
           : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),

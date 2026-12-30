@@ -56,11 +56,14 @@ class VideoWorkRow extends StatelessWidget {
             style: titleStyle,
             child: const SkeletonLine(width: 144),
           )
-        : Text(
-            data.title!,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: titleStyle,
+        : TruncationTooltip(
+            message: data.title!,
+            child: Text(
+              data.title!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: titleStyle,
+            ),
           );
     final details = onDetails;
     final Widget meta = loading

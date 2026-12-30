@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/image/source_image.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../sources/model/common.dart';
@@ -58,11 +59,14 @@ class SearchItemCard extends ConsumerWidget {
 
   Widget _title(BuildContext context) {
     final titleStyle = AppTypography.of(context).coverTitle;
-    final title = Text(
-      item.title,
-      style: titleStyle,
-      maxLines: titleLines,
-      overflow: TextOverflow.ellipsis,
+    final title = TruncationTooltip(
+      message: item.title,
+      child: Text(
+        item.title,
+        style: titleStyle,
+        maxLines: titleLines,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
     final number = rank;
     if (number == null) return title;

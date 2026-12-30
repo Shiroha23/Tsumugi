@@ -783,11 +783,14 @@ class _ContinueCard extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       spacing: 2,
                       children: [
-                        Text(
-                          p.item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
+                        TruncationTooltip(
+                          message: p.item.title,
+                          child: Text(
+                            p.item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ),
                         Text(
                           fraction != null
@@ -987,11 +990,14 @@ class _ShelfTile extends ConsumerWidget {
         ),
         title: Semantics(
           excludeSemantics: true,
-          child: Text(
-            item.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.of(context).coverTitle,
+          child: TruncationTooltip(
+            message: item.title,
+            child: Text(
+              item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.of(context).coverTitle,
+            ),
           ),
         ),
       ),

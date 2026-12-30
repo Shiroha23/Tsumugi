@@ -446,10 +446,13 @@ class _HistoryTile extends ConsumerWidget {
               ),
             ),
           ),
-          title: Text(
-            p.item.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          title: TruncationTooltip(
+            message: p.item.title,
+            child: Text(
+              p.item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           subtitle: Text(
             [?name, fluentHistoryProgressLabel(p, context.l10n)].join(' · '),

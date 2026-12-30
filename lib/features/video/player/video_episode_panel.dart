@@ -813,15 +813,21 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 spacing: 8,
                 children: [
                   Expanded(
-                    child: Text(
-                      unit.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: playing ? FontWeight.w600 : FontWeight.w400,
-                        color: !playing && widget.readUnitIds.contains(unit.id)
-                            ? resources.textFillColorSecondary
-                            : null,
+                    child: TruncationTooltip(
+                      message: unit.title,
+                      child: Text(
+                        unit.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: playing
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color:
+                              !playing && widget.readUnitIds.contains(unit.id)
+                              ? resources.textFillColorSecondary
+                              : null,
+                        ),
                       ),
                     ),
                   ),

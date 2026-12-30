@@ -337,10 +337,13 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   spacing: 6,
                   children: [
                     Expanded(
-                      child: Text(
-                        unit.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: TruncationTooltip(
+                        message: unit.title,
+                        child: Text(
+                          unit.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     if (status != null)

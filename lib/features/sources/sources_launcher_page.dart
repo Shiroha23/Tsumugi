@@ -350,12 +350,15 @@ class _SourceTile extends ConsumerWidget {
         children: [
           SourceMonogram(name: source.name, size: iconSize),
           const SizedBox(height: 6),
-          Text(
-            source.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: nameStyle,
+          TruncationTooltip(
+            message: source.name,
+            child: Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: nameStyle,
+            ),
           ),
           if (kindStyle != null)
             Text(

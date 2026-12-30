@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart'
         BoxHitTestResult,
         BoxParentData,
         RenderFractionalTranslation,
+        RenderParagraph,
         RenderPhysicalShape,
         RenderProxyBox,
         RenderShiftedBox;

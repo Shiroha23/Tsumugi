@@ -767,13 +767,16 @@ class SourceAppContent extends StatelessWidget {
                         ),
                       ],
                     ),
-                    title: Text(
-                      items[index].title,
-                      style: theme.typography.body?.copyWith(
-                        color: theme.resources.textFillColorPrimary,
+                    title: TruncationTooltip(
+                      message: items[index].title,
+                      child: Text(
+                        items[index].title,
+                        style: theme.typography.body?.copyWith(
+                          color: theme.resources.textFillColorPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: items[index].subtitle == null
                         ? null

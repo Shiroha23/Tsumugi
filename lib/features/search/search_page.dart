@@ -648,7 +648,10 @@ class _ShelfMatchTile extends ConsumerWidget {
             headers: item.coverHeaders,
           ),
         ),
-        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: TruncationTooltip(
+          message: item.title,
+          child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         subtitle: Text(
           [
             item.mediaType.label(context.l10n),

@@ -165,4 +165,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(PageRefresh.run(top), isFalse);
   });
+
+  testWidgets('标题显示不全时悬停显示全名，显示得全时没有提示', variant: windows, (tester) async {
+    final (app, _) = await open(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    Future<void> hover(String title) async {
+      final center = tester.getCenter(find.text(title).first);
+      await mouse.moveTo(center);
+      await tester.pump();
+      await mouse.moveTo(center + const Offset(2, 0));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    await hover(_short);
+    expect(find.text(_short), findsOneWidget);
+    await hover(_long);
+    expect(find.text(_long), findsNWidgets(2));
+    if (_shotDir.isNotEmpty) {
+      await tester.runAsync(() async {
+        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final image = await layer.toImage(const Offset(0, 0) & const Size(1200, 800));
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$_shotDir/tooltip.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.text(_long), findsOneWidget);
+    await app.dispose(tester);
+  });
+
+  testWidgets('截断提示只用于 Windows', (tester) async {
+    for (final (style, count) in [
+      (AppPlatformStyle.fluent, 1),
+      (AppPlatformStyle.material, 0),
+    ]) {
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: style,
+          child: f.FluentApp(
+            home: Align(
+              child: SizedBox(
+                key: ValueKey(style),
+                width: 80,
+                child: const TruncationTooltip(
+                  message: _long,
+                  child: Text(
+                    _long,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text(_long)));
+      await tester.pumpAndSettle();
+      expect(find.byType(f.Tooltip), findsNWidgets(count));
+      await mouse.removePointer();
+    }
+  });
 }
