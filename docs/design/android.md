@@ -445,6 +445,7 @@ Level0–5 依次为 0 / 1 / 3 / 6 / 8 / 12（`ElevationTokens`）。
   - 顶部 64 高为返回、标题和集数，右侧依次为字幕、倍速、「选集」和「⋮」。字幕、倍速与清晰度都从按钮处的菜单里选（倍速改用菜单是本文决定，与竖屏一致）；「⋮」里只有清晰度，只有一个清晰度时不显示。菜单打开时控件不自动隐藏。「选集」打开底部面板，内容与画面下方相同。
   - 中间依次为上一集（图标 32）、暂停（72、圆角 24、图标 34）、下一集，图标与按钮之间 48，在画面正中。
   - 底部为进度条，左右边距 24，下边距 16，进度条与时间间距 4。
+  - 上下滑动时左半边调亮度、右半边调音量（规则见 `architecture.md` §5.2）。上方显示图标 20 与横条 120×4，间距 12；底色为黑 0.67、圆角 8、内边距 12 / 8，与倍速提示位置相同；其余控件与压暗层让开（本文决定）。
 
 #### 合并后的视频页（画板 Video-Android；布局 2026-12-28 用户确认）
 
@@ -679,6 +680,7 @@ M3 Expressive 的动效用弹簧。Compose 的 `MotionScheme` 分为空间（位
 
 | 内容 | 出处 |
 |---|---|
+| 只改本窗口的亮度；媒体音量与固定音量的设备 | Android `WindowManager.LayoutParams.screenBrightness`；`AudioManager.setStreamVolume`、`isVolumeFixed` |
 | 颜色角色的基线值 | Compose `ColorLightTokens` / `ColorDarkTokens` / `PaletteTokens` |
 | 高度档位 | Compose `ElevationTokens` |
 | 字阶 | Compose `TypeScaleTokens`、`TypefaceTokens` |

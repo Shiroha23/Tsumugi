@@ -586,6 +586,7 @@
   "labelAndValue": "{label}，{text}",
   "playbackError": "播放發生錯誤",
   "volume": "音量",
+  "brightness": "亮度",
   "cannotPlay": "無法播放",
   "episodes": "集數",
   "routeNumber": "線路 {number}",

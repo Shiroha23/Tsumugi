@@ -171,6 +171,10 @@ abstract final class AppIcons {
         Icons.tune_rounded => WindowsIcons.settings,
         Icons.share || Icons.share_rounded => WindowsIcons.share,
         Icons.skip_next || Icons.skip_next_rounded => WindowsIcons.next,
+        Icons.brightness_6 ||
+        Icons.light_mode_rounded => WindowsIcons.brightness,
+        Icons.volume_up || Icons.volume_up_rounded => WindowsIcons.volume3,
+        Icons.volume_off || Icons.volume_off_rounded => WindowsIcons.mute,
         Icons.skip_previous ||
         Icons.skip_previous_rounded => WindowsIcons.previous,
         Icons.sort ||

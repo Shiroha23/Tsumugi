@@ -18,6 +18,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
   );
   int _lifecycleGeneration = 0;
   final _fullscreen = VideoFullscreenController();
+  static const _levels = PlatformVideoLevels();
   late final _background = VideoBackgroundPause(
     enabled: () => mounted && _touch,
     continuePlayback: () => _continuesInBackground,
@@ -1187,6 +1188,7 @@ abstract class _VideoPlayerSession extends ConsumerState<VideoPlayerPage> {
     _report(immediate: true);
     _generation++; // 进行中的加载不再操作播放器
     _background.detach();
+    _levels.reset().ignore();
     _fullscreen
       ..removeListener(_onFullscreenChanged)
       ..restore().ignore()

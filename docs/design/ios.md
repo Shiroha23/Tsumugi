@@ -467,6 +467,7 @@ Flutter 绘制的文字不设字距：HIG 的字距表针对 SF Pro，界面以�
   - **倍速、清晰度、字幕**：点按钮后从按钮处弹出菜单，不用表单（2026-12-29 用户确认）。菜单一律深色，不随应用的外观（画面上的控件本来就不随主题；`overrideUserInterfaceStyle`）；当前项打勾（`UIMenuElement.State.on`），选中即生效并收起。上方的按钮向下弹；字幕按钮靠近屏幕底部，下面放不下，菜单向上弹。放不下时菜单内滚动。菜单打开时控件不自动隐藏，收起后重新计 3 秒（本文决定）。
     实现按 §4.7：iOS 26 起为系统的 `UIMenu`（液态玻璃），尺寸与位置由系统决定；更早的系统用 `CupertinoMenuAnchor`：宽 250，屏幕宽 ≥ 768 时 262（多数 iPhone 横屏超过 768，为 262），圆角 13，字号 17（数值出处见 §12）。画板 `Video-iOS` 第 8、9 块。竖屏全屏（竖向视频）相同。
     不全屏时也不用表单：「···」直接弹出同样的菜单，清晰度一组（只有一个时没有）、倍速一组，中间一条分隔线；一次点开就能选，不再先选「倍速」再选数值（2026-12-29 用户指出，分组是本文决定）。
+  - **上下滑动**（2026-12-30 用户确认）：左半边调亮度、右半边调音量，规则与限制见 `architecture.md` §5.2。提示的尺寸同安卓（`android.md` §5.9），图标为圆角的太阳与喇叭，与画面上的其他图标同一套（本文决定）。
 - 视频始终保持原始宽高比（HIG「Playing video」）。
 
 #### 合并后的视频页（画板 Video-iOS；布局 2026-12-28 用户确认）
@@ -732,6 +733,8 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 |---|---|
 | 系统颜色与系统灰的数值（含增强对比度）；system 与 grouped 两套背景的用法 | HIG「Color」规格表（2025-06-09 更新） |
 | 表单等提升层用另一组背景色 | UIKit `UITraitCollection.userInterfaceLevel` |
+| 亮度改动持续到锁屏、只作用于主屏 | UIKit `UIScreen.brightness` |
+| 系统音量只能由用户经系统控件调节 | AVFAudio `AVAudioSession.outputVolume`；MediaPlayer `MPVolumeView`；HIG「Playing audio」 |
 | 液态玻璃只用于控件与导航层；regular / clear；35% 暗层 | HIG「Materials」 |
 | 字阶、最小字号 11 | HIG「Typography」（iOS Dynamic Type，Large 档） |
 | size class、安全区、布局边距 | HIG「Layout」；UIKit `systemMinimumLayoutMargins` |
