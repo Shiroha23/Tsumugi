@@ -214,7 +214,7 @@
   "typeNotSupported": "{label} isn’t supported yet",
   "detailUnavailable": "The details page is unavailable",
   "appearance": "Appearance",
-  "appearanceHint": "Theme, color, and language",
+  "appearanceHint": "Theme and color",
   "webdavSync": "WebDAV sync",
   "webdavSyncHint": "Sync your library, progress, and sources across devices",
   "aboutTsumugi": "About Tsumugi",

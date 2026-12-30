@@ -20,6 +20,7 @@ import '../features/settings/about/fluent_licenses_page.dart';
 import '../features/settings/about/cupertino_about_page.dart';
 import '../features/settings/about/material_about_page.dart';
 import '../features/settings/appearance_page.dart';
+import '../features/settings/language_page.dart';
 import '../features/settings/sync/sync_settings_page.dart';
 import '../features/settings/video_settings_page.dart';
 import '../features/source_app/source_app_page.dart';
@@ -199,6 +200,12 @@ GoRouter router(Ref ref) {
                   path: MeRoutes.appearancePattern,
                   pageBuilder: (_, state) =>
                       _page(state, const AppearancePage(), inFrame: fluent),
+                ),
+                GoRoute(
+                  path: MeRoutes.languagePattern,
+                  // Windows 的语言就在设置根页（docs/design/windows.md §5.7）。
+                  redirect: fluent ? (_, _) => MeRoutes.root : null,
+                  pageBuilder: (_, state) => _page(state, const LanguagePage()),
                 ),
                 GoRoute(
                   path: MeRoutes.videoPattern,

@@ -85,7 +85,7 @@ void main() {
         expect(find.text('视频'), findsNothing);
         if (platform == TargetPlatform.windows) {
           final positions = [
-            for (final title in ['外观', 'WebDAV 同步', '关于 Tsumugi'])
+            for (final title in ['外观', '语言', 'WebDAV 同步', '关于 Tsumugi'])
               tester.getTopLeft(find.text(title)).dy,
           ];
           expect(positions, orderedEquals([...positions]..sort()));

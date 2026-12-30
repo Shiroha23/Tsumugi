@@ -214,7 +214,7 @@
   "typeNotSupported": "{label}尚未支援",
   "detailUnavailable": "詳細資料頁暫時無法使用",
   "appearance": "外觀",
-  "appearanceHint": "主題、顏色與語言",
+  "appearanceHint": "主題與顏色",
   "webdavSync": "WebDAV 同步",
   "webdavSyncHint": "在多部裝置間同步收藏、進度與來源",
   "aboutTsumugi": "關於 Tsumugi",

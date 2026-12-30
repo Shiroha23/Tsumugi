@@ -125,7 +125,10 @@ String? sfSymbolName(IconData icon) => switch (icon) {
   Icons.leaderboard || Icons.leaderboard_rounded => 'chart.bar.fill',
   Icons.leaderboard_outlined => 'chart.bar',
   Icons.list || Icons.list_rounded => 'list.bullet',
-  Icons.login || Icons.public => 'globe',
+  Icons.login ||
+  Icons.public ||
+  Icons.language ||
+  Icons.language_rounded => 'globe',
   Icons.menu_book || Icons.menu_book_rounded => 'book.fill',
   Icons.menu_book_outlined => 'book',
   Icons.more_horiz || Icons.more_vert || Icons.more_vert_rounded => 'ellipsis',

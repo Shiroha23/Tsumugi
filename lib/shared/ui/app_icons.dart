@@ -60,6 +60,8 @@ abstract final class AppIcons {
         Icons.content_paste => WindowsIcons.paste,
         Icons.login => WindowsIcons.contact,
         Icons.public || Icons.cookie_outlined => WindowsIcons.globe,
+        Icons.language ||
+        Icons.language_rounded => WindowsIcons.locale_language,
         Icons.copy => WindowsIcons.copy,
         Icons.delete ||
         Icons.delete_outline ||

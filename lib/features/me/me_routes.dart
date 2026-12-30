@@ -12,6 +12,10 @@ abstract final class MeRoutes {
   static const appearance = '/me/appearance';
   static const appearancePattern = 'appearance';
 
+  /// 「语言」设置（architecture §4.9）。
+  static const language = '/me/language';
+  static const languagePattern = 'language';
+
   /// 「视频」设置（后台播放与锁屏控制）。
   static const video = '/me/video';
   static const videoPattern = 'video';

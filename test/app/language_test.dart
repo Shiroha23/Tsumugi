@@ -35,6 +35,7 @@ const _pages = {
   '历史': MeRoutes.history,
   '下载': MeRoutes.downloads,
   '外观': MeRoutes.appearance,
+  '语言': MeRoutes.language,
   '视频': '/me/video',
   '同步': '/me/sync',
   '关于': MeRoutes.about,
@@ -121,14 +122,22 @@ void main() {
   for (final style in AppPlatformStyle.values) {
     final platform = TargetPlatformVariant.only(_platform(style));
 
-    testWidgets('${style.name} 外观页选择语言后立即生效并保存', variant: platform, (
+    testWidgets('${style.name} 选择语言后立即生效并保存', variant: platform, (
       tester,
     ) async {
       final app = await _open(tester, style, _size(style));
       try {
+        // 语言不在外观页里；Windows 直接在设置根页，不另开一页。
         app.router.go(MeRoutes.appearance);
         await tester.pumpAndSettle();
-        final setting = find.byKey(const ValueKey('appearance-language'));
+        expect(find.text('English'), findsNothing);
+        app.router.go(MeRoutes.language);
+        await tester.pumpAndSettle();
+        expect(
+          app.router.state.uri.path,
+          style == AppPlatformStyle.fluent ? MeRoutes.root : MeRoutes.language,
+        );
+        final setting = find.byKey(const ValueKey('language-setting'));
 
         Future<void> choose(String name) async {
           await tester.ensureVisible(setting);
@@ -146,11 +155,11 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(find.text('外观'), findsWidgets);
+        expect(find.text('语言'), findsWidgets);
         for (final (language, name, title) in [
-          (AppLanguage.en, 'English', 'Appearance'),
-          (AppLanguage.zhHant, '繁體中文', '外觀'),
-          (AppLanguage.zhHans, '简体中文', '外观'),
+          (AppLanguage.en, 'English', 'Language'),
+          (AppLanguage.zhHant, '繁體中文', '語言'),
+          (AppLanguage.zhHans, '简体中文', '语言'),
         ]) {
           await choose(name);
           expect(find.text(title), findsWidgets, reason: name);
@@ -161,10 +170,10 @@ void main() {
         }
         // 系统是简体中文：跟随系统仍是简体；系统语言改变时跟着变。
         await choose('跟随系统');
-        expect(find.text('外观'), findsWidgets);
+        expect(find.text('语言'), findsWidgets);
         tester.platformDispatcher.localesTestValue = const [Locale('fr')];
         await tester.pumpAndSettle();
-        expect(find.text('Appearance'), findsWidgets);
+        expect(find.text('Language'), findsWidgets);
       } finally {
         await app.dispose(tester);
       }

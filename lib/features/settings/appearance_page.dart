@@ -57,32 +57,6 @@ class AppearancePage extends ConsumerWidget {
               ),
             ),
           ),
-          FluentCardRow(
-            key: const ValueKey('appearance-language'),
-            leading: const SizedBox(
-              width: 20,
-              child: Icon(f.WindowsIcons.locale_language, size: 16),
-            ),
-            title: Text(context.l10n.language),
-            subtitle: Text(context.l10n.languageHint),
-            trailing: SizedBox(
-              width: 160,
-              child: f.ComboBox<AppLanguage>(
-                isExpanded: true,
-                value: prefs.language,
-                items: [
-                  for (final language in AppLanguage.values)
-                    f.ComboBoxItem(
-                      value: language,
-                      child: Text(language.label(context.l10n)),
-                    ),
-                ],
-                onChanged: (language) {
-                  if (language != null) settings.setLanguage(language);
-                },
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -114,18 +88,6 @@ class AppearancePage extends ConsumerWidget {
                 title: Text(label),
                 checked: prefs.themeMode == mode,
                 onTap: () => settings.setThemeMode(mode),
-              ),
-          ],
-        ),
-        CupertinoGroup(
-          key: const ValueKey('appearance-language'),
-          title: context.l10n.language,
-          children: [
-            for (final language in AppLanguage.values)
-              CupertinoGroupRow(
-                title: Text(language.label(context.l10n)),
-                checked: prefs.language == language,
-                onTap: () => settings.setLanguage(language),
               ),
           ],
         ),
@@ -223,29 +185,6 @@ class _MaterialAppearance extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
-        AppGroupTitle(
-          context.l10n.language,
-          padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-        ),
-        AppSettingsGroup(
-          key: const ValueKey('appearance-language'),
-          children: [
-            for (final language in AppLanguage.values)
-              Semantics(
-                selected: prefs.language == language,
-                child: AppListTile(
-                  title: Text(language.label(context.l10n)),
-                  trailing: prefs.language == language
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () => settings.setLanguage(language),
-                ),
-              ),
           ],
         ),
       ],

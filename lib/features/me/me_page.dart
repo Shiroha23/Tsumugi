@@ -14,6 +14,7 @@ import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
 import '../settings/fluent_settings_page.dart';
+import '../settings/language_page.dart';
 import '../settings/material_settings_page.dart';
 import 'me_routes.dart';
 import '../../l10n/l10n.dart';
@@ -35,6 +36,7 @@ class MePage extends StatelessWidget {
             subtitle: Text(context.l10n.appearanceHint),
             onTap: () => context.push(MeRoutes.appearance),
           ),
+          const FluentLanguageRow(),
           AppListTile(
             setting: true,
             leading: const Icon(Icons.sync),
@@ -67,8 +69,10 @@ class _CupertinoMePage extends ConsumerWidget {
     // 外壳一直保留本页，下载增删后要重新统计。
     listenDownloadUsage(ref);
     final bytes = ref.watch(downloadTotalBytesProvider).value;
-    final theme = ref.watch(
-      appearanceSettingsProvider.select((prefs) => prefs.themeMode),
+    final (theme, language) = ref.watch(
+      appearanceSettingsProvider.select(
+        (prefs) => (prefs.themeMode, prefs.language),
+      ),
     );
     final sync = ref.watch(syncStatusProvider).value;
     final sidebar = CupertinoPadScope.of(context)?.sidebar ?? false;
@@ -122,6 +126,13 @@ class _CupertinoMePage extends ConsumerWidget {
               },
             ),
             row(
+              Icons.language_rounded,
+              AppleColors.blue,
+              context.l10n.language,
+              MeRoutes.language,
+              language.label(context.l10n),
+            ),
+            row(
               Icons.play_arrow_rounded,
               AppleColors.orange,
               context.l10n.video,
@@ -161,6 +172,9 @@ class _MaterialMePage extends ConsumerWidget {
     listenDownloadUsage(ref);
     final downloads = ref.watch(downloadItemsProvider);
     final bytes = ref.watch(downloadTotalBytesProvider).value;
+    final language = ref.watch(
+      appearanceSettingsProvider.select((prefs) => prefs.language),
+    );
     Widget row(IconData icon, String title, String subtitle, String route) =>
         AppListTile(
           leading: Icon(AppIcons.of(context, icon)),
@@ -209,6 +223,12 @@ class _MaterialMePage extends ConsumerWidget {
               context.l10n.appearance,
               context.l10n.appearanceHint,
               MeRoutes.appearance,
+            ),
+            row(
+              Icons.language,
+              context.l10n.language,
+              language.label(context.l10n),
+              MeRoutes.language,
             ),
             row(
               Icons.smart_display_outlined,
