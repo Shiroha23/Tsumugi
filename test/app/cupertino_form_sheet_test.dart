@@ -376,7 +376,7 @@ void main() {
         ),
       );
       if (native) {
-        expect((glass.first.radius, glass.first.tint), (38, null));
+        expect((glass.first.radius, glass.first.tint), (32.0, null));
         expect(glass.first.clear, isFalse);
         expect(solid, findsNothing);
         // 点卡片空白处不会穿到遮罩上把它关掉。
@@ -447,7 +447,7 @@ void main() {
     );
   });
 
-  testWidgets('下面两角与屏幕圆角同心；键盘弹出或比屏幕窄时为 38', (tester) async {
+  testWidgets('下面两角与屏幕圆角同心；键盘弹出时为 38，iPad 为 32', (tester) async {
     const channel = MethodChannel('io.github.tsumugi/display');
     final calls = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
@@ -491,7 +491,7 @@ void main() {
     tester.view.resetViewInsets();
     tester.view.physicalSize = const Size(844, 600);
     await tester.pumpAndSettle();
-    expect(corners(), plain);
+    expect(corners(), const BorderRadius.all(Radius.circular(32)));
     await app.dispose(tester);
   });
 

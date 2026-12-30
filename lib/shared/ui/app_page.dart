@@ -383,7 +383,8 @@ class AppPage extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width - pad.inset;
     // 有标签栏时，中间是标签栏，最左是展开侧边栏的按钮。
     final start =
-        insets.left + (pad.sidebar ? 0 : CupertinoPadScope.toggleExtent);
+        CupertinoPadScope.barEdge +
+        (pad.sidebar ? 0 : CupertinoPadScope.toggleExtent);
     final side = pad.sidebar
         ? double.infinity
         : (width - pad.tabsWidth) / 2 - 12;
@@ -399,7 +400,7 @@ class AppPage extends StatelessWidget {
             ? null
             : (label: '', onTap: () {}, field: listSearch));
     final roomy =
-        side - insets.right - itemsWidth(items) >=
+        side - CupertinoPadScope.barEdge - itemsWidth(items) >=
         CupertinoBarSearchEntry.width;
     final barItems = [
       if (search != null && search.field == null && !roomy)
@@ -410,7 +411,7 @@ class AppPage extends StatelessWidget {
         ),
       ...items,
     ];
-    final trailing = insets.right + itemsWidth(barItems);
+    final trailing = CupertinoPadScope.barEdge + itemsWidth(barItems);
     final leadingEnd = leadingItem == null ? start : start + 44 + 12;
     final scaler = MediaQuery.textScalerOf(context);
     const titleSize = 34.0;
@@ -432,8 +433,8 @@ class AppPage extends StatelessWidget {
             header: true,
             child: DefaultTextStyle.merge(
               style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 17,
-                height: 22 / 17,
+                fontSize: 15,
+                height: 20 / 15,
                 letterSpacing: 0,
                 fontWeight: systemWeight(context, FontWeight.w600),
                 color: theme.colorScheme.onSurface,
@@ -463,9 +464,16 @@ class AppPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
+                Container(
                   height: CupertinoPadScope.barHeight,
+                  padding: const EdgeInsets.only(
+                    bottom:
+                        CupertinoPadScope.barHeight -
+                        NativeBarButtons.rowHeight,
+                  ),
                   child: Stack(
+                    // 系统工具栏自带的边距比 [CupertinoPadScope.barEdge] 宽，要伸出去。
+                    clipBehavior: Clip.none,
                     children: [
                       if (inline != null)
                         pad.sidebar
@@ -487,14 +495,16 @@ class AppPage extends StatelessWidget {
                       if (native)
                         Positioned.fill(
                           left: start - NativeBarButtons.margin,
-                          right: insets.right - NativeBarButtons.margin,
+                          right:
+                              CupertinoPadScope.barEdge -
+                              NativeBarButtons.margin,
                           child: MediaQuery.removePadding(
                             context: context,
                             removeTop: true,
                             child: NativeBarButtons(
                               leading: leadingItem,
                               items: barItems,
-                              toolbarHeight: CupertinoPadScope.barHeight,
+                              toolbarHeight: NativeBarButtons.rowHeight,
                             ),
                           ),
                         )
@@ -509,7 +519,7 @@ class AppPage extends StatelessWidget {
                             ),
                           ),
                         Positioned(
-                          right: insets.right,
+                          right: CupertinoPadScope.barEdge,
                           top: 0,
                           bottom: 0,
                           child: Row(
@@ -542,11 +552,7 @@ class AppPage extends StatelessWidget {
                   Container(
                     height: titleHeight,
                     alignment: Alignment.topLeft,
-                    padding: grouped
-                        ? EdgeInsets.symmetric(
-                            horizontal: cupertinoGroupInset(width),
-                          )
-                        : insets,
+                    padding: insets,
                     child: Semantics(
                       header: true,
                       child: DefaultTextStyle.merge(

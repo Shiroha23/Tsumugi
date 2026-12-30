@@ -1,7 +1,7 @@
 part of 'adaptive.dart';
 
 /// 浮在页面上的卡片（docs/design/ios.md §4.7）：底部表单与视频的详情面板。距屏幕边 8、
-/// 圆角 38，贴着屏幕角时与屏幕圆角同心，键盘弹出时停在键盘上方。iOS 26 起底板是液态玻璃，
+/// 圆角 38（iPad 32），贴着屏幕角时与屏幕圆角同心，键盘弹出时停在键盘上方。iOS 26 起底板是液态玻璃，
 /// 更早的系统是 [color] 实底。
 class CupertinoFloatingCard extends StatefulWidget {
   const CupertinoFloatingCard({super.key, this.color, required this.child});
@@ -23,7 +23,8 @@ class CupertinoFloatingCard extends StatefulWidget {
 
 class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
   static const _margin = CupertinoFloatingCard._margin;
-  static const _radius = 38.0;
+  double get _radius =>
+      CupertinoPadScope.fits(MediaQuery.sizeOf(context)) ? 32 : 38;
   static const _display = OptionalMethodChannel('io.github.tsumugi/display');
 
   /// 上次取得的值先用着，第二次打开就不会变。
@@ -98,7 +99,7 @@ class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
 
   Widget _solid(BuildContext context, double corner, Widget content) {
     final radius = BorderRadius.vertical(
-      top: const Radius.circular(_radius),
+      top: Radius.circular(_radius),
       bottom: Radius.circular(corner),
     );
     return DecoratedBox(
@@ -148,12 +149,16 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
         .where((a) => a != leave && (a.isDefault || a.isDestructive))
         .firstOrNull;
     final others = actions.where((a) => a != leave && a != primary);
+    // iPad 的按钮离边 10，手机 16（§4.7）。
+    final edge = CupertinoPadScope.fits(MediaQuery.sizeOf(context))
+        ? 10.0
+        : 16.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          padding: EdgeInsets.fromLTRB(edge, 0, edge, 10),
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.3,
             child: SizedBox(

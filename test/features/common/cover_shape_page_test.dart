@@ -301,13 +301,13 @@ void main() {
         expect(find.byType(TouchCoverRow), findsNWidgets(3));
         expect(loaded.first.width, closeTo((872 - 2 * 12) / 3, .01));
       } else {
-        // 横版每列占 236（ios.md §2），两侧各 32。
+        // 横版每列占 236（ios.md §2），两侧各 20。
         expect(find.byType(TouchCoverRow), findsNWidgets(3));
         final width = tester.getSize(find.byType(TouchCoverRow).first).width;
-        final columns = ((width - 64 + 16) / 236).floor();
+        final columns = ((width - 40 + 16) / 236).floor();
         expect(
           loaded.first.width,
-          closeTo((width - 64 - (columns - 1) * 16) / columns, .01),
+          closeTo((width - 40 - (columns - 1) * 16) / columns, .01),
         );
       }
       // 列表行的小封面不受声明影响。
@@ -403,10 +403,10 @@ void main() {
           case AppPlatformStyle.fluent:
             break;
           case AppPlatformStyle.cupertino:
-            // 与封面网格同宽（ios.md §2）：侧边栏外 860，减去左右 32，列距 16。
+            // 与封面网格同宽（ios.md §2）：侧边栏外 880，减去左右 20，列距 16。
             expect(
               cover.width,
-              closeTo((860 - 64 - (iosColumns - 1) * 16) / iosColumns, .01),
+              closeTo((880 - 40 - (iosColumns - 1) * 16) / iosColumns, .01),
             );
           case AppPlatformStyle.material:
             // 与封面网格同宽：920 减去左右 24，竖版 6 列、横版 3 列，间距 12。

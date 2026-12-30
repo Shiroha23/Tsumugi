@@ -101,16 +101,16 @@ void main() {
           of: _sidebar,
           matching: find.byType(LiquidGlassContainer),
         ),
-        native ? findsOneWidget : findsNothing,
+        findsNothing,
       );
       expect(
         find.descendant(of: _sidebar, matching: find.byType(BackdropFilter)),
-        native ? findsNothing : findsOneWidget,
+        findsNothing,
       );
-      expect(tester.getRect(_sidebar), const Rect.fromLTRB(10, 10, 330, 810));
+      expect(tester.getRect(_sidebar), const Rect.fromLTRB(0, 0, 320, 820));
       expect(_tabs, findsNothing);
       expect(find.byType(AppNavigationBar), findsNothing);
-      expect(_inset(tester), 340);
+      expect(_inset(tester), 320);
 
       final names = ['search', 'library', 'source-$_a', 'source-$_b'];
       final rows = [
@@ -118,18 +118,18 @@ void main() {
           tester.getRect(_row(name)),
       ];
       for (final (i, row) in rows.indexed) {
-        expect(row.left, 22);
-        expect(row.size, const Size(296, 44));
+        expect(row.left, 10);
+        expect(row.size, const Size(300, 44));
         if (i > 0) expect(row.top, greaterThanOrEqualTo(rows[i - 1].bottom));
       }
       // 状态栏 24，按钮 44，隔 14。
       expect(rows.first.top, 24 + 44 + 14);
-      // 分组标题：上 16、行高 18、下 6。
-      expect(rows[2].top - rows[1].bottom, 40);
+      // 分组标题：上 21、行高 22、下 11。
+      expect(rows[2].top - rows[1].bottom, 54);
       expect(_selected(tester, _row('library')), isTrue);
       expect(_selected(tester, _row('search')), isFalse);
 
-      // 大标题在 52 高的导航栏下，与内容左边对齐。
+      // 大标题在 54 高的导航栏下，与内容左边对齐。
       final title = tester.getRect(
         find
             .descendant(
@@ -138,7 +138,7 @@ void main() {
             )
             .first,
       );
-      expect(title.topLeft, const Offset(372, 76));
+      expect(title.topLeft, const Offset(340, 78));
       semantics.dispose();
       await app.dispose(tester);
     }, variant: ios);
@@ -149,9 +149,9 @@ void main() {
       expect(_sidebar, findsNothing);
       final bar = tester.getRect(_tabs);
       expect(bar.height, 44);
-      expect(bar.top, 28);
+      expect(bar.top, 24);
       expect(bar.center.dx, 410);
-      expect(tester.getRect(_show).topLeft, const Offset(24, 28));
+      expect(tester.getRect(_show).topLeft, const Offset(10, 24));
       expect(tester.getSize(_show), const Size(44, 44));
       expect(_selected(tester, _tab(0)), isTrue);
 
@@ -193,7 +193,7 @@ void main() {
     expect(_selected(tester, _tab(2)), isTrue);
     // 展开按钮右侧隔 12 是返回。
     final back = tester.getRect(findTooltip('返回'));
-    expect(back.left, inInclusiveRange(32 + 56, 32 + 56 + 10));
+    expect(back.left, inInclusiveRange(10 + 56, 10 + 56 + 10));
     await tester.tap(findTooltip('返回'));
     await tester.pumpAndSettle();
     expect(_path(app), MeRoutes.root);
@@ -293,7 +293,7 @@ void main() {
     final app = await _open(tester, size: _portrait);
     await tester.tap(_show);
     await tester.pumpAndSettle();
-    expect(tester.getRect(_sidebar).left, 10);
+    expect(tester.getRect(_sidebar).left, 0);
     expect(_inset(tester), 0);
     expect(_tabs, findsNothing);
     await tester.tapAt(const Offset(700, 600));
@@ -343,9 +343,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 125));
       expect(
         tester.getRect(_sidebar).left,
-        closeTo(10 - 340 * expected, 340 * .02),
+        closeTo(-320 * expected, 320 * .02),
       );
-      expect(_inset(tester), closeTo(340 * (1 - expected), 340 * .02));
+      expect(_inset(tester), closeTo(320 * (1 - expected), 320 * .02));
       expect(opacity(), closeTo(expected, .02));
     }
     await tester.pumpAndSettle();
@@ -355,7 +355,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 125));
     final half = tester.getRect(_sidebar).left;
-    expect(half, closeTo(10 - 340 * (1 - .466), 7));
+    expect(half, closeTo(-320 * (1 - .466), 7));
     app.container
         .read(padSidebarProvider.notifier)
         .show(false, landscape: true);
@@ -371,7 +371,7 @@ void main() {
     await tester.tap(_show);
     await tester.pump();
     await tester.pump();
-    expect(tester.getRect(_sidebar).left, 10);
+    expect(tester.getRect(_sidebar).left, 0);
     expect(_tabs, findsNothing);
     await app.dispose(tester);
   }, variant: ios);
@@ -381,7 +381,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (inset, columns) in [
-      (340.0, 6),
+      (320.0, 6),
       (200.0, 6),
       (80.0, 6),
       (0.0, 6),
@@ -397,7 +397,7 @@ void main() {
               builder: (context) {
                 grid = cupertinoCoverGrid(
                   context,
-                  _landscape.width - inset - 64,
+                  _landscape.width - inset - 40,
                 );
                 return const SizedBox();
               },

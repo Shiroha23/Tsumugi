@@ -20,8 +20,14 @@ class CupertinoPadScope extends InheritedWidget {
   /// 顶部标签栏的宽度，标题与按钮不能放到它的位置。
   final double tabsWidth;
 
-  static const contentStart = 340.0;
-  static const barHeight = 52.0;
+  /// 侧边栏的宽度，内容从这里开始。
+  static const contentStart = 320.0;
+
+  /// 按钮占上面 44，下面留 10，与 iPhone 相同。
+  static const barHeight = 54.0;
+
+  /// 导航栏按钮到窗口边（或侧边栏）的距离。
+  static const barEdge = 10.0;
 
   /// 顶部标签栏左侧「展开侧边栏」按钮连同间距的宽度。
   static const toggleExtent = 44.0 + 12;

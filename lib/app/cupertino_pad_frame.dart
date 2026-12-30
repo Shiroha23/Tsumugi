@@ -13,7 +13,6 @@ import '../features/sources/sources_routes.dart';
 import '../shared/theme/app_tokens.dart';
 import '../shared/theme/cupertino_tokens.dart';
 import '../shared/ui/adaptive/adaptive.dart';
-import '../shared/ui/cupertino_layout.dart';
 import '../shared/ui/cupertino_motion.dart';
 import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/bold_text.dart';
@@ -125,8 +124,7 @@ class CupertinoPadFrame extends ConsumerWidget {
       }
     }
 
-    final top = MediaQuery.paddingOf(context).top + 4;
-    final edge = cupertinoPageInsets(context).left;
+    final top = MediaQuery.paddingOf(context).top;
     final tabsWidth = _PadTabs.widthOf(context);
     return CallbackShortcuts(
       bindings: {
@@ -153,7 +151,7 @@ class CupertinoPadFrame extends ConsumerWidget {
             ),
             if (shown < 1) ...[
               Positioned(
-                left: edge,
+                left: CupertinoPadScope.barEdge,
                 top: top,
                 child: _fade(
                   open,
@@ -199,14 +197,15 @@ class CupertinoPadFrame extends ConsumerWidget {
               ),
             if (shown > 0)
               Positioned(
-                left: 10 - CupertinoPadScope.contentStart * (1 - shown),
-                top: 10,
-                bottom: 10,
-                width: 320,
+                left: -CupertinoPadScope.contentStart * (1 - shown),
+                top: 0,
+                bottom: 0,
+                width: CupertinoPadScope.contentStart,
                 child: IgnorePointer(
                   ignoring: !open,
                   child: _PadSidebar(
                     entry: entry,
+                    floating: !tiles,
                     onHide: () => show(false),
                     onPick: pick,
                     onSearch: () {
@@ -239,12 +238,22 @@ class CupertinoPadFrame extends ConsumerWidget {
 class _PadSidebar extends ConsumerWidget {
   const _PadSidebar({
     required this.entry,
+    required this.floating,
     required this.onHide,
     required this.onPick,
     required this.onSearch,
   });
 
+  /// 侧边栏的底色（iPadOS 27，ios.md §3.3）。
+  static const _color = c.CupertinoDynamicColor.withBrightness(
+    color: Color(0xFFEDF4FA),
+    darkColor: Color(0xFF141517),
+  );
+
   final PadEntry? entry;
+
+  /// 浮在内容上，加阴影与内容分开。
+  final bool floating;
   final VoidCallback onHide;
   final ValueChanged<String> onPick;
   final VoidCallback onSearch;
@@ -263,34 +272,39 @@ class _PadSidebar extends ConsumerWidget {
           onPressed: onTap,
         );
     Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 21, 12, 11),
       child: Semantics(
         header: true,
         child: Text(
           text,
           style: TextStyle(
-            fontSize: 13,
-            height: 18 / 13,
-            fontWeight: systemWeight(context, FontWeight.w600),
+            fontSize: 17,
+            height: 22 / 17,
             color: AppleColors.secondaryLabel.resolveFrom(context),
           ),
         ),
       ),
     );
-    return CupertinoGlassSurface(
+    return DecoratedBox(
       key: const ValueKey('pad-sidebar'),
-      radius: 22,
+      decoration: BoxDecoration(
+        color: _color.resolveFrom(context),
+        boxShadow: [
+          if (floating)
+            const BoxShadow(
+              color: Color(0x24000000),
+              offset: Offset(0, 6),
+              blurRadius: 24,
+            ),
+        ],
+      ),
       child: Material(
         type: MaterialType.transparency,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              // 侧边栏从 10 开始，状态栏以下才放按钮。
-              padding: EdgeInsets.only(
-                top: (padding.top - 10).clamp(0, double.infinity),
-                right: 5,
-              ),
+              padding: EdgeInsets.only(top: padding.top, right: 4),
               child: Align(
                 alignment: Alignment.centerRight,
                 child: _SidebarToggle(
@@ -301,7 +315,7 @@ class _PadSidebar extends ConsumerWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+                padding: EdgeInsets.fromLTRB(10, 14, 10, 12 + padding.bottom),
                 children: [
                   row(
                     PadItem.search,
@@ -380,7 +394,6 @@ class _PadRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final blue = AppleColors.blue.resolveFrom(context);
-    final tint = selected ? Colors.white : blue;
     final name = initial?.trim() ?? '';
     return MergeSemantics(
       child: Semantics(
@@ -388,26 +401,26 @@ class _PadRow extends StatelessWidget {
         child: c.CupertinoButton(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           minimumSize: const Size(0, 44),
-          borderRadius: BorderRadius.circular(12),
-          color: selected ? blue : null,
+          borderRadius: BorderRadius.circular(22),
+          color: selected
+              ? c.CupertinoColors.secondarySystemFill.resolveFrom(context)
+              : null,
           alignment: AlignmentDirectional.centerStart,
           onPressed: onPressed,
           child: Row(
             spacing: 12,
             children: [
               if (icon != null)
-                AppIcon(icon, size: 22, color: tint)
+                AppIcon(icon, size: 22, color: blue)
               else
                 Container(
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: selected
-                        ? const Color(0x40FFFFFF)
-                        : c.CupertinoColors.secondarySystemFill.resolveFrom(
-                            context,
-                          ),
+                    color: c.CupertinoColors.secondarySystemFill.resolveFrom(
+                      context,
+                    ),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: ExcludeSemantics(
@@ -418,7 +431,7 @@ class _PadRow extends StatelessWidget {
                         fontSize: 12,
                         height: 1,
                         fontWeight: FontWeight.w600,
-                        color: tint,
+                        color: blue,
                       ),
                     ),
                   ),
@@ -431,7 +444,7 @@ class _PadRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 17,
                     height: 22 / 17,
-                    color: selected ? Colors.white : AppColors.of(context).text,
+                    color: AppColors.of(context).text,
                   ),
                 ),
               ),
@@ -462,7 +475,7 @@ class _PadTabs extends StatelessWidget {
     height: 20 / 15,
     fontWeight: systemWeight(
       context,
-      selected ? FontWeight.w600 : FontWeight.w400,
+      selected ? FontWeight.w700 : FontWeight.w500,
     ),
   );
 
@@ -480,7 +493,7 @@ class _PadTabs extends StatelessWidget {
       textScaler: MediaQuery.textScalerOf(context)
           .clamp(maxScaleFactor: _maxScale),
     )..layout();
-    final width = painter.width.ceilToDouble() + 32;
+    final width = painter.width.ceilToDouble() + 36;
     painter.dispose();
     return width;
   }
