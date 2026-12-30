@@ -48,4 +48,16 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(detector.update(x: 0, y: 1, z: 0, time: 7))
   }
 
+  func testBrightnessIsRestoredUnlessChangedElsewhere() {
+    var brightness = BrightnessOverride()
+    XCTAssertNil(brightness.restoreValue(current: 0.5))
+    brightness.apply(0.3, current: 0.5)
+    brightness.apply(0.2, current: 0.3)
+    XCTAssertEqual(brightness.restoreValue(current: 0.2), 0.5)
+    // 期间在控制中心改过：不覆盖；之后再滑动，以改过的值为原值。
+    XCTAssertNil(brightness.restoreValue(current: 0.8))
+    brightness.apply(0.7, current: 0.8)
+    XCTAssertEqual(brightness.restoreValue(current: 0.7), 0.8)
+  }
+
 }

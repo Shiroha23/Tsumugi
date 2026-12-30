@@ -586,6 +586,7 @@
   "labelAndValue": "{label}, {text}",
   "playbackError": "Playback error",
   "volume": "Volume",
+  "brightness": "Brightness",
   "cannotPlay": "Can’t play",
   "episodes": "Episodes",
   "routeNumber": "Route {number}",

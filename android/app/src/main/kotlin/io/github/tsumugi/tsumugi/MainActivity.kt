@@ -52,6 +52,9 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        val levels = VideoLevels(this)
+        MethodChannel(messenger, "io.github.tsumugi/video_levels")
+            .setMethodCallHandler(levels::handle)
         // 后台下载（architecture §4.5.1，#74）：Dart 的下载队列 ↔ 前台服务 DownloadService。
         val ch = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

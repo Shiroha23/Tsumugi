@@ -40,6 +40,7 @@ import 'video_player_detail.dart';
 import 'material_video_controls.dart';
 import 'video_episode_panel.dart';
 import 'video_fullscreen.dart';
+import 'video_levels.dart';
 import 'video_playback.dart';
 import 'video_menu.dart';
 import 'video_page_data.dart';
@@ -439,6 +440,7 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
                     onPlayPause: _audioSession.cancelInterruptionResume,
                     loading: _loading,
                     fullscreen: _fullscreen.isFullscreen,
+                    levels: _VideoPlayerSession._levels,
                     onToggleFullscreen: _toggleFullscreen,
                     onBack: _exitFullscreen,
                     // 播放中途出错时按钮由外框加上，不重复。

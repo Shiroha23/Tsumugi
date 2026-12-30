@@ -13,6 +13,7 @@ import UIKit
   private var audioChannel: FlutterMethodChannel?
   private var mediaSession: PlaybackMediaSession?
   private var uprightWatcher: UprightWatcher?
+  private var videoLevels: VideoLevels?
   private var audioObservers: [NSObjectProtocol] = []
   // AVAudioSession 没有 isActive 查询接口，记录本应用的激活状态。
   private var audioActive = false
@@ -31,6 +32,7 @@ import UIKit
     configureMediaSession(messenger: registrar.messenger())
     configureDisplay(messenger: registrar.messenger())
     configurePosture(messenger: registrar.messenger())
+    configureVideoLevels(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
       binaryMessenger: registrar.messenger())
@@ -105,6 +107,42 @@ import UIKit
         result(nil)
       case "stop":
         watcher.stop()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// 全屏播放时上下滑动调亮度与音量（architecture §5.2「控件」），数值都是 0–1。
+  private func configureVideoLevels(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "io.github.tsumugi/video_levels", binaryMessenger: messenger)
+    videoLevels?.resetBrightness()
+    let levels = VideoLevels()
+    videoLevels = levels
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "read":
+        switch call.arguments as? String {
+        case "brightness": result(levels.brightness)
+        case "volume": result(levels.readVolume())
+        default: result(nil)
+        }
+      case "write":
+        if let args = call.arguments as? [String: Any],
+          let value = (args["value"] as? NSNumber)?.doubleValue
+        {
+          let clamped = min(max(value, 0), 1)
+          switch args["level"] as? String {
+          case "brightness": levels.setBrightness(clamped)
+          case "volume": levels.setVolume(clamped)
+          default: break
+          }
+        }
+        result(nil)
+      case "reset":
+        levels.resetBrightness()
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
@@ -312,6 +350,136 @@ private final class UprightWatcher {
   func stop() {
     motion.stopAccelerometerUpdates()
     detector = UprightDetector()
+  }
+}
+
+/// iOS 的屏幕亮度是整个系统共用的，改过之后要还回去；期间用户或系统又改过时不覆盖。
+struct BrightnessOverride {
+  private var original: Double?
+  private(set) var applied: Double?
+
+  mutating func apply(_ value: Double, current: Double) {
+    if original == nil || !isOurs(current) { original = current }
+    applied = value
+  }
+
+  /// 应该恢复成的亮度；没有改过或已被别人改过时为 nil。
+  func restoreValue(current: Double) -> Double? {
+    isOurs(current) ? original : nil
+  }
+
+  private func isOurs(_ current: Double) -> Bool {
+    guard let applied = applied else { return false }
+    return abs(current - applied) < 0.01
+  }
+}
+
+private final class VideoLevels {
+  private var changed = BrightnessOverride()
+  private var resumeValue: Double?
+  private var observers: [NSObjectProtocol] = []
+  private var volumeView: MPVolumeView?
+  private var removal: DispatchWorkItem?
+
+  init() {
+    let center = NotificationCenter.default
+    // 切到后台时还原，回来再用上次调的亮度。
+    observers = [
+      center.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+      ) { [weak self] _ in self?.suspend() },
+      center.addObserver(
+        forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+      ) { [weak self] _ in self?.resume() },
+    ]
+  }
+
+  deinit {
+    observers.forEach { NotificationCenter.default.removeObserver($0) }
+  }
+
+  private var window: UIWindow? {
+    UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow }
+  }
+
+  private var screen: UIScreen { window?.windowScene?.screen ?? UIScreen.main }
+
+  var brightness: Double { Double(screen.brightness) }
+
+  func setBrightness(_ value: Double) {
+    changed.apply(value, current: brightness)
+    screen.brightness = CGFloat(value)
+  }
+
+  func resetBrightness() {
+    restore()
+    changed = BrightnessOverride()
+    resumeValue = nil
+  }
+
+  private func restore() {
+    if let value = changed.restoreValue(current: brightness) {
+      screen.brightness = CGFloat(value)
+    }
+  }
+
+  private func suspend() {
+    // 已被用户或系统改过时，回来也不再改。
+    resumeValue = changed.restoreValue(current: brightness) == nil ? nil : changed.applied
+    restore()
+    changed = BrightnessOverride()
+  }
+
+  private func resume() {
+    guard let value = resumeValue else { return }
+    resumeValue = nil
+    setBrightness(value)
+  }
+
+  /// 系统没有直接设置音量的公开接口：用系统音量控件 MPVolumeView 里的滑块来调。
+  /// 找不到滑块时（如模拟器、不能调音量的外接设备）返回 nil，手势不起作用。
+  /// 控件在窗口里时系统不再弹出自己的音量提示，所以手势结束后要移走。
+  func readVolume() -> Double? {
+    attachVolumeView()
+    guard slider != nil else { return nil }
+    return Double(AVAudioSession.sharedInstance().outputVolume)
+  }
+
+  func setVolume(_ value: Double) {
+    attachVolumeView()
+    slider?.setValue(Float(value), animated: false)
+    // 用代码改数值不会触发事件，补发一次，让控件把它应用到系统音量。
+    slider?.sendActions(for: .valueChanged)
+  }
+
+  private func attachVolumeView() {
+    if volumeView == nil, let window = window {
+      let view = MPVolumeView(frame: CGRect(x: -2000, y: -2000, width: 200, height: 40))
+      view.isUserInteractionEnabled = false
+      view.accessibilityElementsHidden = true
+      window.addSubview(view)
+      view.layoutIfNeeded()
+      volumeView = view
+    }
+    scheduleRemoval()
+  }
+
+  private var slider: UISlider? {
+    volumeView?.subviews.lazy.compactMap { $0 as? UISlider }.first
+  }
+
+  /// 最后一次调用 2 秒后移走；手指停久了再滑会重新放上。
+  private func scheduleRemoval() {
+    removal?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      self?.volumeView?.removeFromSuperview()
+      self?.volumeView = nil
+    }
+    removal = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
   }
 }
 

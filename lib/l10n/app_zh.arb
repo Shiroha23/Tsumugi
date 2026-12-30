@@ -1320,6 +1320,7 @@
   },
   "playbackError": "播放出错",
   "volume": "音量",
+  "brightness": "亮度",
   "cannotPlay": "无法播放",
   "episodes": "剧集",
   "routeNumber": "线路 {number}",

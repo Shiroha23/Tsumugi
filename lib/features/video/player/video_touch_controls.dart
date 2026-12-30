@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../../shared/ui/platform_style.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'cupertino_video_controls.dart';
 import 'material_video_controls.dart';
+import 'video_levels.dart';
 import 'video_menu.dart';
 import 'video_playback.dart';
 import '../../../l10n/l10n.dart';
@@ -22,7 +24,8 @@ String formatVideoTime(Duration d) {
 
 /// Android / iOS 的触控控件（architecture §5.2「控件」），叠在不带控件的 `Video` 上。
 ///
-/// 单击显示 / 隐藏；双击播放 / 暂停；横向拖动定位（松手才 seek）；长按临时 [boostRate] 倍速。
+/// 单击显示 / 隐藏；双击播放 / 暂停；横向拖动定位（松手才 seek）；长按临时 [boostRate] 倍速；
+/// 全屏时上下滑动调节，左半边亮度、右半边音量。
 class VideoTouchControls extends StatefulWidget {
   const VideoTouchControls({
     super.key,
@@ -45,6 +48,7 @@ class VideoTouchControls extends StatefulWidget {
     this.hideAfter = const Duration(seconds: 3),
     this.boostRate = 2,
     this.dragSpan = const Duration(seconds: 90),
+    this.levels,
   });
 
   final VideoPlayback playback;
@@ -93,6 +97,9 @@ class VideoTouchControls extends StatefulWidget {
   /// 横向拖过整个宽度对应的时长（不超过视频时长）。
   final Duration dragSpan;
 
+  /// 亮度与音量；为 null 时没有上下滑动的手势。
+  final VideoLevels? levels;
+
   @override
   State<VideoTouchControls> createState() => _VideoTouchControlsState();
 }
@@ -111,6 +118,23 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 
   /// 进度条拖动中的位置（秒）。
   double? _scrub;
+
+  /// 上下滑动：正在调的是哪一项，以及起点（读到之前为 null）和滑过的比例。
+  VideoLevel? _level;
+  double? _levelFrom;
+  double _levelDelta = 0;
+
+  /// 已经发给系统的百分比，相同时不重复发。
+  int? _levelSent;
+
+  /// 正在显示的数值，0–1；不在调节中时为 null。
+  double? get _levelValue => switch (_levelFrom) {
+    final from? when _level != null => (from + _levelDelta).clamp(0.0, 1.0),
+    _ => null,
+  };
+
+  /// 控件是否显示：调亮度与音量时让出画面。
+  bool get _shown => _visible && _levelValue == null;
 
   /// 长按倍速前的倍速；为 null 时不在长按中。
   double? _boostFrom;
@@ -132,6 +156,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
       oldWidget.playback.removeListener(_onPlayback);
       widget.playback.addListener(_onPlayback);
     }
+    // 手势被撤掉时不会再收到结束的回调。
+    if (_level != null && (widget.loading || !widget.fullscreen)) _endLevel();
   }
 
   @override
@@ -229,6 +255,69 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     }
   }
 
+  /// 屏幕上下边缘留给系统：下拉通知、呼出系统栏与返回主屏幕。
+  static const _edge = 32.0;
+
+  /// 手指按下的位置；识别为滑动时手指已经移开一段。
+  Offset _levelDown = Offset.zero;
+
+  void _onLevelStart(Size size) {
+    final insets = MediaQuery.systemGestureInsetsOf(context);
+    final at = _levelDown;
+    if (at.dy < max(_edge, insets.top) ||
+        at.dy > size.height - max(_edge, insets.bottom)) {
+      return;
+    }
+    // 左右按屏幕位置分，不随文字方向变。
+    final level = at.dx < size.width / 2
+        ? VideoLevel.brightness
+        : VideoLevel.volume;
+    _level = level;
+    _levelFrom = null;
+    _levelDelta = 0;
+    _levelSent = null;
+    final gesture = ++_levelGesture;
+    widget.levels!.read(level).then((value) {
+      if (!mounted || gesture != _levelGesture || value == null) return;
+      setState(() => _levelFrom = value);
+      _levelSent = (value * 100).round();
+      _sendLevel();
+    }).ignore();
+  }
+
+  int _levelGesture = 0;
+
+  void _onLevelUpdate(DragUpdateDetails details, Size size) {
+    if (_level == null || size.height <= 0) return;
+    final before = _levelDelta;
+    var next = before - details.delta.dy / size.height;
+    // 到头后往回滑立刻有反应。
+    if (_levelFrom case final from?) next = next.clamp(-from, 1 - from);
+    setState(() => _levelDelta = next);
+    _sendLevel();
+  }
+
+  void _sendLevel() {
+    final value = _levelValue;
+    if (value == null) return;
+    final percent = (value * 100).round();
+    if (percent == _levelSent) return;
+    _levelSent = percent;
+    widget.levels!.write(_level!, percent / 100).ignore();
+  }
+
+  void _onLevelEnd([Object? _]) {
+    if (_level == null) return;
+    setState(_endLevel);
+    _scheduleHide();
+  }
+
+  void _endLevel() {
+    _levelGesture++;
+    _level = null;
+    _levelFrom = null;
+  }
+
   void _onLongPressStart(LongPressStartDetails _) {
     final state = _playback.value;
     if (!state.playing || state.rate >= widget.boostRate) return;
@@ -251,6 +340,8 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final size = constraints.biggest;
+        final levels = widget.levels != null && widget.fullscreen && !loading;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -274,6 +365,22 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                 onLongPressStart: loading ? null : _onLongPressStart,
                 onLongPressEnd: loading ? null : _onLongPressEnd,
                 onLongPressCancel: loading ? null : _onLongPressEnd,
+                // 读屏的滚动手势不调亮度与音量。
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onVerticalDragDown: levels
+                      ? (d) => _levelDown = d.localPosition
+                      : null,
+                  onVerticalDragStart: levels
+                      ? (_) => _onLevelStart(size)
+                      : null,
+                  onVerticalDragUpdate: levels
+                      ? (d) => _onLevelUpdate(d, size)
+                      : null,
+                  onVerticalDragEnd: levels ? _onLevelEnd : null,
+                  onVerticalDragCancel: levels ? _onLevelEnd : null,
+                ),
               ),
             ),
             // 控件显示时，加载指示器在暂停按钮里。
@@ -295,6 +402,18 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
                     text:
                         '${formatVideoTime(target)} / ${formatVideoTime(state.duration)}',
                     large: true,
+                  ),
+                ),
+              ),
+            if (_levelValue case final value?)
+              Align(
+                alignment: const Alignment(0, -0.7),
+                child: IgnorePointer(
+                  child: _LevelBadge(
+                    key: const ValueKey('video-level-indicator'),
+                    level: _level!,
+                    value: value,
+                    material: material,
                   ),
                 ),
               ),
@@ -324,14 +443,14 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
       if (!loading)
         IgnorePointer(
           child: AppFade(
-            visible: _visible,
+            visible: _shown,
             child: const ColoredBox(color: Color(0x59000000)),
           ),
         ),
       if (!loading)
         AppFade(
           // 横向拖动定位时画面中央显示目标时间。
-          visible: _visible && _dragTarget == null,
+          visible: _shown && _dragTarget == null,
           child: VideoOverlayTheme(
             child: MaterialVideoControls(
               state: state,
@@ -360,7 +479,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           right: 0,
           top: 0,
           child: AppFade(
-            visible: _visible || loading,
+            visible: _shown || loading,
             child: VideoOverlayTheme(
               child: widget.fullscreen
                   ? MaterialVideoTopBar(
@@ -393,7 +512,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
       if (!loading) ...[
         IgnorePointer(
           child: CupertinoControlsFade(
-            visible: _visible,
+            visible: _shown,
             child: const SizedBox.expand(
               child: CupertinoControlsOpacity(
                 child: ColoredBox(color: Color(0x4D000000)),
@@ -403,7 +522,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         ),
         CupertinoControlsFade(
           // 横向拖动定位时画面中央显示目标时间。
-          visible: _visible && _dragTarget == null,
+          visible: _shown && _dragTarget == null,
           keepAlive: keepAlive,
           child: CupertinoVideoControls(
             state: state,
@@ -434,7 +553,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           right: 0,
           top: 0,
           child: CupertinoControlsFade(
-            visible: _visible || loading,
+            visible: _shown || loading,
             keepAlive: keepAlive,
             child: CupertinoVideoTopBar(
               title: widget.title ?? '',
@@ -451,7 +570,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
           right: 0,
           top: 0,
           child: CupertinoControlsFade(
-            visible: _visible || loading,
+            visible: _shown || loading,
             keepAlive: keepAlive,
             child: CupertinoVideoInlineBar(
               onBack: onLeave,
@@ -477,6 +596,79 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 
 String _rateLabel(double rate) =>
     rate == rate.roundToDouble() ? '${rate.toInt()}x' : '${rate}x';
+
+/// 图标加一条横条，外观同 [_Badge]；调节时放在上方，不挡画面中间。
+class _LevelBadge extends StatelessWidget {
+  const _LevelBadge({
+    super.key,
+    required this.level,
+    required this.value,
+    required this.material,
+  });
+
+  final VideoLevel level;
+  final double value;
+  final bool material;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final (icon, label) = switch (level) {
+      VideoLevel.brightness => (
+        material ? Icons.brightness_6 : Icons.light_mode_rounded,
+        l10n.brightness,
+      ),
+      VideoLevel.volume when value == 0 => (
+        material ? Icons.volume_off : Icons.volume_off_rounded,
+        l10n.volume,
+      ),
+      VideoLevel.volume => (
+        material ? Icons.volume_up : Icons.volume_up_rounded,
+        l10n.volume,
+      ),
+    };
+    return Semantics(
+      label: label,
+      value: '${(value * 100).round()}%',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xAA000000),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              Icon(icon, size: 20, color: Colors.white),
+              SizedBox(
+                width: 120,
+                height: 4,
+                child: DecoratedBox(
+                  decoration: const ShapeDecoration(
+                    color: Color(0x4DFFFFFF),
+                    shape: StadiumBorder(),
+                  ),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: value,
+                    child: const DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: Colors.white,
+                        shape: StadiumBorder(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Badge extends StatelessWidget {
   const _Badge({super.key, required this.text, this.large = false});
