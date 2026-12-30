@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/comic/detail/comic_routes.dart';
 import 'package:tsumugi/features/common/search_item_card.dart';
+import 'package:tsumugi/features/common/search_item_tile.dart';
 import 'package:tsumugi/features/common/search_item_grid.dart';
 import 'package:tsumugi/features/search/search_routes.dart';
 import 'package:tsumugi/features/source_app/fluent_cover_row.dart';
@@ -310,10 +311,19 @@ void main() {
         );
       }
       // 列表行的小封面不受声明影响。
-      final tiles = find.byWidgetPredicate(
-        (w) => w is CoverImage && w.aspectRatio < 1,
+      final tiles = find.descendant(
+        of: find.byType(SearchItemTile),
+        matching: find.byType(CoverImage),
       );
       expect(tiles, findsWidgets);
+      for (final tile in tester.widgetList<CoverImage>(tiles)) {
+        expect(
+          tile.aspectRatio,
+          style == AppPlatformStyle.cupertino
+              ? 1
+              : SearchItemTile.coverAspectRatio,
+        );
+      }
       expect(tester.takeException(), isNull);
       await app.dispose(tester);
     });
