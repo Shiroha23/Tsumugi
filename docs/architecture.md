@@ -1432,6 +1432,22 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
   （`MockServer.rewriteFictionalHosts`，单元测试不开启）。
   Windows 防火墙首次会询问是否允许 dart 接受入站连接。
 
+#### CI 检查范围
+
+`.github/workflows/ci.yml` 先看改了哪些文件，再决定跑哪些检查（规则在 `tool/ci/changed_targets.sh`，测试为 `test/tool/changed_targets_test.dart`）：
+
+| 改动 | 格式 / 分析 / 测试 | 构建安装包 |
+|---|---|---|
+| 文档（`docs/`、`*.md`、`LICENSE`） | — | — |
+| 测试（`test/`、`integration_test/`、`test_driver/`） | ✓ | — |
+| `android/`、`lib/` 下的 `material_*.dart` | ✓ | Android |
+| `windows/`、`lib/` 下的 `fluent_*.dart` | ✓ | Windows |
+| `ios/`、`lib/` 下的 `cupertino_*.dart` | ✓ | iOS |
+| 其他任何文件（共用代码、依赖、`assets/`、流程文件等） | ✓ | 三个平台 |
+
+- 推送 main 时与 main **上次通过 CI 的提交**比较，中间被取消或失败的提交的改动会一起算进来，不会漏检。
+- 发版前改版本号会动 `pubspec.yaml`，三个平台都会重新构建；打标签前要求该提交的 4 项检查都实际运行并通过（跳过的不算）。
+
 #### 设备与模拟器上的集成测试
 
 `integration_test/` 在真实平台上运行完整应用或原生部分，**移动端以模拟器为先**，真机只留给视频播放与 release 实测：
