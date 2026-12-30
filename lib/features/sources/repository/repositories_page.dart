@@ -171,7 +171,7 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     List<SourceUpdateAvailable> updates,
   ) => CupertinoGroupedPage.slivers(
     title: context.l10n.ruleRepositories,
-    gap: 12,
+    gap: CupertinoGroup.titledGap,
     onRefresh: _refresh,
     actions: [
       if (repos.value?.isNotEmpty ?? false)
@@ -212,23 +212,30 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     },
     slivers: [
       if (_problem case final problem?)
-        SliverToBoxAdapter(
-          child: CupertinoGroup(
-            children: [
-              CupertinoGroupRow(
-                title: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    problem,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppleColors.red.resolveFrom(context),
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: updates.isEmpty
+                ? 0
+                : CupertinoGroup.gap - CupertinoGroup.titledGap,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: CupertinoGroup(
+              children: [
+                CupertinoGroupRow(
+                  title: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      problem,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppleColors.red.resolveFrom(context),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       if (updates.isNotEmpty)

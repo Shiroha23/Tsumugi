@@ -33,7 +33,7 @@ class CupertinoDownloadsPage extends ConsumerWidget {
     return CupertinoGroupedPage.slivers(
       title: context.l10n.downloads,
       sidebarRoot: true,
-      gap: 18,
+      gap: CupertinoGroup.titledGap,
       actions: [
         if (units.any(_isActive))
           AppPageAction(
@@ -415,7 +415,6 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
       title: title,
       gap: CupertinoGroup.titledGap,
       actions: actions,
-      top: 8,
       slivers: [
         if (pausing case final unit?)
           SliverToBoxAdapter(child: _SourcePausedBanner(unit: unit)),

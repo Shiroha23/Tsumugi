@@ -114,7 +114,7 @@ class HistoryPage extends ConsumerWidget {
     return CupertinoGroupedPage.slivers(
       title: context.l10n.history,
       sidebarRoot: true,
-      gap: 12,
+      gap: CupertinoGroup.titledGap,
       actions: [
         if (groups.isNotEmpty)
           AppPageAction.bar(

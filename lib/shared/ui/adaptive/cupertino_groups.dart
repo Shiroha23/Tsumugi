@@ -24,9 +24,13 @@ class CupertinoGroup extends StatelessWidget {
   static const subtitleRowHeight = 68.0;
   static const inset = 20.0;
 
-  /// 与上一组的间距；带标题的组用 [titledGap]。
+  /// 与上一组的间距；上一组有脚注时用 [footerGap]，自己带标题时用 [titledGap]。
   static const gap = 35.0;
-  static const titledGap = 20.0;
+  static const footerGap = 25.0;
+
+  /// 标题自己上方还有 [_titleTop]，合起来距上一组或导航栏 28。
+  static const titledGap = 16.0;
+  static const _titleTop = 12.0;
 
   final String? title;
   final String? footer;
@@ -75,13 +79,22 @@ class _CupertinoGroupTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(
       CupertinoGroup.inset,
-      0,
+      CupertinoGroup._titleTop,
       CupertinoGroup.inset,
       6,
     ),
     child: Semantics(
       header: true,
-      child: Text(text, style: AppTypography.of(context).supporting),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 17,
+          height: 22 / 17,
+          letterSpacing: 0,
+          fontWeight: systemWeight(context, FontWeight.w600),
+          color: AppColors.of(context).textSecondary,
+        ),
+      ),
     ),
   );
 }
@@ -99,7 +112,10 @@ class _CupertinoGroupFooter extends StatelessWidget {
       CupertinoGroup.inset,
       0,
     ),
-    child: Text(text, style: AppTypography.of(context).supporting),
+    child: Text(
+      text,
+      style: AppTypography.of(context).supporting.copyWith(height: 16 / 13),
+    ),
   );
 }
 

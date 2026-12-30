@@ -61,20 +61,26 @@ class SyncSettingsPage extends ConsumerWidget {
     }
     return CupertinoGroupedPage(
       title: context.l10n.webdavSync,
+      gap: CupertinoGroup.titledGap,
       children: [
-        if (status.configured) ...[
-          _CupertinoSyncStatus(status: status),
-          CupertinoGroup(
+        if (status.configured)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: CupertinoGroup.footerGap,
             children: [
-              AppSwitchTile(
-                title: Text(context.l10n.autoSync),
-                value: status.enabled,
-                onChanged: (v) =>
-                    ref.read(syncServiceProvider).store.setEnabled(v),
+              _CupertinoSyncStatus(status: status),
+              CupertinoGroup(
+                children: [
+                  AppSwitchTile(
+                    title: Text(context.l10n.autoSync),
+                    value: status.enabled,
+                    onChanged: (v) =>
+                        ref.read(syncServiceProvider).store.setEnabled(v),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
         // 首次保存后上方多出几组，有 key 才能留住表单的状态。
         _ServerForm(key: const ValueKey('form'), status: status),
         if (status.configured && status.pending.isNotEmpty)
@@ -313,7 +319,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         _dirty || (_action == _FormAction.save && (_busy || _message != null));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: CupertinoGroup.titledGap,
+      spacing: CupertinoGroup.footerGap,
       children: [
         CupertinoGroup(
           title: context.l10n.server,

@@ -442,7 +442,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     );
     return CupertinoGroupedPage.slivers(
       title: repo.name,
-      gap: 12,
+      gap: CupertinoGroup.titledGap,
       listSearch: repo.entries.isEmpty
           ? null
           : CupertinoListSearch(
