@@ -1545,6 +1545,13 @@ ScriptHost：http / storage / cookies ◀═ host 请求（脚本侧 Promise）�
 4. **XPath / JSONPath 库质量** —— M1 已选型，结论见 §6.2。
 5. **视频播放器的许可证、平台可用性与请求边界** —— M4 已验证，结论见 §6.4。
 6. **源网络层的 HTTP/2** —— 2026-12 选型，结论见 §6.5。
+7. **Android 签名**：发布包固定用同一把正式密钥签名，新版可以直接覆盖安装；密钥丢失后无法再给已安装的用户更新，由维护者离线备份。
+   - 密钥库（PKCS12）与密码只存在仓库的 Actions Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`。
+   - 构建一律用调试签名；`release.yml` 的 `sign-android` 任务用 `tool/release/sign_android.sh` 换成正式签名。
+     这个任务不装依赖、不跑构建、不用第三方 Action，构建链里的代码接触不到密钥。
+   - 证书指纹（公开信息）记在 `tool/release/android_cert.sha256`，签名后与创建 Release 前各核对一次；
+     缺少密钥或指纹不一致时发版失败，不会退回调试签名。
+   - CI 产物与本机构建的包仍是调试签名，不能与发布包互相覆盖安装；要试用能覆盖安装的包，手动运行 `release.yml`（dry-run）取产物。
 
 ### 6.1 JS 运行时选型结论（M0，2026-11）
 

@@ -3,6 +3,7 @@ name: Release
 # 推送 v* 标签时构建三平台安装包，并把原生组件（libmpv / FFmpeg 等）的对应源码与构建脚本
 # 一并上传到同一个 Release（GPL-3.0 §6，architecture §6.4.1）。
 # 手动运行（workflow_dispatch）为 dry-run：只构建并上传为工作流产物，不创建 Release。
+# Android 包在单独的 sign-android 任务里换成正式签名；名为 release-* 的产物才会进入 Release。
 on:
   push:
     tags: ["v*"]
@@ -50,7 +51,7 @@ jobs:
         run: bash tool/release/fetch_native_sources.sh out "tsumugi-${{ needs.meta.outputs.version }}-native-sources"
       - uses: actions/upload-artifact@v4
         with:
-          name: native-sources
+          name: release-native-sources
           path: |
             out/*.tar
             out/*.tar.sha256
@@ -84,8 +85,31 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: android
+          # 此时还是调试签名，不进入 Release。
+          name: unsigned-android
           path: dist/*
+          retention-days: ${{ github.event_name == 'push' && 7 || 3 }}
+
+  # 密钥只交给这个任务：不装依赖、不跑构建，也不用第三方 Action，构建链里的代码接触不到密钥。
+  sign-android:
+    name: Sign Android
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-android
+          path: dist
+      - name: Sign with the release key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: tool/release/sign_android.sh dist/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/*.apk
           retention-days: ${{ github.event_name == 'push' && 7 || 3 }}
 
   windows:
@@ -114,7 +138,7 @@ jobs:
           7z a -tzip -mx=9 "dist/tsumugi-${{ needs.meta.outputs.version }}-windows-x64.zip" "./$rel/*"
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: release-windows
           path: dist/*
           retention-days: ${{ github.event_name == 'push' && 7 || 3 }}
 
@@ -147,13 +171,13 @@ jobs:
           zip -qr "dist/tsumugi-${{ needs.meta.outputs.version }}-ios-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: ios
+          name: release-ios
           path: dist/*
           retention-days: ${{ github.event_name == 'push' && 7 || 3 }}
 
   release:
     name: Publish release
-    needs: [meta, sources, android, windows, ios]
+    needs: [meta, sources, sign-android, windows, ios]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -162,8 +186,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: dist
           merge-multiple: true
+      - name: Check Android signature
+        run: tool/release/check_android_signature.sh dist/*.apk
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
