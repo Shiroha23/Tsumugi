@@ -692,7 +692,7 @@
   "nativeSources": "原生组件源码包",
   "browserFailedCopied": "无法打开浏览器，已复制链接",
   "licensesLoadFailed": "无法读取许可证",
-  "licensesIntroCupertino": "Tsumugi 使用的开源组件及其许可证，按包名排序。",
+  "licensesIntroCupertino": "Tsumugi 使用的第三方组件及其许可证，按包名排序。",
   "searchPackages": "搜索包名",
   "noMatchingPackages": "没有匹配的包",
   "entryCount": "{count} 条",
@@ -702,7 +702,7 @@
     }
   },
   "filter": "筛选",
-  "licensesIntroFluent": "Tsumugi 使用了以下开源组件：Dart 包、Flutter 引擎与原生库。点击查看许可证全文。",
+  "licensesIntroFluent": "Tsumugi 使用了以下第三方组件：Dart 包、Flutter 引擎与原生库。点击查看许可证全文。",
   "licensesLoadFailedReason": "无法读取许可证：{error}",
   "@licensesLoadFailedReason": {
     "placeholders": {
