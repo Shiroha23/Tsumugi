@@ -337,6 +337,56 @@ void main() {
     expect(effect(tester, top).height, _bar);
   });
 
+  testWidgets('分组列表的尺寸与 iOS 27「设置」相同', (tester) async {
+    await pump(
+      tester,
+      CupertinoGroupedPage(
+        title: '设置',
+        children: [
+          for (var g = 0; g < 2; g++)
+            CupertinoGroup(
+              children: [
+                for (var i = 0; i < 2; i++)
+                  CupertinoGroupRow(
+                    leading: const CupertinoIconTile(
+                      icon: Icons.settings,
+                      color: Colors.blue,
+                    ),
+                    title: Text('$g-$i'),
+                    trailing: SizedBox.square(
+                      key: ValueKey('end-$g-$i'),
+                      dimension: 10,
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+    final groups = find.byType(CupertinoGroup);
+    final group = tester.getRect(groups.first);
+    expect(group.height, 52 * 2);
+    expect(tester.getRect(groups.last).top - group.bottom, 35);
+    final tile = find.byType(CupertinoIconTile).first;
+    final icon = tester.getRect(
+      find.descendant(of: tile, matching: find.byType(Container)),
+    );
+    expect(icon.size, const Size(28, 28));
+    expect(icon.left - group.left, 18);
+    expect(tester.getRect(find.text('0-0')).left - group.left, 60);
+    expect(
+      group.right - tester.getRect(find.byKey(const ValueKey('end-0-0'))).right,
+      20,
+    );
+    // 每组只有第一行有分隔线，从文字开始，右端留 20。
+    final dividers = find.byKey(const ValueKey('group-divider'));
+    expect(dividers, findsNWidgets(2));
+    final divider = tester.getRect(dividers.first);
+    expect(divider.left - group.left, 60);
+    expect(group.right - divider.right, 20);
+    expect(divider.bottom - group.top, 52);
+  });
+
   testWidgets('分组第一行的分隔线不被圆角裁掉', (tester) async {
     await pump(tester, page(rows: 3));
     final clips = tester

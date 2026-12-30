@@ -140,7 +140,10 @@ class _SettingsState extends ConsumerState<_Settings> {
       CupertinoGroup(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: CupertinoGroup.inset,
+              vertical: 8,
+            ),
             child: Row(
               spacing: 12,
               children: [
@@ -269,7 +272,12 @@ class _SliderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 11, 16, 4),
+      padding: const EdgeInsets.fromLTRB(
+        CupertinoGroup.inset,
+        11,
+        CupertinoGroup.inset,
+        4,
+      ),
       child: Column(
         children: [
           // 名称与数值已由滑块读出。

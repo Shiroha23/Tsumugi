@@ -317,7 +317,7 @@ void main() {
       expect(find.text('目录（2000）'), findsOneWidget);
       final current = find.widgetWithText(CupertinoGroupRow, '第 1000 章');
       expect(tester.widget<CupertinoGroupRow>(current).checked, isTrue);
-      expect(tester.getSize(current).height, 48);
+      expect(tester.getSize(current).height, 52);
       await tester.tap(find.text('第 1001 章'));
       await tester.pumpAndSettle();
       expect(picked?.id, '1001');

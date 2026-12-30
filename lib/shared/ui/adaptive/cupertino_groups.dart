@@ -16,6 +16,15 @@ class CupertinoGroup extends StatelessWidget {
     required this.children,
   });
 
+  /// 尺寸照 iOS 27「设置」的截图（ios.md §4.2）。
+  static const radius = Radius.circular(26);
+  static const rowHeight = 52.0;
+  static const inset = 20.0;
+
+  /// 与上一组的间距；带标题的组用 [titledGap]。
+  static const gap = 35.0;
+  static const titledGap = 20.0;
+
   final String? title;
   final String? footer;
   final List<Widget> children;
@@ -28,7 +37,7 @@ class CupertinoGroup extends StatelessWidget {
       children: [
         if (title case final title?) _CupertinoGroupTitle(title),
         ClipRSuperellipse(
-          borderRadius: const BorderRadius.all(Radius.circular(22)),
+          borderRadius: const BorderRadius.all(radius),
           child: ColoredBox(
             color: c.CupertinoColors.secondarySystemGroupedBackground
                 .resolveFrom(context),
@@ -61,7 +70,12 @@ class _CupertinoGroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+    padding: const EdgeInsets.fromLTRB(
+      CupertinoGroup.inset,
+      0,
+      CupertinoGroup.inset,
+      6,
+    ),
     child: Semantics(
       header: true,
       child: Text(text, style: AppTypography.of(context).supporting),
@@ -76,7 +90,12 @@ class _CupertinoGroupFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    padding: const EdgeInsets.fromLTRB(
+      CupertinoGroup.inset,
+      8,
+      CupertinoGroup.inset,
+      0,
+    ),
     child: Text(text, style: AppTypography.of(context).supporting),
   );
 }
@@ -91,8 +110,6 @@ class CupertinoSliverGroup extends StatelessWidget {
     required this.itemBuilder,
     this.onReorder,
   });
-
-  static const _radius = Radius.circular(22);
 
   final String? title;
   final String? footer;
@@ -141,7 +158,7 @@ class CupertinoSliverGroup extends StatelessWidget {
           decoration: ShapeDecoration(
             color: color,
             shape: const RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.all(_radius),
+              borderRadius: BorderRadius.all(CupertinoGroup.radius),
             ),
           ),
           sliver: onReorder == null
@@ -453,7 +470,7 @@ class CupertinoCard extends StatelessWidget {
     borderRadius: const BorderRadius.all(Radius.circular(12)),
     child: ColoredBox(
       color: AppColors.of(context).card,
-      child: _CupertinoGroupScope(last: true, child: child),
+      child: _CupertinoGroupScope(last: true, card: true, child: child),
     ),
   );
 }
@@ -501,6 +518,7 @@ class _CupertinoGroupScope extends InheritedWidget {
   const _CupertinoGroupScope({
     required this.last,
     this.plain,
+    this.card = false,
     required super.child,
   });
 
@@ -509,12 +527,15 @@ class _CupertinoGroupScope extends InheritedWidget {
   /// 非空时是内容页列表里的行，值为页面边距：内容与分隔线都到边距为止。
   final EdgeInsets? plain;
 
+  /// [CupertinoCard] 里的行：圆角小，左右内边距也小。
+  final bool card;
+
   static _CupertinoGroupScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_CupertinoGroupScope>();
 
   @override
   bool updateShouldNotify(_CupertinoGroupScope old) =>
-      old.last != last || old.plain != plain;
+      old.last != last || old.plain != plain || old.card != card;
 }
 
 /// 行外层提供的读屏操作（左滑）。读屏聚焦的是行自己的节点，
@@ -550,9 +571,9 @@ class CupertinoGroupRow extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.enabled = true,
-    this.minHeight = 48,
-    this.inset = 16,
-    this.trailingInset = 16,
+    this.minHeight,
+    this.inset,
+    this.trailingInset,
     this.fullDivider = false,
   }) : _merge = false;
 
@@ -569,8 +590,8 @@ class CupertinoGroupRow extends StatefulWidget {
        checked = null,
        onTap = null,
        onLongPress = null,
-       minHeight = 48,
-       inset = 16,
+       minHeight = null,
+       inset = null,
        trailingInset = switchInset,
        fullDivider = false;
 
@@ -578,7 +599,7 @@ class CupertinoGroupRow extends StatefulWidget {
   final bool _merge;
 
   /// 行尾是开关时的右内边距：CupertinoSwitch 四周自带 4 的留白。
-  static const switchInset = 12.0;
+  static const switchInset = CupertinoGroup.inset - 4;
 
   final Widget title;
   final Widget? subtitle;
@@ -601,13 +622,19 @@ class CupertinoGroupRow extends StatefulWidget {
   /// 参数为手指的位置，菜单从这里展开。
   final ValueChanged<Offset>? onLongPress;
   final bool enabled;
-  final double minHeight;
 
-  /// 左内边距。内容页列表里左右都改用页面边距。
-  final double inset;
+  /// 缺省为 [CupertinoGroup.rowHeight]，卡片与内容页列表里为 48。
+  final double? minHeight;
 
-  /// 右内边距；行尾是触控区 44 的小图标时为 9，让图标右缘仍距边 16。
-  final double trailingInset;
+  /// 行尾是触控区 44 的小图标时的右内边距，让图标右缘仍与别的行对齐。
+  static const iconInset = CupertinoGroup.inset - 7;
+
+  /// 左内边距，缺省为 [CupertinoGroup.inset]，图标块少 2，卡片里为 16。
+  /// 内容页列表里左右都改用页面边距。
+  final double? inset;
+
+  /// 右内边距，缺省为 [CupertinoGroup.inset]，卡片里为 16。
+  final double? trailingInset;
 
   /// 分隔线从 [leading] 的左端开始（排行），缺省从文字开始。
   final bool fullDivider;
@@ -653,6 +680,9 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final scope = _CupertinoGroupScope.maybeOf(context);
     final last = scope?.last ?? true;
     final plain = scope?.plain;
+    final card = scope?.card ?? false;
+    final side = card ? 16.0 : CupertinoGroup.inset;
+    final height = card || plain != null ? 48.0 : CupertinoGroup.rowHeight;
     final stacked = cupertinoLargeText(context);
     // 辅助功能字号下，文字与文字按钮换到标题下一行，标题也不再截断（§8）。
     final below =
@@ -684,19 +714,35 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     Widget dim(Widget child) =>
         row.enabled ? child : Opacity(opacity: 0.35, child: child);
 
-    // 宽 0 画成 1 个物理像素，与系统分隔线相同。
-    final divider = last
-        ? null
-        : BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.divider, width: 0)),
+    // 宽 0 画成 1 个物理像素，与系统分隔线相同。右端留出内边距，内容页列表已由页面
+    // 边距留出。
+    Widget divided(Widget child) => last
+        ? child
+        : Stack(
+            fit: StackFit.passthrough,
+            children: [
+              child,
+              PositionedDirectional(
+                key: const ValueKey('group-divider'),
+                start: 0,
+                end: plain == null ? side : 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: colors.divider, width: 0),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
 
     Widget line(double width) => Container(
-      constraints: BoxConstraints(minHeight: row.minHeight),
+      constraints: BoxConstraints(minHeight: row.minHeight ?? height),
       padding: EdgeInsetsDirectional.only(
-        end: plain == null ? row.trailingInset : 0,
+        end: plain == null ? row.trailingInset ?? side : 0,
       ),
-      decoration: row.fullDivider ? null : divider,
       child: Row(
         spacing: 8,
         children: [
@@ -758,9 +804,19 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     );
 
     // 值贴着右边，太长时最多占 65%，标题始终留有位置（本项目决定）。
-    final content = stacked || value == null
+    var content = stacked || value == null
         ? line(0)
         : LayoutBuilder(builder: (_, box) => line(box.maxWidth));
+
+    if (!row.fullDivider) content = divided(content);
+    Widget main = Row(
+      spacing: 12,
+      children: [
+        if (row.leading case final leading?) dim(leading),
+        Expanded(child: content),
+      ],
+    );
+    if (row.fullDivider) main = divided(main);
 
     Widget result = AnimatedContainer(
       // 按下立即变色，松开后淡出（§7）。
@@ -777,17 +833,14 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               ),
             )
           : null,
-      padding: plain ?? EdgeInsetsDirectional.only(start: row.inset),
-      child: Container(
-        decoration: row.fullDivider ? divider : null,
-        child: Row(
-          spacing: 12,
-          children: [
-            if (row.leading case final leading?) dim(leading),
-            Expanded(child: content),
-          ],
-        ),
-      ),
+      padding:
+          plain ??
+          EdgeInsetsDirectional.only(
+            start:
+                row.inset ??
+                (row.leading is CupertinoIconTile ? side - 2 : side),
+          ),
+      child: main,
     );
     if (onTap != null || onLongPress != null) {
       result = FocusableActionDetector(
@@ -876,7 +929,7 @@ class _GroupRowClipper extends CustomClipper<RSuperellipse> {
 
   @override
   RSuperellipse getClip(Size size) {
-    const radius = CupertinoSliverGroup._radius;
+    const radius = CupertinoGroup.radius;
     return RSuperellipse.fromLTRBAndCorners(
       0,
       0,

@@ -154,11 +154,14 @@ class _CupertinoStorageCard extends ConsumerWidget {
       decoration: ShapeDecoration(
         color: AppColors.of(context).card,
         shape: const RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.all(Radius.circular(22)),
+          borderRadius: BorderRadius.all(CupertinoGroup.radius),
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: CupertinoGroup.inset,
+          vertical: 14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
@@ -335,7 +338,7 @@ class _CupertinoDownloadRow extends ConsumerWidget {
         onContextMenu: showActions,
         child: CupertinoGroupRow(
           minHeight: 72,
-          trailingInset: active ? 9 : 16,
+          trailingInset: active ? CupertinoGroupRow.iconInset : null,
           leading: CoverImage(
             width: 56,
             aspectRatio: 1,
@@ -410,6 +413,7 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
     ].where((g) => g.$2.isNotEmpty).toList();
     return CupertinoGroupedPage.slivers(
       title: title,
+      gap: CupertinoGroup.titledGap,
       actions: actions,
       top: 8,
       slivers: [

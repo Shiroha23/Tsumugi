@@ -667,7 +667,7 @@ class _EntryTile extends StatelessWidget {
       key: key,
       minHeight: 60,
       // 状态文字与胶囊按钮里的文字对齐。
-      trailingInset: action == null ? 30 : 16,
+      trailingInset: action == null ? CupertinoGroup.inset + 14 : null,
       leading: SourceMonogram(name: e.name, size: 32),
       title: title,
       subtitle: state == RepositoryEntryState.needsClientUpdate

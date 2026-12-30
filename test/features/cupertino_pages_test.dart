@@ -468,7 +468,7 @@ void main() {
     // 只有正在输入的那一行末尾有清除按钮。
     final url = find.byKey(const ValueKey('sync-url'));
     expect(find.byIcon(Icons.cancel_rounded), findsOneWidget);
-    expect(tester.getSize(url).height, 48);
+    expect(tester.getSize(url).height, 52);
     // 点在图标上方的空白也算点它。
     final box = tester.getRect(find.byIcon(Icons.cancel_rounded));
     await tester.tapAt(Offset(box.center.dx, tester.getRect(url).top + 4));

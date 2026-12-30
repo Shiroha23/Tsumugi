@@ -676,7 +676,9 @@ class _UnitTile extends ConsumerWidget {
         onContextMenu: showActions,
         child: CupertinoGroupRow(
           minHeight: 64,
-          trailingInset: pause || resume || retry ? 9 : 16,
+          trailingInset: pause || resume || retry
+              ? CupertinoGroupRow.iconInset
+              : null,
           title: title,
           subtitle: _CupertinoDownloadState(
             text: subtitle,

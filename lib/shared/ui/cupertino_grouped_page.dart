@@ -10,7 +10,7 @@ import 'cupertino_layout.dart';
 import 'cupertino_scroll_edge.dart';
 
 /// iOS 以分组列表为主体的页面（docs/design/ios.md §1.1、§5）：grouped 背景，
-/// 下面是一列分组，间距 20。
+/// 下面是一列分组。
 class CupertinoGroupedPage extends StatelessWidget {
   const CupertinoGroupedPage({
     super.key,
@@ -20,7 +20,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.sidebarRoot = false,
     this.onRefresh,
     this.top = 16,
-    this.gap = 20,
+    this.gap = CupertinoGroup.gap,
     required List<Widget> this.children,
   }) : slivers = null,
        listSearch = null,
@@ -36,7 +36,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.onRefresh,
     this.status,
     this.top = 16,
-    this.gap = 20,
+    this.gap = CupertinoGroup.gap,
     this.listSearch,
     this.slivers = const [],
   }) : children = null;

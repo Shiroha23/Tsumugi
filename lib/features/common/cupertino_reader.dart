@@ -587,14 +587,15 @@ class _ContentsState extends State<_Contents> {
     final chapters = widget.chapters;
     // 固定行高，章节很多时也能直接从当前章节附近开始排版。
     final extent = math.max(
-      48.0,
+      CupertinoGroup.rowHeight,
       // 排版时行高向上取整，这里也取整，否则会溢出不到 1。
       (MediaQuery.textScalerOf(context).scale(17) * 22 / 17).ceilToDouble() +
+          CupertinoGroup.rowHeight -
           22,
     );
     final surface = CupertinoColors.secondarySystemGroupedBackground
         .resolveFrom(context);
-    const corner = Radius.circular(22);
+    const corner = CupertinoGroup.radius;
     final bottom = MediaQuery.paddingOf(context).bottom + 24;
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.7,
@@ -647,8 +648,8 @@ class _ContentsState extends State<_Contents> {
                                 ),
                                 if (!last)
                                   Positioned(
-                                    left: 16,
-                                    right: 0,
+                                    left: CupertinoGroup.inset,
+                                    right: CupertinoGroup.inset,
                                     bottom: 0,
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(

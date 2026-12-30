@@ -41,7 +41,7 @@ Widget _host(
 );
 
 void main() {
-  testWidgets('行高 48，分隔线从文字开始，最后一行没有分隔线', (tester) async {
+  testWidgets('行高 52，分隔线从文字开始，最后一行没有分隔线', (tester) async {
     await tester.pumpWidget(
       _host(
         CupertinoGroup(
@@ -67,14 +67,14 @@ void main() {
     final rows = find.byType(CupertinoGroupRow);
     expect(
       [for (var i = 0; i < 3; i++) tester.getSize(rows.at(i)).height],
-      [48, 48, 64],
+      [52, 52, 64],
     );
     final card = tester.getRect(find.byType(ClipRSuperellipse));
-    // 前置图：左 16 + 30 + 12。
-    expect(tester.getTopLeft(find.text('历史')).dx - card.left, 16 + 30 + 12);
-    expect(tester.getTopLeft(find.text('下载')).dx - card.left, 16);
-    // 值距右边 16，中间隔着 14 的箭头与 8 的间距。
-    expect(card.right - tester.getTopRight(find.text('自动')).dx, 16 + 14 + 8);
+    // 前置图：左 20 + 30 + 12。
+    expect(tester.getTopLeft(find.text('历史')).dx - card.left, 20 + 30 + 12);
+    expect(tester.getTopLeft(find.text('下载')).dx - card.left, 20);
+    // 值距右边 20，中间隔着 14 的箭头与 8 的间距。
+    expect(card.right - tester.getTopRight(find.text('自动')).dx, 20 + 14 + 8);
     final lines = [
       for (final e
           in find
@@ -85,10 +85,10 @@ void main() {
         ))
           tester.getTopLeft(find.byWidget(e.widget)).dx - card.left,
     ];
-    expect(lines, [16 + 30 + 12, 16]);
+    expect(lines, [20 + 30 + 12, 20]);
     expect(card.top - tester.getBottomLeft(find.text('标题')).dy, 6);
     expect(tester.getTopLeft(find.text('脚注')).dy - card.bottom, 8);
-    expect(tester.getTopLeft(find.text('脚注')).dx - card.left, 16);
+    expect(tester.getTopLeft(find.text('脚注')).dx - card.left, 20);
   });
 
   testWidgets('按下立即变为 systemGray4，松开后淡出；减弱动态效果时直接恢复', (tester) async {
@@ -186,7 +186,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(CupertinoGroupRow)).height, 48);
+      expect(tester.getSize(find.byType(CupertinoGroupRow)).height, 52);
       await tester.tap(find.text('自动同步'));
       await tester.pumpAndSettle();
       expect(value, isFalse);

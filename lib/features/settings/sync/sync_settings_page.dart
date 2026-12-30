@@ -313,7 +313,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
         _dirty || (_action == _FormAction.save && (_busy || _message != null));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 20,
+      spacing: CupertinoGroup.titledGap,
       children: [
         CupertinoGroup(
           title: context.l10n.server,

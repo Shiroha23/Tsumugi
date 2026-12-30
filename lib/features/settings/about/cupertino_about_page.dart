@@ -29,7 +29,6 @@ class CupertinoAboutPage extends ConsumerWidget {
     return CupertinoGroupedPage(
       title: context.l10n.about,
       top: 8,
-      gap: 24,
       children: [
         Column(
           spacing: 6,
@@ -226,7 +225,8 @@ class CupertinoLicenseDetailPage extends ConsumerWidget {
           else
             SliverList.separated(
               itemCount: entries.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 20),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: CupertinoGroup.gap),
               itemBuilder: (_, i) => _LicenseCard(entries[i]),
             ),
         ],
@@ -245,11 +245,11 @@ class _LicenseCard extends StatelessWidget {
     decoration: ShapeDecoration(
       color: AppColors.of(context).card,
       shape: const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.all(Radius.circular(22)),
+        borderRadius: BorderRadius.all(CupertinoGroup.radius),
       ),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(CupertinoGroup.inset),
       child: DefaultTextStyle.merge(
         style: AppTypography.of(context).body,
         child: Column(

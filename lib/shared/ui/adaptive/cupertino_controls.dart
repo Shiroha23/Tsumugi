@@ -289,7 +289,7 @@ class _CupertinoChip extends StatelessWidget {
   }
 }
 
-/// 行首 30 见方的彩色图标块。
+/// 行首 28 见方的彩色图标块，占 30 宽（照 iOS 27「设置」，ios.md §4.2）。
 class CupertinoIconTile extends StatelessWidget {
   const CupertinoIconTile({super.key, required this.icon, required this.color});
 
@@ -299,16 +299,19 @@ class CupertinoIconTile extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 30,
-    height: 30,
-    decoration: ShapeDecoration(
-      color: c.CupertinoDynamicColor.resolve(color, context),
-      shape: const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 2),
+    child: Container(
+      width: 28,
+      height: 28,
+      decoration: ShapeDecoration(
+        color: c.CupertinoDynamicColor.resolve(color, context),
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+        ),
       ),
+      child: AppIcon(icon, size: 19, color: AppColors.of(context).onAccent),
     ),
-    child: AppIcon(icon, size: 20, color: AppColors.of(context).onAccent),
   );
 }
 

@@ -220,7 +220,7 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
   }
 }
 
-/// 没有分组的内容放在一张圆角 22 的卡片里，与分组列表一致。
+/// 没有分组的内容放在一张卡片里，与分组列表一致。
 class _FormCard extends StatelessWidget {
   const _FormCard({required this.child});
 
@@ -228,13 +228,13 @@ class _FormCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRSuperellipse(
-    borderRadius: const BorderRadius.all(Radius.circular(22)),
+    borderRadius: const BorderRadius.all(CupertinoGroup.radius),
     child: Material(
       color: c.CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
         context,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(CupertinoGroup.inset),
         child: DefaultTextStyle.merge(
           style: AppTypography.of(context).body,
           child: child,
