@@ -279,7 +279,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
           spacing: 10,
           children: [
             CupertinoGlass(
-              style: CupertinoGlassStyle.videoTop,
+              style: CupertinoGlassStyle.dark,
               child: CupertinoControlIcon(
                 label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
@@ -325,7 +325,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
                 onOpenChanged: onMenuOpenChanged,
                 builder: (open) => switch (menu.icon) {
                   final icon? => CupertinoGlass(
-                    style: CupertinoGlassStyle.videoTop,
+                    style: CupertinoGlassStyle.dark,
                     child: CupertinoControlIcon(
                       label: context.l10n.labelAndValue(menu.label, menu.text),
                       icon: icon,
@@ -452,7 +452,7 @@ class CupertinoVideoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CupertinoGlass(
-    style: CupertinoGlassStyle.videoTop,
+    style: CupertinoGlassStyle.dark,
     child: CupertinoControlButton(
       label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,

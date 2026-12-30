@@ -42,6 +42,7 @@ class CupertinoReaderFrame extends StatefulWidget {
     required this.onContents,
     required this.onSettings,
     required this.controls,
+    this.dim = false,
     this.badge,
   });
 
@@ -60,6 +61,9 @@ class CupertinoReaderFrame extends StatefulWidget {
   final VoidCallback onContents;
   final VoidCallback onSettings;
   final Widget controls;
+
+  /// 正文是图片，可能很亮：iOS 26 起显示控件时压暗（ios.md §5.21「材质」）。
+  final bool dim;
 
   /// 控件隐藏时右下角的页码。
   final Widget? badge;
@@ -127,6 +131,20 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
                 Positioned.fill(
                   child: Theme(data: widget.pageTheme, child: widget.body),
                 ),
+                if (widget.dim && AppNativeControls.of(context))
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CupertinoControlsFade(
+                        visible: widget.showControls,
+                        child: const CupertinoControlsOpacity(
+                          child: ColoredBox(
+                            key: ValueKey('reader-dim'),
+                            color: CupertinoGlass.dim,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (widget.badge case final badge?)
                   Positioned(
                     key: const ValueKey('reader-badge'),

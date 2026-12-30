@@ -97,7 +97,7 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('${brightness.name}：关闭、倍速、播放键与控件条都是不着色的 clear 玻璃，尺寸不变', (
+    testWidgets('${brightness.name}：关闭、倍速、播放键与控件条都是不着色的玻璃，后面压暗，尺寸不变', (
       tester,
     ) async {
       await pump(tester, brightness: brightness);
@@ -108,8 +108,8 @@ void main() {
       expect(configs, hasLength(4));
       for (final config in configs) {
         expect(config.appearance, n.CNGlassAppearance.dark);
-        // HIG：浮在视频上用 clear、不着色，靠 35% 的压暗层保证清楚。
-        expect(config.effect, n.CNGlassEffect.clear);
+        // HIG：不着色，靠 35% 的压暗层保证清楚。
+        expect(config.effect, n.CNGlassEffect.regular);
         expect(config.shape, n.CNGlassEffectShape.capsule);
         expect(config.tint, isNull);
         // 点按由 Flutter 处理，玻璃不能接走触摸。
@@ -211,7 +211,7 @@ void main() {
     await tester.pumpAndSettle();
   }, variant: _ios);
 
-  testWidgets('增强对比度时着色不透明', (tester) async {
+  testWidgets('增强对比度时玻璃不透明', (tester) async {
     await pump(tester, highContrast: true);
     for (final widget in tester.widgetList<n.LiquidGlassContainer>(glass)) {
       expect(widget.config.tint, const Color(0xFF28282C));

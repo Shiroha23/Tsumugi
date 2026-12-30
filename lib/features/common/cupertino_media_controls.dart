@@ -13,14 +13,11 @@ import '../../l10n/l10n.dart';
 /// 浮动控件的外观。底色与模糊只用于 iOS 26 以前；iOS 26 起是系统的液态玻璃，
 /// 见 [CupertinoGlass.native]。
 enum CupertinoGlassStyle {
-  /// 漫画阅读、「深色」背景的小说阅读。
+  /// 漫画阅读、「深色」背景的小说阅读、全屏播放时顶部的按钮。
   dark(Color(0xB828282C), 16, Colors.white),
 
   /// 浅色背景的小说阅读。
   light(Color(0xD9FFFFFF), 16, Colors.black),
-
-  /// 全屏播放时顶部的按钮。
-  videoTop(Color(0xB828282C), 16, Colors.white),
 
   /// 画面上的其他播放控件。
   video(Color(0x8C3C3C43), 10, Colors.white);
@@ -30,9 +27,6 @@ enum CupertinoGlassStyle {
   final Color color;
   final double blur;
   final Color foreground;
-
-  /// 浮在视频上：系统玻璃用 clear 变体、不着色，靠后面的压暗层保证清楚（§5.20「材质」）。
-  bool get overVideo => this == video || this == videoTop;
 }
 
 /// 控件的显示与隐藏（§7）：只改变透明度；隐藏时不接收触摸，读屏也读不到，
@@ -102,11 +96,37 @@ class _ControlsOpacity extends InheritedWidget {
 class CupertinoControlsOpacity extends StatelessWidget {
   const CupertinoControlsOpacity({super.key, required this.child});
 
+  static double of(BuildContext context) => _ControlsOpacity.of(context);
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) =>
       Opacity(opacity: _ControlsOpacity.of(context), child: child);
+}
+
+/// 只在玻璃后面压暗，边缘向外渐隐：手势的提示出现时画面不整个变暗，
+/// 否则调亮度时看不出实际的亮度。
+class CupertinoGlassDim extends CustomPainter {
+  const CupertinoGlassDim(this.opacity);
+
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).inflate(8);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
+      Paint()
+        ..color = CupertinoGlass.dim.withValues(
+          alpha: CupertinoGlass.dim.a * opacity,
+        )
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+  }
+
+  @override
+  bool shouldRepaint(CupertinoGlassDim old) => old.opacity != opacity;
 }
 
 /// 胶囊或圆形的玻璃底。
@@ -123,17 +143,16 @@ class CupertinoGlass extends StatelessWidget {
   /// iOS 26 起用系统的液态玻璃，深浅固定为 [style] 的，不随应用；更早的系统不变。
   final bool native;
 
-  /// 阅读器没有压暗层，深色玻璃盖在很亮的漫画上也要看得清白字（§5.21「材质」）。
-  @visibleForTesting
-  static const nativeTint = Color(0x9928282C);
+  /// 系统的玻璃浮在漫画与视频上时，后面叠的暗层（HIG「Materials」；§5.20「材质」）。
+  /// 没有它，深色玻璃盖在很亮的画面上会自己变浅，白色图标看不见。
+  static const dim = Color(0x59000000);
 
-  /// 视频上与浅色的玻璃平时不着色，「增强对比度」开启时不透明。
-  Color? _tint(bool highContrast) => switch (style) {
-    CupertinoGlassStyle.light => highContrast ? Colors.white : null,
-    _ when highContrast => nativeTint.withValues(alpha: 1),
-    CupertinoGlassStyle.dark => nativeTint,
-    _ => null,
-  };
+  /// 平时不着色，「增强对比度」开启时不透明。
+  Color? _tint(bool highContrast) => !highContrast
+      ? null
+      : style == CupertinoGlassStyle.light
+      ? Colors.white
+      : const Color(0xFF28282C);
 
   final Widget? child;
 
@@ -152,7 +171,6 @@ class CupertinoGlass extends StatelessWidget {
             brightness: style == CupertinoGlassStyle.light
                 ? Brightness.light
                 : Brightness.dark,
-            clear: style.overVideo,
             tint: _tint(MediaQuery.highContrastOf(context)),
             child: child ?? const SizedBox.expand(),
           ),

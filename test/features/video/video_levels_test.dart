@@ -177,7 +177,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('iOS 26：提示是着色的系统玻璃，隐藏后留着', (tester) async {
+  testWidgets('iOS 26：提示是不着色的系统玻璃，只压暗它后面，隐藏后留着', (tester) async {
     await pump(tester, style: AppPlatformStyle.cupertino, native: true);
     // 控件包在调试模式下等 0.5 秒才创建原生视图。
     await tester.pump(const Duration(milliseconds: 600));
@@ -193,7 +193,13 @@ void main() {
     final config = tester.widget<n.LiquidGlassContainer>(glass()).config;
     expect(config.effect, n.CNGlassEffect.regular);
     expect(config.appearance, n.CNGlassAppearance.dark);
-    expect(config.tint, CupertinoGlass.nativeTint);
+    expect(config.tint, isNull);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is CupertinoGlassDim,
+      ),
+      findsOneWidget,
+    );
     expect(tester.getSize(glass()), const Size(176, 36));
     await gesture.up();
     await tester.pumpAndSettle();
@@ -225,10 +231,7 @@ void main() {
         of: badge,
         matching: find.byType(n.LiquidGlassContainer),
       );
-      expect(
-        tester.widget<n.LiquidGlassContainer>(glass).config.tint,
-        CupertinoGlass.nativeTint,
-      );
+      expect(tester.widget<n.LiquidGlassContainer>(glass).config.tint, isNull);
       String shown() => tester
           .widget<Text>(find.descendant(of: badge, matching: find.byType(Text)))
           .data!;

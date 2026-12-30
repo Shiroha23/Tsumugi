@@ -565,6 +565,7 @@ Future<void> _readers(WidgetTester tester) async {
             style: AppPlatformStyle.cupertino,
           ),
           glass: style,
+          dim: name.startsWith('comic'),
           focusNode: focus,
           onKeyEvent: (_, _) => KeyEventResult.ignored,
           body: ClipRect(

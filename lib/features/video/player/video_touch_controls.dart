@@ -493,7 +493,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     ];
   }
 
-  /// iOS：压暗 30%；系统玻璃用 clear 变体时按 HIG 为 35%。
+  /// iOS：压暗 30%；用系统的玻璃时按 HIG 为 35%。
   List<Widget> _cupertinoLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
@@ -507,7 +507,9 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
             child: SizedBox.expand(
               child: CupertinoControlsOpacity(
                 child: ColoredBox(
-                  color: Color(keepAlive ? 0x59000000 : 0x4D000000),
+                  color: keepAlive
+                      ? CupertinoGlass.dim
+                      : const Color(0x4D000000),
                 ),
               ),
             ),
@@ -650,8 +652,12 @@ class _IndicatorSurface extends StatelessWidget {
           ),
           child: child,
         )
-      // 手势期间不一定有压暗层，用阅读器那种着色的玻璃。
-      : CupertinoGlass(style: CupertinoGlassStyle.dark, child: child);
+      : CustomPaint(
+          painter: AppNativeControls.of(context)
+              ? CupertinoGlassDim(CupertinoControlsOpacity.of(context))
+              : null,
+          child: CupertinoGlass(style: CupertinoGlassStyle.dark, child: child),
+        );
 }
 
 /// 图标加一条横条。

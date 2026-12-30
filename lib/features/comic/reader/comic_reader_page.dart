@@ -901,6 +901,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       background: Colors.black,
       pageTheme: appThemeOf(context, Brightness.dark),
       glass: glass,
+      dim: true,
       focusNode: _focusNode,
       onKeyEvent: _onKey,
       // 没有图片可点时控件常驻，保证能返回、换章或打开目录。

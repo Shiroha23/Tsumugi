@@ -96,19 +96,15 @@ void main() {
 
   for (final app in Brightness.values) {
     testWidgets('应用为 ${app.name} 时，玻璃的深浅只跟着阅读背景，位置不变', (tester) async {
-      for (final (style, appearance, tint) in [
-        (
-          CupertinoGlassStyle.dark,
-          n.CNGlassAppearance.dark,
-          const Color(0x9928282C),
-        ),
-        (CupertinoGlassStyle.light, n.CNGlassAppearance.light, null),
+      for (final (style, appearance) in [
+        (CupertinoGlassStyle.dark, n.CNGlassAppearance.dark),
+        (CupertinoGlassStyle.light, n.CNGlassAppearance.light),
       ]) {
         await pump(tester, style: style, app: app);
         expect(configs(tester), hasLength(4));
         for (final config in configs(tester)) {
           expect(config.appearance, appearance);
-          expect(config.tint, tint);
+          expect(config.tint, isNull);
           expect(config.effect, n.CNGlassEffect.regular);
           expect(config.shape, n.CNGlassEffectShape.capsule);
           // 点按由 Flutter 处理，玻璃不能接走触摸。
