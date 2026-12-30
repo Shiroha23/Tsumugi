@@ -24,6 +24,11 @@
 # 失败结束后 reverse 规则不在了，同样按连接重置处理（不论报的是哪种错误）。
 # 失败或重试时的诊断信息（adb 状态、logcat）写入 DEVICE_LOG_DIR（默认 build/device_logs），由工作流上传。
 #
+# COMBINE_TESTS=1（iOS 用）：把所有测试文件合成一个 integration_test/combined_test.dart，只构建并安装一次。
+# iOS 上每换一个测试文件都要重新跑一遍 Xcode 构建（约 2～3 分钟，13 个文件合计约 38 分钟），真正的测试只有约 7 分钟。
+# 合成的文件由本脚本按参数生成（不提交），每个文件的测试放在以文件名命名的 group 里，测试数量不变；
+# 代价是所有测试共用一个应用进程，某个文件单独出问题时可去掉 COMBINE_TESTS 逐个运行来对照。
+#
 # 注意：macOS 自带 bash 3.2 会把紧跟在 $name 后面的非 ASCII 字符当作变量名的一部分，
 # 变量后面紧接中文标点时一律写成 ${name}。
 set -uo pipefail
@@ -193,6 +198,39 @@ retry_reason() {
 # 基础设施错误最多重试 INFRA_RETRIES 次（默认 2，每次约 1 分钟）：adb 连接重置在同一文件上接连出现过两次。
 # 超时最多重试 1 次（每次要等满时限）。
 infra_retries="${INFRA_RETRIES:-2}"
+
+# 生成合并后的测试文件，参数为各测试文件（都在 integration_test/ 下）。
+write_combined() {
+  local out="$1" file name
+  shift
+  {
+    echo "// 由 tool/ci/run_device_tests.sh 生成，不要提交。"
+    echo "import 'package:flutter_test/flutter_test.dart';"
+    echo "import 'package:integration_test/integration_test.dart';"
+    echo
+    for file in "$@"; do
+      name="$(basename "$file" .dart)"
+      echo "import '${name}.dart' as ${name};"
+    done
+    echo
+    echo "void main() {"
+    # 先在最外层初始化：它注册的 tearDownAll 负责上报结果，放进某个 group 里会提前上报。
+    echo "  IntegrationTestWidgetsFlutterBinding.ensureInitialized();"
+    for file in "$@"; do
+      name="$(basename "$file" .dart)"
+      echo "  group('${name}', ${name}.main);"
+    done
+    echo "}"
+  } > "$out"
+}
+
+if [[ "${COMBINE_TESTS:-}" == 1 ]]; then
+  combined="integration_test/combined_test.dart"
+  write_combined "$combined" "$@"
+  echo "合并 $# 个测试文件："
+  printf '  %s\n' "$@"
+  set -- "$combined"
+fi
 
 status=0
 limit="$first_timeout_s"
