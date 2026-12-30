@@ -451,6 +451,8 @@ private final class VideoLevels {
   func setVolume(_ value: Double) {
     attachVolumeView()
     slider?.setValue(Float(value), animated: false)
+    // 用代码改数值不会触发事件，补发一次，让控件把它应用到系统音量。
+    slider?.sendActions(for: .valueChanged)
   }
 
   private func attachVolumeView() {
