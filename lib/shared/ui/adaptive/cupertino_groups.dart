@@ -116,10 +116,7 @@ class CupertinoSliverGroup extends StatelessWidget {
     // 底色画在整组后面，这里只防止按下的底色超出圆角。
     if (first || last) {
       item = ClipRSuperellipse(
-        borderRadius: BorderRadius.vertical(
-          top: first ? _radius : Radius.zero,
-          bottom: last ? _radius : Radius.zero,
-        ),
+        clipper: _GroupRowClipper(first: first, last: last),
         child: item,
       );
     }
@@ -867,4 +864,32 @@ Widget _cupertinoSwitch(
       ),
     ),
   );
+}
+
+/// 分组首尾两行的圆角。不是最后一行时往下多留 1：分隔线压在行的下边上，正好按行高
+/// 裁切的话，真机上会被裁掉。
+class _GroupRowClipper extends CustomClipper<RSuperellipse> {
+  const _GroupRowClipper({required this.first, required this.last});
+
+  final bool first;
+  final bool last;
+
+  @override
+  RSuperellipse getClip(Size size) {
+    const radius = CupertinoSliverGroup._radius;
+    return RSuperellipse.fromLTRBAndCorners(
+      0,
+      0,
+      size.width,
+      size.height + (last ? 0 : 1),
+      topLeft: first ? radius : Radius.zero,
+      topRight: first ? radius : Radius.zero,
+      bottomLeft: last ? radius : Radius.zero,
+      bottomRight: last ? radius : Radius.zero,
+    );
+  }
+
+  @override
+  bool shouldReclip(_GroupRowClipper old) =>
+      first != old.first || last != old.last;
 }
