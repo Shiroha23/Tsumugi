@@ -1250,7 +1250,7 @@ void main() {
     final sheet = find.byKey(const ValueKey('video-detail-sheet'));
 
     for (final style in _phones) {
-      testWidgets('${style.name}：铺满画面下方，只能用关闭按钮关闭，播放不中断', (tester) async {
+      testWidgets('${style.name}：铺满画面下方，用关闭按钮关闭，播放不中断', (tester) async {
         final (app, players) = await videoApp(tester, style: style);
         openItem(app);
         await pumpFrames(tester);
@@ -1277,13 +1277,15 @@ void main() {
           );
         }
         expect(find.text('第2集').hitTestable(), findsNothing);
-        // 往下拖不会关闭。
-        await tester.dragFrom(
-          tester.getTopLeft(sheet) + const Offset(80, 24),
-          const Offset(0, 300),
-        );
-        await pumpFrames(tester, 20);
-        expect(tester.getRect(sheet), area(tester));
+        if (style == AppPlatformStyle.material) {
+          // 往下拖不会关闭。
+          await tester.dragFrom(
+            tester.getTopLeft(sheet) + const Offset(80, 24),
+            const Offset(0, 300),
+          );
+          await pumpFrames(tester, 20);
+          expect(tester.getRect(sheet), area(tester));
+        }
         await tester.tap(findTooltip('关闭'));
         await pumpFrames(tester, 20);
         expect(sheet, findsNothing);
@@ -1398,6 +1400,191 @@ void main() {
         });
       }
     }
+
+    for (final (side, reduce) in const [
+      (false, false),
+      (false, true),
+      (true, false),
+      (true, true),
+    ]) {
+      final way = side ? 'iPad 向右滑' : 'iPhone 往下拉';
+      testWidgets('$way关闭：跟手，松手后回位或关闭，减弱动态 $reduce', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: reduce);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final (app, players) = await videoApp(
+          tester,
+          style: AppPlatformStyle.cupertino,
+          size: side ? const Size(1280, 800) : const Size(390, 844),
+        );
+        openItem(app);
+        await pumpFrames(tester);
+        final boundary = find
+            .ancestor(
+              of: find.byType(VideoPage),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first;
+        await tester.tap(find.text('详情 ›'));
+        await pumpFrames(tester, 20);
+        final box = area(tester);
+        final extent = side ? box.width : box.height;
+        Offset along(double d) => side ? Offset(d, 0) : Offset(0, d);
+        double moved() {
+          final rect = tester.getRect(sheet);
+          return side ? rect.left - box.left : rect.top - box.top;
+        }
+
+        // 慢慢拖到 [distance] 再停住松手，速度为 0。
+        Future<void> pull(double distance) async {
+          final hand = await tester.startGesture(
+            box.topLeft + const Offset(90, 40),
+          );
+          await hand.moveBy(along(kTouchSlop + 1));
+          await tester.pump();
+          final start = moved();
+          for (var i = 1; i <= 10; i++) {
+            await hand.moveBy(
+              along(distance / 10),
+              timeStamp: Duration(milliseconds: 40 * i),
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+            expect(moved(), closeTo(start + distance / 10 * i, .5));
+          }
+          await hand.moveBy(
+            Offset.zero,
+            timeStamp: const Duration(milliseconds: 900),
+          );
+          await hand.up(timeStamp: const Duration(milliseconds: 900));
+          await tester.pump();
+        }
+
+        Future<void> frames(String name) async {
+          for (var ms = 0; ms <= 240; ms += 40) {
+            await shot(
+              tester,
+              boundary,
+              'swipe-${side ? 'side' : 'phone'}-${reduce ? 'reduce' : 'full'}-'
+              '$name-${'$ms'.padLeft(3, '0')}',
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+          }
+          await pumpFrames(tester, 20);
+        }
+
+        // 没过一半：弹回。
+        await pull(extent * .3);
+        final from = moved() / extent;
+        if (reduce) {
+          expect(from, 0);
+        } else {
+          await tester.pump(const Duration(milliseconds: 80));
+          expect(
+            moved() / extent,
+            closeTo(
+              CupertinoMotion.modal
+                  .simulation(from: from, to: 0, velocity: 0)
+                  .x(.08),
+              .01,
+            ),
+          );
+        }
+        await frames('back');
+        expect(tester.getRect(sheet), box);
+
+        // 过了一半：关闭，途中不回头。
+        await pull(extent * .6);
+        final released = moved();
+        await tester.pump(const Duration(milliseconds: 80));
+        if (reduce) {
+          expect(moved(), released);
+          expect(
+            tester
+                .widget<Opacity>(
+                  find
+                      .ancestor(of: sheet, matching: find.byType(Opacity))
+                      .first,
+                )
+                .opacity,
+            closeTo(1 - 80 / 250, .01),
+          );
+        } else {
+          expect(moved(), greaterThan(released));
+        }
+        await frames('close');
+        expect(sheet, findsNothing);
+        expect(find.text('第2集').hitTestable(), findsOneWidget);
+        expect(players.single.pauses, 0);
+
+        // 再打开时在原位；快速一划，距离不到一半也关闭。
+        await tester.tap(find.text('详情 ›'));
+        await pumpFrames(tester, 20);
+        expect(tester.getRect(sheet), box);
+        await tester.flingFrom(
+          box.topLeft + const Offset(90, 40),
+          along(extent * .25),
+          1500,
+        );
+        await pumpFrames(tester, 20);
+        expect(sheet, findsNothing);
+        expect(tester.takeException(), isNull);
+        await closeVideoApp(tester, app);
+      });
+    }
+
+    testWidgets('iPhone 从简介往下拉：到顶时移动面板，没到顶时只滚动', (tester) async {
+      final (app, _) = await videoApp(
+        tester,
+        style: AppPlatformStyle.cupertino,
+        // 矮屏，简介放不下。
+        size: const Size(390, 480),
+      );
+      openItem(app);
+      await pumpFrames(tester);
+      await tester.tap(find.text('详情 ›'));
+      await pumpFrames(tester, 20);
+      final box = area(tester);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(20));
+      final content = box.center + const Offset(0, 20);
+
+      // 到顶：拉开面板；同一次拖动推回原位后接着滚动内容。
+      var hand = await tester.startGesture(content);
+      await hand.moveBy(const Offset(0, 30));
+      await hand.moveBy(const Offset(0, 50));
+      await tester.pump();
+      expect(tester.getRect(sheet).top, greaterThan(box.top + 40));
+      expect(scroll.position.pixels, 0);
+      await hand.moveBy(const Offset(0, -95));
+      await tester.pump();
+      expect(tester.getRect(sheet), box);
+      expect(scroll.position.pixels, greaterThan(0));
+      await hand.up();
+      await pumpFrames(tester, 20);
+
+      // 没到顶：只滚动。
+      scroll.position.jumpTo(20);
+      hand = await tester.startGesture(content);
+      await hand.moveBy(const Offset(0, 30));
+      await hand.moveBy(const Offset(0, 80));
+      await tester.pump();
+      expect(tester.getRect(sheet), box);
+      await hand.up();
+      await pumpFrames(tester, 20);
+      expect(tester.getRect(sheet), box);
+      expect(scroll.position.pixels, 0);
+
+      // 到顶后往下一甩：关闭。
+      await tester.flingFrom(content, const Offset(0, 80), 1500);
+      await pumpFrames(tester, 20);
+      expect(sheet, findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeVideoApp(tester, app);
+    });
 
     testWidgets('安卓系统返回先关面板，再离开；换集时面板不关', (tester) async {
       final (app, _) = await videoApp(tester, style: AppPlatformStyle.material);

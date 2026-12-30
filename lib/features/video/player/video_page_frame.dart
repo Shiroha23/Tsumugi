@@ -306,6 +306,7 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
     return VideoDetailSheet(
       open: _detailOpen,
       fromRight: side,
+      onClose: () => _setDetail(false),
       sheet: (context) => data.detail == null
           ? const SizedBox.expand()
           : VideoDetailContent(data: data, onClose: () => _setDetail(false)),
