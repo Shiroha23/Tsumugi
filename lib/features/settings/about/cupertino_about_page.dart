@@ -132,7 +132,14 @@ class CupertinoLicensesPage extends ConsumerStatefulWidget {
 }
 
 class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
+  final _text = TextEditingController();
   String _filter = '';
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +152,14 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
     return CupertinoGroupedPage.slivers(
       title: context.l10n.thirdPartyLicenses,
       gap: 12,
+      listSearch: licenses.hasError
+          ? null
+          : CupertinoListSearch(
+              key: const ValueKey('licenses-filter'),
+              controller: _text,
+              hintText: context.l10n.searchPackages,
+              onChanged: (value) => setState(() => _filter = value),
+            ),
       status: licenses.hasError
           ? CupertinoStatusView(
               icon: Icons.error_outline_rounded,
@@ -159,11 +174,6 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
             context.l10n.licensesIntroCupertino,
             style: AppTypography.of(context).supporting,
           ),
-        ),
-        CupertinoPinnedSearch(
-          key: const ValueKey('licenses-filter'),
-          hintText: context.l10n.searchPackages,
-          onChanged: (value) => setState(() => _filter = value),
         ),
         if (!licenses.hasValue)
           const SliverToBoxAdapter(

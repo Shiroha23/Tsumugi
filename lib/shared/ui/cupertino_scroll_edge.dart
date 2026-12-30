@@ -21,8 +21,8 @@ class CupertinoBarInset extends InheritedWidget {
   bool updateShouldNotify(CupertinoBarInset oldWidget) => top != oldWidget.top;
 }
 
-/// 滚动视图最前面的占位，与导航栏一样高。它是固定的：后面停住的搜索框会停在导航栏
-/// 下缘；下拉时又跟着内容移动，刷新指示出现在导航栏下面。
+/// 滚动视图最前面的占位，与导航栏一样高。向上滚动时一直占住这段高度；
+/// 下拉时跟着内容移动，刷新指示出现在导航栏下面。
 class SliverBarInset extends StatelessWidget {
   const SliverBarInset({super.key});
 
@@ -67,6 +67,7 @@ class CupertinoBelowBar extends StatelessWidget {
 }
 
 /// 固定在导航栏下面的 [header]（搜索框、分类），[body] 从导航栏与它的下面滚过。
+/// 滚动边缘效果由这里放：要在 [body] 上面、[header] 下面，页面用 `ownEdges`。
 /// 导航栏是实底时就是上下排列。
 class CupertinoBarHeader extends StatelessWidget {
   const CupertinoBarHeader({
@@ -98,7 +99,7 @@ class CupertinoBarHeader extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) => CupertinoBarInset(
               top: (constraints as _InsetConstraints).top,
-              child: _HeaderExtent(extent: constraints.top - top, child: body),
+              child: CupertinoScrollEdges(child: body),
             ),
           ),
         ),
@@ -144,74 +145,21 @@ class _HeaderDelegate extends MultiChildLayoutDelegate {
   bool shouldRelayout(_HeaderDelegate old) => top != old.top;
 }
 
-/// 停在导航栏下面的内容（[CupertinoBarHeader]、停住的搜索框）让顶部的效果加高 [extent]。
-class _HeaderExtent extends StatefulWidget {
-  const _HeaderExtent({required this.extent, required this.child});
-
-  final double extent;
-  final Widget child;
-
-  @override
-  State<_HeaderExtent> createState() => _HeaderExtentState();
-}
-
-class _HeaderExtentState extends State<_HeaderExtent> {
-  _CupertinoScrollEdgesState? _edges;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _edges = context.findAncestorStateOfType<_CupertinoScrollEdgesState>();
-    _report();
-  }
-
-  @override
-  void didUpdateWidget(_HeaderExtent old) {
-    super.didUpdateWidget(old);
-    if (old.extent != widget.extent) _report();
-  }
-
-  void _report() {
-    final edges = _edges;
-    final extent = widget.extent;
-    // 在排版途中得到，下一帧再改效果的高度。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || edges == null || !edges.mounted) return;
-      edges
-        .._headerOwner = this
-        .._header.value = extent;
-    });
-  }
-
-  @override
-  void dispose() {
-    final edges = _edges;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // 已经换成别的标题时不动。
-      if (edges == null || !edges.mounted || edges._headerOwner != this) return;
-      edges._header.value = 0;
-    });
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
-/// 列表里停住的标题（搜索框）：停住时顶部的效果盖到它的下缘。
-class CupertinoPinnedExtent extends StatelessWidget {
-  const CupertinoPinnedExtent({
+/// 页面的标题要跟着变的深浅，见 [CupertinoBandContent]。
+class CupertinoBandScope extends InheritedWidget {
+  const CupertinoBandScope({
     super.key,
-    required this.extent,
-    required this.child,
+    required this.band,
+    required super.child,
   });
 
-  final double extent;
-  final Widget child;
+  final ValueNotifier<Brightness?> band;
+
+  static ValueNotifier<Brightness?>? _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CupertinoBandScope>()?.band;
 
   @override
-  Widget build(BuildContext context) =>
-      _HeaderExtent(extent: extent, child: child);
+  bool updateShouldNotify(CupertinoBandScope old) => band != old.band;
 }
 
 /// 在 [child] 的滚动内容上面放系统的滚动边缘效果，每页一份。顶部盖住导航栏
@@ -225,7 +173,6 @@ class CupertinoScrollEdges extends StatefulWidget {
     this.top,
     this.topStart,
     this.style = CNScrollEdgeStyle.automatic,
-    this.band,
     required this.child,
   });
 
@@ -251,8 +198,6 @@ class CupertinoScrollEdges extends StatefulWidget {
   /// 控件时用柔和（ios.md §3.4）。
   final CNScrollEdgeStyle style;
 
-  /// 顶部的效果是深色还是浅色，见 [CupertinoBandContent]。
-  final ValueNotifier<Brightness?>? band;
   final Widget child;
 
   @override
@@ -262,8 +207,6 @@ class CupertinoScrollEdges extends StatefulWidget {
 class _CupertinoScrollEdgesState extends State<CupertinoScrollEdges> {
   final _top = ValueNotifier<ScrollMetrics?>(_none);
   final _bottom = ValueNotifier<ScrollMetrics?>(_none);
-  final _header = ValueNotifier<double>(0);
-  Object? _headerOwner;
 
   /// 还没有滚动视图时不显示；传 null 的话会一直显示。
   static final _none = FixedScrollMetrics(
@@ -279,7 +222,6 @@ class _CupertinoScrollEdgesState extends State<CupertinoScrollEdges> {
   void dispose() {
     _top.dispose();
     _bottom.dispose();
-    _header.dispose();
     super.dispose();
   }
 
@@ -302,6 +244,7 @@ class _CupertinoScrollEdgesState extends State<CupertinoScrollEdges> {
         theme.appBarTheme.backgroundColor ?? theme.scaffoldBackgroundColor;
     final top = widget.top ?? CupertinoBarInset.of(context);
     final bottom = media.padding.bottom;
+    final band = CupertinoBandScope._of(context);
     return Stack(
       fit: StackFit.expand,
       // iPad 横向滚动的内容可以从侧边栏下面经过。
@@ -316,17 +259,14 @@ class _CupertinoScrollEdgesState extends State<CupertinoScrollEdges> {
           ),
         ),
         if (widget.enabled && top > 0)
-          ValueListenableBuilder(
-            valueListenable: _header,
-            builder: (context, header, _) => CNScrollEdgeEffect(
-              key: const ValueKey('scroll-edge-top'),
-              height: top + header,
-              style: widget.style,
-              scrollMetrics: _top,
-              backgroundColor: color,
-              brightness: theme.brightness,
-              onAppearanceChanged: (value) => widget.band?.value = value,
-            ),
+          CNScrollEdgeEffect(
+            key: const ValueKey('scroll-edge-top'),
+            height: top,
+            style: widget.style,
+            scrollMetrics: _top,
+            backgroundColor: color,
+            brightness: theme.brightness,
+            onAppearanceChanged: (value) => band?.value = value,
           ),
         if (widget.enabled && bottom > 0 && CupertinoScrollEdges.hasBottomEdge)
           CNScrollEdgeEffect(

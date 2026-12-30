@@ -16,7 +16,7 @@ const _shotDir = String.fromEnvironment('SHOT_DIR');
 const _shotFont = String.fromEnvironment('SHOT_FONT');
 const _shotIcons = String.fromEnvironment('SHOT_ICONS');
 
-/// 分组页面里停在导航栏下缘的搜索框（docs/design/ios.md §4.5）。
+/// 筛选本页列表的搜索框（docs/design/ios.md §4.5）：iPhone 浮在标签栏上方。
 void main() {
   setUpAll(() async {
     if (_shotFont.isEmpty) return;
@@ -50,8 +50,16 @@ void main() {
     });
   }
 
+  const tabBar = 104.0;
+  final field = find.byType(CupertinoSearchBar);
+  final text = TextEditingController();
+  tearDownAll(text.dispose);
+
   Future<List<String>> pump(WidgetTester tester, {bool native = true}) async {
+    text.clear();
     tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 54, bottom: 34);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final changes = <String>[];
@@ -67,23 +75,29 @@ void main() {
                 Brightness.light,
                 style: AppPlatformStyle.cupertino,
               ),
-              home: CupertinoGroupedPage.slivers(
-                title: '第三方许可证',
-                gap: 12,
-                slivers: [
-                  const SliverToBoxAdapter(child: Text('按包名排序。')),
-                  CupertinoPinnedSearch(
+              // 与外壳相同：页面在标签栏所在的 Scaffold 里。
+              home: Scaffold(
+                extendBody: true,
+                bottomNavigationBar: const SizedBox(height: tabBar),
+                body: CupertinoGroupedPage.slivers(
+                  title: '第三方许可证',
+                  gap: 12,
+                  listSearch: CupertinoListSearch(
                     hintText: '搜索包名',
+                    controller: text,
                     onChanged: changes.add,
                   ),
-                  CupertinoSliverGroup(
-                    itemCount: 40,
-                    itemBuilder: (_, i) => CupertinoGroupRow(
-                      title: Text('package_$i'),
-                      value: '1 条',
+                  slivers: [
+                    const SliverToBoxAdapter(child: Text('按包名排序。')),
+                    CupertinoSliverGroup(
+                      itemCount: 40,
+                      itemBuilder: (_, i) => CupertinoGroupRow(
+                        title: Text('package_$i'),
+                        value: '1 条',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -94,38 +108,66 @@ void main() {
     return changes;
   }
 
-  testWidgets('滚动时停在导航栏下缘并变成玻璃，滚回顶部恢复灰底', (tester) async {
+  testWidgets('浮在标签栏上方，一直是玻璃；滚动时不动，列表末尾不被挡住', (tester) async {
     await pump(tester);
-    final view = tester.getRect(find.byType(CustomScrollView));
-    expect(glass, findsNothing);
-    expect(tester.widget<CupertinoSearchField>(input).fill, 1);
-    expect(tester.getTopLeft(input).dy, greaterThan(kToolbarHeight + 16));
-    await shot(tester, 'top');
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    // 灰底在玻璃上面淡出，玻璃一直完整。
+    const rest = Rect.fromLTRB(16, 844 - tabBar - 44, 374, 844 - tabBar);
+    expect(tester.getRect(field), rest);
     expect(glass, findsOneWidget);
-    expect(tester.widget<CupertinoSearchField>(input).fill, closeTo(.5, .15));
-    await tester.pumpAndSettle();
-    expect(view.top, 0, reason: '内容从导航栏下面滚过');
-    expect(tester.getTopLeft(input).dy, kToolbarHeight);
     expect(tester.widget<CupertinoSearchField>(input).fill, 0);
-    expect(tester.getSize(glass), const Size(358, 44));
-    await shot(tester, 'pinned');
+    await shot(tester, 'rest');
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -4000),
+      9000,
+    );
     await tester.pumpAndSettle();
-    expect(glass, findsNothing);
+    expect(tester.getRect(field), rest);
+    expect(tester.getRect(find.text('package_39')).bottom, lessThan(rest.top));
+    await shot(tester, 'end');
   });
 
-  testWidgets('点开变成玻璃并出现 ✕；有文字时收起键盘仍保留；点 ✕ 清空', (tester) async {
+  testWidgets('键盘弹出时停在键盘上方 8；收起后回到标签栏上方', (tester) async {
+    await pump(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final row = tester.getTopLeft(find.text('package_12')).dy;
+    await tester.tap(input);
+    // 键盘逐帧升起，搜索框跟着移动，不跳。
+    var last = tester.getRect(field).bottom;
+    for (var height = 0.0; height <= 336; height += 12) {
+      tester.view.padding = FakeViewPadding(
+        top: 54,
+        bottom: height > 34 ? 0 : 34 - height,
+      );
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pump(const Duration(milliseconds: 16));
+      final bottom = tester.getRect(field).bottom;
+      expect(bottom, lessThanOrEqualTo(last));
+      expect(last - bottom, lessThan(20));
+      expect(bottom, lessThanOrEqualTo(844 - height));
+      last = bottom;
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, 844 - 336 - 8);
+    expect(tester.getTopLeft(find.text('package_12')).dy, row);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    await shot(tester, 'keyboard');
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, 844 - tabBar);
+  });
+
+  testWidgets('点开出现 ✕；有文字时收起键盘仍保留；点 ✕ 清空', (tester) async {
     final changes = await pump(tester);
     await tester.tap(input);
     await tester.pumpAndSettle();
     final cancel = find.byType(CupertinoSearchCancel);
-    expect(glass, findsOneWidget);
     expect(
       tester.getRect(find.bySemanticsLabel('取消')).center.dx,
       closeTo(374 - 22, .5),
@@ -133,7 +175,6 @@ void main() {
     expect(tester.getRect(input).right, closeTo(374 - 54, .5));
 
     await tester.enterText(find.byType(EditableText), 'abc');
-    await shot(tester, 'searching');
     FocusManager.instance.primaryFocus!.unfocus();
     await tester.pumpAndSettle();
     expect(cancel, findsOneWidget);
@@ -142,7 +183,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, ['abc', '']);
     expect(cancel, findsNothing);
-    expect(glass, findsNothing);
     expect(tester.getRect(input).right, 374);
   });
 
@@ -155,25 +195,14 @@ void main() {
     expect(find.byType(CupertinoSearchCancel), findsNothing);
   });
 
-  testWidgets('滚动后点开，位置不跳、焦点还在', (tester) async {
-    await pump(tester);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pumpAndSettle();
-    final row = tester.getTopLeft(find.text('package_10')).dy;
-    await tester.tap(input);
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('package_10')).dy, row);
-    expect(find.byType(CupertinoSearchCancel), findsOneWidget);
-  });
-
-  testWidgets('iOS 26 以前一直是灰底，右侧是文字「取消」', (tester) async {
+  testWidgets('iOS 26 以前是灰底，后面是页面底色，右侧是文字「取消」', (tester) async {
     await pump(tester, native: false);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, 844 - tabBar - 8);
     await tester.tap(input);
     await tester.pumpAndSettle();
     expect(glass, findsNothing);
     expect(tester.widget<CupertinoSearchField>(input).fill, 1);
     expect(find.text('取消'), findsOneWidget);
+    await shot(tester, 'old');
   });
 }

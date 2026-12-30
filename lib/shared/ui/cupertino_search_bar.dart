@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoButton;
-import 'package:flutter/rendering.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoButton, CupertinoColors;
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'cupertino_motion.dart';
-import 'cupertino_scroll_edge.dart';
+import 'cupertino_layout.dart';
+import 'cupertino_pad.dart';
 import '../../l10n/l10n.dart';
 
 /// 搜索框的高度：44，字号放大时跟着变高。
@@ -236,109 +237,146 @@ class _CupertinoSearchBarState extends State<CupertinoSearchBar>
   }
 }
 
-/// 列表里的 [CupertinoSearchBar]：滚动到顶部后停住，内容从下面经过。
-class CupertinoPinnedSearch extends StatelessWidget {
-  const CupertinoPinnedSearch({
+/// 筛选本页列表的搜索框（docs/design/ios.md §4.5），交给 [AppPage.listSearch] 放置。
+/// 一直是玻璃；iPhone 上正在搜索时右侧有 ✕，iPad 的导航栏里没有。
+class CupertinoListSearch extends StatelessWidget {
+  const CupertinoListSearch({
     super.key,
     required this.hintText,
-    required this.onChanged,
+    required this.controller,
+    this.onChanged,
+    this.onSubmitted,
   });
 
   final String hintText;
-  final ValueChanged<String> onChanged;
+
+  /// 由页面保存：窗口变宽变窄时搜索框换位置，文字要留着。
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => SliverPersistentHeader(
-    pinned: true,
-    delegate: _PinnedSearchDelegate(
-      height: cupertinoSearchHeight(context),
-      hintText: hintText,
-      onChanged: onChanged,
-    ),
+  Widget build(BuildContext context) => CupertinoSearchBar(
+    hintText: hintText,
+    controller: controller,
+    floating: true,
+    cancellable: CupertinoPadScope.of(context) == null,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
   );
 }
 
-class _PinnedSearchDelegate extends SliverPersistentHeaderDelegate {
-  const _PinnedSearchDelegate({
-    required this.height,
-    required this.hintText,
-    required this.onChanged,
+/// iPhone 底部的搜索框：浮在标签栏（没有时为主屏指示条）上方，键盘弹出时在键盘上方。
+/// [child] 的底部安全区加高，列表末尾不会被挡住。
+///
+/// iOS 26 以前没有玻璃：搜索框下面是页面底色，上缘有分隔线。
+class CupertinoBottomSearch extends StatefulWidget {
+  const CupertinoBottomSearch({
+    super.key,
+    required this.field,
+    required this.child,
   });
 
-  final double height;
-  final String hintText;
-  final ValueChanged<String> onChanged;
+  final Widget field;
+  final Widget child;
+
+  /// 与键盘、主屏指示条的距离。标签栏自己上方已有留白，不再另加。
+  static const _gap = 8.0;
 
   @override
-  double get minExtent => height;
+  State<CupertinoBottomSearch> createState() => _CupertinoBottomSearchState();
+}
+
+class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
+    with WidgetsBindingObserver {
+  double _keyboard = 0;
 
   @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    // 前面有与导航栏同高的占位时，停住的位置在它下缘。
-    final pinned = shrinkOffset > 0 || overlaps;
-    final background = Theme.of(context).scaffoldBackgroundColor;
-    final native = AppNativeControls.of(context);
-    final field = DecoratedBox(
-      // 内容经过时的底：iOS 26 起是系统的滚动边缘效果，旧系统是实底。
-      decoration: pinned && !native
-          ? BoxDecoration(color: background)
-          : const BoxDecoration(),
-      child: _StayPut(
-        enabled: pinned,
-        child: CupertinoSearchBar(
-          hintText: hintText,
-          floating: pinned,
-          onChanged: onChanged,
-        ),
-      ),
-    );
-    return CupertinoPinnedExtent(
-      extent: pinned && native ? height : 0,
-      child: field,
-    );
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
-  bool shouldRebuild(_PinnedSearchDelegate old) => true;
-}
-
-/// 停住的搜索框本来就看得见；不拦住的话，输入框获得焦点时会让列表滚回
-/// 它原来的位置。
-class _StayPut extends SingleChildRenderObjectWidget {
-  const _StayPut({required this.enabled, required super.child});
-
-  final bool enabled;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _keyboard = _keyboardHeight;
+  }
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderStayPut(enabled);
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // 外层 Scaffold 已经让出键盘，并从 MediaQuery 里去掉了它的高度。
+  double get _keyboardHeight {
+    final view = View.of(context);
+    return view.viewInsets.bottom / view.devicePixelRatio;
+  }
 
   @override
-  void updateRenderObject(BuildContext context, _RenderStayPut renderObject) =>
-      renderObject.enabled = enabled;
-}
-
-class _RenderStayPut extends RenderProxyBox {
-  _RenderStayPut(this.enabled);
-
-  bool enabled;
+  void didChangeMetrics() {
+    final value = _keyboardHeight;
+    if (value != _keyboard) setState(() => _keyboard = value);
+  }
 
   @override
-  void showOnScreen({
-    RenderObject? descendant,
-    Rect? rect,
-    Duration duration = Duration.zero,
-    Curve curve = Curves.ease,
-  }) {
-    if (enabled) return;
-    super.showOnScreen(
-      descendant: descendant,
-      rect: rect,
-      duration: duration,
-      curve: curve,
+  Widget build(BuildContext context) {
+    const gap = CupertinoBottomSearch._gap;
+    final media = MediaQuery.of(context);
+    final native = AppNativeControls.of(context);
+    final view = View.of(context);
+    final tabBar =
+        media.padding.bottom > view.viewPadding.bottom / view.devicePixelRatio;
+    final below = native && tabBar
+        ? gap * (_keyboard / 60).clamp(0.0, 1.0)
+        : gap;
+    final height = cupertinoSearchHeight(context);
+    final bottom = media.padding.bottom + below;
+    final insets = cupertinoPageInsets(context);
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        MediaQuery(
+          data: media.copyWith(
+            padding: media.padding.copyWith(
+              bottom: bottom + height + (native ? 0 : gap),
+            ),
+          ),
+          child: widget.child,
+        ),
+        if (native)
+          Positioned(
+            left: insets.left,
+            right: insets.right,
+            bottom: bottom,
+            height: height,
+            child: widget.field,
+          )
+        else
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                border: Border(
+                  top: BorderSide(
+                    width: 0,
+                    color: CupertinoColors.separator.resolveFrom(context),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: insets.copyWith(top: gap, bottom: bottom),
+                child: SizedBox(height: height, child: widget.field),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

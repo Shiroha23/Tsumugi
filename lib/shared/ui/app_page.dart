@@ -10,6 +10,7 @@ import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
 import 'cupertino_scroll_edge.dart';
+import 'cupertino_search_bar.dart';
 import 'fluent_layout.dart';
 import 'page_refresh.dart';
 import 'platform_style.dart';
@@ -76,6 +77,7 @@ class AppPage extends StatelessWidget {
     this.padSearch,
     this.underBar = false,
     this.ownEdges = false,
+    this.listSearch,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -95,6 +97,7 @@ class AppPage extends StatelessWidget {
        padSearch = null,
        underBar = true,
        ownEdges = false,
+       listSearch = null,
        subtitle = null,
        refreshEnabled = true,
        onRefresh = null,
@@ -146,6 +149,9 @@ class AppPage extends StatelessWidget {
 
   /// [body] 自己放 [CupertinoScrollEdges]（几个标签各滚各的，或标签栏在 [body] 里）。
   final bool ownEdges;
+
+  /// iOS 筛选本页列表的搜索框：iPhone 浮在底部，iPad 在导航栏右侧（ios.md §4.5）。
+  final Widget? listSearch;
 
   /// Places the selector inside the title's trailing space.
   final Widget? fluentTitleSelector;
@@ -313,7 +319,13 @@ class AppPage extends StatelessWidget {
                 Expanded(child: content),
               ],
             )
-          : _edges(native, under, band, content),
+          : switch (listSearch) {
+              null => _edges(native, under, band, content),
+              final search => CupertinoBottomSearch(
+                field: search,
+                child: _edges(native, under, band, content),
+              ),
+            },
     );
   }
 
@@ -331,9 +343,10 @@ class AppPage extends StatelessWidget {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: ownEdges
-                  ? child
-                  : CupertinoScrollEdges(band: band, child: child),
+              child: CupertinoBandScope(
+                band: band,
+                child: ownEdges ? child : CupertinoScrollEdges(child: child),
+              ),
             ),
           ),
         );
@@ -364,7 +377,11 @@ class AppPage extends StatelessWidget {
         ? NativeBarButtons.trailingWidth(context, items) -
               NativeBarButtons.margin
         : CupertinoBarButton.rowWidth(context, items) + 8;
-    final search = padSearch;
+    final search =
+        padSearch ??
+        (listSearch == null
+            ? null
+            : (label: '', onTap: () {}, field: listSearch));
     final roomy =
         side - insets.right - itemsWidth(items) >=
         CupertinoBarSearchEntry.width;

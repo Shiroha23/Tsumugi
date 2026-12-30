@@ -243,6 +243,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return AppPage(
       title: context.l10n.search,
       underBar: true,
+      ownEdges: true,
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       // iPad 的侧边栏与标签栏一直都在，不用关闭。
       sidebarRoot: true,

@@ -51,6 +51,15 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
   bool _hideNsfw = false;
   String _query = '';
 
+  /// iOS 的搜索框。
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
   /// 安卓：顶栏的「筛选」是否展开了输入框。
   bool _filtering = false;
 
@@ -435,6 +444,15 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     return CupertinoGroupedPage.slivers(
       title: repo.name,
       gap: 12,
+      listSearch: repo.entries.isEmpty
+          ? null
+          : CupertinoListSearch(
+              key: const ValueKey('repository-filter'),
+              controller: _text,
+              hintText: context.l10n.searchThisRepository,
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            ),
       actions: [
         if (repo.entries.isNotEmpty)
           AppPageAction.bar(
@@ -481,13 +499,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
                 ),
               ],
             ),
-          ),
-        if (repo.entries.isNotEmpty)
-          CupertinoPinnedSearch(
-            key: const ValueKey('repository-filter'),
-            hintText: context.l10n.searchThisRepository,
-            onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
           ),
         if (visible.isEmpty)
           SliverToBoxAdapter(

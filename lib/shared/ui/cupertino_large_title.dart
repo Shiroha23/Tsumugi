@@ -208,9 +208,9 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
                   child: native
                       ? CupertinoBarInset(
                           top: collapsed,
-                          child: CupertinoScrollEdges(
+                          child: CupertinoBandScope(
                             band: widget.band,
-                            child: widget.body,
+                            child: CupertinoScrollEdges(child: widget.body),
                           ),
                         )
                       : widget.body,

@@ -53,17 +53,27 @@ class SourceHomePage extends ConsumerWidget {
       }
     }
 
+    final usable = source?.isUsable == true;
+    // 宽屏左侧另有分类列表，仍用实底。
+    final categories =
+        state.hasExplore && WindowClass.of(context) == WindowClass.compact;
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && searching) controller.exitSearch();
       },
       child: AppPage(
-        // 宽屏左侧另有分类列表，仍用实底。
-        underBar:
-            source?.isUsable == true &&
-            (!state.hasExplore ||
-                WindowClass.of(context) == WindowClass.compact),
+        underBar: usable && (!state.hasExplore || categories),
+        ownEdges: usable && categories,
+        listSearch:
+            usable &&
+                !state.hasExplore &&
+                AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+            ? SourceSearchField(
+                keyword: state.keyword,
+                onSubmit: controller.search,
+              )
+            : null,
         onRefresh: state.hasExplore ? controller.reload : null,
         refreshEnabled: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
@@ -171,15 +181,22 @@ class _SourceBody extends StatelessWidget {
       shape: source.manifest!.coverShape,
     );
     if (!state.hasExplore) {
-      return CupertinoBarHeader(
-        header: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SourceSearchField(
-            keyword: state.keyword,
-            onSubmit: controller.search,
+      // iOS 的搜索框由页面框架放（ios.md §4.5）。
+      if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+        return search;
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SourceSearchField(
+              keyword: state.keyword,
+              onSubmit: controller.search,
+            ),
           ),
-        ),
-        body: search,
+          Expanded(child: search),
+        ],
       );
     }
 
@@ -198,7 +215,12 @@ class _SourceBody extends StatelessWidget {
             ),
           ),
         ),
-        state.searching ? search : const SizedBox.shrink(),
+        if (!state.searching)
+          const SizedBox.shrink()
+        else if (CupertinoBarInset.of(context) > 0)
+          CupertinoScrollEdges(child: search)
+        else
+          search,
       ],
     );
   }

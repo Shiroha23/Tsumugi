@@ -342,6 +342,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('漫画甲'), findsOneWidget);
     expect(find.text('新版丁'), findsNothing);
+    // 窗口变宽后，搜索框换到导航栏右侧，文字还在。
+    tester.view.physicalSize = const Size(1180, 820);
+    await tester.pumpAndSettle();
+    final field = tester.getRect(
+      find.byKey(const ValueKey('repository-filter')),
+    );
+    expect(field.top, lessThan(60));
+    expect(field.right, greaterThan(1000));
+    expect(find.text('甲'), findsOneWidget);
+    expect(find.text('新版丁'), findsNothing);
     await app.dispose(tester);
   });
 

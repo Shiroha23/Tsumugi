@@ -78,6 +78,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  final searchText = TextEditingController();
+  tearDownAll(searchText.dispose);
+
+  /// [finder] 画在效果上面，否则会被它模糊掉。
+  void expectAboveEffect(WidgetTester tester, Finder finder, Finder edge) {
+    final order = <RenderObject>[];
+    void visit(RenderObject object) {
+      order.add(object);
+      object.visitChildren(visit);
+    }
+
+    visit(
+      tester.binding.rootPipelineOwner.rootNode ??
+          tester.binding.renderViews.first,
+    );
+    expect(
+      order.indexOf(tester.renderObject(finder)),
+      greaterThan(order.indexOf(tester.renderObject(edge))),
+    );
+  }
+
   Future<void> shot(WidgetTester tester, String name) async {
     if (_shotDir.isEmpty) return;
     final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -101,8 +122,10 @@ void main() {
     title: '历史',
     root: root,
     onRefresh: onRefresh,
+    listSearch: search
+        ? CupertinoListSearch(hintText: '搜索', controller: searchText)
+        : null,
     slivers: [
-      if (search) CupertinoPinnedSearch(hintText: '搜索', onChanged: (_) {}),
       CupertinoSliverGroup(
         itemCount: rows,
         itemBuilder: (_, i) =>
@@ -187,19 +210,20 @@ void main() {
     expect(refreshed, 1);
   });
 
-  testWidgets('停住的搜索框在导航栏下缘，效果盖到搜索框下缘', (tester) async {
+  testWidgets('底部的搜索框：iOS 26 的底部效果盖到它的上缘，它在效果上面', (tester) async {
     await pump(tester, page(search: true));
-    final field = find.byType(CupertinoSearchBar);
-    final height = tester.getSize(field).height;
+    final field = tester.getRect(find.byType(CupertinoSearchBar));
     expect(effect(tester, top).height, _bar);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(field).top, _bar);
-    expect(effect(tester, top).height, _bar + height);
-    await shot(tester, 'pinned');
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(effect(tester, top).height, _bar);
+    expect(effect(tester, top).style, CNScrollEdgeStyle.automatic);
+    final view = tester.view;
+    expect(
+      effect(tester, bottom).height,
+      view.physicalSize.height / view.devicePixelRatio - field.top,
+    );
+    expectAboveEffect(tester, find.byType(CupertinoSearchBar), bottom);
+    await shot(tester, 'bottom-search');
+    // 玻璃控件创建后有 0.5 s 的定时检查。
+    await tester.pump(const Duration(milliseconds: 500));
   });
 
   testWidgets('大标题：收起之后内容才从下面经过，行程与旧系统相同', (tester) async {
@@ -258,6 +282,7 @@ void main() {
       AppPage(
         title: '搜索',
         underBar: true,
+        ownEdges: true,
         body: CupertinoBarHeader(
           header: const SizedBox(key: ValueKey('header'), height: 50),
           body: CustomScrollView(
@@ -280,5 +305,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(const ValueKey('header'))).top, _bar);
     expect(under(tester), greaterThan(0));
+    expect(effect(tester, top).style, CNScrollEdgeStyle.automatic);
+    expectAboveEffect(tester, find.byKey(const ValueKey('header')), top);
+  });
+
+  testWidgets('分组第一行的分隔线不被圆角裁掉', (tester) async {
+    await pump(tester, page(rows: 3));
+    final clips = tester
+        .renderObjectList<RenderClipRSuperellipse>(
+          find.byType(ClipRSuperellipse),
+        )
+        .toList();
+    expect(clips, hasLength(2));
+    for (final (clip, extra) in [(clips.first, 1), (clips.last, 0)]) {
+      final shape = clip.clipper!.getClip(clip.size);
+      expect(shape.height, clip.size.height + extra);
+    }
   });
 }
