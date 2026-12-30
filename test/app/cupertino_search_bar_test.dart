@@ -110,7 +110,7 @@ void main() {
 
   testWidgets('浮在标签栏上方，一直是玻璃；滚动时不动，列表末尾不被挡住', (tester) async {
     await pump(tester);
-    const rest = Rect.fromLTRB(16, 844 - tabBar - 44, 374, 844 - tabBar);
+    const rest = Rect.fromLTRB(16, 844 - tabBar - 48, 374, 844 - tabBar);
     expect(tester.getRect(field), rest);
     expect(glass, findsOneWidget);
     expect(tester.widget<CupertinoSearchField>(input).fill, 0);
@@ -170,9 +170,9 @@ void main() {
     final cancel = find.byType(CupertinoSearchCancel);
     expect(
       tester.getRect(find.bySemanticsLabel('取消')).center.dx,
-      closeTo(374 - 22, .5),
+      closeTo(374 - 24, .5),
     );
-    expect(tester.getRect(input).right, closeTo(374 - 54, .5));
+    expect(tester.getRect(input).right, closeTo(374 - 58, .5));
 
     await tester.enterText(find.byType(EditableText), 'abc');
     FocusManager.instance.primaryFocus!.unfocus();

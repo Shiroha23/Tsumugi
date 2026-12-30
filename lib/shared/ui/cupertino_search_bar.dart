@@ -10,24 +10,32 @@ import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
 import '../../l10n/l10n.dart';
 
-/// 搜索框的高度：44，字号放大时跟着变高。
-double cupertinoSearchHeight(BuildContext context) =>
-    math.max(44.0, MediaQuery.textScalerOf(context).scale(17) * 22 / 17 + 22);
+/// 搜索框的高度：44，浮在屏幕底部的 48；字号放大时跟着变高。
+double cupertinoSearchHeight(BuildContext context, {bool bottom = false}) =>
+    math.max(
+      bottom ? 48.0 : 44.0,
+      MediaQuery.textScalerOf(context).scale(17) * 22 / 17 + 22,
+    );
 
 /// 搜索框右侧的 ✕（docs/design/ios.md §4.5）；iOS 26 以前是文字「取消」。
 class CupertinoSearchCancel extends StatelessWidget {
-  const CupertinoSearchCancel({super.key, required this.onPressed});
+  const CupertinoSearchCancel({
+    super.key,
+    required this.onPressed,
+    this.size = 44,
+  });
 
   final VoidCallback onPressed;
+  final double size;
 
   @override
   Widget build(BuildContext context) => AppNativeControls.of(context)
       ? Padding(
           padding: const EdgeInsets.only(left: 10),
           child: SizedBox.square(
-            dimension: 44,
+            dimension: size,
             child: CupertinoGlassSurface(
-              radius: 22,
+              radius: size / 2,
               child: CupertinoButton(
                 padding: EdgeInsets.zero,
                 onPressed: onPressed,
@@ -65,6 +73,7 @@ class CupertinoSearchBar extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.floating = false,
+    this.bottom = false,
     this.cancellable = true,
     this.onChanged,
     this.onSubmitted,
@@ -78,6 +87,9 @@ class CupertinoSearchBar extends StatefulWidget {
 
   /// 浮在内容上，或位于导航栏里。
   final bool floating;
+
+  /// 浮在屏幕底部（[CupertinoBottomSearch]）。
+  final bool bottom;
 
   /// 导航栏里的搜索框用返回按钮退出，不要 ✕。
   final bool cancellable;
@@ -185,7 +197,7 @@ class _CupertinoSearchBarState extends State<CupertinoSearchBar>
       builder: (context, _) {
         final t = _cancel.value.clamp(0.0, 1.0);
         return SizedBox(
-          height: cupertinoSearchHeight(context),
+          height: cupertinoSearchHeight(context, bottom: widget.bottom),
           child: Row(
             children: [
               Expanded(
@@ -194,10 +206,10 @@ class _CupertinoSearchBarState extends State<CupertinoSearchBar>
                   children: [
                     // 玻璃一直在最下面，灰底在它上面淡入淡出。
                     if (native && _glass.value > 0)
-                      const CupertinoGlassSurface(
-                        key: ValueKey('search-glass'),
-                        radius: 22,
-                        child: SizedBox.expand(),
+                      CupertinoGlassSurface(
+                        key: const ValueKey('search-glass'),
+                        radius: widget.bottom ? 24 : 22,
+                        child: const SizedBox.expand(),
                       ),
                     CupertinoSearchField(
                       key: const ValueKey('search-input'),
@@ -221,7 +233,10 @@ class _CupertinoSearchBarState extends State<CupertinoSearchBar>
                     child: Opacity(
                       // 前一半输入框还没让开。
                       opacity: (t * 2 - 1).clamp(0, 1),
-                      child: CupertinoSearchCancel(onPressed: _onCancel),
+                      child: CupertinoSearchCancel(
+                        onPressed: _onCancel,
+                        size: widget.bottom ? 48 : 44,
+                      ),
                     ),
                   ),
                 ),
@@ -260,6 +275,7 @@ class CupertinoListSearch extends StatelessWidget {
     hintText: hintText,
     controller: controller,
     floating: true,
+    bottom: CupertinoPadScope.of(context) == null,
     cancellable: CupertinoPadScope.of(context) == null,
     onChanged: onChanged,
     onSubmitted: onSubmitted,
@@ -332,7 +348,7 @@ class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
     final below = native && tabBar
         ? gap * (_keyboard / 60).clamp(0.0, 1.0)
         : gap;
-    final height = cupertinoSearchHeight(context);
+    final height = cupertinoSearchHeight(context, bottom: true);
     final bottom = media.padding.bottom + below;
     final insets = cupertinoPageInsets(context);
     return Stack(
