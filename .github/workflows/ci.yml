@@ -14,13 +14,19 @@ env:
   FLUTTER_VERSION: "3.47.7"
 
 jobs:
-  # 只改了文档时跳过下面 4 项检查。被跳过的必需检查在分支保护中视为通过，
-  # 所以文档 PR 不必等完整构建；任何其他文件（含本 workflow）都会触发完整检查。
+  # 按改动的文件决定跑哪些检查（规则见 tool/ci/changed_targets.sh）：只改文档时全部跳过，只影响某个平台时只构建该平台。
+  # 被跳过的必需检查在分支保护中视为通过，所以 PR 不必等无关的构建；认不出的文件一律触发完整检查。
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # 查 main 上次通过的提交
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      android: ${{ steps.filter.outputs.android }}
+      windows: ${{ steps.filter.outputs.windows }}
+      ios: ${{ steps.filter.outputs.ios }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,31 +36,34 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.sha }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
-          full() { echo "code=true" >> "$GITHUB_OUTPUT"; echo "→ full checks ($1)"; exit 0; }
+          full() {
+            printf '%s=true\n' code android windows ios >> "$GITHUB_OUTPUT"
+            echo "→ full checks ($1)"
+            exit 0
+          }
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;
             push)
-              [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ] && full "new branch"
-              range="$PUSH_BEFORE..$PUSH_AFTER" ;;
+              # 与 main 上次通过 CI 的提交比较，而不是与上一次推送比较：
+              # 中间被取消或失败的提交没有检查过，它们的改动要一起算进来。
+              base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty') || full "cannot query last success"
+              [ -z "$base" ] && full "no successful run"
+              git merge-base --is-ancestor "$base" "$SHA" || full "last success is not an ancestor"
+              echo "last success: $base"
+              range="$base..$SHA" ;;
             *) full "event $EVENT" ;;
           esac
           # --no-renames：重命名按“删除旧路径 + 新增新路径”列出，
           # 否则把代码文件改名进 docs/ 时只看得到新路径，会被误判为只改了文档。
-          files=$(git diff --name-only --no-renames "$range") || full "diff failed"
-          [ -z "$files" ] && full "no file list"
-          echo "$files"
-          while IFS= read -r f; do
-            case "$f" in
-              docs/*|*.md|LICENSE) ;;
-              *) full "$f" ;;
-            esac
-          done <<< "$files"
-          echo "code=false" >> "$GITHUB_OUTPUT"
-          echo "→ docs only, skipping checks"
+          # quotePath=false：含中文的文件名原样输出，不加引号。
+          files=$(git -c core.quotePath=false diff --name-only --no-renames "$range") || full "diff failed"
+          result=$(bash tool/ci/changed_targets.sh <<< "$files") || full "classify failed"
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
 
   check:
     name: Analyze & Test
@@ -77,7 +86,7 @@ jobs:
   android:
     name: Build Android
     needs: [changes, check]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +112,7 @@ jobs:
   windows:
     name: Build Windows
     needs: [changes, check]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,7 +134,7 @@ jobs:
   ios:
     name: Build iOS (unsigned)
     needs: [changes, check]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
