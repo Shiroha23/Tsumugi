@@ -17,7 +17,101 @@ import '../../l10n/app_text_l10n.dart';
 import '../../shared/appearance/app_locale.dart';
 import '../../shared/source_error_text.dart';
 
+/// iOS「导入源」弹出的菜单（ios.md §5.8）：各项读到内容后打开核对用的底部表单。
+List<AppMenuItem<VoidCallback>> importSourceMenu(
+  BuildContext context, {
+  ValueChanged<InstalledSource>? onInstalled,
+}) {
+  Future<void> run({required bool file}) async {
+    final installed = await _importFrom(context, file: file);
+    if (installed != null) onInstalled?.call(installed);
+  }
+
+  return [
+    AppMenuItem(
+      value: () => run(file: true),
+      label: context.l10n.importFromFile,
+      icon: Icons.file_open_outlined,
+    ),
+    AppMenuItem(
+      value: () => run(file: false),
+      label: context.l10n.importFromClipboard,
+      icon: Icons.content_paste,
+    ),
+  ];
+}
+
+Future<InstalledSource?> _importFrom(
+  BuildContext context, {
+  required bool file,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final registry = container.read(sourceRegistryProvider);
+  final l10n = context.l10n;
+  void failed(String detail) => showAppProblem(
+    context,
+    title: l10n.importFailedTitle,
+    detail: detail,
+    message: detail,
+  );
+  final ImportPreview preview;
+  try {
+    if (file) {
+      final picked = await container.read(manifestFilePickerProvider).pick();
+      if (picked == null) return null;
+      preview = await registry.prepareImportBytes(
+        picked.bytes,
+        origin: SourceOrigin.local(picked.name),
+      );
+    } else {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text?.trim() ?? '';
+      if (text.isEmpty) {
+        if (context.mounted) failed(l10n.clipboardEmpty);
+        return null;
+      }
+      preview = await registry.prepareImport(text);
+    }
+  } catch (e) {
+    if (context.mounted) {
+      failed(
+        e is SourceImportException
+            ? e.messages.map(l10n.text).join('\n')
+            : errorText(e, l10n),
+      );
+    }
+    return null;
+  }
+  if (!context.mounted) return null;
+  return showAppDialog<InstalledSource>(
+    context: context,
+    barrierDismissible: false,
+    form: true,
+    builder: (_) => ImportSourceDialog(preview: preview),
+  );
+}
+
+/// iOS 空状态里的「导入源」，点按弹出 [importSourceMenu]。
+class CupertinoImportButton extends StatelessWidget {
+  const CupertinoImportButton({super.key, this.onInstalled});
+
+  final ValueChanged<InstalledSource>? onInstalled;
+
+  @override
+  Widget build(BuildContext context) => AppMenuButton<VoidCallback>(
+    tooltip: context.l10n.importSource,
+    items: importSourceMenu(context, onInstalled: onInstalled),
+    onSelected: (choose) => choose(),
+    triggerBuilder: (open) => CupertinoActionButton(
+      style: CupertinoActionStyle.prominent,
+      label: context.l10n.importSource,
+      onPressed: open,
+    ),
+  );
+}
+
 /// 导入源：粘贴 JSON / 剪贴板 / 选择文件 → 预览（名称、类型、版本、访问的主机）→ 安装。
+/// iOS 用 [importSourceMenu]。
 ///
 /// 安装成功时以 [InstalledSource] 关闭，取消时返回 null。
 Future<InstalledSource?> showImportSourceDialog(
@@ -27,13 +121,15 @@ Future<InstalledSource?> showImportSourceDialog(
   context: context,
   barrierDismissible: false,
   sheet: true,
-  form: true,
   builder: (_) => ImportSourceDialog(droppedPath: droppedPath),
 );
 
 class ImportSourceDialog extends ConsumerStatefulWidget {
-  const ImportSourceDialog({super.key, this.droppedPath});
+  const ImportSourceDialog({super.key, this.droppedPath, this.preview});
   final String? droppedPath;
+
+  /// 已经读到的内容；给出时直接进入核对，没有上一步。
+  final ImportPreview? preview;
 
   @override
   ConsumerState<ImportSourceDialog> createState() => _ImportSourceDialogState();
@@ -42,7 +138,7 @@ class ImportSourceDialog extends ConsumerStatefulWidget {
 class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
   final _text = TextEditingController();
   List<String>? _errors;
-  ImportPreview? _preview;
+  late ImportPreview? _preview = widget.preview;
   bool _busy = false;
 
   /// 清单来自哪里，显示在安卓预览的标题下。
@@ -144,7 +240,6 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     final cupertino = style == AppPlatformStyle.cupertino;
     return AppDialog<InstalledSource>(
       sheet: true,
-      formChildren: preview == null ? _cupertinoInput() : null,
       subtitle: Text(preview == null ? context.l10n.importIntro : _origin),
       title: Text(
         preview == null ? context.l10n.importSource : _previewTitle(preview),
@@ -161,6 +256,13 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
               MaterialSourcePreview(preview)
             else
               ..._previewStep(preview),
+            if (cupertino) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.l10n.importTrustNoteSheet,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             if (_errors case final errors?) ...[
               const SizedBox(height: 12),
               SourceMessageBox(messages: errors, error: true),
@@ -174,15 +276,13 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
             onPressed: _busy ? null : () => null,
             label: context.l10n.cancel,
           ),
-          // iOS 选好文件或读到剪贴板就直接进入核对。
-          if (!cupertino)
-            AppDialogAction<InstalledSource>.stayOpen(
-              isDefault: true,
-              onPressed: _busy ? null : _parseText,
-              label: context.l10n.next,
-            ),
+          AppDialogAction<InstalledSource>.stayOpen(
+            isDefault: true,
+            onPressed: _busy ? null : _parseText,
+            label: context.l10n.next,
+          ),
         ] else ...[
-          if (material)
+          if (material || cupertino)
             AppDialogAction<InstalledSource>(
               onPressed: _busy ? null : () => null,
               label: context.l10n.cancel,
@@ -216,41 +316,6 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     ImportAction.upgrade => context.l10n.updateSource,
     ImportAction.reinstall => context.l10n.overwriteSource,
   };
-
-  /// iOS（ios.md §5.8）：两种来源各一行。
-  List<Widget> _cupertinoInput() => [
-    CupertinoGroup(
-      footer: context.l10n.importTrustNoteSheet,
-      children: [
-        CupertinoGroupRow(
-          leading: AppIcon(
-            Icons.file_open_outlined,
-            size: 22,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          title: Text(context.l10n.importFromFile),
-          disclosure: true,
-          enabled: !_busy,
-          onTap: _pickFile,
-        ),
-        CupertinoGroupRow(
-          leading: AppIcon(
-            Icons.content_paste,
-            size: 22,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          title: Text(context.l10n.importFromClipboard),
-          disclosure: true,
-          enabled: !_busy,
-          onTap: _pasteClipboard,
-        ),
-      ],
-    ),
-    if (_errors case final errors?) ...[
-      const SizedBox(height: 12),
-      SourceMessageBox(messages: errors, error: true),
-    ],
-  ];
 
   List<Widget> _inputStep() => [
     AppTextField(

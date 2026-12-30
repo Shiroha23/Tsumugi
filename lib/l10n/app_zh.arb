@@ -2626,8 +2626,10 @@
     }
   },
   "importFromClipboard": "从剪贴板导入",
-  "importFromFile": "从文件导入",
-  "importTrustNoteSheet": "只导入你信任的源。导入前会显示源请求的权限。",
+  "importFromFile": "从文件导入…",
+  "importTrustNoteSheet": "只导入你信任的源。",
+  "importFailedTitle": "无法导入",
+  "repoTrustPrompt": "只订阅你信任的仓库。安装与更新源之前都会让你确认。",
   "exportCover": "封面",
   "exportContents": "目录",
   "exportAuthor": "作者：{author}",

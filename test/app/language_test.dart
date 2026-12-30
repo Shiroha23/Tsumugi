@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoAlertDialog;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,6 @@ import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/history_repository.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
 import 'package:tsumugi/shared/library/library_repository.dart';
-import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
@@ -18,6 +18,7 @@ import 'package:tsumugi/sources/source.dart';
 import '../features/app_harness.dart';
 import '../fixtures/sources/screenshot_source.dart';
 import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
 
 const _source = 'com.example.comic';
 
@@ -211,12 +212,12 @@ void main() {
     }
   }
 
-  for (final (language, address) in [
-    (AppLanguage.en, 'Address'),
-    (AppLanguage.zhHant, '位址'),
+  for (final (language, title) in [
+    (AppLanguage.en, 'Add repository'),
+    (AppLanguage.zhHant, '加入儲存庫'),
   ]) {
     testWidgets(
-      'cupertino ${language.name} 添加仓库的底部表单已翻译，不溢出',
+      'cupertino ${language.name} 添加仓库的警告框已翻译，不溢出',
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
         const style = AppPlatformStyle.cupertino;
@@ -228,15 +229,20 @@ void main() {
         );
         try {
           await tester.pumpAndSettle();
-          final page = tester.element(find.byType(Scaffold).last);
-          showAppDialog<SubscribedRepository>(
-            context: page,
-            form: true,
-            builder: (_) => const AddRepositoryDialog(),
+          Navigator.of(tester.element(find.byType(Scaffold).last)).push(
+            MaterialPageRoute<void>(builder: (_) => const RepositoriesPage()),
           );
           await tester.pumpAndSettle();
+          await tester.tap(findTooltip(title));
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text(address), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(CupertinoAlertDialog),
+              matching: find.text(title),
+            ),
+            findsOneWidget,
+          );
         } finally {
           await app.dispose(tester);
         }

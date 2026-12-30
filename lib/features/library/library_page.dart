@@ -179,13 +179,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             title: context.l10n.libraryEmpty,
             description: context.l10n.libraryEmptyHint,
             top: hasHistory ? 48 : null,
-            actions: [
-              CupertinoActionButton(
-                style: CupertinoActionStyle.prominent,
-                label: context.l10n.importSource,
-                onPressed: () => showImportSourceDialog(context),
-              ),
-            ],
+            actions: [const CupertinoImportButton()],
           )
         : switch (entries) {
             AsyncData(:final value) when value.isEmpty => CupertinoStatusView(

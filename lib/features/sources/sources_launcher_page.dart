@@ -513,11 +513,7 @@ class _EmptyLauncher extends StatelessWidget {
       title: context.l10n.noEnabledSources,
       description: context.l10n.noEnabledSourcesInstall,
       actions: [
-        CupertinoActionButton(
-          style: CupertinoActionStyle.prominent,
-          label: context.l10n.importSource,
-          onPressed: () => showImportSourceDialog(context),
-        ),
+        const CupertinoImportButton(),
         CupertinoActionButton(
           label: context.l10n.browseRepositories,
           onPressed: openRepositories,

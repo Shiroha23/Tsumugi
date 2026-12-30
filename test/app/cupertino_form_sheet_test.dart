@@ -3,7 +3,11 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoAlertDialog, CupertinoButton;
+    show
+        CupertinoAlertDialog,
+        CupertinoButton,
+        CupertinoDialogAction,
+        CupertinoMenuItem;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -12,8 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/core/text/app_text.dart';
-import 'package:tsumugi/features/sources/import_source_dialog.dart';
-import 'package:tsumugi/features/sources/repository/repositories_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/sources/source_permissions.dart';
 import 'package:tsumugi/features/sources/source_settings_dialog.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
@@ -23,6 +26,7 @@ import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
+import '../tooltip_finder.dart';
 
 /// 非空时写成 PNG，供人工查看；参数同 cupertino_large_title_test。
 const _shotDir = String.fromEnvironment('SHOT_DIR');
@@ -31,6 +35,7 @@ const _shotIcons = String.fromEnvironment('SHOT_ICONS');
 
 class _Repositories implements RepositoryService {
   bool fail = false;
+  final subscribed = <String>[];
 
   @override
   Future<void> refreshAll() async {}
@@ -51,13 +56,15 @@ class _Repositories implements RepositoryService {
         );
 
   @override
-  Future<SubscribedRepository> subscribe(RepositoryIndex index) async =>
-      SubscribedRepository(
-        url: '${index.url}',
-        name: index.name,
-        addedAt: DateTime.utc(2026),
-        index: index,
-      );
+  Future<SubscribedRepository> subscribe(RepositoryIndex index) async {
+    subscribed.add('${index.url}');
+    return SubscribedRepository(
+      url: '${index.url}',
+      name: index.name,
+      addedAt: DateTime.utc(2026),
+      index: index,
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -119,7 +126,27 @@ void main() {
     matching: find.byType(CupertinoButton),
   );
 
-  testWidgets('导入源：贴着屏幕底部的表单，两种来源各一行；从剪贴板读到后核对并安装', (tester) async {
+  final card = find.byType(CupertinoFloatingCard);
+
+  Future<bool?> form(WidgetTester tester) => showAppDialog<bool>(
+    context: page(tester),
+    form: true,
+    builder: (_) => AppDialog<bool>(
+      title: const Text('标题'),
+      content: const Text('内容'),
+      actions: [AppDialogAction(label: '取消', onPressed: () => false)],
+    ),
+  );
+
+  Future<void> import(WidgetTester tester) async {
+    await tester.tap(find.text('从剪贴板导入'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('导入源：从「+」弹出菜单；读不到时用警告框说明，读到后核对并安装', (tester) async {
     var clipboard = '';
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -133,58 +160,47 @@ void main() {
       ),
     );
     final app = await open(tester);
-    final result = showImportSourceDialog(page(tester));
+    app.router.go(SourcesRoutes.manage);
     await tester.pumpAndSettle();
-    // 卡片距屏幕边 8，四角圆角 38，顶部有抓手（画板第 12 屏）。
-    final grabber = find.byKey(const ValueKey('sheet-grabber'));
-    final card = tester.getRect(
-      find.ancestor(of: grabber, matching: find.byType(ClipRSuperellipse)),
-    );
-    expect(card.left, 8);
-    expect(card.right, 382);
-    expect(card.bottom, 836);
-    // 高 5，上下各留 10。
-    expect(tester.getRect(grabber).top, card.top);
-    expect(tester.getSize(grabber).height, 25);
-    expect(
-      find.byType(AppNavigationBar).hitTestable(),
-      findsNothing,
-      reason: '遮罩盖住标签栏',
-    );
-    expect(find.byType(TextField), findsNothing);
-    expect(find.text('下一步'), findsNothing);
-    expect(find.text('从文件导入'), findsOneWidget);
-    await shot(tester, 'import');
+    await tester.tap(findTooltip('导入源'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoMenuItem), findsNWidgets(2));
+    expect(find.text('从文件导入…'), findsOneWidget);
+    await shot(tester, 'import-menu');
 
-    await tester.tap(find.text('从剪贴板导入'));
-    await tester.pumpAndSettle();
+    await import(tester);
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.text('无法导入'), findsOneWidget);
     expect(find.text('剪贴板中没有文本'), findsOneWidget);
-
-    clipboard = fakeManifestJson('com.example.a', name: '源甲');
-    await tester.tap(find.text('从剪贴板导入'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await shot(tester, 'import-failed');
+    await tester.tap(find.text('好'));
     await tester.pumpAndSettle();
+
+    // 空状态的按钮是同一个菜单。
+    clipboard = fakeManifestJson('com.example.a', name: '源甲');
+    await tester.tap(find.text('导入源'));
+    await tester.pumpAndSettle();
+    await import(tester);
     expect(find.text('安装源'), findsOneWidget);
+    expect(find.text('只导入你信任的源。'), findsOneWidget);
+    // 卡片距屏幕边 8，没有抓手，标题栏距上边 16。
+    final rect = tester.getRect(card);
+    expect(rect.right, 390);
+    final body = tester.getRect(
+      find.descendant(of: card, matching: find.byType(ClipRSuperellipse)).first,
+    );
+    expect((body.left, body.right, body.bottom), (8, 382, 836));
+    expect(tester.getRect(button('安装')).top, body.top + 16);
+    expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
     await shot(tester, 'import-preview');
 
-    // 「返回」回到选择来源。
-    await tester.tap(find.bySemanticsLabel('返回').last);
-    await tester.pumpAndSettle();
-    expect(find.text('从文件导入'), findsOneWidget);
-    await tester.tap(find.text('从剪贴板导入'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pumpAndSettle();
     await tester.tap(button('安装'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
-    expect((await result)?.name, '源甲');
     expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('源甲'), findsWidgets);
     await app.dispose(tester);
   });
 
@@ -199,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     final sheet = tester.getRect(find.byType(BottomSheet));
     final save = tester.getRect(button('保存'));
-    expect(save.top, sheet.top + 25);
+    expect(save.top, sheet.top + 16);
     expect(save.right, 366);
     expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
     expect(
@@ -255,48 +271,127 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('添加仓库：填地址后才能下一步，核对后订阅，可返回修改', (tester) async {
+  testWidgets('添加仓库：警告框里填地址，底部表单核对后订阅；出错可重试，取消后保留地址', (tester) async {
     final repositories = _Repositories();
     final app = await open(tester, [
       repositoryServiceProvider.overrideWithValue(repositories),
+      subscribedRepositoriesProvider.overrideWith((_) => Stream.value([])),
     ]);
-    final result = showAppDialog<SubscribedRepository>(
-      context: page(tester),
-      form: true,
-      builder: (_) => const AddRepositoryDialog(),
-    );
+    app.router.go(SourcesRoutes.manage);
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoAlertDialog), findsNothing);
-    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tap(findTooltip('规则仓库'));
+    await tester.pumpAndSettle();
+    Future<void> add() async {
+      await tester.tap(findTooltip('添加仓库'));
+      await tester.pumpAndSettle();
+    }
+
+    CupertinoDialogAction next() =>
+        tester.widget(find.widgetWithText(CupertinoDialogAction, '下一步'));
+
+    await add();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(tester.testTextInput.isVisible, isTrue, reason: '打开就能输入');
-    expect(tester.widget<CupertinoButton>(button('下一步')).onPressed, isNull);
+    expect(next().onPressed, isNull);
     await shot(tester, 'add-repository');
 
     await tester.enterText(find.byType(EditableText), 'https://example.com/x');
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(next().onPressed, isNotNull);
     repositories.fail = true;
-    await tester.tap(button('下一步'));
+    await tester.tap(find.text('下一步'));
     await tester.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    expect(find.text('订阅仓库'), findsOneWidget);
     expect(find.text('无法连接'), findsOneWidget);
     await shot(tester, 'add-repository-error');
 
-    repositories.fail = false;
-    await tester.tap(button('下一步'));
+    // 取消后再点添加，地址还在。
+    await tester.tap(find.bySemanticsLabel('取消'));
     await tester.pumpAndSettle();
-    expect(find.text('订阅仓库'), findsOneWidget);
+    await add();
+    expect(find.text('https://example.com/x'), findsOneWidget);
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+    repositories.fail = false;
+    await tester.tap(button('重试'));
+    await tester.pumpAndSettle();
     expect(find.text('共 0 个源'), findsOneWidget);
     await shot(tester, 'add-repository-confirm');
-
-    await tester.tap(find.bySemanticsLabel('返回').last);
-    await tester.pumpAndSettle();
-    expect(find.text('https://example.com/x'), findsOneWidget);
-    await tester.tap(button('下一步'));
-    await tester.pumpAndSettle();
     await tester.tap(button('订阅'));
     await tester.pumpAndSettle();
-    expect((await result)?.name, '示例仓库');
     expect(find.byType(BottomSheet), findsNothing);
+    await add();
+    expect(find.text('https://example.com/x'), findsNothing);
+    expect(repositories.subscribed, ['https://example.com/x']);
     await app.dispose(tester);
+  });
+
+  testWidgets('iOS 26 起底板是不着色的系统玻璃，更早的系统是实底；都没有抓手，标题栏距上边 16', (tester) async {
+    for (final native in [true, false]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        AppPlatformStyleScope(
+          style: AppPlatformStyle.cupertino,
+          child: AppNativeControlsScope(
+            enabled: native,
+            child: MaterialApp(
+              theme: buildTheme(
+                Brightness.light,
+                style: AppPlatformStyle.cupertino,
+              ),
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showAppDialog<void>(
+                    context: context,
+                    form: true,
+                    builder: (_) => AppDialog<void>(
+                      title: const Text('标题'),
+                      content: const Text('内容'),
+                      actions: [
+                        AppDialogAction<void>(label: '取消', onPressed: () {}),
+                      ],
+                    ),
+                  ),
+                  child: const Text('打开'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final glass = tester.widgetList<CupertinoGlassSurface>(
+        find.descendant(of: card, matching: find.byType(CupertinoGlassSurface)),
+      );
+      final solid = find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is ShapeDecoration &&
+              (w.decoration as ShapeDecoration).shadows != null,
+        ),
+      );
+      if (native) {
+        expect((glass.first.radius, glass.first.tint), (38, null));
+        expect(glass.first.clear, isFalse);
+        expect(solid, findsNothing);
+        // 点卡片空白处不会穿到遮罩上把它关掉。
+        await tester.tapAt(tester.getRect(card).topCenter + const Offset(0, 8));
+        await tester.pumpAndSettle();
+        expect(card, findsOneWidget);
+      } else {
+        expect(glass, isEmpty);
+        expect(solid, findsOneWidget);
+      }
+      expect(
+        tester.getRect(find.bySemanticsLabel('取消')).top,
+        tester.getRect(card).top + 16,
+      );
+    }
   });
 
   testWidgets('标题栏按钮：iOS 26 起是玻璃，主按钮着色；停用时不着色；旧系统是普通底色', (tester) async {
@@ -369,17 +464,16 @@ void main() {
     );
     BorderRadius corners() => tester
         .widget<ClipRSuperellipse>(
-          find.ancestor(
-            of: find.byKey(const ValueKey('sheet-grabber')),
-            matching: find.byType(ClipRSuperellipse),
-          ),
+          find
+              .descendant(of: card, matching: find.byType(ClipRSuperellipse))
+              .first,
         )
         .borderRadius
         .resolve(TextDirection.ltr);
     const plain = BorderRadius.all(Radius.circular(38));
 
     final app = await open(tester);
-    showImportSourceDialog(page(tester)).ignore();
+    form(tester).ignore();
     await tester.pumpAndSettle();
     expect(calls, [8.0]);
     expect(
@@ -403,13 +497,9 @@ void main() {
 
   testWidgets('往下拉等于取消，返回空', (tester) async {
     final app = await open(tester);
-    final result = showImportSourceDialog(page(tester));
+    final result = form(tester);
     await tester.pumpAndSettle();
-    await tester.fling(
-      find.byKey(const ValueKey('sheet-grabber')),
-      const Offset(0, 300),
-      1500,
-    );
+    await tester.fling(find.text('标题'), const Offset(0, 300), 1500);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(await result, isNull);

@@ -106,6 +106,7 @@ String? sfSymbolName(IconData icon) => switch (icon) {
   Icons.grid_view_rounded => 'square.grid.2x2',
   Icons.close || Icons.close_rounded => 'xmark',
   Icons.cookie_outlined => 'eraser',
+  Icons.content_paste => 'doc.on.clipboard',
   Icons.copy => 'doc.on.doc',
   Icons.delete_outline || Icons.delete_outline_rounded => 'trash',
   Icons.download_outlined ||
@@ -113,6 +114,7 @@ String? sfSymbolName(IconData icon) => switch (icon) {
   Icons.download => 'arrow.down.circle',
   Icons.extension => 'square.stack.3d.up.fill',
   Icons.extension_outlined => 'square.stack.3d.up',
+  Icons.file_open_outlined => 'doc.text',
   Icons.filter_list ||
   Icons.filter_list_rounded => 'line.3.horizontal.decrease',
   Icons.history || Icons.history_rounded => 'clock.arrow.circlepath',

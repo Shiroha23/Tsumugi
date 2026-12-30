@@ -21,6 +21,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoAlertDialog;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -178,7 +179,10 @@ Future<void> _pumpUntil(
 }
 
 /// 应用的对话框（各平台风格的外观控件不同，按自适应控件查找）。
-final _appDialog = find.byWidgetPredicate((w) => w is AppDialog);
+/// iOS 添加仓库的第一步是带输入框的警告框（ios.md §4.7）。
+final _appDialog = find.byWidgetPredicate(
+  (w) => w is AppDialog || w is CupertinoAlertDialog,
+);
 
 /// 等到 [finder] 消失（如对话框的退出动画结束）。
 Future<void> _pumpUntilGone(WidgetTester tester, Finder finder) async {

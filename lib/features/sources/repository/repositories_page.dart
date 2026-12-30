@@ -59,13 +59,34 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
   void _showSuccess(String message) =>
       showAppSuccess(context, content: Text(message));
 
+  /// iOS 上次填了但没有订阅成功的地址，再点添加时不用重填。
+  String _draftUrl = '';
+
   Future<void> _add() async {
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final String? url;
+    if (cupertino) {
+      url = await showCupertinoPrompt(
+        context,
+        title: context.l10n.addRepository,
+        message: context.l10n.repoTrustPrompt,
+        confirm: context.l10n.next,
+        placeholder: 'https://example.com/index.json',
+        initialText: _draftUrl,
+      );
+      if (url == null || !mounted) return;
+      _draftUrl = url;
+    } else {
+      url = null;
+    }
     final added = await showAppDialog<SubscribedRepository>(
       context: context,
       barrierDismissible: false,
       form: true,
-      builder: (_) => const AddRepositoryDialog(),
+      builder: (_) => AddRepositoryDialog(url: url),
     );
+    if (added != null) _draftUrl = '';
     if (added != null && mounted) {
       _showSuccess(context.l10n.repoSubscribed(added.name));
     }
@@ -662,7 +683,10 @@ String _formatTime(DateTime t) {
 
 /// 添加仓库：输入地址 → 取索引 → 展示仓库名与源数量 → 确认订阅。
 class AddRepositoryDialog extends ConsumerStatefulWidget {
-  const AddRepositoryDialog({super.key});
+  const AddRepositoryDialog({super.key, this.url});
+
+  /// iOS 已在警告框里填好的地址（ios.md §4.7）：打开就读取，没有填地址这一步。
+  final String? url;
 
   @override
   ConsumerState<AddRepositoryDialog> createState() =>
@@ -670,10 +694,19 @@ class AddRepositoryDialog extends ConsumerStatefulWidget {
 }
 
 class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
-  final _url = TextEditingController();
+  late final _url = TextEditingController(text: widget.url);
   RepositoryIndex? _index;
   String? _error;
-  bool _busy = false;
+  late bool _busy = widget.url != null;
+
+  @override
+  void initState() {
+    super.initState();
+    // 出错时要用 context 取文字，等第一帧之后再读。
+    if (widget.url != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+    }
+  }
 
   @override
   void dispose() {
@@ -716,8 +749,7 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
   Widget build(BuildContext context) {
     final index = _index;
     final theme = Theme.of(context);
-    final cupertino =
-        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
+    final given = widget.url;
     final status = [
       if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
       if (_error case final e?) ...[
@@ -726,29 +758,8 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
       ],
     ];
     return AppDialog<SubscribedRepository>(
-      formChildren: index == null
-          ? [
-              CupertinoGroup(
-                footer: context.l10n.repoSubscribeNote,
-                children: [
-                  CupertinoFieldRow(
-                    label: context.l10n.address,
-                    controller: _url,
-                    enabled: !_busy,
-                    autofocus: true,
-                    keyboardType: TextInputType.url,
-                    placeholder: 'https://example.com/index.json',
-                    // 「下一步」随有没有内容启用。
-                    onChanged: (_) => setState(() => _error = null),
-                    onSubmitted: (_) => _busy ? null : _fetch(),
-                  ),
-                ],
-              ),
-              ...status,
-            ]
-          : null,
       title: Text(
-        index == null
+        index == null && given == null
             ? context.l10n.addRepository
             : context.l10n.subscribeRepository,
       ),
@@ -758,7 +769,9 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (index == null) ...[
+            if (index == null && given != null)
+              AppSelectableText(given)
+            else if (index == null) ...[
               AppTextField(
                 controller: _url,
                 enabled: !_busy,
@@ -785,28 +798,21 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
         ),
       ),
       actions: [
-        if (cupertino && index != null)
-          AppDialogAction<SubscribedRepository>.stayOpen(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _index = null;
-                    _error = null;
-                  }),
-            label: context.l10n.back,
-          )
-        else
-          AppDialogAction<SubscribedRepository>(
-            onPressed: _busy ? null : () => null,
-            label: context.l10n.cancel,
-          ),
+        AppDialogAction<SubscribedRepository>(
+          // 读取仓库可能很久，iOS 的表单随时可以取消。
+          onPressed: _busy && (given == null || index != null)
+              ? null
+              : () => null,
+          label: context.l10n.cancel,
+        ),
         AppDialogAction<SubscribedRepository>.stayOpen(
           isDefault: true,
-          onPressed:
-              _busy || (cupertino && index == null && _url.text.trim().isEmpty)
-              ? null
-              : (index == null ? _fetch : _subscribe),
-          label: index == null ? context.l10n.next : context.l10n.subscribe,
+          onPressed: _busy ? null : (index == null ? _fetch : _subscribe),
+          label: index != null || (given != null && _error == null)
+              ? context.l10n.subscribe
+              : given != null
+              ? context.l10n.retry
+              : context.l10n.next,
         ),
       ],
     );

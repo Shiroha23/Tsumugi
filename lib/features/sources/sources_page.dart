@@ -61,7 +61,11 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
 
   Future<void> _import() async {
     final installed = await showImportSourceDialog(context);
-    if (installed == null || !mounted) return;
+    if (installed != null) _showInstalled(installed);
+  }
+
+  void _showInstalled(InstalledSource installed) {
+    if (!mounted) return;
     showAppSuccess(
       context,
       content: Text(context.l10n.installedNamed(installed.name)),
@@ -231,10 +235,12 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
             badge: updates,
           ),
         ),
-        AppPageAction(
-          onPressed: _import,
-          label: context.l10n.importSource,
-          icon: Icons.add,
+        AppPageAction.bar(
+          AppBarItem(
+            label: context.l10n.importSource,
+            icon: Icons.add,
+            menu: importSourceMenu(context, onInstalled: _showInstalled),
+          ),
         ),
       ],
       status: switch (sources) {
@@ -242,13 +248,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
           icon: Icons.extension_outlined,
           title: context.l10n.noSources,
           description: context.l10n.noSourcesHint,
-          actions: [
-            CupertinoActionButton(
-              style: CupertinoActionStyle.prominent,
-              label: context.l10n.importSource,
-              onPressed: _import,
-            ),
-          ],
+          actions: [CupertinoImportButton(onInstalled: _showInstalled)],
         ),
         AsyncValue(value: null, :final error?) => CupertinoStatusView(
           icon: Icons.error_outline_rounded,
