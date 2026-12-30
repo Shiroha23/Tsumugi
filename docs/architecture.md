@@ -1475,6 +1475,8 @@ tsumugi.ui.openWebView ────────┘   （单飞 / 节流） └�
 - **CI**（`.github/workflows/device-tests.yml`）：Android 模拟器（ubuntu runner + KVM，API 35 x86_64）与 iOS 模拟器（macos runner）
   各一个任务，运行上表标为 CI 的测试；mock 服务器由 `tool/ci/start_mock_server.sh` 在 runner 上启动。只在推送 main 与手动触发
   （`workflow_dispatch`）时运行，**不是必须通过的检查**，不拖慢 PR；失败时上传 mock 服务器日志。
+  iOS 上每换一个测试文件都要重新跑 Xcode 构建，所以 `tool/ci/run_device_tests.sh` 在那里把全部文件合成一个再运行（`COMBINE_TESTS=1`），
+  只构建一次；所有测试因此共用一个应用进程，每个测试结束时要还原自己改过的全局状态。Android 仍逐个文件运行。
 
 已知限制：不支持 EUC-JP / ISO-2022-JP（缺 JIS X 0212 索引与有状态解码器，遇到时按 utf-8 解码并记录日志）；
 请求方向仍只用 UTF-8 编码（模板 `{{keyword}}` 的 URL 编码、表单与请求体），只接受 GBK 编码参数的站点暂无法搜索。

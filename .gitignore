@@ -53,3 +53,6 @@ app.*.map.json
 
 # flutter gen-l10n outputs (regenerate with flutter pub get)
 /lib/l10n/generated/
+
+# 设备测试在 CI 上合成的测试文件（tool/ci/run_device_tests.sh）
+/integration_test/combined_test.dart

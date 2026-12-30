@@ -9,8 +9,9 @@ name: Device tests
 #
 # 首次构建很慢，算进第一个测试文件会超过 FILE_TIMEOUT 而被结束重试：
 # Android 测试前先 `flutter build apk --debug`（装 NDK / CMake、冷 Gradle 构建，之后测试只需增量构建）；
-# iOS 上预构建（`flutter build ios --simulator`）的产物测试构建用不上，改为给第一个文件 FIRST_FILE_TIMEOUT
-# （SPM 拉取、pod install、全量 Xcode 构建合计约 10 分钟）。
+# iOS 上预构建（`flutter build ios --simulator`）的产物测试构建用不上，且每换一个测试文件都要重新构建，
+# 所以把全部文件合成一个只构建一次（COMBINE_TESTS，见 run_device_tests.sh），时限用 FIRST_FILE_TIMEOUT
+# （SPM 拉取、pod install、全量 Xcode 构建合计约 10 分钟，加上全部测试约 7 分钟）。
 #
 # 第三方 Action 固定到提交（注释为对应版本）。
 
@@ -121,6 +122,9 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl list devices booted
       - name: Run integration tests
+        env:
+          COMBINE_TESTS: "1"
+          FIRST_FILE_TIMEOUT: "1920"
         run: tool/ci/run_device_tests.sh ${{ steps.sim.outputs.udid }} ${{ env.TESTS }} ${{ env.LIBMPV_TESTS }} ${{ env.IOS_TESTS }}
       # 重试后通过的基础设施错误也留下诊断信息，便于定位，所以不只在失败时上传。
       - if: ${{ !cancelled() }}
