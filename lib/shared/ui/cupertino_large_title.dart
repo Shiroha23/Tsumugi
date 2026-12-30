@@ -61,13 +61,14 @@ class CupertinoLargeTitlePage extends StatefulWidget {
 }
 
 class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
+  /// iOS 26 以前导航栏的高度；之后见 [NativeBarButtons.barHeight]。
   static const _barHeight = 52.0;
 
   /// 没有按钮的页收起后只剩一行小标题。
   static const _bareHeight = 44.0;
 
-  /// 标题与按钮同一行时收起后的高度：比 [_barHeight] 小一点，留出收起的行程。
-  static const _inRowHeight = 48.0;
+  /// 标题与按钮同一行时收起的行程。
+  static const _inRowTravel = 4.0;
 
   final _nested = GlobalKey<NestedScrollViewState>();
   double _range = 0;
@@ -141,22 +142,25 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
         .clamp(maxScaleFactor: 60 / 34);
     final textHeight = scaler.scale(34) * 41 / 34;
     final inRow = widget.leading == null && !bare;
+    // 按钮与小标题所在的一行，和整个导航栏的高度。
+    final row = native ? NativeBarButtons.rowHeight : _barHeight;
+    final bar = native ? NativeBarButtons.barHeight : _barHeight;
     final titleTop =
         safeTop +
         (inRow
-            ? math.max(0, (_barHeight - textHeight) / 2)
+            ? math.max(0, (row - textHeight) / 2)
             : bare
             ? 0
-            : _barHeight);
+            : bar);
     final collapsed =
         safeTop +
         (inRow
-            ? _inRowHeight
+            ? (native ? bar : bar - _inRowTravel)
             : bare
             ? _bareHeight
-            : _barHeight);
+            : bar);
     final expanded = inRow
-        ? safeTop + math.max(_barHeight, textHeight)
+        ? safeTop + math.max(native ? bar + _inRowTravel : bar, textHeight)
         : titleTop + textHeight + 8;
     _range = expanded - collapsed;
     return Scaffold(
@@ -179,7 +183,7 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
                     titleTop: titleTop,
                     safeTop: safeTop,
                     scaler: scaler,
-                    barHeight: bare ? _bareHeight : _barHeight,
+                    barHeight: bare ? _bareHeight : row,
                     side: _side(context, native),
                     titleEnd: inRow ? _side(context, native) : null,
                     color: native
@@ -228,7 +232,7 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
                   ? NativeBarButtons(
                       leading: widget.leading,
                       items: widget.items,
-                      toolbarHeight: _barHeight,
+                      toolbarHeight: row,
                     )
                   : Padding(
                       padding: EdgeInsets.fromLTRB(4, safeTop, 4, 0),

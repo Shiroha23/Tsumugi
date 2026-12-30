@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show CNScrollEdgeEffect, CNScrollEdgeStyle;
+    show CNToolbar, CNScrollEdgeEffect, CNScrollEdgeStyle;
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +20,10 @@ const _shotDir = String.fromEnvironment('SHOT_DIR');
 
 const _safeTop = 59.0;
 const _safeBottom = 34.0;
-const _bar = _safeTop + kToolbarHeight;
+const _bar = _safeTop + 54;
+
+/// iOS 26 以前的导航栏。
+const _oldBar = _safeTop + kToolbarHeight;
 
 /// 滚动边缘效果（docs/design/ios.md §3.4）。效果本身由系统画，这里核对内容是否从
 /// 导航栏下面滚过，以及交给系统的高度与滚动位置。
@@ -134,15 +137,17 @@ void main() {
     ],
   );
 
-  testWidgets('静止时内容在导航栏下面，位置与旧系统相同；滚动后从它下面经过', (tester) async {
+  testWidgets('静止时内容在导航栏下面，与它的距离同旧系统；滚动后从它下面经过', (tester) async {
     await pump(tester, page(), native: false);
     final old = tester.getRect(first);
-    expect(tester.getRect(find.byType(CustomScrollView)).top, _bar);
+    expect(tester.getRect(find.byType(CustomScrollView)).top, _oldBar);
     expect(top, findsNothing);
     expect(bottom, findsNothing);
 
     await pump(tester, page());
-    expect(tester.getRect(first), old);
+    expect(tester.getRect(first), old.translate(0, _bar - _oldBar));
+    // 标题在紧贴状态栏的 44 里居中，分隔线在它下面 10（iOS 27「设置」）。
+    expect(tester.getCenter(find.text('历史')).dy, _safeTop + 22);
     expect(tester.getRect(find.byType(CustomScrollView)).top, 0);
     expect(effect(tester, top).height, _bar);
     expect(effect(tester, bottom).height, _safeBottom);
@@ -307,6 +312,29 @@ void main() {
     expect(under(tester), greaterThan(0));
     expect(effect(tester, top).style, CNScrollEdgeStyle.automatic);
     expectAboveEffect(tester, find.byKey(const ValueKey('header')), top);
+  });
+
+  testWidgets('标题与按钮同一行的根页：按钮紧贴状态栏，收起后下面仍留 10', (tester) async {
+    await pump(
+      tester,
+      AppPage(
+        title: '源',
+        largeTitle: true,
+        actions: [
+          AppPageAction(label: '管理', icon: Icons.settings, onPressed: () {}),
+        ],
+        body: ListView.builder(
+          primary: true,
+          itemCount: 60,
+          itemBuilder: (_, i) => SizedBox(height: 44, child: Text('第 $i 行')),
+        ),
+      ),
+    );
+    final button = tester.getRect(find.byType(CNToolbar));
+    expect(button.top, _safeTop);
+    expect(button.height, 44);
+    expect(tester.getCenter(find.text('源')).dy, closeTo(_safeTop + 22, 1));
+    expect(effect(tester, top).height, _bar);
   });
 
   testWidgets('分组第一行的分隔线不被圆角裁掉', (tester) async {

@@ -252,7 +252,13 @@ class AppPage extends StatelessWidget {
         body: body!,
       );
     }
-    final height = toolbarHeight ?? kToolbarHeight;
+    // iOS 26 起标题与按钮在上面一行，下面留白。
+    const gap = NativeBarButtons.barHeight - NativeBarButtons.rowHeight;
+    final height = native
+        ? NativeBarButtons.rowHeight +
+              (toolbarHeight ?? kToolbarHeight) -
+              kToolbarHeight
+        : toolbarHeight ?? kToolbarHeight;
     Widget? leadingSlot;
     var buttons = <Widget>[];
     if (native) {
@@ -276,7 +282,17 @@ class AppPage extends StatelessWidget {
       leading: leadingSlot,
       leadingWidth: native ? NativeBarButtons.leadingWidth : null,
       actions: buttons,
-      bottom: bottom,
+      bottom: !native
+          ? bottom
+          : PreferredSize(
+              preferredSize: Size.fromHeight(
+                gap + (bottom?.preferredSize.height ?? 0),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: gap),
+                child: bottom,
+              ),
+            ),
       toolbarHeight: height,
     );
     var bar = appBar(null);

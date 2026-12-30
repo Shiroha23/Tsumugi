@@ -56,6 +56,11 @@ class NativeBarButtons extends StatelessWidget {
   final List<AppBarItem> items;
   final double toolbarHeight;
 
+  /// iPhone 导航栏的高度：按钮与标题占紧贴状态栏的 [rowHeight]，下面留白，滚动边缘
+  /// 效果的分隔线在 [barHeight] 处（iOS 27「设置」的截图量得，ios.md §3.2）。
+  static const rowHeight = 44.0;
+  static const barHeight = 54.0;
+
   static const margin = 16.0;
   static const leadingWidth = margin + 44 + 8;
 
