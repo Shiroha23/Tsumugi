@@ -300,6 +300,8 @@ void main() {
       tester,
       style: AppPlatformStyle.cupertino,
       size: const Size(390, 844),
+      // 表单与菜单在页面之外，要靠主题认出 iOS。
+      theme: ThemeData(platform: TargetPlatform.iOS),
     );
     // 正文开头带书名。
     expect(_text('青石巷的钟表匠 · 第一章 倒走的怀表'), findsOneWidget);
