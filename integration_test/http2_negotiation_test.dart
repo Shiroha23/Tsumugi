@@ -34,7 +34,11 @@ void main() {
     );
     addTearDown(client.close);
 
-    final h2 = await client.request(const NetRequest('/h2/info'));
+    // 这里检查协商结果，不检查快慢：iOS 模拟器上应用的首次 TLS 握手量到过 3 秒以上，
+    // 默认的 15 秒超时在繁忙的 CI 机器上出现过一次。
+    final h2 = await client.request(
+      const NetRequest('/h2/info', timeout: Duration(seconds: 30)),
+    );
     expect(h2.status, 200);
     expect((await mock.requests()).last.protocol, 'h2');
 
