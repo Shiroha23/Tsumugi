@@ -78,6 +78,8 @@ void main() {
 
   bool controlsVisible(WidgetTester tester) => tester
       .widgetList<CupertinoControlsFade>(find.byType(CupertinoControlsFade))
+      // 手势的提示平时不显示，不算控件。
+      .where((fade) => fade.child is! Align)
       .every((fade) => fade.visible);
 
   /// 菜单固定深色；文字是白的，底色由 [c.CupertinoTheme] 的亮度决定。

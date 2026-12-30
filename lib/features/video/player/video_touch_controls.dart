@@ -133,10 +133,6 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     _ => null,
   };
 
-  /// 最近一次调节的结果，提示淡出时用。
-  VideoLevel _lastLevel = VideoLevel.brightness;
-  double _lastValue = 0;
-
   /// 控件是否显示：调亮度与音量时让出画面。
   bool get _shown => _visible && _levelValue == null;
 
@@ -317,10 +313,6 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
   }
 
   void _endLevel() {
-    if (_levelValue case final value?) {
-      _lastLevel = _level!;
-      _lastValue = value;
-    }
     _levelGesture++;
     _level = null;
     _levelFrom = null;
@@ -402,44 +394,32 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
               ..._materialLayers(state)
             else
               ..._cupertinoLayers(state),
-            if (_dragTarget case final target?)
-              Center(
-                child: IgnorePointer(
-                  child: _Badge(
-                    key: const ValueKey('video-seek-indicator'),
-                    text:
-                        '${formatVideoTime(target)} / ${formatVideoTime(state.duration)}',
-                    large: true,
-                  ),
-                ),
+            _GestureIndicator(
+              visible: _dragTarget != null,
+              alignment: Alignment.center,
+              child: _Badge(
+                key: const ValueKey('video-seek-indicator'),
+                text:
+                    '${formatVideoTime(_dragTarget ?? state.position)} / ${formatVideoTime(state.duration)}',
+                large: true,
               ),
-            if (material)
-              if (_levelValue case final value?)
-                _levelBadge(_level!, value, material: true)
-              else
-                const SizedBox.shrink()
-            else if (widget.levels != null && widget.fullscreen)
-              CupertinoControlsFade(
+            ),
+            if (widget.levels != null && widget.fullscreen)
+              _GestureIndicator(
                 visible: _levelValue != null,
-                keepAlive: AppNativeControls.of(context),
-                child: _levelBadge(
-                  _level ?? _lastLevel,
-                  _levelValue ?? _lastValue,
-                  material: false,
+                child: _LevelBadge(
+                  key: const ValueKey('video-level-indicator'),
+                  level: _level ?? VideoLevel.brightness,
+                  value: _levelValue ?? 0,
                 ),
               ),
-            if (_boostFrom != null)
-              Align(
-                alignment: const Alignment(0, -0.7),
-                child: IgnorePointer(
-                  child: _Badge(
-                    key: const ValueKey('video-boost-indicator'),
-                    text: context.l10n.boostingSpeed(
-                      _rateLabel(widget.boostRate),
-                    ),
-                  ),
-                ),
+            _GestureIndicator(
+              visible: _boostFrom != null,
+              child: _Badge(
+                key: const ValueKey('video-boost-indicator'),
+                text: context.l10n.boostingSpeed(_rateLabel(widget.boostRate)),
               ),
+            ),
           ],
         );
       },
@@ -595,22 +575,6 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     ];
   }
 
-  Widget _levelBadge(
-    VideoLevel level,
-    double value, {
-    required bool material,
-  }) => Align(
-    alignment: const Alignment(0, -0.7),
-    child: IgnorePointer(
-      child: _LevelBadge(
-        key: const ValueKey('video-level-indicator'),
-        level: level,
-        value: value,
-        material: material,
-      ),
-    ),
-  );
-
   void _onScrub(Duration at) {
     _hideTimer?.cancel();
     setState(() => _scrub = at.inMilliseconds / 1000);
@@ -626,23 +590,81 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
 String _rateLabel(double rate) =>
     rate == rate.roundToDouble() ? '${rate.toInt()}x' : '${rate}x';
 
-/// 图标加一条横条；调节时放在上方，不挡画面中间。
-/// Android 的外观同 [_Badge]，iOS 为玻璃胶囊（ios.md §5.20「上下滑动」）。
-class _LevelBadge extends StatelessWidget {
-  const _LevelBadge({
-    super.key,
-    required this.level,
-    required this.value,
-    required this.material,
+/// 手势的提示：定位、长按倍速、亮度与音量；默认放在上方，不挡画面中间。
+/// Android 直接出现与消失；iOS 随控件一样淡入淡出，淡出时内容保持不变。
+class _GestureIndicator extends StatefulWidget {
+  const _GestureIndicator({
+    required this.visible,
+    this.alignment = const Alignment(0, -0.7),
+    required this.child,
   });
+
+  final bool visible;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  State<_GestureIndicator> createState() => _GestureIndicatorState();
+}
+
+class _GestureIndicatorState extends State<_GestureIndicator> {
+  /// 最近一次显示的内容。
+  late Widget _child = widget.child;
+
+  @override
+  void didUpdateWidget(_GestureIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible) _child = widget.child;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Align(
+      alignment: widget.alignment,
+      child: IgnorePointer(child: _child),
+    );
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
+      return widget.visible ? content : const SizedBox.shrink();
+    }
+    return CupertinoControlsFade(
+      visible: widget.visible,
+      keepAlive: AppNativeControls.of(context),
+      child: content,
+    );
+  }
+}
+
+/// 提示的底：Android 为半透明黑，iOS 为玻璃胶囊（ios.md §5.20「手势的提示」）。
+class _IndicatorSurface extends StatelessWidget {
+  const _IndicatorSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.material
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xAA000000),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: child,
+        )
+      // 手势期间不一定有压暗层，用阅读器那种着色的玻璃。
+      : CupertinoGlass(style: CupertinoGlassStyle.dark, child: child);
+}
+
+/// 图标加一条横条。
+class _LevelBadge extends StatelessWidget {
+  const _LevelBadge({super.key, required this.level, required this.value});
 
   final VideoLevel level;
   final double value;
-  final bool material;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final (icon, label) = switch (level) {
       VideoLevel.brightness => (
         material ? Icons.brightness_6 : Icons.light_mode_rounded,
@@ -690,16 +712,7 @@ class _LevelBadge extends StatelessWidget {
     return Semantics(
       label: label,
       value: '${(value * 100).round()}%',
-      child: material
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xAA000000),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: content,
-            )
-          // 调节时没有压暗层，用阅读器那种着色的玻璃。
-          : CupertinoGlass(style: CupertinoGlassStyle.dark, child: content),
+      child: _IndicatorSurface(child: content),
     );
   }
 }
@@ -711,11 +724,7 @@ class _Badge extends StatelessWidget {
   final bool large;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xAA000000),
-      borderRadius: BorderRadius.circular(8),
-    ),
+  Widget build(BuildContext context) => _IndicatorSurface(
     child: Padding(
       padding: EdgeInsets.symmetric(
         horizontal: large ? 16 : 12,
@@ -723,7 +732,12 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: Colors.white, fontSize: large ? 20 : 14),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: large ? 20 : 14,
+          // 拖动时数字在变，底的宽度不跟着抖。
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     ),
   );

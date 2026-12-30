@@ -16,6 +16,10 @@ import 'package:material_ui/material_ui.dart' show Icons, MaterialApp, Scaffold;
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/cupertino_media_controls.dart';
 import 'package:tsumugi/features/common/cupertino_reader.dart';
+import 'package:tsumugi/features/video/player/video_levels.dart';
+import 'package:tsumugi/features/video/player/video_menu.dart';
+import 'package:tsumugi/features/video/player/video_playback.dart';
+import 'package:tsumugi/features/video/player/video_touch_controls.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
@@ -239,6 +243,8 @@ void main() {
 
   testWidgets('阅读器的玻璃控件', _readers, timeout: _limit);
 
+  testWidgets('播放器的玻璃控件与手势提示', _players, timeout: _limit);
+
   testWidgets('读屏：无障碍树与触摸浏览', (tester) async {
     final state = await _open(tester);
     await tester.runAsync(() => _host('/tree', {'name': '$_device-home'}));
@@ -384,6 +390,115 @@ void main() {
 
 /// 应用自己的底部表单（docs/design/ios.md §4.7）。
 /// 漫画与小说阅读器的控件盖在黑、白、彩色画面与各种阅读背景上（ios.md §5.21、§5.22）。
+class _Playback extends ValueNotifier<VideoPlaybackState>
+    implements VideoPlayback {
+  _Playback()
+    : super(
+        const VideoPlaybackState(
+          position: Duration(minutes: 6),
+          duration: Duration(minutes: 24),
+          playing: true,
+        ),
+      );
+
+  @override
+  Future<void> play() async => value = value.copyWith(playing: true);
+  @override
+  Future<void> pause() async => value = value.copyWith(playing: false);
+  @override
+  Future<void> seek(Duration position) async =>
+      value = value.copyWith(position: position);
+  @override
+  Future<void> setRate(double rate) async => value = value.copyWith(rate: rate);
+}
+
+class _Levels implements VideoLevels {
+  @override
+  Future<double?> read(VideoLevel level) async => .5;
+  @override
+  Future<void> write(VideoLevel level, double value) async {}
+  @override
+  Future<void> reset() async {}
+}
+
+/// 不同明暗的画面上，控件与手势提示的白色图标都要看得清（ios.md §5.20「材质」）。
+Future<void> _players(WidgetTester tester) async {
+  for (final (name, background) in [
+    ('white', const ColoredBox(color: Color(0xFFFFFFFF))),
+    ('gray', const ColoredBox(color: Color(0xFFE6E6E6))),
+    ('black', const ColoredBox(color: Color(0xFF000000))),
+    (
+      'color',
+      Column(
+        children: [
+          for (var i = 0; i < 12; i++)
+            Expanded(
+              child: ColoredBox(
+                color: HSVColor.fromAHSV(1, i * 67 % 360, .6, .95).toColor(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+        ],
+      ),
+    ),
+  ]) {
+    final playback = _Playback();
+    addTearDown(playback.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light, style: AppPlatformStyle.cupertino),
+        home: AppPlatformStyleScope(
+          style: AppPlatformStyle.cupertino,
+          child: Stack(
+            key: ValueKey(name),
+            fit: StackFit.expand,
+            children: [
+              background,
+              VideoTouchControls(
+                playback: playback,
+                levels: _Levels(),
+                fullscreen: true,
+                title: '第七个夏天',
+                subtitle: '第 2 集',
+                onBack: () {},
+                onToggleFullscreen: () {},
+                menus: const [
+                  VideoMenu(
+                    label: '倍速',
+                    icon: Icons.speed_rounded,
+                    text: '1.0×',
+                    items: [],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await _shot(tester, 'player-$name');
+    final size = tester.getSize(find.byType(VideoTouchControls));
+    final start = Offset(size.width * .25, size.height * .7);
+    for (final (hint, move, hold) in [
+      ('level', const Offset(0, -60), Duration.zero),
+      ('seek', const Offset(60, 0), Duration.zero),
+      ('boost', Offset.zero, const Duration(milliseconds: 700)),
+    ]) {
+      final gesture = await tester.startGesture(start);
+      await tester.pump(hold);
+      if (move != Offset.zero) {
+        await gesture.moveBy(move / 2);
+        await gesture.moveBy(move / 2);
+      }
+      await tester.pump();
+      await _shot(tester, 'player-$name-$hint');
+      await gesture.up();
+      await _wait(tester);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+}
+
 Future<void> _readers(WidgetTester tester) async {
   final focus = FocusNode();
   addTearDown(focus.dispose);

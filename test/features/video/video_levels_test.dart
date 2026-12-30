@@ -202,6 +202,61 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  testWidgets('iOS 26：定位与长按倍速的提示也是玻璃，松手后淡出，内容不变', (tester) async {
+    await pump(tester, style: AppPlatformStyle.cupertino, native: true);
+    await tester.pump(const Duration(milliseconds: 600));
+    Future<void> check(
+      String key,
+      Offset move,
+      Duration hold,
+      String text,
+    ) async {
+      final badge = find.byKey(ValueKey(key));
+      expect(badge, findsNothing);
+      final gesture = await tester.startGesture(const Offset(300, 120));
+      await tester.pump(hold);
+      if (move != Offset.zero) {
+        await gesture.moveBy(const Offset(30, 0));
+        await gesture.moveBy(move);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final glass = find.descendant(
+        of: badge,
+        matching: find.byType(n.LiquidGlassContainer),
+      );
+      expect(
+        tester.widget<n.LiquidGlassContainer>(glass).config.tint,
+        CupertinoGlass.nativeTint,
+      );
+      String shown() => tester
+          .widget<Text>(find.descendant(of: badge, matching: find.byType(Text)))
+          .data!;
+      final before = shown();
+      expect(before, contains(text));
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(shown(), before);
+      await tester.pump(const Duration(seconds: 1));
+      expect(badge, findsNothing);
+    }
+
+    await check(
+      'video-seek-indicator',
+      const Offset(200, 0),
+      Duration.zero,
+      ' / 10:00',
+    );
+    await check(
+      'video-boost-indicator',
+      Offset.zero,
+      const Duration(milliseconds: 600),
+      '2x',
+    );
+    await tester.pump(const Duration(seconds: 5));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('不全屏、加载中、从上下边缘开始、设备不能调时都不起作用', (tester) async {
     Future<void> expectIgnored(_FakeLevels levels, Offset at) async {
       final gesture = await start(tester, at);
