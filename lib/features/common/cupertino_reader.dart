@@ -391,7 +391,10 @@ class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
     max: widget.max,
     divisions: widget.divisions,
     color: light ? null : Colors.white,
-    trackColor: light ? null : Colors.white.withValues(alpha: .3),
+    // 阅读背景与应用的深浅可以不同；系统滑块的默认轨道跟着应用，会看不见。
+    trackColor: light
+        ? CupertinoColors.systemFill.color
+        : Colors.white.withValues(alpha: .3),
     format: widget.captionOf,
     onChanged: (value) {
       // 有刻度时只在跨页时回调。

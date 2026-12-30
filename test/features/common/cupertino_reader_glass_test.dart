@@ -114,6 +114,15 @@ void main() {
           // 点按由 Flutter 处理，玻璃不能接走触摸。
           expect(config.interactive, isFalse);
         }
+        // 轨道的颜色也只跟着阅读背景，不用随应用的默认值。
+        expect(
+          tester
+              .widget<n.CNSlider>(find.byType(n.CNSlider))
+              .trackBackgroundColor,
+          style == CupertinoGlassStyle.light
+              ? const Color(0x33787880)
+              : Colors.white.withValues(alpha: .3),
+        );
         expect(find.byType(BackdropFilter), findsNothing);
         final rects = [
           for (final element in glass.evaluate())
