@@ -69,7 +69,14 @@ void main() {
           title: '第七个夏天',
           onBack: () => events.add('back'),
           onToggleFullscreen: () => events.add('fullscreen'),
-          menus: const [VideoMenu(label: '倍速', text: '1.0×', items: [])],
+          menus: const [
+            VideoMenu(
+              label: '倍速',
+              icon: Icons.speed_rounded,
+              text: '1.0×',
+              items: [],
+            ),
+          ],
           onLeave: fullscreen ? null : () => events.add('leave'),
           inlineMenus: const [
             VideoMenu(label: '字幕', icon: Icons.subtitles, text: '', items: []),
@@ -116,6 +123,8 @@ void main() {
             width: 64,
             height: 64,
           ),
+          // 倍速是圆形图标。
+          const Rect.fromLTWH(784 - 44, 20, 44, 44),
           const Rect.fromLTRB(60, 390 - 24 - 34, 784, 390 - 24),
         ]),
       );

@@ -264,7 +264,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
   final String subtitle;
   final VoidCallback? onClose;
 
-  /// 右侧的胶囊：清晰度、倍速。
+  /// 右侧的按钮：清晰度为文字胶囊，倍速有 [VideoMenu.icon]，为圆形图标。
   final List<VideoMenu> menus;
   final ValueChanged<bool>? onMenuOpenChanged;
 
@@ -323,11 +323,21 @@ class CupertinoVideoTopBar extends StatelessWidget {
                 key: ValueKey(menu.label),
                 menu: menu,
                 onOpenChanged: onMenuOpenChanged,
-                builder: (open) => CupertinoVideoPill(
-                  label: menu.label,
-                  text: menu.text,
-                  onPressed: open,
-                ),
+                builder: (open) => switch (menu.icon) {
+                  final icon? => CupertinoGlass(
+                    style: CupertinoGlassStyle.dark,
+                    child: CupertinoControlIcon(
+                      label: context.l10n.labelAndValue(menu.label, menu.text),
+                      icon: icon,
+                      onPressed: open,
+                    ),
+                  ),
+                  null => CupertinoVideoPill(
+                    label: menu.label,
+                    text: menu.text,
+                    onPressed: open,
+                  ),
+                },
               ),
           ],
         ),
@@ -426,7 +436,7 @@ class _VideoMenuButton extends StatelessWidget {
   }
 }
 
-/// 顶部右侧的文字胶囊：倍速、清晰度。
+/// 顶部右侧的文字胶囊：清晰度。
 class CupertinoVideoPill extends StatelessWidget {
   const CupertinoVideoPill({
     super.key,

@@ -241,6 +241,10 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
 
   VideoMenu _rateMenu() => VideoMenu(
     label: context.l10n.speed,
+    // iOS 的工具栏优先用图标（ios.md §5.20）；Windows 与安卓显示当前倍速。
+    icon: AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+        ? Icons.speed_rounded
+        : null,
     text: '$_rate×',
     items: [
       for (final s in _speeds)

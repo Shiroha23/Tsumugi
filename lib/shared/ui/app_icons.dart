@@ -173,6 +173,7 @@ abstract final class AppIcons {
         Icons.skip_next || Icons.skip_next_rounded => WindowsIcons.next,
         Icons.brightness_6 ||
         Icons.light_mode_rounded => WindowsIcons.brightness,
+        Icons.speed_rounded => WindowsIcons.speed_high,
         Icons.volume_up || Icons.volume_up_rounded => WindowsIcons.volume3,
         Icons.volume_off || Icons.volume_off_rounded => WindowsIcons.mute,
         Icons.skip_previous ||

@@ -71,6 +71,8 @@ void main() {
 
   final item = find.byType(c.CupertinoMenuItem);
 
+  // 倍速是图标，当前值由读屏读出。
+  Finder rate(String value) => findTooltip('倍速，$value').hitTestable();
   Finder pill(String text) =>
       find.widgetWithText(CupertinoVideoPill, text).hitTestable();
 
@@ -88,7 +90,7 @@ void main() {
   for (final brightness in Brightness.values) {
     testWidgets('${brightness.name}：点倍速弹出深色菜单，选中后生效并收起', (tester) async {
       final (app, player) = await landscape(tester, brightness: brightness);
-      await tester.tap(pill('1.0×'));
+      await tester.tap(rate('1.0×'));
       await pumpFrames(tester, 20);
       expect(item, findsNWidgets(6));
       expect(find.byType(CupertinoGroupRow), findsNothing);
@@ -102,7 +104,7 @@ void main() {
         findsOneWidget,
       );
       // 从按钮下面弹出，不出屏幕。
-      final button = tester.getRect(pill('1.0×').first);
+      final button = tester.getRect(rate('1.0×').first);
       expect(
         tester.getRect(item.first).top,
         greaterThanOrEqualTo(button.bottom),
@@ -124,7 +126,7 @@ void main() {
       await pumpFrames(tester, 40);
       expect(player.state.rate, 1.5);
       expect(item, findsNothing);
-      expect(pill('1.5×'), findsOneWidget);
+      expect(rate('1.5×'), findsOneWidget);
       // 收起后重新计时。
       expect(controlsVisible(tester), isTrue);
       await tester.pump(const Duration(seconds: 4));
@@ -178,7 +180,7 @@ void main() {
 
   testWidgets('点菜单外面只收起菜单，控件重新计时', (tester) async {
     final (app, player) = await landscape(tester);
-    await tester.tap(pill('1.0×'));
+    await tester.tap(rate('1.0×'));
     await pumpFrames(tester, 20);
     await tester.tapAt(const Offset(200, 300));
     await pumpFrames(tester, 40);
@@ -260,7 +262,7 @@ void main() {
 
   testWidgets('字号 200% 时放不下的倍速可以滚到', (tester) async {
     final (app, player) = await landscape(tester, scale: 2);
-    await tester.tap(pill('1.0×'));
+    await tester.tap(rate('1.0×'));
     await pumpFrames(tester, 20);
     expect(tester.takeException(), isNull);
     await shot(tester, find.byKey(videoShotBoundary), 'ios-menu-200');
