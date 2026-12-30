@@ -33,9 +33,8 @@ const _short = '短标题';
 const _long = '这是一个特别特别长的作品名称，长到两行也放不下，只能在末尾显示省略号，所以鼠标停上去时要显示全名';
 
 String _manifest() {
-  final manifest = jsonDecode(
-    fakeManifestJson(_id, name: '示例应用'),
-  ) as Map<String, dynamic>;
+  final manifest =
+      jsonDecode(fakeManifestJson(_id, name: '示例应用')) as Map<String, dynamic>;
   Map<String, Object?> data(String name) => {
     'request': {'url': '/$name'},
     'list': 'css:li',
@@ -186,10 +185,14 @@ void main() {
     expect(find.text(_long), findsNWidgets(2));
     if (_shotDir.isNotEmpty) {
       await tester.runAsync(() async {
-        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
-        final image = await layer.toImage(const Offset(0, 0) & const Size(1200, 800));
+        final layer =
+            tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final image = await layer.toImage(
+          const Offset(0, 0) & const Size(1200, 800),
+        );
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('$_shotDir/tooltip.png').writeAsBytesSync(png!.buffer.asUint8List());
+        File('$_shotDir/tooltip.png')
+            .writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
     await mouse.moveTo(Offset.zero);
