@@ -75,24 +75,70 @@ class NativeBarButtons extends StatelessWidget {
     if (items.isEmpty) return margin;
     var width = margin + 8;
     for (final (index, item) in items.indexed) {
-      if (index > 0 && (_isText(item) || _isText(items[index - 1]))) {
-        width += 12;
-      }
-      if (_title(item, context.l10n) case final title?) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: title,
-            style: const TextStyle(fontFamily: appleSystemFont, fontSize: 17),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        width += painter.width + 32;
-        painter.dispose();
-      } else {
-        width += 44;
-      }
+      width += _gap(items, index) + _width(context, item);
     }
     return width;
+  }
+
+  /// 与前一个按钮的间隔。
+  static double _gap(List<AppBarItem> items, int index) =>
+      index > 0 && (_isText(items[index]) || _isText(items[index - 1]))
+      ? 12
+      : 0;
+
+  static double _width(BuildContext context, AppBarItem item) {
+    final title = _title(item, context.l10n);
+    if (title == null) return 44;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: const TextStyle(fontFamily: appleSystemFont, fontSize: 17),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final width = painter.width + 32;
+    painter.dispose();
+    return width;
+  }
+
+  /// 读屏用的节点，与系统按钮同位置；不接触摸，点按落到系统按钮上。
+  Widget _node(BuildContext context, AppBarItem item) {
+    final menu = item.menu;
+    final enabled = menu?.isNotEmpty ?? (item.onPressed != null && !item.busy);
+    return Builder(
+      builder: (context) => Semantics(
+        container: true,
+        button: true,
+        enabled: enabled,
+        label: item.badge > 0
+            ? context.l10n.updatesBadgeLabel(item.label, item.badge)
+            : item.label,
+        onTap: !enabled
+            ? null
+            : menu == null
+            ? item.onPressed
+            : () => _openMenu(context, menu),
+        child: SizedBox(width: _width(context, item), height: 44),
+      ),
+    );
+  }
+
+  static Future<void> _openMenu(
+    BuildContext context,
+    List<AppMenuItem<VoidCallback>> menu,
+  ) async {
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final box = context.findRenderObject()! as RenderBox;
+    final action = await _showCupertinoMenu(
+      context,
+      RelativeRect.fromRect(
+        box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+        Offset.zero & overlay.size,
+      ),
+      menu,
+    );
+    action?.call();
   }
 
   n.CNToolbarItem _item(BuildContext context, String id, AppBarItem item) {
@@ -133,21 +179,42 @@ class NativeBarButtons extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: SizedBox(
           height: toolbarHeight,
-          child: Center(
-            child: n.CNToolbar(
-              tint: AppColors.of(context).text,
-              items: [
-                if (leading case final leading?)
-                  _item(context, 'leading', leading),
-                const n.CNToolbarSpace.flexible(),
-                for (final (index, item) in items.indexed) ...[
-                  // 文字按钮单独成一个胶囊，相邻的图标由系统合在一起。
-                  if (index > 0 && (_isText(item) || _isText(items[index - 1])))
-                    n.CNToolbarSpace.fixed(id: 'gap-$index'),
-                  _item(context, 'item-$index', item),
-                ],
-              ],
-            ),
+          // 内容从导航栏下面滚过，读屏的命中测试先返回下面的列表，系统按钮摸不到，
+          // 改由同位置的语义节点代替（ios.md §8「原生控件的读屏」）。
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ExcludeSemantics(
+                child: n.CNToolbar(
+                  tint: AppColors.of(context).text,
+                  items: [
+                    if (leading case final leading?)
+                      _item(context, 'leading', leading),
+                    const n.CNToolbarSpace.flexible(),
+                    for (final (index, item) in items.indexed) ...[
+                      // 文字按钮单独成一个胶囊，相邻的图标由系统合在一起。
+                      if (index > 0 &&
+                          (_isText(item) || _isText(items[index - 1])))
+                        n.CNToolbarSpace.fixed(id: 'gap-$index'),
+                      _item(context, 'item-$index', item),
+                    ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: margin),
+                child: Row(
+                  children: [
+                    if (leading case final leading?) _node(context, leading),
+                    const Spacer(),
+                    for (final (index, item) in items.indexed) ...[
+                      SizedBox(width: _gap(items, index)),
+                      _node(context, item),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

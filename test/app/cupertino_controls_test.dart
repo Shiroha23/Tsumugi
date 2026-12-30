@@ -554,6 +554,26 @@ void main() {
       expect(find.text('内容'), findsNothing);
     });
 
+    testWidgets('iOS 26：读屏由同位置的语义节点代替系统按钮', (tester) async {
+      _phone(tester);
+      final handle = tester.ensureSemantics();
+      final log = <String>[];
+      await tester.pumpWidget(page(native: true, log: log));
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      for (final label in [RegExp('^源管理'), '添加', '更多', '返回']) {
+        final node = find.semantics.byLabel(label);
+        expect(node, findsOne);
+        expect(node, isSemantics(isButton: true, isEnabled: true));
+        expect(node.evaluate().single.rect.height, 44);
+        if (label != '更多') tester.semantics.tap(node);
+      }
+      await tester.pumpAndSettle();
+      expect(log, ['管理', '添加']);
+      expect(find.text('内容'), findsNothing, reason: '已返回');
+      handle.dispose();
+    });
+
     testWidgets('iOS 26：只有图标的按钮有可更新的项目时改为文字', (tester) async {
       _phone(tester);
       for (final (badge, label, symbol) in [

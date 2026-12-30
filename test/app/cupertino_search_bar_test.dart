@@ -99,7 +99,7 @@ void main() {
     final view = tester.getRect(find.byType(CustomScrollView));
     expect(glass, findsNothing);
     expect(tester.widget<CupertinoSearchField>(input).fill, 1);
-    expect(tester.getTopLeft(input).dy, greaterThan(view.top + 16));
+    expect(tester.getTopLeft(input).dy, greaterThan(kToolbarHeight + 16));
     await shot(tester, 'top');
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
@@ -109,7 +109,8 @@ void main() {
     expect(glass, findsOneWidget);
     expect(tester.widget<CupertinoSearchField>(input).fill, closeTo(.5, .15));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(input).dy, view.top);
+    expect(view.top, 0, reason: '内容从导航栏下面滚过');
+    expect(tester.getTopLeft(input).dy, kToolbarHeight);
     expect(tester.widget<CupertinoSearchField>(input).fill, 0);
     expect(tester.getSize(glass), const Size(358, 44));
     await shot(tester, 'pinned');

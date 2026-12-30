@@ -10,6 +10,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_large_title.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/cupertino_search_bar.dart';
 import '../../shared/ui/cupertino_search_page.dart';
@@ -241,6 +242,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
     return AppPage(
       title: context.l10n.search,
+      underBar: true,
       // 经 `go` 直接打开、没有可返回的页面时，关闭回到书架。
       // iPad 的侧边栏与标签栏一直都在，不用关闭。
       sidebarRoot: true,
@@ -254,24 +256,26 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               icon: const Icon(Icons.close_rounded),
               onPressed: () => context.go('/library'),
             ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: insets,
-            child: CupertinoSearchBar(
-              key: const ValueKey('search-field'),
-              controller: _text,
-              focusNode: _fieldFocus,
-              autofocus: !_hasInitialQuery && !widget.tab,
-              onSubmitted: (_) => _submit(),
-              onCancel: search.clear,
-              hintText: context.l10n.searchLibraryAndSources,
+      body: CupertinoBarHeader(
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: insets,
+              child: CupertinoSearchBar(
+                key: const ValueKey('search-field'),
+                controller: _text,
+                focusNode: _fieldFocus,
+                autofocus: !_hasInitialQuery && !widget.tab,
+                onSubmitted: (_) => _submit(),
+                onCancel: search.clear,
+                hintText: context.l10n.searchLibraryAndSources,
+              ),
             ),
-          ),
-          ?types,
-          Expanded(child: _CupertinoResults(state: state)),
-        ],
+            ?types,
+          ],
+        ),
+        body: _CupertinoResults(state: state),
       ),
     );
   }
@@ -313,7 +317,9 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
         description: context.l10n.searchHintLong,
         top: 96,
       );
-      return widget.sliver ? SliverToBoxAdapter(child: empty) : empty;
+      return widget.sliver
+          ? SliverToBoxAdapter(child: empty)
+          : CupertinoBelowBar(child: empty);
     }
     final none = state.groups.where(_isEmptyGroup).toList();
     final padding = EdgeInsets.only(
@@ -380,7 +386,7 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
     }
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: padding,
+      padding: padding + EdgeInsets.only(top: CupertinoBarInset.of(context)),
       children: children,
     );
   }

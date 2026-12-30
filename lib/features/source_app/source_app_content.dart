@@ -14,6 +14,7 @@ import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/image/source_image.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/window_class.dart';
@@ -89,7 +90,9 @@ class SourceAppContent extends StatelessWidget {
         sourceId: source.id,
         onRetry: () => controller.retryErrors(instance),
       );
-      return fluent ? Padding(padding: pageInsets, child: message) : message;
+      return fluent
+          ? Padding(padding: pageInsets, child: message)
+          : CupertinoBelowBar(child: message);
     }
 
     Widget sectionSliver(int index) {
@@ -111,6 +114,7 @@ class SourceAppContent extends StatelessWidget {
             : const AlwaysScrollableScrollPhysics(),
         scrollCacheExtent: const ScrollCacheExtent.viewport(1),
         slivers: [
+          const SliverBarInset(),
           if (cupertino)
             CupertinoSliverRefreshControl(
               onRefresh: () => controller.refresh(instance),

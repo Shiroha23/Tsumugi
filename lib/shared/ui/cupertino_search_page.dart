@@ -6,6 +6,7 @@ import 'adaptive/adaptive.dart';
 import 'bold_text.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_motion.dart';
+import 'cupertino_scroll_edge.dart';
 import 'cupertino_search_bar.dart';
 
 /// iPhone 标签栏里的搜索页（docs/design/ios.md §4.5）：大标题随内容滚走，搜索框停在
@@ -189,6 +190,16 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
     }
   }
 
+  Widget _edges(bool native, {required double top, required Widget child}) {
+    final list = NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: child,
+    );
+    return !native
+        ? list
+        : CupertinoScrollEdges(top: top, topStart: () => _extent, child: list);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -226,8 +237,9 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
     return Scaffold(
       body: Stack(
         children: [
-          NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
+          _edges(
+            native,
+            top: safeTop + fieldHeight,
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
@@ -273,39 +285,26 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
               ),
             ),
           ),
-          // 内容经过状态栏与搜索框时的底：iOS 26 起是渐隐，旧系统是实底。
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: safeTop + fieldHeight + (native ? 0 : 8),
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_scroll, _search]),
-                builder: (context, child) => _offset > 0 && _offset >= _extent
-                    ? child!
-                    : const SizedBox.shrink(),
-                child: DecoratedBox(
-                  key: const ValueKey('search-edge'),
-                  decoration: BoxDecoration(
-                    color: native ? null : background,
-                    gradient: native
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              background.withValues(alpha: .9),
-                              background.withValues(alpha: .7),
-                              background.withValues(alpha: 0),
-                            ],
-                            stops: [0, safeTop / (safeTop + fieldHeight), 1],
-                          )
-                        : null,
+          // 内容经过状态栏与搜索框时的底：iOS 26 起是系统的滚动边缘效果，旧系统是实底。
+          if (!native)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: safeTop + fieldHeight + 8,
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_scroll, _search]),
+                  builder: (context, child) => _offset > 0 && _offset >= _extent
+                      ? child!
+                      : const SizedBox.shrink(),
+                  child: ColoredBox(
+                    key: const ValueKey('search-edge'),
+                    color: background,
                   ),
                 ),
               ),
             ),
-          ),
           AnimatedBuilder(
             animation: Listenable.merge([_scroll, _search, _glass]),
             builder: (context, _) {

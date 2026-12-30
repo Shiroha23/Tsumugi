@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNScrollEdgeEffect;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,7 @@ void main() {
   final field = find.byKey(const ValueKey('search-field'));
   final glass = find.byKey(const ValueKey('search-glass'));
   final edge = find.byKey(const ValueKey('search-edge'));
+  final edgeEffect = find.byKey(const ValueKey('scroll-edge-top'));
   final row = find.byKey(const ValueKey('row-0'));
 
   late TextEditingController text;
@@ -168,7 +171,15 @@ void main() {
     await gesture.moveBy(const Offset(0, -80));
     await tester.pump();
     expect(top(tester), _safeTop);
-    expect(edge, findsOneWidget);
+    expect(edge, findsNothing);
+    final effect = tester.widget<CNScrollEdgeEffect>(edgeEffect);
+    expect(effect.height, _safeTop + 44);
+    final metrics = effect.scrollMetrics!.value!;
+    expect(
+      metrics.extentBefore,
+      closeTo(offset(tester) - _title, .1),
+      reason: '大标题滚走之后才算有内容在下面',
+    );
     await tester.pump(const Duration(milliseconds: 100));
     expect(fill(tester), closeTo(.5, .02));
     expect(glass, findsOneWidget);

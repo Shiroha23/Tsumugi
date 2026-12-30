@@ -7,6 +7,7 @@ import 'adaptive/adaptive.dart';
 import 'app_page.dart';
 import 'bold_text.dart';
 import 'cupertino_layout.dart';
+import 'cupertino_scroll_edge.dart';
 
 /// iOS 以分组列表为主体的页面（docs/design/ios.md §1.1、§5）：grouped 背景，
 /// 下面是一列分组，间距 20。
@@ -109,6 +110,7 @@ class CupertinoGroupedPage extends StatelessWidget {
         grouped: true,
         sidebarRoot: sidebarRoot,
         actions: actions,
+        underBar: true,
         body: status == null
             ? LayoutBuilder(
                 builder: (context, box) {
@@ -116,6 +118,7 @@ class CupertinoGroupedPage extends StatelessWidget {
                   return CustomScrollView(
                     physics: physics,
                     slivers: [
+                      const SliverBarInset(),
                       ?refresh,
                       SliverPadding(
                         padding:
@@ -140,6 +143,7 @@ class CupertinoGroupedPage extends StatelessWidget {
             : CustomScrollView(
                 physics: physics,
                 slivers: [
+                  const SliverBarInset(),
                   ?refresh,
                   SliverFillRemaining(hasScrollBody: false, child: status),
                 ],

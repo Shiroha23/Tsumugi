@@ -6,6 +6,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -58,6 +59,11 @@ class SourceHomePage extends ConsumerWidget {
         if (!didPop && searching) controller.exitSearch();
       },
       child: AppPage(
+        // 宽屏左侧另有分类列表，仍用实底。
+        underBar:
+            source?.isUsable == true &&
+            (!state.hasExplore ||
+                WindowClass.of(context) == WindowClass.compact),
         onRefresh: state.hasExplore ? controller.reload : null,
         refreshEnabled: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
@@ -165,17 +171,15 @@ class _SourceBody extends StatelessWidget {
       shape: source.manifest!.coverShape,
     );
     if (!state.hasExplore) {
-      return Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: SourceSearchField(
-              keyword: state.keyword,
-              onSubmit: controller.search,
-            ),
+      return CupertinoBarHeader(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SourceSearchField(
+            keyword: state.keyword,
+            onSubmit: controller.search,
           ),
-          Expanded(child: search),
-        ],
+        ),
+        body: search,
       );
     }
 
@@ -215,15 +219,19 @@ class _Categories extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (state.categories) {
       case AsyncError(:final error):
-        return SourceErrorView(
-          error: error,
-          sourceId: source.id,
-          onRetry: controller.reload,
+        return CupertinoBelowBar(
+          child: SourceErrorView(
+            error: error,
+            sourceId: source.id,
+            onRetry: controller.reload,
+          ),
         );
       case AsyncData(:final value) when value.isEmpty:
-        return EmptyState(
-          icon: Icons.category_outlined,
-          message: context.l10n.sourceNoExplore,
+        return CupertinoBelowBar(
+          child: EmptyState(
+            icon: Icons.category_outlined,
+            message: context.l10n.sourceNoExplore,
+          ),
         );
       case AsyncData(:final value):
         final selected = value.indexWhere((c) => c.id == state.categoryId);
@@ -286,15 +294,12 @@ class _CategoryLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = WindowClass.of(context) != WindowClass.compact;
-    return Flex(
-      direction: wide ? Axis.horizontal : Axis.vertical,
+    if (!wide) return CupertinoBarHeader(header: tabs, body: grid);
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (wide) ...[
-          SizedBox(width: 200, child: sidebar),
-          const AppVerticalDivider(width: 1),
-        ] else
-          tabs,
+        SizedBox(width: 200, child: sidebar),
+        const AppVerticalDivider(width: 1),
         Expanded(child: grid),
       ],
     );

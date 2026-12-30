@@ -11,6 +11,7 @@ import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/page_refresh.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
@@ -193,18 +194,22 @@ class SourceAppPage extends ConsumerWidget {
               // IndexedStack 不停止隐藏子树的动画。
               child: TickerMode(
                 enabled: !searching && tab == key,
-                child: switch (view.pages[key]) {
-                  final page? => SourceAppContent(
-                    key: ObjectKey(page.contentKey),
-                    page: page,
-                    instance: key,
-                    source: source,
-                    controller: controller,
-                    active: current && !searching && tab == key,
-                    onLink: follow,
-                  ),
-                  null => const SizedBox.shrink(),
-                },
+                child: _edges(
+                  cupertino,
+                  !searching && tab == key,
+                  switch (view.pages[key]) {
+                    final page? => SourceAppContent(
+                      key: ObjectKey(page.contentKey),
+                      page: page,
+                      instance: key,
+                      source: source,
+                      controller: controller,
+                      active: current && !searching && tab == key,
+                      onLink: follow,
+                    ),
+                    null => const SizedBox.shrink(),
+                  },
+                ),
               ),
             ),
         ],
@@ -251,6 +256,8 @@ class SourceAppPage extends ConsumerWidget {
             ? () => controller.refresh(tab)
             : null,
         child: AppPage(
+          underBar: true,
+          ownEdges: true,
           fluentCaptionBackOnly: true,
           leading: fluent || rail
               ? null
@@ -401,15 +408,19 @@ class SourceAppPage extends ConsumerWidget {
                         ],
                       ),
                     if (searching)
-                      SourceSearchResults(
-                        sourceId: source.id,
-                        sourceName: source.name,
-                        type: source.type,
-                        keyword: view.keyword,
-                        feed: view.searchFeed,
-                        onLoadMore: controller.loadMoreSearch,
-                        active: current,
-                        shape: source.manifest!.coverShape,
+                      _edges(
+                        cupertino,
+                        true,
+                        SourceSearchResults(
+                          sourceId: source.id,
+                          sourceName: source.name,
+                          type: source.type,
+                          keyword: view.keyword,
+                          feed: view.searchFeed,
+                          onLoadMore: controller.loadMoreSearch,
+                          active: current,
+                          shape: source.manifest!.coverShape,
+                        ),
                       )
                     else
                       const SizedBox.shrink(),
@@ -511,6 +522,7 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
             ? () => _controller.refresh(_instance)
             : null,
         child: AppPage(
+          underBar: true,
           leading: AppIconButton(
             label: context.l10n.back,
             icon: const Icon(Icons.arrow_back),
@@ -546,9 +558,11 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
                             source?.manifest?.coverShape ??
                             CoverShape.portrait,
                       )
-                    : EmptyState(
-                        icon: Icons.article_outlined,
-                        message: context.l10n.pageNotFound,
+                    : CupertinoBelowBar(
+                        child: EmptyState(
+                          icon: Icons.article_outlined,
+                          message: context.l10n.pageNotFound,
+                        ),
                       )
               : SourceAppContent(
                   key: ObjectKey(page.contentKey),
@@ -572,6 +586,15 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
     );
   }
 }
+
+/// 每个标签各自滚动，各有一份滚动边缘效果（ios.md §3.4）。
+Widget _edges(bool cupertino, bool enabled, Widget child) => cupertino
+    ? Builder(
+        builder: (context) => AppNativeControls.of(context)
+            ? CupertinoScrollEdges(enabled: enabled, child: child)
+            : child,
+      )
+    : child;
 
 void _reportVisibility(
   BuildContext context,

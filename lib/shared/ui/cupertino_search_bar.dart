@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'cupertino_motion.dart';
+import 'cupertino_scroll_edge.dart';
 import '../../l10n/l10n.dart';
 
 /// 搜索框的高度：44，字号放大时跟着变高。
@@ -276,24 +277,15 @@ class _PinnedSearchDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final pinned = shrinkOffset > 0;
+    // 前面有与导航栏同高的占位时，停住的位置在它下缘。
+    final pinned = shrinkOffset > 0 || overlaps;
     final background = Theme.of(context).scaffoldBackgroundColor;
-    return DecoratedBox(
-      // 内容经过时的底：iOS 26 起是渐隐，旧系统是实底。
-      decoration: !pinned
-          ? const BoxDecoration()
-          : AppNativeControls.of(context)
-          ? BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  background.withValues(alpha: .7),
-                  background.withValues(alpha: 0),
-                ],
-              ),
-            )
-          : BoxDecoration(color: background),
+    final native = AppNativeControls.of(context);
+    final field = DecoratedBox(
+      // 内容经过时的底：iOS 26 起是系统的滚动边缘效果，旧系统是实底。
+      decoration: pinned && !native
+          ? BoxDecoration(color: background)
+          : const BoxDecoration(),
       child: _StayPut(
         enabled: pinned,
         child: CupertinoSearchBar(
@@ -302,6 +294,10 @@ class _PinnedSearchDelegate extends SliverPersistentHeaderDelegate {
           onChanged: onChanged,
         ),
       ),
+    );
+    return CupertinoPinnedExtent(
+      extent: pinned && native ? height : 0,
+      child: field,
     );
   }
 

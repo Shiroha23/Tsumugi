@@ -17,6 +17,7 @@ import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -199,11 +200,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           };
     return AppPage(
       largeTitle: true,
+      underBar: true,
       title: context.l10n.library,
       body: LayoutBuilder(
         builder: (context, constraints) => CustomScrollView(
           clipBehavior: cupertinoPadClip(context),
           slivers: [
+            const SliverBarInset(),
             if (!empty || hasHistory)
               const SliverToBoxAdapter(child: _ContinueSection()),
             if (!empty)

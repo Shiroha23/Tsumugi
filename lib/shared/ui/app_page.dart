@@ -9,6 +9,7 @@ import 'bold_text.dart';
 import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
+import 'cupertino_scroll_edge.dart';
 import 'fluent_layout.dart';
 import 'page_refresh.dart';
 import 'platform_style.dart';
@@ -73,6 +74,8 @@ class AppPage extends StatelessWidget {
     this.grouped = false,
     this.phoneLargeTitle = false,
     this.padSearch,
+    this.underBar = false,
+    this.ownEdges = false,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -90,6 +93,8 @@ class AppPage extends StatelessWidget {
        grouped = false,
        phoneLargeTitle = false,
        padSearch = null,
+       underBar = true,
+       ownEdges = false,
        subtitle = null,
        refreshEnabled = true,
        onRefresh = null,
@@ -135,6 +140,13 @@ class AppPage extends StatelessWidget {
   /// iPad：导航栏右侧的搜索入口；[field] 非空时正在搜索，原地换成输入框。
   final ({String label, VoidCallback onTap, Widget? field})? padSearch;
 
+  /// iOS 26 起内容从导航栏下面滚过（ios.md §3.4）：[body] 要按 [CupertinoBarInset] 让出
+  /// 顶部。大标题页与 [slivers] 总是如此。
+  final bool underBar;
+
+  /// [body] 自己放 [CupertinoScrollEdges]（几个标签各滚各的，或标签栏在 [body] 里）。
+  final bool ownEdges;
+
   /// Places the selector inside the title's trailing space.
   final Widget? fluentTitleSelector;
   final RefreshCallback? onRefresh;
@@ -159,7 +171,10 @@ class AppPage extends StatelessWidget {
   };
 
   /// 导航栏按钮的外观见 docs/design/ios.md §3.2。
-  Widget _cupertinoFrame(BuildContext context) {
+  Widget _cupertinoFrame(BuildContext context) =>
+      CupertinoBandBuilder(builder: _cupertinoBody);
+
+  Widget _cupertinoBody(BuildContext context, ValueNotifier<Brightness?> band) {
     final native = AppNativeControls.of(context);
     final pad = CupertinoPadScope.of(context);
     final more = [
@@ -200,8 +215,23 @@ class AppPage extends StatelessWidget {
         ),
       _ => null,
     };
-    if (pad != null) return _padFrame(context, pad, leadingItem, items, native);
-    final heading = titleWidget ?? (title == null ? null : Text(title!));
+    final under = native && underBar && !inlineBar;
+    final plain = titleWidget ?? (title == null ? null : Text(title!));
+    final heading = plain == null || !native
+        ? plain
+        : CupertinoBandContent(band: band, child: plain);
+    if (pad != null) {
+      return _padFrame(
+        context,
+        pad,
+        leadingItem,
+        items,
+        native,
+        heading,
+        band,
+        under,
+      );
+    }
     if ((largeTitle || phoneLargeTitle) &&
         heading != null &&
         slivers == null &&
@@ -211,6 +241,7 @@ class AppPage extends StatelessWidget {
         title: heading,
         leading: leadingItem,
         items: items,
+        band: band,
         floatingActionButton: floatingActionButton,
         body: body!,
       );
@@ -229,7 +260,11 @@ class AppPage extends StatelessWidget {
       if (leadingItem != null) leadingSlot = CupertinoBarButton(leadingItem);
       buttons = [for (final item in items) CupertinoBarButton(item)];
     }
-    PreferredSizeWidget bar = AppBar(
+    PreferredSizeWidget appBar(Brightness? value) => AppBar(
+      backgroundColor: under ? Colors.transparent : null,
+      systemOverlayStyle: under
+          ? CupertinoBandContent.overlayStyle(context, value)
+          : null,
       title: heading,
       automaticallyImplyLeading: false,
       leading: leadingSlot,
@@ -238,13 +273,17 @@ class AppPage extends StatelessWidget {
       bottom: bottom,
       toolbarHeight: height,
     );
+    var bar = appBar(null);
     if (native) {
       bar = PreferredSize(
         preferredSize: bar.preferredSize,
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            bar,
+            ValueListenableBuilder(
+              valueListenable: band,
+              builder: (_, value, _) => appBar(value),
+            ),
             // 系统控件叠在标题上面，标题不必画到系统控件的上层。
             Positioned(
               top: 0,
@@ -262,8 +301,9 @@ class AppPage extends StatelessWidget {
     }
     final content = slivers == null
         ? body!
-        : CustomScrollView(slivers: slivers!);
+        : CustomScrollView(slivers: [const SliverBarInset(), ...slivers!]);
     return Scaffold(
+      extendBodyBehindAppBar: under,
       appBar: inlineBar ? null : bar,
       floatingActionButton: floatingActionButton,
       body: inlineBar
@@ -273,9 +313,30 @@ class AppPage extends StatelessWidget {
                 Expanded(child: content),
               ],
             )
-          : content,
+          : _edges(native, under, band, content),
     );
   }
+
+  /// 内容区加上滚动边缘效果；[under] 时导航栏的高度改由 [CupertinoBarInset] 给出。
+  Widget _edges(
+    bool native,
+    bool under,
+    ValueNotifier<Brightness?> band,
+    Widget child,
+  ) => !native
+      ? child
+      : Builder(
+          builder: (context) => CupertinoBarInset(
+            top: under ? MediaQuery.paddingOf(context).top : 0,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: ownEdges
+                  ? child
+                  : CupertinoScrollEdges(band: band, child: child),
+            ),
+          ),
+        );
 
   /// iPad 的页面框架（ios.md §3.3）：导航栏一行，大标题在它下面。
   Widget _padFrame(
@@ -284,6 +345,9 @@ class AppPage extends StatelessWidget {
     AppBarItem? leadingItem,
     List<AppBarItem> items,
     bool native,
+    Widget? heading,
+    ValueNotifier<Brightness?> band,
+    bool under,
   ) {
     final theme = Theme.of(context);
     final insets = cupertinoPageInsets(context);
@@ -315,7 +379,6 @@ class AppPage extends StatelessWidget {
     ];
     final trailing = insets.right + itemsWidth(barItems);
     final leadingEnd = leadingItem == null ? start : start + 44 + 12;
-    final heading = titleWidget ?? (title == null ? null : Text(title!));
     final scaler = MediaQuery.textScalerOf(context);
     const titleSize = 34.0;
     final titleHeight = largeTitle && heading != null
@@ -358,6 +421,7 @@ class AppPage extends StatelessWidget {
             (below?.preferredSize.height ?? 0),
       ),
       child: Material(
+        type: under ? MaterialType.transparency : MaterialType.canvas,
         color: theme.appBarTheme.backgroundColor,
         child: Padding(
           padding: EdgeInsets.only(left: pad.inset),
@@ -475,11 +539,21 @@ class AppPage extends StatelessWidget {
       ),
     );
     return Scaffold(
+      extendBodyBehindAppBar: under,
       appBar: bar,
       floatingActionButton: floatingActionButton,
       body: Padding(
         padding: EdgeInsets.only(left: pad.inset),
-        child: slivers == null ? body! : CustomScrollView(slivers: slivers!),
+        child: _edges(
+          native,
+          under,
+          band,
+          slivers == null
+              ? body!
+              : CustomScrollView(
+                  slivers: [const SliverBarInset(), ...slivers!],
+                ),
+        ),
       ),
     );
   }

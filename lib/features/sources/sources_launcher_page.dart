@@ -12,6 +12,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/material_layout.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -67,6 +68,7 @@ class SourcesLauncherPage extends ConsumerWidget {
 
     return AppPage(
       largeTitle: true,
+      underBar: true,
       search: topLevelSearch(context, trailing: manage),
       onRefresh: () async {
         await Future.wait([
@@ -125,6 +127,7 @@ class _Body extends ConsumerWidget {
       }
       return CustomScrollView(
         slivers: [
+          const SliverBarInset(),
           const SliverFillRemaining(
             hasScrollBody: false,
             child: _EmptyLauncher(),
@@ -151,6 +154,7 @@ class _Body extends ConsumerWidget {
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return CustomScrollView(
       slivers: [
+        const SliverBarInset(),
         if (material) SliverToBoxAdapter(child: _materialTop(context)),
         if (types.length > 1 && !material)
           SliverPadding(
@@ -249,6 +253,7 @@ class _LauncherSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomScrollView(
     slivers: [
+      const SliverBarInset(),
       if (_material(context)) SliverToBoxAdapter(child: _materialTop(context)),
       _SourceGrid(
         count: 18,

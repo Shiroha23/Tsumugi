@@ -9,6 +9,7 @@ import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
@@ -156,7 +157,9 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
         AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     final insets = widget.contentInsets;
     if (!material && widget.header == null && placeholder != null) {
-      return Padding(padding: insets, child: placeholder);
+      return CupertinoBelowBar(
+        child: Padding(padding: insets, child: placeholder),
+      );
     }
 
     return LayoutBuilder(
@@ -176,6 +179,7 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
               ? null
               : const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const SliverBarInset(),
             if (widget.onRefresh case final onRefresh?)
               CupertinoSliverRefreshControl(onRefresh: onRefresh),
             for (final sliver in <Widget>[
@@ -303,7 +307,9 @@ class SearchItemGridSkeleton extends StatelessWidget {
         shape: shape,
       );
       return GridView.builder(
-        padding: searchItemGridInsets(context),
+        padding:
+            searchItemGridInsets(context) +
+            EdgeInsets.only(top: CupertinoBarInset.of(context)),
         gridDelegate: delegate,
         itemCount: delegate.crossAxisCount * 3,
         itemBuilder: (_, _) => SearchItemCardSkeleton(shape: shape),

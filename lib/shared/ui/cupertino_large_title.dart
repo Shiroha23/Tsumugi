@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'adaptive/adaptive.dart';
 import 'bold_text.dart';
 import 'cupertino_layout.dart';
+import 'cupertino_scroll_edge.dart';
 
 /// 大标题页面里，内容区顶部在屏幕上的位置（标题展开时），供空状态按屏幕位置摆放。
 class CupertinoContentTop extends InheritedWidget {
@@ -28,6 +29,9 @@ class CupertinoContentTop extends InheritedWidget {
 /// iPhone 的大标题页面（docs/design/ios.md §3.2）：大标题随内容滚走后由中间的
 /// 小标题接替。右侧有按钮时与按钮同一行，没有按钮的根页不留导航栏那一行。
 ///
+/// iOS 26 起内容从收起后的导航栏下面滚过（ios.md §3.4），[body] 按 [CupertinoBarInset]
+/// 让出顶部。
+///
 /// [body] 里的竖向滚动视图要用 [PrimaryScrollController]（不自带控制器即可）。
 class CupertinoLargeTitlePage extends StatefulWidget {
   const CupertinoLargeTitlePage({
@@ -35,6 +39,7 @@ class CupertinoLargeTitlePage extends StatefulWidget {
     required this.title,
     this.leading,
     this.items = const [],
+    required this.band,
     this.floatingActionButton,
     required this.body,
   });
@@ -42,6 +47,7 @@ class CupertinoLargeTitlePage extends StatefulWidget {
   final Widget title;
   final AppBarItem? leading;
   final List<AppBarItem> items;
+  final ValueNotifier<Brightness?> band;
   final Widget? floatingActionButton;
   final Widget body;
 
@@ -163,8 +169,8 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
               key: _nested,
               // 点状态栏时 Scaffold 用这个控制器回到顶部。
               controller: PrimaryScrollController.maybeOf(context),
-              headerSliverBuilder: (context, _) => [
-                SliverPersistentHeader(
+              headerSliverBuilder: (context, _) {
+                final header = SliverPersistentHeader(
                   pinned: true,
                   delegate: _TitleDelegate(
                     title: widget.title,
@@ -176,14 +182,39 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
                     barHeight: bare ? _bareHeight : _barHeight,
                     side: _side(context, native),
                     titleEnd: inRow ? _side(context, native) : null,
-                    color: Theme.of(context).appBarTheme.backgroundColor,
+                    color: native
+                        ? Colors.transparent
+                        : Theme.of(context).appBarTheme.backgroundColor,
                   ),
-                ),
-              ],
+                );
+                // 收起后的导航栏不占内容的位置，内容排在它下面。
+                return [
+                  native
+                      ? SliverOverlapAbsorber(
+                          handle:
+                              NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                context,
+                              ),
+                          sliver: header,
+                        )
+                      : header,
+                ];
+              },
               body: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: CupertinoContentTop(top: expanded, child: widget.body),
+                child: CupertinoContentTop(
+                  top: expanded,
+                  child: native
+                      ? CupertinoBarInset(
+                          top: collapsed,
+                          child: CupertinoScrollEdges(
+                            band: widget.band,
+                            child: widget.body,
+                          ),
+                        )
+                      : widget.body,
+                ),
               ),
             ),
           ),

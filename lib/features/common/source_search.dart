@@ -6,6 +6,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_search_bar.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/ui/cupertino_scroll_edge.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -139,9 +140,11 @@ class SourceSearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => keyword.isEmpty
-      ? EmptyState(
-          icon: Icons.search,
-          message: context.l10n.searchThisSourceHint,
+      ? CupertinoBelowBar(
+          child: EmptyState(
+            icon: Icons.search,
+            message: context.l10n.searchThisSourceHint,
+          ),
         )
       : AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
       ? _cupertino(context)
