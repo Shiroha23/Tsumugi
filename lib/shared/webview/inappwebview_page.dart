@@ -775,7 +775,6 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
           ),
         ),
         child: AppPage(
-          toolbarHeight: 52,
           leading: AppIconButton(
             icon: const Icon(Icons.close_rounded),
             label: context.l10n.cancel,

@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
 import '../theme/app_tokens.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/bold_text.dart';
 import '../ui/cupertino_large_title.dart';
+import '../ui/cupertino_pad.dart';
 import '../ui/platform_style.dart';
 import '../ui/fluent_layout.dart';
 
@@ -78,33 +82,57 @@ class MaterialStatusView extends StatelessWidget {
   }
 }
 
-/// iOS 的空状态与出错页（docs/design/ios.md §4.6）：图标 48、标题 22 Bold、说明 15，
-/// 间距 10。图标顶部距屏幕顶 [screenTop]；高度不够时居中，再不够时可滚动。
+/// iOS 的空状态与出错页（docs/design/ios.md §4.6）：图标 48、标题 22 Semibold、说明
+/// 22 Medium。图标顶部距屏幕顶 [screenTop]；高度不够时居中，再不够时可滚动。
+/// 手机上 [primary] 固定在底部。
 class CupertinoStatusView extends StatelessWidget {
   const CupertinoStatusView({
     super.key,
     required this.icon,
     required this.title,
     this.description,
+    this.primary,
     this.actions = const [],
     this.screenTop = 290,
     this.top,
+    this.inline = false,
   });
 
   final IconData icon;
   final String title;
   final String? description;
+
+  /// 主按钮。
+  final Widget? primary;
+
+  /// 其余按钮，纯文字。有主按钮时排在它下面。
   final List<Widget> actions;
   final double screenTop;
 
   /// 上方还有其他内容时，图标到本区域顶部的距离，代替 [screenTop]。
   final double? top;
 
+  /// 放在高度不受限的列表里：主按钮跟在说明后面，不固定在底部。
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
-    final type = AppTypography.of(context);
     final colors = AppColors.of(context);
-    return FluentEmptyPosition(
+    final window = MediaQuery.sizeOf(context);
+    final pinned =
+        primary != null &&
+        !inline &&
+        window.height >= 480 &&
+        !CupertinoPadScope.fits(window);
+    TextStyle style(FontWeight weight, Color color) => TextStyle(
+      fontSize: 22,
+      height: 26 / 22,
+      letterSpacing: 0,
+      fontWeight: systemWeight(context, weight),
+      color: color,
+    );
+    final below = pinned ? const <Widget>[] : [?primary, ...actions];
+    final content = FluentEmptyPosition(
       top:
           top ??
           screenTop -
@@ -114,27 +142,57 @@ class CupertinoStatusView extends StatelessWidget {
       reserveTop: top != null,
       child: SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 10,
           children: [
             AppIcon(icon, size: 48, color: colors.textSecondary),
-            Text(title, textAlign: TextAlign.center, style: type.sectionTitle),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: style(FontWeight.w600, colors.text),
+            ),
             if (description case final description?)
               Text(
                 description,
                 textAlign: TextAlign.center,
-                style: type.body.copyWith(color: colors.textSecondary),
+                style: style(FontWeight.w500, colors.textSecondary),
               ),
-            if (actions.isNotEmpty)
+            if (below.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(children: actions),
+                padding: const EdgeInsets.only(top: 16),
+                child: Column(children: below),
               ),
           ],
         ),
       ),
+    );
+    if (!pinned) return content;
+    return Column(
+      children: [
+        Expanded(child: content),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            36,
+            8,
+            36,
+            // 标签栏上方 16；系统玻璃标签栏的安全区已含上方 14 的空位。
+            math.max(
+              36,
+              MediaQuery.paddingOf(context).bottom +
+                  (AppNativeControls.of(context) ? 2 : 16),
+            ),
+          ),
+          child: Column(
+            spacing: 8,
+            children: [
+              CupertinoBottomAction(child: primary!),
+              ...actions,
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

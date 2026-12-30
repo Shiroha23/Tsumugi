@@ -339,13 +339,12 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
             ),
           },
           description: context.l10n.noEnabledSourcesHint,
-          actions: [
-            CupertinoActionButton(
-              style: CupertinoActionStyle.prominent,
-              label: context.l10n.openSourceManager,
-              onPressed: () => context.go(SourcesRoutes.manage),
-            ),
-          ],
+          primary: CupertinoActionButton(
+            style: CupertinoActionStyle.prominent,
+            label: context.l10n.openSourceManager,
+            onPressed: () => context.go(SourcesRoutes.manage),
+          ),
+          inline: true,
           top: 64,
         ),
       for (final group in state.groups)

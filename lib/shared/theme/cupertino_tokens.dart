@@ -56,14 +56,24 @@ abstract final class AppleColors {
     darkHighContrastColor: Color(0xFF54DFCB),
   );
 
-  /// 次要文字。默认是 `secondaryLabel`；增强对比度时改用 systemGray 的对应值，
+  /// 次要文字。默认是 `secondaryLabel`，深色的不透明度照 iOS 27 为 70%（`cupertino_ui` 是
+  /// 60%）；增强对比度时改用 systemGray 的对应值，
   /// 因为 `cupertino_ui` 的高对比度 `secondaryLabel` 在分组背景上不到 4.5 : 1（§8）。
   static final secondaryLabel = CupertinoDynamicColor.withBrightnessAndContrast(
     debugLabel: 'secondaryLabel',
     color: CupertinoColors.secondaryLabel.color,
-    darkColor: CupertinoColors.secondaryLabel.darkColor,
+    darkColor: const Color(0xB3EBEBF5),
     highContrastColor: CupertinoColors.systemGrey.highContrastColor,
     darkHighContrastColor: CupertinoColors.systemGrey.darkHighContrastColor,
+  );
+
+  /// 列表分隔线：iOS 27 比 `CupertinoColors.separator` 浅。增强对比度时仍用后者。
+  static final divider = CupertinoDynamicColor.withBrightnessAndContrast(
+    debugLabel: 'divider',
+    color: const Color(0xFFE6E6E6),
+    darkColor: const Color(0xFF363638),
+    highContrastColor: CupertinoColors.separator.highContrastColor,
+    darkHighContrastColor: CupertinoColors.separator.darkHighContrastColor,
   );
 
   /// 系统蓝、红等颜色上的文字与图标。深色外观开启增强对比度时这些颜色变浅，

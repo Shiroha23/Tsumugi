@@ -246,7 +246,7 @@ void main() {
         final host = tester.getRect(find.text('example.com'));
         expect(title.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         expect(host.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
-        expect(host.bottom, lessThanOrEqualTo(top + 52));
+        expect(host.bottom, lessThanOrEqualTo(top + 56));
         expect(
           tester
               .renderObject<RenderParagraph>(find.text('完成'))
@@ -256,9 +256,9 @@ void main() {
           FontWeight.w600,
         );
 
-        final inset = size.width < 600 ? 16.0 : (size.width - 640) / 2 + 32;
+        final inset = size.width < 600 ? 16.0 : (size.width - 648) / 2;
         final card = cardOf(tester, '手动完成验证');
-        expect(card.topLeft, Offset(inset, top + 52 + 4));
+        expect(card.topLeft, Offset(inset, top + 56 + 4));
         expect(card.right, size.width - inset);
         final page = Rect.fromLTRB(0, card.bottom + 8, size.width, size.height);
         expect(tester.getRect(find.byType(_Page)), page);
@@ -566,7 +566,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byType(_Page)).height,
-        greaterThanOrEqualTo((size.height - 72) / 2 - 8),
+        greaterThanOrEqualTo((size.height - 76) / 2 - 8),
       );
       if (size.width == 390) await shot(tester, '最大字号');
       fail(iaw.WebResourceErrorType.TIMEOUT, '请求超时。');

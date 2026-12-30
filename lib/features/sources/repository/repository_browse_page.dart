@@ -409,7 +409,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
         slivers: const [
           SliverToBoxAdapter(
             child: CupertinoSkeletonGroup(
-              rowHeight: 60,
               leading: Size(32, 32),
               leadingRadius: 8,
             ),
@@ -665,7 +664,6 @@ class _EntryTile extends StatelessWidget {
     };
     return CupertinoGroupRow(
       key: key,
-      minHeight: 60,
       // 状态文字与胶囊按钮里的文字对齐。
       trailingInset: action == null ? CupertinoGroup.inset + 14 : null,
       leading: SourceMonogram(name: e.name, size: 32),

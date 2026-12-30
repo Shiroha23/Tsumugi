@@ -29,6 +29,7 @@ class SourceErrorView extends ConsumerStatefulWidget {
     this.onRetry,
     this.onVerified,
     this.compact = false,
+    this.inline = false,
     this.compactMessage,
   });
 
@@ -43,6 +44,9 @@ class SourceErrorView extends ConsumerStatefulWidget {
 
   /// 紧凑模式：用于搜索结果分组内的一行。
   final bool compact;
+
+  /// 放在高度不受限的表单或列表里（iOS）：主按钮不固定在底部。
+  final bool inline;
 
   /// iOS 紧凑模式的文字，代替按错误生成的说明。
   final String? compactMessage;
@@ -271,13 +275,15 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
       title: info.needsVerification ? info.title : context.l10n.loadFailed,
       description: [description, ?_problem].join('\n'),
       screenTop: 270,
+      inline: widget.inline,
+      primary: !verify
+          ? null
+          : CupertinoActionButton(
+              style: CupertinoActionStyle.prominent,
+              label: context.l10n.openVerification,
+              onPressed: _verifying ? null : _openVerification,
+            ),
       actions: [
-        if (verify)
-          CupertinoActionButton(
-            style: CupertinoActionStyle.prominent,
-            label: context.l10n.openVerification,
-            onPressed: _verifying ? null : _openVerification,
-          ),
         if (onRetry != null)
           CupertinoActionButton(label: context.l10n.retry, onPressed: onRetry),
       ],

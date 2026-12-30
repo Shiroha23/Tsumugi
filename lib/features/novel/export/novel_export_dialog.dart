@@ -310,6 +310,7 @@ class _NovelExportDialogState extends ConsumerState<NovelExportDialog> {
             error: s.error!,
             sourceId: widget.sourceId,
             onRetry: job.retry,
+            inline: true,
           ),
         ]);
         final verify = describeSourceError(

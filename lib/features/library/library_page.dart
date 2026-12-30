@@ -180,7 +180,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             title: context.l10n.libraryEmpty,
             description: context.l10n.libraryEmptyHint,
             top: hasHistory ? 48 : null,
-            actions: [const CupertinoImportButton()],
+            primary: const CupertinoImportButton(),
           )
         : switch (entries) {
             AsyncData(:final value) when value.isEmpty => CupertinoStatusView(

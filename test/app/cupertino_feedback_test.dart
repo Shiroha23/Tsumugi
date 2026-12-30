@@ -20,6 +20,7 @@ import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/features/video/player/material_video_controls.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/video_settings.dart';
 import 'package:tsumugi/shared/webview/providers.dart';
@@ -347,6 +348,37 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
     await _shot(tester, 'verify_failed');
+  });
+
+  testWidgets('需要验证：主按钮固定在底部；放在滚动内容里时跟在说明后面', (tester) async {
+    SourceErrorView view({bool inline = false}) => SourceErrorView(
+      error: const SourceException(SourceErrorCode.challenge),
+      sourceId: _id,
+      onRetry: _noop,
+      inline: inline,
+    );
+    final button = find.ancestor(
+      of: find.text('打开验证页'),
+      matching: find.byType(CupertinoActionButton),
+    );
+    final overrides = [
+      sourceVerificationProvider.overrideWithValue(FakeSourceVerification()),
+    ];
+    await _pumpWidget(tester, view(), overrides: overrides);
+    var rect = tester.getRect(button);
+    expect(rect.width, _phone.width - 2 * 36);
+    expect(rect.height, 52);
+    // 下面依次隔 8 的「重试」（高 44）与 36 的留白。
+    expect(rect.bottom, _phone.height - 36 - 44 - 8);
+
+    await _pumpWidget(
+      tester,
+      SingleChildScrollView(child: view(inline: true)),
+      overrides: overrides,
+    );
+    expect(tester.takeException(), isNull);
+    rect = tester.getRect(button);
+    expect(rect.bottom, lessThan(_phone.height / 2));
   });
 
   test('阅读器章节列表的状态', () {

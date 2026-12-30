@@ -447,7 +447,6 @@ class _SearchOnlyGroup extends StatelessWidget {
               onLongPress: showActions,
             )
           : CupertinoGroupRow(
-              minHeight: 60,
               leading: SourceMonogram(name: source.name, size: 32),
               title: Text(source.name),
               subtitle: Text(source.type.label(context.l10n)),
@@ -517,8 +516,8 @@ class _EmptyLauncher extends StatelessWidget {
       icon: Icons.extension_outlined,
       title: context.l10n.noEnabledSources,
       description: context.l10n.noEnabledSourcesInstall,
+      primary: const CupertinoImportButton(),
       actions: [
-        const CupertinoImportButton(),
         CupertinoActionButton(
           label: context.l10n.browseRepositories,
           onPressed: openRepositories,

@@ -162,7 +162,7 @@ void main() {
     expect(find.text('已下载'), findsOneWidget);
     expect(
       tester.getSize(find.byType(CupertinoGroupRow).first),
-      const Size(390, 48),
+      const Size(390, 52),
     );
     expect(tester.getRect(find.text('已下载')).right, 390 - 16);
     expect(find.byType(CupertinoCard), findsNothing);

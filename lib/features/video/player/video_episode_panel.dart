@@ -616,8 +616,8 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 17,
-                  height: 22 / 17,
+                  fontSize: 15,
+                  height: 20 / 15,
                   letterSpacing: 0,
                   color: colors.accent,
                 ),
@@ -633,6 +633,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
       if (_units.length > 1)
         CupertinoActionButton(
           label: _orderLabel,
+          small: true,
           alignment: AlignmentDirectional.centerEnd,
           onPressed: _toggleOrder,
         ),

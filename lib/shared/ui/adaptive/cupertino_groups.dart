@@ -19,6 +19,9 @@ class CupertinoGroup extends StatelessWidget {
   /// 尺寸照 iOS 27「设置」的截图（ios.md §4.2）。
   static const radius = Radius.circular(26);
   static const rowHeight = 52.0;
+
+  /// 带副标题的行：上下各 13，标题 22、副标题 20。
+  static const subtitleRowHeight = 68.0;
   static const inset = 20.0;
 
   /// 与上一组的间距；带标题的组用 [titledGap]。
@@ -330,7 +333,7 @@ class CupertinoSkeletonGroup extends StatelessWidget {
   const CupertinoSkeletonGroup({
     super.key,
     this.rows = 8,
-    this.rowHeight = 72,
+    this.rowHeight = CupertinoGroup.subtitleRowHeight,
     this.leading = const Size.square(56),
     this.leadingRadius = 6,
   });
@@ -366,95 +369,6 @@ class CupertinoSkeletonGroup extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// 可以向左轻扫删除的分组行（docs/design/ios.md §6）。同一操作还要出现在长按菜单里；
-/// 读屏时是这一行的自定义操作。[key] 要能区分列表里的各行。
-class CupertinoSwipeAction extends StatefulWidget {
-  const CupertinoSwipeAction({
-    required Key super.key,
-    this.label,
-    this.confirm,
-    required this.onAction,
-    required this.child,
-  });
-
-  /// 缺省为「删除」。
-  final String? label;
-
-  /// 非空时先询问，返回 false 则行滑回原处。
-  final Future<bool> Function()? confirm;
-  final VoidCallback onAction;
-  final Widget child;
-
-  @override
-  State<CupertinoSwipeAction> createState() => _CupertinoSwipeActionState();
-}
-
-class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
-  String get _label => widget.label ?? context.l10n.delete;
-
-  /// 滑走时的行高。此后各行补位，补完才执行操作；数据源更新前不占位置。
-  double? _gone;
-
-  Future<void> _run() async {
-    if (await widget.confirm?.call() ?? true) widget.onAction();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_gone == 0) return const SizedBox.shrink();
-    if (_gone case final height?) {
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: height, end: 0),
-        duration: CupertinoMotion.delete.settle,
-        curve: CupertinoMotion.delete,
-        onEnd: widget.onAction,
-        builder: (_, height, _) => SizedBox(height: height),
-      );
-    }
-    final outer = _CupertinoRowActions.maybeOf(context);
-    return _CupertinoRowActions(
-      actions: outer != null && outer.actions == null
-          ? null
-          : {CustomSemanticsAction(label: _label): _run},
-      child: ClipRect(
-        child: Dismissible(
-          key: widget.key!,
-          direction: DismissDirection.endToStart,
-          confirmDismiss: widget.confirm == null
-              ? null
-              : (_) => widget.confirm!(),
-          resizeDuration: null,
-          onDismissed: (_) {
-            final still = MediaQuery.disableAnimationsOf(context);
-            setState(() => _gone = still ? 0 : this.context.size!.height);
-            if (still) widget.onAction();
-          },
-          background: ColoredBox(
-            color: AppleColors.red.resolveFrom(context),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: ExcludeSemantics(
-                  child: Text(
-                    _label,
-                    style: TextStyle(
-                      fontSize: 17,
-                      height: 22 / 17,
-                      color: AppColors.of(context).onAccent,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          child: widget.child,
-        ),
-      ),
     );
   }
 }
@@ -623,7 +537,8 @@ class CupertinoGroupRow extends StatefulWidget {
   final ValueChanged<Offset>? onLongPress;
   final bool enabled;
 
-  /// 缺省为 [CupertinoGroup.rowHeight]，卡片与内容页列表里为 48。
+  /// 缺省为 [CupertinoGroup.rowHeight]，带副标题时为
+  /// [CupertinoGroup.subtitleRowHeight]，卡片里为 48。
   final double? minHeight;
 
   /// 行尾是触控区 44 的小图标时的右内边距，让图标右缘仍与别的行对齐。
@@ -682,7 +597,11 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final plain = scope?.plain;
     final card = scope?.card ?? false;
     final side = card ? 16.0 : CupertinoGroup.inset;
-    final height = card || plain != null ? 48.0 : CupertinoGroup.rowHeight;
+    final height = card
+        ? 48.0
+        : row.subtitle == null
+        ? CupertinoGroup.rowHeight
+        : CupertinoGroup.subtitleRowHeight;
     final stacked = cupertinoLargeText(context);
     // 辅助功能字号下，文字与文字按钮换到标题下一行，标题也不再截断（§8）。
     final below =
@@ -714,7 +633,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     Widget dim(Widget child) =>
         row.enabled ? child : Opacity(opacity: 0.35, child: child);
 
-    // 宽 0 画成 1 个物理像素，与系统分隔线相同。右端留出内边距，内容页列表已由页面
+    // 右端留出内边距，内容页列表已由页面
     // 边距留出。
     Widget divided(Widget child) => last
         ? child
@@ -729,9 +648,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: colors.divider, width: 0),
-                    ),
+                    border: Border(bottom: BorderSide(color: colors.divider)),
                   ),
                 ),
               ),
@@ -755,12 +672,12 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
                   children: [
                     DefaultTextStyle.merge(style: body, child: full(row.title)),
                     if (row.subtitle case final subtitle?)
                       DefaultTextStyle.merge(
-                        style: AppTypography.of(context).supporting,
+                        style: AppTypography.of(context).body
+                            .copyWith(color: colors.textSecondary),
                         child: full(subtitle),
                       ),
                     if (stacked) ?value,

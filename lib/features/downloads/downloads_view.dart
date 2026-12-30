@@ -675,7 +675,6 @@ class _UnitTile extends ConsumerWidget {
       child: AppActionRegion(
         onContextMenu: showActions,
         child: CupertinoGroupRow(
-          minHeight: 64,
           trailingInset: pause || resume || retry
               ? CupertinoGroupRow.iconInset
               : null,

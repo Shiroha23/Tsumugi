@@ -113,7 +113,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
     final many = widget.items.length > 1;
     final text = Theme.of(context).textTheme;
     // iOS 的页点一样大；安卓的当前页是长条。
-    final (dot, current, gap) = cupertino ? (7.0, 7.0, 6.0) : (6.0, 16.0, 5.0);
+    final (dot, current, gap) = cupertino ? (8.0, 8.0, 8.0) : (6.0, 16.0, 5.0);
     // iOS 的页点居中，标题在它上方；安卓的标题在页点左侧换行或省略。
     final dots = many && !cupertino
         ? current + (dot + gap) * (widget.items.length - 1) + 16
@@ -178,7 +178,7 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                             end: edge + dots,
                             top: 16,
                             bottom: cupertino && many
-                                ? 27
+                                ? 28
                                 : compact || cupertino
                                 ? 16
                                 : 20,
@@ -262,7 +262,11 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(dot / 2),
                             color: Colors.white.withValues(
-                              alpha: i == _index ? 1 : 0.5,
+                              alpha: i == _index
+                                  ? 1
+                                  : cupertino
+                                  ? 0.3
+                                  : 0.5,
                             ),
                           ),
                           child: SizedBox(

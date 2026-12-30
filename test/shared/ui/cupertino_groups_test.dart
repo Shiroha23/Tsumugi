@@ -14,10 +14,12 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 
 Widget _host(
   Widget child, {
+  Key? key,
   Brightness brightness = Brightness.light,
   double textScale = 1,
   bool reduceMotion = false,
 }) => MaterialApp(
+  key: key,
   locale: localeZhHans,
   supportedLocales: appLocales,
   localizationsDelegates: appLocalizations,
@@ -41,7 +43,7 @@ Widget _host(
 );
 
 void main() {
-  testWidgets('行高 52，分隔线从文字开始，最后一行没有分隔线', (tester) async {
+  testWidgets('行高 52，带副标题 68，分隔线从文字开始，最后一行没有分隔线', (tester) async {
     await tester.pumpWidget(
       _host(
         CupertinoGroup(
@@ -55,11 +57,7 @@ void main() {
               disclosure: true,
             ),
             const CupertinoGroupRow(title: Text('下载')),
-            const AppListTile(
-              title: Text('源'),
-              subtitle: Text('说明'),
-              minTileHeight: 64,
-            ),
+            const AppListTile(title: Text('源'), subtitle: Text('说明')),
           ],
         ),
       ),
@@ -67,7 +65,7 @@ void main() {
     final rows = find.byType(CupertinoGroupRow);
     expect(
       [for (var i = 0; i < 3; i++) tester.getSize(rows.at(i)).height],
-      [52, 52, 64],
+      [52, 52, 68],
     );
     final card = tester.getRect(find.byType(ClipRSuperellipse));
     // 前置图：左 20 + 30 + 12。
@@ -311,6 +309,59 @@ void main() {
     expect((asked, deleted), (3, 2));
     expect(find.text('行'), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('左滑停在露出按钮的位置：点按钮执行，点别处滑回；矮行只有图标', (tester) async {
+    for (final tall in [true, false]) {
+      final deleted = <String>[];
+      await tester.pumpWidget(
+        _host(
+          key: ValueKey(tall),
+          CupertinoGroup(
+            children: [
+              for (final name in ['甲', '乙'])
+                CupertinoSwipeAction(
+                  key: ValueKey(name),
+                  onAction: () => deleted.add(name),
+                  child: CupertinoGroupRow(
+                    title: Text(name),
+                    subtitle: tall ? const Text('说明') : null,
+                    onTap: () {},
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      final action = find.byKey(const ValueKey('swipe-action'));
+      final card = tester.getRect(find.byType(CupertinoGroup));
+      final home = tester.getTopLeft(find.text('甲'));
+      await tester.drag(find.text('甲'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      // 按钮宽 60，距右 16，与行相距 10。
+      expect(tester.getTopLeft(find.text('甲')).dx, home.dx - 86);
+      final rect = tester.getRect(action);
+      expect(rect.width, 60);
+      expect(card.right - rect.right, 16);
+      expect(rect.height, tall ? 38 + 5 + 15 : 44);
+      expect(find.text('删除'), tall ? findsOneWidget : findsNothing);
+
+      // 滑开另一行时这一行滑回。
+      await tester.drag(find.text('乙'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('甲')), home);
+      expect(action, findsOneWidget);
+      await tester.tapAt(const Offset(195, 500));
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      expect(deleted, isEmpty);
+
+      await tester.drag(find.text('乙'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(deleted, ['乙']);
+    }
   });
 
   testWidgets('长列表只构建可见的行；长按拖动排序，读屏可上移、下移', (tester) async {

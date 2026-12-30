@@ -52,7 +52,7 @@ class AppColors extends ThemeExtension<AppColors> {
       card: resolve(CupertinoColors.secondarySystemBackground),
       field: resolve(CupertinoColors.secondarySystemBackground),
       selected: resolve(CupertinoColors.systemGrey5),
-      divider: resolve(CupertinoColors.separator),
+      divider: resolve(AppleColors.divider),
       text: resolve(CupertinoColors.label),
       textSecondary: resolve(AppleColors.secondaryLabel),
       accent: resolve(AppleColors.blue),

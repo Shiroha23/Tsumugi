@@ -420,9 +420,7 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
         if (pausing case final unit?)
           SliverToBoxAdapter(child: _SourcePausedBanner(unit: unit)),
         if (loading)
-          const SliverToBoxAdapter(
-            child: CupertinoSkeletonGroup(rowHeight: 64, leading: null),
-          )
+          const SliverToBoxAdapter(child: CupertinoSkeletonGroup(leading: null))
         else
           for (final (index, (label, units)) in groups.indexed)
             CupertinoSliverGroup(

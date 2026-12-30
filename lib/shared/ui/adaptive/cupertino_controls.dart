@@ -6,10 +6,10 @@ enum CupertinoActionStyle {
   /// 高 50 的蓝底胶囊，每个视图最多一个。
   prominent,
 
-  /// 高 30 的蓝底小胶囊：更新。
+  /// 高 34 的蓝底小胶囊：更新。
   filled,
 
-  /// 高 30 的浅蓝底小胶囊：继续、安装、去验证。
+  /// 高 34 的浅蓝底小胶囊：继续、安装、去验证。
   tinted,
 
   /// 蓝色文字：全部历史、重试。
@@ -27,9 +27,13 @@ class CupertinoActionButton extends StatelessWidget {
     this.expand = false,
     this.icon,
     this.large = false,
+    this.small = false,
   });
 
   final String label;
+
+  /// 纯文字用 15 号：区块标题右侧的「全部」「倒序」。
+  final bool small;
 
   /// 胶囊里文字前的图标，20。
   final IconData? icon;
@@ -52,20 +56,33 @@ class CupertinoActionButton extends StatelessWidget {
     final plain = style == CupertinoActionStyle.plain;
     final tinted = style == CupertinoActionStyle.tinted;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
+    final bottom = plain ? false : CupertinoBottomAction._of(context);
+    final expand = this.expand || bottom;
+    final big = large || (plain && !small);
+    final color = !enabled
+        ? c.CupertinoColors.tertiaryLabel.resolveFrom(context)
+        : plain || tinted
+        ? colors.accent
+        : colors.onAccent;
     final text = Text(
       label,
       maxLines: cupertinoLargeText(context) ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textAlign: plain ? null : TextAlign.center,
       style: TextStyle(
-        fontSize: large || plain ? 17 : 15,
-        height: large || plain ? 22 / 17 : 20 / 15,
+        fontSize: big ? 17 : 15,
+        height: big ? 22 / 17 : 20 / 15,
         letterSpacing: 0,
         fontWeight: systemWeight(
           context,
-          plain ? FontWeight.w400 : FontWeight.w600,
+          plain
+              ? FontWeight.w400
+              : bottom
+              ? FontWeight.w500
+              : FontWeight.w600,
         ),
-        color: plain || tinted ? colors.accent : colors.onAccent,
+        color: color,
       ),
     );
     final content = icon == null
@@ -81,17 +98,26 @@ class CupertinoActionButton extends StatelessWidget {
     return _CupertinoPressable(
       onPressed: onPressed,
       alignment: alignment,
+      fade: false,
       child: plain
           ? text
           : Container(
               width: expand ? double.infinity : null,
-              constraints: BoxConstraints(minHeight: large ? 50 : 30),
+              constraints: BoxConstraints(
+                minHeight: bottom
+                    ? 52
+                    : large
+                    ? 50
+                    : 34,
+              ),
               padding: EdgeInsets.symmetric(
-                horizontal: large ? 24 : 14,
-                vertical: large ? 14 : 5,
+                horizontal: large ? 20 : 14,
+                vertical: large ? 14 : 7,
               ),
               decoration: ShapeDecoration(
-                color: tinted
+                color: !enabled
+                    ? c.CupertinoColors.tertiarySystemFill.resolveFrom(context)
+                    : tinted
                     ? colors.accent.withValues(alpha: dark ? .22 : .14)
                     : colors.accent,
                 shape: const StadiumBorder(),
@@ -102,6 +128,18 @@ class CupertinoActionButton extends StatelessWidget {
             ),
     );
   }
+}
+
+/// 空状态与出错页底部的主按钮（ios.md §4.6）：里面的主按钮高 52、占满宽度。
+class CupertinoBottomAction extends InheritedWidget {
+  const CupertinoBottomAction({super.key, required super.child});
+
+  static bool _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CupertinoBottomAction>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(CupertinoBottomAction old) => false;
 }
 
 /// 着色圆钮：收藏、下载。主按钮旁边直径 50（§5.3），视频页 44（§5.20）。
@@ -128,18 +166,28 @@ class CupertinoRoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = AppColors.of(context).accent;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
     return _CupertinoPressable(
       onPressed: onPressed,
+      fade: false,
       child: Semantics(
         label: label,
         child: Container(
           width: diameter,
           height: diameter,
           decoration: ShapeDecoration(
-            color: accent.withValues(alpha: dark ? .22 : .14),
+            color: enabled
+                ? accent.withValues(alpha: dark ? .22 : .14)
+                : c.CupertinoColors.tertiarySystemFill.resolveFrom(context),
             shape: const CircleBorder(),
           ),
-          child: AppIcon(icon, size: iconSize, color: accent),
+          child: AppIcon(
+            icon,
+            size: iconSize,
+            color: enabled
+                ? accent
+                : c.CupertinoColors.tertiaryLabel.resolveFrom(context),
+          ),
         ),
       ),
     );
@@ -203,8 +251,12 @@ class _CupertinoPressable extends StatelessWidget {
   const _CupertinoPressable({
     required this.onPressed,
     this.alignment = Alignment.center,
+    this.fade = true,
     required this.child,
   });
+
+  /// 停用时整体变淡；自己画停用样子的控件传 false。
+  final bool fade;
 
   final VoidCallback? onPressed;
   final AlignmentGeometry alignment;
@@ -217,7 +269,9 @@ class _CupertinoPressable extends StatelessWidget {
     pressedOpacity: 0.35,
     alignment: alignment,
     onPressed: onPressed,
-    child: onPressed == null ? Opacity(opacity: 0.35, child: child) : child,
+    child: onPressed == null && fade
+        ? Opacity(opacity: 0.35, child: child)
+        : child,
   );
 }
 
@@ -347,6 +401,7 @@ class CupertinoSectionHeader extends StatelessWidget {
       final label => CupertinoActionButton(
         key: actionKey,
         label: label,
+        small: true,
         alignment: stacked
             ? AlignmentDirectional.centerStart
             : AlignmentDirectional.centerEnd,

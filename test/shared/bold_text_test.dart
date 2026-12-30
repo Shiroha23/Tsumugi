@@ -138,13 +138,17 @@ void main() {
       }
     }
     expect(weights[true], weights[false]);
-    // 大标题、区块标题（20 Semibold）、空状态标题。
+    // 大标题、区块标题（20 Semibold）、空状态标题（22 Semibold）。
     expect(weights[true]!.take(3), [
       FontWeight.w700,
       FontWeight.w600,
-      FontWeight.w700,
+      FontWeight.w600,
     ]);
-    expect(weights[true]!.skip(3), everyElement(FontWeight.w400));
+    expect(weights[true]!.skip(3), [
+      FontWeight.w400,
+      FontWeight.w500,
+      FontWeight.w400,
+    ]);
   });
 
   testWidgets('控件库写死字体名的弹窗仍强制加粗', (tester) async {
@@ -181,11 +185,12 @@ void main() {
     debugSystemBoldsFonts = false;
     addTearDown(() => debugSystemBoldsFonts = null);
     await pump(tester, bold: true);
-    for (final text in ['搜索', '没有找到结果']) {
-      expect(style(tester, text).fontWeight, FontWeight.w900, reason: text);
+    expect(style(tester, '搜索').fontWeight, FontWeight.w900);
+    for (final text in ['收藏中', '没有找到结果']) {
+      expect(style(tester, text).fontWeight, FontWeight.w800, reason: text);
     }
-    expect(style(tester, '收藏中').fontWeight, FontWeight.w800);
-    for (final text in ['第三方许可证', '换个关键词再试。', '搜索收藏和所有源']) {
+    expect(style(tester, '换个关键词再试。').fontWeight, FontWeight.w700);
+    for (final text in ['第三方许可证', '搜索收藏和所有源']) {
       expect(style(tester, text).fontWeight, FontWeight.w600, reason: text);
     }
   });

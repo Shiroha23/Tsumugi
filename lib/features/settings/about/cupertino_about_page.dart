@@ -176,7 +176,10 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
         ),
         if (!licenses.hasValue)
           const SliverToBoxAdapter(
-            child: CupertinoSkeletonGroup(rowHeight: 64, leading: null),
+            child: CupertinoSkeletonGroup(
+              rowHeight: CupertinoGroup.rowHeight,
+              leading: null,
+            ),
           )
         else if (packages.isEmpty)
           SliverToBoxAdapter(

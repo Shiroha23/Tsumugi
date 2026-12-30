@@ -848,7 +848,6 @@ class _PendingSources extends ConsumerWidget {
         children: [
           for (final p in active)
             CupertinoGroupRow(
-              minHeight: 60,
               title: Text(p.name),
               subtitle: Text(
                 context.l10n.updatesBadge(
@@ -874,7 +873,6 @@ class _PendingSources extends ConsumerWidget {
             ),
           for (final p in dismissed)
             CupertinoGroupRow(
-              minHeight: 60,
               title: Text(p.name),
               subtitle: Text(context.l10n.ignoredVersion(p.version)),
               trailing: CupertinoActionButton(

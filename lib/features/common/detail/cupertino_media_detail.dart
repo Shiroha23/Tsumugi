@@ -460,6 +460,7 @@ class _CupertinoDetail extends ConsumerWidget {
               label: descending
                   ? context.l10n.descending
                   : context.l10n.ascending,
+              small: true,
               alignment: AlignmentDirectional.centerEnd,
               onPressed: onToggleOrder,
             ),

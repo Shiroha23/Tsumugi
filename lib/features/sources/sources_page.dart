@@ -248,7 +248,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
           icon: Icons.extension_outlined,
           title: context.l10n.noSources,
           description: context.l10n.noSourcesHint,
-          actions: [CupertinoImportButton(onInstalled: _showInstalled)],
+          primary: CupertinoImportButton(onInstalled: _showInstalled),
         ),
         AsyncValue(value: null, :final error?) => CupertinoStatusView(
           icon: Icons.error_outline_rounded,
@@ -262,7 +262,6 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         if (!sources.hasValue)
           const SliverToBoxAdapter(
             child: CupertinoSkeletonGroup(
-              rowHeight: 64,
               leading: Size(32, 32),
               leadingRadius: 8,
             ),
@@ -300,7 +299,6 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
         onContextMenu: showActions,
         child: Builder(
           builder: (row) => CupertinoGroupRow(
-            minHeight: 64,
             trailingInset: CupertinoGroupRow.switchInset,
             leading: SourceMonogram(name: source.name, size: 32),
             title: Text(
@@ -312,7 +310,12 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
               _loadError(source, context.l10n) ??
                   (cleared
                       ? context.l10n.cookiesCleared
-                      : _sourceSubtitle(source, status, context.l10n)),
+                      : _sourceSubtitle(
+                          source,
+                          status,
+                          context.l10n,
+                          engine: false,
+                        )),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: m == null
@@ -986,13 +989,14 @@ String? _loadError(InstalledSource source, AppLocalizations l10n) =>
 String _sourceSubtitle(
   InstalledSource source,
   SourceRepositoryStatus? status,
-  AppLocalizations l10n,
-) {
+  AppLocalizations l10n, {
+  bool engine = true,
+}) {
   final m = source.manifest;
   final host = m == null ? null : Uri.tryParse(m.baseUrl)?.host;
   return [
     'v${source.version}',
-    if (m != null) m.engine.label(l10n),
+    if (engine && m != null) m.engine.label(l10n),
     if (host != null && host.isNotEmpty) host,
     if (m?.nsfw ?? false) 'NSFW',
     if (!source.enabled) l10n.disabled,

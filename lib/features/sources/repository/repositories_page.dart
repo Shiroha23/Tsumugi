@@ -196,13 +196,11 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         icon: Icons.inventory_2_outlined,
         title: context.l10n.noRepositories,
         description: context.l10n.repoTrustNote,
-        actions: [
-          CupertinoActionButton(
-            style: CupertinoActionStyle.prominent,
-            label: context.l10n.addRepository,
-            onPressed: _add,
-          ),
-        ],
+        primary: CupertinoActionButton(
+          style: CupertinoActionStyle.prominent,
+          label: context.l10n.addRepository,
+          onPressed: _add,
+        ),
       ),
       AsyncValue(value: null, :final error?) => CupertinoStatusView(
         icon: Icons.error_outline_rounded,
@@ -262,7 +260,6 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         const SliverToBoxAdapter(
           child: CupertinoSkeletonGroup(
             rows: 3,
-            rowHeight: 64,
             leading: Size(30, 30),
             leadingRadius: 8,
           ),
@@ -284,7 +281,6 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
       child: AppActionRegion(
         onContextMenu: showActions,
         child: CupertinoGroupRow(
-          minHeight: 64,
           leading: const CupertinoIconTile(
             icon: Icons.inventory_2_outlined,
             color: CupertinoColors.systemGrey,

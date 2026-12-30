@@ -169,7 +169,7 @@ void main() {
       matching: find.byType(DecoratedBox),
     );
     expect(dots, findsNWidgets(3));
-    expect(tester.getSize(dots.first), const Size.square(7));
+    expect(tester.getSize(dots.first), const Size.square(8));
     // 页码点居中放在底部，标题在它上方（HIG「Page controls」）。
     final dotsRect = tester
         .getRect(dots.first)
@@ -268,8 +268,8 @@ void main() {
   });
 
   for (final (name, size, gutter, cardWidth) in [
-    ('竖屏', _portrait, 24.0, 181.0),
-    ('横屏', _landscape, 32.0, null),
+    ('竖屏', _portrait, 20.0, 183.0),
+    ('横屏', _landscape, 20.0, null),
   ]) {
     testWidgets('iPad $name：横幅 220，排行与网格都是一行，三行逐列对齐', (tester) async {
       final app = await _open(tester, _app(home), size: size);
@@ -409,7 +409,7 @@ void main() {
     );
     final tabs = find.byType(AppSegmented<int>);
     expect(tester.getSize(tabs).width, 420);
-    expect(tester.getRect(tabs).left, 24);
+    expect(tester.getRect(tabs).left, 20);
     await tester.tap(find.text('分类'));
     await tester.pump();
     await tester.pump();
