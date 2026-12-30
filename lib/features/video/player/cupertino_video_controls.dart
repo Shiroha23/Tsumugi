@@ -120,7 +120,6 @@ class CupertinoVideoControls extends StatelessWidget {
           ),
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
-            native: true,
             child: CupertinoControlButton(
               label: state.playing ? l10n.pause : l10n.play,
               onPressed: onPlayPause,
@@ -281,7 +280,6 @@ class CupertinoVideoTopBar extends StatelessWidget {
           children: [
             CupertinoGlass(
               style: CupertinoGlassStyle.dark,
-              native: true,
               child: CupertinoControlIcon(
                 label: context.l10n.exitFullScreen,
                 icon: Icons.close_rounded,
@@ -361,7 +359,6 @@ class CupertinoVideoInlineBar extends StatelessWidget {
       children: [
         CupertinoGlass(
           style: CupertinoGlassStyle.video,
-          native: true,
           child: CupertinoControlIcon(
             label: context.l10n.back,
             icon: Icons.arrow_back_ios_new_rounded,
@@ -371,7 +368,6 @@ class CupertinoVideoInlineBar extends StatelessWidget {
         if (menus.isNotEmpty)
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
-            native: true,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -447,7 +443,6 @@ class CupertinoVideoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoGlass(
     style: CupertinoGlassStyle.dark,
-    native: true,
     child: CupertinoControlButton(
       label: context.l10n.labelAndValue(label, text),
       onPressed: onPressed,

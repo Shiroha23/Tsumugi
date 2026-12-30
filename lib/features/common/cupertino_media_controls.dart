@@ -10,8 +10,8 @@ import '../../l10n/l10n.dart';
 
 // iOS 阅读器与播放器共用的浮动控件和表单（docs/design/ios.md §5.20–§5.22）。
 
-/// 浮动控件的底色：用底色加背景模糊代替系统的液态玻璃（§5.25）。
-/// iOS 26 起画面上的播放控件改用系统的，见 [CupertinoGlass.native]。
+/// 浮动控件的外观。底色与模糊只用于 iOS 26 以前；iOS 26 起是系统的液态玻璃，
+/// 见 [CupertinoGlass.native]。
 enum CupertinoGlassStyle {
   /// 漫画阅读、「深色」背景的小说阅读、横屏视频的顶部。
   dark(Color(0xB828282C), 16, Colors.white),
@@ -108,18 +108,24 @@ class CupertinoGlass extends StatelessWidget {
   const CupertinoGlass({
     super.key,
     required this.style,
-    this.native = false,
+    this.native = true,
     this.child,
   });
 
   final CupertinoGlassStyle style;
 
-  /// iOS 26 起改用系统的液态玻璃，固定深色；更早的系统不变。
+  /// iOS 26 起用系统的液态玻璃，深浅固定为 [style] 的，不随应用；更早的系统不变。
   final bool native;
 
-  /// 盖在很亮的画面上也要看得清白字（§5.20「材质」）。
+  /// 深色玻璃盖在很亮的画面上也要看得清白字（§5.20「材质」）。
   @visibleForTesting
   static const nativeTint = Color(0x9928282C);
+
+  /// 浅色玻璃平时不着色，「增强对比度」开启时不透明。
+  Color? _tint(bool highContrast) => switch (style) {
+    CupertinoGlassStyle.light => highContrast ? Colors.white : null,
+    _ => highContrast ? nativeTint.withValues(alpha: 1) : nativeTint,
+  };
 
   final Widget? child;
 
@@ -135,10 +141,10 @@ class CupertinoGlass extends StatelessWidget {
           child: CupertinoGlassSurface(
             radius: 22,
             capsule: true,
-            dark: true,
-            tint: MediaQuery.highContrastOf(context)
-                ? nativeTint.withValues(alpha: 1)
-                : nativeTint,
+            brightness: style == CupertinoGlassStyle.light
+                ? Brightness.light
+                : Brightness.dark,
+            tint: _tint(MediaQuery.highContrastOf(context)),
             child: child ?? const SizedBox.expand(),
           ),
         ),

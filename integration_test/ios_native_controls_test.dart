@@ -12,8 +12,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart' show OptionalMethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:material_ui/material_ui.dart' show Icons, MaterialApp, Scaffold;
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/features/common/cupertino_media_controls.dart';
+import 'package:tsumugi/features/common/cupertino_reader.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 
@@ -235,6 +237,8 @@ void main() {
     await _formSheet(tester, Brightness.dark);
   }, timeout: _limit);
 
+  testWidgets('阅读器的玻璃控件', _readers, timeout: _limit);
+
   testWidgets('读屏：无障碍树与触摸浏览', (tester) async {
     final state = await _open(tester);
     await tester.runAsync(() => _host('/tree', {'name': '$_device-home'}));
@@ -379,6 +383,113 @@ void main() {
 }
 
 /// 应用自己的底部表单（docs/design/ios.md §4.7）。
+/// 漫画与小说阅读器的控件盖在黑、白、彩色画面与各种阅读背景上（ios.md §5.21、§5.22）。
+Future<void> _readers(WidgetTester tester) async {
+  final focus = FocusNode();
+  addTearDown(focus.dispose);
+  Widget lines(Color color) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Text(
+      '海风把灯塔的门吹得吱呀作响，她踩着旋转楼梯往上走。' * 40,
+      style: TextStyle(fontSize: 19, height: 1.85, color: color),
+    ),
+  );
+  const dark = CupertinoGlassStyle.dark;
+  const light = CupertinoGlassStyle.light;
+  for (final (name, style, background, body) in [
+    ('comic-black', dark, const Color(0xFF000000), const SizedBox.expand()),
+    ('comic-white', dark, const Color(0xFFFFFFFF), const SizedBox.expand()),
+    (
+      'comic-color',
+      dark,
+      const Color(0xFF000000),
+      Column(
+        children: [
+          for (var i = 0; i < 12; i++)
+            Expanded(
+              child: ColoredBox(
+                color: HSVColor.fromAHSV(1, i * 67 % 360, .6, .95).toColor(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+        ],
+      ),
+    ),
+    (
+      'novel-white',
+      light,
+      const Color(0xFFFFFFFF),
+      lines(const Color(0xFF222222)),
+    ),
+    (
+      'novel-beige',
+      light,
+      const Color(0xFFF5EFE0),
+      lines(const Color(0xFF3B352A)),
+    ),
+    (
+      'novel-dark',
+      dark,
+      const Color(0xFF1C1C1E),
+      lines(const Color(0xFFD1CCC0)),
+    ),
+  ]) {
+    Widget reader({required bool visible}) => MaterialApp(
+      // 应用取相反的外观，核对玻璃只跟着阅读背景。
+      theme: buildTheme(
+        style == light ? Brightness.dark : Brightness.light,
+        style: AppPlatformStyle.cupertino,
+      ),
+      home: AppPlatformStyleScope(
+        style: AppPlatformStyle.cupertino,
+        child: CupertinoReaderFrame(
+          key: ValueKey(name),
+          background: background,
+          pageTheme: buildTheme(
+            style == light ? Brightness.light : Brightness.dark,
+            style: AppPlatformStyle.cupertino,
+          ),
+          glass: style,
+          focusNode: focus,
+          onKeyEvent: (_, _) => KeyEventResult.ignored,
+          body: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              maxHeight: name.startsWith('novel') ? double.infinity : null,
+              child: body,
+            ),
+          ),
+          showControls: visible,
+          title: '示例作品',
+          subtitle: '第 12 话',
+          settingsIcon: Icons.tune_rounded,
+          onContents: () {},
+          onSettings: () {},
+          controls: CupertinoReaderBar(
+            glass: style,
+            value: 8,
+            max: 19,
+            divisions: 19,
+            sliderLabel: '页码',
+            start: '9',
+            startOf: (v) => '${v.round() + 1}',
+            end: '20',
+            widest: '20',
+            captionOf: (v) => '${v.round() + 1} / 20',
+            onSeek: (_) {},
+            onPrevious: () {},
+            onNext: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(reader(visible: false));
+    await _shot(tester, 'reader-$name-hidden');
+    await tester.pumpWidget(reader(visible: true));
+    await _shot(tester, 'reader-$name');
+  }
+}
+
 Future<void> _formSheet(WidgetTester tester, Brightness brightness) async {
   // 距屏幕边 8 处的同心圆角：iPhone 17e 的屏幕圆角为 47.33，应为 39.33。
   _report['concentric_radius'] = await tester.runAsync<double?>(

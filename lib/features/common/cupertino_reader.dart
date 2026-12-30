@@ -147,6 +147,8 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
                   bottom: math.max(16, padding.bottom),
                   child: CupertinoControlsFade(
                     visible: widget.showControls,
+                    // 系统的玻璃是原生视图，隐藏时留着。
+                    keepAlive: AppNativeControls.of(context),
                     child: MediaQuery.withClampedTextScaling(
                       maxScaleFactor: 1.3,
                       child: Theme(
