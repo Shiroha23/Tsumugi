@@ -118,6 +118,57 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('键盘弹出时，同步页最下面的输入框仍在键盘上方', (tester) async {
+    final app = harness();
+    app.router.go(MeRoutes.sync);
+    await app.pump(tester, size: const Size(390, 700));
+    addTearDown(tester.view.resetViewInsets);
+    final field = find.byType(EditableText).last;
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 336 * tester.view.devicePixelRatio,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(700 - 336));
+    await app.dispose(tester);
+  });
+
+  testWidgets('标签栏保留时，长列表能完整滚到它上方', (tester) async {
+    final app = harness();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 20; i++) {
+        await app.container
+            .read(historyRepositoryProvider)
+            .recordProgress(
+              LibraryItem(
+                sourceId: 'com.example.a',
+                itemId: '$i',
+                title: '作品$i',
+                mediaType: MediaType.comic,
+              ),
+              unitId: 'c1',
+              unitTitle: '第 1 话',
+            );
+      }
+    });
+    app.router.go(MeRoutes.history);
+    await app.pump(tester, size: _phone);
+    await tester.fling(
+      find.byType(CustomScrollView).hitTestable(),
+      const Offset(0, -3000),
+      8000,
+    );
+    await tester.pumpAndSettle();
+    final last = tester.getRect(find.byType(CupertinoGroupRow).last);
+    final bar = tester.getRect(find.byType(AppNavigationBar));
+    expect(last.bottom, lessThanOrEqualTo(bar.top));
+    expect(last.bottom, greaterThan(bar.top - 120));
+    await app.dispose(tester);
+  });
+
   testWidgets('源管理：开关、长按拖动排序、左滑删除要确认', (tester) async {
     final app = harness();
     await app.install(tester, [

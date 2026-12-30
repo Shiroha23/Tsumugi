@@ -12,11 +12,15 @@ import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/common/cover_action.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/downloads/download_routes.dart';
 import 'package:tsumugi/features/search/search_routes.dart';
+import 'package:tsumugi/features/sources/repository/repositories_page.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
+import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/app_page.dart';
-import 'package:tsumugi/shared/ui/cupertino_motion.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/widgets/app_route_page.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
@@ -352,11 +356,11 @@ void main() {
         return positions;
       }
 
-      testWidgets('$system：进入下级页时随旧页左移，返回时滑回；末尾按标签栏的高度留白', (tester) async {
+      testWidgets('$system：标签里的下级页都保留标签栏，换页时不动；末尾按标签栏的高度留白', (tester) async {
         final app = await open(tester);
-        final height = tester.getSize(bar).height;
-        final top = tester.getTopLeft(bar).dy;
-        expect(top, 844 - height);
+        final rest = tester.getRect(bar);
+        final height = rest.height;
+        expect(rest.bottom, 844);
         expect(
           MediaQuery.paddingOf(tester.element(find.text('历史'))).bottom,
           height,
@@ -370,22 +374,57 @@ void main() {
           );
         }
 
+        Future<void> still() async {
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 40));
+            expect(tester.getRect(bar), rest);
+          }
+          await tester.pumpAndSettle();
+          expect(tester.getRect(bar), rest);
+          expect(bar.hitTestable(), findsOneWidget);
+        }
+
         app.router.push(MeRoutes.history).ignore();
         await tester.pump();
         await tester.pump();
-        final out = await frames(tester, top);
-        expect(out.first, lessThan(0));
-        expect(out.last, lessThan(out.first));
-        expect(out.last, greaterThan(-390 * CupertinoMotion.parallax));
-        await tester.pumpAndSettle();
-        expect(bar, findsNothing);
-
+        await still();
+        expect(
+          MediaQuery.paddingOf(tester.element(find.text('还没有阅读记录'))).bottom,
+          height,
+        );
         app.router.pop();
         await tester.pump();
-        final back = await frames(tester, top);
-        expect(back.last, greaterThan(back.first));
+        await still();
+
+        for (final location in [
+          MeRoutes.downloads,
+          DownloadRoutes.item('com.example.a', 'x'),
+          MeRoutes.appearance,
+          MeRoutes.sync,
+          MeRoutes.licenses,
+          SourcesRoutes.manage,
+        ]) {
+          app.router.go(location);
+          await tester.pumpAndSettle();
+          expect(bar.hitTestable(), findsOneWidget, reason: location);
+          expect(tester.getRect(bar), rest, reason: location);
+        }
+
+        // 规则仓库没有自己的地址；再点一次当前标签，一直回到根页。
+        Navigator.of(tester.element(find.byType(SourcesPage)))
+            .push(
+              AppPageRoute<void>.imperative(
+                builder: (_) => const RepositoriesPage(),
+              ),
+            )
+            .ignore();
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(bar), Offset(0, top));
+        expect(find.byType(RepositoriesPage), findsOneWidget);
+        expect(tester.getRect(bar), rest);
+        tester.widget<AppNavigationBar>(bar).onDestinationSelected(1);
+        await tester.pumpAndSettle();
+        expect(find.byType(RepositoriesPage), findsNothing);
+        expect(app.router.state.uri.path, SourcesRoutes.launcher);
         await app.dispose(tester);
       });
 

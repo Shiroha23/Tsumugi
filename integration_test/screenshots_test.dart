@@ -562,7 +562,7 @@ void registerScreenshots({bool layoutOnly = false}) {
           'appearance': '/me/appearance',
           'about': '/me/about',
           if (cupertino) ...{
-            'download-item': '/downloads/com.example.comic/a',
+            'download-item': '/me/downloads/com.example.comic/a',
             'video': '/me/video',
             'licenses': '/me/about/licenses',
             // 手机上没有单独的路由，从源管理进入。

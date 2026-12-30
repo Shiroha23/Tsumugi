@@ -241,9 +241,8 @@ class _MaterialDownloadRow extends ConsumerWidget {
       url: item.item.cover,
       headers: item.item.coverHeaders,
     );
-    void open() => context.push(
-      DownloadRoutes.item(item.sourceId, item.itemId, inShell: true),
-    );
+    void open() =>
+        context.push(DownloadRoutes.item(item.sourceId, item.itemId));
     void showActions([Offset? position]) => runAppContextAction(
       context: context,
       title: item.item.title,

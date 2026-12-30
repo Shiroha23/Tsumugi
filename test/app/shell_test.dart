@@ -98,6 +98,7 @@ void main() {
     expect(r('/settings'), '/me');
     expect(r('/settings/about'), '/me/about');
     expect(r('/settings/sync?x=1'), '/me/sync?x=1');
+    expect(r('/downloads/a/x'), '/me/downloads/a/x');
     expect(r('/settingsx'), isNull);
     expect(r('/library'), isNull);
     expect(r('/search?q=星'), isNull);

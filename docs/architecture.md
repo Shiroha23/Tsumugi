@@ -509,13 +509,13 @@ docs/
      /sources/manage 源管理（原「源」页）：导入、规则仓库、启用、排序、更新、源菜单
 我的 /me             历史、下载、播放（视频）、WebDAV 同步、关于（原设置页并入）
      /me/history  /me/downloads  /me/video  /me/sync  /me/about
+     /me/downloads/:sourceId/:itemId  某作品的下载（旧地址 /downloads/... 重定向过来）
 
 外壳之外（根导航器）：
   搜索       /search?q=&type=      从任意搜索入口进入
   源应用     /source/:sourceId      （§5.1.1 / §5.1.2，路由不变）
   详情       /comic|novel|video/... （路由不变）
   阅读器 / 播放器                    （路由不变，始终全屏）
-  下载条目   /downloads/...         （路由不变；Android 与 Windows 在 /me/downloads/ 之下，保留外壳导航）
 ```
 
 - 外壳为 `StatefulShellRoute` 的 3 个分支：书架、源、我的。旧路径保留一个版本的重定向：`/explore` → `/sources`，`/settings` → `/me`，

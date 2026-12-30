@@ -185,7 +185,7 @@ void main() {
     await app.dispose(tester);
   }, variant: _ios);
 
-  testWidgets('标签栏随旧页左移，手指拖回时跟手，松手后一起滑回', (tester) async {
+  testWidgets('盖住外壳的页：标签栏随旧页左移，手指拖回时跟手，松手后一起滑回', (tester) async {
     final app = await _open(tester);
     final bar = find.byType(AppNavigationBar);
     final rest = tester.getTopLeft(bar);
@@ -194,7 +194,8 @@ void main() {
       expect(tester.getTopLeft(bar).dy, rest.dy);
     }
 
-    await _push(tester, app);
+    unawaited(app.router.push('/comic/com.example.a/1'));
+    await _start(tester);
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 40));
       together();

@@ -9,7 +9,6 @@ import '../shared/ui/app_icons.dart';
 import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/window_class.dart';
-import 'root_tab_bar.dart';
 import 'sidebar.dart';
 import '../l10n/l10n.dart';
 
@@ -50,19 +49,23 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _searchFocus = FocusNode(debugLabel: 'sidebar-search');
-  final _rootMotion = RootPageMotion();
 
   @override
   void dispose() {
-    _rootMotion.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
-  void _goBranch(int index, {bool reset = false}) => widget.shell.goBranch(
-    index,
-    initialLocation: reset || index == widget.shell.currentIndex,
-  );
+  void _goBranch(int index, {bool reset = false}) {
+    final again = index == widget.shell.currentIndex;
+    if (again) {
+      // 规则仓库等页没有自己的地址，换地址收不掉它们。
+      widget.shell.route.branches[index].navigatorKey.currentState?.popUntil(
+        (route) => route.settings is Page,
+      );
+    }
+    widget.shell.goBranch(index, initialLocation: reset || again);
+  }
 
   static const _searchTab = 3;
 
@@ -109,32 +112,19 @@ class _AppShellState extends State<AppShell> {
         : Scaffold(
             // 内容从标签栏下面滚过，各页按安全区在末尾留白。
             extendBody: true,
-            body: RootPageMotionScope(motion: _rootMotion, child: widget.shell),
-            bottomNavigationBar: RootTabBar(
-              motion: _rootMotion,
-              navigator: widget
-                  .shell
-                  .route
-                  .branches[widget.shell.currentIndex]
-                  .navigatorKey,
-              visible: const {
-                '/library',
-                '/sources',
-                '/me',
-                SearchRoutes.tab,
-              }.contains(widget.location),
-              child: AppNavigationBar(
-                selectedIndex: widget.shell.currentIndex,
-                onDestinationSelected: _selectTab,
-                destinations: [
-                  for (final d in AppShell._destinations(context.l10n))
-                    AppNavigationDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selected),
-                      label: d.label,
-                    ),
-                ],
-              ),
+            body: widget.shell,
+            // 标签里的下级页也保留标签栏（ios.md §3.1）。
+            bottomNavigationBar: AppNavigationBar(
+              selectedIndex: widget.shell.currentIndex,
+              onDestinationSelected: _selectTab,
+              destinations: [
+                for (final d in AppShell._destinations(context.l10n))
+                  AppNavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selected),
+                    label: d.label,
+                  ),
+              ],
             ),
           );
     return CallbackShortcuts(

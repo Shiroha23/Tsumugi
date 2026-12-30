@@ -55,14 +55,14 @@ void main() {
       '/me/history',
       '/me/appearance',
       SourcesRoutes.manage,
-      DownloadRoutes.item(_a, 'x', inShell: true),
+      DownloadRoutes.item(_a, 'x'),
     ]) {
       app.router.go(location);
       await tester.pumpAndSettle();
       expect(bar.hitTestable(), findsOneWidget, reason: location);
     }
     // 旧的下载章节地址重定向到新地址。
-    app.router.go(DownloadRoutes.item(_a, 'x'));
+    app.router.go('/downloads/$_a/x');
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/me/downloads/$_a/x');
     await app.dispose(tester);

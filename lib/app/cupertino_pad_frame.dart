@@ -59,8 +59,6 @@ PadEntry? padEntryOf(String path) {
   }
   final item = path == SearchRoutes.path || path == SearchRoutes.tab
       ? PadItem.search
-      : path.startsWith('/downloads/')
-      ? PadItem.downloads
       : switch (sidebarSelection(path)) {
           SidebarItem.library => PadItem.library,
           SidebarItem.history => PadItem.history,

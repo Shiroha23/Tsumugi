@@ -106,9 +106,8 @@ class DownloadsList extends ConsumerWidget {
                 unit.status == DownloadStatus.queued,
           )
           .toList();
-      void open() => context.push(
-        DownloadRoutes.item(item.sourceId, item.itemId, inShell: true),
-      );
+      void open() =>
+          context.push(DownloadRoutes.item(item.sourceId, item.itemId));
 
       final completed = context.l10n.unitsOf(
         unitKind(item.item.mediaType),

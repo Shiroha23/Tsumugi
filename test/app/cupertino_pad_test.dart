@@ -82,7 +82,7 @@ void main() {
     expect(item(SourcesRoutes.repositories), PadItem.manage);
     expect(item(MeRoutes.history), PadItem.history);
     expect(item(MeRoutes.downloads), PadItem.downloads);
-    expect(item('/downloads/$_a/x'), PadItem.downloads);
+    expect(item('/me/downloads/$_a/x'), PadItem.downloads);
     expect(item(MeRoutes.about), PadItem.me);
     expect(padEntryOf('/source/$_a/page/x'), (
       item: PadItem.source,

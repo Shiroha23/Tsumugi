@@ -187,7 +187,7 @@ void main() {
     expect(breadcrumb, findsNothing);
 
     // 旧地址也进入外壳，直接打开后仍可用标题栏返回下载列表。
-    app.router.go(DownloadRoutes.item(_source, _itemId));
+    app.router.go('/downloads/$_source/${Uri.encodeComponent(_itemId)}');
     await tester.pumpAndSettle();
     expect(doneRow, findsOneWidget);
     expect(app.router.canPop(), isTrue);
@@ -201,7 +201,7 @@ void main() {
   testWidgets('Fluent 下载章节很多时只构建可见的行', (tester) async {
     final app = _itemApp(AppPlatformStyle.fluent, chapters: 500);
     await app.pump(tester, size: const Size(1280, 800));
-    app.router.go(DownloadRoutes.item(_source, _itemId, inShell: true));
+    app.router.go(DownloadRoutes.item(_source, _itemId));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FluentCardRow, '第一话'), findsOneWidget);
     // 视口高 800、行高 68：只应构建可见行与少量缓存行，而不是全部 500 行。
@@ -417,7 +417,7 @@ void main() {
   testWidgets('Android 下载章节继续使用 AppListTile', (tester) async {
     final app = _itemApp(AppPlatformStyle.material);
     await app.pump(tester, size: const Size(400, 800));
-    app.router.go(DownloadRoutes.item(_source, _itemId, inShell: true));
+    app.router.go(DownloadRoutes.item(_source, _itemId));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppListTile, '第一话'), findsOneWidget);
     await app.dispose(tester);

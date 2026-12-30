@@ -66,7 +66,6 @@ GoRouter router(Ref ref) {
   final rootKey = ref.watch(rootNavigatorKeyProvider);
   final style = ref.watch(routerPlatformStyleProvider);
   final fluent = style == AppPlatformStyle.fluent;
-  final material = style == AppPlatformStyle.material;
   final cupertino = style == AppPlatformStyle.cupertino;
   // Windows 的导航窗格与 iPad 的侧边栏固定不动，页面在内层导航器里切换；
   // 阅读器与播放页盖住整个窗口。
@@ -184,15 +183,15 @@ GoRouter router(Ref ref) {
                     pageBuilder: (_, state) =>
                         _page(state, const DownloadsPage()),
                     routes: [
-                      // 安卓的二级页都保留底部导航栏（docs/design/android.md §9.1 第 5 项）。
-                      if (material)
-                        GoRoute(
-                          path: DownloadRoutes.itemChildPattern,
-                          pageBuilder: (_, state) => _page(
-                            state,
-                            downloadItemPage(state.pathParameters),
-                          ),
+                      // 二级页都保留底部导航栏（docs/design/android.md §9.1 第 5 项、
+                      // ios.md §3.1）。
+                      GoRoute(
+                        path: DownloadRoutes.itemChildPattern,
+                        pageBuilder: (_, state) => _page(
+                          state,
+                          downloadItemPage(state.pathParameters),
                         ),
+                      ),
                     ],
                   ),
                 ],
@@ -348,13 +347,6 @@ GoRouter router(Ref ref) {
         ),
       ],
     ),
-    // M6 下载：一个条目的下载章节（「我的 › 下载」进入）。
-    if (!fluent && !material)
-      GoRoute(
-        path: DownloadRoutes.itemPattern,
-        pageBuilder: (_, state) =>
-            _page(state, downloadItemPage(state.pathParameters)),
-      ),
     // M2 漫画：详情（搜索 / 详情会话）。itemId、unitId 经 URL 编码，见 ComicRoutes。
     GoRoute(
       path: ComicRoutes.detailPattern,
@@ -431,11 +423,7 @@ GoRouter router(Ref ref) {
       BackRouteObserver(),
       ...AppNativeControls.navigatorObservers(style),
     ],
-    redirect: (_, state) => legacyRedirect(
-      state.uri,
-      fluent: fluent,
-      downloadsInShell: fluent || material,
-    ),
+    redirect: (_, state) => legacyRedirect(state.uri, fluent: fluent),
     routes: fluent
         ? [
             ShellRoute(
@@ -471,13 +459,9 @@ GoRouter router(Ref ref) {
 }
 
 /// 五个标签时期的旧地址重定向到 architecture §4.7 的新地址（保留一个版本）：
-/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口；下载章节页在外壳内的平台
-/// （[downloadsInShell]）重定向旧的下载章节地址。旧的视频播放地址重定向到新地址。
-String? legacyRedirect(
-  Uri uri, {
-  bool fluent = false,
-  bool downloadsInShell = false,
-}) {
+/// `/explore` → 源入口，`/settings[/…]` → `/me[/…]`。Fluent 也重定向旧源入口。
+/// 旧的下载章节地址与视频播放地址重定向到新地址。
+String? legacyRedirect(Uri uri, {bool fluent = false}) {
   if (VideoRoutes.fromLegacy(uri) case final target?) return target;
   const settings = '/settings';
   final path = uri.path;
@@ -486,9 +470,7 @@ String? legacyRedirect(
     target = fluent ? SourcesRoutes.manage : SourcesRoutes.launcher;
   } else if (path == settings || path.startsWith('$settings/')) {
     target = '${MeRoutes.root}${path.substring(settings.length)}';
-  } else if (downloadsInShell &&
-      path.startsWith('/downloads/') &&
-      uri.pathSegments.length == 3) {
+  } else if (path.startsWith('/downloads/') && uri.pathSegments.length == 3) {
     target = '${MeRoutes.root}$path';
   } else {
     return null;
