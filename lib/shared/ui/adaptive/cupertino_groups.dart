@@ -41,12 +41,16 @@ class CupertinoGroup extends StatelessWidget {
   }
 }
 
-Widget _groupColumn(List<Widget> children) => Column(
+Widget _groupColumn(List<Widget> children, {EdgeInsets? plain}) => Column(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.stretch,
   children: [
     for (final (index, child) in children.indexed)
-      _CupertinoGroupScope(last: index == children.length - 1, child: child),
+      _CupertinoGroupScope(
+        last: index == children.length - 1,
+        plain: plain,
+        child: child,
+      ),
   ],
 );
 
@@ -86,21 +90,9 @@ class CupertinoSliverGroup extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     this.onReorder,
-  }) : _card = false;
+  });
 
-  /// 内容页（白底）上的长列表：外观同 [CupertinoCard]。
-  const CupertinoSliverGroup.card({
-    super.key,
-    required this.itemCount,
-    required this.itemBuilder,
-  }) : _card = true,
-       title = null,
-       footer = null,
-       onReorder = null;
-
-  final bool _card;
-
-  Radius get _radius => Radius.circular(_card ? 12 : 22);
+  static const _radius = Radius.circular(22);
 
   final String? title;
   final String? footer;
@@ -123,11 +115,10 @@ class CupertinoSliverGroup extends StatelessWidget {
     item = _CupertinoGroupScope(last: last, child: item);
     // 底色画在整组后面，这里只防止按下的底色超出圆角。
     if (first || last) {
-      final radius = _radius;
       item = ClipRSuperellipse(
         borderRadius: BorderRadius.vertical(
-          top: first ? radius : Radius.zero,
-          bottom: last ? radius : Radius.zero,
+          top: first ? _radius : Radius.zero,
+          bottom: last ? _radius : Radius.zero,
         ),
         child: item,
       );
@@ -143,11 +134,8 @@ class CupertinoSliverGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _card
-        ? AppColors.of(context).card
-        : c.CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-            context,
-          );
+    final color = c.CupertinoColors.secondarySystemGroupedBackground
+        .resolveFrom(context);
     return SliverMainAxisGroup(
       slivers: [
         if (title case final title?)
@@ -155,7 +143,7 @@ class CupertinoSliverGroup extends StatelessWidget {
         DecoratedSliver(
           decoration: ShapeDecoration(
             color: color,
-            shape: RoundedSuperellipseBorder(
+            shape: const RoundedSuperellipseBorder(
               borderRadius: BorderRadius.all(_radius),
             ),
           ),
@@ -413,34 +401,77 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction> {
 
 /// 内容页上的单行卡片：圆角 12，里面是一行 [CupertinoGroupRow]（§4.3「卡片行」）。
 class CupertinoCard extends StatelessWidget {
-  CupertinoCard({super.key, required Widget child}) : children = [child];
+  const CupertinoCard({super.key, required this.child});
 
-  /// 几行共用一张卡片，行间有分隔线。行数可能很多时用 [CupertinoSliverGroup.card]。
-  const CupertinoCard.rows({super.key, required this.children});
-
-  final List<Widget> children;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => ClipRSuperellipse(
     borderRadius: const BorderRadius.all(Radius.circular(12)),
     child: ColoredBox(
       color: AppColors.of(context).card,
-      child: _groupColumn(children),
+      child: _CupertinoGroupScope(last: true, child: child),
     ),
   );
 }
 
+/// 内容页上的列表：直接铺在页面上，没有底色与圆角，只有行间的分隔线（§4.3「内容页列表」）。
+/// 要占满页面宽度：左右边距由各行自己留出，按下的底色才能铺到屏幕边缘。
+/// 行数可能很多时用 [CupertinoSliverPlainList]。
+class CupertinoPlainList extends StatelessWidget {
+  const CupertinoPlainList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) =>
+      _groupColumn(children, plain: cupertinoPageInsets(context));
+}
+
+/// 与 [CupertinoPlainList] 同样外观的 sliver，只构建可见的行。
+class CupertinoSliverPlainList extends StatelessWidget {
+  const CupertinoSliverPlainList({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = cupertinoPageInsets(context);
+    return SliverList.builder(
+      itemCount: itemCount,
+      itemBuilder: (context, index) => _CupertinoGroupScope(
+        last: index == itemCount - 1,
+        plain: insets,
+        child: itemBuilder(context, index),
+      ),
+    );
+  }
+}
+
 /// 行在分组里的位置：最后一行没有分隔线。
 class _CupertinoGroupScope extends InheritedWidget {
-  const _CupertinoGroupScope({required this.last, required super.child});
+  const _CupertinoGroupScope({
+    required this.last,
+    this.plain,
+    required super.child,
+  });
 
   final bool last;
+
+  /// 非空时是内容页列表里的行，值为页面边距：内容与分隔线都到边距为止。
+  final EdgeInsets? plain;
 
   static _CupertinoGroupScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_CupertinoGroupScope>();
 
   @override
-  bool updateShouldNotify(_CupertinoGroupScope old) => old.last != last;
+  bool updateShouldNotify(_CupertinoGroupScope old) =>
+      old.last != last || old.plain != plain;
 }
 
 /// 行外层提供的读屏操作（左滑）。读屏聚焦的是行自己的节点，
@@ -529,7 +560,7 @@ class CupertinoGroupRow extends StatefulWidget {
   final bool enabled;
   final double minHeight;
 
-  /// 左内边距。
+  /// 左内边距。内容页列表里左右都改用页面边距。
   final double inset;
 
   /// 右内边距；行尾是触控区 44 的小图标时为 9，让图标右缘仍距边 16。
@@ -576,7 +607,9 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final onLongPress = row.enabled ? row.onLongPress : null;
     final pressed = _pressed && (onTap != null || onLongPress != null);
     final body = TextStyle(fontSize: 17, height: 22 / 17, color: colors.text);
-    final last = _CupertinoGroupScope.maybeOf(context)?.last ?? true;
+    final scope = _CupertinoGroupScope.maybeOf(context);
+    final last = scope?.last ?? true;
+    final plain = scope?.plain;
     final stacked = cupertinoLargeText(context);
     // 辅助功能字号下，文字与文字按钮换到标题下一行，标题也不再截断（§8）。
     final below =
@@ -617,7 +650,9 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
 
     Widget line(double width) => Container(
       constraints: BoxConstraints(minHeight: row.minHeight),
-      padding: EdgeInsetsDirectional.only(end: row.trailingInset),
+      padding: EdgeInsetsDirectional.only(
+        end: plain == null ? row.trailingInset : 0,
+      ),
       decoration: row.fullDivider ? null : divider,
       child: Row(
         spacing: 8,
@@ -699,7 +734,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               ),
             )
           : null,
-      padding: EdgeInsetsDirectional.only(start: row.inset),
+      padding: plain ?? EdgeInsetsDirectional.only(start: row.inset),
       child: Container(
         decoration: row.fullDivider ? divider : null,
         child: Row(

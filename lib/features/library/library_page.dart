@@ -621,9 +621,9 @@ class _ContinueSection extends ConsumerWidget {
   Widget _cupertino(BuildContext context, List<ItemProgress>? recent) {
     final insets = cupertinoPageInsets(context);
     final text = MediaQuery.textScalerOf(context);
-    // 上下内边距 20 + 封面 64；文字放大后按文字高度撑开。
+    // 上下内边距 20 + 封面 56；文字放大后按文字高度撑开。
     final lines = text.scale(20).ceil() + text.scale(18).ceil();
-    final height = 20 + math.max<double>(64, lines + 3 + 8);
+    final height = 20 + math.max<double>(56, lines + 3 + 8);
     // 辅助功能字号下加宽，否则标题只剩一两个字（§8）。
     final cardWidth = cupertinoLargeText(context)
         ? math.min(
@@ -865,7 +865,9 @@ class _ContinueCard extends ConsumerWidget {
             spacing: 12,
             children: [
               CoverImage(
-                width: 48,
+                width: cupertino ? 56 : 48,
+                aspectRatio: cupertino ? 1 : 3 / 4,
+                blurFill: cupertino,
                 borderRadius: BorderRadius.circular(cupertino ? 6 : 10),
                 sourceId: p.sourceId,
                 url: p.item.cover,

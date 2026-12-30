@@ -10,7 +10,6 @@ import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/skeleton.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
@@ -186,15 +185,17 @@ class _SearchItemFeedState extends State<SearchItemFeed> {
                 SliverFillRemaining(hasScrollBody: false, child: placeholder)
               else if (widget.list && cupertino)
                 SliverPadding(
-                  padding: searchItemGridInsets(context).copyWith(
-                    top: 0,
-                    bottom: loading || error != null ? 0 : null,
+                  padding: EdgeInsets.only(
+                    bottom: loading || error != null
+                        ? 0
+                        : searchItemGridInsets(context).bottom,
                   ),
                   sliver: initialLoading
-                      ? const SliverToBoxAdapter(
-                          child: SkeletonBox(height: 384, radius: 12),
+                      ? CupertinoSliverPlainList(
+                          itemCount: 8,
+                          itemBuilder: (_, _) => const SearchItemRowSkeleton(),
                         )
-                      : CupertinoSliverGroup.card(
+                      : CupertinoSliverPlainList(
                           itemCount: feed.items.length,
                           itemBuilder: (_, i) => SearchItemTile(
                             sourceId: widget.sourceId,

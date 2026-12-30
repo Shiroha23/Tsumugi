@@ -160,7 +160,12 @@ void main() {
     expect(find.text('继续阅读 · 第 12 话'), findsOneWidget);
 
     expect(find.text('已下载'), findsOneWidget);
-    expect(tester.getSize(find.byType(CupertinoGroupRow).first).height, 48);
+    expect(
+      tester.getSize(find.byType(CupertinoGroupRow).first),
+      const Size(390, 48),
+    );
+    expect(tester.getRect(find.text('已下载')).right, 390 - 16);
+    expect(find.byType(CupertinoCard), findsNothing);
     await tester.tap(find.text('正序'));
     await tester.pumpAndSettle();
     expect(find.text('倒序'), findsOneWidget);

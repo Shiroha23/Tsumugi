@@ -76,7 +76,6 @@ class AppearancePage extends ConsumerWidget {
       children: [
         CupertinoGroup(
           key: const ValueKey('appearance-theme-mode'),
-          title: context.l10n.theme,
           footer: context.l10n.themeAutomaticNote,
           children: [
             for (final (mode, label) in [

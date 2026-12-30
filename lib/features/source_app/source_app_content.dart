@@ -519,26 +519,22 @@ class SourceAppContent extends StatelessWidget {
         );
       }
       if (cupertino) {
-        return Padding(
-          padding: insets,
-          child: items == null
-              ? SkeletonBox(
-                  height: 64.0 * section.displayLimit.clamp(1, 3),
-                  radius: 12,
-                )
-              : CupertinoCard.rows(
-                  children: [
-                    for (final (index, item) in items.indexed)
-                      SearchItemTile(
-                        sourceId: source.id,
-                        type: source.type,
-                        item: item,
-                        rank: ranking ? index + 1 : null,
-                        wideRank: items.length >= 100,
-                        onTap: () => _openItem(context, item),
-                      ),
-                  ],
+        return CupertinoPlainList(
+          children: [
+            if (items == null)
+              for (var i = 0; i < section.displayLimit.clamp(1, 3); i++)
+                const SearchItemRowSkeleton()
+            else
+              for (final (index, item) in items.indexed)
+                SearchItemTile(
+                  sourceId: source.id,
+                  type: source.type,
+                  item: item,
+                  rank: ranking ? index + 1 : null,
+                  wideRank: items.length >= 100,
+                  onTap: () => _openItem(context, item),
                 ),
+          ],
         );
       }
       final count = items?.length ?? section.displayLimit.clamp(1, 4);

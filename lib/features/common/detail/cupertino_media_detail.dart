@@ -172,33 +172,31 @@ class _CupertinoDetailFrame extends StatelessWidget {
               child: CupertinoStatusView(icon: Icons.list, title: empty),
             ),
           )
+        else if (compact)
+          CupertinoSliverPlainList(
+            itemCount: unitCount,
+            itemBuilder: (context, i) => unitBuilder(context, i, grid: false),
+          )
         else
           SliverPadding(
             padding: insets,
-            sliver: compact
-                ? CupertinoSliverGroup.card(
-                    itemCount: unitCount,
-                    itemBuilder: (context, i) =>
-                        unitBuilder(context, i, grid: false),
-                  )
-                : SliverGrid.builder(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      // 一行标题加上下各 13；大字号时右侧的文字在标题下一行，
-                      // 英文的「读到第几页」一行放不下，留两行。
-                      mainAxisExtent:
-                          26 +
-                          scaler.scale(17) * 22 / 17 +
-                          (cupertinoLargeText(context)
-                              ? 2 + scaler.scale(13) * 22 / 17 * noteLines
-                              : 0),
-                    ),
-                    itemCount: unitCount,
-                    itemBuilder: (context, i) =>
-                        unitBuilder(context, i, grid: true),
-                  ),
+            sliver: SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                // 一行标题加上下各 13；大字号时右侧的文字在标题下一行，
+                // 英文的「读到第几页」一行放不下，留两行。
+                mainAxisExtent:
+                    26 +
+                    scaler.scale(17) * 22 / 17 +
+                    (cupertinoLargeText(context)
+                        ? 2 + scaler.scale(13) * 22 / 17 * noteLines
+                        : 0),
+              ),
+              itemCount: unitCount,
+              itemBuilder: (context, i) => unitBuilder(context, i, grid: true),
+            ),
           ),
         SliverPadding(
           padding: EdgeInsets.only(

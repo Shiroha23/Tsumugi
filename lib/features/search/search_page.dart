@@ -697,11 +697,13 @@ class _ShelfMatchTile extends ConsumerWidget {
     return CupertinoCard(
       child: CupertinoGroupRow(
         key: ValueKey('search-shelf-${item.sourceId}-${item.itemId}'),
-        minHeight: 74,
+        minHeight: 76,
         inset: 10,
         trailingInset: 10,
         leading: CoverImage(
-          width: 40,
+          width: 56,
+          aspectRatio: 1,
+          blurFill: true,
           borderRadius: BorderRadius.circular(6),
           sourceId: item.sourceId,
           url: item.cover,

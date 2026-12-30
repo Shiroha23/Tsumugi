@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/image/source_image.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -76,6 +77,13 @@ void main() {
         tester.getRect(empty).top,
         greaterThan(tester.getRect(card).bottom),
       );
+      if (style == AppPlatformStyle.cupertino) {
+        final cover = find.descendant(
+          of: card,
+          matching: find.byType(CoverImage),
+        );
+        expect(tester.getSize(cover), const Size.square(56));
+      }
       await shot(tester, find.byKey(videoShotBoundary), 'library-empty-$name');
       final import = find.text('导入源');
       await tester.ensureVisible(import);

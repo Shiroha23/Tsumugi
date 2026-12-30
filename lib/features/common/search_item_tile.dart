@@ -59,28 +59,28 @@ class SearchItemTile extends StatelessWidget {
   final MediaType type;
   final VoidCallback? onTap;
 
-  /// iOS 排行卡片里的名次，其他平台忽略。
+  /// iOS 排行列表里的名次，其他平台忽略。
   final int? rank;
 
   /// 榜单有三位数的名次时加宽名次列。
   final bool wideRank;
 
-  /// iOS 卡片里的一行（docs/design/ios.md §4.3、§5.19）。
+  /// iOS 内容页列表里的一行（docs/design/ios.md §4.3、§5.19）。
   Widget _cupertino(BuildContext context, VoidCallback onTap) {
     final colors = AppColors.of(context);
     final cover = CoverImage(
       sourceId: sourceId,
       url: item.cover,
       headers: item.coverHeaders,
-      width: 36,
+      width: 56,
+      aspectRatio: 1,
+      blurFill: true,
       borderRadius: BorderRadius.circular(6),
     );
     final supporting = [?item.subtitle, ...item.tags].join(' · ');
     final rank = this.rank;
     return CupertinoGroupRow(
-      minHeight: 64,
-      inset: rank == null ? 16 : 14,
-      trailingInset: rank == null ? 16 : 14,
+      minHeight: 72,
       fullDivider: rank != null,
       leading: rank == null
           ? cover
@@ -150,6 +150,19 @@ class SearchItemTile extends StatelessWidget {
       onTap: open,
     );
   }
+}
+
+/// iOS 内容页列表里一行的占位，尺寸与 [SearchItemTile] 相同。
+class SearchItemRowSkeleton extends StatelessWidget {
+  const SearchItemRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const CupertinoGroupRow(
+    minHeight: 72,
+    leading: SkeletonBox(width: 56, height: 56, radius: 6),
+    title: SkeletonLine(),
+    subtitle: SkeletonLine(width: 88),
+  );
 }
 
 const searchItemTileSkeleton = SkeletonTile(

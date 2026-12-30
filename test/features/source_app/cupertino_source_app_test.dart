@@ -201,7 +201,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('手机只有排行时为行高 64 的卡片，骨架为三行高的底；只有网格时为多行', (tester) async {
+  testWidgets('手机只有排行时为行高 72 的列表，骨架为三行；只有网格时为多行', (tester) async {
     final gate = Completer<void>();
     var app = await _open(
       tester,
@@ -213,17 +213,20 @@ void main() {
         return _data(request);
       },
     );
-    final skeleton = find.byWidgetPredicate(
-      (widget) => widget is SkeletonBox && widget.height == 192,
-    );
-    final box = tester.getRect(skeleton);
-    expect(box.width, 358);
+    final skeleton = find.byType(SearchItemRowSkeleton);
+    expect(skeleton, findsNWidgets(3));
+    final box = tester.getRect(skeleton.first);
     gate.complete();
     await tester.pumpAndSettle();
     final rows = find.byType(SearchItemTile);
     expect(rows, findsNWidgets(5));
-    expect(tester.getRect(rows.first).topLeft, box.topLeft);
-    expect(tester.getSize(rows.first), const Size(358, 64));
+    expect(tester.getRect(rows.first), box);
+    // 按下的底色铺满屏宽，内容留出页面边距。
+    expect(box.size, const Size(390, 72));
+    expect(
+      find.ancestor(of: rows.first, matching: find.byType(ClipRSuperellipse)),
+      findsNothing,
+    );
     final accent = AppColors.of(tester.element(rows.first)).accent;
     for (final (rank, top) in [('3', true), ('4', false)]) {
       final number = find.descendant(of: rows, matching: find.text(rank));
@@ -234,9 +237,9 @@ void main() {
       of: rows.first,
       matching: find.byType(CoverImage),
     );
-    expect(tester.getRect(number).left, 16 + 14);
-    expect(tester.getSize(cover), const Size(36, 48));
-    expect(tester.getRect(cover).left, 16 + 14 + 20 + 12);
+    expect(tester.getRect(number).left, 16);
+    expect(tester.getSize(cover), const Size(56, 56));
+    expect(tester.getRect(cover).left, 16 + 20 + 12);
     expect(find.text('连载中 · 奇幻'), findsNWidgets(5));
     expect(
       tester.getSemantics(rows.first).label,
@@ -451,7 +454,13 @@ void main() {
     );
     expect(find.text('在示例漫画中 · 已加载 20 个结果'), findsOneWidget);
     final row = find.widgetWithText(SearchItemTile, '星0');
-    expect(tester.getSize(row), const Size(358, 64));
+    expect(tester.getSize(row), const Size(390, 72));
+    expect(
+      tester.getRect(
+        find.descendant(of: row, matching: find.byType(CoverImage)),
+      ),
+      tester.getTopLeft(row) + const Offset(16, 8) & const Size.square(56),
+    );
     await tester.drag(
       find.byType(CustomScrollView).last,
       const Offset(0, -2000),
