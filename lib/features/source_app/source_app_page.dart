@@ -9,6 +9,7 @@ import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/page_refresh.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -245,167 +246,176 @@ class SourceAppPage extends ConsumerWidget {
       onPopInvokedWithResult: (popped, _) {
         if (!popped && searching) controller.exitSearch();
       },
-      child: AppPage(
-        fluentCaptionBackOnly: true,
-        leading: fluent || rail
-            ? null
-            : AppIconButton(
-                label: context.l10n.back,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: back,
-              ),
-        autoSizeFluentHeader: !searching,
-        toolbarHeight: SourceTitle.toolbarHeightOf(context),
-        sidebarRoot: !searching && !context.canPop(),
-        // iPad：源名是大标题，搜索框在右上角（ios.md §3.3）。
-        title: pad ? source.name : null,
-        largeTitle: pad,
-        padSearch: pad && canSearch
-            ? (
-                label: context.l10n.searchThisSource,
-                onTap: controller.enterSearch,
-                field: searching ? searchField : null,
-              )
+      child: PageRefresh(
+        onRefresh: !searching && tab != null
+            ? () => controller.refresh(tab)
             : null,
-        titleWidget: pad
-            ? SourceTitle(source: source, large: true)
-            : searching && !fluent
-            ? searchField
-            : Padding(
-                padding: EdgeInsetsDirectional.only(start: alignTitle ? 12 : 0),
-                child: SourceTitle(source: source),
+        child: AppPage(
+          fluentCaptionBackOnly: true,
+          leading: fluent || rail
+              ? null
+              : AppIconButton(
+                  label: context.l10n.back,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: back,
+                ),
+          autoSizeFluentHeader: !searching,
+          toolbarHeight: SourceTitle.toolbarHeightOf(context),
+          sidebarRoot: !searching && !context.canPop(),
+          // iPad：源名是大标题，搜索框在右上角（ios.md §3.3）。
+          title: pad ? source.name : null,
+          largeTitle: pad,
+          padSearch: pad && canSearch
+              ? (
+                  label: context.l10n.searchThisSource,
+                  onTap: controller.enterSearch,
+                  field: searching ? searchField : null,
+                )
+              : null,
+          titleWidget: pad
+              ? SourceTitle(source: source, large: true)
+              : searching && !fluent
+              ? searchField
+              : Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: alignTitle ? 12 : 0,
+                  ),
+                  child: SourceTitle(source: source),
+                ),
+          actions: [
+            if (fluent &&
+                (selected < 0 ||
+                    (!searching &&
+                        view.pages[tab]?.sections.any(
+                              (section) => section.result?.isLoading == true,
+                            ) ==
+                            true)))
+              const AppPageAction.custom(
+                SizedBox.square(
+                  dimension: 16,
+                  child: AppProgressRing(strokeWidth: 2),
+                ),
               ),
-        actions: [
-          if (fluent &&
-              (selected < 0 ||
-                  (!searching &&
-                      view.pages[tab]?.sections.any(
-                            (section) => section.result?.isLoading == true,
-                          ) ==
-                          true)))
-            const AppPageAction.custom(
-              SizedBox.square(
-                dimension: 16,
-                child: AppProgressRing(strokeWidth: 2),
-              ),
-            ),
-          if (fluent)
-            AppPageAction.custom(
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [
-                  if (supportsSourceSearch(source.manifest!))
-                    Flexible(
-                      child: SizedBox(
-                        width: 240,
-                        child: SourceSearchField(
-                          key: ValueKey(view.keyword),
-                          keyword: view.keyword,
-                          onSubmit: controller.enterSearch,
+            if (fluent)
+              AppPageAction.custom(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (supportsSourceSearch(source.manifest!))
+                      Flexible(
+                        child: SizedBox(
+                          width: 240,
+                          child: SourceSearchField(
+                            key: ValueKey(view.keyword),
+                            keyword: view.keyword,
+                            onSubmit: controller.enterSearch,
+                          ),
                         ),
                       ),
+                    SourceMenu(
+                      source: source,
+                      onRefresh: tab == null
+                          ? null
+                          : () => controller.refresh(tab),
+                      onExitSearch: searching ? controller.exitSearch : null,
                     ),
-                  SourceMenu(
-                    source: source,
-                    onRefresh: tab == null
-                        ? null
-                        : () => controller.refresh(tab),
-                    onExitSearch: searching ? controller.exitSearch : null,
-                  ),
-                ],
-              ),
-            ),
-          if (!searching && tab != null)
-            ?SourceAppFilters.action(
-              context,
-              page: view.pages[tab],
-              controller: controller,
-              instance: tab,
-            ),
-          if (rail && canSearch)
-            AppPageAction.custom(
-              MaterialSourceSearchEntry(onTap: controller.enterSearch),
-            )
-          else if (!fluent && !pad && !searching && canSearch)
-            AppPageAction(
-              label: context.l10n.searchThisSource,
-              icon: Icons.search,
-              onPressed: controller.enterSearch,
-            ),
-          if (!fluent)
-            SourceMenu(
-              source: source,
-              // 触屏用下拉刷新，「刷新」放在菜单里（画板 A1-9、ios.md §5.17）。
-              onRefresh: !searching && tab != null
-                  ? () => controller.refresh(tab)
-                  : null,
-            ).pageAction(context, ref),
-        ],
-        fluentTitleSelector: fluent && showTabs && !searching
-            ? Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: FluentSelectorBar<int>(
-                  segments: [
-                    for (final (index, entry) in tabs.indexed)
-                      AppSegment(value: index, label: Text(entry.title)),
                   ],
-                  selected: selected,
-                  onChanged: (index) => controller.selectTab(keys[index]),
                 ),
-              )
-            : null,
-        bottom: !fluent && showTabs && topTabs && !searching
-            ? cupertino && tabs.length <= 5
-                  ? _CupertinoTabs(
-                      titles: [for (final entry in tabs) entry.title],
-                      selected: selected,
-                      onSelect: (index) => controller.selectTab(keys[index]),
-                    )
-                  : _TopTabs(
-                      titles: [for (final entry in tabs) entry.title],
-                      icons: [for (final entry in tabs) entry.icon],
-                      selected: selected,
-                      onSelect: (index) => controller.selectTab(keys[index]),
-                    )
-            : null,
-        body: selected < 0
-            ? SearchItemGridSkeleton(shape: source.manifest!.coverShape)
-            : IndexedStack(
-                index: searching ? 1 : 0,
-                sizing: StackFit.expand,
-                children: [
-                  if (cupertino)
-                    // 内容从标签栏下面滚过（ios.md §3.1）。
-                    Scaffold(
-                      extendBody: true,
-                      body: tabContent(),
-                      bottomNavigationBar: bottomTabs,
-                    )
-                  else
-                    Column(
-                      children: [
-                        Expanded(
-                          child: Row(children: [Expanded(child: tabContent())]),
-                        ),
-                        ?bottomTabs,
-                      ],
-                    ),
-                  if (searching)
-                    SourceSearchResults(
-                      sourceId: source.id,
-                      sourceName: source.name,
-                      type: source.type,
-                      keyword: view.keyword,
-                      feed: view.searchFeed,
-                      onLoadMore: controller.loadMoreSearch,
-                      active: current,
-                      shape: source.manifest!.coverShape,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                ],
               ),
+            if (!searching && tab != null)
+              ?SourceAppFilters.action(
+                context,
+                page: view.pages[tab],
+                controller: controller,
+                instance: tab,
+              ),
+            if (rail && canSearch)
+              AppPageAction.custom(
+                MaterialSourceSearchEntry(onTap: controller.enterSearch),
+              )
+            else if (!fluent && !pad && !searching && canSearch)
+              AppPageAction(
+                label: context.l10n.searchThisSource,
+                icon: Icons.search,
+                onPressed: controller.enterSearch,
+              ),
+            if (!fluent)
+              SourceMenu(
+                source: source,
+                // 触屏用下拉刷新，「刷新」放在菜单里（画板 A1-9、ios.md §5.17）。
+                onRefresh: !searching && tab != null
+                    ? () => controller.refresh(tab)
+                    : null,
+              ).pageAction(context, ref),
+          ],
+          fluentTitleSelector: fluent && showTabs && !searching
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FluentSelectorBar<int>(
+                    segments: [
+                      for (final (index, entry) in tabs.indexed)
+                        AppSegment(value: index, label: Text(entry.title)),
+                    ],
+                    selected: selected,
+                    onChanged: (index) => controller.selectTab(keys[index]),
+                  ),
+                )
+              : null,
+          bottom: !fluent && showTabs && topTabs && !searching
+              ? cupertino && tabs.length <= 5
+                    ? _CupertinoTabs(
+                        titles: [for (final entry in tabs) entry.title],
+                        selected: selected,
+                        onSelect: (index) => controller.selectTab(keys[index]),
+                      )
+                    : _TopTabs(
+                        titles: [for (final entry in tabs) entry.title],
+                        icons: [for (final entry in tabs) entry.icon],
+                        selected: selected,
+                        onSelect: (index) => controller.selectTab(keys[index]),
+                      )
+              : null,
+          body: selected < 0
+              ? SearchItemGridSkeleton(shape: source.manifest!.coverShape)
+              : IndexedStack(
+                  index: searching ? 1 : 0,
+                  sizing: StackFit.expand,
+                  children: [
+                    if (cupertino)
+                      // 内容从标签栏下面滚过（ios.md §3.1）。
+                      Scaffold(
+                        extendBody: true,
+                        body: tabContent(),
+                        bottomNavigationBar: bottomTabs,
+                      )
+                    else
+                      Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [Expanded(child: tabContent())],
+                            ),
+                          ),
+                          ?bottomTabs,
+                        ],
+                      ),
+                    if (searching)
+                      SourceSearchResults(
+                        sourceId: source.id,
+                        sourceName: source.name,
+                        type: source.type,
+                        keyword: view.keyword,
+                        feed: view.searchFeed,
+                        onLoadMore: controller.loadMoreSearch,
+                        active: current,
+                        shape: source.manifest!.coverShape,
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -496,59 +506,68 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && _registered) _controller.cancelPage(_instance);
       },
-      child: AppPage(
-        leading: AppIconButton(
-          label: context.l10n.back,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-        titleWidget: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          ?SourceAppFilters.action(
-            context,
-            page: page,
-            controller: _controller,
-            instance: _instance,
+      child: PageRefresh(
+        onRefresh: page != null && source != null
+            ? () => _controller.refresh(_instance)
+            : null,
+        child: AppPage(
+          leading: AppIconButton(
+            label: context.l10n.back,
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
           ),
-          if (page != null && source != null)
-            AppPageAction(
-              label: context.l10n.refresh,
-              icon: Icons.refresh,
-              onPressed: () => _controller.refresh(_instance),
+          titleWidget: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            ?SourceAppFilters.action(
+              context,
+              page: page,
+              controller: _controller,
+              instance: _instance,
             ),
-        ],
-        body: page == null || source == null
-            ? !_registered || installed is AsyncLoading
-                  ? SearchItemGridSkeleton(
-                      shape:
-                          source
-                              ?.appStructure
-                              ?.pages[widget.pageId]
-                              ?.coverShape ??
-                          source?.manifest?.coverShape ??
-                          CoverShape.portrait,
-                    )
-                  : EmptyState(
-                      icon: Icons.article_outlined,
-                      message: context.l10n.pageNotFound,
-                    )
-            : SourceAppContent(
-                key: ObjectKey(page.contentKey),
-                page: page,
-                instance: _instance,
-                source: source,
-                controller: _controller,
-                active: current,
-                onLink: (link) => _followLink(
-                  context,
-                  source,
-                  view,
-                  _controller,
-                  link,
-                  scope: widget.scope,
-                  subpage: true,
-                ),
+            if (page != null && source != null)
+              AppPageAction(
+                label: context.l10n.refresh,
+                icon: Icons.refresh,
+                onPressed: () => _controller.refresh(_instance),
               ),
+          ],
+          body: page == null || source == null
+              ? !_registered || installed is AsyncLoading
+                    ? SearchItemGridSkeleton(
+                        shape:
+                            source
+                                ?.appStructure
+                                ?.pages[widget.pageId]
+                                ?.coverShape ??
+                            source?.manifest?.coverShape ??
+                            CoverShape.portrait,
+                      )
+                    : EmptyState(
+                        icon: Icons.article_outlined,
+                        message: context.l10n.pageNotFound,
+                      )
+              : SourceAppContent(
+                  key: ObjectKey(page.contentKey),
+                  page: page,
+                  instance: _instance,
+                  source: source,
+                  controller: _controller,
+                  active: current,
+                  onLink: (link) => _followLink(
+                    context,
+                    source,
+                    view,
+                    _controller,
+                    link,
+                    scope: widget.scope,
+                    subpage: true,
+                  ),
+                ),
+        ),
       ),
     );
   }

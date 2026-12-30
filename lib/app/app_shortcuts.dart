@@ -9,7 +9,9 @@ import '../features/novel/novel_routes.dart';
 import '../features/search/search_page.dart' show SearchFieldFocus;
 import '../features/search/search_routes.dart';
 import '../features/video/video_routes.dart';
+import '../shared/ui/page_refresh.dart';
 import '../shared/ui/window_pip.dart';
+import '../shared/widgets/app_route_page.dart';
 import 'back_navigation.dart';
 
 class AppShortcuts extends StatelessWidget {
@@ -29,6 +31,16 @@ class AppShortcuts extends StatelessWidget {
     includeRepeats: false,
   );
 
+  static const _refresh = SingleActivator(
+    LogicalKeyboardKey.f5,
+    includeRepeats: false,
+  );
+
+  AppPageRoute<dynamic>? get _activePage => router.observers
+      ?.whereType<BackRouteObserver>()
+      .firstOrNull
+      ?.activePage(router);
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     final configuration = router.routerDelegate.currentConfiguration;
@@ -45,16 +57,17 @@ class AppShortcuts extends StatelessWidget {
     }
     if (_close.accepts(event, keyboard) && configuration.isNotEmpty) {
       final path = configuration.last.route.path;
-      final activePage = router.observers
-          ?.whereType<BackRouteObserver>()
-          .firstOrNull
-          ?.activePage(router);
-      if (activePage != null &&
+      if (_activePage != null &&
           router.canPop() &&
           (path == ComicRoutes.readerPattern ||
               path == NovelRoutes.readerPattern ||
               path == VideoRoutes.playPattern)) {
         router.pop();
+        return KeyEventResult.handled;
+      }
+    }
+    if (_refresh.accepts(event, keyboard) && !windowPip.value) {
+      if (_activePage case final page? when PageRefresh.run(page)) {
         return KeyEventResult.handled;
       }
     }

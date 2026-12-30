@@ -161,7 +161,11 @@ class SourceMenu extends ConsumerWidget {
     return [
       if (onRefresh case final refresh?)
         AppMenuItem(
-          value: refresh,
+          // 菜单关闭后的下一帧页面才重新算作可见，在那之前的刷新会被忽略。
+          value: () async {
+            await WidgetsBinding.instance.endOfFrame;
+            if (context.mounted) refresh();
+          },
           label: context.l10n.refresh,
           icon: Icons.refresh,
         ),

@@ -8,6 +8,7 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/page_refresh.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
@@ -579,7 +580,10 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         if (s is SourceUpdateAvailable) s,
     ];
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return _buildFluent(context, repos, updates);
+      return PageRefresh(
+        onRefresh: _refresh,
+        child: _buildFluent(context, repos, updates),
+      );
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {
       return _buildMaterial(context, repos, updates);

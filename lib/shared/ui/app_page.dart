@@ -10,6 +10,7 @@ import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_pad.dart';
 import 'fluent_layout.dart';
+import 'page_refresh.dart';
 import 'platform_style.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/window_class.dart';
@@ -140,7 +141,15 @@ class AppPage extends StatelessWidget {
   final bool refreshEnabled;
 
   @override
-  Widget build(BuildContext context) => switch (AppPlatformStyle.of(context)) {
+  Widget build(BuildContext context) {
+    final frame = _frame(context);
+    final refresh = onRefresh;
+    return refresh == null
+        ? frame
+        : PageRefresh(onRefresh: refreshEnabled ? refresh : null, child: frame);
+  }
+
+  Widget _frame(BuildContext context) => switch (AppPlatformStyle.of(context)) {
     AppPlatformStyle.material => _materialFrame(context),
     AppPlatformStyle.cupertino => _cupertinoFrame(context),
     AppPlatformStyle.fluent => _fluentFrame(
