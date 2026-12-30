@@ -185,7 +185,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     return AppTypography(
       pageTitle: style(22, 28, FontWeight.w700),
       sectionTitle: style(22, 28, FontWeight.w700),
-      groupTitle: style(20, 25, FontWeight.w700),
+      groupTitle: style(20, 25, FontWeight.w600),
       coverTitle: style(13, 18),
       body: style(15, 20),
       supporting: style(13, 18, FontWeight.w400, colors.textSecondary),

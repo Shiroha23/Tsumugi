@@ -202,12 +202,17 @@ class CupertinoFieldRow extends StatefulWidget {
 }
 
 class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
-  final _focus = FocusNode();
+  late final _focus = FocusNode()..addListener(() => setState(() {}));
 
   @override
   void dispose() {
     _focus.dispose();
     super.dispose();
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged?.call('');
   }
 
   @override
@@ -224,6 +229,33 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
         keyboardType: widget.keyboardType,
         autocorrect: false,
         enableSuggestions: false,
+        // 与系统的 whileEditing 一样，正在输入时才显示；这里的 editing 只看有没有文字。
+        suffixMode: _focus.hasFocus
+            ? c.OverlayVisibilityMode.editing
+            : c.OverlayVisibilityMode.never,
+        // 不用库自带的：应用没有打包 CupertinoIcons 字体，图标会显示成方框。
+        suffix: Semantics(
+          button: true,
+          label: context.l10n.clearText,
+          onTap: _clear,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: _clear,
+            child: SizedBox(
+              width: 32,
+              height: 22,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: AppIcon(
+                  Icons.cancel_rounded,
+                  size: 18,
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ),
         placeholder: widget.placeholder,
         placeholderStyle: TextStyle(
           color: c.CupertinoColors.placeholderText.resolveFrom(context),
@@ -246,7 +278,21 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
-      onTap: widget.enabled ? _focus.requestFocus : null,
+      // 清除按钮不能撑高这一行，它上下的空白也算它的触控区，凑足 48 × 48。
+      onTapUp: !widget.enabled
+          ? null
+          : (details) {
+              final x = details.localPosition.dx;
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              final end = rtl ? x : context.size!.width - x;
+              if (_focus.hasFocus &&
+                  widget.controller.text.isNotEmpty &&
+                  end <= 48) {
+                _clear();
+              } else {
+                _focus.requestFocus();
+              }
+            },
       child: CupertinoGroupRow(
         title: stacked
             ? Column(

@@ -31,6 +31,7 @@ import '../library/history_page.dart'
 import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
+import '../sources/sources_routes.dart';
 import 'search_controller.dart';
 import '../../l10n/l10n.dart';
 
@@ -331,6 +332,13 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
             ),
           },
           description: context.l10n.noEnabledSourcesHint,
+          actions: [
+            CupertinoActionButton(
+              style: CupertinoActionStyle.prominent,
+              label: context.l10n.openSourceManager,
+              onPressed: () => context.go(SourcesRoutes.manage),
+            ),
+          ],
           top: 64,
         ),
       for (final group in state.groups)

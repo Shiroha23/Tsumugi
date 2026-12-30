@@ -16,7 +16,7 @@ import '../app_harness.dart';
 const _comic = 'com.example.comic';
 const _novel = 'com.example.novel';
 const _plain = 'com.example.plain';
-const _empty = '没有提供分类或源应用的已启用源';
+const _empty = '没有可以浏览的源';
 
 Finder _row(String id) => find.byKey(ValueKey('launcher-source-$id'));
 Finder _searchOnly(String id) =>

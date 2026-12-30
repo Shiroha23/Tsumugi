@@ -285,9 +285,12 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
       VoidCallback onTap,
     ) {
       final mine = _action == kind;
+      // 没有地址时不能测试与保存（HIG「Entering data」）。
+      final enabled =
+          !_busy && (kind == _FormAction.clear || _url.text.trim().isNotEmpty);
       final error = mine && !_busy && _messageIsError ? _message : null;
       return CupertinoGroupRow(
-        title: Text(label, style: TextStyle(color: color)),
+        title: Text(label, style: enabled ? TextStyle(color: color) : null),
         subtitle: error == null
             ? null
             : Semantics(
@@ -301,7 +304,7 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
                 child: AppProgressRing(strokeWidth: 2),
               )
             : null,
-        enabled: !_busy,
+        enabled: enabled,
         onTap: onTap,
       );
     }

@@ -108,6 +108,7 @@ void main() {
     // 带返回按钮的页，标题在导航栏中间（ios.md §3.2）。
     expect(tester.getCenter(find.text('历史')).dx, 195);
     expect(find.byType(CupertinoLargeTitlePage), findsNothing);
+    expect(find.text('清除'), findsOneWidget);
     expect(tester.getSize(find.byType(CupertinoGroupRow)).height, 72);
     await tester.drag(find.text('星之栖处'), const Offset(-320, 0));
     await tester.pumpAndSettle();
@@ -372,13 +373,27 @@ void main() {
     expect(tester.getTopLeft(find.byIcon(Icons.search)).dy, 64);
   });
 
-  testWidgets('WebDAV：修改后才出现「保存」', (tester) async {
+  testWidgets('搜索：没有已启用的源时，按钮直接打开源管理', (tester) async {
+    final app = harness();
+    app.router.go('/search?q=x');
+    await app.pump(tester, size: _phone);
+    expect(find.text('没有已启用的源'), findsOneWidget);
+    await tester.tap(find.text('管理源'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, SourcesRoutes.manage);
+    await app.dispose(tester);
+  });
+
+  testWidgets('WebDAV：填了地址才能测试，修改后才出现「保存」', (tester) async {
     final app = harness();
     app.router.go(MeRoutes.sync);
     await app.pump(tester, size: _phone);
     expect(find.text('测试连接'), findsOneWidget);
     expect(find.text('立即同步'), findsNothing);
     expect(find.text('保存'), findsNothing);
+    CupertinoGroupRow testRow() =>
+        tester.widget(find.widgetWithText(CupertinoGroupRow, '测试连接'));
+    expect(testRow().enabled, isFalse);
     await tester.enterText(
       find.descendant(
         of: find.byKey(const ValueKey('sync-url')),
@@ -388,6 +403,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('保存'), findsOneWidget);
+    expect(testRow().enabled, isTrue);
+    // 只有正在输入的那一行末尾有清除按钮。
+    final url = find.byKey(const ValueKey('sync-url'));
+    expect(find.byIcon(Icons.cancel_rounded), findsOneWidget);
+    expect(tester.getSize(url).height, 48);
+    // 点在图标上方的空白也算点它。
+    final box = tester.getRect(find.byIcon(Icons.cancel_rounded));
+    await tester.tapAt(Offset(box.center.dx, tester.getRect(url).top + 4));
+    await tester.pumpAndSettle();
+    expect(find.text('https://dav.example.com/'), findsOneWidget);
+    expect(testRow().enabled, isFalse);
     await app.dispose(tester);
   });
 }

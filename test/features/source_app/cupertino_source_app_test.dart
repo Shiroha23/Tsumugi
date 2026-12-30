@@ -170,9 +170,15 @@ void main() {
     );
     expect(dots, findsNWidgets(3));
     expect(tester.getSize(dots.first), const Size.square(7));
-    expect(tester.getRect(dots.last).right, banner.right - 16);
-    expect(tester.getRect(dots.last).bottom, banner.bottom - 20);
-    expect(tester.getRect(find.text('横幅0')).left, banner.left + 16);
+    // 页码点居中放在底部，标题在它上方（HIG「Page controls」）。
+    final dotsRect = tester
+        .getRect(dots.first)
+        .expandToInclude(tester.getRect(dots.last));
+    expect(dotsRect.center.dx, closeTo(banner.center.dx, .01));
+    expect(dotsRect.bottom, banner.bottom - 12);
+    final title = tester.getRect(find.text('横幅0'));
+    expect(title.left, banner.left + 16);
+    expect(title.bottom, lessThanOrEqualTo(dotsRect.top - 8));
 
     expect(find.byType(TouchCoverRow), findsNWidgets(3));
     expect(find.byType(SearchItemTile), findsNothing);

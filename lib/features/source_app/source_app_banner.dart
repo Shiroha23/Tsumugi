@@ -114,8 +114,8 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
     final text = Theme.of(context).textTheme;
     // iOS 的页点一样大；安卓的当前页是长条。
     final (dot, current, gap) = cupertino ? (7.0, 7.0, 6.0) : (6.0, 16.0, 5.0);
-    // 标题在页点左侧换行或省略。
-    final dots = many
+    // iOS 的页点居中，标题在它上方；安卓的标题在页点左侧换行或省略。
+    final dots = many && !cupertino
         ? current + (dot + gap) * (widget.items.length - 1) + 16
         : 0.0;
     return Padding(
@@ -177,7 +177,11 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
                             start: edge,
                             end: edge + dots,
                             top: 16,
-                            bottom: compact || cupertino ? 16 : 20,
+                            bottom: cupertino && many
+                                ? 27
+                                : compact || cupertino
+                                ? 16
+                                : 20,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.end,
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,12 +241,20 @@ class _SourceAppBannerState extends State<SourceAppBanner> {
             ),
             if (many)
               PositionedDirectional(
-                end: edge,
-                bottom: compact || cupertino ? 20 : 28,
+                start: cupertino ? 0 : null,
+                end: cupertino ? 0 : edge,
+                bottom: cupertino
+                    ? 12
+                    : compact
+                    ? 20
+                    : 28,
                 child: IgnorePointer(
                   child: Row(
                     key: const ValueKey('source-app-banner-indicators'),
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: cupertino
+                        ? MainAxisSize.max
+                        : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     spacing: gap,
                     children: [
                       for (var i = 0; i < widget.items.length; i++)

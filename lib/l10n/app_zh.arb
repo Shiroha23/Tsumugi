@@ -232,7 +232,7 @@
       "progress": {}
     }
   },
-  "downloadsSwipeHint": "向左轻扫可删除。删除下载不影响阅读进度。",
+  "downloadsSwipeHint": "删除下载不影响阅读进度。",
   "route": "线路",
   "range": "范围",
   "allEpisodes": "全部剧集（{count} 集）",
@@ -368,7 +368,6 @@
       "error": {}
     }
   },
-  "historySwipeHint": "向左轻扫可删除单条记录。",
   "historyDeletedOne": "已删除 1 条记录",
   "historyClearQuestion": "清除全部历史？",
   "historyClearQuestionLong": "清除全部历史记录？",
@@ -653,7 +652,8 @@
     }
   },
   "searchHintLong": "输入关键词后，各个源的结果会分别列出。",
-  "noEnabledSourcesHint": "在「源」页的「管理」里导入并启用。",
+  "noEnabledSourcesHint": "导入并启用源后才能搜索。",
+  "openSourceManager": "管理源",
   "sourcesNoResult": "{count} 个源没有结果",
   "@sourcesNoResult": {
     "placeholders": {
@@ -984,7 +984,7 @@
   },
   "updateAll": "全部更新",
   "subscribed": "已订阅",
-  "repoSwipeNote": "仓库只是分发渠道，只订阅你信任的仓库。向左轻扫可退订。",
+  "repoSwipeNote": "仓库只是分发渠道，只订阅你信任的仓库。",
   "checkFailedReason": "检查失败：{reason}",
   "@checkFailedReason": {
     "placeholders": {
@@ -1166,8 +1166,8 @@
     }
   },
   "manage": "管理",
-  "noBrowsableSources": "没有提供分类或源应用的已启用源",
-  "noBrowsableSourcesOfType": "当前类型没有提供分类或源应用的源",
+  "noBrowsableSources": "没有可以浏览的源",
+  "noBrowsableSourcesOfType": "这个类型没有可以浏览的源",
   "typeUpdatable": "{label} · 可更新",
   "@typeUpdatable": {
     "placeholders": {
@@ -1226,7 +1226,7 @@
   "noSources": "还没有安装任何源",
   "noSourcesHint": "从文件、剪贴板导入源，或从规则仓库安装。",
   "sourcesLoadFailed": "读取已安装的源失败",
-  "sourcesReorderHint": "长按拖动可调整顺序；向左轻扫可删除源。",
+  "sourcesReorderHint": "长按拖动可调整顺序。",
   "enableNamed": "启用 {name}",
   "@enableNamed": {
     "placeholders": {

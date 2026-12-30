@@ -117,10 +117,12 @@ class HistoryPage extends ConsumerWidget {
       gap: 12,
       actions: [
         if (groups.isNotEmpty)
-          AppPageAction(
-            label: context.l10n.historyClearAllLong,
-            icon: Icons.delete_outline_rounded,
-            onPressed: () => _confirmClear(context, ref),
+          AppPageAction.bar(
+            AppBarItem(
+              label: context.l10n.historyClearAllLong,
+              text: context.l10n.clear,
+              onPressed: () => _confirmClear(context, ref),
+            ),
           ),
       ],
       status: switch (history) {
@@ -140,12 +142,9 @@ class HistoryPage extends ConsumerWidget {
         if (!history.hasValue)
           const SliverToBoxAdapter(child: CupertinoSkeletonGroup())
         else
-          for (final (i, (label, items)) in groups.indexed)
+          for (final (label, items) in groups)
             CupertinoSliverGroup(
               title: label,
-              footer: i == groups.length - 1
-                  ? context.l10n.historySwipeHint
-                  : null,
               itemCount: items.length,
               itemBuilder: (_, i) => _HistoryTile(
                 key: ValueKey('${items[i].sourceId}\n${items[i].itemId}'),
