@@ -21,6 +21,9 @@ void main() {
   final glass = find.byType(n.LiquidGlassContainer);
   final hiddenGlass = find.byType(n.LiquidGlassContainer, skipOffstage: false);
 
+  Finder dim(Color color) =>
+      find.byWidgetPredicate((w) => w is ColoredBox && w.color == color);
+
   Widget app(
     Widget child, {
     bool native = true,
@@ -94,7 +97,9 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('${brightness.name}：关闭、倍速、播放键与控件条都是深色玻璃，尺寸不变', (tester) async {
+    testWidgets('${brightness.name}：关闭、倍速、播放键与控件条都是不着色的 clear 玻璃，尺寸不变', (
+      tester,
+    ) async {
       await pump(tester, brightness: brightness);
       final configs = [
         for (final widget in tester.widgetList<n.LiquidGlassContainer>(glass))
@@ -103,13 +108,15 @@ void main() {
       expect(configs, hasLength(4));
       for (final config in configs) {
         expect(config.appearance, n.CNGlassAppearance.dark);
-        expect(config.effect, n.CNGlassEffect.regular);
+        // HIG：浮在视频上用 clear、不着色，靠 35% 的压暗层保证清楚。
+        expect(config.effect, n.CNGlassEffect.clear);
         expect(config.shape, n.CNGlassEffectShape.capsule);
-        expect(config.tint, const Color(0x9928282C));
+        expect(config.tint, isNull);
         // 点按由 Flutter 处理，玻璃不能接走触摸。
         expect(config.interactive, isFalse);
       }
       expect(find.byType(BackdropFilter), findsNothing);
+      expect(dim(const Color(0x59000000)), findsOneWidget);
       final rects = [
         for (final element in glass.evaluate())
           tester.getRect(find.byElementPredicate((e) => e == element)),
@@ -247,6 +254,7 @@ void main() {
     expect(glass, findsNothing);
     expect(find.byType(BackdropFilter), findsNWidgets(4));
     await pump(tester, native: false);
+    expect(dim(const Color(0x4D000000)), findsOneWidget);
     expect(glass, findsNothing);
     expect(find.byType(BackdropFilter), findsNWidgets(4));
     // 旧系统隐藏后仍从树上移除。

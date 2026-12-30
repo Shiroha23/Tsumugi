@@ -502,7 +502,7 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
     ];
   }
 
-  /// iOS：同安卓，压暗 30%。
+  /// iOS：压暗 30%；系统玻璃用 clear 变体时按 HIG 为 35%。
   List<Widget> _cupertinoLayers(VideoPlaybackState state) {
     final loading = widget.loading;
     final scrub = _scrub;
@@ -513,9 +513,11 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
         IgnorePointer(
           child: CupertinoControlsFade(
             visible: _shown,
-            child: const SizedBox.expand(
+            child: SizedBox.expand(
               child: CupertinoControlsOpacity(
-                child: ColoredBox(color: Color(0x4D000000)),
+                child: ColoredBox(
+                  color: Color(keepAlive ? 0x59000000 : 0x4D000000),
+                ),
               ),
             ),
           ),
