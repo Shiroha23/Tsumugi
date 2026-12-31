@@ -5,6 +5,7 @@ import 'package:tsumugi/features/video/player/native_video_controls.dart';
 import 'package:tsumugi/features/video/video_routes.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
+import 'package:tsumugi/sources/source.dart';
 
 import '../../native_tree.dart';
 import '../app_harness.dart';
@@ -132,6 +133,49 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await pumpFrames(tester, 20);
     expect(controlsVisible(tester), isFalse);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('详情取不到：系统的导航栏与出错说明，重试后播放', (tester) async {
+    var fail = true;
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.cupertino,
+      size: const Size(402, 874),
+      videoControls: true,
+      nativeShell: true,
+      onDetail: (_) async => fail
+          ? throw const SourceException(SourceErrorCode.network)
+          : videoDetail(),
+    );
+    app.router.push(VideoRoutes.play(videoSource, videoItem)).ignore();
+    await pumpFrames(tester, 20);
+    expect(findNative(tester, 'navigation', (_) => true), isNotNull);
+    expect(
+      findNative(tester, 'contentUnavailable', (p) => p['title'] == '加载失败'),
+      isNotNull,
+    );
+    expect(has(tester, 'button', '返回'), isTrue);
+    fail = false;
+    await sendNativeTo(tester, 'button', '重试', 'press');
+    await pumpFrames(tester, 20);
+    expect(players.single.starts, [Duration.zero]);
+    await closeVideoApp(tester, app);
+  });
+
+  testWidgets('没有剧集：画面位置的说明由系统画', (tester) async {
+    final (app, players) = await videoApp(
+      tester,
+      style: AppPlatformStyle.cupertino,
+      size: const Size(402, 874),
+      videoControls: true,
+      nativeShell: true,
+      onDetail: (_) async => videoDetail(lines: 0),
+    );
+    app.router.push(VideoRoutes.play(videoSource, videoItem)).ignore();
+    await pumpFrames(tester, 20);
+    expect(players, isEmpty);
+    expect(hasText(tester, '没有剧集'), isTrue);
     await closeVideoApp(tester, app);
   });
 }

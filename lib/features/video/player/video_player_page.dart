@@ -545,7 +545,26 @@ class VideoPlayerNotice extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => nativeShellOf(context)
+      ? ColoredBox(
+          color: Colors.black,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: text,
+            child: ExcludeSemantics(
+              child: BloomNativeView(
+                child: BloomNativeColumn(
+                  alignment: BloomNativeAlignment.center,
+                  children: [BloomNativeText(text)],
+                ).padding(16).colorScheme(BloomNativeColorScheme.dark),
+              ),
+            ),
+          ),
+        )
+      : _flutter();
+
+  Widget _flutter() => ColoredBox(
     color: Colors.black,
     child: Center(
       child: Padding(
@@ -576,6 +595,27 @@ class VideoPlayerLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (nativeShellOf(context)) {
+      return ColoredBox(
+        color: Colors.black,
+        child: IgnorePointer(
+          child: BloomNativeView(
+            child: BloomNativeColumn(
+              alignment: BloomNativeAlignment.center,
+              children: [
+                BloomNativeProgress(),
+                if (note case final note?)
+                  BloomNativeText(
+                    note,
+                    style: BloomNativeTextStyle.footnote,
+                    secondary: true,
+                  ),
+              ],
+            ).colorScheme(BloomNativeColorScheme.dark),
+          ),
+        ),
+      );
+    }
     final indicator = switch (AppPlatformStyle.of(context)) {
       AppPlatformStyle.cupertino => const NativeSpinner(
         dark: true,

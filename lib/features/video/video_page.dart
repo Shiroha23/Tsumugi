@@ -5,11 +5,15 @@ import '../../l10n/l10n.dart';
 import '../../shared/history/providers.dart';
 import '../../shared/ui/app_page.dart';
 import '../../shared/ui/fluent_layout.dart';
+import '../../shared/ui/native/native_route.dart';
+import '../../shared/ui/native/native_source_error.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/source_error_view.dart';
 import '../../sources/model/common.dart';
 import '../../sources/runtime/source_runtime.dart';
 import '../common/detail/media_detail_provider.dart';
+import '../common/native_items.dart';
 import 'player/video_page_data.dart';
 import 'player/material_video_controls.dart';
 import 'player/video_fullscreen.dart';
@@ -145,6 +149,22 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       );
     }
     final title = widget.preview?.title ?? '';
+    if (nativeShellOf(context)) {
+      return NativeRouteView(
+        child: BloomNativeNavigation(
+          title: title,
+          largeTitle: false,
+          leading: nativeBackButton(context),
+          child: nativeSourceError(
+            context,
+            ref,
+            error: error,
+            sourceId: widget.sourceId,
+            onRetry: _retry,
+          ),
+        ),
+      );
+    }
     final page = AppPage(
       title: fluent ? (title.isEmpty ? context.l10n.video : title) : null,
       body: Padding(
