@@ -693,7 +693,6 @@ Future<T?> showAppSheet<T>({
   bool grouped = false,
   bool dismissible = true,
   bool root = false,
-  bool dim = true,
 }) {
   if (_fluent(context)) {
     final size = Overlay.of(context).context.size!;
@@ -732,9 +731,7 @@ Future<T?> showAppSheet<T>({
     // 下拉等同于取消（HIG「Sheets」）。
     enableDrag: grouped || dismissible,
     barrierColor: grouped
-        ? dim
-              ? CupertinoFloatingCard.barrier.resolveFrom(context)
-              : Colors.transparent
+        ? CupertinoFloatingCard.barrier.resolveFrom(context)
         : null,
     useSafeArea: grouped,
     backgroundColor: grouped ? Colors.transparent : background,

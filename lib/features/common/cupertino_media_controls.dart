@@ -329,16 +329,13 @@ class CupertinoDarkMenuButton extends StatelessWidget {
 }
 
 /// 底部表单（§4.7）：顶部一行标题与关闭，下面是分组列表。
-/// [dim] 为 false 时后面不压暗，用于改的就是后面内容的表单。
 Future<T?> showCupertinoGroupedSheet<T>(
   BuildContext context, {
-  bool dim = true,
   required WidgetBuilder builder,
 }) => showAppSheet<T>(
   context: context,
   isScrollControlled: true,
   grouped: true,
-  dim: dim,
   builder: builder,
 );
 

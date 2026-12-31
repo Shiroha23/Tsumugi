@@ -11,12 +11,7 @@ import '../../../l10n/l10n.dart';
 
 /// 打开 iOS 的阅读设置（ios.md §5.22）；点「目录」时关闭并返回 true。
 Future<bool?> showCupertinoNovelSettings(BuildContext context) =>
-    showCupertinoGroupedSheet<bool>(
-      context,
-      // 改的就是后面的正文，要边调边看。
-      dim: false,
-      builder: (_) => const _Settings(),
-    );
+    showCupertinoGroupedSheet<bool>(context, builder: (_) => const _Settings());
 
 enum _Page {
   root,

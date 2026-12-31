@@ -309,6 +309,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(findTooltip('阅读设置'));
     await tester.pumpAndSettle();
+    // 后面压暗 20%，与 iOS 27「图书」的阅读设置相同。
+    expect(
+      tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .last
+          .color
+          ?.toARGB32(),
+      0x33000000,
+    );
     NovelReaderPreferences prefs() =>
         r.app.container.read(novelReaderSettingsProvider).value!;
 
