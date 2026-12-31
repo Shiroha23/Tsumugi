@@ -93,6 +93,8 @@ class _NativeTabBar extends StatelessWidget {
             iconSize: 18,
             // 换页时随旧页一起移动（ios.md §7），不要整个藏起来。
             autoHideOnPageTransition: false,
+            // 弹出表单时留在原处，被表单盖住、一起变暗，与系统相同。
+            autoHideOnModal: false,
             items: [
               for (final destination in destinations)
                 n.CNTabBarItem(
