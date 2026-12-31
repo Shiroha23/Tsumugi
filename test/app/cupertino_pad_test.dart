@@ -453,6 +453,7 @@ void main() {
           find.byType(NativeBarButtons).last,
         );
         final menu = bar.items.singleWhere((item) => item.label == '源菜单').menu!;
+        expect(menu.every((item) => item.icon != null), isTrue);
         expect(menu.map((item) => item.label), contains('清除 Cookie 与登录状态'));
         expect(bar.leading!.label, '返回');
         bar.leading!.onPressed!();

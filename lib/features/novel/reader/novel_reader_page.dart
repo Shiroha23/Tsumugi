@@ -977,6 +977,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         valueListenable: _progress,
         builder: (context, p, _) => CupertinoReaderBar(
           glass: glass,
+          tinted: true,
           // 整章一屏放得下时没有滚动距离，按已读完显示。
           value: pages != null
               ? _pageIndex.toDouble()
