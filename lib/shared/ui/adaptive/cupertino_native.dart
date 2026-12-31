@@ -94,67 +94,7 @@ class _NativeInputState extends State<_NativeInput> {
 
 /// 图标对应的 SF Symbol；没有对应的返回 null，由控件包把原图标画成图片。
 @visibleForTesting
-String? sfSymbolName(IconData icon) => switch (icon) {
-  Icons.add || Icons.add_rounded => 'plus',
-  Icons.apps || Icons.apps_outlined => 'square.grid.2x2',
-  Icons.arrow_back || Icons.arrow_back_rounded => 'chevron.backward',
-  Icons.bookmark || Icons.bookmark_rounded => 'bookmark.fill',
-  Icons.bookmark_border || Icons.bookmark_border_rounded => 'bookmark',
-  Icons.category => 'square.grid.2x2.fill',
-  Icons.category_outlined ||
-  Icons.grid_view_outlined ||
-  Icons.grid_view_rounded => 'square.grid.2x2',
-  Icons.close || Icons.close_rounded => 'xmark',
-  Icons.cookie_outlined => 'eraser',
-  Icons.content_paste => 'doc.on.clipboard',
-  Icons.copy => 'doc.on.doc',
-  Icons.delete_outline || Icons.delete_outline_rounded => 'trash',
-  Icons.download_outlined ||
-  Icons.download_rounded ||
-  Icons.download => 'arrow.down.circle',
-  Icons.extension => 'square.stack.3d.up.fill',
-  Icons.extension_outlined => 'square.stack.3d.up',
-  Icons.file_open_outlined => 'doc.text',
-  Icons.filter_list ||
-  Icons.filter_list_rounded => 'line.3.horizontal.decrease',
-  Icons.history || Icons.history_rounded => 'clock.arrow.circlepath',
-  Icons.home || Icons.home_rounded => 'house.fill',
-  Icons.home_outlined => 'house',
-  Icons.info_outline || Icons.info_outline_rounded => 'info.circle',
-  Icons.inventory_2_outlined => 'shippingbox',
-  Icons.leaderboard || Icons.leaderboard_rounded => 'chart.bar.fill',
-  Icons.leaderboard_outlined => 'chart.bar',
-  Icons.list || Icons.list_rounded => 'list.bullet',
-  Icons.login ||
-  Icons.public ||
-  Icons.language ||
-  Icons.language_rounded => 'globe',
-  Icons.menu_book || Icons.menu_book_rounded => 'book.fill',
-  Icons.menu_book_outlined => 'book',
-  Icons.more_horiz || Icons.more_vert || Icons.more_vert_rounded => 'ellipsis',
-  Icons.music_note => 'music.note',
-  Icons.music_note_outlined => 'music.note',
-  Icons.ondemand_video => 'play.rectangle',
-  Icons.open_in_new || Icons.open_in_new_rounded => 'arrow.up.forward.app',
-  Icons.pause || Icons.pause_rounded => 'pause',
-  Icons.person || Icons.person_rounded => 'person.fill',
-  Icons.person_outline || Icons.person_outline_rounded => 'person',
-  Icons.play_arrow ||
-  Icons.play_arrow_outlined ||
-  Icons.play_arrow_rounded => 'play',
-  Icons.refresh || Icons.refresh_rounded => 'arrow.clockwise',
-  Icons.save_alt => 'square.and.arrow.up.on.square',
-  Icons.search || Icons.search_rounded => 'magnifyingglass',
-  Icons.sell => 'tag.fill',
-  Icons.sell_outlined => 'tag',
-  Icons.settings_outlined ||
-  Icons.tune ||
-  Icons.tune_rounded => 'slider.horizontal.3',
-  Icons.share || Icons.share_rounded => 'square.and.arrow.up',
-  Icons.system_update_alt => 'arrow.down.to.line',
-  Icons.update || Icons.update_rounded => 'clock.arrow.2.circlepath',
-  _ => null,
-};
+String? sfSymbolName(IconData icon) => appleIcons[icon];
 
 n.CNSymbol? _symbol(IconData? icon, {double size = 17}) => switch (icon) {
   null => null,

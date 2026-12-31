@@ -11,6 +11,7 @@ import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/bold_text.dart';
 import 'package:tsumugi/shared/ui/cupertino_grouped_page.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/ui/system_symbols.dart';
 import 'package:tsumugi/shared/widgets/empty_state.dart';
 
 /// 非空时写成 PNG，供人工查看；字体参数同 cupertino_large_title_test。
@@ -149,6 +150,52 @@ void main() {
       FontWeight.w500,
       FontWeight.w400,
     ]);
+  });
+
+  testWidgets('iOS 上画系统给的 SF Symbols，粗体文字换成粗的一套；系统没有的用原图标', (tester) async {
+    SystemSymbols.debugAvailable = true;
+    addTearDown(SystemSymbols.debugReset);
+    final asked = <Object?>[];
+    final png = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawPaint(Paint()..color = Colors.black);
+      final image = await recorder.endRecording().toImage(108, 54);
+      return (await image.toByteData(format: ui.ImageByteFormat.png))!;
+    }))!;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel(SystemSymbols.channelName),
+      (call) async {
+        final args = call.arguments as Map;
+        asked.add(args['bold']);
+        expect(args['names'], containsAll(['magnifyingglass', 'xmark']));
+        return {'magnifyingglass': png.buffer.asUint8List()};
+      },
+    );
+    await tester.runAsync(SystemSymbols.load);
+    await pump(tester, bold: false);
+    expect(find.byIcon(Icons.search_rounded), findsNothing);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    // 格子 48：字号 36，图形宽 1 em。
+    final painted = find.descendant(
+      of: find.byType(CupertinoStatusView),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.size == Size.zero && w.painter != null,
+      ),
+    );
+    expect(
+      painted,
+      paints..drawImageRect(
+        source: const Rect.fromLTWH(0, 0, 108, 54),
+        destination: const Rect.fromLTWH(6, 15, 36, 18),
+      ),
+    );
+    await tester.runAsync(() async {
+      await pump(tester, bold: true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(asked, [false, true]);
+    expect(find.byIcon(Icons.search_rounded), findsNothing);
   });
 
   testWidgets('控件库写死字体名的弹窗仍强制加粗', (tester) async {

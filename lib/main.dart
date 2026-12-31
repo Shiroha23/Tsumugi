@@ -6,6 +6,7 @@ import 'app/app.dart';
 import 'app/binding.dart';
 import 'features/settings/about/native_licenses.dart';
 import 'shared/appearance/appearance_preferences.dart';
+import 'shared/ui/system_symbols.dart';
 import 'shared/webview/providers.dart';
 import 'sources/registry/providers.dart';
 import 'sources/runtime/no_retry.dart';
@@ -13,6 +14,11 @@ import 'shared/appearance/app_locale.dart';
 
 Future<void> main() async {
   AppBinding.ensureInitialized();
+  // 首帧前取齐，图标不会中途换样子；最多等半秒，之后到了再换上。
+  await SystemSymbols.load().timeout(
+    const Duration(milliseconds: 500),
+    onTimeout: () {},
+  );
   // 视频播放（libmpv，architecture §6.4）。
   MediaKit.ensureInitialized();
   // 外观设置在首帧前读取，避免先按默认主题绘制再切换（architecture §4.8）。
