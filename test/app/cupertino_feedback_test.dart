@@ -221,11 +221,19 @@ void main() {
       await app.install(tester, [fixture('declarative_comic.json')]);
       app.router.go(SourceHomeRoutes.path(_id));
       await app.pump(tester, size: size, app: _router());
+      // iPhone 的源名在导航栏正中，旁边没有图标与类型（ios.md §5.25）。
+      final title = find.text('示例漫画');
+      if (size == _phone) expect(tester.getCenter(title).dx, size.width / 2);
       await tester.tap(findTooltip('源菜单'));
       await tester.pumpAndSettle();
       await choose(tester, '清除 Cookie 与登录状态');
       await choose(tester, '清除');
       expect(find.text(zh.cookiesCleared), findsOneWidget);
+      if (size == _phone) {
+        final cleared = tester.getCenter(find.text(zh.cookiesCleared));
+        expect(cleared.dx, size.width / 2);
+        expect(tester.getCenter(title).dx, size.width / 2);
+      }
       expect(find.byType(SnackBar), findsNothing);
       expect(tester.takeException(), isNull);
       await _shot(tester, 'cleared_title_$name');

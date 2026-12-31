@@ -396,7 +396,12 @@ class _ReaderTitle extends StatelessWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, height: 13 / 11, color: secondary),
+            style: TextStyle(
+              fontSize: 12,
+              height: 16 / 12,
+              fontWeight: systemWeight(context, FontWeight.w500),
+              color: secondary,
+            ),
           ),
       ],
     ),

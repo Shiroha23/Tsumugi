@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/window_class.dart';
@@ -89,34 +90,40 @@ class SourceTitle extends ConsumerWidget {
             liveRegion: true,
             child: Text(
               context.l10n.cookiesCleared,
-              style: AppTypography.of(context).supporting,
+              style: AppTypography.of(context).supporting.copyWith(
+                fontSize: 15,
+                height: 20 / 15,
+                fontWeight: systemWeight(context, FontWeight.w500),
+              ),
             ),
           ),
         ],
       );
     }
-    return Row(
+    // iPhone：只有居中的源名；清除登录状态后，下面加一行小字（ios.md §3.2）。
+    if (!cleared) {
+      return Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(source.type.icon),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Semantics(
-                liveRegion: cleared,
-                child: Text(
-                  cleared
-                      ? context.l10n.cookiesCleared
-                      : source.type.label(context.l10n),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-              ),
-            ],
+        Text(
+          source.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 15, height: 20 / 15),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            context.l10n.cookiesCleared,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.of(context).supporting.copyWith(
+              fontSize: 12,
+              height: 16 / 12,
+              fontWeight: systemWeight(context, FontWeight.w500),
+            ),
           ),
         ),
       ],

@@ -1225,8 +1225,8 @@ class _CupertinoTitle extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: type.body.copyWith(
-              fontSize: 17,
-              height: 22 / 17,
+              fontSize: 15,
+              height: 20 / 15,
               fontWeight: systemWeight(context, FontWeight.w600),
             ),
           ),
@@ -1234,7 +1234,11 @@ class _CupertinoTitle extends StatelessWidget {
             host,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: type.caption,
+            style: type.caption.copyWith(
+              fontSize: 12,
+              height: 16 / 12,
+              fontWeight: systemWeight(context, FontWeight.w500),
+            ),
           ),
         ],
       ),
