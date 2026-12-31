@@ -732,6 +732,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
   - 用户在 iPhone 上试用后确认：点按、菜单、长按菜单都有反应；滚动时最慢一帧 5.2 ms（控件打开）与 3.4 ms（控件关闭），这两个数的开关对应关系按试用步骤的顺序推定。机型与系统版本没有记录。
   - 仍未验证：VoiceOver 触摸浏览、iPad。
   - 读屏：包的说明写明，浮在 Flutter 滚动列表上的标签栏，用手指摸不到（引擎的读屏命中测试先返回列表）。处理办法见 `design/ios.md` §8「原生控件的读屏」。
+- **SwiftUI 界面**（2026-12-31 用户决定 iPhone 界面全部改用 SwiftUI，用现成的包，不手写 Swift；**还没有**在真机上确认）：用 `bloom_native_ui` 0.1.0（MIT，最低 iOS 15），在 Dart 里描述页面，由 iOS 的 SwiftUI 显示，数据与路由不变。版本固定，只允许 `lib/shared/ui/native/` 引用，只在 iOS 26 及以上的 iPhone 使用。风险：这个包 2026-10 才发布，只有一个版本，作者只在模拟器上验证过；每次更新都把整棵树重新发给系统，长列表的流畅度要在真机上看。范围与进度见 `design/ios.md` §13。
 - **配色**：iOS 系统颜色（systemBackground / secondarySystemGroupedBackground / label / separator 等语义色），强调色固定为系统蓝（应用色调 tint），不提供强调色选项（iOS 系统没有全局强调色，原生应用一般也不让用户换色）；深浅色跟随系统；支持「增强对比度」。
 - **字体**：系统字体（SF Pro / 苹方），字阶用 iOS 的 Large Title / Title / Headline / Body / Callout / Footnote / Caption，支持动态字体（Dynamic Type）。
 - **图标**：原生视图中用 SF Symbols；Flutter 绘制处用 `CupertinoIcons`（与 SF Symbols 字形尽量一致）。
@@ -795,6 +796,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
 | [`fluent_ui`](https://pub.dev/packages/fluent_ui) | 4.18.1 / BSD-3-Clause | Windows | Fluent 2 控件与 `NavigationView`，通过 `dependency_overrides` 使用 `third_party/fluent_ui` 的本地补丁版（见 [TSUMUGI_PATCHES.md](../third_party/fluent_ui/TSUMUGI_PATCHES.md)） |
 | [`fluentui_system_icons`](https://pub.dev/packages/fluentui_system_icons) | 1.1.273 / MIT | Windows | 补充图标（按需） |
 | [`cupertino_native_better`](https://pub.dev/packages/cupertino_native_better) | 2.26.1（锁定）/ MIT；带入原生库 SVGKit 3.0.2（MIT）、CocoaLumberjack 3.9.1（BSD-3-Clause） | iOS | 液态玻璃控件，只在 iOS 26 及以上使用（§4.8.3「小样结论」） |
+| [`bloom_native_ui`](https://pub.dev/packages/bloom_native_ui) | 0.1.0（锁定）/ MIT；带入 `liquid_glass_widgets`（MIT），安卓端带入 Jetpack Compose（Apache-2.0，不使用） | iOS | SwiftUI 界面，只在 iOS 26 及以上的 iPhone 使用（§4.8.3「SwiftUI 界面」） |
 | [`dynamic_color`](https://pub.dev/packages/dynamic_color) | 2.1.0 / Apache-2.0（已引入） | Android、Windows | 壁纸取色 / 系统强调色 |
 | [`share_plus`](https://pub.dev/packages/share_plus) | ^13.3.1 / BSD-3-Clause | 三端 | 系统分享 |
 

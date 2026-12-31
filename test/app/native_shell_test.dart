@@ -1,0 +1,236 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/features/library/history_page.dart';
+import 'package:tsumugi/features/search/search_controller.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
+import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
+import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/native/native_covers.dart';
+import 'package:tsumugi/shared/ui/native/native_ui.dart';
+import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/sources/model/common.dart';
+
+import '../features/app_harness.dart';
+import '../sources/runtime/runtime_support.dart';
+
+/// iPhone 的 SwiftUI 外壳（docs/design/ios.md §13）。测试里没有系统视图，
+/// 检查发给系统的描述，并像系统那样发回事件。
+void main() {
+  BloomNativeTree tree(WidgetTester tester) => BloomNativeTree(
+    tester
+        .widget<BloomNativeView>(
+          find.byType(BloomNativeView, skipOffstage: false),
+        )
+        .child,
+  );
+
+  List<Map<String, Object?>> nodes(WidgetTester tester) {
+    final found = <Map<String, Object?>>[];
+    void visit(Map<String, Object?> node) {
+      found.add(node);
+      for (final child in node['children']! as List) {
+        visit(child as Map<String, Object?>);
+      }
+      for (final slot in (node['slots']! as Map).values) {
+        visit(slot as Map<String, Object?>);
+      }
+    }
+
+    visit(tree(tester).root);
+    return found;
+  }
+
+  Map<String, Object?> node(
+    WidgetTester tester,
+    String type, [
+    String? prop,
+    Object? value,
+  ]) => nodes(tester).firstWhere(
+    (n) =>
+        n['type'] == type &&
+        (prop == null || (n['props']! as Map)[prop] == value),
+    orElse: () => fail('没有 $type $prop=$value'),
+  );
+
+  Future<void> send(
+    WidgetTester tester,
+    Map<String, Object?> node,
+    String event, [
+    Object? value,
+  ]) async {
+    expect(
+      tree(tester).dispatch({'id': node['id'], 'name': event, 'value': value}),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  bool hasText(WidgetTester tester, String text) => nodes(tester)
+      .any((n) => n['type'] == 'text' && (n['props']! as Map)['text'] == text);
+
+  /// [seed] 在打开应用前写入数据。
+  Future<AppHarness> pump(
+    WidgetTester tester, {
+    Future<void> Function(AppHarness app)? seed,
+  }) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.cupertino,
+      nativeControls: true,
+      overrides: [nativeShellProvider.overrideWithValue(true)],
+    );
+    if (seed != null) await tester.runAsync(() => seed(app));
+    await app.pump(tester, size: const Size(402, 874));
+    return app;
+  }
+
+  String selected(WidgetTester tester) =>
+      (node(tester, 'tabs')['props']! as Map)['value'] as String;
+
+  testWidgets('四个标签由系统标签栏切换，路由跟着变', (tester) async {
+    final app = await pump(tester);
+    expect(selected(tester), 'library');
+    await send(tester, node(tester, 'tabs'), 'select', 'me');
+    expect(selected(tester), 'me');
+    expect(app.router.state.uri.path, '/me');
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    expect(selected(tester), 'sources');
+    await app.dispose(tester);
+  });
+
+  testWidgets('外观在系统导航里打开，选择后保存并切换深浅色', (tester) async {
+    final app = await pump(tester);
+    await send(tester, node(tester, 'navigationStack'), 'path', [
+      '/me/appearance',
+    ]);
+    expect((node(tester, 'navigationStack')['props']! as Map)['path'], [
+      '/me/appearance',
+    ]);
+    await send(tester, node(tester, 'button', 'label', '深色'), 'press');
+    expect(
+      app.container.read(appearanceSettingsProvider).themeMode.name,
+      'dark',
+    );
+    await app.dispose(tester);
+  });
+
+  testWidgets('没有换的页面盖在外壳上打开，返回后回到原来的标签', (tester) async {
+    final app = await pump(tester);
+    app.router.go('/me');
+    await tester.pumpAndSettle();
+    await send(tester, node(tester, 'button', 'label', '历史'), 'press');
+    expect(find.byType(HistoryPage), findsOneWidget);
+    app.router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(HistoryPage), findsNothing);
+    expect(selected(tester), 'me');
+
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    await send(tester, node(tester, 'button', 'label', '管理'), 'press');
+    expect(find.byType(SourcesPage), findsOneWidget);
+    await app.dispose(tester);
+  });
+
+  testWidgets('收藏：列出条目，按类型筛选，长按菜单取消收藏', (tester) async {
+    final app = await pump(
+      tester,
+      seed: (app) async {
+        final repository = app.container.read(libraryRepositoryProvider);
+        for (final (id, title, type) in [
+          ('a', '漫画甲', MediaType.comic),
+          ('b', '小说乙', MediaType.novel),
+        ]) {
+          await repository.add(
+            LibraryItem(
+              sourceId: 'example',
+              itemId: id,
+              mediaType: type,
+              title: title,
+            ),
+          );
+        }
+      },
+    );
+    expect(hasText(tester, '漫画甲'), isTrue);
+    expect(hasText(tester, '小说乙'), isTrue);
+
+    final picker = node(tester, 'picker', 'label', '收藏');
+    expect((picker['props']! as Map)['options'], ['全部', '漫画', '小说', '已下载']);
+    await send(tester, picker, 'select', 2);
+    expect(hasText(tester, '漫画甲'), isFalse);
+    expect(hasText(tester, '小说乙'), isTrue);
+
+    await send(tester, node(tester, 'contextMenu'), 'select', 'remove');
+    expect(find.text('确认取消收藏'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
+  testWidgets('搜索：提交后开始，取消后清空', (tester) async {
+    final app = await pump(tester);
+    Map<String, Object?> page() => node(tester, 'navigation', 'title', '搜索');
+    await send(tester, page(), 'search', '关键词');
+    await send(tester, page(), 'searchSubmit', '关键词');
+    expect(app.container.read(sourceSearchControllerProvider).keyword, '关键词');
+    await send(tester, page(), 'search', '');
+    expect(app.container.read(sourceSearchControllerProvider).started, isFalse);
+    await send(tester, page(), 'searchSubmit', '关键词');
+    await send(tester, page(), 'searchCancelled');
+    expect(app.container.read(sourceSearchControllerProvider).started, isFalse);
+    expect((page()['props']! as Map)['searchText'], '');
+    await app.dispose(tester);
+  });
+
+  group('封面', () {
+    Future<Uint8List> picture(int width, int height) async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Paint()..color = const Color(0xFFFF0000),
+      );
+      final image = await recorder.endRecording().toImage(width, height);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List();
+    }
+
+    testWidgets('裁成格子的尺寸，横竖不同时也铺满', (tester) async {
+      await tester.runAsync(() async {
+        for (final (w, h) in [(300, 420), (400, 200)]) {
+          final png = await renderNativeCover(await picture(w, h), 90, 120);
+          final codec = await ui.instantiateImageCodec(png);
+          final image = (await codec.getNextFrame()).image;
+          expect((image.width, image.height), (90, 120));
+          final pixels = (await image.toByteData())!;
+          // 四角与中间都是图片的颜色，没有露底。
+          for (final (x, y) in [
+            (0, 0),
+            (89, 0),
+            (0, 119),
+            (89, 119),
+            (45, 60),
+          ]) {
+            final at = (y * 90 + x) * 4;
+            expect(pixels.getUint8(at), greaterThan(250));
+            expect(pixels.getUint8(at + 3), greaterThan(250));
+          }
+        }
+      });
+    });
+
+    test('键区分源、地址与尺寸', () {
+      final keys = {
+        NativeCovers.keyOf('a', 'https://example.com/1', 90, 120),
+        NativeCovers.keyOf('b', 'https://example.com/1', 90, 120),
+        NativeCovers.keyOf('a', 'https://example.com/2', 90, 120),
+        NativeCovers.keyOf('a', 'https://example.com/1', 56, 56),
+      };
+      expect(keys, hasLength(4));
+      expect(File(keys.first).path, matches(RegExp(r'^[0-9a-f]{64}$')));
+    });
+  });
+}

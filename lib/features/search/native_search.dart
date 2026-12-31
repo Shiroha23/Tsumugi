@@ -1,0 +1,238 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/l10n.dart';
+import '../../shared/library/providers.dart';
+import '../../shared/source_error_text.dart';
+import '../../shared/ui/native/native_ui.dart';
+import '../../sources/model/common.dart';
+import '../../sources/model/cover_shape.dart';
+import '../../sources/registry/providers.dart';
+import '../common/cover_action.dart';
+import '../common/search_item_tile.dart' show openSearchItem;
+import '../library/open_item.dart';
+import '../source_home/source_home_routes.dart';
+import '../sources/labels.dart';
+import '../sources/sources_routes.dart';
+import 'search_controller.dart';
+
+/// 「搜索」（docs/design/ios.md §13）：搜索框、取消与键盘由系统处理。
+class NativeSearchPage extends NativePage {
+  String _text = '';
+  bool _presented = false;
+
+  /// 停在搜索页时再点「搜索」标签：打开搜索框。
+  void focus() => update(() => _presented = true);
+
+  @override
+  BloomNativeNode build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(sourceSearchControllerProvider);
+    final search = ref.read(sourceSearchControllerProvider.notifier);
+    return BloomNativeNavigation(
+      title: context.l10n.search,
+      searchText: _text,
+      searchPrompt: context.l10n.searchLibraryAndSources,
+      searchPresented: _presented,
+      onSearchChanged: (value) {
+        update(() => _text = value);
+        // 提交过再点「取消」，系统只报告文字被清空。
+        if (value.isEmpty && state.started) search.clear();
+      },
+      onSearchPresentedChanged: (value) => update(() => _presented = value),
+      onSearchSubmitted: (value) {
+        update(() => _text = value);
+        search.search(value).ignore();
+      },
+      onSearchCancelled: () {
+        update(() => _text = '');
+        search.clear();
+      },
+      child: state.started
+          ? nativeScrollPage(_results(context, ref, state, search))
+          : BloomNativeContentUnavailable(
+              title: context.l10n.searchLibraryAndSources,
+              description: context.l10n.searchHintLong,
+              systemImage: 'magnifyingglass',
+            ),
+    );
+  }
+
+  List<BloomNativeNode> _results(
+    BuildContext context,
+    WidgetRef ref,
+    SearchState state,
+    SourceSearchController search,
+  ) {
+    final width = nativeContentWidth(context);
+    final enabled = {
+      for (final s
+          in ref.watch(installedSourcesProvider()).value ??
+              const <InstalledSource>[])
+        if (s.enabled) s.type,
+    };
+    final needle = state.keyword.toLowerCase();
+    final shelf = [
+      for (final e
+          in ref.watch(libraryEntriesProvider(type: state.type)).value ??
+              const <LibraryEntry>[])
+        if (e.item.title.toLowerCase().contains(needle)) e,
+    ];
+    final empty = [
+      for (final g in state.groups)
+        if (!g.loading && g.error == null && g.items.isEmpty) g.sourceName,
+    ];
+    final hasType = state.type == null || enabled.contains(state.type);
+    return [
+      if (enabled.length > 1)
+        nativeInset(
+          width,
+          nativeSegments<MediaType?>(
+            label: context.l10n.search,
+            options: [
+              (null, context.l10n.all),
+              for (final t in MediaType.values.where(enabled.contains))
+                (t, t.label(context.l10n)),
+            ],
+            // 所选类型的源刚被停用时显示「全部」。
+            selected: hasType ? state.type : null,
+            onSelected: (type) => search.setType(type).ignore(),
+          ),
+        ),
+      if (shelf.isNotEmpty) ...[
+        nativeInset(
+          width,
+          nativeSectionHeader(title: context.l10n.inLibrarySection),
+        ),
+        nativeShelf(
+          spacing: 12,
+          children: [
+            for (final entry in shelf)
+              nativeCoverCell(
+                context,
+                ref,
+                key: '${entry.sourceId}/${entry.itemId}',
+                sourceId: entry.sourceId,
+                title: entry.item.title,
+                cover: entry.item.cover,
+                headers: entry.item.coverHeaders,
+                width: 104,
+                ratio: CoverShape.portrait.aspectRatio,
+                onTap: () => openFromLibrary(context, ref, entry.item),
+              ),
+          ],
+        ),
+      ],
+      if (state.groups.isEmpty)
+        BloomNativeContentUnavailable(
+          title: switch (state.type) {
+            null => context.l10n.noEnabledSourcesAny,
+            final type => context.l10n.noEnabledSourcesOfType(
+              type.label(context.l10n),
+            ),
+          },
+          description: context.l10n.noEnabledSourcesHint,
+          systemImage: 'puzzlepiece.extension',
+          actions: BloomNativeButton(
+            label: context.l10n.openSourceManager,
+            style: BloomNativeButtonStyle.glassProminent,
+            onPressed: () => context.push(SourcesRoutes.manage),
+          ),
+        ),
+      for (final group in state.groups)
+        if (group.loading || group.error != null || group.items.isNotEmpty)
+          ..._group(context, ref, group, state.keyword, search, width),
+      if (empty.isNotEmpty)
+        nativeInset(
+          width,
+          BloomNativeColumn(
+            spacing: 4,
+            children: [
+              BloomNativeText(
+                context.l10n.sourcesNoResult(empty.length),
+                style: BloomNativeTextStyle.subheadline,
+                secondary: true,
+              ),
+              BloomNativeText(
+                empty.join(' · '),
+                style: BloomNativeTextStyle.footnote,
+                secondary: true,
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  List<BloomNativeNode> _group(
+    BuildContext context,
+    WidgetRef ref,
+    SourceSearchGroup group,
+    String keyword,
+    SourceSearchController search,
+    double width,
+  ) {
+    final shape = watchCoverShape(ref, group.sourceId);
+    final cell = shape == CoverShape.landscape ? 200.0 : 104.0;
+    void openSource() =>
+        context.push(SourceHomeRoutes.path(group.sourceId, search: keyword));
+    return [
+      nativeInset(
+        width,
+        nativeSectionHeader(
+          title: group.sourceName,
+          // 出错时也能进去：登录、验证等处理都在源自己的搜索页里。
+          actionLabel: group.items.isEmpty && group.error == null
+              ? null
+              : context.l10n.all,
+          onAction: openSource,
+        ),
+      ),
+      if (group.items.isNotEmpty)
+        nativeShelf(
+          spacing: 12,
+          children: [
+            // 源可能返回重复的条目，标识里带上序号。
+            for (final (i, item) in group.items.indexed)
+              nativeCoverCell(
+                context,
+                ref,
+                key: '$i/${item.id}',
+                sourceId: group.sourceId,
+                title: item.title,
+                cover: item.cover,
+                headers: item.coverHeaders,
+                width: cell,
+                ratio: shape.aspectRatio,
+                onTap: () => openSearchItem(
+                  context,
+                  sourceId: group.sourceId,
+                  type: group.type,
+                  item: item,
+                ),
+              ),
+          ],
+        ),
+      if (group.loading) BloomNativeProgress(),
+      if (group.error case final error?)
+        nativeInset(
+          width,
+          BloomNativeRow(
+            children: [
+              BloomNativeText(
+                errorText(error, context.l10n),
+                style: BloomNativeTextStyle.footnote,
+                secondary: true,
+              ),
+              BloomNativeSpacer(),
+              BloomNativeButton(
+                label: context.l10n.retry,
+                style: BloomNativeButtonStyle.bordered,
+                onPressed: () => search.loadMore(group.sourceId).ignore(),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+}

@@ -2,12 +2,15 @@ part of 'adaptive.dart';
 
 /// 当前子树是否用 iOS 26 的系统控件（architecture §4.8.4）；为 false 时用 Flutter 绘制的 Cupertino 控件。
 abstract final class AppNativeControls {
+  /// 没有 [BuildContext] 的地方用；有的时候用 [of]，测试能覆盖。
+  static bool get supported => n.PlatformVersion.isIOS26OrLater;
+
   static bool of(BuildContext context) =>
       AppPlatformStyle.of(context) == AppPlatformStyle.cupertino &&
       (context
               .dependOnInheritedWidgetOfExactType<AppNativeControlsScope>()
               ?.enabled ??
-          n.PlatformVersion.isIOS26OrLater);
+          supported);
 
   /// 让原生视图在 Flutter 的弹出层打开时让位，加在根导航器上。
   static List<NavigatorObserver> navigatorObservers(AppPlatformStyle style) => [
@@ -93,7 +96,6 @@ class _NativeInputState extends State<_NativeInput> {
 }
 
 /// 图标对应的 SF Symbol；没有对应的返回 null，由控件包把原图标画成图片。
-@visibleForTesting
 String? sfSymbolName(IconData icon) => appleIcons[icon];
 
 n.CNSymbol? _symbol(IconData? icon, {double size = 17}) => switch (icon) {

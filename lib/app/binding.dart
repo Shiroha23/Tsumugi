@@ -53,7 +53,7 @@ class AppBinding extends WidgetsFlutterBinding {
   }
 }
 
-/// 创建系统标签栏、分段控件、开关、滑块时把手势策略改为 `doNotBlockGesture`。
+/// 创建系统标签栏、分段控件、开关、滑块与 SwiftUI 外壳时把手势策略改为 `doNotBlockGesture`。
 ///
 /// 引擎默认先扣住触摸，等手势竞技场判定后再补发；手指离开得很快时，按下与抬起会挤在
 /// 一起送到，iOS 26 的 `UITabBar` 不认，点按就丢了。控件包没有开放 [UiKitView] 的这个
@@ -70,6 +70,8 @@ class NativeTouchMessenger implements BinaryMessenger {
     'CupertinoNativeSegmentedControl',
     'CupertinoNativeSwitch',
     'CupertinoNativeSlider',
+    // iPhone 的整个外壳，里面有系统标签栏（ios.md §13）。
+    'dev.bloom.native_ui/native_tree',
   };
 
   @override

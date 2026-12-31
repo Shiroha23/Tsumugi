@@ -34,6 +34,7 @@ import '../features/sources/sources_routes.dart';
 import '../features/video/detail/video_detail_page.dart';
 import '../features/video/video_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
+import '../shared/ui/native/native_ui.dart' show nativeShellProvider;
 import '../shared/ui/platform_style.dart';
 import '../shared/webview/providers.dart';
 import '../shared/widgets/app_route_page.dart';
@@ -43,6 +44,7 @@ import '../sources/model/common.dart';
 import 'back_navigation.dart';
 import 'cupertino_pad_frame.dart';
 import 'framed_page.dart';
+import 'native_shell.dart';
 import 'shell.dart';
 import 'single_shell_host.dart';
 import 'window_chrome.dart';
@@ -71,6 +73,10 @@ GoRouter router(Ref ref) {
   // Windows 的导航窗格与 iPad 的侧边栏固定不动，页面在内层导航器里切换；
   // 阅读器与播放页盖住整个窗口。
   final fullWindowKey = fluent || cupertino ? rootKey : null;
+  // iPhone 的四个标签页是一棵 SwiftUI 树（docs/design/ios.md §13），
+  // 标签里的下级页盖在整个外壳上面。
+  final native = ref.watch(nativeShellProvider);
+  final aboveTabs = native ? ref.watch(contentNavigatorKeyProvider) : null;
   final contentRoutes = <RouteBase>[
     // architecture §4.7：书架 · 源 · 我的。
     StatefulShellRoute(
@@ -79,6 +85,11 @@ GoRouter router(Ref ref) {
           ? AppRoutePage<void>(
               key: state.pageKey,
               child: SingleShellHost(shell: shell),
+            )
+          : native
+          ? AppRoutePage<void>(
+              key: state.pageKey,
+              child: NativeShell(shell: shell),
             )
           : cupertino
           ? AppRoutePage<void>(
@@ -122,12 +133,16 @@ GoRouter router(Ref ref) {
           routes: [
             GoRoute(
               path: Routes.library,
-              pageBuilder: (_, state) =>
-                  _page(state, const LibraryPage(), inFrame: fluent),
+              pageBuilder: (_, state) => _page(
+                state,
+                native ? _tab : const LibraryPage(),
+                inFrame: fluent,
+              ),
               routes: [
                 if (!fluent)
                   GoRoute(
                     path: LibraryRoutes.historyPattern,
+                    parentNavigatorKey: aboveTabs,
                     pageBuilder: (_, state) =>
                         _page(state, const HistoryPage()),
                   ),
@@ -141,7 +156,11 @@ GoRouter router(Ref ref) {
               path: fluent ? SourcesRoutes.manage : Routes.sources,
               pageBuilder: (_, state) => _page(
                 state,
-                fluent ? const SourcesPage() : const SourcesLauncherPage(),
+                native
+                    ? _tab
+                    : fluent
+                    ? const SourcesPage()
+                    : const SourcesLauncherPage(),
                 inFrame: fluent,
               ),
               routes: [
@@ -167,6 +186,7 @@ GoRouter router(Ref ref) {
                 else
                   GoRoute(
                     path: SourcesRoutes.managePattern,
+                    parentNavigatorKey: aboveTabs,
                     pageBuilder: (_, state) =>
                         _page(state, const SourcesPage()),
                   ),
@@ -179,16 +199,18 @@ GoRouter router(Ref ref) {
             GoRoute(
               path: Routes.me,
               pageBuilder: (_, state) =>
-                  _page(state, const MePage(), inFrame: fluent),
+                  _page(state, native ? _tab : const MePage(), inFrame: fluent),
               routes: [
                 if (!fluent) ...[
                   GoRoute(
                     path: MeRoutes.historyPattern,
+                    parentNavigatorKey: aboveTabs,
                     pageBuilder: (_, state) =>
                         _page(state, const HistoryPage()),
                   ),
                   GoRoute(
                     path: MeRoutes.downloadsPattern,
+                    parentNavigatorKey: aboveTabs,
                     pageBuilder: (_, state) =>
                         _page(state, const DownloadsPage()),
                     routes: [
@@ -206,17 +228,20 @@ GoRouter router(Ref ref) {
                 ],
                 GoRoute(
                   path: MeRoutes.appearancePattern,
+                  parentNavigatorKey: aboveTabs,
                   pageBuilder: (_, state) =>
                       _page(state, const AppearancePage(), inFrame: fluent),
                 ),
                 GoRoute(
                   path: MeRoutes.languagePattern,
+                  parentNavigatorKey: aboveTabs,
                   // Windows 的语言就在设置根页（docs/design/windows.md §5.7）。
                   redirect: fluent ? (_, _) => MeRoutes.root : null,
                   pageBuilder: (_, state) => _page(state, const LanguagePage()),
                 ),
                 GoRoute(
                   path: MeRoutes.videoPattern,
+                  parentNavigatorKey: aboveTabs,
                   // Windows 始终在后台继续播放，没有可设置的内容，不提供这一页
                   // （docs/design/windows.md §5.7）：旧地址回到设置根页。
                   redirect: fluent ? (_, _) => MeRoutes.root : null,
@@ -225,11 +250,13 @@ GoRouter router(Ref ref) {
                 ),
                 GoRoute(
                   path: MeRoutes.syncPattern,
+                  parentNavigatorKey: aboveTabs,
                   pageBuilder: (_, state) =>
                       _page(state, const SyncSettingsPage(), inFrame: fluent),
                 ),
                 GoRoute(
                   path: MeRoutes.aboutPattern,
+                  parentNavigatorKey: aboveTabs,
                   pageBuilder: (_, state) =>
                       _page(state, const AboutPage(), inFrame: fluent),
                   routes: [
@@ -271,7 +298,7 @@ GoRouter router(Ref ref) {
               GoRoute(
                 path: SearchRoutes.tab,
                 pageBuilder: (_, state) =>
-                    _page(state, const SearchPage(tab: true)),
+                    _page(state, native ? _tab : const SearchPage(tab: true)),
               ),
             ],
           ),
@@ -486,6 +513,9 @@ String? legacyRedirect(Uri uri, {bool fluent = false}) {
   }
   return Uri(path: target, query: uri.hasQuery ? uri.query : null).toString();
 }
+
+/// SwiftUI 外壳里各标签的占位；内容由 [NativeShell] 画。
+const _tab = SizedBox.shrink();
 
 /// 外壳之外、宽屏时带侧栏的页面（§4.7）。
 FramedPage<void> _framed(GoRouterState state, Widget child) => FramedPage<void>(
