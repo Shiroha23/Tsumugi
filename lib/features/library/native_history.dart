@@ -37,24 +37,22 @@ BloomNativeNode nativeHistory(BuildContext context, WidgetRef ref) {
     );
   }
   final sources = ref.watch(installedSourcesProvider()).value ?? [];
-  return BloomNativeList(
-    children: [
-      for (final (label, group) in _groupByDay(items, l10n, alwaysYear: false))
-        BloomNativeSection(
-          key: label,
-          title: label,
-          children: [
-            for (final p in group)
-              _nativeHistoryRow(
-                context,
-                ref,
-                p,
-                findInstalledSource(sources, p.sourceId)?.name,
-              ),
-          ],
-        ),
-    ],
-  );
+  return nativeListPage(context, [
+    for (final (label, group) in _groupByDay(items, l10n, alwaysYear: false))
+      BloomNativeSection(
+        key: label,
+        title: label,
+        children: [
+          for (final p in group)
+            _nativeHistoryRow(
+              context,
+              ref,
+              p,
+              findInstalledSource(sources, p.sourceId)?.name,
+            ),
+        ],
+      ),
+  ]);
 }
 
 BloomNativeNode _nativeHistoryRow(

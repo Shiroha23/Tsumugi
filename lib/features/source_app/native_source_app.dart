@@ -171,7 +171,7 @@ class _NativeAppContent {
         onRefreshingChanged: (value) {
           if (value && !_refreshing) refresh(controller, instance).ignore();
         },
-        child: nativeScrollPage(children),
+        child: nativeScrollPage(children, top: 8),
       ),
     );
   }
@@ -336,7 +336,7 @@ class _NativeAppContent {
                     url: item.image,
                     headers: item.imageHeaders,
                     width: width,
-                    height: _bannerHeight,
+                    height: _bannerHeight(context),
                     radius: 16,
                     shade: true,
                   ),
@@ -367,14 +367,14 @@ class _NativeAppContent {
                         expandWidth: true,
                         alignment: BloomNativeAlignment.leading,
                       )
-                      .frame(width: width - 32, height: _bannerHeight),
+                      .frame(width: width - 32, height: _bannerHeight(context)),
                 ],
               ),
             ),
           ),
       ],
       // 与图片同高，页点落在图片底部（ios.md §5.17）。
-    ).frame(width: width, height: _bannerHeight);
+    ).frame(width: width, height: _bannerHeight(context));
   }
 
   static BloomNativeNode _linked(
@@ -392,7 +392,8 @@ class _NativeAppContent {
     ),
   };
 
-  static const _bannerHeight = 180.0;
+  static double _bannerHeight(BuildContext context) =>
+      WindowClass.of(context) == WindowClass.compact ? 180 : 220;
 
   BloomNativeNode _items(
     BuildContext context,
@@ -407,8 +408,15 @@ class _NativeAppContent {
     final shape = section.coverShape ?? _shape(source);
     final ranking = section.type == AppSectionType.ranking;
     if (row) {
+      // iPad 上与下面的网格同宽，标题两行（ios.md §5.17）。
+      final compact = WindowClass.of(context) == WindowClass.compact;
+      final grid = cupertinoCoverGrid(context, width, shape: shape);
+      final cell = compact
+          ? (shape == CoverShape.landscape ? 200.0 : 104.0) *
+                (cupertinoLargeText(context) ? 1.5 : 1)
+          : gridColumnWidth(width, grid.crossAxisCount, grid.crossAxisSpacing);
       return nativeShelf(
-        spacing: 12,
+        spacing: compact ? 12 : grid.crossAxisSpacing,
         children: [
           for (final (i, item) in items.indexed)
             nativeCoverCell(
@@ -417,13 +425,11 @@ class _NativeAppContent {
               key: '$i/${item.id}',
               sourceId: source.id,
               title: item.title,
-              titleLines: 1,
+              titleLines: compact ? 1 : 2,
               rank: ranking ? i + 1 : null,
               cover: item.cover,
               headers: item.coverHeaders,
-              width:
-                  (shape == CoverShape.landscape ? 200 : 104) *
-                  (cupertinoLargeText(context) ? 1.5 : 1),
+              width: cell,
               ratio: shape.aspectRatio,
               onTap: () => onTap(item),
             ),

@@ -46,55 +46,56 @@ class NativeLicensesPage extends NativePage {
       for (final MapEntry(:key, :value) in packages.entries)
         if (key.toLowerCase().contains(query)) (key, value.length),
     ];
-    final list = BloomNativeList(
-      children: [
-        // 列表上方的说明：没有行的一组，只有脚注。
-        BloomNativeSection(
-          key: 'intro',
-          footer: l10n.licensesIntroCupertino,
-          children: const [],
-        ),
-        BloomNativeSection(
-          key: 'packages',
-          children: [
-            if (visible.isEmpty)
-              BloomNativeText(l10n.noMatchingPackages, secondary: true),
-            for (final (name, count) in visible)
-              BloomNativeButton(
-                key: name,
-                label: name,
-                style: BloomNativeButtonStyle.automatic,
-                onPressed: () => onOpen(name),
-                child: nativeRowLabel(
-                  context,
-                  title: name,
-                  value: l10n.entryCount(count),
-                  chevron: true,
-                ),
+    final list = nativeListPage(context, [
+      // 列表上方的说明：没有行的一组，只有脚注。
+      BloomNativeSection(
+        key: 'intro',
+        margins: const BloomNativeSectionMargins(top: 0),
+        footer: l10n.licensesIntroCupertino,
+        children: const [],
+      ),
+      BloomNativeSection(
+        key: 'packages',
+        children: [
+          if (visible.isEmpty)
+            BloomNativeText(l10n.noMatchingPackages, secondary: true),
+          for (final (name, count) in visible)
+            BloomNativeButton(
+              key: name,
+              label: name,
+              style: BloomNativeButtonStyle.automatic,
+              onPressed: () => onOpen(name),
+              child: nativeRowLabel(
+                context,
+                title: name,
+                value: l10n.entryCount(count),
+                chevron: true,
               ),
-          ],
-        ),
-      ],
-    );
+            ),
+        ],
+      ),
+    ]);
     return nativeListSearchSpace(context, list);
   }
 }
 
 /// 单个包的许可证全文，每条一组。
-BloomNativeNode nativeLicense(WidgetRef ref, String package) {
+BloomNativeNode nativeLicense(
+  BuildContext context,
+  WidgetRef ref,
+  String package,
+) {
   final entries = ref.watch(licensesByPackageProvider).value?[package];
   if (entries == null) return BloomNativeProgress();
-  return BloomNativeList(
-    children: [
-      for (final entry in entries)
-        BloomNativeSection(
-          children: [
-            BloomNativeText(
-              [for (final p in entry.paragraphs) p.text].join('\n\n'),
-              style: BloomNativeTextStyle.footnote,
-            ),
-          ],
-        ),
-    ],
-  );
+  return nativeListPage(context, [
+    for (final entry in entries)
+      BloomNativeSection(
+        children: [
+          BloomNativeText(
+            [for (final p in entry.paragraphs) p.text].join('\n\n'),
+            style: BloomNativeTextStyle.footnote,
+          ),
+        ],
+      ),
+  ]);
 }

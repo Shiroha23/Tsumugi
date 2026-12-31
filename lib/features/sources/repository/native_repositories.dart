@@ -158,49 +158,47 @@ class NativeRepositories extends NativePage {
         ),
       );
     }
-    return BloomNativeList(
-      children: [
-        if (_problem case final problem?)
-          BloomNativeSection(
-            key: 'problem',
-            children: [
-              BloomNativeText(
-                problem,
-                color: AppleColors.red.resolveFrom(context),
-              ),
-            ],
-          ),
-        if (updates.isNotEmpty)
-          BloomNativeSection(
-            key: 'updates',
-            children: [
-              BloomNativeRow(
-                children: [
-                  nativeIconTile(
-                    context,
-                    Icons.arrow_downward_rounded,
-                    AppleColors.blue,
-                  ),
-                  BloomNativeText(l10n.updatesAvailable(updates.length)),
-                  BloomNativeSpacer(),
-                  BloomNativeButton(
-                    label: l10n.updateAll,
-                    style: BloomNativeButtonStyle.bordered,
-                    shape: BloomNativeButtonShape.capsule,
-                    onPressed: () => _updateAll(context, updates).ignore(),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return nativeListPage(context, [
+      if (_problem case final problem?)
         BloomNativeSection(
-          key: 'repositories',
-          title: l10n.subscribed,
-          footer: l10n.repoSwipeNote,
-          children: [for (final r in repos) _row(context, ref, r)],
+          key: 'problem',
+          children: [
+            BloomNativeText(
+              problem,
+              color: AppleColors.red.resolveFrom(context),
+            ),
+          ],
         ),
-      ],
-    );
+      if (updates.isNotEmpty)
+        BloomNativeSection(
+          key: 'updates',
+          children: [
+            BloomNativeRow(
+              children: [
+                nativeIconTile(
+                  context,
+                  Icons.arrow_downward_rounded,
+                  AppleColors.blue,
+                ),
+                BloomNativeText(l10n.updatesAvailable(updates.length)),
+                BloomNativeSpacer(),
+                BloomNativeButton(
+                  label: l10n.updateAll,
+                  style: BloomNativeButtonStyle.bordered,
+                  shape: BloomNativeButtonShape.capsule,
+                  onPressed: () => _updateAll(context, updates).ignore(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      BloomNativeSection(
+        key: 'repositories',
+        title: l10n.subscribed,
+        footer: l10n.repoSwipeNote,
+        children: [for (final r in repos) _row(context, ref, r)],
+      ),
+    ]);
   }
 
   BloomNativeNode _row(
@@ -387,41 +385,39 @@ class NativeRepositoryBrowse extends NativePage {
             e.name.toLowerCase().contains(query))
           e,
     ];
-    final list = BloomNativeList(
-      children: [
-        if (repo.lastError != null)
-          BloomNativeSection(
-            key: 'error',
-            footer: repo.index == null ? null : l10n.showingLastList,
-            children: [
-              BloomNativeText(
-                '${l10n.lastCheckFailed}\n${repositoryErrorText(repo, l10n)}',
-                color: AppleColors.red.resolveFrom(context),
-              ),
-            ],
-          ),
+    final list = nativeListPage(context, [
+      if (repo.lastError != null)
         BloomNativeSection(
-          key: 'entries',
-          title: [
-            l10n.sourceCount(visible.length),
-            ?type?.label(l10n),
-            ?lang,
-            if (_hideNsfw) l10n.hideNsfw,
-          ].join(' · '),
+          key: 'error',
+          footer: repo.index == null ? null : l10n.showingLastList,
           children: [
-            if (visible.isEmpty)
-              BloomNativeText(
-                repo.index == null
-                    ? '${l10n.repoIndexUnreadable}\n'
-                          '${l10n.repoIndexUnreadableHint}'
-                    : l10n.noSourcesMatch,
-                secondary: true,
-              ),
-            for (final e in visible) _entry(context, repo, e, installed[e.id]),
+            BloomNativeText(
+              '${l10n.lastCheckFailed}\n${repositoryErrorText(repo, l10n)}',
+              color: AppleColors.red.resolveFrom(context),
+            ),
           ],
         ),
-      ],
-    );
+      BloomNativeSection(
+        key: 'entries',
+        title: [
+          l10n.sourceCount(visible.length),
+          ?type?.label(l10n),
+          ?lang,
+          if (_hideNsfw) l10n.hideNsfw,
+        ].join(' · '),
+        children: [
+          if (visible.isEmpty)
+            BloomNativeText(
+              repo.index == null
+                  ? '${l10n.repoIndexUnreadable}\n'
+                        '${l10n.repoIndexUnreadableHint}'
+                  : l10n.noSourcesMatch,
+              secondary: true,
+            ),
+          for (final e in visible) _entry(context, repo, e, installed[e.id]),
+        ],
+      ),
+    ]);
     return repo.entries.isEmpty ? list : nativeListSearchSpace(context, list);
   }
 

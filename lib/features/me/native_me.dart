@@ -79,6 +79,10 @@ class NativeMePage extends NativeStackPage {
       };
 
   @override
+  String? barTitle(BuildContext context) =>
+      rootBarTitle(context, context.l10n.me);
+
+  @override
   NativeListSearch? search(BuildContext context, WidgetRef ref) =>
       path.lastOrNull == MeRoutes.licenses
       ? _licenses.search(context, ref)
@@ -136,6 +140,7 @@ class NativeMePage extends NativeStackPage {
       root: titled(
         context,
         _sidebar(context) ? l10n.settings : l10n.me,
+        barRow: true,
         fixed: _root(context, ref),
       ),
       onPath: (path) {
@@ -161,7 +166,7 @@ class NativeMePage extends NativeStackPage {
           l10n.thirdPartyLicenses,
           () => _licenses.build(context, ref),
         ),
-        _license: (_package, () => nativeLicense(ref, _package)),
+        _license: (_package, () => nativeLicense(context, ref, _package)),
       },
     );
   }
@@ -195,135 +200,125 @@ class NativeMePage extends NativeStackPage {
         value: value,
       ),
     );
-    return BloomNativeList(
-      children: [
-        if (!_sidebar(context))
-          BloomNativeSection(
-            children: [
-              link(
-                Icons.history_rounded,
-                AppleColors.indigo,
-                context.l10n.history,
-                MeRoutes.history,
-              ),
-              link(
-                Icons.download_rounded,
-                AppleColors.green,
-                context.l10n.downloads,
-                MeRoutes.downloads,
-                bytes == null || bytes == 0 ? null : formatBytes(bytes),
-              ),
-            ],
-          ),
+    return nativeListPage(context, [
+      if (!_sidebar(context))
         BloomNativeSection(
           children: [
             link(
-              Icons.contrast_rounded,
-              AppleColors.blue,
-              context.l10n.appearance,
-              MeRoutes.appearance,
-              switch (theme) {
-                ThemeMode.system => context.l10n.automatic,
-                ThemeMode.light => context.l10n.lightTheme,
-                ThemeMode.dark => context.l10n.darkTheme,
-              },
+              Icons.history_rounded,
+              AppleColors.indigo,
+              context.l10n.history,
+              MeRoutes.history,
             ),
             link(
-              Icons.language_rounded,
-              AppleColors.blue,
-              context.l10n.language,
-              MeRoutes.language,
-              language.label(context.l10n),
-            ),
-            link(
-              Icons.smart_display_outlined,
-              AppleColors.orange,
-              context.l10n.video,
-              MeRoutes.video,
-            ),
-            link(
-              Icons.sync_rounded,
-              AppleColors.mint,
-              context.l10n.webdavSync,
-              MeRoutes.sync,
-              sync == null
-                  ? null
-                  : sync.configured && sync.enabled
-                  ? context.l10n.on
-                  : context.l10n.off,
-            ),
-            link(
-              Icons.info_outline_rounded,
-              CupertinoColors.systemGrey,
-              context.l10n.aboutTsumugi,
-              MeRoutes.about,
+              Icons.download_rounded,
+              AppleColors.green,
+              context.l10n.downloads,
+              MeRoutes.downloads,
+              bytes == null || bytes == 0 ? null : formatBytes(bytes),
             ),
           ],
         ),
-      ],
-    );
+      BloomNativeSection(
+        children: [
+          link(
+            Icons.contrast_rounded,
+            AppleColors.blue,
+            context.l10n.appearance,
+            MeRoutes.appearance,
+            switch (theme) {
+              ThemeMode.system => context.l10n.automatic,
+              ThemeMode.light => context.l10n.lightTheme,
+              ThemeMode.dark => context.l10n.darkTheme,
+            },
+          ),
+          link(
+            Icons.language_rounded,
+            AppleColors.blue,
+            context.l10n.language,
+            MeRoutes.language,
+            language.label(context.l10n),
+          ),
+          link(
+            Icons.smart_display_outlined,
+            AppleColors.orange,
+            context.l10n.video,
+            MeRoutes.video,
+          ),
+          link(
+            Icons.sync_rounded,
+            AppleColors.mint,
+            context.l10n.webdavSync,
+            MeRoutes.sync,
+            sync == null
+                ? null
+                : sync.configured && sync.enabled
+                ? context.l10n.on
+                : context.l10n.off,
+          ),
+          link(
+            Icons.info_outline_rounded,
+            CupertinoColors.systemGrey,
+            context.l10n.aboutTsumugi,
+            MeRoutes.about,
+          ),
+        ],
+      ),
+    ]);
   }
 
   BloomNativeNode _appearance(BuildContext context, WidgetRef ref) =>
-      BloomNativeList(
-        children: [
-          nativeChoices(
-            context,
-            options: [
-              (ThemeMode.system, context.l10n.automatic),
-              (ThemeMode.light, context.l10n.lightTheme),
-              (ThemeMode.dark, context.l10n.darkTheme),
-            ],
-            selected: ref.watch(
-              appearanceSettingsProvider.select((prefs) => prefs.themeMode),
-            ),
-            onSelected: ref
-                .read(appearanceSettingsProvider.notifier)
-                .setThemeMode,
-            footer: context.l10n.themeAutomaticNote,
+      nativeListPage(context, [
+        nativeChoices(
+          context,
+          options: [
+            (ThemeMode.system, context.l10n.automatic),
+            (ThemeMode.light, context.l10n.lightTheme),
+            (ThemeMode.dark, context.l10n.darkTheme),
+          ],
+          selected: ref.watch(
+            appearanceSettingsProvider.select((prefs) => prefs.themeMode),
           ),
-        ],
-      );
+          onSelected: ref
+              .read(appearanceSettingsProvider.notifier)
+              .setThemeMode,
+          footer: context.l10n.themeAutomaticNote,
+        ),
+      ]);
 
   BloomNativeNode _language(BuildContext context, WidgetRef ref) =>
-      BloomNativeList(
-        children: [
-          nativeChoices(
-            context,
-            options: [
-              for (final language in AppLanguage.values)
-                (language, language.label(context.l10n)),
-            ],
-            selected: ref.watch(
-              appearanceSettingsProvider.select((prefs) => prefs.language),
-            ),
-            onSelected: ref
-                .read(appearanceSettingsProvider.notifier)
-                .setLanguage,
+      nativeListPage(context, [
+        nativeChoices(
+          context,
+          options: [
+            for (final language in AppLanguage.values)
+              (language, language.label(context.l10n)),
+          ],
+          selected: ref.watch(
+            appearanceSettingsProvider.select((prefs) => prefs.language),
           ),
-        ],
-      );
+          onSelected: ref.read(appearanceSettingsProvider.notifier).setLanguage,
+        ),
+      ]);
 
   BloomNativeNode _videoPage(BuildContext context, WidgetRef ref) =>
-      BloomNativeList(
-        children: [
-          BloomNativeSection(
-            footer: [
-              if (_videoFailed) context.l10n.saveFailedRetry,
-              context.l10n.backgroundPlaybackNoteIos,
-            ].join('\n'),
-            children: [
-              BloomNativeToggle(
-                label: context.l10n.backgroundPlayback,
-                value: _video?.backgroundPlayback ?? false,
-                onChanged: _video == null || _savingVideo
-                    ? null
-                    : (value) => _setBackground(ref, value),
-              ),
-            ],
-          ),
-        ],
-      );
+      nativeListPage(context, [
+        BloomNativeSection(
+          footer: [
+            if (_videoFailed) context.l10n.saveFailedRetry,
+            context.l10n.backgroundPlaybackNoteIos,
+          ].join('\n'),
+          children: [
+            BloomNativeToggle(
+              label: context.l10n.backgroundPlayback,
+              value: _video?.backgroundPlayback ?? false,
+              onChanged: _video == null || _savingVideo
+                  ? null
+                  : (value) => _setBackground(ref, value),
+            ),
+          ],
+        ),
+      ]);
 
   BloomNativeNode _about(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionProvider).value;
@@ -337,8 +332,9 @@ class NativeMePage extends NativeStackPage {
       ),
       onTap: () => _openLink(ref, url),
     );
-    return BloomNativeList(
-      children: [
+    return nativeListPage(
+      context,
+      [
         BloomNativeSection(
           footer: context.l10n.licenseShort,
           children: [

@@ -282,8 +282,7 @@ class NativeLibraryPage extends NativeStackPage {
                           secondary: true,
                           maxLines: 1,
                         ),
-                        if (fraction != null)
-                          BloomNativeProgress(value: fraction),
+                        if (fraction != null) nativeProgressBar(fraction),
                       ],
                     ).frame(
                       // 与封面同高，免得进度条把卡片撑高。

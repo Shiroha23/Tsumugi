@@ -161,7 +161,7 @@ class NativeSyncPage extends NativePage {
     if (!loaded.hasValue && !loaded.hasError) return BloomNativeProgress();
     final status = loaded.value ?? const SyncStatus();
     _seed(status);
-    final width = nativeContentWidth(context);
+    final width = nativeListWidth(context);
     final labelWidth = [
       l10n.address,
       l10n.userName,
@@ -194,86 +194,84 @@ class NativeSyncPage extends NativePage {
             }),
     );
     final hasUrl = _url.trim().isNotEmpty;
-    return BloomNativeList(
-      children: [
-        if (status.configured) ...[
-          _state(context, ref, status),
-          BloomNativeSection(
-            key: 'auto',
-            children: [
-              BloomNativeToggle(
-                label: l10n.autoSync,
-                value: status.enabled,
-                onChanged: (value) => ref
-                    .read(syncServiceProvider)
-                    .store
-                    .setEnabled(value)
-                    .ignore(),
-              ),
-            ],
-          ),
-        ],
+    return nativeListPage(context, [
+      if (status.configured) ...[
+        _state(context, ref, status),
         BloomNativeSection(
-          key: 'server',
-          title: l10n.server,
-          footer: l10n.serverNoteKeychain,
+          key: 'auto',
           children: [
-            field(
-              l10n.address,
-              _url,
-              (value) => _url = value,
-              placeholder: 'https://dav.example.com/',
-              keyboard: BloomNativeKeyboard.url,
-              contentType: BloomNativeTextInputContentType.url,
+            BloomNativeToggle(
+              label: l10n.autoSync,
+              value: status.enabled,
+              onChanged: (value) => ref
+                  .read(syncServiceProvider)
+                  .store
+                  .setEnabled(value)
+                  .ignore(),
             ),
-            field(
-              l10n.userName,
-              _user,
-              (value) => _user = value,
-              contentType: BloomNativeTextInputContentType.username,
-            ),
-            field(
-              l10n.password,
-              _password,
-              (value) => _password = value,
-              // 不填就沿用已保存的密码（仅限同一服务器与用户名）。
-              placeholder: status.configured ? '••••••••' : '',
-              secure: true,
-              contentType: BloomNativeTextInputContentType.password,
-            ),
-            field(l10n.remoteFolder, _dir, (value) => _dir = value),
           ],
         ),
-        BloomNativeSection(
-          key: 'actions',
-          footer: l10n.syncScopeNote,
-          children: [
-            if (_dirty(status) || _action == _Action.save)
-              ..._button(
-                context,
-                _Action.save,
-                l10n.save,
-                hasUrl ? () => _save(context, ref) : null,
-              ),
+      ],
+      BloomNativeSection(
+        key: 'server',
+        title: l10n.server,
+        footer: l10n.serverNoteKeychain,
+        children: [
+          field(
+            l10n.address,
+            _url,
+            (value) => _url = value,
+            placeholder: 'https://dav.example.com/',
+            keyboard: BloomNativeKeyboard.url,
+            contentType: BloomNativeTextInputContentType.url,
+          ),
+          field(
+            l10n.userName,
+            _user,
+            (value) => _user = value,
+            contentType: BloomNativeTextInputContentType.username,
+          ),
+          field(
+            l10n.password,
+            _password,
+            (value) => _password = value,
+            // 不填就沿用已保存的密码（仅限同一服务器与用户名）。
+            placeholder: status.configured ? '••••••••' : '',
+            secure: true,
+            contentType: BloomNativeTextInputContentType.password,
+          ),
+          field(l10n.remoteFolder, _dir, (value) => _dir = value),
+        ],
+      ),
+      BloomNativeSection(
+        key: 'actions',
+        footer: l10n.syncScopeNote,
+        children: [
+          if (_dirty(status) || _action == _Action.save)
             ..._button(
               context,
-              _Action.test,
-              l10n.testConnection,
-              hasUrl ? () => _test(context, ref, status) : null,
+              _Action.save,
+              l10n.save,
+              hasUrl ? () => _save(context, ref) : null,
             ),
-            if (status.configured || _action == _Action.clear)
-              ..._button(
-                context,
-                _Action.clear,
-                l10n.deleteConfiguration,
-                status.configured ? () => _clear(context, ref).ignore() : null,
-              ),
-          ],
-        ),
-        if (status.configured && status.pending.isNotEmpty)
-          _pending(context, ref, status),
-      ],
-    );
+          ..._button(
+            context,
+            _Action.test,
+            l10n.testConnection,
+            hasUrl ? () => _test(context, ref, status) : null,
+          ),
+          if (status.configured || _action == _Action.clear)
+            ..._button(
+              context,
+              _Action.clear,
+              l10n.deleteConfiguration,
+              status.configured ? () => _clear(context, ref).ignore() : null,
+            ),
+        ],
+      ),
+      if (status.configured && status.pending.isNotEmpty)
+        _pending(context, ref, status),
+    ]);
   }
 
   /// 按钮；结果写在触发它的按钮下面一行。

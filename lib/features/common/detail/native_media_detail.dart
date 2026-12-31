@@ -362,31 +362,33 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
       size: 15,
       maxLines: 3,
     );
-    BloomNativeText full(String? key) => BloomNativeText(
-      description,
-      key: key,
-      style: BloomNativeTextStyle.subheadline,
-      color: color,
-    );
-    if (clipped == null) return full('description');
+    // 行距 22（15 点字，1.45 倍）。
+    BloomNativeNode lines(String text, [BloomNativeTextSpan? tail]) =>
+        nativeLines(
+          context,
+          text,
+          width: width,
+          size: 15,
+          style: BloomNativeTextStyle.subheadline,
+          maxLines: tail == null ? null : 3,
+          spacing: 2,
+          color: color,
+          tail: tail,
+        );
+    if (clipped == null) return lines(description);
     return BloomNativeButton(
       key: 'description',
       label: description,
       style: BloomNativeButtonStyle.plain,
       onPressed: () => setState(() => _expanded = !_expanded),
       child: _expanded
-          ? full(null)
-          : BloomNativeText.rich(
-              [
-                BloomNativeTextSpan(text: '$clipped… '),
-                BloomNativeTextSpan(
-                  text: more,
-                  color: AppColors.of(context).accent,
-                ),
-              ],
-              style: BloomNativeTextStyle.subheadline,
-              color: color,
-              maxLines: 3,
+          ? lines(description)
+          : lines(
+              clipped,
+              BloomNativeTextSpan(
+                text: '… $more',
+                color: AppColors.of(context).accent,
+              ),
             ),
     );
   }
@@ -520,6 +522,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
       key: unit.id,
       label: seen ? type._doneLabel(l10n, unit.title) : unit.title,
       onTap: () => content.onOpen(unit),
+      gap: 15.5,
       child: BloomNativeRow(
         children: [
           BloomNativeText(

@@ -86,14 +86,17 @@ void main() {
     expect(labels(), isNot(contains('第 1 话')));
 
     // 收起时三行，末尾是「更多」。
-    final description = nativeNodes(
-      tester,
-      'text',
-    ).firstWhere((n) => '${nativeProp(n, 'text')}'.startsWith('简介'));
-    expect(nativeProp(description, 'maxLines'), 3);
-    expect(nativeProp(description, 'text'), endsWith('… 更多'));
+    int lines() => texts().where((text) => '$text'.contains('简介')).length;
+    expect(lines(), 3);
+    expect(texts().where((text) => '$text'.endsWith('… 更多')), hasLength(1));
     await sendNative(tester, nativeButton(tester, _long), 'press');
-    expect(texts(), contains(_long));
+    expect(lines(), greaterThan(3));
+    expect(texts().where((text) => '$text'.endsWith('… 更多')), isEmpty);
+    // 分行不丢字。
+    expect(
+      texts().where((text) => '$text'.contains('简介')).join(),
+      _long.replaceAll('\n', ''),
+    );
 
     await sendNative(tester, nativeButton(tester, '收藏'), 'press');
     await tester.runAsync(

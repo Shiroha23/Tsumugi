@@ -62,7 +62,7 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
     bool shadow = false,
   }) => sha256
       .convert(
-        '$sourceId\n$url\n${width}x$height${shade == null ? '' : '/$shade'}'
+        '2\n$sourceId\n$url\n${width}x$height${shade == null ? '' : '/$shade'}'
                 '${shadow ? '/shadow' : ''}'
             .codeUnits,
       )

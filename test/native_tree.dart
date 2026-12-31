@@ -13,9 +13,17 @@ Finder _barViews() => find.descendant(
 /// 组件来自哪块视图：true 为导航栏按钮。
 final _inBar = Expando<bool>();
 
-/// 最上面一页的描述，不含导航栏右侧的按钮。
+/// 最上面一页的描述，不含叠在导航栏上的按钮与大标题。
 BloomNativeTree nativeTree(WidgetTester tester) {
-  final bars = tester.widgetList<BloomNativeView>(_barViews()).toSet();
+  final bars = {
+    ...tester.widgetList<BloomNativeView>(_barViews()),
+    ...tester.widgetList<BloomNativeView>(
+      find.descendant(
+        of: find.byType(NativeBarTitle),
+        matching: find.byType(BloomNativeView),
+      ),
+    ),
+  };
   return BloomNativeTree(
     tester
         .widgetList<BloomNativeView>(

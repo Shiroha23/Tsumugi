@@ -240,3 +240,65 @@ class NativeBarActions extends StatelessWidget {
     );
   }
 }
+
+/// 源、我的的大标题，叠在导航栏那一行（ios.md §13「大标题」）。
+class NativeBarTitle extends StatelessWidget {
+  const NativeBarTitle(this.title, {super.key});
+
+  /// 为 null 时淡出。
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = this.title;
+    final padding = MediaQuery.paddingOf(context);
+    final height = math.max(
+      NativeBarActions._height,
+      MediaQuery.textScalerOf(context).scale(41),
+    );
+    return Positioned(
+      top: padding.top,
+      left: padding.left + nativePageInset,
+      child: IgnorePointer(
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          child: title == null
+              ? const SizedBox.shrink()
+              : SizedBox(
+                  key: ValueKey(title),
+                  width:
+                      nativeTextWidth(
+                        context,
+                        title,
+                        size: 34,
+                        weight: FontWeight.w700,
+                      ) +
+                      8,
+                  height: height,
+                  child: BloomNativeView(
+                    child:
+                        BloomNativeText(
+                              title,
+                              style: BloomNativeTextStyle.largeTitle,
+                              bold: true,
+                              maxLines: 1,
+                            )
+                            .frame(
+                              expandWidth: true,
+                              expandHeight: true,
+                              alignment: BloomNativeAlignment.leading,
+                            )
+                            .colorScheme(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? BloomNativeColorScheme.dark
+                                  : BloomNativeColorScheme.light,
+                            ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}

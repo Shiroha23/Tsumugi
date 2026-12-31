@@ -43,6 +43,10 @@ class _NativeShellState extends ConsumerState<NativeShell> {
 
   /// iPad 侧边栏的显示状态，由系统报告；为 null 时由系统按方向决定。
   BloomNativeNavigationSplitVisibility? _sidebar;
+
+  /// 离开还开着下级页的标签时加一：系统不会撤下已推入的页面，要重建整个分栏。
+  int _splits = 0;
+  int? _tab;
   bool? _landscape;
 
   @override
@@ -99,12 +103,15 @@ class _NativeShellState extends ConsumerState<NativeShell> {
         tabsWidth: 0,
         child: Consumer(
           builder: (context, ref, _) => BloomNativeView(
-            child: (pad ? _split(context, ref) : _tabBar(context, ref))
-                .colorScheme(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? BloomNativeColorScheme.dark
-                      : BloomNativeColorScheme.light,
-                ),
+            child:
+                (pad && _beside(media.size)
+                        ? _split(context, ref)
+                        : _tabBar(context, ref, pad: pad))
+                    .colorScheme(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? BloomNativeColorScheme.dark
+                          : BloomNativeColorScheme.light,
+                    ),
           ),
         ),
       ),
@@ -135,6 +142,9 @@ class _NativeShellState extends ConsumerState<NativeShell> {
               page: _pageId,
               groups: _tabs[widget.shell.currentIndex].page.bar(context, ref),
             ),
+          ),
+          NativeBarTitle(
+            _tabs[widget.shell.currentIndex].page.barTitle(context),
           ),
           Consumer(
             builder: (context, ref, _) => _listSearch(
@@ -192,17 +202,36 @@ class _NativeShellState extends ConsumerState<NativeShell> {
   /// iOS 26 浮动标签栏从安全区往上占的高度（胶囊 48，加上与搜索框的间距 14）。
   static const _tabBarHeight = 62.0;
 
-  BloomNativeNode _tabBar(BuildContext context, WidgetRef ref) {
+  /// 横屏且放得下时用分栏；iPad 竖屏是顶部标签栏，侧边栏由系统盖在内容上（ios.md §3.3）。
+  static bool _beside(Size window) =>
+      window.width > window.height && CupertinoPadScope.tiles(window);
+
+  BloomNativeNode _tabBar(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool pad,
+  }) {
     final l10n = context.l10n;
     final labels = [l10n.library, l10n.sources, l10n.me, l10n.search];
     return BloomNativeTabs(
       selectedId: _tabs[widget.shell.currentIndex].id,
       onSelected: _select,
+      sidebarAdaptable: pad,
+      // 系统的侧边栏只列标签，各个源、历史与下载接在下面。
+      sidebarFooter: !pad
+          ? null
+          : nativeSidebarFooter(
+              context,
+              ref,
+              onSelected: _open,
+              onSource: (id) => context.push(SourceHomeRoutes.path(id)),
+            ),
       tabs: [
         for (final (i, tab) in _tabs.indexed)
           BloomNativeTab(
             id: tab.id,
             label: labels[i],
+            customizable: false,
             icon: tab.icon,
             child: tab.page.build(context, ref),
           ),
@@ -217,9 +246,9 @@ class _NativeShellState extends ConsumerState<NativeShell> {
     if (landscape != _landscape) _sidebar = null;
     _landscape = landscape;
     final beside =
-        CupertinoPadScope.tiles(window) &&
+        _beside(window) &&
         switch (_sidebar) {
-          null || BloomNativeNavigationSplitVisibility.automatic => landscape,
+          null || BloomNativeNavigationSplitVisibility.automatic => true,
           BloomNativeNavigationSplitVisibility.detailOnly => false,
           _ => true,
         };
@@ -227,7 +256,15 @@ class _NativeShellState extends ConsumerState<NativeShell> {
   }
 
   BloomNativeNode _split(BuildContext context, WidgetRef ref) {
-    final tab = _tabs[widget.shell.currentIndex];
+    final index = widget.shell.currentIndex;
+    if (_tab case final last? when last != index) {
+      if (_tabs[last].page case final NativeStackPage page
+          when page.path.isNotEmpty) {
+        _splits++;
+      }
+    }
+    _tab = index;
+    final tab = _tabs[index];
     final page = tab.page;
     final path = page is NativeStackPage ? page.path : const <String>[];
     return BloomNativeNavigationSplitView(
@@ -251,6 +288,6 @@ class _NativeShellState extends ConsumerState<NativeShell> {
           page.build(context, ref).padding(0, key: tab.id),
         ],
       ),
-    );
+    ).padding(0, key: 'split-$_splits');
   }
 }

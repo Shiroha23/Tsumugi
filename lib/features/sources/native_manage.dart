@@ -114,20 +114,18 @@ class NativeManageSources extends NativePage {
         actions: nativeImportMenu(context),
       );
     }
-    return BloomNativeList(
-      children: [
-        for (final type in MediaType.values)
-          if (all.any((s) => s.type == type))
-            BloomNativeSection(
-              key: type.name,
-              title: type.label(l10n),
-              children: [
-                for (final s in all)
-                  if (s.type == type) _row(context, ref, s),
-              ],
-            ),
-      ],
-    );
+    return nativeListPage(context, [
+      for (final type in MediaType.values)
+        if (all.any((s) => s.type == type))
+          BloomNativeSection(
+            key: type.name,
+            title: type.label(l10n),
+            children: [
+              for (final s in all)
+                if (s.type == type) _row(context, ref, s),
+            ],
+          ),
+    ]);
   }
 
   BloomNativeNode _row(
@@ -227,8 +225,12 @@ class NativeManageSources extends NativePage {
                         spacing: 2,
                         children: [
                           BloomNativeText(source.name, maxLines: 1),
-                          BloomNativeText(
+                          nativeLines(
+                            context,
                             subtitle,
+                            // 让出内边距、首字块、开关与间距。
+                            width: nativeListWidth(context) - 175,
+                            size: 15,
                             style: BloomNativeTextStyle.subheadline,
                             secondary: usable,
                             color: usable

@@ -95,27 +95,25 @@ class NativeDownloads extends NativePage {
               : other)
           .add(item);
     }
-    final list = BloomNativeList(
-      children: [
-        _storage(context, ref, value, byItem),
-        for (final (title, group) in [
-          (l10n.downloadingNow, active),
-          (l10n.downloaded, done),
-          (l10n.unfinished, other),
-        ])
-          if (group.isNotEmpty)
-            BloomNativeSection(
-              key: title,
-              title: title,
-              // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
-              footer: group == active ? l10n.downloadsBackgroundHint : null,
-              children: [
-                for (final item in group)
-                  _row(context, ref, item, byItem[_key(item)] ?? const []),
-              ],
-            ),
-      ],
-    );
+    final list = nativeListPage(context, [
+      _storage(context, ref, value, byItem),
+      for (final (title, group) in [
+        (l10n.downloadingNow, active),
+        (l10n.downloaded, done),
+        (l10n.unfinished, other),
+      ])
+        if (group.isNotEmpty)
+          BloomNativeSection(
+            key: title,
+            title: title,
+            // iOS 只允许在后台继续约 30 秒（architecture §4.5.1「后台下载」）。
+            footer: group == active ? l10n.downloadsBackgroundHint : null,
+            children: [
+              for (final item in group)
+                _row(context, ref, item, byItem[_key(item)] ?? const []),
+            ],
+          ),
+    ]);
     return _selected == null
         ? list
         : list.safeAreaBarVertical(
@@ -147,7 +145,13 @@ class NativeDownloads extends NativePage {
       for (final type in MediaType.values)
         if (bytes[type] case final size?)
           '${type.label(l10n)} ${formatBytes(size)}',
-      if (free != null) l10n.deviceFree('iPhone', formatBytes(free)),
+      if (free != null)
+        l10n.deviceFree(
+          CupertinoPadScope.fits(MediaQuery.sizeOf(context))
+              ? 'iPad'
+              : 'iPhone',
+          formatBytes(free),
+        ),
     ].join(' · ');
     return BloomNativeSection(
       key: 'storage',
@@ -187,7 +191,7 @@ class NativeDownloads extends NativePage {
     int total,
   ) {
     // 减去系统列表行的左右内边距（最多 20）。
-    final width = nativeContentWidth(context) - 2 * 20;
+    final width = nativeListWidth(context) - 2 * 20;
     BloomNativeNode part(double width, Color color, {String? key}) =>
         BloomNativeSpacer(
           minLength: 0,
@@ -465,8 +469,9 @@ BloomNativeNode _glyph(
   BuildContext context,
   String label,
   String symbol,
-  VoidCallback onPressed,
-) => BloomNativeButton(
+  VoidCallback onPressed, {
+  double size = 28,
+}) => BloomNativeButton(
   key: symbol,
   label: label,
   // 列表行里只有无边框样式的按钮各自响应点按，其余样式点整行都会触发。
@@ -474,13 +479,13 @@ BloomNativeNode _glyph(
   onPressed: onPressed,
   child: BloomNativeSymbol(
     symbol,
-    size: 28,
+    size: size,
     color: AppColors.of(context).accent,
     // 高度不超过行里的文字，免得把行撑高。
-  ).frame(width: 44, height: 42).background(const Color(0x05808080)),
+  ).frame(width: 44, height: 38).background(const Color(0x05808080)),
 );
 
-/// 某部作品导航栏右侧的「···」：全部暂停、继续与删除。
+/// 某部作品导航栏右侧：全部暂停、继续与删除（ios.md §5.5）。
 List<List<NativeBarItem>> nativeDownloadBar(
   BuildContext context,
   WidgetRef ref,
@@ -498,52 +503,35 @@ List<List<NativeBarItem>> nativeDownloadBar(
     await manager.deleteItem(sourceId, itemId);
   }
 
-  BloomNativeNode button(
+  NativeBarItem button(
     String label,
-    String icon,
-    Future<void> Function() run, {
-    bool destructive = false,
-  }) => BloomNativeButton(
-    key: icon,
+    String symbol,
+    Future<void> Function() run,
+  ) => NativeBarItem(
     label: label,
-    icon: icon,
-    style: BloomNativeButtonStyle.automatic,
-    role: destructive
-        ? BloomNativeButtonRole.destructive
-        : BloomNativeButtonRole.normal,
+    symbol: symbol,
     onPressed: () => run().ignore(),
   );
 
   return [
     [
-      NativeBarItem(
-        label: l10n.more,
-        symbol: 'ellipsis',
-        menu: [
-          if (units.any(_isActive))
-            button(
-              l10n.pauseAll,
-              'pause.fill',
-              () => manager.pauseItem(sourceId, itemId),
-            ),
-          if (units.any(
-            (u) =>
-                u.status == DownloadStatus.paused ||
-                u.status == DownloadStatus.failed,
-          ))
-            button(
-              l10n.resumeAll,
-              'play.fill',
-              () => manager.resumeItem(sourceId, itemId),
-            ),
-          button(
-            l10n.deleteAllDownloads,
-            'trash',
-            deleteAll,
-            destructive: true,
-          ),
-        ],
-      ),
+      if (units.any(_isActive))
+        button(
+          l10n.pauseAll,
+          'pause.fill',
+          () => manager.pauseItem(sourceId, itemId),
+        ),
+      if (units.any(
+        (u) =>
+            u.status == DownloadStatus.paused ||
+            u.status == DownloadStatus.failed,
+      ))
+        button(
+          l10n.resumeAll,
+          'play.fill',
+          () => manager.resumeItem(sourceId, itemId),
+        ),
+      button(l10n.deleteAllDownloads, 'trash', deleteAll),
     ],
   ];
 }
@@ -564,29 +552,28 @@ BloomNativeNode nativeDownloadItem(
       .where((u) => u.sourceId == sourceId && u.pausesSource)
       .firstOrNull;
   final showGroup = {for (final u in units) u.groupName}.length > 1;
-  return BloomNativeList(
-    children: [
-      if (pausing != null)
+  return nativeListPage(context, [
+    if (pausing != null)
+      BloomNativeSection(
+        key: 'paused',
+        children: [_nativeSourcePaused(context, ref, pausing)],
+      ),
+    for (final (title, done) in [
+      (l10n.unfinished, false),
+      (l10n.downloaded, true),
+    ])
+      if (units.any((u) => (u.status == DownloadStatus.done) == done))
         BloomNativeSection(
-          key: 'paused',
-          children: [_nativeSourcePaused(context, ref, pausing)],
+          key: title,
+          title: title,
+          footer: done ? l10n.downloadsSwipeHint : null,
+          children: [
+            for (final u in units)
+              if ((u.status == DownloadStatus.done) == done)
+                _nativeUnit(context, ref, item, u, showGroup),
+          ],
         ),
-      for (final (title, done) in [
-        (l10n.unfinished, false),
-        (l10n.downloaded, true),
-      ])
-        if (units.any((u) => (u.status == DownloadStatus.done) == done))
-          BloomNativeSection(
-            key: title,
-            title: title,
-            children: [
-              for (final u in units)
-                if ((u.status == DownloadStatus.done) == done)
-                  _nativeUnit(context, ref, item, u, showGroup),
-            ],
-          ),
-    ],
-  );
+  ]);
 }
 
 BloomNativeNode _nativeSourcePaused(
@@ -655,7 +642,7 @@ BloomNativeNode _nativeUnit(
   final label = BloomNativeRow(
     children: [
       BloomNativeColumn(
-        spacing: 3,
+        spacing: 1,
         children: [
           BloomNativeText(u.title, maxLines: 1),
           BloomNativeText(
@@ -666,9 +653,7 @@ BloomNativeNode _nativeUnit(
             maxLines: 2,
           ),
           if (u.status == DownloadStatus.running && u.totalFiles > 1)
-            BloomNativeProgress(
-              value: (u.completedFiles / u.totalFiles).clamp(0.0, 1.0),
-            ),
+            nativeProgressBar(u.completedFiles / u.totalFiles),
         ],
       ),
       BloomNativeSpacer(),
@@ -682,6 +667,7 @@ BloomNativeNode _nativeUnit(
           failed ? l10n.retry : l10n.resume,
           failed ? 'arrow.clockwise' : 'play.circle',
           () => manager.resume(u).ignore(),
+          size: failed ? 20 : 28,
         ),
     ],
   );

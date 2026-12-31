@@ -95,6 +95,7 @@ class _NativeSourceHomePageState extends ConsumerState<NativeSourceHomePage> {
           ),
         ],
         child: nativeScrollPage(
+          top: 8,
           searching
               ? nativeSourceSearch(
                   context,

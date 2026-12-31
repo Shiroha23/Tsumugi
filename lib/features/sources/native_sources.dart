@@ -72,6 +72,10 @@ class NativeSourcesPage extends NativeStackPage {
       };
 
   @override
+  String? barTitle(BuildContext context) =>
+      rootBarTitle(context, context.l10n.sources);
+
+  @override
   NativeListSearch? search(BuildContext context, WidgetRef ref) =>
       path.lastOrNull == SourcesRoutes.repositoryBrowse
       ? _browse.search(context, ref)
@@ -165,11 +169,11 @@ class NativeSourcesPage extends NativeStackPage {
     label: title,
     style: BloomNativeButtonStyle.plain,
     onPressed: () => push(route),
-    // 上下 10，左右 16；包里的内边距四边只能相同。
+    // 上下 12，左右 16；包里的内边距四边只能相同。
     child: BloomNativeRow(
       spacing: 0,
       children: [
-        BloomNativeSpacer(minLength: 0).frame(width: 6, height: 0),
+        BloomNativeSpacer(minLength: 0).frame(width: 4, height: 0),
         nativeRowLabel(
           context,
           title: title,
@@ -177,9 +181,9 @@ class NativeSourcesPage extends NativeStackPage {
           value: value,
           chevron: true,
         ),
-        BloomNativeSpacer(minLength: 0).frame(width: 6, height: 0),
+        BloomNativeSpacer(minLength: 0).frame(width: 4, height: 0),
       ],
-    ).padding(10).background(AppColors.of(context).card).clip(cornerRadius: 12),
+    ).padding(12).background(AppColors.of(context).card).clip(cornerRadius: 12),
   );
 
   List<BloomNativeNode> _content(
@@ -254,10 +258,18 @@ class NativeSourcesPage extends NativeStackPage {
       else
         nativeInset(
           width,
-          BloomNativeLazyGrid(
-            count: columns,
-            spacing: 16,
-            children: [for (final source in tiles) _tile(context, source)],
+          // 与上面的分段控件相距 20，与下面的卡片相距 24。
+          BloomNativeColumn(
+            spacing: 0,
+            children: [
+              BloomNativeSpacer(minLength: 0).frame(height: 4),
+              BloomNativeLazyGrid(
+                count: columns,
+                spacing: 16,
+                children: [for (final source in tiles) _tile(context, source)],
+              ),
+              BloomNativeSpacer(minLength: 0).frame(height: 8),
+            ],
           ),
         ),
       if (plain.isNotEmpty)
@@ -297,25 +309,23 @@ class NativeSourcesPage extends NativeStackPage {
   BloomNativeNode _searchOnly(
     BuildContext context,
     List<InstalledSource> sources,
-  ) => BloomNativeList(
-    children: [
-      BloomNativeSection(
-        children: [
-          for (final source in sources)
-            nativeActionRow(
+  ) => nativeListPage(context, [
+    BloomNativeSection(
+      children: [
+        for (final source in sources)
+          nativeActionRow(
+            title: source.name,
+            label: nativeRowLabel(
+              context,
               title: source.name,
-              label: nativeRowLabel(
-                context,
-                title: source.name,
-                value: source.type.label(context.l10n),
-                chevron: true,
-              ),
-              onTap: () => context.push(SourceHomeRoutes.path(source.id)),
+              value: source.type.label(context.l10n),
+              chevron: true,
             ),
-        ],
-      ),
-    ],
-  );
+            onTap: () => context.push(SourceHomeRoutes.path(source.id)),
+          ),
+      ],
+    ),
+  ]);
 }
 
 /// 「导入源」菜单按钮，内容与 Flutter 页面相同。

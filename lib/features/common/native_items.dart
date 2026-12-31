@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/native/native_source_error.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../sources/model/common.dart';
@@ -365,6 +366,8 @@ List<BloomNativeNode> nativeSourceSearch(
   final l10n = context.l10n;
   if (keyword.isEmpty) {
     return [
+      // 大约在键盘上方那一块的中间。
+      BloomNativeSpacer(minLength: 0).frame(height: 80),
       BloomNativeContentUnavailable(
         title: l10n.searchThisSourceHint,
         systemImage: 'magnifyingglass',
@@ -427,7 +430,8 @@ class NativeSourceSearch {
   }) => BloomNativeNavigation(
     title: title,
     subtitle: subtitle,
-    largeTitle: false,
+    // iPad 上是导航栏下方的大标题（ios.md §3.3）。
+    largeTitle: CupertinoPadScope.fits(MediaQuery.sizeOf(context)),
     leading: nativeBackButton(context),
     toolbarItems: [
       if (enabled || trailing.isNotEmpty)

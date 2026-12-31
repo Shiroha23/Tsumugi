@@ -79,11 +79,52 @@ class NativeSearchPage extends NativePage {
       },
       child: state.started
           ? nativeScrollPage(_results(context, ref, state, search))
-          : BloomNativeContentUnavailable(
-              title: context.l10n.searchLibraryAndSources,
-              description: context.l10n.searchHintLong,
-              systemImage: 'magnifyingglass',
+          : BloomNativeColumn(
+              spacing: 0,
+              alignment: BloomNativeAlignment.center,
+              children: [
+                BloomNativeSpacer(minLength: 0).frame(height: 8),
+                ?_types(context, ref, state, search),
+                BloomNativeContentUnavailable(
+                  title: context.l10n.searchLibraryAndSources,
+                  description: context.l10n.searchHintLong,
+                  systemImage: 'magnifyingglass',
+                ),
+              ],
             ),
+    );
+  }
+
+  static Set<MediaType> _enabled(WidgetRef ref) => {
+    for (final s
+        in ref.watch(installedSourcesProvider()).value ??
+            const <InstalledSource>[])
+      if (s.enabled) s.type,
+  };
+
+  /// 按类型筛选；只有一种类型的源时没有。
+  BloomNativeNode? _types(
+    BuildContext context,
+    WidgetRef ref,
+    SearchState state,
+    SourceSearchController search,
+  ) {
+    final enabled = _enabled(ref);
+    if (enabled.length < 2) return null;
+    final hasType = state.type == null || enabled.contains(state.type);
+    return nativeInset(
+      nativeContentWidth(context),
+      nativeSegments<MediaType?>(
+        label: context.l10n.search,
+        options: [
+          (null, context.l10n.all),
+          for (final t in MediaType.values.where(enabled.contains))
+            (t, t.label(context.l10n)),
+        ],
+        // 所选类型的源刚被停用时显示「全部」。
+        selected: hasType ? state.type : null,
+        onSelected: (type) => search.setType(type).ignore(),
+      ),
     );
   }
 
@@ -94,12 +135,6 @@ class NativeSearchPage extends NativePage {
     SourceSearchController search,
   ) {
     final width = nativeContentWidth(context);
-    final enabled = {
-      for (final s
-          in ref.watch(installedSourcesProvider()).value ??
-              const <InstalledSource>[])
-        if (s.enabled) s.type,
-    };
     final needle = state.keyword.toLowerCase();
     final shelf = [
       for (final e
@@ -111,23 +146,8 @@ class NativeSearchPage extends NativePage {
       for (final g in state.groups)
         if (!g.loading && g.error == null && g.items.isEmpty) g.sourceName,
     ];
-    final hasType = state.type == null || enabled.contains(state.type);
     return [
-      if (enabled.length > 1)
-        nativeInset(
-          width,
-          nativeSegments<MediaType?>(
-            label: context.l10n.search,
-            options: [
-              (null, context.l10n.all),
-              for (final t in MediaType.values.where(enabled.contains))
-                (t, t.label(context.l10n)),
-            ],
-            // 所选类型的源刚被停用时显示「全部」。
-            selected: hasType ? state.type : null,
-            onSelected: (type) => search.setType(type).ignore(),
-          ),
-        ),
+      ?_types(context, ref, state, search),
       if (shelf.isNotEmpty) ...[
         nativeInset(
           width,

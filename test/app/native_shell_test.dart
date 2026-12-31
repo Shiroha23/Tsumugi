@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -173,6 +172,20 @@ void main() {
         const Size(834, 1194) * tester.view.devicePixelRatio;
     await tester.pumpAndSettle();
     expect(width(), 834);
+    // 竖屏是顶部标签栏，历史与下载接在系统侧边栏下面。
+    expect(
+      nodes(tester).where((n) => n['type'] == 'navigationSplitView'),
+      isEmpty,
+    );
+    expect((node(tester, 'tabs')['props']! as Map)['sidebarAdaptable'], isTrue);
+    await send(tester, node(tester, 'button', 'label', '历史'), 'press');
+    expect(selected(tester), 'me');
+    expect((stackOf(tester, '/me/history')['props']! as Map)['path'], [
+      '/me/history',
+    ]);
+    tester.view.physicalSize =
+        const Size(1194, 834) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
     expect(
       (node(tester, 'navigationSplitView')['props']! as Map)['visibility'],
       'automatic',
@@ -439,6 +452,32 @@ void main() {
     app = await open(const Size(1194, 834));
     expect(titles(), isNot(contains('largeTitle')));
     expect(system(), isTrue);
+    await app.dispose(tester);
+  });
+
+  testWidgets('源与我的的大标题叠在导航栏那一行，进下级页后收起', (tester) async {
+    final app = await pump(tester);
+    String? title() =>
+        tester.widget<NativeBarTitle>(find.byType(NativeBarTitle)).title;
+    expect(title(), isNull);
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    expect(title(), '源');
+    app.router.go('/me');
+    await tester.pumpAndSettle();
+    expect(title(), '我的');
+    final view = tester.getRect(
+      find.descendant(
+        of: find.byType(NativeBarTitle),
+        matching: find.byType(BloomNativeView),
+      ),
+    );
+    expect(view.left, 16);
+    expect(view.height, 44);
+    await send(tester, stackOf(tester, '/me/history'), 'path', ['/me/history']);
+    expect(title(), isNull);
+    await send(tester, stackOf(tester, '/me/history'), 'path', <String>[]);
+    expect(title(), '我的');
     await app.dispose(tester);
   });
 
