@@ -244,9 +244,9 @@ class _PadSidebar extends ConsumerWidget {
     required this.onSearch,
   });
 
-  /// 侧边栏的底色（iPadOS 27，ios.md §3.3）。
+  /// 侧边栏的底色（ios.md §3.3）。系统的底色随桌面壁纸变化，这里取苹果示例的亮度。
   static const _color = c.CupertinoDynamicColor.withBrightness(
-    color: Color(0xFFEDF4FA),
+    color: Color(0xFFDCDCDC),
     darkColor: Color(0xFF141517),
   );
 
@@ -315,7 +315,7 @@ class _PadSidebar extends ConsumerWidget {
             ),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(10, 14, 10, 12 + padding.bottom),
+                padding: EdgeInsets.fromLTRB(10, 10, 10, 12 + padding.bottom),
                 children: [
                   row(
                     PadItem.search,
@@ -399,7 +399,7 @@ class _PadRow extends StatelessWidget {
       child: Semantics(
         selected: selected,
         child: c.CupertinoButton(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           minimumSize: const Size(0, 44),
           borderRadius: BorderRadius.circular(22),
           color: selected
@@ -408,14 +408,18 @@ class _PadRow extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           onPressed: onPressed,
           child: Row(
-            spacing: 12,
+            spacing: 4,
             children: [
               if (icon != null)
-                AppIcon(icon, size: 22, color: blue)
+                SizedBox(
+                  width: 34,
+                  child: Center(child: AppIcon(icon, size: 22, color: blue)),
+                )
               else
                 Container(
-                  width: 24,
-                  height: 24,
+                  width: 28,
+                  height: 28,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: c.CupertinoColors.secondarySystemFill.resolveFrom(
@@ -428,7 +432,7 @@ class _PadRow extends StatelessWidget {
                       name.isEmpty ? '?' : name.characters.first,
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         height: 1,
                         fontWeight: FontWeight.w600,
                         color: blue,

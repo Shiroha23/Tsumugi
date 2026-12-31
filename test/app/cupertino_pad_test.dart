@@ -122,8 +122,8 @@ void main() {
         expect(row.size, const Size(300, 44));
         if (i > 0) expect(row.top, greaterThanOrEqualTo(rows[i - 1].bottom));
       }
-      // 状态栏 24，按钮 44，隔 14。
-      expect(rows.first.top, 24 + 44 + 14);
+      // 状态栏 24，按钮 44，隔 10。
+      expect(rows.first.top, 24 + 44 + 10);
       // 分组标题：上 21、行高 22、下 11。
       expect(rows[2].top - rows[1].bottom, 54);
       expect(_selected(tester, _row('library')), isTrue);
