@@ -319,6 +319,52 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('左滑露出按钮时点别的行只收起按钮，再点才打开；滚动不受影响', (tester) async {
+    final opened = <int>[];
+    await tester.pumpWidget(
+      _host(
+        SizedBox(
+          height: 300,
+          child: ListView(
+            children: [
+              for (var i = 0; i < 12; i++)
+                CupertinoSwipeAction(
+                  key: ValueKey(i),
+                  onAction: () {},
+                  child: CupertinoGroupRow(
+                    title: Text('行 $i'),
+                    onTap: () => opened.add(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final home = tester.getTopLeft(find.text('行 0'));
+    Future<void> open() async {
+      await tester.drag(find.text('行 0'), const Offset(-80, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('行 0')).dx, lessThan(home.dx));
+    }
+
+    await open();
+    await tester.tap(find.text('行 1'));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(tester.getTopLeft(find.text('行 0')), home);
+    await tester.tap(find.text('行 1'));
+    await tester.pumpAndSettle();
+    expect(opened, [1]);
+
+    await open();
+    final before = tester.getTopLeft(find.text('行 2')).dy;
+    await tester.drag(find.text('行 2'), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('行 2')).dy, lessThan(before));
+    expect(opened, [1]);
+  });
+
   testWidgets('左滑停在露出按钮的位置：点按钮执行，点别处滑回；矮行只有图标', (tester) async {
     for (final tall in [true, false]) {
       final deleted = <String>[];

@@ -41,6 +41,8 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
 
   ScrollPosition? _scroll;
 
+  final _outside = _OutsideTapRecognizer();
+
   /// 正在询问或正在滑出。
   bool _busy = false;
 
@@ -61,6 +63,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
   void dispose() {
     _scroll?.isScrollingNotifier.removeListener(_close);
     _shift.dispose();
+    _outside.dispose();
     super.dispose();
   }
 
@@ -78,6 +81,13 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
 
   void _close() {
     if (!_busy && _shift.value > 0) _slide(0);
+  }
+
+  /// 露出按钮时点别处只收起按钮，不点到下面的内容；滚动照常。
+  void _tapOutside(PointerDownEvent event) {
+    if (_busy) return;
+    _outside.addPointer(event);
+    _close();
   }
 
   void _dragEnd(DragEndDetails details, double sign) {
@@ -144,7 +154,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
           final shift = _shift.value;
           final open = shift > 0;
           return TapRegion(
-            onTapOutside: open ? (_) => _close() : null,
+            onTapOutside: open ? _tapOutside : null,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
@@ -272,4 +282,19 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
       ),
     ),
   );
+}
+
+/// 抬起时抢下这次点击，别的控件就收不到；手指移开超过点击的范围时放弃。
+class _OutsideTapRecognizer extends PrimaryPointerGestureRecognizer {
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    if (event is PointerUpEvent) {
+      resolve(GestureDisposition.accepted);
+    } else if (event is PointerCancelEvent) {
+      resolve(GestureDisposition.rejected);
+    }
+  }
+
+  @override
+  String get debugDescription => 'swipe outside tap';
 }
