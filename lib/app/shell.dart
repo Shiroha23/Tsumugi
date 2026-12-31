@@ -8,6 +8,7 @@ import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
 import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/platform_style.dart';
+import '../shared/ui/scroll_to_top.dart';
 import '../shared/widgets/window_class.dart';
 import 'sidebar.dart';
 import '../l10n/l10n.dart';
@@ -77,7 +78,17 @@ class _AppShellState extends State<AppShell> {
     }
     // 离开的页仍留在后面，不收起键盘会盖住新的页。
     FocusManager.instance.primaryFocus?.unfocus();
-    _goBranch(index);
+    final top = index == widget.shell.currentIndex && _scrollToTop(index);
+    if (!top) _goBranch(index);
+  }
+
+  /// 停在根页时再点当前标签：滚到顶部（ios.md §3.1）。不在根页时返回 false。
+  bool _scrollToTop(int index) {
+    final navigator =
+        widget.shell.route.branches[index].navigatorKey.currentState;
+    if (navigator == null || navigator.canPop()) return false;
+    scrollVisibleToTop(navigator.context);
+    return true;
   }
 
   void _openSearch() {
