@@ -10,7 +10,9 @@ import 'video_detail_sheet.dart';
 import 'video_episode_panel.dart';
 import 'video_page_data.dart';
 import 'video_page_info.dart';
+import '../../../shared/ui/native/native_ui.dart' show nativeShellOf;
 import 'cupertino_video_controls.dart';
+import 'native_video_panel.dart';
 import 'material_video_controls.dart';
 import 'video_fullscreen.dart';
 import 'video_menu.dart';
@@ -279,7 +281,9 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   );
 
   /// 手机：作品名一行与选集；详情面板盖在它们上面。给了 [player] 时画面也在里面，一起滚动。
-  Widget _phone({Widget? player}) => _withDetail(player: player);
+  Widget _phone({Widget? player}) => player == null && nativeShellOf(context)
+      ? NativeVideoPanel(key: _episodes, data: widget.data)
+      : _withDetail(player: player);
 
   /// 平板横屏的右栏：内容同手机，详情面板从右边滑入。
   Widget _side() => _withDetail(side: true);

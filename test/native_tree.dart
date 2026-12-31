@@ -54,3 +54,56 @@ Future<void> nativeFrames(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// 页面上所有 SwiftUI 视图里第一个匹配的组件；阅读器与播放器有好几块，不只最上面一块。
+/// 没有时为 null。
+({BloomNativeTree tree, Map<String, Object?> node})? findNative(
+  WidgetTester tester,
+  String type,
+  bool Function(Map<String, Object?> props) test,
+) {
+  for (final view in tester.widgetList<BloomNativeView>(
+    find.byType(BloomNativeView),
+  )) {
+    final tree = BloomNativeTree(view.child);
+    Map<String, Object?>? visit(Map<String, Object?> node) {
+      if (node['type'] == type &&
+          test((node['props']! as Map).cast<String, Object?>())) {
+        return node;
+      }
+      for (final child in [
+        ...node['children']! as List,
+        ...(node['slots']! as Map).values,
+      ]) {
+        if (visit(child as Map<String, Object?>) case final found?) {
+          return found;
+        }
+      }
+      return null;
+    }
+
+    if (visit(tree.root) case final node?) return (tree: tree, node: node);
+  }
+  return null;
+}
+
+/// 向名称为 [label] 的组件发送系统事件并等页面更新。
+Future<void> sendNativeTo(
+  WidgetTester tester,
+  String type,
+  String label,
+  String event, [
+  Object? value,
+]) async {
+  final found = findNative(tester, type, (props) => props['label'] == label);
+  expect(found, isNotNull, reason: '没有 $type $label');
+  expect(
+    found!.tree.dispatch({
+      'id': found.node['id'],
+      'name': event,
+      'value': value,
+    }),
+    isTrue,
+  );
+  await nativeFrames(tester);
+}

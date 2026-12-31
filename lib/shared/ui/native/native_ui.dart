@@ -7,6 +7,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 
 import '../../../sources/model/common.dart';
 import '../adaptive/adaptive.dart';
@@ -39,6 +40,10 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeTextInputContentType,
         BloomNativeEditableList,
         BloomNativeEffects,
+        BloomNativeGestureMode,
+        BloomNativeGlass,
+        BloomNativeGlassMaterial,
+        BloomNativeGlassShape,
         BloomNativeLayout,
         BloomNativeLazyGrid,
         BloomNativeLazyHStack,
@@ -57,9 +62,13 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeProgress,
         BloomNativeRefreshable,
         BloomNativeRow,
+        BloomNativeScrollAnchor,
+        BloomNativeScrollTarget,
         BloomNativeScrollView,
         BloomNativeSection,
+        BloomNativeSlider,
         BloomNativeSpacer,
+        BloomNativeStack,
         BloomNativeSymbol,
         BloomNativeTab,
         BloomNativeTabs,
@@ -84,6 +93,37 @@ final nativeShellProvider = Provider<bool>((ref) {
   // iPad 最窄的一边不小于 744，iPhone 都不到 480。
   return view.display.size.shortestSide / view.display.devicePixelRatio < 600;
 });
+
+/// 同 [nativeShellProvider]，供拿不到 `ref` 的控件用。
+bool nativeShellOf(BuildContext context) =>
+    context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+        null &&
+    ProviderScope.containerOf(context, listen: false).read(nativeShellProvider);
+
+/// 系统的加载指示；不用 SwiftUI 的平台显示 [child]。
+class NativeSpinner extends StatelessWidget {
+  const NativeSpinner({super.key, this.dark = false, required this.child});
+
+  /// 固定为深色背景上的颜色，否则随主题。
+  final bool dark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !nativeShellOf(context)
+      ? child
+      : SizedBox.square(
+          dimension: 44,
+          child: IgnorePointer(
+            child: BloomNativeView(
+              child: BloomNativeProgress().colorScheme(
+                dark || Theme.of(context).brightness == Brightness.dark
+                    ? BloomNativeColorScheme.dark
+                    : BloomNativeColorScheme.light,
+              ),
+            ),
+          ),
+        );
+}
 
 /// SwiftUI 树里的一页。状态存在这里，[build] 只描述页面。
 abstract class NativePage {

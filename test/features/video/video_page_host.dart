@@ -10,6 +10,8 @@ import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/native/native_ui.dart'
+    show nativeShellProvider;
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
@@ -188,6 +190,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
   List<DownloadUnit> downloaded = const [],
   bool videoControls = false,
   Widget? app,
+  bool nativeShell = false,
 }) async {
   final players = <FakeVideoPlayer>[];
   final harness = AppHarness(
@@ -199,7 +202,9 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
       ),
     ),
     style: style,
+    nativeControls: nativeShell,
     overrides: [
+      if (nativeShell) nativeShellProvider.overrideWithValue(true),
       videoPlayerFactoryProvider.overrideWithValue(() {
         final platform = FakeVideoPlayer();
         players.add(platform);

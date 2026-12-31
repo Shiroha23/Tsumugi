@@ -15,6 +15,8 @@ import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import 'cupertino_media_controls.dart';
+import 'native_media_controls.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../l10n/l10n.dart';
 
 // iOS 漫画与小说阅读器共用的部分（docs/design/ios.md §5.21、§5.22）。
@@ -303,6 +305,89 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
     BuildContext context,
     CupertinoGlassStyle glass,
     ThemeData app,
+  ) => nativeShellOf(context)
+      ? _nativeTopBar(context, glass)
+      : _flutterTopBar(context, glass, app);
+
+  Widget _nativeTopBar(BuildContext context, CupertinoGlassStyle glass) {
+    final l10n = context.l10n;
+    final settings = widget.settings;
+    final symbol = sfSymbolName(widget.settingsIcon)!;
+    final media = MediaQuery.of(context);
+    final width =
+        media.size.width -
+        math.max(16, media.padding.left) -
+        math.max(16, media.padding.right);
+    return NativeControlStrip(
+      dark: glass != CupertinoGlassStyle.light,
+      height: 52,
+      child: BloomNativeStack(
+        children: [
+          BloomNativeRow(
+            key: 'buttons',
+            children: [
+              nativeGlass(
+                nativeControlIcon(
+                  label: l10n.back,
+                  symbol: 'chevron.backward',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+              BloomNativeSpacer(),
+              nativeGlassGroup([
+                nativeControlIcon(
+                  label: l10n.contents,
+                  symbol: 'list.bullet',
+                  onPressed: widget.onContents,
+                ),
+                if (settings != null)
+                  nativeControlMenu(
+                    label: l10n.readingSettings,
+                    symbol: symbol,
+                    items: settings,
+                  )
+                else
+                  nativeControlIcon(
+                    label: l10n.readingSettings,
+                    symbol: symbol,
+                    onPressed: widget.onSettings,
+                  ),
+              ]),
+            ],
+          ),
+          if (widget.title.isNotEmpty || widget.subtitle.isNotEmpty)
+            nativeGlass(
+              BloomNativeColumn(
+                spacing: 0,
+                alignment: BloomNativeAlignment.center,
+                children: [
+                  if (widget.title.isNotEmpty)
+                    BloomNativeText(
+                      widget.title,
+                      style: BloomNativeTextStyle.subheadline,
+                      bold: true,
+                      maxLines: 1,
+                    ),
+                  if (widget.subtitle.isNotEmpty)
+                    BloomNativeText(
+                      widget.subtitle,
+                      style: BloomNativeTextStyle.caption,
+                      secondary: true,
+                      maxLines: 1,
+                    ),
+                ],
+                // 两侧各让出目录与设置的宽度。
+              ).padding(8).frame(width: width - 2 * 100, height: 44),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _flutterTopBar(
+    BuildContext context,
+    CupertinoGlassStyle glass,
+    ThemeData app,
   ) => Stack(
     alignment: Alignment.center,
     children: [
@@ -467,8 +552,86 @@ class CupertinoReaderBar extends StatefulWidget {
 class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
   double? _dragging;
 
+  Widget _native(BuildContext context) {
+    final l10n = context.l10n;
+    final light = widget.glass == CupertinoGlassStyle.light;
+    final dragging = _dragging;
+    final max = widget.max;
+    final divisions = widget.divisions;
+    BloomNativeNode text(String value, String key) => BloomNativeText(
+      value,
+      key: key,
+      style: BloomNativeTextStyle.footnote,
+      secondary: true,
+      maxLines: 1,
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: NativeControlStrip(
+        dark: !light,
+        height: 56,
+        child: nativeGlass(
+          BloomNativeRow(
+            spacing: 6,
+            children: [
+              nativeControlIcon(
+                label: l10n.previousChapter,
+                symbol: 'backward.end.fill',
+                onPressed: widget.onPrevious,
+              ),
+              // 从右往左翻页时起点在右。
+              BloomNativeRow(
+                key: 'track',
+                spacing: 12,
+                children: [
+                  if (widget.start.isNotEmpty)
+                    text(
+                      dragging == null
+                          ? widget.start
+                          : widget.startOf(dragging),
+                      'start',
+                    ),
+                  if (max > 0)
+                    BloomNativeSlider(
+                      key: 'slider',
+                      label: widget.sliderLabel,
+                      value: (dragging ?? widget.value).clamp(0, max),
+                      max: max,
+                      step: divisions == null ? null : max / divisions,
+                      onChanged: (value) => setState(() => _dragging = value),
+                      onEditingChanged: (editing) {
+                        final value = _dragging;
+                        if (editing || value == null) return;
+                        setState(() => _dragging = null);
+                        widget.onSeek(value);
+                      },
+                    ).tint(
+                      widget.tinted
+                          ? _blue(context, light)
+                          : light
+                          ? Colors.black
+                          : Colors.white,
+                    )
+                  else
+                    BloomNativeSpacer(),
+                  if (widget.end.isNotEmpty) text(widget.end, 'end'),
+                ],
+              ).direction(widget.rtl ? TextDirection.rtl : TextDirection.ltr),
+              nativeControlIcon(
+                label: l10n.nextChapter,
+                symbol: 'forward.end.fill',
+                onPressed: widget.onNext,
+              ),
+            ],
+          ).frame(height: 56),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (nativeShellOf(context)) return _native(context);
     final light = widget.glass == CupertinoGlassStyle.light;
     final dragging = _dragging;
     final style = TextStyle(
@@ -582,10 +745,12 @@ Future<Unit?> showCupertinoReaderContents(
   BuildContext context, {
   required List<Unit> chapters,
   required int current,
-}) => showCupertinoGroupedSheet<Unit>(
-  context,
-  builder: (context) => _Contents(chapters: chapters, current: current),
-);
+}) => nativeShellOf(context)
+    ? showNativeContents(context, chapters: chapters, current: current)
+    : showCupertinoGroupedSheet<Unit>(
+        context,
+        builder: (context) => _Contents(chapters: chapters, current: current),
+      );
 
 class _Contents extends StatefulWidget {
   const _Contents({required this.chapters, required this.current});

@@ -7,7 +7,10 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../common/cupertino_media_controls.dart';
 import 'cupertino_video_controls.dart';
+import '../../../shared/ui/native/native_ui.dart'
+    show NativeSpinner, nativeShellOf;
 import 'material_video_controls.dart';
+import 'native_video_controls.dart';
 import 'video_levels.dart';
 import 'video_menu.dart';
 import 'video_playback.dart';
@@ -387,7 +390,10 @@ class _VideoTouchControlsState extends State<VideoTouchControls> {
             if (!loading && state.buffering && !_visible)
               const Center(
                 child: IgnorePointer(
-                  child: AppProgressRing(color: Colors.white),
+                  child: NativeSpinner(
+                    dark: true,
+                    child: AppProgressRing(color: Colors.white),
+                  ),
                 ),
               ),
             if (material)
@@ -689,6 +695,14 @@ class _LevelBadge extends StatelessWidget {
         l10n.volume,
       ),
     };
+    if (nativeShellOf(context)) {
+      return Semantics(
+        label: label,
+        value: '${(value * 100).round()}%',
+        excludeSemantics: true,
+        child: NativeVideoBadge.level(sfSymbolName(icon)!, value: value),
+      );
+    }
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
@@ -734,21 +748,23 @@ class _Badge extends StatelessWidget {
   final bool large;
 
   @override
-  Widget build(BuildContext context) => _IndicatorSurface(
-    child: Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: large ? 16 : 12,
-        vertical: large ? 10 : 6,
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: large ? 20 : 14,
-          // 拖动时数字在变，底的宽度不跟着抖。
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => nativeShellOf(context)
+      ? NativeVideoBadge.text(text, large: large)
+      : _IndicatorSurface(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: large ? 16 : 12,
+              vertical: large ? 10 : 6,
+            ),
+            child: Text(
+              text,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: large ? 20 : 14,
+                // 拖动时数字在变，底的宽度不跟着抖。
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        );
 }

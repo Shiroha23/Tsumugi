@@ -75,7 +75,8 @@ class NativeSheet extends StatefulWidget {
     this.dismissible = true,
     this.action,
     this.busy = false,
-    required this.children,
+    this.children = const [],
+    this.body,
   });
 
   final String title;
@@ -94,6 +95,9 @@ class NativeSheet extends StatefulWidget {
   /// 主操作的位置显示进度圈。
   final bool busy;
   final List<BloomNativeNode> children;
+
+  /// 代替 [children] 的分组列表。
+  final BloomNativeNode? body;
 
   @override
   State<NativeSheet> createState() => _NativeSheetState();
@@ -181,7 +185,7 @@ class _NativeSheetState extends State<NativeSheet> {
                     style: BloomNativeButtonStyle.borderedProminent,
                     onPressed: action.onPressed,
                   ),
-            child: BloomNativeList(children: widget.children),
+            child: widget.body ?? BloomNativeList(children: widget.children),
           ).colorScheme(scheme),
           child: BloomNativeSpacer(),
         ),

@@ -10,6 +10,8 @@ import '../../../shared/ui/platform_style.dart';
 import '../../../shared/webview/providers.dart';
 import '../../../shared/source_error_text.dart';
 import '../../common/cupertino_media_controls.dart';
+import '../../../shared/ui/native/native_source_error.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import 'video_menu.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
@@ -492,7 +494,31 @@ class _VideoPlayerErrorState extends ConsumerState<VideoPlayerError> {
     ),
   );
 
+  /// iPhone：系统的「内容不可用」；验证页打不开时用警告框说明。
+  Widget _native(BuildContext context) => BloomNativeView(
+    child: switch (widget.error) {
+      final error? => nativeSourceError(
+        context,
+        ref,
+        error: error,
+        sourceId: widget.sourceId,
+        onRetry: widget.onRetry,
+      ),
+      null => BloomNativeContentUnavailable(
+        title: context.l10n.cannotPlay,
+        description: widget.message,
+        systemImage: 'exclamationmark.triangle',
+        actions: BloomNativeButton(
+          label: context.l10n.retry,
+          style: BloomNativeButtonStyle.bordered,
+          onPressed: widget.onRetry,
+        ),
+      ),
+    }.colorScheme(BloomNativeColorScheme.dark),
+  );
+
   Widget _cupertino(BuildContext context) {
+    if (nativeShellOf(context)) return _native(context);
     final info = widget.error == null
         ? null
         : describeSourceError(widget.error!, context.l10n);

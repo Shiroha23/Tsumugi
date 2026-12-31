@@ -6,12 +6,189 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/cupertino_motion.dart';
 import '../../common/cupertino_media_controls.dart';
+import '../../../shared/ui/native/native_sheet.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import 'novel_reader_preferences.dart';
 import '../../../l10n/l10n.dart';
 
 /// 打开 iOS 的阅读设置（ios.md §5.22）；点「目录」时关闭并返回 true。
 Future<bool?> showCupertinoNovelSettings(BuildContext context) =>
-    showCupertinoGroupedSheet<bool>(context, builder: (_) => const _Settings());
+    nativeShellOf(context)
+    ? showAppForm<bool>(
+        context: context,
+        builder: (_) => const _NativeSettings(),
+      )
+    : showCupertinoGroupedSheet<bool>(
+        context,
+        builder: (_) => const _Settings(),
+      );
+
+/// 系统表单里的阅读设置：字号、纸张、字体、翻页与间距都在一页。
+class _NativeSettings extends ConsumerWidget {
+  const _NativeSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final prefs =
+        ref.watch(novelReaderSettingsProvider).value ??
+        const NovelReaderPreferences();
+    void change(NovelReaderPreferences next) =>
+        ref.read(novelReaderSettingsProvider.notifier).change((_) => next);
+    BloomNativeNode slider(
+      String label,
+      double value,
+      double min,
+      double max,
+      double step,
+      String text,
+      ValueChanged<double> onChanged,
+    ) => BloomNativeColumn(
+      key: label,
+      spacing: 4,
+      children: [
+        nativeRowLabel(context, title: label, value: text),
+        BloomNativeSlider(
+          label: label,
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          step: step,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+    return NativeSheet(
+      title: l10n.readingSettings,
+      cancelLabel: l10n.close,
+      action: (
+        label: l10n.contents,
+        onPressed: () => Navigator.of(context).pop(true),
+      ),
+      children: [
+        BloomNativeSection(
+          key: 'text',
+          children: [
+            slider(
+              l10n.fontSize,
+              prefs.fontSize,
+              NovelReaderPreferences.minFontSize,
+              NovelReaderPreferences.maxFontSize,
+              1,
+              '${prefs.fontSize.round()}',
+              (v) => change(prefs.copyWith(fontSize: v.roundToDouble())),
+            ),
+            nativeOptionRow(
+              label: l10n.font,
+              options: [for (final font in NovelFont.values) font.label(l10n)],
+              selected: NovelFont.values.indexOf(prefs.font),
+              onSelected: (i) =>
+                  change(prefs.copyWith(font: NovelFont.values[i])),
+            ),
+          ],
+        ),
+        BloomNativeSection(
+          key: 'paper',
+          children: [
+            BloomNativeRow(
+              children: [
+                BloomNativeSpacer(key: 'before'),
+                for (final theme in NovelReaderTheme.papers)
+                  BloomNativeButton(
+                    key: theme.name,
+                    label: theme.paperLabel(l10n),
+                    style: BloomNativeButtonStyle.plain,
+                    onPressed: () => change(prefs.copyWith(theme: theme)),
+                    child: BloomNativeColumn(
+                      spacing: 6,
+                      alignment: BloomNativeAlignment.center,
+                      children: [
+                        // 外圈：选中为强调色，其余为细边，白底上也看得见。
+                        BloomNativeSpacer()
+                            .frame(width: 40, height: 40)
+                            .background(theme.cupertinoPaper.background)
+                            .clip(cornerRadius: 20)
+                            .padding(2)
+                            .background(
+                              prefs.theme == theme
+                                  ? AppColors.of(context).accent
+                                  : CupertinoColors.systemGrey4.resolveFrom(
+                                      context,
+                                    ),
+                            )
+                            .clip(cornerRadius: 22),
+                        BloomNativeText(
+                          theme.paperLabel(l10n),
+                          style: BloomNativeTextStyle.caption,
+                          secondary: prefs.theme != theme,
+                        ),
+                      ],
+                    ),
+                  ),
+                BloomNativeSpacer(key: 'after'),
+              ],
+            ),
+          ],
+        ),
+        BloomNativeSection(
+          key: 'mode',
+          children: [
+            nativeSegments(
+              label: l10n.pageTurning,
+              options: [
+                for (final mode in const [
+                  NovelReaderMode.paged,
+                  NovelReaderMode.scroll,
+                ])
+                  (mode, mode.label(l10n)),
+              ],
+              selected: prefs.mode == NovelReaderMode.scroll
+                  ? NovelReaderMode.scroll
+                  : NovelReaderMode.paged,
+              onSelected: (mode) => change(prefs.copyWith(mode: mode)),
+            ),
+          ],
+        ),
+        BloomNativeSection(
+          key: 'spacing',
+          children: [
+            slider(
+              l10n.lineSpacing,
+              prefs.lineHeight,
+              1.2,
+              2.6,
+              .05,
+              prefs.lineHeight.toStringAsFixed(2),
+              (v) => change(
+                prefs.copyWith(lineHeight: _SettingsState._twentieth(v)),
+              ),
+            ),
+            slider(
+              l10n.paragraphSpacing,
+              prefs.paragraphSpacing,
+              0,
+              2,
+              .05,
+              prefs.paragraphSpacing.toStringAsFixed(2),
+              (v) => change(
+                prefs.copyWith(paragraphSpacing: _SettingsState._twentieth(v)),
+              ),
+            ),
+            slider(
+              l10n.pageMargins,
+              prefs.margin,
+              4,
+              64,
+              2,
+              '${prefs.margin.round()}',
+              (v) => change(prefs.copyWith(margin: v.roundToDouble())),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 enum _Page {
   root,

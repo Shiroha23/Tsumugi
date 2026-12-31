@@ -20,6 +20,7 @@ import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../common/cupertino_media_controls.dart';
 import '../../common/cupertino_reader.dart';
+import '../../common/native_media_controls.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../../common/reading_order.dart';
@@ -32,6 +33,8 @@ import 'novel_reader_preferences.dart';
 import 'novel_reader_sheet.dart';
 import 'novel_reader_providers.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/ui/native/native_ui.dart'
+    show NativeSpinner, nativeShellOf;
 
 /// 小说阅读器。
 ///
@@ -694,10 +697,10 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
             novelReaderChapterProvider(_sourceId, widget.itemId, _unitId),
           ),
         ),
-        _ => const Center(child: AppProgressRing()),
+        _ => const Center(child: NativeSpinner(child: AppProgressRing())),
       };
     } else {
-      body = const Center(child: AppProgressRing());
+      body = const Center(child: NativeSpinner(child: AppProgressRing()));
     }
 
     final chapter = chapterAsync.value;
@@ -1414,6 +1417,26 @@ class _EndOfChapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = this.next;
+    if (nativeShellOf(context)) {
+      final l10n = context.l10n;
+      return Center(
+        child: NativeEndOfChapter(
+          message: message,
+          dark: color.computeLuminance() > .4,
+          hint: switch (chapters) {
+            AsyncError() => null,
+            AsyncData() when next == null => l10n.alreadyLastChapter,
+            AsyncData() => null,
+            _ => l10n.chapterListLoadingEllipsis,
+          },
+          action: chapters is AsyncError
+              ? (label: l10n.retryChapterList, onPressed: onRetryChapters)
+              : chapters is AsyncData && next != null
+              ? (label: l10n.nextChapterTitle(next.title), onPressed: onNext)
+              : null,
+        ),
+      );
+    }
     final muted = TextStyle(color: color);
     return Center(
       child: Column(

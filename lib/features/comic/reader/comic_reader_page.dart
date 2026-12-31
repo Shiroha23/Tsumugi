@@ -23,6 +23,7 @@ import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/source.dart';
 import '../../common/cupertino_reader.dart';
+import '../../common/native_media_controls.dart';
 import '../../common/material_reader.dart';
 import '../../common/open_detail.dart';
 import '../detail/comic_routes.dart';
@@ -30,6 +31,7 @@ import 'reader_page_image.dart';
 import 'reader_preferences.dart';
 import 'reader_providers.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/source_error_text.dart';
 import '../../../l10n/app_text_l10n.dart';
 
@@ -1318,8 +1320,12 @@ class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
-  Widget build(BuildContext context) =>
-      const Center(child: AppProgressRing(color: Colors.white54));
+  Widget build(BuildContext context) => const Center(
+    child: NativeSpinner(
+      dark: true,
+      child: AppProgressRing(color: Colors.white54),
+    ),
+  );
 }
 
 class _ErrorView extends ConsumerWidget {
@@ -1423,6 +1429,26 @@ class _EndOfChapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = this.next;
+    if (nativeShellOf(context)) {
+      final l10n = context.l10n;
+      return Center(
+        child: NativeEndOfChapter(
+          message: message,
+          dark: true,
+          hint: switch (chapters) {
+            AsyncError() => l10n.chapterListFailed,
+            AsyncData() when next == null => l10n.alreadyLastChapter,
+            AsyncData() => null,
+            _ => l10n.chapterListLoadingEllipsis,
+          },
+          action: chapters is AsyncError
+              ? (label: l10n.retryChapterList, onPressed: onRetryChapters)
+              : chapters is AsyncData && next != null
+              ? (label: l10n.nextChapterTitle(next.title), onPressed: onNext)
+              : null,
+        ),
+      );
+    }
     // 安卓与 iOS：white38 在黑底上的对比度只有 3.3 : 1（android.md §8）。
     final hint = TextStyle(
       color: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
@@ -1463,19 +1489,41 @@ class _PageBadge extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Colors.black54,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Text(
-        text,
-        style: const TextStyle(color: Colors.white70, fontSize: 12),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => nativeShellOf(context)
+      ? IgnorePointer(
+          child: SizedBox(
+            width: 120,
+            height: 28,
+            child: BloomNativeView(
+              child: BloomNativeRow(
+                children: [
+                  BloomNativeSpacer(),
+                  BloomNativeText(
+                        text,
+                        style: BloomNativeTextStyle.caption,
+                        maxLines: 1,
+                      )
+                      .padding(4)
+                      .background(Colors.black54)
+                      .clip(cornerRadius: 10),
+                ],
+              ).colorScheme(BloomNativeColorScheme.dark),
+            ),
+          ),
+        )
+      : DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black54,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+        );
 }
 
 /// 安卓的阅读设置（画板 A2-14）。

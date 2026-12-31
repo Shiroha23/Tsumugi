@@ -6,6 +6,8 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
+import '../../../shared/ui/native/native_ui.dart' show nativeShellOf;
+import 'native_video_controls.dart';
 import 'video_menu.dart';
 import 'video_playback.dart';
 import 'video_touch_controls.dart' show formatVideoTime;
@@ -82,6 +84,36 @@ class CupertinoVideoControls extends StatelessWidget {
             math.max(12, MediaQuery.paddingOf(context).right),
             math.max(10, MediaQuery.paddingOf(context).bottom),
           );
+    if (nativeShellOf(context)) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: NativeVideoButtons(
+              state: state,
+              fullscreen: fullscreen,
+              onPlayPause: onPlayPause,
+              onPrevious: onPrevious,
+              onNext: onNext,
+            ),
+          ),
+          Positioned(
+            left: insets.left,
+            right: insets.right,
+            bottom: insets.bottom,
+            child: NativeVideoBar(
+              state: state,
+              position: position,
+              onScrub: onScrub,
+              onSeek: onSeek,
+              onEnterFullscreen: fullscreen ? null : onEnterFullscreen,
+              subtitles: subtitles,
+              onMenuOpenChanged: onMenuOpenChanged,
+            ),
+          ),
+        ],
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -276,78 +308,95 @@ class CupertinoVideoTopBar extends StatelessWidget {
     final insets = _fullscreenInsets(context);
     return Padding(
       padding: insets.copyWith(bottom: 0),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.3,
-        child: Row(
-          spacing: 10,
-          children: [
-            CupertinoGlass(
-              style: CupertinoGlassStyle.dark,
-              clear: true,
-              child: CupertinoControlIcon(
-                label: context.l10n.exitFullScreen,
-                icon: Icons.close_rounded,
-                onPressed: onClose,
-              ),
-            ),
-            Expanded(
-              child: CupertinoControlsOpacity(
-                child: DefaultTextStyle.merge(
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, letterSpacing: 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 15,
-                          letterSpacing: appleTracking(context, 15),
-                          height: 20 / 15,
-                          fontWeight: systemWeight(context, FontWeight.w600),
-                        ),
-                      ),
-                      if (subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 16 / 12,
-                            color: Colors.white.withValues(alpha: .7),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            for (final menu in menus)
-              _VideoMenuButton(
-                key: ValueKey(menu.label),
-                menu: menu,
-                onOpenChanged: onMenuOpenChanged,
-                builder: (open) => switch (menu.icon) {
-                  final icon? => CupertinoGlass(
+      child: nativeShellOf(context)
+          ? NativeVideoTopBar(
+              title: title,
+              subtitle: subtitle,
+              onClose: onClose,
+              menus: menus,
+              onMenuOpenChanged: onMenuOpenChanged,
+            )
+          : MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Row(
+                spacing: 10,
+                children: [
+                  CupertinoGlass(
                     style: CupertinoGlassStyle.dark,
                     clear: true,
                     child: CupertinoControlIcon(
-                      label: context.l10n.labelAndValue(menu.label, menu.text),
-                      icon: icon,
-                      onPressed: open,
+                      label: context.l10n.exitFullScreen,
+                      icon: Icons.close_rounded,
+                      onPressed: onClose,
                     ),
                   ),
-                  null => CupertinoVideoPill(
-                    label: menu.label,
-                    text: menu.text,
-                    onPressed: open,
+                  Expanded(
+                    child: CupertinoControlsOpacity(
+                      child: DefaultTextStyle.merge(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          letterSpacing: 0,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: TextStyle(
+                                fontSize: 15,
+                                letterSpacing: appleTracking(context, 15),
+                                height: 20 / 15,
+                                fontWeight: systemWeight(
+                                  context,
+                                  FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 16 / 12,
+                                  color: Colors.white.withValues(alpha: .7),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                },
+                  for (final menu in menus)
+                    _VideoMenuButton(
+                      key: ValueKey(menu.label),
+                      menu: menu,
+                      onOpenChanged: onMenuOpenChanged,
+                      builder: (open) => switch (menu.icon) {
+                        final icon? => CupertinoGlass(
+                          style: CupertinoGlassStyle.dark,
+                          clear: true,
+                          child: CupertinoControlIcon(
+                            label: context.l10n.labelAndValue(
+                              menu.label,
+                              menu.text,
+                            ),
+                            icon: icon,
+                            onPressed: open,
+                          ),
+                        ),
+                        null => CupertinoVideoPill(
+                          label: menu.label,
+                          text: menu.text,
+                          onPressed: open,
+                        ),
+                      },
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
+            ),
     );
   }
 }
@@ -370,40 +419,46 @@ class CupertinoVideoInlineBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        CupertinoGlass(
-          style: CupertinoGlassStyle.video,
-          clear: true,
-          child: CupertinoControlIcon(
-            label: context.l10n.back,
-            icon: Icons.arrow_back_ios_new_rounded,
-            onPressed: onBack,
-          ),
-        ),
-        if (menus.isNotEmpty)
-          CupertinoGlass(
-            style: CupertinoGlassStyle.video,
-            clear: true,
-            child: CupertinoControlIconGroup(
-              children: [
-                for (final menu in menus)
-                  _VideoMenuButton(
-                    key: ValueKey(menu.label),
-                    menu: menu,
-                    onOpenChanged: onMenuOpenChanged,
-                    builder: (open) => CupertinoControlIcon(
-                      label: menu.label,
-                      icon: menu.icon!,
-                      onPressed: open,
-                    ),
+    child: nativeShellOf(context)
+        ? NativeVideoInlineBar(
+            onBack: onBack,
+            menus: menus,
+            onMenuOpenChanged: onMenuOpenChanged,
+          )
+        : Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              CupertinoGlass(
+                style: CupertinoGlassStyle.video,
+                clear: true,
+                child: CupertinoControlIcon(
+                  label: context.l10n.back,
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  onPressed: onBack,
+                ),
+              ),
+              if (menus.isNotEmpty)
+                CupertinoGlass(
+                  style: CupertinoGlassStyle.video,
+                  clear: true,
+                  child: CupertinoControlIconGroup(
+                    children: [
+                      for (final menu in menus)
+                        _VideoMenuButton(
+                          key: ValueKey(menu.label),
+                          menu: menu,
+                          onOpenChanged: onMenuOpenChanged,
+                          builder: (open) => CupertinoControlIcon(
+                            label: menu.label,
+                            icon: menu.icon!,
+                            onPressed: open,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-      ],
-    ),
   );
 }
 

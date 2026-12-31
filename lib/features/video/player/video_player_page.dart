@@ -30,6 +30,7 @@ import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../../../sources/source.dart';
 import '../../common/detail/media_detail_provider.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import 'fluent_pip_controls.dart';
 import 'fluent_player_error.dart';
 import 'fluent_video_controls.dart';
@@ -483,7 +484,34 @@ class _VideoPlayerPageState extends _VideoPlayerSession {
             ],
           ),
         ),
-        if (_playerError case final message? when !fluent)
+        if (_playerError case final message?
+            when !fluent && nativeShellOf(context))
+          SizedBox(
+            height: 56,
+            child: BloomNativeView(
+              child: BloomNativeRow(
+                children: [
+                  BloomNativeSymbol(
+                    'exclamationmark.circle.fill',
+                    size: 17,
+                    color: Colors.red,
+                  ),
+                  BloomNativeText(
+                    context.l10n.playbackErrorReason(message),
+                    style: BloomNativeTextStyle.subheadline,
+                    maxLines: 2,
+                  ),
+                  BloomNativeSpacer(),
+                  BloomNativeButton(
+                    label: context.l10n.retry,
+                    style: BloomNativeButtonStyle.bordered,
+                    onPressed: _load,
+                  ),
+                ],
+              ).padding(8).colorScheme(BloomNativeColorScheme.dark),
+            ),
+          )
+        else if (_playerError case final message? when !fluent)
           Material(
             color: Theme.of(context).colorScheme.errorContainer,
             child: AppListTile(
@@ -549,9 +577,9 @@ class VideoPlayerLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final indicator = switch (AppPlatformStyle.of(context)) {
-      AppPlatformStyle.cupertino => const CupertinoActivityIndicator(
-        color: Colors.white,
-        radius: 14,
+      AppPlatformStyle.cupertino => const NativeSpinner(
+        dark: true,
+        child: CupertinoActivityIndicator(color: Colors.white, radius: 14),
       ),
       // 黑底上用深色主题的强调色。
       AppPlatformStyle.material => Theme(

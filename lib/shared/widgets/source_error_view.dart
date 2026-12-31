@@ -8,6 +8,8 @@ import '../theme/cupertino_tokens.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
 import '../ui/fluent_layout.dart';
+import '../ui/native/native_source_error.dart';
+import '../ui/native/native_ui.dart';
 import '../ui/platform_style.dart';
 import 'empty_state.dart';
 import '../../l10n/l10n.dart';
@@ -104,6 +106,23 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
 
   @override
   Widget build(BuildContext context) {
+    // 行内的说明高度不定，系统视图量不出来，仍按原来的画。
+    if (!widget.compact && !widget.inline && nativeShellOf(context)) {
+      return BloomNativeView(
+        child:
+            nativeSourceError(
+              context,
+              ref,
+              error: widget.error,
+              sourceId: widget.sourceId,
+              onRetry: widget.onRetry ?? widget.onVerified ?? () {},
+            ).colorScheme(
+              Theme.of(context).brightness == Brightness.dark
+                  ? BloomNativeColorScheme.dark
+                  : BloomNativeColorScheme.light,
+            ),
+      );
+    }
     final info = describeSourceError(widget.error, context.l10n);
     final onRetry = widget.onRetry;
     final verify = info.needsVerification && widget.sourceId != null;
