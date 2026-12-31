@@ -165,6 +165,9 @@ class SourceMenu extends ConsumerWidget {
 
   List<AppMenuItem<VoidCallback>> _items(BuildContext context, WidgetRef ref) {
     final actions = SourceActions(context, ref);
+    // iOS 上同一组的条目要么都有图标，要么都没有（HIG「Menus」）。
+    final cupertino =
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino;
     return [
       if (onRefresh case final refresh?)
         AppMenuItem(
@@ -185,15 +188,18 @@ class SourceMenu extends ConsumerWidget {
       AppMenuItem(
         value: () => actions.openLogin(source),
         label: context.l10n.loginOrOpenWeb,
+        icon: cupertino ? Icons.login : null,
       ),
       if (SourceActions.hasSettings(source))
         AppMenuItem(
           value: () => actions.openSettings(source),
           label: context.l10n.sourceSettings,
+          icon: cupertino ? Icons.settings_outlined : null,
         ),
       AppMenuItem(
         value: () => actions.confirmClearSession(source),
         label: context.l10n.clearCookiesAndLogin,
+        icon: cupertino ? Icons.cookie_outlined : null,
         isDestructive: true,
       ),
     ];
