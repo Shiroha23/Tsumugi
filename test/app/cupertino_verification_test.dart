@@ -6,15 +6,18 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/core/network/host_policy.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
+import 'package:tsumugi/shared/ui/native/native_ui.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/inappwebview_page.dart';
 import 'package:tsumugi/shared/webview/webview_models.dart';
 
+import '../native_tree.dart';
 import '../tooltip_finder.dart';
 
 /// 非空时把各状态写成 PNG，供人工对照画板；`SHOT_FONT`、`SHOT_ICONS` 是截图用的中文与图标字体文件。
@@ -142,6 +145,7 @@ void main() {
     String? doneWhen,
     List<String> loginStorageKeys = const [],
     bool native = false,
+    bool swiftUi = false,
     CompletionHandler? onComplete,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -151,22 +155,25 @@ void main() {
     addTearDown(tester.view.reset);
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      RepaintBoundary(
-        key: const ValueKey('shot'),
-        child: AppNativeControlsScope(
-          enabled: native,
-          child: MaterialApp(
-            navigatorKey: navigator,
-            debugShowCheckedModeBanner: false,
-            theme: buildTheme(
-              brightness,
-              style: AppPlatformStyle.cupertino,
-            ).copyWith(platform: TargetPlatform.iOS),
-            builder: (context, child) => MediaQuery.withClampedTextScaling(
-              minScaleFactor: textScale,
-              child: child!,
+      ProviderScope(
+        overrides: [nativeShellProvider.overrideWithValue(swiftUi)],
+        child: RepaintBoundary(
+          key: const ValueKey('shot'),
+          child: AppNativeControlsScope(
+            enabled: native,
+            child: MaterialApp(
+              navigatorKey: navigator,
+              debugShowCheckedModeBanner: false,
+              theme: buildTheme(
+                brightness,
+                style: AppPlatformStyle.cupertino,
+              ).copyWith(platform: TargetPlatform.iOS),
+              builder: (context, child) => MediaQuery.withClampedTextScaling(
+                minScaleFactor: textScale,
+                child: child!,
+              ),
+              home: const Scaffold(),
             ),
-            home: const Scaffold(),
           ),
         ),
       ),
@@ -315,6 +322,63 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SourceWebViewPage), findsNothing);
     expect(result?.completed, isFalse);
+  });
+
+  group('SwiftUI（docs/design/ios.md §13）', () {
+    bool hasText(WidgetTester tester, String text) =>
+        findNative(tester, 'text', (p) => '${p['text']}'.contains(text)) !=
+        null;
+
+    testWidgets('导航栏、说明与进度由系统画，网页不移动、不重建', (tester) async {
+      await pump(tester, swiftUi: true);
+      final bar = findNative(tester, 'navigation', (_) => true)!.node;
+      expect(nativeProp(bar, 'title'), '验证 / 登录');
+      expect(nativeProp(bar, 'subtitle'), 'example.com');
+      expect(hasText(tester, '手动完成验证'), isTrue);
+      expect(find.byType(AppBar), findsNothing);
+
+      final page = tester.getRect(find.byType(_Page));
+      expect((page.left, page.right, page.bottom), (0, 390, 844));
+      expect(page.top, greaterThan(54 + 54 + 4 + 44));
+      _params.onProgressChanged!(controller, 45);
+      await tester.pump();
+      expect(
+        findNative(tester, 'frame', (p) => p['width'] == 390 * .45),
+        isNotNull,
+      );
+      _params.onProgressChanged!(controller, 100);
+      await tester.pump();
+      expect(find.bySemanticsLabel('页面加载进度'), findsNothing);
+      expect(tester.getRect(find.byType(_Page)), page);
+      expect(_created, 1);
+    });
+
+    testWidgets('加载失败：说明原因，可以重试', (tester) async {
+      await pump(tester, swiftUi: true);
+      fail(iaw.WebResourceErrorType.TIMEOUT, '连接超时');
+      await tester.pump();
+      expect(
+        findNative(
+          tester,
+          'contentUnavailable',
+          (p) => p['title'] == '加载失败' && p['description'] == '连接超时',
+        ),
+        isNotNull,
+      );
+      expect(
+        findNative(tester, 'button', (p) => p['label'] == '重试'),
+        isNotNull,
+      );
+      expect(_created, 1);
+    });
+
+    testWidgets('点取消：关闭页面', (tester) async {
+      await pump(tester, swiftUi: true);
+      await sendNativeTo(tester, 'button', '取消', 'press');
+      await tester.pumpAndSettle();
+      expect(find.byType(SourceWebViewPage), findsNothing);
+      expect(result?.completed, isFalse);
+    });
   });
 
   testWidgets('点取消：关闭页面，不保存任何内容', (tester) async {

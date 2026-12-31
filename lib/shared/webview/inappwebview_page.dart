@@ -13,6 +13,7 @@ import '../../sources/source.dart';
 import '../ui/bold_text.dart';
 import 'inappwebview_cookie_store.dart';
 import 'login_storage_capture.dart';
+import 'native_webview_page.dart';
 import 'origin_cleanup.dart';
 import 'pending_origins.dart';
 import 'url_matcher.dart';
@@ -21,6 +22,7 @@ import '../ui/adaptive/adaptive.dart';
 import '../theme/app_tokens.dart';
 import '../theme/cupertino_tokens.dart';
 import '../ui/cupertino_layout.dart';
+import '../ui/native/native_ui.dart' show nativeShellOf;
 import '../ui/platform_style.dart';
 import '../ui/app_page.dart';
 import '../widgets/app_route_page.dart';
@@ -719,6 +721,30 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
   /// iOS 网页区的出错样式：已离开白名单，或加载失败。
   Widget _cupertinoStatus() {
     final error = _loadError;
+    if (nativeShellOf(context)) {
+      return ColoredBox(
+        color: CupertinoColors.systemGroupedBackground.resolveFrom(context),
+        child: _offList || error == null
+            ? NativeWebViewStatus(
+                symbol: 'nosign',
+                title: context.l10n.loadingStopped,
+                description: context.l10n.pageNotAllowed,
+                action: (
+                  label: context.l10n.backToStart,
+                  onPressed: _backToStart,
+                ),
+              )
+            : NativeWebViewStatus(
+                symbol: 'exclamationmark.circle',
+                title: context.l10n.loadFailed,
+                description: error.reason,
+                action: (
+                  label: context.l10n.retry,
+                  onPressed: () => _load(error.url),
+                ),
+              ),
+      );
+    }
     return ColoredBox(
       color: CupertinoColors.systemGroupedBackground.resolveFrom(context),
       child: _offList || error == null
@@ -761,6 +787,9 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     );
     final busy = !_ready || _finishing || _closing;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (nativeShellOf(context)) {
+      return _buildNative(context, host, webView, background, busy, keyboard);
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -885,6 +914,128 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               );
             },
           ),
+        ),
+      ),
+    );
+  }
+
+  /// iOS 26 起：网页以外的部分由系统画（docs/design/ios.md §13），布局同 [_buildCupertino]。
+  Widget _buildNative(
+    BuildContext context,
+    String host,
+    Widget webView,
+    Color background,
+    bool busy,
+    bool keyboard,
+  ) {
+    final l10n = context.l10n;
+    final orange = AppleColors.orange.resolveFrom(context);
+    const warning = 'exclamationmark.triangle.fill';
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: Scaffold(
+        backgroundColor: background,
+        body: Column(
+          children: [
+            NativeWebViewBar(
+              title: _req.title ?? _pageTitle ?? l10n.verifyOrLogin,
+              host: host,
+              busy: _finishing,
+              onCancel: _saving || _closing ? null : _cancel,
+              onDone: busy ? null : _finish,
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final inset = cupertinoGroupInset(constraints.maxWidth);
+                  return Column(
+                    children: [
+                      // 始终保留这一格与下面的空隙，网页的位置在树中不变、不会重建。
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight / 2,
+                        ),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          padding: EdgeInsets.fromLTRB(inset, 4, inset, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [
+                              // 放在最前：空间小时说明卡片会把它挤出可见区。
+                              if (_problem case final problem?)
+                                NativeWebViewNotice(
+                                  key: const ValueKey('problem'),
+                                  symbol: warning,
+                                  color: orange,
+                                  message: problem,
+                                  live: true,
+                                  action: (
+                                    label: l10n.dismissMessage,
+                                    symbol: 'xmark',
+                                    onPressed: () =>
+                                        setState(() => _problem = null),
+                                  ),
+                                ),
+                              if (_blockedHost case final blocked?)
+                                NativeWebViewNotice(
+                                  key: const ValueKey('blocked'),
+                                  symbol: warning,
+                                  color: orange,
+                                  message: l10n.blockedNavigation(blocked),
+                                  live: true,
+                                  action: (
+                                    label: l10n.dismissMessage,
+                                    symbol: 'xmark',
+                                    onPressed: () =>
+                                        setState(() => _blockedHost = null),
+                                  ),
+                                ),
+                              if (!keyboard || constraints.maxHeight >= 360)
+                                NativeWebViewNotice(
+                                  key: const ValueKey('instruction'),
+                                  symbol: 'info.circle',
+                                  color: AppColors.of(context).accent,
+                                  message: _req.doneWhenUrlMatches == null
+                                      ? l10n.verifyInstructionManual
+                                      : l10n.verifyInstructionAuto,
+                                  action: (
+                                    label: l10n.refresh,
+                                    symbol: 'arrow.clockwise',
+                                    onPressed: busy
+                                        ? null
+                                        : () => _controller?.reload(),
+                                  ),
+                                ),
+                              if (_storageWarning case final text?)
+                                NativeWebViewNotice(
+                                  key: const ValueKey('storage'),
+                                  symbol: warning,
+                                  color: orange,
+                                  message: l10n.text(text),
+                                  live: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        height: 8,
+                        alignment: Alignment.bottomCenter,
+                        child: _progress > 0 && _progress < 100
+                            ? NativeWebViewProgress(value: _progress / 100)
+                            : null,
+                      ),
+                      Expanded(child: webView),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
