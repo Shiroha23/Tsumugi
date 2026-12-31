@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/platform_style.dart';
@@ -418,6 +419,7 @@ class CupertinoReaderBar extends StatefulWidget {
     required this.max,
     this.divisions,
     this.rtl = false,
+    this.tinted = false,
     required this.sliderLabel,
     required this.start,
     required this.startOf,
@@ -438,6 +440,9 @@ class CupertinoReaderBar extends StatefulWidget {
 
   /// 从右往左翻页：起点在右。
   final bool rtl;
+
+  /// 滑块用系统蓝（小说）；否则与图标同色，为黑或白（漫画，后面是图片）。
+  final bool tinted;
   final String sliderLabel;
 
   /// 当前位置与拖到某处时的文字。
@@ -534,12 +539,24 @@ class _CupertinoReaderBarState extends State<CupertinoReaderBar> {
     );
   }
 
+  /// 深浅跟着阅读背景，不跟应用。
+  static Color _blue(BuildContext context, bool light) {
+    const blue = AppleColors.blue;
+    return MediaQuery.highContrastOf(context)
+        ? (light ? blue.highContrastColor : blue.darkHighContrastColor)
+        : (light ? blue.color : blue.darkColor);
+  }
+
   Widget _slider(bool light) => CupertinoTrackSlider(
     label: widget.sliderLabel,
     value: _dragging ?? widget.value,
     max: widget.max,
     divisions: widget.divisions,
-    color: light ? null : Colors.white,
+    color: widget.tinted
+        ? _blue(context, light)
+        : light
+        ? Colors.black
+        : Colors.white,
     // 阅读背景与应用的深浅可以不同；系统滑块的默认轨道跟着应用，会看不见。
     trackColor: light
         ? CupertinoColors.systemFill.color

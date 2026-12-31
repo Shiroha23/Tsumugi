@@ -264,6 +264,41 @@ void main() {
     expect(find.bySemanticsLabel('下一章'), findsNothing);
   }, variant: _ios);
 
+  testWidgets('滑块颜色：漫画为黑或白，小说为系统蓝，深浅跟着玻璃', (tester) async {
+    for (final (glass, tinted, color) in [
+      (CupertinoGlassStyle.light, false, Colors.black),
+      (CupertinoGlassStyle.dark, false, Colors.white),
+      (CupertinoGlassStyle.light, true, const Color(0xFF0088FF)),
+      (CupertinoGlassStyle.dark, true, const Color(0xFF0091FF)),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CupertinoReaderBar(
+              glass: glass,
+              tinted: tinted,
+              value: 1,
+              max: 9,
+              sliderLabel: '页码',
+              start: '2',
+              startOf: (v) => '$v',
+              end: '10',
+              widest: '10',
+              captionOf: (v) => '$v',
+              onSeek: (_) {},
+              onPrevious: null,
+              onNext: null,
+            ),
+          ),
+        ),
+      );
+      final slider = tester.widget<CupertinoTrackSlider>(
+        find.byType(CupertinoTrackSlider),
+      );
+      expect(slider.color, color);
+    }
+  }, variant: _ios);
+
   testWidgets('滑块照常跳转', (tester) async {
     final seeks = <double>[];
     await pump(tester, onSeek: seeks.add);
