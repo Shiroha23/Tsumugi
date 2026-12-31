@@ -73,7 +73,12 @@ void main() {
       final context = tester.element(find.byWidget(child));
       final behavior = ScrollConfiguration.of(context);
       expect(behavior.getPlatform(context), platform);
-      expect(behavior.getScrollPhysics(context), isA<ClampingScrollPhysics>());
+      expect(
+        behavior.getScrollPhysics(context),
+        platform == TargetPlatform.iOS
+            ? isA<BouncingScrollPhysics>()
+            : isA<ClampingScrollPhysics>(),
+      );
       expect(
         behavior.buildOverscrollIndicator(
           context,

@@ -752,6 +752,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('iOS 滚到头回弹，拉过末尾进入下一章', (tester) async {
+      await open(
+        tester,
+        mode: ReaderMode.vertical,
+        autoNext: true,
+        platform: TargetPlatform.iOS,
+      );
+      final list = tester.widget<ListView>(listView).controller!;
+      final center = tester.getCenter(viewer);
+      final gesture = await tester.startGesture(center);
+      await gesture.moveBy(const Offset(0, 30));
+      await gesture.moveBy(const Offset(0, 90));
+      await tester.pump();
+      expect(list.offset, lessThan(0));
+      expect(source.contentCalls, ['c1']);
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(list.offset, 0);
+
+      list.jumpTo(list.position.maxScrollExtent);
+      await tester.pump();
+      expect(source.contentCalls, ['c1']);
+      await tester.drag(viewer, const Offset(0, -120));
+      await settle(tester);
+      expect(source.contentCalls, ['c1', 'c2']);
+    });
+
     testWidgets('next key at the bottom opens the next chapter', (
       tester,
     ) async {

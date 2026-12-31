@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoButton, CupertinoColors;
@@ -304,6 +305,9 @@ class CupertinoBottomSearch extends StatefulWidget {
   /// 与键盘、主屏指示条的距离。标签栏自己上方已有留白，不再另加。
   static const _gap = 8.0;
 
+  /// 没有标签栏时，搜索框离屏幕左、右、下边的距离（iOS 27「设置」）。
+  static const _screenGap = 28.0;
+
   @override
   State<CupertinoBottomSearch> createState() => _CupertinoBottomSearchState();
 }
@@ -350,13 +354,28 @@ class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
     final view = View.of(context);
     final tabBar =
         media.padding.bottom > view.viewPadding.bottom / view.devicePixelRatio;
-    final below = native && tabBar
-        ? gap * (_keyboard / 60).clamp(0.0, 1.0)
+    // 键盘升起的前 60，从停在底部的位置过渡到键盘上方。
+    final raised = (_keyboard / 60).clamp(0.0, 1.0);
+    final home = view.viewPadding.bottom / view.devicePixelRatio;
+    final screen = native && !tabBar && widget.height == null && home > 0;
+    final below = screen
+        ? lerpDouble(CupertinoBottomSearch._screenGap - home, gap, raised)!
+        : native && tabBar
+        ? gap * raised
         : gap;
     final height =
         widget.height ?? cupertinoSearchHeight(context, bottom: true);
     final bottom = media.padding.bottom + below;
-    final insets = cupertinoPageInsets(context);
+    final page = cupertinoPageInsets(context);
+    final insets = screen
+        ? EdgeInsets.lerp(
+            const EdgeInsets.symmetric(
+              horizontal: CupertinoBottomSearch._screenGap,
+            ),
+            page,
+            raised,
+          )!
+        : page;
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.none,

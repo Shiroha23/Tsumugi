@@ -132,6 +132,44 @@ void main() {
     expect(firstRow(tester), _safeTop + 49 + 16);
   });
 
+  testWidgets('下拉时大标题跟着内容往下走并略微放大，松手后回到原处', (tester) async {
+    await pump(tester, actions: false);
+    final row = firstRow(tester);
+    final title = tester.getRect(large());
+    final gesture = await tester.startGesture(const Offset(195, 300));
+    var width = title.width;
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      final pulled = firstRow(tester) - row;
+      final rect = tester.getRect(large());
+      expect(pulled, i == 0 ? greaterThanOrEqualTo(0) : greaterThan(0));
+      expect(rect.left, moreOrLessEquals(16, epsilon: 0.01));
+      expect(rect.width, greaterThanOrEqualTo(width));
+      // 按整行的下缘放大，字的下缘与内容的距离几乎不变。
+      expect(rect.bottom, moreOrLessEquals(title.bottom + pulled, epsilon: 1));
+      width = rect.width;
+      await shot(tester, 'pull_$i');
+    }
+    expect(width, greaterThan(title.width * 1.02));
+    expect(width, lessThanOrEqualTo(title.width * 1.1 + 0.01));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(large()), title);
+  });
+
+  testWidgets('与按钮同一行的大标题下拉时不动', (tester) async {
+    await pump(tester);
+    final title = tester.getRect(large());
+    final gesture = await tester.startGesture(const Offset(195, 300));
+    await gesture.moveBy(const Offset(0, 40));
+    await gesture.moveBy(const Offset(0, 80));
+    await tester.pump();
+    expect(tester.getRect(large()), title);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('滚动时标题跟手上移，收起后换成居中的小标题', (tester) async {
     await pump(tester);
     final top = firstRow(tester);

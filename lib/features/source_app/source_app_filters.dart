@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -425,10 +426,20 @@ class _FilterGroup extends StatelessWidget {
       children: [
         if (wrap)
           Padding(
-            padding: insets.copyWith(top: 8, bottom: 1),
-            child: Text(
-              filter.definition.name,
-              style: AppTypography.of(context).supporting,
+            // 与分组列表的小标题相同；标签自己上方还有 5 的触控区。
+            padding: insets.copyWith(top: 16, bottom: 1),
+            child: Semantics(
+              header: true,
+              child: Text(
+                filter.definition.name,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 22 / 17,
+                  letterSpacing: 0,
+                  fontWeight: systemWeight(context, FontWeight.w600),
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ),
             ),
           ),
         if (filter.error case final error?)

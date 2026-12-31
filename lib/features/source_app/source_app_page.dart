@@ -375,7 +375,7 @@ class SourceAppPage extends ConsumerWidget {
                 )
               : null,
           bottom: !fluent && showTabs && topTabs && !searching
-              ? cupertino && tabs.length <= 5
+              ? cupertino
                     ? _CupertinoTabs(
                         titles: [for (final entry in tabs) entry.title],
                         selected: selected,

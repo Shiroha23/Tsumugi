@@ -12,7 +12,8 @@ Finder findTooltip(String message) => find.byWidgetPredicate(
       widget is Tooltip &&
           (widget.message ?? widget.richMessage?.toPlainText()) == message ||
       // iOS 没有悬停提示，按读屏名称找浮动控件与表单按钮。
-      widget is CupertinoControlButton && widget.label == message,
+      widget is CupertinoControlButton && widget.label == message ||
+      widget is CupertinoSheetButton && widget.label == message,
   description: 'Tooltip "$message"',
 );
 

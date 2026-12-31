@@ -197,6 +197,26 @@ void main() {
     expect(glass, findsNothing);
   });
 
+  testWidgets('下拉时大标题跟着内容走并略微放大', (tester) async {
+    await pump(tester);
+    final title = find.text('搜索');
+    final before = tester.getRect(title);
+    final gesture = await tester.startGesture(const Offset(195, 400));
+    await gesture.moveBy(const Offset(0, 40));
+    await gesture.moveBy(const Offset(0, 120));
+    await tester.pump();
+    final pulled = -offset(tester);
+    expect(pulled, greaterThan(20));
+    final rect = tester.getRect(title);
+    expect(rect.left, moreOrLessEquals(16, epsilon: 0.01));
+    expect(rect.width, greaterThan(before.width * 1.01));
+    expect(rect.width, lessThanOrEqualTo(before.width * 1.1 + 0.01));
+    expect(rect.bottom, moreOrLessEquals(before.bottom + pulled, epsilon: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(title), before);
+  });
+
   testWidgets('松手时大标题停在半途，归到较近的一端', (tester) async {
     for (final (move, end) in [(-15.0, 0.0), (-35.0, _title)]) {
       await pump(tester);

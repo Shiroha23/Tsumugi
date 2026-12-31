@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNButton, CNButtonStyle;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show
         CupertinoAlertDialog,
@@ -402,7 +404,7 @@ void main() {
     }
   });
 
-  testWidgets('标题栏按钮：iOS 26 起是玻璃，主按钮着色；停用时不着色；旧系统是普通底色', (tester) async {
+  testWidgets('标题栏按钮：iOS 26 起是系统按钮，主按钮着色；停用时点不动；旧系统是普通底色', (tester) async {
     Future<void> pump({required bool native, required bool enabled}) async {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
@@ -435,22 +437,29 @@ void main() {
       );
     }
 
-    List<Color?> tints() => [
-      for (final glass in tester.widgetList<CupertinoGlassSurface>(
-        find.byType(CupertinoGlassSurface),
-      ))
-        glass.tint,
-    ];
+    List<CNButton> buttons() =>
+        tester.widgetList<CNButton>(find.byType(CNButton)).toList();
     await pump(native: true, enabled: true);
-    expect(tints(), [null, const Color(0xFF0088FF)]);
+    // 符号画在系统按钮里，表单移动时不会和玻璃错开。
+    expect(buttons().first.icon?.name, 'xmark');
+    expect(find.byType(CupertinoGlassSurface), findsNothing);
+    expect(
+      [for (final button in buttons()) button.config.style],
+      [CNButtonStyle.glass, CNButtonStyle.prominentGlass],
+    );
+    expect(
+      [for (final button in buttons()) button.tint],
+      [null, const Color(0xFF0088FF)],
+    );
+    expect([for (final button in buttons()) button.enabled], [true, true]);
     await pump(native: true, enabled: false);
-    expect(tints(), [null, null]);
+    expect([for (final button in buttons()) button.enabled], [true, false]);
     // 玻璃组件自己的定时器。
     await tester.pumpAndSettle(const Duration(seconds: 1));
     await pump(native: false, enabled: true);
-    expect(tints(), isEmpty);
+    expect(buttons(), isEmpty);
     expect(
-      tester.getSize(find.byType(CupertinoSheetButtonSurface).first),
+      tester.getSize(find.byType(CupertinoSheetButton).first),
       const Size(44, 44),
     );
   });

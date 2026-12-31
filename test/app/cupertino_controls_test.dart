@@ -372,6 +372,10 @@ void main() {
                 .autoHideOnPageTransition,
             isFalse,
           );
+          expect(
+            tester.widget<CNTabBar>(find.byType(CNTabBar)).autoHideOnModal,
+            isFalse,
+          );
         }
 
         Future<void> still() async {

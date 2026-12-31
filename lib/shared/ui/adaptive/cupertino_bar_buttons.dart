@@ -11,6 +11,7 @@ class AppBarItem {
     this.onPressed,
     this.menu,
     this.prominent = false,
+    this.destructive = false,
   }) : assert(icon != null || text != null);
 
   /// 导航栏的 `leading` 仍由各平台共用的 [AppIconButton] 声明。
@@ -40,6 +41,9 @@ class AppBarItem {
 
   /// 这一页的主操作：iOS 26 为系统蓝的玻璃按钮，旧系统为加粗的文字。
   final bool prominent;
+
+  /// 主操作会删除内容：玻璃用系统红。只用于表单顶部的按钮。
+  final bool destructive;
 }
 
 /// iOS 26 导航栏的按钮：高 44 的系统玻璃按钮，相邻的图标合成一个胶囊。叠在导航栏上，
@@ -199,7 +203,11 @@ class NativeBarButtons extends StatelessWidget {
         : n.CNButtonStyle.glass;
     // 玻璃按钮的字与图标由系统按背后的明暗选色；没有玻璃的要自己给。
     final color = plain ? AppColors.of(context).text : null;
-    final tint = item.prominent ? AppColors.of(context).accent : color;
+    final tint = !item.prominent
+        ? color
+        : item.destructive
+        ? AppleColors.red.resolveFrom(context)
+        : AppColors.of(context).accent;
     if (title != null) {
       final menu = item.menu;
       // 系统按钮只在宽度受限时用给定的宽度，否则按文字自己量。
@@ -226,7 +234,7 @@ class NativeBarButtons extends StatelessWidget {
         ),
       );
     }
-    final weight = item.icon == Icons.arrow_back
+    final weight = sfSymbolName(item.icon!) == 'chevron.backward'
         ? n.CNSymbolWeight.semibold
         : n.CNSymbolWeight.medium;
     final symbol = switch (sfSymbolName(item.icon!)) {
