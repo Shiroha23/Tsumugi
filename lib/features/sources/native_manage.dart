@@ -245,7 +245,7 @@ class NativeManageSources extends NativePage {
                     ],
                   )
                   // 透明的底色让文字之间的空白也点得到。
-                  .background(const Color(0x05808080)),
+                  .background(const Color(0x01808080)),
               children: [
                 for (final (action, run) in items)
                   BloomNativeButton(

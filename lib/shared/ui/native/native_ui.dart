@@ -634,11 +634,12 @@ BloomNativeNode nativeRowSwitch({
 }) => BloomNativeScrollView(
   axis: BloomNativeAxis.horizontal,
   showsIndicators: false,
+  // 系统画的开关右边比它的布局宽 2，里面收窄 4 才不会被滚动视图裁掉。
   child: BloomNativeToggle(
     label: '',
     value: value,
     onChanged: onChanged,
-  ).frame(width: 76, height: 34).accessibility(label: label),
+  ).frame(width: 72).frame(width: 76, height: 34).accessibility(label: label),
 ).frame(width: 76, height: 34);
 
 /// 行尾的箭头，给由应用推入的行；系统的导航行自带。
