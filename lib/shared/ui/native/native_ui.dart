@@ -20,6 +20,7 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeButton,
         BloomNativeButtonRole,
         BloomNativeButtonStyle,
+        BloomNativeCollectionRow,
         BloomNativeColorScheme,
         BloomNativeColumn,
         BloomNativeContentUnavailable,
@@ -32,6 +33,7 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeTextCapitalization,
         BloomNativeTextField,
         BloomNativeTextInputContentType,
+        BloomNativeEditableList,
         BloomNativeEffects,
         BloomNativeLayout,
         BloomNativeLazyGrid,
@@ -170,13 +172,15 @@ BloomNativeNode nativeRowLabel(
         size: 17,
         color: CupertinoColors.systemBlue.resolveFrom(context),
       ),
-    if (chevron)
-      BloomNativeSymbol(
-        'chevron.forward',
-        size: 14,
-        color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-      ),
+    if (chevron) nativeChevron(context),
   ],
+);
+
+/// 行尾的箭头，给由应用推入的行；系统的导航行自带。
+BloomNativeNode nativeChevron(BuildContext context) => BloomNativeSymbol(
+  'chevron.forward',
+  size: 14,
+  color: CupertinoColors.tertiaryLabel.resolveFrom(context),
 );
 
 /// 点按执行 [onTap] 的列表行。
@@ -448,12 +452,7 @@ BloomNativeNode nativeItemLabel(
         secondary: true,
         maxLines: 1,
       ),
-    if (chevron)
-      BloomNativeSymbol(
-        'chevron.forward',
-        size: 14,
-        color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-      ),
+    if (chevron) nativeChevron(context),
   ],
 );
 

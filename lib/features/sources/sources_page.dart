@@ -9,6 +9,7 @@ import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/app_route_page.dart';
@@ -23,6 +24,7 @@ import '../source_home/source_home_routes.dart';
 import 'cleared_sessions.dart';
 import 'import_source_dialog.dart';
 import 'labels.dart';
+import 'native_sources.dart' show nativeImportMenu;
 import 'repository/repositories_page.dart';
 import 'repository/repository_install_dialog.dart';
 import 'material_source_sort_page.dart';
@@ -33,6 +35,8 @@ import 'sources_routes.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/app_text_l10n.dart';
 import '../../shared/source_error_text.dart';
+
+part 'native_manage.dart';
 
 /// 源管理（`/sources/manage`，architecture §4.7）：导入、规则仓库、启用、排序、更新与源操作。
 class SourcesPage extends StatelessWidget {

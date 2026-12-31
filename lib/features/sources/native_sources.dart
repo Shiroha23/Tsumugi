@@ -8,20 +8,40 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/native/native_ui.dart';
-import '../../shared/widgets/app_route_page.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
 import '../../sources/repository/providers.dart';
 import '../explore/explore_controller.dart';
 import '../explore/explore_preferences.dart';
-import '../library/native_library.dart' show nativeImportMenu;
 import '../source_home/source_home_routes.dart';
+import 'import_source_dialog.dart';
 import 'labels.dart';
-import 'repository/repositories_page.dart';
+import 'repository/native_repositories.dart';
+import 'sources_page.dart' show NativeManageSources, NativeSortSources;
 import 'sources_routes.dart';
 
 /// 「源」（docs/design/ios.md §13）：可逛的源排成图块，只支持搜索的源收在末尾一行。
-class NativeSourcesPage extends NativePage {
+class NativeSourcesPage extends NativeStackPage {
+  static const _searchOnlyRoute = '${SourcesRoutes.launcher}/search-only';
+  static const _sortRoute = '${SourcesRoutes.manage}/sort';
+
+  late final _manage = NativeManageSources(
+    onRepositories: () => push(SourcesRoutes.repositories),
+    onSort: () => push(_sortRoute),
+  )..onChanged = _changed;
+  late final _sort = NativeSortSources()..onChanged = _changed;
+  late final _repositories = NativeRepositories(
+    onOpen: (repo) {
+      _browse.show(repo.url);
+      _repositoryName = repo.name;
+      push(SourcesRoutes.repositoryBrowse);
+    },
+  )..onChanged = _changed;
+  late final _browse = NativeRepositoryBrowse()..onChanged = _changed;
+  String _repositoryName = '';
+
+  void _changed() => onChanged();
+
   bool _refreshing = false;
 
   Future<void> _refresh(WidgetRef ref) async {
@@ -50,16 +70,29 @@ class NativeSourcesPage extends NativePage {
     final loading =
         !launchable.hasValue || !searchOnly.hasValue || !preferences.hasValue;
     final width = nativeContentWidth(context);
-    return BloomNativeNavigation(
-      title: context.l10n.sources,
-      trailing: BloomNativeButton(
-        label: updates > 0
-            ? '${context.l10n.manage} ($updates)'
-            : context.l10n.manage,
-        style: BloomNativeButtonStyle.automatic,
-        onPressed: () => context.push(SourcesRoutes.manage),
-      ),
-      child: BloomNativeRefreshable(
+    final plain = searchOnly.value ?? const <InstalledSource>[];
+    return stack(
+      // 键固定不变：系统在键变化时会退回第一页。
+      destinations: {
+        SourcesRoutes.manage: (
+          context.l10n.manageSources,
+          () => _manage.build(context, ref),
+        ),
+        _sortRoute: (context.l10n.sort, () => _sort.build(context, ref)),
+        SourcesRoutes.repositories: (
+          context.l10n.ruleRepositories,
+          () => _repositories.build(context, ref),
+        ),
+        SourcesRoutes.repositoryBrowse: (
+          _repositoryName,
+          () => _browse.build(context, ref),
+        ),
+        _searchOnlyRoute: (
+          context.l10n.searchOnly,
+          () => _searchOnly(context, plain),
+        ),
+      },
+      root: BloomNativeRefreshable(
         isRefreshing: _refreshing,
         onRefreshingChanged: (value) {
           if (value && !_refreshing) _refresh(ref).ignore();
@@ -67,18 +100,49 @@ class NativeSourcesPage extends NativePage {
         child: nativeScrollPage(
           loading
               ? [BloomNativeProgress()]
-              : _content(
-                  context,
-                  ref,
-                  launchable.value!,
-                  searchOnly.value!,
-                  preferences.value!,
-                  width,
-                ),
+              : [
+                  nativeInset(width, _manageRow(context, updates)),
+                  ..._content(
+                    context,
+                    ref,
+                    launchable.value!,
+                    searchOnly.value!,
+                    preferences.value!,
+                    width,
+                  ),
+                ],
         ),
-      ),
+      ).navigationTitle(context.l10n.sources),
     );
   }
+
+  /// 页面里的一行卡片，进入下级页。
+  BloomNativeNode _card(
+    BuildContext context,
+    String route, {
+    required String title,
+    String? subtitle,
+    String? value,
+  }) => BloomNativeButton(
+    key: route,
+    label: title,
+    style: BloomNativeButtonStyle.plain,
+    onPressed: () => push(route),
+    child: nativeRowLabel(
+      context,
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      chevron: true,
+    ).padding(16).background(AppColors.of(context).card).clip(cornerRadius: 26),
+  );
+
+  BloomNativeNode _manageRow(BuildContext context, int updates) => _card(
+    context,
+    SourcesRoutes.manage,
+    title: context.l10n.manageSources,
+    value: updates > 0 ? context.l10n.updatesAvailable(updates) : null,
+  );
 
   List<BloomNativeNode> _content(
     BuildContext context,
@@ -101,11 +165,7 @@ class NativeSourcesPage extends NativePage {
               BloomNativeButton(
                 label: context.l10n.browseRepositories,
                 style: BloomNativeButtonStyle.automatic,
-                onPressed: () => Navigator.of(context).push(
-                  AppPageRoute<void>.imperative(
-                    builder: (_) => const RepositoriesPage(),
-                  ),
-                ),
+                onPressed: () => push(SourcesRoutes.repositories),
               ),
             ],
           ),
@@ -165,22 +225,12 @@ class NativeSourcesPage extends NativePage {
       if (plain.isNotEmpty)
         nativeInset(
           width,
-          BloomNativeNavigationLink(
-            label:
-                nativeRowLabel(
-                      context,
-                      title: context.l10n.searchOnly,
-                      subtitle: context.l10n.searchOnlyHint,
-                      value: '${plain.length}',
-                      chevron: true,
-                    )
-                    .padding(16)
-                    .background(AppColors.of(context).card)
-                    .clip(cornerRadius: 26),
-            destination: _searchOnly(
-              context,
-              plain,
-            ).navigationTitle(context.l10n.searchOnly, largeTitle: false),
+          _card(
+            context,
+            _searchOnlyRoute,
+            title: context.l10n.searchOnly,
+            subtitle: context.l10n.searchOnlyHint,
+            value: '${plain.length}',
           ),
         ),
     ];
@@ -250,3 +300,17 @@ class NativeSourcesPage extends NativePage {
     ],
   );
 }
+
+/// 「导入源」菜单按钮，内容与 Flutter 页面相同。
+BloomNativeNode nativeImportMenu(BuildContext context) => BloomNativeMenu(
+  label: context.l10n.importSource,
+  icon: 'plus',
+  children: [
+    for (final item in importSourceMenu(context))
+      BloomNativeButton(
+        label: item.label,
+        style: BloomNativeButtonStyle.automatic,
+        onPressed: item.value,
+      ),
+  ],
+);

@@ -551,12 +551,7 @@ BloomNativeNode _nativeUnit(
         ],
       ),
       BloomNativeSpacer(),
-      if (done)
-        BloomNativeSymbol(
-          'chevron.forward',
-          size: 14,
-          color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-        ),
+      if (done) nativeChevron(context),
     ],
   );
   void open() => context.push(switch (item.item.mediaType) {

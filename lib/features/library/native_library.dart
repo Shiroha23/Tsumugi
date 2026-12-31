@@ -13,8 +13,8 @@ import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../common/cover_action.dart';
 import '../common/search_item_grid.dart';
-import '../sources/import_source_dialog.dart';
 import '../sources/labels.dart';
+import '../sources/native_sources.dart' show nativeImportMenu;
 import 'history_page.dart' show fluentHistoryProgressLabel, nativeHistory;
 import 'library_routes.dart';
 import 'open_item.dart';
@@ -291,17 +291,3 @@ class NativeLibraryPage extends NativeStackPage {
     );
   }
 }
-
-/// 「导入源」菜单按钮，内容与 Flutter 页面相同。
-BloomNativeNode nativeImportMenu(BuildContext context) => BloomNativeMenu(
-  label: context.l10n.importSource,
-  icon: 'plus',
-  children: [
-    for (final item in importSourceMenu(context))
-      BloomNativeButton(
-        label: item.label,
-        style: BloomNativeButtonStyle.automatic,
-        onPressed: item.value,
-      ),
-  ],
-);

@@ -132,7 +132,8 @@ void main() {
     final app = await pump(tester);
     app.router.go('/sources');
     await tester.pumpAndSettle();
-    await send(tester, node(tester, 'button', 'label', '管理'), 'press');
+    app.router.push('/sources/manage').ignore();
+    await tester.pumpAndSettle();
     expect(find.byType(SourcesPage), findsOneWidget);
     app.router.pop();
     await tester.pumpAndSettle();
@@ -209,6 +210,63 @@ void main() {
       hasLength(1),
     );
     await app.dispose(tester);
+  });
+
+  testWidgets('源管理与规则仓库在系统导航里，开关能停用源', (tester) async {
+    final app = await pump(
+      tester,
+      seed: (app) async {
+        for (final id in ['甲', '乙']) {
+          await app.registry.importText(
+            fakeManifestJson('com.example.${id == '甲' ? 'a' : 'b'}', name: '源$id'),
+          );
+        }
+      },
+    );
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    const manage = '/sources/manage';
+    await send(tester, node(tester, 'button', 'label', '源管理'), 'press');
+    expect((stackOf(tester, manage)['props']! as Map)['path'], [manage]);
+    expect(find.byType(SourcesPage), findsNothing);
+    expect(hasText(tester, '源甲'), isTrue);
+
+    Future<void> settle() async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final swipe = nodes(tester).firstWhere((n) => n['type'] == 'swipeActions');
+    expect(
+      ((swipe['props']! as Map)['actions']! as List).single['id'],
+      'delete',
+    );
+    await send(tester, node(tester, 'toggle', 'value', true), 'change', false);
+    await settle();
+    expect(
+      nodes(tester).where(
+        (n) => n['type'] == 'toggle' && (n['props']! as Map)['value'] == false,
+      ),
+      hasLength(1),
+    );
+
+    await send(tester, node(tester, 'button', 'label', '规则仓库'), 'press');
+    expect((stackOf(tester, manage)['props']! as Map)['path'], [
+      manage,
+      '/sources/manage/repositories',
+    ]);
+    expect(node(tester, 'button', 'label', '添加仓库'), isNotNull);
+    await app.dispose(tester);
+  });
+
+  test('拖动排序按 SwiftUI onMove 的规则换算', () {
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(nativeListMove(ids, ['a'], 3), ['b', 'c', 'a', 'd']);
+    expect(nativeListMove(ids, ['d'], 0), ['d', 'a', 'b', 'c']);
+    expect(nativeListMove(ids, ['a', 'c'], 4), ['b', 'd', 'a', 'c']);
+    expect(nativeListMove(ids, ['b'], 1), ids);
   });
 
   testWidgets('收藏：列出条目，按类型筛选，长按菜单取消收藏', (tester) async {
