@@ -653,3 +653,24 @@ private final class PlaybackMediaSession {
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
   }
 }
+
+/// 滚动边缘效果（docs/design/ios.md §3.4）的视图比导航栏多伸出 48，自己不接触摸，
+/// 但 Flutter 包在它外面的两层视图会接住，下面的系统控件（分段控件、开关）就点不到。
+/// 这里把这两层也设为不接触摸。加入视图后系统会重新布局，早于下一次触摸。
+@objc(MainViewController)
+final class MainViewController: FlutterViewController {
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    for clip in view.subviews where Self.isClass(clip, "ChildClippingView") {
+      for touch in clip.subviews
+      where touch.subviews.contains(where: { Self.isClass($0, "CNScrollEdgeEffectHost") }) {
+        touch.isUserInteractionEnabled = false
+        clip.isUserInteractionEnabled = false
+      }
+    }
+  }
+
+  private static func isClass(_ view: UIView, _ name: String) -> Bool {
+    NSStringFromClass(type(of: view)).hasSuffix(name)
+  }
+}
