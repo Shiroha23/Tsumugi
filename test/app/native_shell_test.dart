@@ -218,7 +218,10 @@ void main() {
       seed: (app) async {
         for (final id in ['甲', '乙']) {
           await app.registry.importText(
-            fakeManifestJson('com.example.${id == '甲' ? 'a' : 'b'}', name: '源$id'),
+            fakeManifestJson(
+              'com.example.${id == '甲' ? 'a' : 'b'}',
+              name: '源$id',
+            ),
           );
         }
       },
