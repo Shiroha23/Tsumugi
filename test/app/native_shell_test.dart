@@ -77,6 +77,7 @@ void main() {
   Future<AppHarness> pump(
     WidgetTester tester, {
     Future<void> Function(AppHarness app)? seed,
+    Size size = const Size(402, 874),
   }) async {
     final app = AppHarness(
       FakeFactory(FakeSource.new),
@@ -85,7 +86,7 @@ void main() {
       overrides: [nativeShellProvider.overrideWithValue(true)],
     );
     if (seed != null) await tester.runAsync(() => seed(app));
-    await app.pump(tester, size: const Size(402, 874));
+    await app.pump(tester, size: size);
     return app;
   }
 
@@ -109,6 +110,43 @@ void main() {
     app.router.go('/sources');
     await tester.pumpAndSettle();
     expect(selected(tester), 'sources');
+    await app.dispose(tester);
+  });
+
+  testWidgets('iPad：系统侧边栏切换标签，历史与下载直接打开', (tester) async {
+    final app = await pump(tester, size: const Size(1194, 834));
+    expect(nodes(tester).where((n) => n['type'] == 'tabs'), isEmpty);
+    expect(node(tester, 'navigationSplitView'), isNotNull);
+    await send(tester, node(tester, 'button', 'label', '历史'), 'press');
+    expect(app.router.state.uri.path, '/me');
+    expect((stackOf(tester, '/me/history')['props']! as Map)['path'], [
+      '/me/history',
+    ]);
+    await send(tester, node(tester, 'button', 'label', '收藏'), 'press');
+    expect(app.router.state.uri.path, '/library');
+    await app.dispose(tester);
+  });
+
+  testWidgets('iPad：侧边栏收起后页面按整个窗口排版，转动后由系统重新决定', (tester) async {
+    final app = await pump(tester, size: const Size(1194, 834));
+    double width() =>
+        MediaQuery.sizeOf(tester.element(find.byType(BloomNativeView))).width;
+    expect(width(), 1194 - 320);
+    await send(
+      tester,
+      node(tester, 'navigationSplitView'),
+      'visibility',
+      'detailOnly',
+    );
+    expect(width(), 1194);
+    tester.view.physicalSize =
+        const Size(834, 1194) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+    expect(width(), 834);
+    expect(
+      (node(tester, 'navigationSplitView')['props']! as Map)['visibility'],
+      'automatic',
+    );
     await app.dispose(tester);
   });
 

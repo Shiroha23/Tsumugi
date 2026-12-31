@@ -266,19 +266,29 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
   }
 
   /// 平板与 Windows 的窄窗口：画面、信息与选集一起滚动。
-  Widget _stacked(Widget player) => _panel(
-    info: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        player,
-        VideoWideInfo(data: widget.data),
-      ],
-    ),
-    horizontal: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
-        ? videoFluentMargin
-        : 24,
-    controller: _stackedScroll,
-  );
+  Widget _stacked(Widget player) => nativeShellOf(context)
+      // 系统视图里放不进画面：画面固定，信息与选集在下面滚动。
+      ? Column(
+          children: [
+            player,
+            Expanded(
+              child: NativeVideoPanel(key: _episodes, data: widget.data),
+            ),
+          ],
+        )
+      : _panel(
+          info: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              player,
+              VideoWideInfo(data: widget.data),
+            ],
+          ),
+          horizontal: AppPlatformStyle.of(context) == AppPlatformStyle.fluent
+              ? videoFluentMargin
+              : 24,
+          controller: _stackedScroll,
+        );
 
   /// 手机：作品名一行与选集；详情面板盖在它们上面。给了 [player] 时画面也在里面，一起滚动。
   Widget _phone({Widget? player}) => player == null && nativeShellOf(context)
@@ -286,7 +296,9 @@ class _VideoPageFrameState extends State<VideoPageFrame> {
       : _withDetail(player: player);
 
   /// 平板横屏的右栏：内容同手机，详情面板从右边滑入。
-  Widget _side() => _withDetail(side: true);
+  Widget _side() => nativeShellOf(context)
+      ? NativeVideoPanel(key: _episodes, data: widget.data)
+      : _withDetail(side: true);
 
   Widget _withDetail({Widget? player, bool side = false}) {
     final data = widget.data;

@@ -14,11 +14,13 @@ import '../common/search_item_tile.dart' show openSearchItem;
 import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
-import '../sources/sources_routes.dart';
 import 'search_controller.dart';
 
 /// 「搜索」（docs/design/ios.md §13）：搜索框、取消与键盘由系统处理。
 class NativeSearchPage extends NativePage {
+  /// 没有可搜的源时去「源管理」，由外壳设置。
+  VoidCallback onManageSources = () {};
+
   String _text = '';
   bool _presented = false;
 
@@ -136,7 +138,7 @@ class NativeSearchPage extends NativePage {
           actions: BloomNativeButton(
             label: context.l10n.openSourceManager,
             style: BloomNativeButtonStyle.glassProminent,
-            onPressed: () => context.push(SourcesRoutes.manage),
+            onPressed: onManageSources,
           ),
         ),
       for (final group in state.groups)

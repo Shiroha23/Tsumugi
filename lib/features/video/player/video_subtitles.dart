@@ -1,9 +1,11 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min, pi;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/ui/native/native_text.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/video/subtitle_providers.dart';
 import '../../../sources/model/content.dart';
 import 'video_playback.dart';
@@ -310,6 +312,7 @@ class VideoSubtitleOverlay extends StatelessWidget {
                 for (final position in SubtitlePosition.values)
                   if (groups[position] case final group?)
                     _buildGroup(
+                      context,
                       position,
                       group,
                       style,
@@ -326,6 +329,7 @@ class VideoSubtitleOverlay extends StatelessWidget {
   );
 
   Widget _buildGroup(
+    BuildContext context,
     SubtitlePosition position,
     List<SubtitleCue> group,
     TextStyle style,
@@ -368,34 +372,205 @@ class VideoSubtitleOverlay extends StatelessWidget {
           compact ? 8 : 24,
           position == SubtitlePosition.bottom ? max(barSpace, minBottom) : 0,
         ),
-        child: Stack(
-          children: [
-            Text.rich(
-              TextSpan(children: spans),
-              textAlign: TextAlign.center,
-              style: style.copyWith(
-                foreground: Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = size / 7
-                  ..strokeJoin = StrokeJoin.round
-                  ..color = Colors.black,
-                // 下划线在描边层画成黑色粗线，填充层再画白线，与文字的描边一致。
-                decorationColor: Colors.black,
-                decorationThickness: 3,
+        child: nativeShellOf(context)
+            ? _NativeSubtitle(
+                span: TextSpan(
+                  style: DefaultTextStyle.of(context).style.merge(style),
+                  children: spans,
+                ),
+                stroke: size / 7,
+                textKey: ValueKey(key),
+              )
+            : Stack(
+                children: [
+                  Text.rich(
+                    TextSpan(children: spans),
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(
+                      foreground: Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = size / 7
+                        ..strokeJoin = StrokeJoin.round
+                        ..color = Colors.black,
+                      // 下划线在描边层画成黑色粗线，填充层再画白线，与文字的描边一致。
+                      decorationColor: Colors.black,
+                      decorationThickness: 3,
+                    ),
+                  ),
+                  Text.rich(
+                    TextSpan(children: spans),
+                    key: ValueKey(key),
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(
+                      color: Colors.white,
+                      decorationColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            Text.rich(
-              TextSpan(children: spans),
-              key: ValueKey(key),
-              textAlign: TextAlign.center,
-              style: style.copyWith(
-                color: Colors.white,
-                decorationColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
       ),
     );
+  }
+}
+
+/// 由系统画的字幕（docs/design/ios.md §13）。系统文字没有描边，用偏移的黑字垫在白字下面；
+/// 换行与位置由看不见的 [RichText] 排版。
+class _NativeSubtitle extends StatelessWidget {
+  const _NativeSubtitle({
+    required this.span,
+    required this.stroke,
+    required this.textKey,
+  });
+
+  final TextSpan span;
+
+  /// 描边总宽，露在字外面的是一半。
+  final double stroke;
+  final Key textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = RichText(
+      key: textKey,
+      text: span,
+      textAlign: TextAlign.center,
+      textScaler: scaler,
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        NativeTextGhost(child: text),
+        Positioned(
+          left: -stroke,
+          top: -stroke,
+          right: -stroke,
+          bottom: -stroke,
+          child: ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (context, box) => BloomNativeView(
+                child: BloomNativeCanvas(
+                  width: box.maxWidth,
+                  height: box.maxHeight,
+                  commands: _commands(scaler, box.maxWidth - 2 * stroke),
+                ).safeArea(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<BloomNativeCanvasCommand> _commands(TextScaler scaler, double width) {
+    final painter = TextPainter(
+      text: span,
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      // 宽度就是上面排好版的宽度；多留一点，免得取整后多换一行。
+    )..layout(minWidth: width, maxWidth: width + 0.5);
+    final outline = <BloomNativeCanvasCommand>[];
+    final fill = <BloomNativeCanvasCommand>[];
+    var at = 0;
+    for (final (text, style) in nativeTextRuns(span)) {
+      final start = at;
+      at += text.length;
+      for (final box in _lines(painter, start, at)) {
+        final part = text
+            .substring(box.start - start, box.end - start)
+            .replaceAll('\n', '');
+        if (part.trim().isEmpty) continue;
+        final rect = box.rect.shift(Offset(stroke, stroke));
+        final bold = (style.fontWeight ?? FontWeight.normal).value >= 700;
+        void draw(
+          List<BloomNativeCanvasCommand> to,
+          Color color,
+          Offset offset,
+        ) {
+          final center = rect.center + offset;
+          final command = BloomNativeCanvasTextCommand(
+            text: part,
+            x: center.dx,
+            y: center.dy,
+            fontSize: scaler.scale(style.fontSize ?? 14),
+            color: color,
+            anchor: BloomNativeCanvasTextAnchor.center,
+            weight: bold ? 'bold' : 'medium',
+          );
+          to.add(
+            style.fontStyle != FontStyle.italic
+                ? command
+                // 画布只有正体，斜体用切变画，向右倾 12°。
+                : BloomNativeCanvasGroup(
+                    commands: [command],
+                    transform: [1, 0, -_slant, 1, _slant * center.dy, 0],
+                  ),
+          );
+        }
+
+        for (var i = 0; i < 8; i++) {
+          draw(
+            outline,
+            Colors.black,
+            Offset.fromDirection(i * pi / 4, stroke / 2),
+          );
+        }
+        draw(fill, Colors.white, Offset.zero);
+        if (style.decoration?.contains(TextDecoration.underline) ?? false) {
+          final thickness = stroke / 2;
+          final y = rect.bottom - thickness * 2;
+          outline.add(
+            BloomNativeCanvasRectCommand(
+              x: rect.left - stroke / 2,
+              y: y - stroke / 2,
+              width: rect.width + stroke,
+              height: thickness + stroke,
+              fillColor: Colors.black,
+            ),
+          );
+          fill.add(
+            BloomNativeCanvasRectCommand(
+              x: rect.left,
+              y: y,
+              width: rect.width,
+              height: thickness,
+              fillColor: Colors.white,
+            ),
+          );
+        }
+      }
+    }
+    painter.dispose();
+    // 先画完所有描边，相邻的字才不会被盖住。
+    return [...outline, ...fill];
+  }
+
+  static const _slant = 0.2126; // tan 12°
+
+  /// `[start, end)` 在各行里的部分。
+  static Iterable<({int start, int end, Rect rect})> _lines(
+    TextPainter painter,
+    int start,
+    int end,
+  ) sync* {
+    var at = start;
+    while (at < end) {
+      final line = painter.getLineBoundary(TextPosition(offset: at));
+      final to = line.end > at ? min(line.end, end) : at + 1;
+      final boxes = painter.getBoxesForSelection(
+        TextSelection(baseOffset: at, extentOffset: to),
+      );
+      if (boxes.isNotEmpty) {
+        yield (
+          start: at,
+          end: to,
+          rect: boxes
+              .map((box) => box.toRect())
+              .reduce((a, b) => a.expandToInclude(b)),
+        );
+      }
+      at = to;
+    }
   }
 }

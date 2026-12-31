@@ -73,7 +73,7 @@ GoRouter router(Ref ref) {
   // Windows 的导航窗格与 iPad 的侧边栏固定不动，页面在内层导航器里切换；
   // 阅读器与播放页盖住整个窗口。
   final fullWindowKey = fluent || cupertino ? rootKey : null;
-  // iPhone 的四个标签页是一棵 SwiftUI 树（docs/design/ios.md §13），
+  // iOS 26 起四个标签页是一棵 SwiftUI 树（docs/design/ios.md §13），
   // 标签里的下级页盖在整个外壳上面。
   final native = ref.watch(nativeShellProvider);
   final aboveTabs = native ? ref.watch(contentNavigatorKeyProvider) : null;
@@ -482,7 +482,7 @@ GoRouter router(Ref ref) {
               navigatorKey: ref.watch(contentNavigatorKeyProvider),
               pageBuilder: (_, state, navigator) => NoTransitionPage<void>(
                 key: state.pageKey,
-                child: CupertinoPadFrame(child: navigator),
+                child: native ? navigator : CupertinoPadFrame(child: navigator),
               ),
               routes: contentRoutes,
             ),

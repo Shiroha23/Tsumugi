@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import '../features/library/native_library.dart';
 import '../features/me/native_me.dart';
 import '../features/search/native_search.dart';
+import '../features/source_home/source_home_routes.dart';
 import '../features/sources/native_sources.dart';
+import '../features/sources/sources_routes.dart';
 import '../l10n/l10n.dart';
+import '../shared/ui/cupertino_pad.dart';
 import '../shared/ui/native/native_ui.dart';
+import 'native_sidebar.dart';
 
-/// iPhone 的外壳（docs/design/ios.md §13）：标签栏、四个标签页与它们里面的换页
-/// 是同一棵 SwiftUI 树，占满窗口。路由里的分支只记住选中了哪个标签；
+/// iOS 26 起的外壳（docs/design/ios.md §13）：标签栏（iPad 为侧边栏）、四个标签页与
+/// 它们里面的换页是同一棵 SwiftUI 树，占满窗口。路由里的分支只记住选中了哪个标签；
 /// 其他页面由路由盖在上面打开。
 class NativeShell extends ConsumerStatefulWidget {
   const NativeShell({super.key, required this.shell});
@@ -36,9 +41,15 @@ class _NativeShellState extends ConsumerState<NativeShell> {
     (id: 'search', icon: 'magnifyingglass', page: _search),
   ];
 
+  /// iPad 侧边栏的显示状态，由系统报告；为 null 时由系统按方向决定。
+  BloomNativeNavigationSplitVisibility? _sidebar;
+  bool? _landscape;
+
   @override
   void initState() {
     super.initState();
+    _search.onManageSources = () =>
+        _open((tab: 'sources', route: SourcesRoutes.manage));
     for (final tab in _tabs) {
       tab.page.onChanged = () {
         if (mounted) setState(() {});
@@ -54,6 +65,15 @@ class _NativeShellState extends ConsumerState<NativeShell> {
     super.dispose();
   }
 
+  /// 从侧边栏等处选中一项：历史、下载等直接打开标签里的那一页。
+  void _open(NativeSidebarEntry entry) {
+    final page = _tabs.firstWhere((tab) => tab.id == entry.tab).page;
+    if (page is NativeStackPage) {
+      page.go([?entry.route]);
+    }
+    _select(entry.tab);
+  }
+
   void _select(String id) {
     final index = _tabs.indexWhere((tab) => tab.id == id);
     if (index != widget.shell.currentIndex) {
@@ -65,8 +85,27 @@ class _NativeShellState extends ConsumerState<NativeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final labels = [l10n.library, l10n.sources, l10n.me, l10n.search];
+    final media = MediaQuery.of(context);
+    final pad = CupertinoPadScope.fits(media.size);
+    final view = MediaQuery(
+      // 页面按窗口宽度排版，侧边栏在旁边时换成剩下的宽度。
+      data: media.copyWith(
+        size: Size(
+          media.size.width - (pad ? _sidebarWidth(media.size) : 0),
+          media.size.height,
+        ),
+      ),
+      child: Consumer(
+        builder: (context, ref, _) => BloomNativeView(
+          child: (pad ? _split(context, ref) : _tabBar(context, ref))
+              .colorScheme(
+                Theme.of(context).brightness == Brightness.dark
+                    ? BloomNativeColorScheme.dark
+                    : BloomNativeColorScheme.light,
+              ),
+        ),
+      ),
+    );
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Stack(
@@ -74,26 +113,81 @@ class _NativeShellState extends ConsumerState<NativeShell> {
         children: [
           // 路由要求分支的导航器在树里；里面是空页面。
           Offstage(child: widget.shell),
-          BloomNativeView(
-            child:
-                BloomNativeTabs(
-                  selectedId: _tabs[widget.shell.currentIndex].id,
-                  onSelected: _select,
-                  tabs: [
-                    for (final (i, tab) in _tabs.indexed)
-                      BloomNativeTab(
-                        id: tab.id,
-                        label: labels[i],
-                        icon: tab.icon,
-                        child: tab.page.build(context, ref),
-                      ),
-                  ],
-                ).colorScheme(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? BloomNativeColorScheme.dark
-                      : BloomNativeColorScheme.light,
-                ),
+          if (pad)
+            CallbackShortcuts(
+              bindings: {
+                for (final key in [
+                  LogicalKeyboardKey.keyK,
+                  LogicalKeyboardKey.keyF,
+                ])
+                  SingleActivator(key, meta: true): () => _select('search'),
+              },
+              child: Focus(autofocus: true, child: view),
+            )
+          else
+            view,
+        ],
+      ),
+    );
+  }
+
+  BloomNativeNode _tabBar(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final labels = [l10n.library, l10n.sources, l10n.me, l10n.search];
+    return BloomNativeTabs(
+      selectedId: _tabs[widget.shell.currentIndex].id,
+      onSelected: _select,
+      tabs: [
+        for (final (i, tab) in _tabs.indexed)
+          BloomNativeTab(
+            id: tab.id,
+            label: labels[i],
+            icon: tab.icon,
+            child: tab.page.build(context, ref),
           ),
+      ],
+    );
+  }
+
+  /// 侧边栏与内容并排时占的宽度；窗口不够宽时由系统盖在内容上，不占。
+  double _sidebarWidth(Size window) {
+    final landscape = window.width > window.height;
+    // 转动后侧边栏重新由系统决定。
+    if (landscape != _landscape) _sidebar = null;
+    _landscape = landscape;
+    final beside =
+        CupertinoPadScope.tiles(window) &&
+        switch (_sidebar) {
+          null || BloomNativeNavigationSplitVisibility.automatic => landscape,
+          BloomNativeNavigationSplitVisibility.detailOnly => false,
+          _ => true,
+        };
+    return beside ? CupertinoPadScope.contentStart : 0;
+  }
+
+  BloomNativeNode _split(BuildContext context, WidgetRef ref) {
+    final tab = _tabs[widget.shell.currentIndex];
+    final page = tab.page;
+    final path = page is NativeStackPage ? page.path : const <String>[];
+    return BloomNativeNavigationSplitView(
+      sidebarWidth: CupertinoPadScope.contentStart,
+      visibility: _sidebar ?? BloomNativeNavigationSplitVisibility.automatic,
+      onVisibilityChanged: (value) => setState(
+        () => _sidebar = BloomNativeNavigationSplitVisibility.values
+            .where((v) => v.name == value)
+            .firstOrNull,
+      ),
+      sidebar: nativeSidebar(
+        context,
+        ref,
+        selected: (tab: tab.id, route: path.firstOrNull),
+        onSelected: _open,
+        onSource: (id) => context.push(SourceHomeRoutes.path(id)),
+      ),
+      detail: BloomNativeStack(
+        children: [
+          // 各标签的标识不同，换标签时系统不会沿用上一个的换页记录。
+          page.build(context, ref).padding(0, key: tab.id),
         ],
       ),
     );

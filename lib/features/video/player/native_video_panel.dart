@@ -18,7 +18,7 @@ import 'video_page_data.dart';
 /// 剧集每次多描述这么多集，理由同作品详情。
 const _batch = 120;
 
-/// iPhone 竖屏时画面下方：作品名、收藏与下载、选集；只有一集时直接是详情
+/// iPhone 竖屏与 iPad 竖屏时在画面下方，iPad 横屏时是右栏：作品名、收藏与下载、选集；只有一集时直接是详情
 /// （docs/design/ios.md §13）。
 class NativeVideoPanel extends ConsumerStatefulWidget {
   const NativeVideoPanel({super.key, required this.data});
@@ -44,8 +44,12 @@ class _NativeVideoPanelState extends ConsumerState<NativeVideoPanel> {
       : (_data.current?.line ?? 0).clamp(0, _lines.length - 1);
 
   @override
-  Widget build(BuildContext context) {
-    final width = nativeContentWidth(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) =>
+        _panel(context, box.maxWidth - 2 * nativePageInset),
+  );
+
+  Widget _panel(BuildContext context, double width) {
     final loading = _data.detail == null;
     return BloomNativeView(
       child:
@@ -150,7 +154,7 @@ class _NativeVideoPanelState extends ConsumerState<NativeVideoPanel> {
               ref,
               _data,
               host: host,
-              width: nativeContentWidth(context),
+              width: nativeSheetWidth(context),
               header: true,
               onLink: (open) => Navigator.of(context).pop(open),
             ),

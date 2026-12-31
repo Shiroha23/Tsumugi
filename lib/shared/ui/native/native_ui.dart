@@ -2,6 +2,8 @@
 /// 其他地方从这里取用。
 library;
 
+import 'dart:math' as math;
+
 import 'package:bloom_native_ui/bloom_native_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter/foundation.dart';
@@ -24,6 +26,12 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeButtonSizing,
         BloomNativeButtonStyle,
         BloomNativeCollectionRow,
+        BloomNativeCanvas,
+        BloomNativeCanvasCommand,
+        BloomNativeCanvasGroup,
+        BloomNativeCanvasRectCommand,
+        BloomNativeCanvasTextAnchor,
+        BloomNativeCanvasTextCommand,
         BloomNativeColorScheme,
         BloomNativeColumn,
         BloomNativeContentUnavailable,
@@ -52,6 +60,8 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeMenu,
         BloomNativeNavigation,
         BloomNativeNavigationLink,
+        BloomNativeNavigationSplitView,
+        BloomNativeNavigationSplitVisibility,
         BloomNativeNavigationStack,
         BloomNativeNode,
         BloomNativePage,
@@ -61,6 +71,8 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativePickerStyle,
         BloomNativeProgress,
         BloomNativeRefreshable,
+        BloomNativeRichTextEditor,
+        BloomNativeRichTextRun,
         BloomNativeRow,
         BloomNativeScrollAnchor,
         BloomNativeScrollTarget,
@@ -80,19 +92,13 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeTree,
         BloomNativeView;
 
-/// iPhone 的外壳是否用 SwiftUI：iOS 26 起的 iPhone。测试可覆盖。
-///
-/// iPad 与更早的系统仍用 Flutter 页面。
-final nativeShellProvider = Provider<bool>((ref) {
-  if (ref.watch(routerPlatformStyleProvider) != AppPlatformStyle.cupertino ||
-      kIsWeb ||
-      !AppNativeControls.supported) {
-    return false;
-  }
-  final view = WidgetsBinding.instance.platformDispatcher.views.first;
-  // iPad 最窄的一边不小于 744，iPhone 都不到 480。
-  return view.display.size.shortestSide / view.display.devicePixelRatio < 600;
-});
+/// 界面是否用 SwiftUI：iOS 26 起的 iPhone 与 iPad。测试可覆盖。更早的系统仍用 Flutter 页面。
+final nativeShellProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(routerPlatformStyleProvider) == AppPlatformStyle.cupertino &&
+      !kIsWeb &&
+      AppNativeControls.supported,
+);
 
 /// 同 [nativeShellProvider]，供拿不到 `ref` 的控件用。
 bool nativeShellOf(BuildContext context) =>
@@ -177,6 +183,10 @@ abstract class NativeStackPage extends NativePage {
     },
   );
 }
+
+/// 系统表单里的内容宽度。iPad 的表单在窗口中间，宽 540（UIKit `formSheet`）。
+double nativeSheetWidth(BuildContext context) =>
+    math.min(MediaQuery.sizeOf(context).width, 540) - 2 * nativePageInset;
 
 /// 页面左右边距，与系统列表、大标题的左边对齐。
 const nativePageInset = 16.0;

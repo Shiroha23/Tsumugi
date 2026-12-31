@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/image/source_image.dart';
+import '../../../shared/ui/native/native_image.dart';
+import '../../../shared/ui/native/native_ui.dart' show nativeShellOf;
 
 /// 阅读器中的单页图片：自行监听 [ImageStream]，以便把图片宽高比报告给阅读器
 /// （纵向模式据此计算每页高度）。加载中显示进度，失败显示重试。
-class ReaderPageImage extends StatefulWidget {
+/// iOS 26 起由系统显示图片（docs/design/ios.md §13）。
+class ReaderPageImage extends StatelessWidget {
   const ReaderPageImage({
     super.key,
     required this.image,
@@ -28,10 +31,29 @@ class ReaderPageImage extends StatefulWidget {
   final VoidCallback? onError;
 
   @override
-  State<ReaderPageImage> createState() => _ReaderPageImageState();
+  Widget build(BuildContext context) => nativeShellOf(context)
+      ? NativeImageView(
+          image: image,
+          color: Colors.white54,
+          label: '$pageNumber',
+          onAspectRatio: onAspectRatio,
+          onError: onError,
+        )
+      : _PageImage(this);
 }
 
-class _ReaderPageImageState extends State<ReaderPageImage> {
+class _PageImage extends StatefulWidget {
+  const _PageImage(this.page);
+
+  final ReaderPageImage page;
+
+  @override
+  State<_PageImage> createState() => _PageImageState();
+}
+
+class _PageImageState extends State<_PageImage> {
+  ReaderPageImage get _page => widget.page;
+
   ImageStream? _stream;
   ImageInfo? _info;
   ImageChunkEvent? _chunk;
@@ -44,7 +66,7 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
     onError: (e, _) {
       if (!mounted) return;
       setState(() => _error = e);
-      widget.onError?.call();
+      _page.onError?.call();
     },
   );
 
@@ -55,13 +77,13 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
   }
 
   @override
-  void didUpdateWidget(ReaderPageImage old) {
+  void didUpdateWidget(_PageImage old) {
     super.didUpdateWidget(old);
-    if (old.image != widget.image) _resolve();
+    if (old.page.image != _page.image) _resolve();
   }
 
   void _resolve() {
-    final stream = widget.image.resolve(createLocalImageConfiguration(context));
+    final stream = _page.image.resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) return;
     _stream?.removeListener(_listener);
     _stream = stream..addListener(_listener);
@@ -80,14 +102,14 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
     });
     old?.dispose();
     if (info.image.height > 0) {
-      widget.onAspectRatio?.call(info.image.width / info.image.height);
+      _page.onAspectRatio?.call(info.image.width / info.image.height);
     }
   }
 
   void _retry() {
     _stream?.removeListener(_listener);
     _stream = null;
-    widget.image.evict();
+    _page.image.evict();
     setState(() {
       _error = null;
       _chunk = null;
@@ -108,7 +130,7 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
       return RawImage(
         image: info.image,
         scale: info.scale,
-        fit: widget.fit,
+        fit: _page.fit,
         width: double.infinity,
         height: double.infinity,
         filterQuality: FilterQuality.medium,
@@ -120,7 +142,7 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${widget.pageNumber}', style: TextStyle(color: color)),
+            Text('${_page.pageNumber}', style: TextStyle(color: color)),
             const SizedBox(height: 8),
             Theme(
               data: ThemeData(
@@ -141,7 +163,7 @@ class _ReaderPageImageState extends State<ReaderPageImage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${widget.pageNumber}', style: TextStyle(color: color)),
+          Text('${_page.pageNumber}', style: TextStyle(color: color)),
           const SizedBox(height: 8),
           ImageLoadingIndicator(progress: _chunk, color: color),
         ],

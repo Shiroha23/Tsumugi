@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/subtitle/subtitle_parser.dart' show parseSubtitle;
 import 'package:tsumugi/features/video/player/video_playback.dart';
 import 'package:tsumugi/features/video/player/video_subtitles.dart';
+import 'package:tsumugi/shared/ui/native/native_ui.dart';
 import 'package:tsumugi/shared/video/subtitle_providers.dart';
 import 'package:tsumugi/sources/model/content.dart';
+
+import '../../native_tree.dart';
 
 const _subs = [
   SubtitleRef(url: '/zh.srt', lang: '简体中文'),
@@ -336,6 +340,35 @@ void main() {
     cues.value = const [];
     await tester.pump();
     expect(find.byKey(const ValueKey('video-subtitle-text')), findsNothing);
+  });
+
+  testWidgets('VideoSubtitleOverlay：iOS 26 起由系统画，描边在白字下面', (tester) async {
+    final cues = ValueNotifier([
+      const SubtitleCue(Duration.zero, Duration(seconds: 1), '第一行\n第二行'),
+    ]);
+    addTearDown(cues.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [nativeShellProvider.overrideWithValue(true)],
+        child: MaterialApp(
+          home: Material(child: VideoSubtitleOverlay(cues: cues)),
+        ),
+      ),
+    );
+    final canvas = findNative(tester, 'canvas', (_) => true)!;
+    final commands = [
+      for (final command in (canvas.node['props']! as Map)['commands']! as List)
+        command as Map,
+    ];
+    // 每行 8 份黑字、1 份白字，白字最后画。
+    expect(commands, hasLength(18));
+    expect(commands.take(16).map((c) => c['color']).toSet(), {0xFF000000});
+    expect(commands.skip(16).map((c) => c['text']), ['第一行', '第二行']);
+    expect(
+      commands[17]['y'] as double,
+      greaterThan(commands[16]['y'] as double),
+    );
+    expect(find.byKey(const ValueKey('video-subtitle-text')), findsOneWidget);
   });
 
   testWidgets('VideoSubtitleOverlay：小画面里底部字幕也不压到控件', (tester) async {

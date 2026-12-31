@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/common/native_media_controls.dart';
 import 'package:tsumugi/features/novel/novel_routes.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
+import 'package:tsumugi/shared/ui/native/native_text.dart';
 import 'package:tsumugi/shared/ui/native/native_ui.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
@@ -174,6 +175,104 @@ void main() {
       isNotNull,
     );
     await app.dispose(tester);
+  });
+
+  /// 视图里各行文字与它们的上沿（视图内坐标）。
+  List<(String, double)> lines(NativePieces view) => [
+    for (final piece in view.pieces)
+      if (piece.node.type == 'richTextEditor')
+        (
+          [
+            for (final run in piece.node.props['runs']! as List)
+              (run as Map)['text'],
+          ].join(),
+          piece.top,
+        ),
+  ];
+
+  Iterable<NativePieces> pieces(WidgetTester tester) =>
+      tester.widgetList<NativePieces>(find.byType(NativePieces));
+
+  testWidgets('滚动模式的正文由系统逐行画，与排版的位置一致', (tester) async {
+    final (app, _) = await open(tester);
+    const paragraph = '雨季来的时候，钟表铺还亮着灯。';
+    final shown = [for (final view in pieces(tester)) ...lines(view)];
+    expect(shown.first.$1, contains('第 200 章'));
+    // 只建视口附近的几块。
+    expect(pieces(tester).length, lessThanOrEqualTo(4));
+
+    // 第一段：各行接起来就是原文，上沿在排好版的段落里。
+    final ghost = find
+        .descendant(
+          of: find.byType(NativeScrollPieces),
+          matching: find.byType(RichText),
+        )
+        .at(1);
+    final box = tester.getRect(ghost);
+    final content = tester.getTopLeft(find.byType(NativeScrollPieces));
+    final top = box.top - content.dy;
+    final first = [
+      for (final (text, y) in shown)
+        if (y >= top && y < top + box.height) text,
+    ];
+    expect(first.join(), '　　$paragraph');
+
+    // 滚到后面换成后面的几块。
+    await tester.dragFrom(const Offset(201, 700), const Offset(0, -600));
+    await nativeFrames(tester);
+    await tester.dragFrom(const Offset(201, 700), const Offset(0, -600));
+    await nativeFrames(tester);
+    final later = [for (final view in pieces(tester)) ...lines(view)];
+    expect(later.last.$2, greaterThan(shown.last.$2));
+    expect(pieces(tester).length, lessThanOrEqualTo(4));
+    await app.dispose(tester);
+  });
+
+  testWidgets('翻页模式：章节名、正文与页码在同一个系统视图里', (tester) async {
+    final (app, _) = await open(tester);
+    app.container
+        .read(novelReaderSettingsProvider.notifier)
+        .change((p) => p.copyWith(mode: NovelReaderMode.paged));
+    await nativeFrames(tester);
+    await nativeFrames(tester);
+    final page = lines(pieces(tester).first);
+    expect(page.first.$1, contains('第 200 章'));
+    expect(page.last.$1, startsWith('1 / '));
+    expect(page.length, greaterThan(10));
+    final tops = [for (final (_, top) in page) top];
+    expect(tops, [...tops]..sort());
+    await app.dispose(tester);
+  });
+
+  testWidgets('文字按样式分段，自定义字体不重复缩放', (tester) async {
+    const span = TextSpan(
+      style: TextStyle(fontSize: 20, height: 2, color: Color(0xFF112233)),
+      children: [
+        TextSpan(text: '普通'),
+        TextSpan(
+          text: '粗体',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+    Map<String, Object?> run(int i, {String? family}) =>
+        ((nativeTextLines(
+                      span,
+                      width: 300,
+                      textScaler: const TextScaler.linear(1.5),
+                      family: family,
+                    ).single.node.props['runs']!
+                    as List)[i]
+                as Map)
+            .cast();
+    expect(run(0), {
+      'text': '普通',
+      'fontSize': 30.0,
+      'fontWeight': 400,
+      'color': 0xFF112233,
+    });
+    expect(run(1)['fontWeight'], 700);
+    expect(run(0, family: 'Songti SC')['fontSize'], 20.0);
   });
 
   testWidgets('章末：提示与下一章都在系统视图里', (tester) async {

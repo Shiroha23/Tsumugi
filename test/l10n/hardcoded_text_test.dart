@@ -60,6 +60,7 @@ const _allowed = {
   },
   // 量行高用的字。
   'lib/features/novel/reader/novel_reader_page.dart': {'章'},
+  'lib/shared/ui/native/native_text.dart': {'中'},
   // 程序错误与日志。
   'lib/core/subtitle/hls_subtitle_loader.dart': {'不是本地媒体代理的地址'},
   'lib/shared/export/novel_export_job.dart': {'导出任务只能运行一次'},

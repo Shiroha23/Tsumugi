@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -33,8 +34,9 @@ import 'novel_reader_preferences.dart';
 import 'novel_reader_sheet.dart';
 import 'novel_reader_providers.dart';
 import '../../../l10n/l10n.dart';
-import '../../../shared/ui/native/native_ui.dart'
-    show NativeSpinner, nativeShellOf;
+import '../../../shared/ui/native/native_image.dart';
+import '../../../shared/ui/native/native_text.dart';
+import '../../../shared/ui/native/native_ui.dart';
 
 /// 小说阅读器。
 ///
@@ -133,6 +135,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
   // 滚动模式
   ScrollController? _scrollController;
   final _contentKey = GlobalKey(debugLabel: 'novel-content');
+  final _titleKey = GlobalKey(debugLabel: 'novel-title');
   List<GlobalKey> _blockKeys = const [];
 
   @override
@@ -1089,10 +1092,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     Key? key,
   }) {
     return switch (chapter.blocks[i]) {
-      final NovelParagraph p => RichText(
-        key: key,
-        text: styles.paragraph(p),
-        textScaler: styles.textScaler,
+      final NovelParagraph p => _ghost(
+        RichText(
+          key: key,
+          text: styles.paragraph(p),
+          textScaler: styles.textScaler,
+        ),
       ),
       final NovelImage img => KeyedSubtree(
         key: key,
@@ -1112,7 +1117,9 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       NovelDivider() => SizedBox(
         key: key,
         height: styles.dividerExtent,
-        child: Center(child: AppDivider(color: styles.paper.muted)),
+        child: nativeShellOf(context)
+            ? null
+            : Center(child: AppDivider(color: styles.paper.muted)),
       ),
     };
   }
@@ -1152,41 +1159,218 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     String heading,
     double gap,
   ) {
+    final native = nativeShellOf(context);
+    final title = TextSpan(text: heading, style: styles.chapterTitle);
+    final controller = _scrollController!;
     return NotificationListener<ScrollNotification>(
       onNotification: (n) => _onScroll(n, chapter),
       child: SingleChildScrollView(
         key: ValueKey('scroll-$_unitId'),
         controller: _scrollController,
-        child: Padding(
-          key: _contentKey,
-          padding: styles.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 章节列表晚到时标题行也已占位，正文不会因此下移。
-              RichText(
-                text: TextSpan(text: heading, style: styles.chapterTitle),
-                textScaler: styles.textScaler,
-              ),
-              SizedBox(
-                height: styles.titleStyle == null
-                    ? gap + styles.prefs.fontSize
-                    : 14,
-              ),
-              for (var i = 0; i < chapter.blocks.length; i++) ...[
-                if (i > 0) SizedBox(height: gap),
-                _block(styles, chapter, i, key: _blockKeys[i]),
+        child: _scrollPieces(
+          native ? controller : null,
+          styles,
+          chapter,
+          title,
+          Padding(
+            key: _contentKey,
+            padding: styles.padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 章节列表晚到时标题行也已占位，正文不会因此下移。
+                _ghost(
+                  RichText(
+                    key: _titleKey,
+                    text: title,
+                    textScaler: styles.textScaler,
+                  ),
+                ),
+                SizedBox(
+                  height: styles.titleStyle == null
+                      ? gap + styles.prefs.fontSize
+                      : 14,
+                ),
+                for (var i = 0; i < chapter.blocks.length; i++) ...[
+                  if (i > 0) SizedBox(height: gap),
+                  _block(styles, chapter, i, key: _blockKeys[i]),
+                ],
+                const SizedBox(height: 32),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 160),
+                  child: _endOfChapter(styles, context.l10n.chapterEnd),
+                ),
               ],
-              const SizedBox(height: 32),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 160),
-                child: _endOfChapter(styles, context.l10n.chapterEnd),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// iOS 26 起正文由系统画（docs/design/ios.md §13）：[child] 只负责排版。
+  Widget _scrollPieces(
+    ScrollController? controller,
+    NovelTextStyles styles,
+    NovelChapter chapter,
+    TextSpan title,
+    Widget child,
+  ) => controller == null
+      ? child
+      : NativeScrollPieces(
+          controller: controller,
+          blocks: [
+            _titleKey,
+            for (final (i, block) in chapter.blocks.indexed)
+              block is NovelImage ? null : _blockKeys[i],
+          ],
+          piecesOf: (i, width) => i == 0
+              ? _lines(styles, title, width)
+              : _pieces(styles, chapter.blocks[i - 1], width),
+          child: child,
+        );
+
+  Widget _ghost(Widget child) =>
+      nativeShellOf(context) ? NativeTextGhost(child: child) : child;
+
+  List<NativePiece> _lines(
+    NovelTextStyles styles,
+    TextSpan span,
+    double width, {
+    double top = 0,
+  }) => nativeTextLines(
+    span,
+    width: width,
+    textScaler: styles.textScaler,
+    family: styles.prefs.font.families?.first,
+    top: top,
+  );
+
+  /// 段落 [start]–[end] 或分隔线；图片另外显示。
+  List<NativePiece> _pieces(
+    NovelTextStyles styles,
+    NovelBlock block,
+    double width, {
+    double top = 0,
+    int start = 0,
+    int? end,
+  }) => switch (block) {
+    final NovelParagraph p => _lines(
+      styles,
+      styles.paragraph(p, start, end),
+      width,
+      top: top,
+    ),
+    NovelDivider() => [
+      (
+        top: top + styles.dividerExtent / 2,
+        left: 0,
+        width: width,
+        height: 1,
+        node: BloomNativeSpacer(minLength: 0)
+            .frame(width: width, height: 1)
+            .background(styles.paper.muted),
+      ),
+    ],
+    NovelImage() => const [],
+  };
+
+  /// 翻页模式的一页：页眉、正文与页码都由系统画，[page] 只负责排版。
+  Widget _nativePage(
+    NovelTextStyles styles,
+    NovelChapter chapter,
+    NovelPage page, {
+    required TextStyle header,
+    required String heading,
+    required double headerExtent,
+    required TextStyle footer,
+    required String number,
+    required double footerExtent,
+    required Widget child,
+  }) {
+    final pad = styles.padding;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth - pad.horizontal;
+        var y = pad.top + headerExtent;
+        final body = <NativePiece>[];
+        for (final (k, f) in page.fragments.indexed) {
+          if (k > 0) y += styles.paragraphGap;
+          final block = chapter.blocks[f.block];
+          body.addAll(
+            _pieces(styles, block, width, top: y, start: f.start, end: f.end),
+          );
+          y += switch (block) {
+            final NovelParagraph p => _heightOf(
+              styles,
+              styles.paragraph(p, f.start, f.end),
+              width,
+            ),
+            NovelDivider() => styles.dividerExtent,
+            NovelImage() => _pageArea.height,
+          };
+        }
+        final end = TextPainter(
+          text: TextSpan(text: number, style: footer),
+          textDirection: TextDirection.ltr,
+          textScaler: styles.textScaler,
+        )..layout();
+        final right = width - end.width;
+        end.dispose();
+        BloomNativeNode line(String text, TextStyle style) =>
+            BloomNativeRichTextEditor(
+              readOnly: true,
+              selectable: false,
+              runs: [
+                BloomNativeRichTextRun(
+                  text: text,
+                  fontSize: styles.textScaler.scale(style.fontSize ?? 12),
+                  fontWeight: (style.fontWeight ?? FontWeight.normal).value,
+                  color: style.color,
+                ),
+              ],
+            );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            NativePieces([
+              if (heading.isNotEmpty)
+                (
+                  top: pad.top,
+                  left: pad.left,
+                  // 放不下时由系统截断。
+                  width: width,
+                  height: headerExtent,
+                  node: line(heading, header),
+                ),
+              for (final piece in body)
+                (
+                  top: piece.top,
+                  left: pad.left + piece.left,
+                  width: piece.width,
+                  height: piece.height,
+                  node: piece.node,
+                ),
+              (
+                top: box.maxHeight - pad.bottom - footerExtent,
+                left: pad.left + right,
+                width: null,
+                height: footerExtent,
+                node: line(number, footer),
+              ),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+
+  double _heightOf(NovelTextStyles styles, TextSpan span, double width) {
+    final painter = styles.painter(span, width);
+    final height = painter.height;
+    painter.dispose();
+    return height;
   }
 
   Widget _buildPaged(
@@ -1228,18 +1412,20 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
               if (i >= pages.length) {
                 return _endOfChapter(styles, context.l10n.chapterEnd);
               }
-              return Padding(
+              final page = Padding(
                 padding: pad,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
                       height: headerExtent,
-                      child: Text(
-                        heading,
-                        style: styles.titleStyle ?? muted,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: _ghost(
+                        Text(
+                          heading,
+                          style: styles.titleStyle ?? muted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -1255,11 +1441,26 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
                       height: footerExtent,
                       child: Align(
                         alignment: Alignment.bottomRight,
-                        child: Text('${i + 1} / ${pages.length}', style: muted),
+                        child: _ghost(
+                          Text('${i + 1} / ${pages.length}', style: muted),
+                        ),
                       ),
                     ),
                   ],
                 ),
+              );
+              if (!nativeShellOf(context)) return page;
+              return _nativePage(
+                styles,
+                chapter,
+                pages[i],
+                header: styles.titleStyle ?? muted,
+                heading: heading,
+                headerExtent: headerExtent,
+                footer: muted,
+                number: '${i + 1} / ${pages.length}',
+                footerExtent: footerExtent,
+                child: page,
               );
             },
           ),
@@ -1278,9 +1479,11 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
       if (k > 0) children.add(SizedBox(height: styles.paragraphGap));
       final block = chapter.blocks[f.block];
       children.add(switch (block) {
-        final NovelParagraph p => RichText(
-          text: styles.paragraph(p, f.start, f.end),
-          textScaler: styles.textScaler,
+        final NovelParagraph p => _ghost(
+          RichText(
+            text: styles.paragraph(p, f.start, f.end),
+            textScaler: styles.textScaler,
+          ),
         ),
         NovelImage() => SizedBox(
           height: _pageArea.height,
@@ -1352,12 +1555,20 @@ class _NovelImageView extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 120),
     child: Center(
-      child: SourceImage(
-        sourceId: sourceId,
-        image: image,
-        fit: BoxFit.contain,
-        semanticLabel: alt,
-      ),
+      child: nativeShellOf(context)
+          ? Consumer(
+              builder: (context, ref, _) => NativeImageView(
+                image: ref.sourceImage(sourceId, image),
+                color: CupertinoColors.systemGrey,
+                semanticLabel: alt,
+              ),
+            )
+          : SourceImage(
+              sourceId: sourceId,
+              image: image,
+              fit: BoxFit.contain,
+              semanticLabel: alt,
+            ),
     ),
   );
 }
@@ -1382,6 +1593,22 @@ class _LocalNovelImageView extends StatelessWidget {
       ),
     );
     final path = this.path;
+    if (nativeShellOf(context)) {
+      final missing = alt == null
+          ? context.l10n.imagePlaceholder
+          : context.l10n.imagePlaceholderAlt(alt!);
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 120),
+        child: Center(
+          child: NativeImageView(
+            image: path == null ? null : FileImage(File(path)),
+            color: CupertinoColors.systemGrey,
+            semanticLabel: alt,
+            missing: missing,
+          ),
+        ),
+      );
+    }
     if (path == null) return Center(child: placeholder);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 120),
