@@ -290,10 +290,15 @@ class CupertinoBottomSearch extends StatefulWidget {
   const CupertinoBottomSearch({
     super.key,
     required this.field,
+    this.height,
     required this.child,
   });
 
-  final Widget field;
+  /// 为 null 时只显示 [child]。
+  final Widget? field;
+
+  /// 缺省为搜索框的高度；放工具栏时给出。
+  final double? height;
   final Widget child;
 
   /// 与键盘、主屏指示条的距离。标签栏自己上方已有留白，不再另加。
@@ -348,7 +353,8 @@ class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
     final below = native && tabBar
         ? gap * (_keyboard / 60).clamp(0.0, 1.0)
         : gap;
-    final height = cupertinoSearchHeight(context, bottom: true);
+    final height =
+        widget.height ?? cupertinoSearchHeight(context, bottom: true);
     final bottom = media.padding.bottom + below;
     final insets = cupertinoPageInsets(context);
     return Stack(
@@ -356,20 +362,24 @@ class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
       clipBehavior: Clip.none,
       children: [
         MediaQuery(
-          data: media.copyWith(
-            padding: media.padding.copyWith(
-              bottom: bottom + height + (native ? 0 : gap),
-            ),
-          ),
+          data: widget.field == null
+              ? media
+              : media.copyWith(
+                  padding: media.padding.copyWith(
+                    bottom: bottom + height + (native ? 0 : gap),
+                  ),
+                ),
           child: widget.child,
         ),
-        if (native)
+        if (widget.field == null)
+          const SizedBox.shrink()
+        else if (native)
           Positioned(
             left: insets.left,
             right: insets.right,
             bottom: bottom,
             height: height,
-            child: widget.field,
+            child: widget.field!,
           )
         else
           Positioned(

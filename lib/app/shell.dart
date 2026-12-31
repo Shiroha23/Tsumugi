@@ -7,6 +7,7 @@ import '../features/search/search_routes.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/app_icons.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/ui/cupertino_tab_bar_visibility.dart';
 import '../shared/ui/platform_style.dart';
 import '../shared/ui/scroll_to_top.dart';
 import '../shared/widgets/window_class.dart';
@@ -125,17 +126,19 @@ class _AppShellState extends State<AppShell> {
             extendBody: true,
             body: widget.shell,
             // 标签里的下级页也保留标签栏（ios.md §3.1）。
-            bottomNavigationBar: AppNavigationBar(
-              selectedIndex: widget.shell.currentIndex,
-              onDestinationSelected: _selectTab,
-              destinations: [
-                for (final d in AppShell._destinations(context.l10n))
-                  AppNavigationDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.selected),
-                    label: d.label,
-                  ),
-              ],
+            bottomNavigationBar: CupertinoTabBarSlot(
+              child: AppNavigationBar(
+                selectedIndex: widget.shell.currentIndex,
+                onDestinationSelected: _selectTab,
+                destinations: [
+                  for (final d in AppShell._destinations(context.l10n))
+                    AppNavigationDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selected),
+                      label: d.label,
+                    ),
+                ],
+              ),
             ),
           );
     return CallbackShortcuts(

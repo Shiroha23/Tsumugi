@@ -7,6 +7,7 @@ class CupertinoSwipeAction extends StatefulWidget {
   const CupertinoSwipeAction({
     required Key super.key,
     this.label,
+    this.enabled = true,
     this.confirm,
     required this.onAction,
     required this.child,
@@ -14,6 +15,9 @@ class CupertinoSwipeAction extends StatefulWidget {
 
   /// 缺省为「删除」。
   final String? label;
+
+  /// 多选时为 false：不能左滑，读屏也没有这个操作。
+  final bool enabled;
 
   /// 非空时先询问，返回 false 则行滑回原处。
   final Future<bool> Function()? confirm;
@@ -146,7 +150,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
     return _CupertinoRowActions(
       actions: outer != null && outer.actions == null
           ? null
-          : {CustomSemanticsAction(label: _label): _run},
+          : {if (widget.enabled) CustomSemanticsAction(label: _label): _run},
       child: AnimatedBuilder(
         animation: _shift,
         child: widget.child,
@@ -159,17 +163,23 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
               onTap: open ? _close : null,
-              onHorizontalDragStart: (_) {
-                if (!_busy) _shift.stop();
-              },
-              onHorizontalDragUpdate: (details) {
-                if (_busy) return;
-                _shift.value = math.max(
-                  0,
-                  _shift.value + details.primaryDelta! * sign,
-                );
-              },
-              onHorizontalDragEnd: (details) => _dragEnd(details, sign),
+              onHorizontalDragStart: !widget.enabled
+                  ? null
+                  : (_) {
+                      if (!_busy) _shift.stop();
+                    },
+              onHorizontalDragUpdate: !widget.enabled
+                  ? null
+                  : (details) {
+                      if (_busy) return;
+                      _shift.value = math.max(
+                        0,
+                        _shift.value + details.primaryDelta! * sign,
+                      );
+                    },
+              onHorizontalDragEnd: !widget.enabled
+                  ? null
+                  : (details) => _dragEnd(details, sign),
               child: ClipRect(
                 child: Stack(
                   children: [

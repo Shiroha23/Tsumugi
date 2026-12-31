@@ -31,6 +31,8 @@ abstract final class AppIcons {
       return switch (icon) {
         Icons.add || Icons.add_rounded => WindowsIcons.add,
         Icons.add_circle => WindowsIcons.add_to,
+        Icons.check_circle_rounded => WindowsIcons.completed,
+        Icons.radio_button_unchecked_rounded => WindowsIcons.circle_ring,
         Icons.apps ||
         Icons.apps_outlined ||
         Icons.apps_rounded => WindowsIcons.all_apps,
@@ -296,6 +298,8 @@ final Map<IconData, String> appleIcons = {
   Icons.photo_library_outlined: 'photo.on.rectangle',
   Icons.check: 'checkmark',
   Icons.check_rounded: 'checkmark',
+  Icons.check_circle_rounded: 'checkmark.circle.fill',
+  Icons.radio_button_unchecked_rounded: 'circle',
   Icons.cancel_rounded: 'xmark.circle.fill',
   Icons.clear: 'xmark',
   Icons.clear_rounded: 'xmark',
