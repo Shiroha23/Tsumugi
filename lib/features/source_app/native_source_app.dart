@@ -249,7 +249,7 @@ class _NativeAppContent {
           width,
           onLink,
         ),
-        AppLinksResult(:final items) => nativeChips([
+        AppLinksResult(:final items) => nativeChips(context, [
           for (final item in items)
             (
               label: item.title,
@@ -286,7 +286,7 @@ class _NativeAppContent {
             ),
           ),
         if (config != null)
-          nativeChips([
+          nativeChips(context, [
             for (final option in config.options)
               (
                 label: option.name,
@@ -326,8 +326,7 @@ class _NativeAppContent {
               label: item.title ?? context.l10n.openBanner,
               style: BloomNativeButtonStyle.plain,
               onPressed: item.link == null ? null : () => onLink(item.link!),
-              child: BloomNativeColumn(
-                spacing: 6,
+              child: BloomNativeStack(
                 children: [
                   nativeCover(
                     context,
@@ -336,25 +335,48 @@ class _NativeAppContent {
                     url: item.image,
                     headers: item.imageHeaders,
                     width: width,
-                    height: 180,
+                    height: _bannerHeight,
                     radius: 16,
+                    shade: true,
                   ),
-                  BloomNativeText(
-                    [?item.title, ?item.subtitle].join(' · '),
-                    style: BloomNativeTextStyle.headline,
-                    maxLines: 1,
-                  ),
+                  BloomNativeColumn(
+                        spacing: 2,
+                        children: [
+                          BloomNativeSpacer(),
+                          if (item.title case final title?)
+                            BloomNativeText(
+                              title,
+                              style: BloomNativeTextStyle.headline,
+                              color: CupertinoColors.white,
+                              maxLines: 2,
+                            ),
+                          if (item.subtitle case final subtitle?)
+                            BloomNativeText(
+                              subtitle,
+                              style: BloomNativeTextStyle.footnote,
+                              color: CupertinoColors.white,
+                              maxLines: 1,
+                            ),
+                          // 给系统的页点让出位置。
+                          BloomNativeSpacer(minLength: 0)
+                              .frame(height: items.length > 1 ? 36 : 16),
+                        ],
+                      )
+                      .frame(
+                        expandWidth: true,
+                        alignment: BloomNativeAlignment.leading,
+                      )
+                      .frame(width: width - 32, height: _bannerHeight),
                 ],
-              ).frame(width: width, alignment: BloomNativeAlignment.leading),
+              ),
             ),
           ),
       ],
-      // 图片 180、一行标题，下面留给页点。
-    ).frame(
-      width: width,
-      height: 220 + MediaQuery.textScalerOf(context).scale(22),
-    );
+      // 与图片同高，页点落在图片底部（ios.md §5.17）。
+    ).frame(width: width, height: _bannerHeight);
   }
+
+  static const _bannerHeight = 180.0;
 
   BloomNativeNode _items(
     BuildContext context,
@@ -378,10 +400,14 @@ class _NativeAppContent {
               ref,
               key: '$i/${item.id}',
               sourceId: source.id,
-              title: ranking ? '${i + 1}. ${item.title}' : item.title,
+              title: item.title,
+              titleLines: 1,
+              rank: ranking ? i + 1 : null,
               cover: item.cover,
               headers: item.coverHeaders,
-              width: shape == CoverShape.landscape ? 200 : 104,
+              width:
+                  (shape == CoverShape.landscape ? 200 : 104) *
+                  (cupertinoLargeText(context) ? 1.5 : 1),
               ratio: shape.aspectRatio,
               onTap: () => onTap(item),
             ),
@@ -400,7 +426,7 @@ class _NativeAppContent {
               width: width,
               onTap: onTap,
             )
-          : nativeCard(context, [
+          : nativePlainList(context, inset: ranking ? 100 : 68, [
               for (final (i, item) in items.indexed)
                 nativeItemRow(
                   context,
@@ -433,7 +459,7 @@ class _NativeAppContent {
         nativeInset(width, _filterError(context, page, 0, instance, controller))
       else if (first != null)
         for (final (level, options) in _levels(first))
-          nativeChips([
+          nativeChips(context, [
             for (final option in options)
               (
                 label: option.name,

@@ -95,10 +95,9 @@ class NativeDownloads extends NativePage {
               : other)
           .add(item);
     }
-    return BloomNativeList(
+    final list = BloomNativeList(
       children: [
         _storage(context, ref, value, byItem),
-        _editing(context, ref, value, byItem),
         for (final (title, group) in [
           (l10n.downloadingNow, active),
           (l10n.downloaded, done),
@@ -117,6 +116,12 @@ class NativeDownloads extends NativePage {
             ),
       ],
     );
+    return _selected == null
+        ? list
+        : list.safeAreaBarVertical(
+            _toolbar(context, ref, value, byItem),
+            edge: BloomNativeSafeAreaBarVertical.bottom,
+          );
   }
 
   BloomNativeNode _storage(
@@ -150,17 +155,19 @@ class NativeDownloads extends NativePage {
         BloomNativeColumn(
           spacing: 8,
           children: [
-            nativeRowLabel(
-              context,
-              title: l10n.usedSpace,
-              value: switch (total) {
-                AsyncData(:final value) => formatBytes(value),
-                AsyncError() => l10n.usageUnavailable,
-                _ => l10n.usageCalculating,
-              },
+            BloomNativeRow(
+              children: [
+                BloomNativeText(l10n.usedSpace),
+                BloomNativeSpacer(),
+                BloomNativeText(switch (total) {
+                  AsyncData(:final value) => formatBytes(value),
+                  AsyncError() => l10n.usageUnavailable,
+                  _ => l10n.usageCalculating,
+                }, secondary: true),
+              ],
             ),
             if (free != null && used != null && used + free > 0)
-              BloomNativeProgress(value: used / (used + free)),
+              _bar(context, bytes, used + free),
             if (note.isNotEmpty)
               BloomNativeText(
                 note,
@@ -173,8 +180,104 @@ class NativeDownloads extends NativePage {
     );
   }
 
-  /// 「编辑」；编辑中为对所选作品的操作。
-  BloomNativeNode _editing(
+  /// 高 6 的分段条，满量程为已占用加剩余空间（ios.md §5.5）。
+  static BloomNativeNode _bar(
+    BuildContext context,
+    Map<MediaType, int> bytes,
+    int total,
+  ) {
+    // 减去系统列表行的左右内边距（最多 20）。
+    final width = nativeContentWidth(context) - 2 * 20;
+    BloomNativeNode part(double width, Color color, {String? key}) =>
+        BloomNativeSpacer(
+          minLength: 0,
+          key: key,
+        ).frame(width: width, height: 6).background(color);
+    var rest = width;
+    final parts = <BloomNativeNode>[];
+    for (final type in MediaType.values) {
+      if (bytes[type] case final size?) {
+        final length = math.min(rest, math.max(1.0, width * size / total));
+        rest -= length;
+        parts.add(
+          part(
+            length,
+            switch (type) {
+              MediaType.comic => AppleColors.blue,
+              MediaType.novel => AppleColors.orange,
+              _ => AppleColors.indigo,
+            }.resolveFrom(context),
+            key: type.name,
+          ),
+        );
+      }
+    }
+    return BloomNativeRow(
+      spacing: 0,
+      children: [
+        ...parts,
+        part(rest, AppColors.of(context).selected, key: 'free'),
+      ],
+    ).clip(cornerRadius: 3).accessibility(hidden: true);
+  }
+
+  void stopEditing() => _selected = null;
+
+  List<DownloadItem> _chosen(List<DownloadItem> all) => [
+    for (final item in all)
+      if (_selected?.contains(_key(item)) ?? false) item,
+  ];
+
+  /// 编辑时为「选择项目」或「已选 N 项」。
+  String title(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    if (_selected == null) return l10n.downloads;
+    final count = _chosen(ref.watch(downloadItemsProvider).value ?? []).length;
+    return count == 0 ? l10n.selectItems : l10n.selectedItems(count);
+  }
+
+  /// 「编辑」；编辑中为「全选」与完成。
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final all = ref.watch(downloadItemsProvider).value ?? const [];
+    if (all.isEmpty) return const [];
+    if (_selected == null) {
+      return [
+        [
+          NativeBarItem(
+            label: l10n.edit,
+            text: l10n.edit,
+            onPressed: () => update(() => _selected = {}),
+          ),
+        ],
+      ];
+    }
+    final everything = _chosen(all).length == all.length;
+    final label = everything ? l10n.deselectAllItems : l10n.selectAllItems;
+    return [
+      [
+        NativeBarItem(
+          label: label,
+          text: label,
+          onPressed: () => update(
+            () => _selected = everything ? {} : {for (final i in all) _key(i)},
+          ),
+        ),
+      ],
+      [
+        NativeBarItem(
+          label: l10n.done,
+          symbol: 'checkmark',
+          prominent: true,
+          onPressed: () => update(() => _selected = null),
+        ),
+      ],
+    ];
+  }
+
+  /// 编辑时底部的工具栏：继续、暂停在左，删除在右（ios.md §3.5）。
+  BloomNativeNode _toolbar(
     BuildContext context,
     WidgetRef ref,
     List<DownloadItem> all,
@@ -182,34 +285,7 @@ class NativeDownloads extends NativePage {
   ) {
     final l10n = context.l10n;
     final manager = ref.read(downloadManagerProvider);
-    BloomNativeNode button(
-      String label,
-      String icon,
-      VoidCallback? onPressed, {
-      bool destructive = false,
-    }) => BloomNativeButton(
-      key: icon,
-      label: label,
-      icon: icon,
-      style: BloomNativeButtonStyle.automatic,
-      role: destructive
-          ? BloomNativeButtonRole.destructive
-          : BloomNativeButtonRole.normal,
-      onPressed: onPressed,
-    );
-    final selected = _selected;
-    if (selected == null) {
-      return BloomNativeSection(
-        key: 'edit',
-        children: [
-          button(l10n.edit, 'checklist', () => update(() => _selected = {})),
-        ],
-      );
-    }
-    final chosen = [
-      for (final item in all)
-        if (selected.contains(_key(item))) item,
-    ];
+    final chosen = _chosen(all);
     List<DownloadItem> where(bool Function(DownloadUnit) test) => [
       for (final item in chosen)
         if ((units[_key(item)] ?? const []).any(test)) item,
@@ -220,45 +296,36 @@ class NativeDownloads extends NativePage {
           u.status == DownloadStatus.paused ||
           u.status == DownloadStatus.failed,
     );
-    final everything = chosen.length == all.length;
-    return BloomNativeSection(
-      key: 'edit',
-      title: chosen.isEmpty
-          ? l10n.selectItems
-          : l10n.selectedItems(chosen.length),
+    return BloomNativeRow(
       children: [
-        button(l10n.done, 'checkmark', () => update(() => _selected = null)),
-        button(
-          everything ? l10n.deselectAllItems : l10n.selectAllItems,
-          'checklist',
-          () => update(
-            () => _selected = everything ? {} : {for (final i in all) _key(i)},
+        nativeGlassGroup([
+          nativeControlIcon(
+            label: l10n.resume,
+            symbol: 'play.fill',
+            onPressed: resumable.isEmpty
+                ? null
+                : () => _each(resumable, manager.resumeItem).ignore(),
+          ),
+          nativeControlIcon(
+            label: l10n.pause,
+            symbol: 'pause.fill',
+            onPressed: pausable.isEmpty
+                ? null
+                : () => _each(pausable, manager.pauseItem).ignore(),
+          ),
+        ]),
+        BloomNativeSpacer(),
+        nativeGlass(
+          nativeControlIcon(
+            label: l10n.delete,
+            symbol: 'trash',
+            onPressed: chosen.isEmpty
+                ? null
+                : () => _deleteAll(context, ref, chosen).ignore(),
           ),
         ),
-        button(
-          l10n.resume,
-          'play.fill',
-          resumable.isEmpty
-              ? null
-              : () => _each(resumable, manager.resumeItem).ignore(),
-        ),
-        button(
-          l10n.pause,
-          'pause.fill',
-          pausable.isEmpty
-              ? null
-              : () => _each(pausable, manager.pauseItem).ignore(),
-        ),
-        button(
-          l10n.delete,
-          'trash',
-          chosen.isEmpty
-              ? null
-              : () => _deleteAll(context, ref, chosen).ignore(),
-          destructive: true,
-        ),
       ],
-    );
+    ).padding(nativePageInset);
   }
 
   BloomNativeNode _row(
@@ -305,11 +372,23 @@ class NativeDownloads extends NativePage {
         // 删除源时可保留下载（architecture §4.5）。
         subtitle: removed ? l10n.sourceDeletedProgress(progress) : progress,
         progress: active ? (done.length + partial) / units.length : null,
-        chevron: selected == null,
+        chevron: selected == null && !active,
         selected: selected,
       ),
       onTap: () => selected == null ? onOpen(item) : _toggle(item),
     );
+    // 正在下载的行尾为停止按钮。
+    final content = active && selected == null
+        ? BloomNativeRow(
+            children: [
+              row,
+              _stop(
+                context,
+                () => manager.pauseItem(item.sourceId, item.itemId),
+              ),
+            ],
+          )
+        : row;
     Future<void> delete() async {
       if (await DownloadItemPage._askDelete(context, item.item.title)) {
         await manager.deleteItem(item.sourceId, item.itemId);
@@ -336,7 +415,7 @@ class NativeDownloads extends NativePage {
       ],
       deleteLabel: l10n.delete,
       onDelete: delete,
-      child: row,
+      child: content,
     );
   }
 }
@@ -376,8 +455,30 @@ BloomNativeNode _nativeRowActions({
   );
 }
 
-/// 某部作品的下载：全部操作、「未完成」与「已下载」。
-BloomNativeNode nativeDownloadItem(
+/// 行尾的停止按钮。
+BloomNativeNode _stop(BuildContext context, Future<void> Function() pause) =>
+    _glyph(context, context.l10n.pause, 'stop.circle', () => pause().ignore());
+
+BloomNativeNode _glyph(
+  BuildContext context,
+  String label,
+  String symbol,
+  VoidCallback onPressed,
+) => BloomNativeButton(
+  key: symbol,
+  label: label,
+  // 列表行里只有无边框样式的按钮各自响应点按，其余样式点整行都会触发。
+  style: BloomNativeButtonStyle.plain,
+  onPressed: onPressed,
+  child: BloomNativeSymbol(
+    symbol,
+    size: 22,
+    color: AppColors.of(context).accent,
+  ).frame(width: 44, height: 44).background(const Color(0x05808080)),
+);
+
+/// 某部作品导航栏右侧的「···」：全部暂停、继续与删除。
+List<List<NativeBarItem>> nativeDownloadBar(
   BuildContext context,
   WidgetRef ref,
   DownloadItem item, {
@@ -385,19 +486,9 @@ BloomNativeNode nativeDownloadItem(
 }) {
   final l10n = context.l10n;
   final (sourceId, itemId) = (item.sourceId, item.itemId);
-  final state = ref.watch(downloadUnitsProvider(sourceId, itemId));
-  final units = state.value;
-  if (units == null) return BloomNativeProgress();
+  final units = ref.watch(downloadUnitsProvider(sourceId, itemId)).value;
+  if (units == null) return const [];
   final manager = ref.read(downloadManagerProvider);
-  // 按源判断：同源其他条目的验证错误同样让本条目停在排队中。
-  final pausing = (ref.watch(allDownloadUnitsProvider).value ?? units)
-      .where((u) => u.sourceId == sourceId && u.pausesSource)
-      .firstOrNull;
-  final resumable = units.any(
-    (u) =>
-        u.status == DownloadStatus.paused || u.status == DownloadStatus.failed,
-  );
-  final showGroup = {for (final u in units) u.groupName}.length > 1;
   Future<void> deleteAll() async {
     if (!await DownloadItemPage._askDelete(context, item.item.title)) return;
     onDeleted();
@@ -407,7 +498,7 @@ BloomNativeNode nativeDownloadItem(
   BloomNativeNode button(
     String label,
     String icon,
-    VoidCallback onPressed, {
+    Future<void> Function() run, {
     bool destructive = false,
   }) => BloomNativeButton(
     key: icon,
@@ -417,9 +508,59 @@ BloomNativeNode nativeDownloadItem(
     role: destructive
         ? BloomNativeButtonRole.destructive
         : BloomNativeButtonRole.normal,
-    onPressed: onPressed,
+    onPressed: () => run().ignore(),
   );
 
+  return [
+    [
+      NativeBarItem(
+        label: l10n.more,
+        symbol: 'ellipsis',
+        menu: [
+          if (units.any(_isActive))
+            button(
+              l10n.pauseAll,
+              'pause.fill',
+              () => manager.pauseItem(sourceId, itemId),
+            ),
+          if (units.any(
+            (u) =>
+                u.status == DownloadStatus.paused ||
+                u.status == DownloadStatus.failed,
+          ))
+            button(
+              l10n.resumeAll,
+              'play.fill',
+              () => manager.resumeItem(sourceId, itemId),
+            ),
+          button(
+            l10n.deleteAllDownloads,
+            'trash',
+            deleteAll,
+            destructive: true,
+          ),
+        ],
+      ),
+    ],
+  ];
+}
+
+/// 某部作品的下载：「未完成」与「已下载」。
+BloomNativeNode nativeDownloadItem(
+  BuildContext context,
+  WidgetRef ref,
+  DownloadItem item,
+) {
+  final l10n = context.l10n;
+  final (sourceId, itemId) = (item.sourceId, item.itemId);
+  final state = ref.watch(downloadUnitsProvider(sourceId, itemId));
+  final units = state.value;
+  if (units == null) return BloomNativeProgress();
+  // 按源判断：同源其他条目的验证错误同样让本条目停在排队中。
+  final pausing = (ref.watch(allDownloadUnitsProvider).value ?? units)
+      .where((u) => u.sourceId == sourceId && u.pausesSource)
+      .firstOrNull;
+  final showGroup = {for (final u in units) u.groupName}.length > 1;
   return BloomNativeList(
     children: [
       if (pausing != null)
@@ -427,29 +568,6 @@ BloomNativeNode nativeDownloadItem(
           key: 'paused',
           children: [_nativeSourcePaused(context, ref, pausing)],
         ),
-      BloomNativeSection(
-        key: 'all',
-        children: [
-          if (units.any(_isActive))
-            button(
-              l10n.pauseAll,
-              'pause.fill',
-              () => manager.pauseItem(sourceId, itemId).ignore(),
-            ),
-          if (resumable)
-            button(
-              l10n.resumeAll,
-              'play.fill',
-              () => manager.resumeItem(sourceId, itemId).ignore(),
-            ),
-          button(
-            l10n.deleteAllDownloads,
-            'trash',
-            () => deleteAll().ignore(),
-            destructive: true,
-          ),
-        ],
-      ),
       for (final (title, done) in [
         (l10n.unfinished, false),
         (l10n.downloaded, true),
@@ -539,7 +657,7 @@ BloomNativeNode _nativeUnit(
           BloomNativeText(u.title, maxLines: 1),
           BloomNativeText(
             showGroup ? '${groupText(l10n, u.groupName)} · $status' : status,
-            style: BloomNativeTextStyle.footnote,
+            style: BloomNativeTextStyle.subheadline,
             secondary: !failed,
             color: failed ? AppleColors.red.resolveFrom(context) : null,
             maxLines: 2,
@@ -551,7 +669,17 @@ BloomNativeNode _nativeUnit(
         ],
       ),
       BloomNativeSpacer(),
-      if (done) nativeChevron(context),
+      if (done)
+        nativeChevron(context)
+      else if (_isActive(u))
+        _stop(context, () => manager.pause(u))
+      else
+        _glyph(
+          context,
+          failed ? l10n.retry : l10n.resume,
+          failed ? 'arrow.clockwise' : 'play.circle',
+          () => manager.resume(u).ignore(),
+        ),
     ],
   );
   void open() => context.push(switch (item.item.mediaType) {

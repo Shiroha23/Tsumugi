@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/native/native_bar.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -42,6 +43,34 @@ class NativeSourcesPage extends NativeStackPage {
 
   void _changed() => onChanged();
 
+  static int _updates(WidgetRef ref) => ref
+      .watch(sourceRepositoryStatusProvider)
+      .values
+      .whereType<SourceUpdateAvailable>()
+      .length;
+
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) =>
+      switch (path.lastOrNull) {
+        null => [
+          [
+            NativeBarItem(
+              label: switch (_updates(ref)) {
+                0 => context.l10n.manageSources,
+                final count => context.l10n.manageSourcesUpdates(count),
+              },
+              text: context.l10n.manage,
+              badge: _updates(ref),
+              onPressed: () => push(SourcesRoutes.manage),
+            ),
+          ],
+        ],
+        SourcesRoutes.manage => _manage.bar(context, ref),
+        SourcesRoutes.repositories => _repositories.bar(context, ref),
+        SourcesRoutes.repositoryBrowse => _browse.bar(context, ref),
+        _ => const [],
+      };
+
   bool _refreshing = false;
 
   Future<void> _refresh(WidgetRef ref) async {
@@ -62,11 +91,6 @@ class NativeSourcesPage extends NativeStackPage {
     final launchable = ref.watch(exploreSourcesProvider);
     final searchOnly = ref.watch(searchOnlySourcesProvider);
     final preferences = ref.watch(exploreSettingsProvider);
-    final updates = ref
-        .watch(sourceRepositoryStatusProvider)
-        .values
-        .whereType<SourceUpdateAvailable>()
-        .length;
     final loading =
         !launchable.hasValue || !searchOnly.hasValue || !preferences.hasValue;
     final width = nativeContentWidth(context);
@@ -84,7 +108,7 @@ class NativeSourcesPage extends NativeStackPage {
           () => _repositories.build(context, ref),
         ),
         SourcesRoutes.repositoryBrowse: (
-          _repositoryName,
+          NativeBarActions.fitTitle(context, _repositoryName, 1),
           () => _browse.build(context, ref),
         ),
         _searchOnlyRoute: (
@@ -101,7 +125,6 @@ class NativeSourcesPage extends NativeStackPage {
           loading
               ? [BloomNativeProgress()]
               : [
-                  nativeInset(width, _manageRow(context, updates)),
                   ..._content(
                     context,
                     ref,
@@ -134,14 +157,7 @@ class NativeSourcesPage extends NativeStackPage {
       subtitle: subtitle,
       value: value,
       chevron: true,
-    ).padding(16).background(AppColors.of(context).card).clip(cornerRadius: 26),
-  );
-
-  BloomNativeNode _manageRow(BuildContext context, int updates) => _card(
-    context,
-    SourcesRoutes.manage,
-    title: context.l10n.manageSources,
-    value: updates > 0 ? context.l10n.updatesAvailable(updates) : null,
+    ).padding(16).background(AppColors.of(context).card).clip(cornerRadius: 12),
   );
 
   List<BloomNativeNode> _content(
@@ -236,27 +252,6 @@ class NativeSourcesPage extends NativeStackPage {
     ];
   }
 
-  static String _initial(String name) =>
-      name.trim().isEmpty ? '?' : name.trim().characters.first;
-
-  BloomNativeNode _monogram(
-    BuildContext context,
-    String name,
-    double size,
-    Color background,
-  ) =>
-      BloomNativeText(
-            _initial(name),
-            style: size > 48
-                ? BloomNativeTextStyle.title
-                : BloomNativeTextStyle.subheadline,
-            bold: true,
-            color: AppColors.of(context).accent,
-          )
-          .frame(width: size, height: size)
-          .background(background)
-          .clip(cornerRadius: size / 4);
-
   BloomNativeNode _tile(BuildContext context, InstalledSource source) =>
       BloomNativeButton(
         key: source.id,
@@ -267,7 +262,7 @@ class NativeSourcesPage extends NativeStackPage {
           spacing: 6,
           alignment: BloomNativeAlignment.center,
           children: [
-            _monogram(context, source.name, 64, AppColors.of(context).card),
+            nativeMonogram(context, source.name, 64),
             BloomNativeText(
               source.name,
               style: BloomNativeTextStyle.footnote,
@@ -305,12 +300,16 @@ class NativeSourcesPage extends NativeStackPage {
 BloomNativeNode nativeImportMenu(BuildContext context) => BloomNativeMenu(
   label: context.l10n.importSource,
   icon: 'plus',
-  children: [
-    for (final item in importSourceMenu(context))
-      BloomNativeButton(
-        label: item.label,
-        style: BloomNativeButtonStyle.automatic,
-        onPressed: item.value,
-      ),
-  ],
+  children: nativeImportItems(context),
 );
+
+/// 「导入源」菜单的各项。
+List<BloomNativeNode> nativeImportItems(BuildContext context) => [
+  for (final item in importSourceMenu(context))
+    BloomNativeButton(
+      key: item.label,
+      label: item.label,
+      style: BloomNativeButtonStyle.automatic,
+      onPressed: item.value,
+    ),
+];

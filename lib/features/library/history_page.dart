@@ -10,6 +10,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
+import '../../shared/ui/native/native_bar.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';

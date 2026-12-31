@@ -157,27 +157,47 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
       secondary: true,
       maxLines: 1,
     );
+    // 「作者 · 源名 · 状态」一行，源名可点。
+    final facts = [
+      if (detail.author case final author?) text(author),
+      if (sourceName != null)
+        BloomNativeButton(
+          key: 'source',
+          label: sourceName,
+          style: BloomNativeButtonStyle.plain,
+          onPressed: () => context.push(SourceHomeRoutes.path(widget.sourceId)),
+          child: BloomNativeText(
+            sourceName,
+            style: BloomNativeTextStyle.subheadline,
+            color: AppColors.of(context).accent,
+            maxLines: 1,
+          ),
+        ),
+      if (seriesStatusLabel(detail.status, l10n) case final status?)
+        text(status),
+    ];
     return BloomNativeColumn(
       spacing: 6,
       alignment: BloomNativeAlignment.center,
       children: [
         _title(detail.title),
-        if (detail.author case final author?) text(author),
-        BloomNativeRow(
-          spacing: 6,
-          children: [
-            if (sourceName != null)
-              BloomNativeButton(
-                label: sourceName,
-                style: BloomNativeButtonStyle.automatic,
-                onPressed: () =>
-                    context.push(SourceHomeRoutes.path(widget.sourceId)),
-              ),
-            if (seriesStatusLabel(detail.status, l10n) case final status?)
-              text(status),
-          ],
-        ),
-        if (detail.updatedAt case final updated?) text(l10n.updatedAt(updated)),
+        if (facts.isNotEmpty)
+          BloomNativeRow(
+            spacing: 4,
+            children: [
+              for (final (i, fact) in facts.indexed) ...[
+                if (i > 0) text('·'),
+                fact,
+              ],
+            ],
+          ),
+        if (detail.updatedAt case final updated?)
+          BloomNativeText(
+            l10n.updatedAt(updated),
+            style: BloomNativeTextStyle.footnote,
+            secondary: true,
+            maxLines: 1,
+          ),
       ],
     );
   }
@@ -186,16 +206,21 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
     final l10n = context.l10n;
     final actions = content.actions;
     final entry = actions.entry(context, ref);
-    BloomNativeNode round(String label, String icon, VoidCallback? onPressed) =>
-        BloomNativeButton(
-          key: icon.split('.').first,
-          label: label,
-          style: BloomNativeButtonStyle.bordered,
-          shape: BloomNativeButtonShape.circle,
-          size: BloomNativeControlSize.large,
-          onPressed: onPressed,
-          child: BloomNativeSymbol(icon, size: 17).accessibility(label: label),
-        );
+    BloomNativeNode round(
+      String label,
+      String icon,
+      VoidCallback? onPressed,
+    ) => BloomNativeButton(
+      key: icon.split('.').first,
+      label: label,
+      style: BloomNativeButtonStyle.plain,
+      onPressed: onPressed,
+      child:
+          BloomNativeSymbol(icon, size: 20, color: AppColors.of(context).accent)
+              .frame(width: 50, height: 50)
+              .background(AppColors.of(context).accent.withValues(alpha: 0.14))
+              .clip(cornerRadius: 25),
+    );
     return BloomNativeRow(
       spacing: 8,
       children: [
@@ -250,22 +275,9 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
             ),
           ),
         ),
-      if (detail.tags.isNotEmpty)
-        nativeShelf(
-          spacing: 6,
-          children: [
-            for (final (i, tag) in detail.tags.indexed)
-              BloomNativeText(tag, style: BloomNativeTextStyle.footnote)
-                  .padding(8)
-                  .background(
-                    CupertinoColors.tertiarySystemFill.resolveFrom(context),
-                  )
-                  .clip(cornerRadius: 16)
-                  .accessibility(label: tag, identifier: 'tag-$i'),
-          ],
-        ),
+      if (detail.tags.isNotEmpty) nativeTags(context, detail.tags),
       if (links.isNotEmpty)
-        nativeChips([
+        nativeChips(context, [
           for (final item in links)
             (
               label: item.title,
@@ -292,7 +304,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
         ),
       ),
       if (content.groups.length > 1)
-        nativeChips([
+        nativeChips(context, [
           for (final (i, group) in content.groups.indexed)
             (
               label: groupText(l10n, group.name),
@@ -308,7 +320,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
       else
         nativeInset(
           width,
-          nativeCard(context, lazy: true, [
+          nativePlainList(context, lazy: true, [
             for (final unit in units.take(_shown)) _unit(content, unit),
           ]),
         ),
@@ -327,7 +339,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
     final progress = content.progress;
     final current = progress?.unitId == unit.id;
     final seen = !current && content.read.contains(unit.id);
-    return nativeCardButton(
+    return nativePlainButton(
       context,
       key: unit.id,
       label: seen ? type._doneLabel(l10n, unit.title) : unit.title,
@@ -349,12 +361,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
                 grid: false,
               )
               case final note?)
-            BloomNativeText(
-              note,
-              style: BloomNativeTextStyle.subheadline,
-              secondary: true,
-              maxLines: 1,
-            ),
+            BloomNativeText(note, secondary: true, maxLines: 1),
         ],
       ),
     );

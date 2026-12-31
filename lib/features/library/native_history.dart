@@ -1,5 +1,20 @@
 part of 'history_page.dart';
 
+/// 历史导航栏右侧的「清除」。
+List<List<NativeBarItem>> nativeHistoryBar(
+  BuildContext context,
+  WidgetRef ref,
+) => [
+  if (ref.watch(recentHistoryProvider()).value?.isNotEmpty ?? false)
+    [
+      NativeBarItem(
+        label: context.l10n.historyClearAllLong,
+        text: context.l10n.clear,
+        onPressed: () => HistoryPage._confirmClear(context, ref).ignore(),
+      ),
+    ],
+];
+
 /// iPhone 的历史（docs/design/ios.md §13）：按日分组的系统列表，左滑删除，长按出菜单。
 BloomNativeNode nativeHistory(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
@@ -38,17 +53,6 @@ BloomNativeNode nativeHistory(BuildContext context, WidgetRef ref) {
               ),
           ],
         ),
-      BloomNativeSection(
-        key: 'clear',
-        children: [
-          BloomNativeButton(
-            label: l10n.historyClearAllLong,
-            style: BloomNativeButtonStyle.automatic,
-            role: BloomNativeButtonRole.destructive,
-            onPressed: () => HistoryPage._confirmClear(context, ref).ignore(),
-          ),
-        ],
-      ),
     ],
   );
 }
@@ -106,6 +110,7 @@ BloomNativeNode _nativeHistoryRow(
           headers: p.item.coverHeaders,
           title: p.item.title,
           subtitle: [?source, fluentHistoryProgressLabel(p, l10n)].join(' · '),
+          subtitleLines: 1,
           value: _clock(p.updatedAt),
         ),
         onTap: open,

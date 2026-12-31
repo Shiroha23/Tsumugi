@@ -53,18 +53,30 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
     return const {};
   }
 
-  static String keyOf(String sourceId, String url, int width, int height) =>
-      sha256.convert('$sourceId\n$url\n${width}x$height'.codeUnits).toString();
+  static String keyOf(
+    String sourceId,
+    String url,
+    int width,
+    int height, {
+    double? shade,
+  }) => sha256
+      .convert(
+        '$sourceId\n$url\n${width}x$height${shade == null ? '' : '/$shade'}'
+            .codeUnits,
+      )
+      .toString();
 
   /// 准备一张 [width]×[height] 像素的封面；好了之后出现在 [state] 里，键见 [keyOf]。
+  /// [shade] 不为 null 时铺满裁切并在底部压暗，值为一点的像素数（横幅用）。
   void request({
     required String sourceId,
     required String url,
     Headers? headers,
     required int width,
     required int height,
+    double? shade,
   }) {
-    final key = keyOf(sourceId, url, width, height);
+    final key = keyOf(sourceId, url, width, height, shade: shade);
     if (!_requested.add(key)) return;
     _queue.add(() async {
       final directory = await (_directory ??= _open());
@@ -73,7 +85,7 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
         final bytes = await ref
             .read(sourceImageLoaderProvider)
             .load(sourceId, ImageRef(url: url, headers: headers));
-        final png = await renderNativeCover(bytes, width, height);
+        final png = await renderNativeCover(bytes, width, height, shade: shade);
         // 先写临时文件再改名，中途退出不会留下半张图。
         final part = File('${file.path}.part');
         await part.writeAsBytes(png);
@@ -131,11 +143,13 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
 
 /// 把图片画成 [width]×[height] 的 PNG：比例接近时铺满裁切；
 /// 横竖不同时完整显示，空处用同一张图铺满并模糊（与 `CoverImage` 相同）。
+/// 横幅总是铺满，底部 90 点渐变到 60% 黑，上面叠白字标题（ios.md §5.17）。
 Future<Uint8List> renderNativeCover(
   Uint8List bytes,
   int width,
-  int height,
-) async {
+  int height, {
+  double? shade,
+}) async {
   final target = Size(width.toDouble(), height.toDouble());
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   final codec = await ui.instantiateImageCodecWithSize(
@@ -164,8 +178,9 @@ Future<Uint8List> renderNativeCover(
     );
   }
 
-  if (coverShapeForAspectRatio(source.aspectRatio) ==
-      coverShapeForAspectRatio(target.aspectRatio)) {
+  if (shade != null ||
+      coverShapeForAspectRatio(source.aspectRatio) ==
+          coverShapeForAspectRatio(target.aspectRatio)) {
     draw(BoxFit.cover, Paint());
   } else {
     final sigma = target.shortestSide / 8;
@@ -179,6 +194,22 @@ Future<Uint8List> renderNativeCover(
         ),
     );
     draw(BoxFit.contain, Paint());
+  }
+  if (shade != null) {
+    final band = Rect.fromLTRB(
+      0,
+      math.max(0, target.height - 90 * shade),
+      target.width,
+      target.height,
+    );
+    canvas.drawRect(
+      band,
+      Paint()
+        ..shader = ui.Gradient.linear(band.topCenter, band.bottomCenter, const [
+          Color(0x00000000),
+          Color(0x99000000),
+        ]),
+    );
   }
   final picture = recorder.endRecording();
   final result = await picture.toImage(width, height);

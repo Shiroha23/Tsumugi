@@ -164,6 +164,7 @@ void main() {
           '"options":["甲","乙"],"default":"甲"}],',
     );
     final app = await open(tester, manifest: manifest);
+    app.container.listen(installedSourcesProvider(), (_, _) {});
     final source = (await tester.runAsync(
       () => app.container.read(installedSourcesProvider().future),
     ))!.single;

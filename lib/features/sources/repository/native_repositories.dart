@@ -1,11 +1,13 @@
-import 'package:flutter/widgets.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../shared/source_error_text.dart';
 import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/friendly_time.dart';
+import '../../../shared/ui/native/native_bar.dart';
 import '../../../shared/ui/native/native_sheet.dart';
 import '../../../shared/ui/native/native_ui.dart';
 import '../../../sources/model/common.dart';
@@ -45,6 +47,28 @@ class NativeRepositories extends NativePage {
       builder: (_) => AddRepositoryDialog(url: url),
     );
     if (added != null) _draft = '';
+  }
+
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final repos = ref.watch(subscribedRepositoriesProvider).value;
+    return [
+      [
+        if (repos?.isNotEmpty ?? false)
+          NativeBarItem(
+            label: _busy ? l10n.checkingUpdates : l10n.checkUpdates,
+            symbol: 'arrow.clockwise',
+            busy: _busy,
+            onPressed: () => _check(context, ref).ignore(),
+          ),
+        NativeBarItem(
+          label: l10n.addRepository,
+          symbol: 'plus',
+          onPressed: () => _add(context).ignore(),
+        ),
+      ],
+    ];
   }
 
   Future<void> _check(BuildContext context, WidgetRef ref) async {
@@ -122,48 +146,59 @@ class NativeRepositories extends NativePage {
         .values
         .whereType<SourceUpdateAvailable>()
         .toList();
-    BloomNativeNode button(String label, String icon, VoidCallback? onTap) =>
-        BloomNativeButton(
-          key: icon,
-          label: label,
-          icon: icon,
-          style: BloomNativeButtonStyle.automatic,
-          onPressed: onTap,
-        );
+    if (repos.isEmpty) {
+      return BloomNativeContentUnavailable(
+        title: l10n.noRepositories,
+        description: l10n.repoTrustNote,
+        systemImage: 'shippingbox',
+        actions: BloomNativeButton(
+          label: l10n.addRepository,
+          style: BloomNativeButtonStyle.glassProminent,
+          onPressed: () => _add(context).ignore(),
+        ),
+      );
+    }
     return BloomNativeList(
       children: [
-        BloomNativeSection(
-          key: 'actions',
-          footer: repos.isEmpty ? l10n.repoTrustNote : null,
-          children: [
-            button(l10n.addRepository, 'plus', () => _add(context).ignore()),
-            if (repos.isNotEmpty)
-              button(
-                _busy ? l10n.checkingUpdates : l10n.checkUpdates,
-                'arrow.clockwise',
-                _busy ? null : () => _check(context, ref).ignore(),
-              ),
-            if (updates.isNotEmpty)
-              button(
-                '${l10n.updateAll} (${updates.length})',
-                'square.and.arrow.down',
-                () => _updateAll(context, updates).ignore(),
-              ),
-            if (_problem case final problem?)
+        if (_problem case final problem?)
+          BloomNativeSection(
+            key: 'problem',
+            children: [
               BloomNativeText(
                 problem,
-                style: BloomNativeTextStyle.footnote,
                 color: AppleColors.red.resolveFrom(context),
               ),
-          ],
-        ),
-        if (repos.isNotEmpty)
-          BloomNativeSection(
-            key: 'repositories',
-            title: l10n.subscribed,
-            footer: l10n.repoSwipeNote,
-            children: [for (final r in repos) _row(context, ref, r)],
+            ],
           ),
+        if (updates.isNotEmpty)
+          BloomNativeSection(
+            key: 'updates',
+            children: [
+              BloomNativeRow(
+                children: [
+                  nativeIconTile(
+                    context,
+                    Icons.arrow_downward_rounded,
+                    AppleColors.blue,
+                  ),
+                  BloomNativeText(l10n.updatesAvailable(updates.length)),
+                  BloomNativeSpacer(),
+                  BloomNativeButton(
+                    label: l10n.updateAll,
+                    style: BloomNativeButtonStyle.bordered,
+                    shape: BloomNativeButtonShape.capsule,
+                    onPressed: () => _updateAll(context, updates).ignore(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        BloomNativeSection(
+          key: 'repositories',
+          title: l10n.subscribed,
+          footer: l10n.repoSwipeNote,
+          children: [for (final r in repos) _row(context, ref, r)],
+        ),
       ],
     );
   }
@@ -196,6 +231,11 @@ class NativeRepositories extends NativePage {
           title: r.name,
           label: BloomNativeRow(
             children: [
+              nativeIconTile(
+                context,
+                Icons.inventory_2_outlined,
+                CupertinoColors.systemGrey,
+              ),
               BloomNativeColumn(
                 spacing: 2,
                 children: [
@@ -211,7 +251,7 @@ class NativeRepositories extends NativePage {
                               final at => friendlyTime(at, l10n),
                             },
                           ].join(' · '),
-                    style: BloomNativeTextStyle.footnote,
+                    style: BloomNativeTextStyle.subheadline,
                     secondary: !failed,
                     color: failed ? AppleColors.red.resolveFrom(context) : null,
                     maxLines: 2,
@@ -247,14 +287,67 @@ class NativeRepositoryBrowse extends NativePage {
     _query = '';
   }
 
+  SubscribedRepository? _repo(WidgetRef ref) => ref
+      .watch(subscribedRepositoriesProvider)
+      .value
+      ?.where((r) => r.url == _url)
+      .firstOrNull;
+
+  static List<MediaType> _types(SubscribedRepository repo) => [
+    for (final t in MediaType.values)
+      if (repo.entries.any((e) => e.type == t)) t,
+  ];
+
+  static List<String> _langs(SubscribedRepository repo) =>
+      {for (final e in repo.entries) ?e.lang}.toList()..sort();
+
+  /// 「筛选」菜单：类型、语言、隐藏 NSFW，选中的打勾。
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final repo = _repo(ref);
+    if (repo == null || repo.entries.isEmpty) return const [];
+    final types = _types(repo);
+    final langs = _langs(repo);
+    final type = types.contains(_type) ? _type : null;
+    final lang = langs.contains(_lang) ? _lang : null;
+    BloomNativeNode item(String label, bool selected, VoidCallback apply) =>
+        BloomNativeButton(
+          key: label,
+          label: label,
+          icon: selected ? 'checkmark' : null,
+          style: BloomNativeButtonStyle.automatic,
+          onPressed: () => update(apply),
+        );
+    final nsfw = repo.entries.any((e) => e.nsfw);
+    return [
+      [
+        NativeBarItem(
+          label: l10n.filter,
+          symbol: 'line.3.horizontal.decrease',
+          menu: [
+            item(l10n.allTypes, type == null, () => _type = null),
+            for (final t in types)
+              item(t.label(l10n), type == t, () => _type = t),
+            if (langs.isNotEmpty) ...[
+              BloomNativeDivider(key: 'langs'),
+              item(l10n.allLanguages, lang == null, () => _lang = null),
+              for (final l in langs) item(l, lang == l, () => _lang = l),
+            ],
+            if (nsfw) ...[
+              BloomNativeDivider(key: 'nsfw'),
+              item(l10n.hideNsfw, _hideNsfw, () => _hideNsfw = !_hideNsfw),
+            ],
+          ],
+        ),
+      ],
+    ];
+  }
+
   @override
   BloomNativeNode build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final repo = ref
-        .watch(subscribedRepositoriesProvider)
-        .value
-        ?.where((r) => r.url == _url)
-        .firstOrNull;
+    final repo = _repo(ref);
     if (repo == null) {
       return BloomNativeContentUnavailable(
         title: l10n.repositoryGone,
@@ -267,11 +360,8 @@ class NativeRepositoryBrowse extends NativePage {
               const <InstalledSource>[])
         s.id: s,
     };
-    final types = [
-      for (final t in MediaType.values)
-        if (repo.entries.any((e) => e.type == t)) t,
-    ];
-    final langs = {for (final e in repo.entries) ?e.lang}.toList()..sort();
+    final types = _types(repo);
+    final langs = _langs(repo);
     // 刷新后索引里可能不再有所选的类型或语言：视为没有筛选，避免无法清除。
     final type = types.contains(_type) ? _type : null;
     final lang = langs.contains(_lang) ? _lang : null;
@@ -284,7 +374,7 @@ class NativeRepositoryBrowse extends NativePage {
             e.name.toLowerCase().contains(query))
           e,
     ];
-    return BloomNativeList(
+    final list = BloomNativeList(
       children: [
         if (repo.lastError != null)
           BloomNativeSection(
@@ -297,46 +387,14 @@ class NativeRepositoryBrowse extends NativePage {
               ),
             ],
           ),
-        if (repo.entries.isNotEmpty)
-          BloomNativeSection(
-            key: 'filter',
-            children: [
-              BloomNativeTextField(
-                placeholder: l10n.filterSources,
-                value: _query,
-                autocorrect: false,
-                capitalization: BloomNativeTextCapitalization.none,
-                onChanged: (value) => update(() => _query = value),
-              ),
-              if (types.length > 1)
-                BloomNativePicker(
-                  key: 'type',
-                  label: l10n.type,
-                  options: [l10n.all, for (final t in types) t.label(l10n)],
-                  selectedIndex: type == null ? 0 : types.indexOf(type) + 1,
-                  onSelected: (i) =>
-                      update(() => _type = i == 0 ? null : types[i - 1]),
-                ),
-              if (langs.isNotEmpty)
-                BloomNativePicker(
-                  key: 'lang',
-                  label: l10n.language,
-                  options: [l10n.allLanguages, ...langs],
-                  selectedIndex: lang == null ? 0 : langs.indexOf(lang) + 1,
-                  onSelected: (i) =>
-                      update(() => _lang = i == 0 ? null : langs[i - 1]),
-                ),
-              if (repo.entries.any((e) => e.nsfw))
-                BloomNativeToggle(
-                  label: l10n.hideNsfw,
-                  value: _hideNsfw,
-                  onChanged: (value) => update(() => _hideNsfw = value),
-                ),
-            ],
-          ),
         BloomNativeSection(
           key: 'entries',
-          title: l10n.sourceCount(visible.length),
+          title: [
+            l10n.sourceCount(visible.length),
+            ?type?.label(l10n),
+            ?lang,
+            if (_hideNsfw) l10n.hideNsfw,
+          ].join(' · '),
           children: [
             if (visible.isEmpty)
               BloomNativeText(
@@ -351,6 +409,14 @@ class NativeRepositoryBrowse extends NativePage {
         ),
       ],
     );
+    return repo.entries.isEmpty
+        ? list
+        : nativeListSearch(
+            list,
+            placeholder: l10n.searchThisRepository,
+            value: _query,
+            onChanged: (value) => update(() => _query = value),
+          );
   }
 
   BloomNativeNode _entry(
@@ -381,7 +447,7 @@ class NativeRepositoryBrowse extends NativePage {
             BloomNativeText(e.name, maxLines: 1),
             BloomNativeText(
               subtitle,
-              style: BloomNativeTextStyle.footnote,
+              style: BloomNativeTextStyle.subheadline,
               secondary: true,
               maxLines: 2,
             ),
@@ -394,6 +460,7 @@ class NativeRepositoryBrowse extends NativePage {
             style: update
                 ? BloomNativeButtonStyle.borderedProminent
                 : BloomNativeButtonStyle.bordered,
+            shape: BloomNativeButtonShape.capsule,
             onPressed: () => showRepositoryInstallDialog(
               context,
               repository: repo,

@@ -702,7 +702,7 @@ class _ShelfMatchTile extends ConsumerWidget {
           headers: item.coverHeaders,
         ),
         title: item.title,
-        subtitle: _mobileSubtitle(context, progress),
+        subtitle: libraryMatchSubtitle(context, item, progress),
         trailing: progress == null
             ? null
             : AppButton(
@@ -731,7 +731,7 @@ class _ShelfMatchTile extends ConsumerWidget {
         ),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          _mobileSubtitle(context, progress),
+          libraryMatchSubtitle(context, item, progress),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -747,19 +747,23 @@ class _ShelfMatchTile extends ConsumerWidget {
       ),
     );
   }
+}
 
-  /// 「小说 · 第 3 章 · 72%」。
-  String _mobileSubtitle(BuildContext context, ItemProgress? progress) {
-    final page = progress?.page;
-    final count = progress?.pageCount;
-    return [
-      entry.item.mediaType.label(context.l10n),
-      if (progress != null)
-        page != null && count != null && count > 0
-            ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
-            : fluentHistoryProgressLabel(progress, context.l10n),
-    ].join(' · ');
-  }
+/// 「小说 · 第 3 章 · 72%」。
+String libraryMatchSubtitle(
+  BuildContext context,
+  LibraryItem item,
+  ItemProgress? progress,
+) {
+  final page = progress?.page;
+  final count = progress?.pageCount;
+  return [
+    item.mediaType.label(context.l10n),
+    if (progress != null)
+      page != null && count != null && count > 0
+          ? '${progress.unitTitle} · ${((page + 1) / count * 100).clamp(0, 100).round()}%'
+          : fluentHistoryProgressLabel(progress, context.l10n),
+  ].join(' · ');
 }
 
 /// 一个源的结果：封面卡片，窄屏横向一行、其他宽度为一行网格；「全部 ›」进入该源的源内搜索继续翻页。

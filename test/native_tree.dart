@@ -1,29 +1,71 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsumugi/shared/ui/native/native_bar.dart';
 import 'package:tsumugi/shared/ui/native/native_ui.dart';
 
 // 测试环境里没有 SwiftUI：读取发给系统的页面描述，并代替系统发送事件。
 
-/// 最上面一页的描述。
-BloomNativeTree nativeTree(WidgetTester tester) => BloomNativeTree(
-  tester.widget<BloomNativeView>(find.byType(BloomNativeView).last).child,
+/// 导航栏右侧的按钮是单独一块系统视图。
+Finder _barViews() => find.descendant(
+  of: find.byType(NativeBarActions),
+  matching: find.byType(BloomNativeView),
 );
 
-/// 页面里所有 [type] 组件，按出现顺序。
-List<Map<String, Object?>> nativeNodes(WidgetTester tester, String type) {
+/// 组件来自哪块视图：true 为导航栏按钮。
+final _inBar = Expando<bool>();
+
+/// 最上面一页的描述，不含导航栏右侧的按钮。
+BloomNativeTree nativeTree(WidgetTester tester) {
+  final bars = tester.widgetList<BloomNativeView>(_barViews()).toSet();
+  return BloomNativeTree(
+    tester
+        .widgetList<BloomNativeView>(
+          find.byType(BloomNativeView, skipOffstage: false),
+        )
+        .lastWhere((view) => !bars.contains(view))
+        .child,
+  );
+}
+
+/// 导航栏右侧按钮的描述；没有按钮时为 null。
+BloomNativeTree? nativeBarTree(WidgetTester tester) =>
+    switch (tester.widgetList<BloomNativeView>(_barViews())) {
+      final views when views.isEmpty => null,
+      final views => BloomNativeTree(views.last.child),
+    };
+
+/// 页面与导航栏按钮里的所有组件，按出现顺序。
+List<Map<String, Object?>> allNativeNodes(WidgetTester tester) {
   final found = <Map<String, Object?>>[];
-  void visit(Map<String, Object?> node) {
-    if (node['type'] == type) found.add(node);
-    for (final child in node['children']! as List) {
-      visit(child as Map<String, Object?>);
-    }
-    for (final slot in (node['slots']! as Map).values) {
-      visit(slot as Map<String, Object?>);
+  void visit(Map<String, Object?> node, {required bool bar}) {
+    _inBar[node] = bar;
+    found.add(node);
+    for (final child in [
+      ...node['children']! as List,
+      ...(node['slots']! as Map).values,
+    ]) {
+      visit(child as Map<String, Object?>, bar: bar);
     }
   }
 
-  visit(nativeTree(tester).root);
+  visit(nativeTree(tester).root, bar: false);
+  if (nativeBarTree(tester) case final tree?) visit(tree.root, bar: true);
   return found;
 }
+
+/// 像系统那样发回 [node] 的事件；组件不在或不能操作时为 false。
+bool dispatchNative(
+  WidgetTester tester,
+  Map<String, Object?> node,
+  String event, [
+  Object? value,
+]) => (_inBar[node] ?? false ? nativeBarTree(tester)! : nativeTree(tester))
+    .dispatch({'id': node['id'], 'name': event, 'value': value});
+
+/// 页面里所有 [type] 组件，按出现顺序。
+List<Map<String, Object?>> nativeNodes(WidgetTester tester, String type) => [
+  for (final node in allNativeNodes(tester))
+    if (node['type'] == type) node,
+];
 
 Object? nativeProp(Map<String, Object?> node, String name) =>
     (node['props']! as Map)[name];
@@ -41,11 +83,7 @@ Future<void> sendNative(
   String event, [
   Object? value,
 ]) async {
-  expect(
-    nativeTree(tester)
-        .dispatch({'id': node['id'], 'name': event, 'value': value}),
-    isTrue,
-  );
+  expect(dispatchNative(tester, node, event, value), isTrue);
   await nativeFrames(tester);
 }
 

@@ -122,7 +122,7 @@ class _NativeSourceHomePageState extends ConsumerState<NativeSourceHomePage> {
                     ),
                   ],
                   AsyncData(:final value) => [
-                    nativeChips([
+                    nativeChips(context, [
                       for (final category in value)
                         (
                           label: category.name,

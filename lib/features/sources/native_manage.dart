@@ -9,6 +9,41 @@ class NativeManageSources extends NativePage {
   final VoidCallback onRepositories;
   final VoidCallback onSort;
 
+  /// 规则仓库、排序、导入。
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final updates = ref
+        .watch(sourceRepositoryStatusProvider)
+        .values
+        .whereType<SourceUpdateAvailable>()
+        .length;
+    final count = ref.watch(installedSourcesProvider()).value?.length ?? 0;
+    return [
+      [
+        NativeBarItem(
+          label: updates > 0
+              ? l10n.repositoriesUpdates(updates)
+              : l10n.ruleRepositories,
+          symbol: sfSymbolName(Icons.inventory_2_outlined) ?? 'shippingbox',
+          badge: updates,
+          onPressed: onRepositories,
+        ),
+        if (count > 1)
+          NativeBarItem(
+            label: l10n.sort,
+            symbol: 'arrow.up.arrow.down',
+            onPressed: onSort,
+          ),
+        NativeBarItem(
+          label: l10n.importSource,
+          symbol: 'plus',
+          menu: nativeImportItems(context),
+        ),
+      ],
+    ];
+  }
+
   /// 确认后删除源；有下载时选择是否一起删除。
   Future<void> _remove(
     BuildContext context,
@@ -71,36 +106,16 @@ class NativeManageSources extends NativePage {
             )
           : BloomNativeProgress();
     }
-    final updates = ref
-        .watch(sourceRepositoryStatusProvider)
-        .values
-        .whereType<SourceUpdateAvailable>()
-        .length;
+    if (all.isEmpty) {
+      return BloomNativeContentUnavailable(
+        title: l10n.noSources,
+        description: l10n.noSourcesHint,
+        systemImage: 'puzzlepiece.extension',
+        actions: nativeImportMenu(context),
+      );
+    }
     return BloomNativeList(
       children: [
-        BloomNativeSection(
-          key: 'actions',
-          footer: all.isEmpty ? l10n.noSourcesHint : null,
-          children: [
-            nativeActionRow(
-              title: l10n.ruleRepositories,
-              label: nativeRowLabel(
-                context,
-                title: l10n.ruleRepositories,
-                value: updates > 0 ? l10n.updatesAvailable(updates) : null,
-                chevron: true,
-              ),
-              onTap: onRepositories,
-            ),
-            nativeImportMenu(context),
-            if (all.length > 1)
-              nativeActionRow(
-                title: l10n.sort,
-                label: nativeRowLabel(context, title: l10n.sort, chevron: true),
-                onTap: onSort,
-              ),
-          ],
-        ),
         for (final type in MediaType.values)
           if (all.any((s) => s.type == type))
             BloomNativeSection(
@@ -184,6 +199,11 @@ class NativeManageSources extends NativePage {
         () => _remove(context, ref, source),
       ),
     ];
+    final subtitle =
+        _loadError(source, l10n) ??
+        (cleared
+            ? l10n.cookiesCleared
+            : _sourceSubtitle(source, status, l10n, engine: false));
     void select(String id) =>
         items.firstWhere((item) => item.$1.id == id).$2().ignore();
     return BloomNativeSwipeActions(
@@ -196,32 +216,33 @@ class NativeManageSources extends NativePage {
         onSelected: select,
         child: BloomNativeRow(
           children: [
-            BloomNativeColumn(
-              spacing: 2,
-              children: [
-                BloomNativeText(source.name, maxLines: 1),
-                BloomNativeText(
-                  _loadError(source, l10n) ??
-                      (cleared
-                          ? l10n.cookiesCleared
-                          : _sourceSubtitle(
-                              source,
-                              status,
-                              l10n,
-                              engine: false,
-                            )),
-                  style: BloomNativeTextStyle.footnote,
-                  secondary: usable,
-                  color: usable ? null : AppleColors.red.resolveFrom(context),
-                  maxLines: 2,
-                ),
-              ],
-            ),
-            BloomNativeSpacer(),
-            // 行内的「···」与长按菜单相同，点按就能打开。
-            BloomNativeMenu(
-              label: '',
-              icon: 'ellipsis',
+            // 点开关以外的地方弹出菜单，内容与长按相同（ios.md §5.8）。
+            nativeMenu(
+              label: source.name,
+              face:
+                  BloomNativeRow(
+                    children: [
+                      nativeMonogram(context, source.name, 32),
+                      BloomNativeColumn(
+                        spacing: 2,
+                        children: [
+                          BloomNativeText(source.name, maxLines: 1),
+                          BloomNativeText(
+                            subtitle,
+                            style: BloomNativeTextStyle.subheadline,
+                            secondary: usable,
+                            color: usable
+                                ? null
+                                : AppleColors.red.resolveFrom(context),
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                      BloomNativeSpacer(),
+                    ],
+                  )
+                  // 透明的底色让文字之间的空白也点得到。
+                  .background(const Color(0x05808080)),
               children: [
                 for (final (action, run) in items)
                   BloomNativeButton(
@@ -236,18 +257,16 @@ class NativeManageSources extends NativePage {
                   ),
               ],
             ),
-            BloomNativeToggle(
-                  label: '',
-                  value: source.enabled,
-                  onChanged: usable
-                      ? (value) => ref
-                            .read(sourceRegistryProvider)
-                            .setEnabled(source.id, value)
-                            .ignore()
-                      : null,
-                )
-                .frame(width: 64)
-                .accessibility(label: l10n.enableNamed(source.name)),
+            nativeRowSwitch(
+              label: l10n.enableNamed(source.name),
+              value: source.enabled,
+              onChanged: usable
+                  ? (value) => ref
+                        .read(sourceRegistryProvider)
+                        .setEnabled(source.id, value)
+                        .ignore()
+                  : null,
+            ),
           ],
         ),
       ),

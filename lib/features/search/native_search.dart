@@ -3,8 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
+import '../../shared/history/providers.dart';
 import '../../shared/library/providers.dart';
 import '../../shared/source_error_text.dart';
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/ui/cupertino_layout.dart' show cupertinoLargeText;
 import '../../shared/ui/native/native_ui.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -15,6 +18,7 @@ import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
 import 'search_controller.dart';
+import 'search_page.dart' show libraryMatchSubtitle;
 
 /// 「搜索」（docs/design/ios.md §13）：搜索框、取消与键盘由系统处理。
 class NativeSearchPage extends NativePage {
@@ -23,6 +27,9 @@ class NativeSearchPage extends NativePage {
 
   String _text = '';
   bool _presented = false;
+
+  /// 「N 个源没有结果」是否展开。
+  bool _expanded = false;
 
   /// 停在搜索页时再点「搜索」标签：打开搜索框。
   void focus() => update(() => _presented = true);
@@ -106,23 +113,12 @@ class NativeSearchPage extends NativePage {
           width,
           nativeSectionHeader(title: context.l10n.inLibrarySection),
         ),
-        nativeShelf(
-          spacing: 12,
-          children: [
-            for (final entry in shelf)
-              nativeCoverCell(
-                context,
-                ref,
-                key: '${entry.sourceId}/${entry.itemId}',
-                sourceId: entry.sourceId,
-                title: entry.item.title,
-                cover: entry.item.cover,
-                headers: entry.item.coverHeaders,
-                width: 104,
-                ratio: CoverShape.portrait.aspectRatio,
-                onTap: () => openFromLibrary(context, ref, entry.item),
-              ),
-          ],
+        nativeInset(
+          width,
+          BloomNativeColumn(
+            spacing: 8,
+            children: [for (final entry in shelf) _match(context, ref, entry)],
+          ),
         ),
       ],
       if (state.groups.isEmpty)
@@ -147,23 +143,62 @@ class NativeSearchPage extends NativePage {
       if (empty.isNotEmpty)
         nativeInset(
           width,
-          BloomNativeColumn(
-            spacing: 4,
-            children: [
-              BloomNativeText(
-                context.l10n.sourcesNoResult(empty.length),
-                style: BloomNativeTextStyle.subheadline,
-                secondary: true,
-              ),
-              BloomNativeText(
-                empty.join(' · '),
-                style: BloomNativeTextStyle.footnote,
-                secondary: true,
-              ),
-            ],
+          BloomNativeDisclosureGroup(
+            title: context.l10n.sourcesNoResult(empty.length),
+            expanded: _expanded,
+            onExpandedChanged: (value) => update(() => _expanded = value),
+            content: BloomNativeColumn(
+              spacing: 8,
+              children: [
+                for (final (i, name) in empty.indexed)
+                  BloomNativeText(name, key: '$i', secondary: true),
+              ],
+            ).frame(expandWidth: true, alignment: BloomNativeAlignment.leading),
           ),
         ),
     ];
+  }
+
+  /// 收藏里的一项：圆角 12 的卡片行，看过的右侧有「继续」（ios.md §4.3）。
+  BloomNativeNode _match(
+    BuildContext context,
+    WidgetRef ref,
+    LibraryEntry entry,
+  ) {
+    final item = entry.item;
+    final progress = ref
+        .watch(itemProgressProvider(item.sourceId, item.itemId))
+        .value;
+    return BloomNativeRow(
+      key: '${entry.sourceId}/${entry.itemId}',
+      children: [
+        BloomNativeButton(
+          key: 'open',
+          label: item.title,
+          style: BloomNativeButtonStyle.plain,
+          onPressed: () => openFromLibrary(context, ref, item),
+          child: nativeItemLabel(
+            context,
+            ref,
+            sourceId: item.sourceId,
+            cover: item.cover,
+            headers: item.coverHeaders,
+            title: item.title,
+            subtitle: libraryMatchSubtitle(context, item, progress),
+            subtitleLines: 1,
+          ).background(AppColors.of(context).card),
+        ),
+        if (progress != null)
+          BloomNativeButton(
+            key: 'resume',
+            label: context.l10n.resume,
+            style: BloomNativeButtonStyle.bordered,
+            shape: BloomNativeButtonShape.capsule,
+            onPressed: () =>
+                openFromLibrary(context, ref, item, progress: progress),
+          ),
+      ],
+    ).padding(10).background(AppColors.of(context).card).clip(cornerRadius: 12);
   }
 
   List<BloomNativeNode> _group(
@@ -175,7 +210,9 @@ class NativeSearchPage extends NativePage {
     double width,
   ) {
     final shape = watchCoverShape(ref, group.sourceId);
-    final cell = shape == CoverShape.landscape ? 200.0 : 104.0;
+    final cell =
+        (shape == CoverShape.landscape ? 200.0 : 104.0) *
+        (cupertinoLargeText(context) ? 1.5 : 1);
     void openSource() =>
         context.push(SourceHomeRoutes.path(group.sourceId, search: keyword));
     return [
@@ -202,6 +239,7 @@ class NativeSearchPage extends NativePage {
                 key: '$i/${item.id}',
                 sourceId: group.sourceId,
                 title: item.title,
+                titleLines: 1,
                 cover: item.cover,
                 headers: item.coverHeaders,
                 width: cell,

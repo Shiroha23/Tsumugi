@@ -33,23 +33,11 @@ class NativeLicensesPage extends NativePage {
       for (final MapEntry(:key, :value) in packages.entries)
         if (key.toLowerCase().contains(query)) (key, value.length),
     ];
-    return BloomNativeList(
+    final list = BloomNativeList(
       children: [
         BloomNativeSection(
-          key: 'filter',
-          footer: l10n.licensesIntroCupertino,
-          children: [
-            BloomNativeTextField(
-              placeholder: l10n.searchPackages,
-              value: _filter,
-              autocorrect: false,
-              capitalization: BloomNativeTextCapitalization.none,
-              onChanged: (value) => update(() => _filter = value),
-            ),
-          ],
-        ),
-        BloomNativeSection(
           key: 'packages',
+          footer: l10n.licensesIntroCupertino,
           children: [
             if (visible.isEmpty)
               BloomNativeText(l10n.noMatchingPackages, secondary: true),
@@ -69,6 +57,12 @@ class NativeLicensesPage extends NativePage {
           ],
         ),
       ],
+    );
+    return nativeListSearch(
+      list,
+      placeholder: l10n.searchPackages,
+      value: _filter,
+      onChanged: (value) => update(() => _filter = value),
     );
   }
 }

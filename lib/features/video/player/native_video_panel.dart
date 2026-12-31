@@ -410,22 +410,9 @@ List<BloomNativeNode> nativeVideoDetail(
         width,
         BloomNativeText(description, key: 'description', secondary: true),
       ),
-    if (detail.tags.isNotEmpty)
-      nativeShelf(
-        spacing: 6,
-        children: [
-          for (final (i, tag) in detail.tags.indexed)
-            BloomNativeText(tag, style: BloomNativeTextStyle.footnote)
-                .padding(8)
-                .background(
-                  CupertinoColors.tertiarySystemFill.resolveFrom(context),
-                )
-                .clip(cornerRadius: 16)
-                .accessibility(label: tag, identifier: 'tag-$i'),
-        ],
-      ),
+    if (detail.tags.isNotEmpty) nativeTags(context, detail.tags),
     if (links.isNotEmpty)
-      nativeChips([
+      nativeChips(context, [
         for (final item in links)
           (
             label: item.title,

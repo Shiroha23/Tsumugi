@@ -10,6 +10,7 @@ import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/native/native_bar.dart';
 import 'package:tsumugi/shared/ui/native/native_covers.dart';
 import 'package:tsumugi/shared/ui/native/native_ui.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
@@ -17,34 +18,19 @@ import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
-import '../native_tree.dart' show findNative, sendNativeTo;
+import '../native_tree.dart'
+    show
+        allNativeNodes,
+        dispatchNative,
+        findNative,
+        nativeBarTree,
+        sendNativeTo;
 
 /// iPhone 的 SwiftUI 外壳（docs/design/ios.md §13）。测试里没有系统视图，
 /// 检查发给系统的描述，并像系统那样发回事件。
 void main() {
-  BloomNativeTree tree(WidgetTester tester) => BloomNativeTree(
-    tester
-        .widget<BloomNativeView>(
-          find.byType(BloomNativeView, skipOffstage: false),
-        )
-        .child,
-  );
-
-  List<Map<String, Object?>> nodes(WidgetTester tester) {
-    final found = <Map<String, Object?>>[];
-    void visit(Map<String, Object?> node) {
-      found.add(node);
-      for (final child in node['children']! as List) {
-        visit(child as Map<String, Object?>);
-      }
-      for (final slot in (node['slots']! as Map).values) {
-        visit(slot as Map<String, Object?>);
-      }
-    }
-
-    visit(tree(tester).root);
-    return found;
-  }
+  List<Map<String, Object?>> nodes(WidgetTester tester) =>
+      allNativeNodes(tester);
 
   Map<String, Object?> node(
     WidgetTester tester,
@@ -64,10 +50,7 @@ void main() {
     String event, [
     Object? value,
   ]) async {
-    expect(
-      tree(tester).dispatch({'id': node['id'], 'name': event, 'value': value}),
-      isTrue,
-    );
+    expect(dispatchNative(tester, node, event, value), isTrue);
     await tester.pumpAndSettle();
   }
 
@@ -102,6 +85,49 @@ void main() {
   String selected(WidgetTester tester) =>
       (node(tester, 'tabs')['props']! as Map)['value'] as String;
 
+  testWidgets('导航栏右侧的按钮随页面变化，位置在状态栏下方', (tester) async {
+    final app = await pump(tester);
+    expect(nativeBarTree(tester), isNull);
+    app.router.go('/sources');
+    await tester.pumpAndSettle();
+    expect(nativeBarTree(tester), isNotNull);
+    final bar = tester.getRect(find.byType(NativeBarActions));
+    expect(bar.right, 402 - 16);
+    expect(bar.height, 44);
+    await send(tester, node(tester, 'button', 'label', '源管理'), 'press');
+    for (final label in ['规则仓库', '导入源']) {
+      expect(
+        allNativeNodes(tester).where(
+          (n) =>
+              (n['type'] == 'button' || n['type'] == 'menu') &&
+              (n['props']! as Map)['label'] == label,
+        ),
+        isNotEmpty,
+        reason: label,
+      );
+    }
+    await app.dispose(tester);
+  });
+
+  testWidgets('导航栏放不下的标题截断，放得下的不变', (tester) async {
+    final app = await pump(tester);
+    final context = tester.element(find.byType(BloomNativeView).first);
+    expect(NativeBarActions.fitTitle(context, '短标题', 1), '短标题');
+    final long = NativeBarActions.fitTitle(context, '很长的标题' * 20, 1);
+    expect(long, endsWith('…'));
+    expect(long.length, lessThan(40));
+    await app.dispose(tester);
+  });
+
+  test('横滑一行不用按需加载的容器：它按第一项估算高度', () {
+    final shelf = nativeShelf(
+      spacing: 8,
+      children: [BloomNativeText('一')],
+    ).toMap();
+    expect('$shelf', isNot(contains('lazyHStack')));
+    expect('$shelf', isNot(contains('lazyRow')));
+  });
+
   testWidgets('四个标签由系统标签栏切换，路由跟着变', (tester) async {
     final app = await pump(tester);
     expect(selected(tester), 'library');
@@ -131,7 +157,8 @@ void main() {
   testWidgets('iPad：侧边栏收起后页面按整个窗口排版，转动后由系统重新决定', (tester) async {
     final app = await pump(tester, size: const Size(1194, 834));
     double width() =>
-        MediaQuery.sizeOf(tester.element(find.byType(BloomNativeView))).width;
+        MediaQuery.sizeOf(tester.element(find.byType(BloomNativeView).first))
+            .width;
     expect(width(), 1194 - 320);
     await send(
       tester,

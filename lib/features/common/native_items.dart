@@ -78,6 +78,7 @@ BloomNativeNode nativeSourceMenu(
 
 /// 横滑的一行选项，选中的为强调色。
 BloomNativeNode nativeChips(
+  BuildContext context,
   List<({String label, bool selected, VoidCallback? onTap})> chips,
 ) => nativeShelf(
   spacing: 8,
@@ -87,50 +88,121 @@ BloomNativeNode nativeChips(
         // 选项可能重名。
         key: '$i/${chip.label}',
         label: chip.label,
-        shape: BloomNativeButtonShape.capsule,
-        style: chip.selected
-            ? BloomNativeButtonStyle.borderedProminent
-            : BloomNativeButtonStyle.bordered,
+        style: BloomNativeButtonStyle.plain,
         onPressed: chip.onTap,
+        child: _pill(
+          context,
+          chip.label,
+          height: 34,
+          inset: 14,
+          style: BloomNativeTextStyle.subheadline,
+          selected: chip.selected,
+        ),
       ),
   ],
 );
 
-/// 一组列表行，外观同系统的分组列表。
+/// 不能点的标签（详情的题材）：高 28、字号 13（ios.md §4.4）。
+BloomNativeNode nativeTags(BuildContext context, List<String> tags) =>
+    nativeShelf(
+      spacing: 8,
+      children: [
+        for (final (i, tag) in tags.indexed)
+          _pill(
+            context,
+            tag,
+            height: 28,
+            inset: 12,
+            style: BloomNativeTextStyle.footnote,
+          ).accessibility(label: tag, identifier: 'tag-$i'),
+      ],
+    );
+
+BloomNativeNode _pill(
+  BuildContext context,
+  String label, {
+  required double height,
+  required double inset,
+  required BloomNativeTextStyle style,
+  bool selected = false,
+}) {
+  final colors = AppColors.of(context);
+  final scaled = MediaQuery.textScalerOf(context).scale(height);
+  final edge = BloomNativeSpacer(minLength: 0).frame(width: inset, height: 0);
+  return BloomNativeRow(
+        spacing: 0,
+        children: [
+          edge,
+          BloomNativeText(
+            label,
+            style: style,
+            bold: selected,
+            color: selected ? colors.onAccent : null,
+            maxLines: 1,
+          ),
+          edge,
+        ],
+      )
+      .frame(height: scaled)
+      .background(selected ? colors.accent : colors.card)
+      .clip(cornerRadius: scaled / 2);
+}
+
+/// 内容页上的列表：直接铺在页面上，没有底色与圆角，只有行间的分隔线（ios.md §4.3）。
+/// 分隔线从文字开始，[inset] 为文字前面的宽度。
 ///
 /// [lazy] 给行数很多的列表：滚到附近才生成。
-BloomNativeNode nativeCard(
+BloomNativeNode nativePlainList(
   BuildContext context,
   List<BloomNativeNode> rows, {
+  double inset = 0,
   bool lazy = false,
 }) {
   final children = [
     for (final (i, row) in rows.indexed) ...[
-      if (i > 0) BloomNativeDivider(key: 'divider-$i'),
+      if (i > 0)
+        BloomNativeRow(
+          key: 'divider-$i',
+          spacing: 0,
+          children: [
+            if (inset > 0)
+              BloomNativeSpacer(minLength: 0).frame(width: inset, height: 0),
+            BloomNativeSpacer(minLength: 0)
+                .frame(height: 0.5)
+                .frame(expandWidth: true)
+                .background(AppColors.of(context).divider),
+          ],
+        ),
       row,
     ],
   ];
-  return (lazy
-          ? BloomNativeLazyVStack(spacing: 0, children: children)
-          : BloomNativeColumn(spacing: 0, children: children))
-      .background(AppColors.of(context).card)
-      .clip(cornerRadius: 26);
+  return lazy
+      ? BloomNativeLazyVStack(spacing: 0, children: children)
+      : BloomNativeColumn(spacing: 0, children: children);
 }
 
-/// [nativeCard] 里可点的一行。行自带底色：系统按钮只有画了东西的地方点得到，
+/// [nativePlainList] 里可点的一行。行自带底色：系统按钮只有画了东西的地方点得到，
 /// 没有底色时文字之间的空白点了没有反应。
-BloomNativeNode nativeCardButton(
+BloomNativeNode nativePlainButton(
   BuildContext context, {
   required String key,
   required String label,
   required VoidCallback onTap,
   required BloomNativeNode child,
+  double gap = 15,
 }) => BloomNativeButton(
   key: key,
   label: label,
   style: BloomNativeButtonStyle.plain,
   onPressed: onTap,
-  child: child.padding(12).background(AppColors.of(context).card),
+  child: BloomNativeColumn(
+    spacing: 0,
+    children: [
+      BloomNativeSpacer(minLength: 0).frame(height: gap),
+      child,
+      BloomNativeSpacer(minLength: 0).frame(height: gap),
+    ],
+  ).background(AppColors.of(context).background),
 );
 
 /// 条目的列表行；[rank] 为排名，从 1 开始。
@@ -142,11 +214,13 @@ BloomNativeNode nativeItemRow(
   required SearchItem item,
   required VoidCallback onTap,
   int? rank,
-}) => nativeCardButton(
+}) => nativePlainButton(
   context,
   key: key,
   label: item.title,
   onTap: onTap,
+  // 封面 56，行高 72。
+  gap: 8,
   child: nativeItemLabel(
     context,
     ref,
@@ -155,8 +229,8 @@ BloomNativeNode nativeItemRow(
     headers: item.coverHeaders,
     title: item.title,
     subtitle: item.subtitle ?? item.tags.join(' · '),
+    subtitleLines: 1,
     rank: rank,
-    chevron: true,
   ),
 );
 
@@ -212,7 +286,7 @@ List<BloomNativeNode> nativeFeed(
     nativeInset(
       width,
       list
-          ? nativeCard(context, [
+          ? nativePlainList(context, inset: 68, [
               for (final (i, item) in feed.items.indexed)
                 nativeItemRow(
                   context,

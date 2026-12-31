@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,12 +7,20 @@ import '../../l10n/l10n.dart';
 import '../../shared/appearance/appearance_preferences.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/sync/providers.dart';
+import '../../shared/theme/app_tokens.dart';
+import '../../shared/theme/cupertino_tokens.dart';
+import '../../shared/ui/native/native_bar.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../shared/video/video_settings.dart';
 import '../../shared/webview/open_in_browser.dart';
 import '../downloads/downloads_view.dart'
-    show NativeDownloads, formatBytes, listenDownloadUsage, nativeDownloadItem;
-import '../library/history_page.dart' show nativeHistory;
+    show
+        NativeDownloads,
+        formatBytes,
+        listenDownloadUsage,
+        nativeDownloadBar,
+        nativeDownloadItem;
+import '../library/history_page.dart' show nativeHistory, nativeHistoryBar;
 import '../settings/about/about_page.dart';
 import '../settings/about/native_license_pages.dart';
 import '../settings/sync/native_sync.dart';
@@ -46,6 +55,27 @@ class NativeMePage extends NativeStackPage {
   String? _copied;
 
   void _changed() => onChanged();
+
+  @override
+  void go(List<String> value) {
+    // 离开下载页就结束编辑。
+    if (!value.contains(MeRoutes.downloads)) _downloads.stopEditing();
+    super.go(value);
+  }
+
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) =>
+      switch (path.lastOrNull) {
+        MeRoutes.history => nativeHistoryBar(context, ref),
+        MeRoutes.downloads => _downloads.bar(context, ref),
+        _downloadItem => nativeDownloadBar(
+          context,
+          ref,
+          _item!,
+          onDeleted: () => go(const [MeRoutes.downloads]),
+        ),
+        _ => const [],
+      };
 
   Future<void> _loadVideo(WidgetRef ref) async {
     final settings = await ref.read(videoSettingsStoreProvider).load();
@@ -97,17 +127,12 @@ class NativeMePage extends NativeStackPage {
       destinations: {
         MeRoutes.history: (l10n.history, () => nativeHistory(context, ref)),
         MeRoutes.downloads: (
-          l10n.downloads,
+          _downloads.title(context, ref),
           () => _downloads.build(context, ref),
         ),
         _downloadItem: (
-          _item?.item.title ?? '',
-          () => nativeDownloadItem(
-            context,
-            ref,
-            _item!,
-            onDeleted: () => go(const [MeRoutes.downloads]),
-          ),
+          NativeBarActions.fitTitle(context, _item?.item.title ?? '', 1),
+          () => nativeDownloadItem(context, ref, _item!),
         ),
         MeRoutes.appearance: (l10n.appearance, () => _appearance(context, ref)),
         MeRoutes.language: (l10n.language, () => _language(context, ref)),
@@ -135,20 +160,33 @@ class NativeMePage extends NativeStackPage {
     final sync = ref.watch(syncStatusProvider).value;
     BloomNativeNode link(
       IconData icon,
+      Color color,
       String title,
       String route, [
       String? value,
     ]) => nativeLinkRow(
       route: route,
-      label: nativeRowLabel(context, icon: icon, title: title, value: value),
+      label: nativeRowLabel(
+        context,
+        icon: icon,
+        iconColor: color,
+        title: title,
+        value: value,
+      ),
     );
     return BloomNativeList(
       children: [
         BloomNativeSection(
           children: [
-            link(Icons.history_rounded, context.l10n.history, MeRoutes.history),
+            link(
+              Icons.history_rounded,
+              AppleColors.indigo,
+              context.l10n.history,
+              MeRoutes.history,
+            ),
             link(
               Icons.download_rounded,
+              AppleColors.green,
               context.l10n.downloads,
               MeRoutes.downloads,
               bytes == null || bytes == 0 ? null : formatBytes(bytes),
@@ -159,6 +197,7 @@ class NativeMePage extends NativeStackPage {
           children: [
             link(
               Icons.contrast_rounded,
+              AppleColors.blue,
               context.l10n.appearance,
               MeRoutes.appearance,
               switch (theme) {
@@ -169,17 +208,20 @@ class NativeMePage extends NativeStackPage {
             ),
             link(
               Icons.language_rounded,
+              AppleColors.blue,
               context.l10n.language,
               MeRoutes.language,
               language.label(context.l10n),
             ),
             link(
               Icons.smart_display_outlined,
+              AppleColors.orange,
               context.l10n.video,
               MeRoutes.video,
             ),
             link(
               Icons.sync_rounded,
+              AppleColors.mint,
               context.l10n.webdavSync,
               MeRoutes.sync,
               sync == null
@@ -190,6 +232,7 @@ class NativeMePage extends NativeStackPage {
             ),
             link(
               Icons.info_outline_rounded,
+              CupertinoColors.systemGrey,
               context.l10n.aboutTsumugi,
               MeRoutes.about,
             ),
@@ -268,20 +311,12 @@ class NativeMePage extends NativeStackPage {
         context,
         title: title,
         subtitle: _copied == url ? context.l10n.browserFailedCopied : null,
+        external: true,
       ),
       onTap: () => _openLink(ref, url),
     );
     return BloomNativeList(
       children: [
-        BloomNativeSection(
-          children: [
-            nativeRowLabel(
-              context,
-              title: 'Tsumugi',
-              value: context.l10n.versionLabel(version ?? '…'),
-            ),
-          ],
-        ),
         BloomNativeSection(
           footer: context.l10n.licenseShort,
           children: [
@@ -297,6 +332,35 @@ class NativeMePage extends NativeStackPage {
           ],
         ),
       ],
+      // 列表里的内容都有卡片底色，标志放在列表上方。
+    ).safeAreaBarVertical(
+      BloomNativeColumn(
+        spacing: 6,
+        alignment: BloomNativeAlignment.center,
+        children: [
+          BloomNativeText(
+                'T',
+                style: BloomNativeTextStyle.largeTitle,
+                bold: true,
+                color: AppColors.of(context).onAccent,
+              )
+              .frame(width: 76, height: 76)
+              .background(AppColors.of(context).accent)
+              .clip(cornerRadius: 18)
+              .accessibility(hidden: true),
+          BloomNativeText(
+            'Tsumugi',
+            style: BloomNativeTextStyle.title2,
+            bold: true,
+          ),
+          BloomNativeText(
+            context.l10n.versionLabel(version ?? '…'),
+            style: BloomNativeTextStyle.subheadline,
+            secondary: true,
+          ),
+        ],
+      ).padding(8).frame(expandWidth: true),
+      edge: BloomNativeSafeAreaBarVertical.top,
     );
   }
 }

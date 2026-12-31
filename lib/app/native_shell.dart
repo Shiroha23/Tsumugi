@@ -11,6 +11,7 @@ import '../features/sources/native_sources.dart';
 import '../features/sources/sources_routes.dart';
 import '../l10n/l10n.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/ui/native/native_bar.dart';
 import '../shared/ui/native/native_ui.dart';
 import 'native_sidebar.dart';
 
@@ -126,6 +127,20 @@ class _NativeShellState extends ConsumerState<NativeShell> {
             )
           else
             view,
+          Consumer(
+            builder: (context, ref, _) {
+              final tab = _tabs[widget.shell.currentIndex];
+              final path = switch (tab.page) {
+                final NativeStackPage page => page.path,
+                _ => const <String>[],
+              };
+              return NativeBarActions.overlay(
+                context,
+                page: [tab.id, ...path].join(' '),
+                groups: tab.page.bar(context, ref),
+              );
+            },
+          ),
         ],
       ),
     );

@@ -8,6 +8,8 @@ import '../../shared/library/providers.dart';
 import '../../shared/source_error_text.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/cupertino_layout.dart' show cupertinoLargeText;
+import '../../shared/ui/native/native_bar.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
@@ -15,7 +17,8 @@ import '../common/cover_action.dart';
 import '../common/search_item_grid.dart';
 import '../sources/labels.dart';
 import '../sources/native_sources.dart' show nativeImportMenu;
-import 'history_page.dart' show fluentHistoryProgressLabel, nativeHistory;
+import 'history_page.dart'
+    show fluentHistoryProgressLabel, nativeHistory, nativeHistoryBar;
 import 'library_routes.dart';
 import 'open_item.dart';
 
@@ -25,6 +28,12 @@ class NativeLibraryPage extends NativeStackPage {
 
   MediaType? _type;
   bool _downloaded = false;
+
+  @override
+  List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) =>
+      path.lastOrNull == LibraryRoutes.history
+      ? nativeHistoryBar(context, ref)
+      : const [];
 
   Future<void> _remove(
     BuildContext context,
@@ -265,7 +274,8 @@ class NativeLibraryPage extends NativeStackPage {
                       children: [
                         BloomNativeText(
                           p.item.title,
-                          style: BloomNativeTextStyle.headline,
+                          style: BloomNativeTextStyle.subheadline,
+                          bold: true,
                           maxLines: 1,
                         ),
                         BloomNativeText(
@@ -284,7 +294,7 @@ class NativeLibraryPage extends NativeStackPage {
                   ],
                 )
                 .padding(10)
-                .frame(width: 220)
+                .frame(width: cupertinoLargeText(context) ? 320 : 190)
                 .background(AppColors.of(context).card)
                 .clip(cornerRadius: 12),
       ),
