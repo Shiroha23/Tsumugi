@@ -8,7 +8,6 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/skeleton.dart';
-import '../../common/cupertino_media_controls.dart';
 import '../../common/detail/detail_cover_size.dart';
 import '../../common/detail/detail_parts.dart';
 import 'video_page_data.dart';
@@ -823,18 +822,9 @@ class CupertinoCloseButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => CupertinoSheetButtonSurface(
-    child: CupertinoControlButton(
-      label: context.l10n.close,
-      onPressed: onPressed,
-      child: SizedBox.square(
-        dimension: 44,
-        child: AppIcon(
-          Icons.close_rounded,
-          size: 20,
-          color: AppColors.of(context).text,
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => CupertinoSheetButton(
+    label: context.l10n.close,
+    icon: Icons.close_rounded,
+    onPressed: onPressed,
   );
 }

@@ -166,8 +166,11 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
               child: NavigationToolbar(
                 leading: leave == null
                     ? null
-                    : _LeaveButton(
+                    : CupertinoSheetButton(
                         label: leave.label,
+                        icon: leave.label == context.l10n.back
+                            ? Icons.arrow_back_ios_new_rounded
+                            : Icons.close_rounded,
                         onPressed: leave._activate(context),
                       ),
                 middle: Semantics(
@@ -187,8 +190,9 @@ class _CupertinoFormSheet<T> extends StatelessWidget {
                 ),
                 trailing: primary == null
                     ? null
-                    : _PrimaryButton(
+                    : CupertinoSheetButton(
                         label: primary.label,
+                        prominent: true,
                         destructive: primary.isDestructive,
                         onPressed: primary._activate(context),
                       ),
@@ -249,104 +253,77 @@ class _FormCard extends StatelessWidget {
   );
 }
 
-/// 表单顶部按钮的底（docs/design/ios.md §4.7）：iOS 26 起是液态玻璃，主按钮的玻璃
-/// 着色；更早的系统是灰底与实底。高 44。
-///
-/// 按钮要放在里面：按下与停用时变淡的是内容，玻璃不能改透明度。
-class CupertinoSheetButtonSurface extends StatelessWidget {
-  const CupertinoSheetButtonSurface({
+/// 表单与面板顶部的按钮（docs/design/ios.md §4.7），高 44：[icon] 的圆钮，或文字胶囊。
+/// iOS 26 起是系统按钮，符号画在玻璃里，表单移动时两者不会错开；更早的系统是灰底，
+/// 主按钮为实底。
+class CupertinoSheetButton extends StatelessWidget {
+  const CupertinoSheetButton({
     super.key,
-    this.color,
-    required this.child,
-  });
-
-  /// 主按钮的颜色；停用时传 null，玻璃不着色。
-  final Color? color;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 44,
-    child: AppNativeControls.of(context)
-        ? CupertinoGlassSurface(
-            radius: 22,
-            capsule: true,
-            tint: color,
-            child: child,
-          )
-        : DecoratedBox(
-            decoration: ShapeDecoration(
-              color:
-                  color ??
-                  c.CupertinoColors.secondarySystemFill.resolveFrom(context),
-              shape: const StadiumBorder(),
-            ),
-            child: child,
-          ),
-  );
-}
-
-class _LeaveButton extends StatelessWidget {
-  const _LeaveButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => CupertinoSheetButtonSurface(
-    child: _CupertinoPressable(
-      onPressed: onPressed,
-      child: SizedBox.square(
-        dimension: 44,
-        child: AppIcon(
-          label == context.l10n.back
-              ? Icons.arrow_back_ios_new_rounded
-              : Icons.close_rounded,
-          size: 20,
-          color: AppColors.of(context).text,
-          semanticLabel: label,
-        ),
-      ),
-    ),
-  );
-}
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({
     required this.label,
-    required this.destructive,
+    this.icon,
+    this.prominent = false,
+    this.destructive = false,
     required this.onPressed,
   });
 
   final String label;
+  final IconData? icon;
+
+  /// 主按钮：强调色底、白字；[destructive] 时为红底。
+  final bool prominent;
   final bool destructive;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
+    if (AppNativeControls.of(context)) {
+      return NativeBarButtons._withNodes(context, [
+        AppBarItem(
+          label: label,
+          icon: icon,
+          text: icon == null ? label : null,
+          prominent: prominent,
+          destructive: destructive,
+          onPressed: onPressed,
+        ),
+      ]);
+    }
+    final filled = prominent && onPressed != null;
     final colors = AppColors.of(context);
-    return CupertinoSheetButtonSurface(
-      color: !enabled
-          ? null
-          : destructive
-          ? AppleColors.red.resolveFrom(context)
-          : colors.accent,
+    final color = filled ? Colors.white : colors.text;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: !filled
+            ? c.CupertinoColors.secondarySystemFill.resolveFrom(context)
+            : destructive
+            ? AppleColors.red.resolveFrom(context)
+            : colors.accent,
+        shape: const StadiumBorder(),
+      ),
       child: _CupertinoPressable(
         onPressed: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 17,
-              height: 22 / 17,
-              letterSpacing: 0,
-              fontWeight: systemWeight(context, FontWeight.w500),
-              color: enabled ? Colors.white : colors.text,
-            ),
-          ),
+        child: SizedBox(
+          width: icon == null ? null : 44,
+          height: 44,
+          child: icon == null
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 22 / 17,
+                        letterSpacing: 0,
+                        fontWeight: systemWeight(context, FontWeight.w500),
+                        color: color,
+                      ),
+                    ),
+                  ),
+                )
+              : AppIcon(icon!, size: 20, color: color, semanticLabel: label),
         ),
       ),
     );

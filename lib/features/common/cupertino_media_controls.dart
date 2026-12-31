@@ -406,41 +406,6 @@ class CupertinoSheetHeader extends StatelessWidget {
   );
 }
 
-/// 表单顶部的按钮：圆形图标，或不带 [icon] 时为文字胶囊。高 44。
-class CupertinoSheetButton extends StatelessWidget {
-  const CupertinoSheetButton({
-    super.key,
-    required this.label,
-    this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconTheme.merge(
-    data: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
-    child: CupertinoSheetButtonSurface(
-      child: CupertinoControlButton(
-        label: label,
-        onPressed: onPressed,
-        child: switch (icon) {
-          final icon? => SizedBox.square(
-            dimension: 44,
-            child: AppIcon(icon, size: 20),
-          ),
-          null => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(label, style: const TextStyle(fontSize: 15)),
-          ),
-        },
-      ),
-    ),
-  );
-}
-
 /// 表单里可滚动的内容，左右边距 16，下方留出安全区。
 class CupertinoSheetBody extends StatelessWidget {
   const CupertinoSheetBody({
