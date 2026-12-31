@@ -546,6 +546,11 @@ void main() {
       expect(capsule.left - tester.getRect(buttons.at(1)).right, 12);
       expect((add.icon?.name, add.config.style), ('plus', CNButtonStyle.plain));
       expect(more.buttonStyle, CNButtonStyle.plain);
+      // 原生按钮在圆角裁剪里时，右滑返回会浮在当前页上（Flutter 3.47）。
+      expect(
+        find.ancestor(of: buttons.at(2), matching: find.byType(ClipRRect)),
+        findsNothing,
+      );
       expect(tester.getCenter(buttons.at(2)).dx, capsule.left + 24);
       expect(
         tester.getCenter(find.byType(CNPopupMenuButton)).dx,
