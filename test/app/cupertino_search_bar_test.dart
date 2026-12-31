@@ -55,7 +55,11 @@ void main() {
   final text = TextEditingController();
   tearDownAll(text.dispose);
 
-  Future<List<String>> pump(WidgetTester tester, {bool native = true}) async {
+  Future<List<String>> pump(
+    WidgetTester tester, {
+    bool native = true,
+    bool bar = true,
+  }) async {
     text.clear();
     tester.view.physicalSize = const Size(390, 844);
     tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
@@ -78,7 +82,9 @@ void main() {
               // 与外壳相同：页面在标签栏所在的 Scaffold 里。
               home: Scaffold(
                 extendBody: true,
-                bottomNavigationBar: const SizedBox(height: tabBar),
+                bottomNavigationBar: bar
+                    ? const SizedBox(height: tabBar)
+                    : null,
                 body: CupertinoGroupedPage.slivers(
                   title: '第三方许可证',
                   gap: 12,
@@ -161,6 +167,37 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
     await tester.pumpAndSettle();
     expect(tester.getRect(field).bottom, 844 - tabBar);
+  });
+
+  testWidgets('没有标签栏时离屏幕左、右、下边 28；键盘升起时过渡到页边距', (tester) async {
+    await pump(tester, bar: false);
+    const rest = Rect.fromLTRB(28, 844 - 28 - 48, 390 - 28, 844 - 28);
+    expect(tester.getRect(field), rest);
+    await shot(tester, 'rest-no-bar');
+    await tester.tap(input);
+    var last = rest;
+    for (var height = 0.0; height <= 336; height += 12) {
+      tester.view.padding = FakeViewPadding(
+        top: 54,
+        bottom: height > 34 ? 0 : 34 - height,
+      );
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pump(const Duration(milliseconds: 16));
+      final rect = tester.getRect(field);
+      expect(rect.bottom, lessThanOrEqualTo(last.bottom));
+      expect(rect.left, lessThanOrEqualTo(last.left));
+      expect(rect.bottom, lessThanOrEqualTo(844 - height));
+      last = rect;
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, 844 - 336 - 8);
+    expect(tester.getRect(field).left, 16);
+    await shot(tester, 'keyboard-no-bar');
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.padding = const FakeViewPadding(top: 54, bottom: 34);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, rest.bottom);
   });
 
   testWidgets('点开出现 ✕；有文字时收起键盘仍保留；点 ✕ 清空', (tester) async {
