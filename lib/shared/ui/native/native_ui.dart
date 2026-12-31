@@ -25,6 +25,13 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeContentUnavailable,
         BloomNativeContextAction,
         BloomNativeContextMenu,
+        BloomNativeDisclosureGroup,
+        BloomNativeKeyboard,
+        BloomNativeLabeledContent,
+        BloomNativeSwipeActions,
+        BloomNativeTextCapitalization,
+        BloomNativeTextField,
+        BloomNativeTextInputContentType,
         BloomNativeEffects,
         BloomNativeLayout,
         BloomNativeLazyGrid,
@@ -80,6 +87,43 @@ abstract class NativePage {
   BloomNativeNode build(BuildContext context, WidgetRef ref);
 
   void dispose() {}
+}
+
+/// 标签页里用系统导航换页的一页。
+abstract class NativeStackPage extends NativePage {
+  List<String> _path = const [];
+  final _visited = <String>{};
+
+  List<String> get path => _path;
+
+  /// 换到 [value]，系统按推入或返回播放动画。
+  void go(List<String> value) => update(() {
+    _visited.addAll(value);
+    _path = value;
+  });
+
+  /// 在当前页上推入 [route]。
+  void push(String route) => go([..._path, route]);
+
+  /// [destinations] 为各页的标题与内容。内容在第一次打开时才描述，之后一直保留：
+  /// 返回动画期间页面还看得见。
+  BloomNativeNode stack({
+    required BloomNativeNode root,
+    required Map<String, (String, BloomNativeNode Function())> destinations,
+    ValueChanged<List<String>>? onPath,
+  }) => BloomNativeNavigationStack(
+    path: _path,
+    onPathChanged: (value) {
+      go(value);
+      onPath?.call(value);
+    },
+    root: root,
+    destinations: {
+      for (final MapEntry(:key, value: (title, build)) in destinations.entries)
+        key: (_visited.contains(key) ? build() : BloomNativeSpacer())
+            .navigationTitle(title, largeTitle: false),
+    },
+  );
 }
 
 /// 页面左右边距，与系统列表、大标题的左边对齐。
@@ -346,3 +390,92 @@ double nativeContentWidth(BuildContext context) =>
     MediaQuery.sizeOf(context).width -
     MediaQuery.paddingOf(context).horizontal -
     2 * nativePageInset;
+
+/// 带方形封面的列表行：作品名、一行说明，右侧可有值；[progress] 为进度条。
+BloomNativeNode nativeItemLabel(
+  BuildContext context,
+  WidgetRef ref, {
+  required String sourceId,
+  required String? cover,
+  Headers? headers,
+  required String title,
+  required String subtitle,
+  String? value,
+  double? progress,
+  bool chevron = false,
+  bool? selected,
+}) => BloomNativeRow(
+  children: [
+    if (selected != null)
+      BloomNativeSymbol(
+        selected ? 'checkmark.circle.fill' : 'circle',
+        size: 22,
+        color:
+            (selected
+                    ? CupertinoColors.systemBlue
+                    : CupertinoColors.tertiaryLabel)
+                .resolveFrom(context),
+      ),
+    nativeCover(
+      context,
+      ref,
+      sourceId: sourceId,
+      url: cover,
+      headers: headers,
+      width: 56,
+      height: 56,
+      radius: 6,
+    ),
+    BloomNativeColumn(
+      spacing: 3,
+      children: [
+        BloomNativeText(title, maxLines: 1),
+        BloomNativeText(
+          subtitle,
+          style: BloomNativeTextStyle.footnote,
+          secondary: true,
+          maxLines: 2,
+        ),
+        if (progress != null)
+          BloomNativeProgress(value: progress.clamp(0.0, 1.0)),
+      ],
+    ),
+    BloomNativeSpacer(),
+    if (value != null)
+      BloomNativeText(
+        value,
+        style: BloomNativeTextStyle.subheadline,
+        secondary: true,
+        maxLines: 1,
+      ),
+    if (chevron)
+      BloomNativeSymbol(
+        'chevron.forward',
+        size: 14,
+        color: CupertinoColors.tertiaryLabel.resolveFrom(context),
+      ),
+  ],
+);
+
+/// 表单里的输入行：左侧为名称，右侧输入。
+BloomNativeNode nativeFieldRow({
+  required String label,
+  required String value,
+  required ValueChanged<String>? onChanged,
+  String placeholder = '',
+  bool secure = false,
+  BloomNativeKeyboard keyboard = BloomNativeKeyboard.text,
+  BloomNativeTextInputContentType? contentType,
+}) => BloomNativeLabeledContent(
+  title: label,
+  child: BloomNativeTextField(
+    placeholder: placeholder,
+    value: value,
+    onChanged: onChanged,
+    secure: secure,
+    autocorrect: false,
+    keyboard: keyboard,
+    capitalization: BloomNativeTextCapitalization.none,
+    contentType: contentType,
+  ),
+);

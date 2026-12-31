@@ -10,6 +10,7 @@ import '../../shared/theme/app_tokens.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/common.dart';
 import '../../sources/registry/providers.dart';
@@ -20,6 +21,8 @@ import '../video/player/video_playlist.dart' show formatPlaybackPosition;
 import 'open_item.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/source_error_text.dart';
+
+part 'native_history.dart';
 
 /// 「我的 › 历史」（architecture §4.7）：最近阅读与观看，点击从记录的进度继续。
 class HistoryPage extends ConsumerWidget {
@@ -173,7 +176,7 @@ class HistoryPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+  static Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
     final style = AppPlatformStyle.of(context);
     final material = style == AppPlatformStyle.material;
     final cupertino = style == AppPlatformStyle.cupertino;

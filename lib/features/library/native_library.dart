@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -16,12 +15,12 @@ import '../common/cover_action.dart';
 import '../common/search_item_grid.dart';
 import '../sources/import_source_dialog.dart';
 import '../sources/labels.dart';
-import 'history_page.dart' show fluentHistoryProgressLabel;
+import 'history_page.dart' show fluentHistoryProgressLabel, nativeHistory;
 import 'library_routes.dart';
 import 'open_item.dart';
 
 /// 「收藏」（docs/design/ios.md §13）：继续、类型筛选与封面网格。
-class NativeLibraryPage extends NativePage {
+class NativeLibraryPage extends NativeStackPage {
   static const _recent = 10;
 
   MediaType? _type;
@@ -105,49 +104,58 @@ class NativeLibraryPage extends NativePage {
       content = nativeInset(width, _grid(context, ref, entries, width));
     }
 
-    return BloomNativeNavigation(
-      title: context.l10n.library,
+    return stack(
+      destinations: {
+        LibraryRoutes.history: (
+          context.l10n.history,
+          () => nativeHistory(context, ref),
+        ),
+      },
       // 只有空状态时不滚动，提示由系统放在页面中间。
-      child: all != null && all.isEmpty && recent.isEmpty
-          ? content
-          : nativeScrollPage([
-              if (recent.isNotEmpty) ...[
-                nativeInset(
-                  width,
-                  nativeSectionHeader(
-                    title: context.l10n.resume,
-                    actionLabel: context.l10n.allHistory,
-                    onAction: () => context.push(LibraryRoutes.history),
-                  ),
-                ),
-                nativeShelf(
-                  spacing: 12,
-                  children: [
-                    for (final p in recent) _continue(context, ref, p),
-                  ],
-                ),
-              ],
-              if (all != null && all.isNotEmpty)
-                nativeInset(
-                  width,
-                  // 类型用枚举本身，「全部」为 false、「已下载」为 true。
-                  nativeSegments<Object>(
-                    label: context.l10n.library,
-                    options: [
-                      (false, context.l10n.all),
-                      for (final t in MediaType.values.where(types.contains))
-                        (t, t.label(context.l10n)),
-                      (true, context.l10n.downloaded),
-                    ],
-                    selected: selected,
-                    onSelected: (value) => update(() {
-                      _type = value is MediaType ? value : null;
-                      _downloaded = value == true;
-                    }),
-                  ),
-                ),
-              content,
-            ]),
+      root:
+          (all != null && all.isEmpty && recent.isEmpty
+                  ? content
+                  : nativeScrollPage([
+                      if (recent.isNotEmpty) ...[
+                        nativeInset(
+                          width,
+                          nativeSectionHeader(
+                            title: context.l10n.resume,
+                            actionLabel: context.l10n.allHistory,
+                            onAction: () => push(LibraryRoutes.history),
+                          ),
+                        ),
+                        nativeShelf(
+                          spacing: 12,
+                          children: [
+                            for (final p in recent) _continue(context, ref, p),
+                          ],
+                        ),
+                      ],
+                      if (all != null && all.isNotEmpty)
+                        nativeInset(
+                          width,
+                          // 类型用枚举本身，「全部」为 false、「已下载」为 true。
+                          nativeSegments<Object>(
+                            label: context.l10n.library,
+                            options: [
+                              (false, context.l10n.all),
+                              for (final t in MediaType.values.where(
+                                types.contains,
+                              ))
+                                (t, t.label(context.l10n)),
+                              (true, context.l10n.downloaded),
+                            ],
+                            selected: selected,
+                            onSelected: (value) => update(() {
+                              _type = value is MediaType ? value : null;
+                              _downloaded = value == true;
+                            }),
+                          ),
+                        ),
+                      content,
+                    ]))
+              .navigationTitle(context.l10n.library),
     );
   }
 

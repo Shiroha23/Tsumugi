@@ -18,6 +18,8 @@ import '../../shared/ui/cupertino_motion.dart';
 import '../../shared/ui/cupertino_tab_bar_visibility.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
+import '../../shared/ui/native/native_source_error.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/skeleton.dart';
@@ -38,6 +40,7 @@ import '../../shared/export/export_models.dart';
 
 part 'cupertino_downloads.dart';
 part 'material_downloads.dart';
+part 'native_downloads.dart';
 
 /// Windows「下载」页的列表：下载的条目，点击进入章节状态页（architecture §4.5）。
 class DownloadsList extends ConsumerWidget {

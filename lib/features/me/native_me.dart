@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -10,26 +9,43 @@ import '../../shared/sync/providers.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../shared/video/video_settings.dart';
 import '../../shared/webview/open_in_browser.dart';
-import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
+import '../downloads/downloads_view.dart'
+    show NativeDownloads, formatBytes, listenDownloadUsage, nativeDownloadItem;
+import '../library/history_page.dart' show nativeHistory;
 import '../settings/about/about_page.dart';
+import '../settings/about/native_license_pages.dart';
+import '../settings/sync/native_sync.dart';
 import 'me_routes.dart';
 
 /// 「我的」与它下面的设置页（docs/design/ios.md §13）。
-///
-/// 还没有 SwiftUI 版的下级页（历史、下载、同步、许可证）打开 Flutter 页面。
-class NativeMePage extends NativePage {
-  List<String> _path = const [];
+class NativeMePage extends NativeStackPage {
+  static const _downloadItem = '${MeRoutes.downloads}/item';
+  static const _license = '${MeRoutes.licenses}/package';
+
+  late final _downloads = NativeDownloads(
+    onOpen: (item) {
+      _item = item;
+      push(_downloadItem);
+    },
+  )..onChanged = _changed;
+  late final _licenses = NativeLicensesPage(
+    onOpen: (package) {
+      _package = package;
+      push(_license);
+    },
+  )..onChanged = _changed;
+  late final _sync = NativeSyncPage()..onChanged = _changed;
+
+  /// 正在看的作品与许可证。
+  DownloadItem? _item;
+  String _package = '';
+
   VideoSettings? _video;
   bool _savingVideo = false;
   bool _videoFailed = false;
   String? _copied;
 
-  void _onPath(WidgetRef ref, List<String> path) {
-    if (path.contains(MeRoutes.video) && !_path.contains(MeRoutes.video)) {
-      _loadVideo(ref);
-    }
-    update(() => _path = path);
-  }
+  void _changed() => onChanged();
 
   Future<void> _loadVideo(WidgetRef ref) async {
     final settings = await ref.read(videoSettingsStoreProvider).load();
@@ -70,30 +86,42 @@ class NativeMePage extends NativePage {
   }
 
   @override
-  BloomNativeNode build(BuildContext context, WidgetRef ref) =>
-      BloomNativeNavigationStack(
-        path: _path,
-        onPathChanged: (path) => _onPath(ref, path),
-        root: _root(context, ref).navigationTitle(context.l10n.me),
-        destinations: {
-          MeRoutes.appearance: _appearance(
+  BloomNativeNode build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return stack(
+      root: _root(context, ref).navigationTitle(l10n.me),
+      onPath: (path) {
+        if (path.contains(MeRoutes.video)) _loadVideo(ref).ignore();
+      },
+      // 键固定不变：系统在键变化时会退回第一页。
+      destinations: {
+        MeRoutes.history: (l10n.history, () => nativeHistory(context, ref)),
+        MeRoutes.downloads: (
+          l10n.downloads,
+          () => _downloads.build(context, ref),
+        ),
+        _downloadItem: (
+          _item?.item.title ?? '',
+          () => nativeDownloadItem(
             context,
             ref,
-          ).navigationTitle(context.l10n.appearance, largeTitle: false),
-          MeRoutes.language: _language(
-            context,
-            ref,
-          ).navigationTitle(context.l10n.language, largeTitle: false),
-          MeRoutes.video: _videoPage(
-            context,
-            ref,
-          ).navigationTitle(context.l10n.video, largeTitle: false),
-          MeRoutes.about: _about(
-            context,
-            ref,
-          ).navigationTitle(context.l10n.about, largeTitle: false),
-        },
-      );
+            _item!,
+            onDeleted: () => go(const [MeRoutes.downloads]),
+          ),
+        ),
+        MeRoutes.appearance: (l10n.appearance, () => _appearance(context, ref)),
+        MeRoutes.language: (l10n.language, () => _language(context, ref)),
+        MeRoutes.video: (l10n.video, () => _videoPage(context, ref)),
+        MeRoutes.sync: (l10n.webdavSync, () => _sync.build(context, ref)),
+        MeRoutes.about: (l10n.about, () => _about(context, ref)),
+        MeRoutes.licenses: (
+          l10n.thirdPartyLicenses,
+          () => _licenses.build(context, ref),
+        ),
+        _license: (_package, () => nativeLicense(ref, _package)),
+      },
+    );
+  }
 
   BloomNativeNode _root(BuildContext context, WidgetRef ref) {
     // 本页一直保留，下载增删后要重新统计。
@@ -114,28 +142,12 @@ class NativeMePage extends NativePage {
       route: route,
       label: nativeRowLabel(context, icon: icon, title: title, value: value),
     );
-    BloomNativeNode push(
-      IconData icon,
-      String title,
-      String route, [
-      String? value,
-    ]) => nativeActionRow(
-      title: title,
-      label: nativeRowLabel(
-        context,
-        icon: icon,
-        title: title,
-        value: value,
-        chevron: true,
-      ),
-      onTap: () => context.push(route),
-    );
     return BloomNativeList(
       children: [
         BloomNativeSection(
           children: [
-            push(Icons.history_rounded, context.l10n.history, MeRoutes.history),
-            push(
+            link(Icons.history_rounded, context.l10n.history, MeRoutes.history),
+            link(
               Icons.download_rounded,
               context.l10n.downloads,
               MeRoutes.downloads,
@@ -166,7 +178,7 @@ class NativeMePage extends NativePage {
               context.l10n.video,
               MeRoutes.video,
             ),
-            push(
+            link(
               Icons.sync_rounded,
               context.l10n.webdavSync,
               MeRoutes.sync,
@@ -275,14 +287,12 @@ class NativeMePage extends NativePage {
           children: [
             link(context.l10n.sourceRepository, sourceRepositoryUrl),
             link(context.l10n.nativeSources, releasesUrl),
-            nativeActionRow(
-              title: context.l10n.thirdPartyLicenses,
+            nativeLinkRow(
+              route: MeRoutes.licenses,
               label: nativeRowLabel(
                 context,
                 title: context.l10n.thirdPartyLicenses,
-                chevron: true,
               ),
-              onTap: () => context.push(MeRoutes.licenses),
             ),
           ],
         ),

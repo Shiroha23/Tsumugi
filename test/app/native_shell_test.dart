@@ -8,6 +8,7 @@ import 'package:tsumugi/features/library/history_page.dart';
 import 'package:tsumugi/features/search/search_controller.dart';
 import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
+import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/shared/ui/native/native_covers.dart';
 import 'package:tsumugi/shared/ui/native/native_ui.dart';
@@ -88,6 +89,14 @@ void main() {
     return app;
   }
 
+  /// 含有 [route] 这一页的导航。
+  Map<String, Object?> stackOf(WidgetTester tester, String route) =>
+      nodes(tester).firstWhere(
+        (n) =>
+            n['type'] == 'navigationStack' &&
+            ((n['props']! as Map)['routes']! as List).contains(route),
+      );
+
   String selected(WidgetTester tester) =>
       (node(tester, 'tabs')['props']! as Map)['value'] as String;
 
@@ -105,10 +114,10 @@ void main() {
 
   testWidgets('外观在系统导航里打开，选择后保存并切换深浅色', (tester) async {
     final app = await pump(tester);
-    await send(tester, node(tester, 'navigationStack'), 'path', [
+    await send(tester, stackOf(tester, '/me/appearance'), 'path', [
       '/me/appearance',
     ]);
-    expect((node(tester, 'navigationStack')['props']! as Map)['path'], [
+    expect((stackOf(tester, '/me/appearance')['props']! as Map)['path'], [
       '/me/appearance',
     ]);
     await send(tester, node(tester, 'button', 'label', '深色'), 'press');
@@ -121,19 +130,84 @@ void main() {
 
   testWidgets('没有换的页面盖在外壳上打开，返回后回到原来的标签', (tester) async {
     final app = await pump(tester);
-    app.router.go('/me');
-    await tester.pumpAndSettle();
-    await send(tester, node(tester, 'button', 'label', '历史'), 'press');
-    expect(find.byType(HistoryPage), findsOneWidget);
-    app.router.pop();
-    await tester.pumpAndSettle();
-    expect(find.byType(HistoryPage), findsNothing);
-    expect(selected(tester), 'me');
-
     app.router.go('/sources');
     await tester.pumpAndSettle();
     await send(tester, node(tester, 'button', 'label', '管理'), 'press');
     expect(find.byType(SourcesPage), findsOneWidget);
+    app.router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(SourcesPage), findsNothing);
+    expect(selected(tester), 'sources');
+    await app.dispose(tester);
+  });
+
+  testWidgets('历史在系统导航里打开，返回后内容还在，可删除', (tester) async {
+    final app = await pump(
+      tester,
+      seed: (app) => app.container
+          .read(historyRepositoryProvider)
+          .recordProgress(
+            const LibraryItem(
+              sourceId: 'example',
+              itemId: 'a',
+              mediaType: MediaType.comic,
+              title: '漫画甲',
+            ),
+            unitId: 'u1',
+            unitTitle: '第 1 话',
+          ),
+    );
+    app.router.go('/me');
+    await tester.pumpAndSettle();
+    // 没打开过的页不描述内容。
+    expect(nodes(tester).where((n) => n['type'] == 'swipeActions'), isEmpty);
+    await send(tester, stackOf(tester, '/me/history'), 'path', ['/me/history']);
+    expect(
+      nodes(tester).where((n) => n['type'] == 'swipeActions'),
+      hasLength(1),
+    );
+    await send(tester, stackOf(tester, '/me/history'), 'path', <String>[]);
+    expect(
+      nodes(tester).where((n) => n['type'] == 'swipeActions'),
+      hasLength(1),
+    );
+    expect(find.byType(HistoryPage), findsNothing);
+    await send(tester, node(tester, 'swipeActions'), 'select', 'delete');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(nodes(tester).where((n) => n['type'] == 'swipeActions'), isEmpty);
+    await app.dispose(tester);
+  });
+
+  testWidgets('下载、同步、许可证都在系统导航里', (tester) async {
+    final app = await pump(tester);
+    app.router.go('/me');
+    await tester.pumpAndSettle();
+    await send(tester, stackOf(tester, '/me/history'), 'path', [
+      '/me/downloads',
+    ]);
+    expect(node(tester, 'contentUnavailable', 'title', '还没有下载'), isNotNull);
+
+    await send(tester, stackOf(tester, '/me/history'), 'path', ['/me/sync']);
+    await send(
+      tester,
+      node(tester, 'textField', 'placeholder', 'https://dav.example.com/'),
+      'change',
+      'https://dav.example.com/',
+    );
+    expect(
+      (node(tester, 'button', 'label', '保存')['props']! as Map)['enabled'],
+      isTrue,
+    );
+    expect(
+      nodes(tester).where(
+        (n) =>
+            n['type'] == 'textField' && (n['props']! as Map)['secure'] == true,
+      ),
+      hasLength(1),
+    );
     await app.dispose(tester);
   });
 
