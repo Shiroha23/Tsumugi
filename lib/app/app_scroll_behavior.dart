@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/ui/platform_style.dart';
 
-/// Android Material 使用拉伸越界。
+/// iOS 滚到头回弹，Android 用拉伸越界，Windows 到头即停。
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics());
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics())
+      : const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics());
 
   @override
   Widget buildOverscrollIndicator(

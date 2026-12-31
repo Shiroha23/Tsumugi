@@ -603,6 +603,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
       }
       final trailer = page >= count;
       _setPage(trailer ? count - 1 : page, trailer: trailer);
+      // iOS 拉过末尾时内容会回弹，没有越界通知。
+      if (n.dragDetails != null &&
+          n.metrics.pixels > n.metrics.maxScrollExtent &&
+          _userDirection == ScrollDirection.reverse) {
+        _nextChapterIntent();
+      }
     } else if (n is OverscrollNotification &&
         n.overscroll > 0 &&
         _userDirection == ScrollDirection.reverse) {
@@ -1164,7 +1170,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> {
                     zoom: _verticalZoom,
                     zoomViewport: viewportContext,
                     controller: _scrollController,
-                    physics: const ClampingScrollPhysics(),
                     scrollCacheExtent: const ScrollCacheExtent.viewport(1),
                     itemCount: count + 1,
                     itemExtentBuilder: (i, _) => _extentOf(i, count),
@@ -1228,7 +1233,6 @@ class _VerticalReaderList extends ListView {
   _VerticalReaderList({
     super.key,
     super.controller,
-    super.physics,
     super.scrollCacheExtent,
     required super.itemCount,
     required super.itemExtentBuilder,
