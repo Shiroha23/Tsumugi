@@ -1,9 +1,13 @@
 // iPad 的侧边栏与顶部标签栏（docs/design/ios.md §3.3）。
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/app.dart';
@@ -14,9 +18,11 @@ import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/search/search_routes.dart';
 import 'package:tsumugi/features/source_home/source_home_routes.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
+import 'package:tsumugi/shared/theme/cupertino_tokens.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/cupertino_pad.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 
 import '../features/app_harness.dart';
@@ -25,6 +31,12 @@ import '../tooltip_finder.dart';
 
 const _a = 'com.example.a';
 const _b = 'com.example.b';
+
+/// 非空时写成 PNG，供人工查看；字体参数同 cupertino_verification_test。
+const _shotDir = String.fromEnvironment('SHOT_DIR');
+const _shotFont = String.fromEnvironment('SHOT_FONT');
+const _shotIcons = String.fromEnvironment('SHOT_ICONS');
+
 const _landscape = Size(1180, 820);
 const _portrait = Size(820, 1180);
 
@@ -41,6 +53,7 @@ Future<AppHarness> _open(
   Size size = _landscape,
   bool native = false,
   String? location,
+  List<Override> overrides = const [],
 }) async {
   tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
   tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 20);
@@ -48,17 +61,37 @@ Future<AppHarness> _open(
     FakeFactory(FakeSource.new),
     style: AppPlatformStyle.cupertino,
     nativeControls: native,
-    overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
+    overrides: [
+      repositoryUpdateSchedulerProvider.overrideWith((ref) {}),
+      ...overrides,
+    ],
   );
   await app.install(tester, [
     fakeManifestJson(_a, name: '示例漫画', explore: true),
     fakeManifestJson(_b, name: '另一个源', explore: true),
   ]);
   if (location != null) app.router.go(location);
-  await app.pump(tester, size: size, app: const TsumugiApp());
+  await app.pump(
+    tester,
+    size: size,
+    app: const RepaintBoundary(key: ValueKey('shot'), child: TsumugiApp()),
+  );
   // 控件包在调试模式下等 500 ms 才创建原生视图。
   if (native) await tester.pump(const Duration(milliseconds: 500));
   return app;
+}
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  if (_shotDir.isEmpty) return;
+  await tester.runAsync(() async {
+    final image = await tester
+        .renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('shot')))
+        .toImage();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('$_shotDir/$name.png');
+    await file.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+  });
 }
 
 String _path(AppHarness app) =>
@@ -73,6 +106,20 @@ double _inset(WidgetTester tester) =>
 
 void main() {
   final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+  setUpAll(() async {
+    if (_shotFont.isEmpty) return;
+    for (final (family, path) in [
+      ('Roboto', _shotFont),
+      (appleSystemFont, _shotFont),
+      (Icons.close.fontFamily!, _shotIcons),
+    ]) {
+      final bytes = File(path).readAsBytesSync();
+      final loader = FontLoader(family)
+        ..addFont(Future.value(ByteData.sublistView(bytes)));
+      await loader.load();
+    }
+  });
 
   test('地址对应的导航项', () {
     PadItem? item(String path) => padEntryOf(path)?.item;
@@ -205,6 +252,159 @@ void main() {
     expect(find.text('设置'), findsNWidgets(2));
     expect(find.text('下载'), findsOneWidget);
     semantics.dispose();
+    await app.dispose(tester);
+  }, variant: ios);
+
+  for (final native in [false, true]) {
+    for (final size in [_landscape, _portrait]) {
+      final sidebar = size == _landscape;
+      testWidgets('${native ? 'iOS 26' : '旧系统'}：大标题随内容收起成行内标题，'
+          '${sidebar ? '有侧边栏时居中' : '有标签栏时靠左'}', (tester) async {
+        // 放大字号，让这一页一屏放不下。
+        tester.platformDispatcher.textScaleFactorTestValue = 3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = await _open(
+          tester,
+          size: Size(size.width, 830),
+          native: native,
+          location: MeRoutes.root,
+        );
+        final inline = find.byKey(const ValueKey('inline-title'));
+        expect(inline, findsNothing);
+        final list = find.byType(CustomScrollView).last;
+        final title = find.text(sidebar ? '设置' : '我的').hitTestable();
+        await _shot(tester, 'pad-title-$native-$sidebar-0');
+        final gesture = await tester.startGesture(tester.getCenter(list));
+        await gesture.moveBy(const Offset(0, -30));
+        await gesture.moveBy(const Offset(0, -60));
+        await tester.pump();
+        expect(inline, findsNothing);
+        await gesture.moveBy(const Offset(0, -80));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await _shot(tester, 'pad-title-$native-$sidebar-1');
+        await tester.pump(const Duration(milliseconds: 200));
+        final text = find.descendant(of: inline, matching: find.byType(Text));
+        final rect = tester.getRect(text.first);
+        expect(rect.center.dy, 24 + 22);
+        if (sidebar) {
+          expect(
+            rect.center.dx,
+            moreOrLessEquals((320 + 1180) / 2, epsilon: 1),
+          );
+        } else {
+          expect(rect.left, 66);
+          expect(rect.right, lessThan(tester.getRect(_tabs).left));
+        }
+        await _shot(tester, 'pad-title-$native-$sidebar-2');
+        await gesture.moveBy(const Offset(0, 400));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(inline, findsNothing);
+        expect(title, findsWidgets);
+        await app.dispose(tester);
+      }, variant: ios);
+    }
+  }
+
+  testWidgets('有可更新的源时，侧边栏「源管理」右侧显示数量', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final entry = RepositoryEntry(
+      id: _a,
+      name: '示例漫画',
+      type: MediaType.comic,
+      version: '1.1.0',
+      apiVersion: 1,
+      url: Uri.https('example.com', '/a.json'),
+      sha256: '0' * 64,
+    );
+    final repository = SubscribedRepository(
+      url: 'https://example.com/index.json',
+      name: '示例仓库',
+      addedAt: DateTime.utc(2026),
+      index: RepositoryIndex(
+        url: Uri.https('example.com', '/index.json'),
+        repoVersion: 1,
+        name: '示例仓库',
+        entries: [entry],
+        rawJson: '',
+        sha256: '0' * 64,
+      ),
+    );
+    final app = await _open(
+      tester,
+      overrides: [
+        sourceRepositoryStatusProvider.overrideWithValue({
+          _a: SourceUpdateAvailable(repository, entry),
+        }),
+      ],
+    );
+    final row = _row('manage');
+    expect(find.descendant(of: row, matching: find.text('1')), findsOne);
+    expect(find.bySemanticsLabel('源管理，1 个可更新'), findsOne);
+    await _shot(tester, 'pad_updates');
+    semantics.dispose();
+    await app.dispose(tester);
+  }, variant: ios);
+
+  testWidgets('去过源再回来，停在原来的滚动位置；手指按下后不再恢复', (tester) async {
+    // 放大字号，让「设置」一屏放不下。
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await _open(tester, size: const Size(1180, 620));
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(Scaffold).last,
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                ),
+              )
+              .last,
+        )
+        .position;
+    Future<void> reveal(String row) => tester.dragUntilVisible(
+      _row(row),
+      _sidebar,
+      Offset(0, row == 'me' ? -150 : 150),
+    );
+    Future<void> open(String row) async {
+      await reveal(row);
+      await tester.pumpAndSettle();
+      await tester.tap(_row(row));
+      await tester.pumpAndSettle();
+    }
+
+    await open('me');
+    expect(position().maxScrollExtent, greaterThan(40));
+    position().jumpTo(40);
+    await tester.pump();
+
+    // 源不在标签的外壳里，进去后「设置」整页被移除。
+    await open('source-$_b');
+    expect(_path(app), SourceHomeRoutes.path(_b));
+    expect(find.text('外观', skipOffstage: false), findsNothing);
+    await open('me');
+    expect(_path(app), MeRoutes.root);
+    expect(position().pixels, 40);
+
+    // 从下级页离开，不改这一项记下的位置。
+    app.router.push(MeRoutes.about).ignore();
+    await tester.pumpAndSettle();
+    await open('source-$_b');
+    await open('me');
+    expect(position().pixels, 40);
+
+    await open('source-$_b');
+    await reveal('me');
+    await tester.pumpAndSettle();
+    await tester.tap(_row('me'));
+    final touch = await tester.startGesture(const Offset(800, 450));
+    await tester.pumpAndSettle();
+    expect(position().pixels, 0);
+    await touch.up();
     await app.dispose(tester);
   }, variant: ios);
 

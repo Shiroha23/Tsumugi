@@ -15,9 +15,11 @@ import '../shared/theme/cupertino_tokens.dart';
 import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/cupertino_motion.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/ui/scroll_to_top.dart';
 import '../shared/ui/bold_text.dart';
 import '../shared/widgets/app_route_page.dart';
 import 'sidebar.dart';
+import '../sources/repository/providers.dart';
 import '../l10n/l10n.dart';
 
 /// 用户对侧边栏的切换，横屏与竖屏各记一个；没有切换过时为 null。只在本次运行内有效。
@@ -72,6 +74,21 @@ PadEntry? padEntryOf(String path) {
   return item == null ? null : (item: item, source: null);
 }
 
+/// [path] 正好是某一项的首页时的那一项；下级页为 null。
+PadEntry? _rootEntryOf(String path) {
+  final entry = padEntryOf(path);
+  return switch (entry?.item) {
+        PadItem.source => path == SourceHomeRoutes.path(entry!.source!),
+        PadItem.manage => path == SourcesRoutes.manage,
+        PadItem.downloads => path == MeRoutes.downloads,
+        PadItem.me => path == MeRoutes.root,
+        null => false,
+        _ => true,
+      }
+      ? entry
+      : null;
+}
+
 Iterable<String> _paths(List<RouteMatchBase> matches) sync* {
   for (final match in matches) {
     yield* switch (match) {
@@ -84,13 +101,53 @@ Iterable<String> _paths(List<RouteMatchBase> matches) sync* {
 
 /// iPad 的外壳（ios.md §3.3）：侧边栏与顶部标签栏固定不动，[child] 是内容的导航器。
 /// 手机布局原样显示 [child]。
-class CupertinoPadFrame extends ConsumerWidget {
+class CupertinoPadFrame extends ConsumerStatefulWidget {
   const CupertinoPadFrame({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CupertinoPadFrame> createState() => _CupertinoPadFrameState();
+}
+
+class _CupertinoPadFrameState extends ConsumerState<CupertinoPadFrame> {
+  /// 各项离开时的滚动位置。换到另一项时原来的页面会被移除，回来后滚到这里（§3.3）。
+  final _offsets = <PadEntry, double>{};
+
+  /// 正在等内容加载的那一次恢复；换项或手指按下就作废。
+  Object? _restoring;
+
+  /// 离开 [from]、进入 [location] 之前调用。[from] 停在下级页时为 null。
+  void _switchScroll(PadEntry? from, String location) {
+    final leaving = visibleScrollPosition(context, inner: true);
+    if (from != null) _offsets[from] = leaving?.pixels ?? 0;
+    _restoring = null;
+    final to = padEntryOf(location);
+    final offset = _offsets[to] ?? 0;
+    if (to == null || to == from || offset <= 0) return;
+    final token = _restoring = Object();
+    final waited = Stopwatch()..start();
+    void restore(Duration _) {
+      if (!mounted || _restoring != token) return;
+      final position = visibleScrollPosition(context, inner: true);
+      if (position != null &&
+          position != leaving &&
+          position.hasContentDimensions &&
+          position.maxScrollExtent >= offset) {
+        position.jumpTo(offset);
+        _restoring = null;
+      } else if (waited.elapsed < const Duration(seconds: 3)) {
+        // 内容还没加载出来，等下一次有画面更新时再试。
+        WidgetsBinding.instance.addPostFrameCallback(restore);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(restore);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = widget.child;
     final window = MediaQuery.sizeOf(context);
     if (!CupertinoPadScope.fits(window)) return child;
 
@@ -102,20 +159,22 @@ class CupertinoPadFrame extends ConsumerWidget {
         (landscape && tiles);
     void show(bool value) =>
         ref.read(padSidebarProvider.notifier).show(value, landscape: landscape);
-    // 浮在内容上的侧边栏选完就收起。
-    void pick(String location) {
-      if (!tiles && open) show(false);
-      AppPageRoute.switchPages(() => context.go(location));
-    }
-
     // 下级页不对应任何一项，沿页面栈找来时的那一项。
     PadEntry? entry;
-    for (final path in _paths(
+    final paths = _paths(
       GoRouter.of(context).routerDelegate.currentConfiguration.matches,
-    ).toList().reversed) {
+    ).toList();
+    for (final path in paths.reversed) {
       entry = padEntryOf(path);
       if (entry != null) break;
     }
+    // 浮在内容上的侧边栏选完就收起。
+    void pick(String location) {
+      if (!tiles && open) show(false);
+      _switchScroll(paths.isEmpty ? null : _rootEntryOf(paths.last), location);
+      AppPageRoute.switchPages(() => context.go(location));
+    }
+
     void search() {
       if (entry?.item == PadItem.search) {
         SearchFieldFocus.request();
@@ -146,7 +205,10 @@ class CupertinoPadFrame extends ConsumerWidget {
               tabsWidth: tabsWidth,
               child: ExcludeSemantics(
                 excluding: open && !tiles,
-                child: content!,
+                child: Listener(
+                  onPointerDown: (_) => _restoring = null,
+                  child: content,
+                ),
               ),
             ),
             if (shown < 1) ...[
@@ -263,11 +325,20 @@ class _PadSidebar extends ConsumerWidget {
     final all = ref.watch(exploreSourcesProvider).value ?? const [];
     final sources = fluentSidebarSources(all, all.length);
     final padding = MediaQuery.paddingOf(context);
+    final updates = ref
+        .watch(sourceRepositoryStatusProvider)
+        .values
+        .whereType<SourceUpdateAvailable>()
+        .length;
     Widget row(PadItem item, IconData icon, String label, VoidCallback onTap) =>
         _PadRow(
           key: ValueKey('sidebar-${item.name}'),
           icon: icon,
           label: label,
+          count: item == PadItem.manage ? updates : 0,
+          semanticLabel: item == PadItem.manage && updates > 0
+              ? context.l10n.manageSourcesUpdates(updates)
+              : null,
           selected: entry?.item == item,
           onPressed: onTap,
         );
@@ -379,10 +450,15 @@ class _PadRow extends StatelessWidget {
     this.icon,
     this.initial,
     required this.label,
+    this.semanticLabel,
+    this.count = 0,
     required this.selected,
     required this.onPressed,
   });
 
+  /// 右侧的数量，0 时不显示；读屏用 [semanticLabel]。
+  final int count;
+  final String? semanticLabel;
   final IconData? icon;
 
   /// 源没有图标，用名称的首字。
@@ -443,6 +519,7 @@ class _PadRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
+                  semanticsLabel: semanticLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -452,6 +529,17 @@ class _PadRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (count > 0)
+                ExcludeSemantics(
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 22 / 17,
+                      color: AppleColors.secondaryLabel.resolveFrom(context),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
