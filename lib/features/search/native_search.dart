@@ -251,11 +251,10 @@ class NativeSearchPage extends NativePage {
           ).background(AppColors.of(context).card),
         ),
         if (progress != null)
-          BloomNativeButton(
+          nativeTintedButton(
+            context,
             key: 'resume',
             label: context.l10n.resume,
-            style: BloomNativeButtonStyle.bordered,
-            shape: BloomNativeButtonShape.capsule,
             onPressed: () =>
                 openFromLibrary(context, ref, item, progress: progress),
           ),

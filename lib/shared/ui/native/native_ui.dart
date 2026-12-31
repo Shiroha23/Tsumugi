@@ -453,6 +453,39 @@ BloomNativeNode nativeLines(
         );
 }
 
+/// 行内的小胶囊按钮：强调色文字与 14% 的强调色底（ios.md §3.5）。
+/// 系统的 `bordered` 在列表里是灰底。
+BloomNativeNode nativeTintedButton(
+  BuildContext context, {
+  String? key,
+  required String label,
+  required VoidCallback onPressed,
+}) {
+  final accent = AppColors.of(context).accent;
+  return BloomNativeButton(
+    key: key,
+    label: label,
+    style: BloomNativeButtonStyle.plain,
+    onPressed: onPressed,
+    child:
+        BloomNativeText(
+              label,
+              style: BloomNativeTextStyle.subheadline,
+              color: accent,
+              maxLines: 1,
+            )
+            .frame(
+              width: math.max(
+                58,
+                nativeTextWidth(context, label, size: 15) + 28,
+              ),
+              height: MediaQuery.textScalerOf(context).scale(34),
+            )
+            .background(accent.withValues(alpha: 0.14))
+            .clip(cornerRadius: MediaQuery.textScalerOf(context).scale(17)),
+  );
+}
+
 /// 横条进度。系统的进度条会占满给它的高度，固定为 4。
 BloomNativeNode nativeProgressBar(double value) =>
     BloomNativeProgress(value: value.clamp(0.0, 1.0)).frame(height: 4);

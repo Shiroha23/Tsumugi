@@ -184,9 +184,12 @@ class NativeRepositories extends NativePage {
                 BloomNativeSpacer(),
                 BloomNativeButton(
                   label: l10n.updateAll,
-                  style: BloomNativeButtonStyle.bordered,
-                  shape: BloomNativeButtonShape.capsule,
+                  style: BloomNativeButtonStyle.plain,
                   onPressed: () => _updateAll(context, updates).ignore(),
+                  child: BloomNativeText(
+                    l10n.updateAll,
+                    color: AppleColors.blue.resolveFrom(context),
+                  ),
                 ),
               ],
             ),
@@ -440,9 +443,15 @@ class NativeRepositoryBrowse extends NativePage {
             if (state == RepositoryEntryState.otherOrigin)
               l10n.installedElsewhere,
           ].join(' · ');
+    void install() => showRepositoryInstallDialog(
+      context,
+      repository: repo,
+      entry: e,
+    ).ignore();
     return BloomNativeRow(
       key: e.id,
       children: [
+        nativeMonogram(context, e.name, 32),
         BloomNativeColumn(
           spacing: 2,
           children: [
@@ -456,19 +465,15 @@ class NativeRepositoryBrowse extends NativePage {
           ],
         ),
         BloomNativeSpacer(),
-        if (update || state == RepositoryEntryState.notInstalled)
+        if (update)
           BloomNativeButton(
-            label: update ? l10n.update : l10n.install,
-            style: update
-                ? BloomNativeButtonStyle.borderedProminent
-                : BloomNativeButtonStyle.bordered,
+            label: l10n.update,
+            style: BloomNativeButtonStyle.borderedProminent,
             shape: BloomNativeButtonShape.capsule,
-            onPressed: () => showRepositoryInstallDialog(
-              context,
-              repository: repo,
-              entry: e,
-            ).ignore(),
+            onPressed: install,
           )
+        else if (state == RepositoryEntryState.notInstalled)
+          nativeTintedButton(context, label: l10n.install, onPressed: install)
         else
           BloomNativeText(
             state == RepositoryEntryState.installed

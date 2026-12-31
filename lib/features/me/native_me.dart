@@ -339,6 +339,8 @@ class NativeMePage extends NativeStackPage {
       context,
       [
         BloomNativeSection(
+          // 标志下方与原来的版面同样留 36。
+          margins: const BloomNativeSectionMargins(top: 30),
           footer: context.l10n.licenseShort,
           children: [
             link(context.l10n.sourceRepository, sourceRepositoryUrl),
