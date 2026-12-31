@@ -79,21 +79,43 @@ class NativeSearchPage extends NativePage {
       },
       child: state.started
           ? nativeScrollPage(_results(context, ref, state, search))
-          : BloomNativeColumn(
-              spacing: 0,
-              alignment: BloomNativeAlignment.center,
-              children: [
-                BloomNativeSpacer(minLength: 0).frame(height: 8),
-                ?_types(context, ref, state, search),
-                BloomNativeContentUnavailable(
-                  title: context.l10n.searchLibraryAndSources,
-                  description: context.l10n.searchHintLong,
-                  systemImage: 'magnifyingglass',
-                ),
-              ],
-            ),
+          : nativeScrollPage([
+              if (!inPage && !_presented) _field(context),
+              ?_types(context, ref, state, search),
+              BloomNativeSpacer(minLength: 0).frame(height: 40),
+              BloomNativeContentUnavailable(
+                title: context.l10n.searchLibraryAndSources,
+                description: context.l10n.searchHintLong,
+                systemImage: 'magnifyingglass',
+              ),
+            ]),
     );
   }
+
+  /// iPad 上系统把搜索框收成右上角的放大镜；页面里仍放一个，点了打开系统的。
+  BloomNativeNode _field(BuildContext context) => BloomNativeButton(
+    key: 'field',
+    label: context.l10n.searchLibraryAndSources,
+    style: BloomNativeButtonStyle.plain,
+    onPressed: focus,
+    child:
+        BloomNativeRow(
+              spacing: 8,
+              children: [
+                BloomNativeSpacer(minLength: 0).frame(width: 4, height: 0),
+                BloomNativeSymbol('magnifyingglass', size: 17),
+                BloomNativeText(
+                  context.l10n.searchLibraryAndSources,
+                  secondary: true,
+                  maxLines: 1,
+                ),
+                BloomNativeSpacer(),
+              ],
+            )
+            .frame(width: nativeContentWidth(context), height: 44)
+            .background(AppColors.of(context).card)
+            .clip(cornerRadius: 22),
+  );
 
   static Set<MediaType> _enabled(WidgetRef ref) => {
     for (final s

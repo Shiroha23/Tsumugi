@@ -231,6 +231,7 @@ class NativeManageSources extends NativePage {
                             // 让出内边距、首字块、开关与间距。
                             width: nativeListWidth(context) - 175,
                             size: 15,
+                            spacing: 2,
                             style: BloomNativeTextStyle.subheadline,
                             secondary: usable,
                             color: usable

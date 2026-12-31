@@ -228,8 +228,8 @@ abstract class NativeStackPage extends NativePage {
                 ],
               ).frame(expandWidth: true),
             ),
-        // 空格让系统一直留着导航栏那一行。
-      ).navigationTitle(_titleGone ? title : ' ', largeTitle: false);
+        // 看不见的字让系统一直留着导航栏那一行；只有空格时系统会显示一对引号。
+      ).navigationTitle(_titleGone ? title : '\u2800', largeTitle: false);
     }
     final height = math.max(41.0, MediaQuery.textScalerOf(context).scale(41));
     final large = BloomNativeColumn(
@@ -777,6 +777,7 @@ BloomNativeNode nativeCoverCell(
           size: 13,
           style: BloomNativeTextStyle.footnote,
           maxLines: titleLines,
+          spacing: 2,
         );
   return BloomNativeButton(
     key: key,
@@ -804,7 +805,19 @@ BloomNativeNode nativeCoverCell(
               else
                 BloomNativeRow(
                   spacing: 6,
-                  children: [_rank(context, rank), text],
+                  // 标题两行时名次与第一行对齐。
+                  children: titleLines == 1
+                      ? [_rank(context, rank), text]
+                      : [
+                          for (final child in [_rank(context, rank), text])
+                            BloomNativeColumn(
+                              spacing: 0,
+                              children: [
+                                child,
+                                BloomNativeSpacer(minLength: 0),
+                              ],
+                            ),
+                        ],
                 ),
               BloomNativeSpacer(minLength: 0),
             ],
@@ -924,8 +937,22 @@ BloomNativeNode _pageColumn(List<BloomNativeNode> children) =>
     ).frame(expandWidth: true);
 
 /// 占满去掉左右边距后的宽度，不满时靠左。
-BloomNativeNode nativeInset(double contentWidth, BloomNativeNode child) =>
-    _leading(child).frame(width: contentWidth);
+/// [top] 为上面另外空出的高度。
+BloomNativeNode nativeInset(
+  double contentWidth,
+  BloomNativeNode child, {
+  double top = 0,
+}) => _leading(
+  top == 0
+      ? child
+      : BloomNativeColumn(
+          spacing: 0,
+          children: [
+            BloomNativeSpacer(minLength: 0).frame(height: top),
+            child,
+          ],
+        ),
+).frame(width: contentWidth);
 
 /// 包里的 `frame` 给固定宽度时总是居中，[BloomNativeAlignment] 只管撑满的那一层，
 /// 所以先撑满并靠左，再定宽。
@@ -967,7 +994,9 @@ BloomNativeNode nativeListPage(
                 'leading': side,
                 'trailing': side,
                 if (i == 0) 'top': node.props['title'] == null ? 16.0 : 19.0,
-                ...?node.props['margins'] as Map<String, Object?>?,
+                if (node.props['margins'] case final Map<Object?, Object?> own)
+                  for (final MapEntry(:key, :value) in own.entries)
+                    '$key': ?value,
               },
             },
             children: node.children,

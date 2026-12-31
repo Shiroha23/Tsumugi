@@ -371,7 +371,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
           size: 15,
           style: BloomNativeTextStyle.subheadline,
           maxLines: tail == null ? null : 3,
-          spacing: 2,
+          spacing: 4,
           color: color,
           tail: tail,
         );

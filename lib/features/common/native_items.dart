@@ -366,8 +366,12 @@ List<BloomNativeNode> nativeSourceSearch(
   final l10n = context.l10n;
   if (keyword.isEmpty) {
     return [
-      // 大约在键盘上方那一块的中间。
-      BloomNativeSpacer(minLength: 0).frame(height: 80),
+      // 大约在键盘上方那一块的中间；没有键盘时在整页的中间偏上。
+      BloomNativeSpacer(minLength: 0).frame(
+        height: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? 80
+            : MediaQuery.sizeOf(context).height * .25,
+      ),
       BloomNativeContentUnavailable(
         title: l10n.searchThisSourceHint,
         systemImage: 'magnifyingglass',
@@ -428,10 +432,9 @@ class NativeSourceSearch {
     List<BloomNativeNode> leadingItems = const [],
     required List<BloomNativeNode> trailing,
   }) => BloomNativeNavigation(
-    title: title,
+    title: _pad(context) ? '' : title,
     subtitle: subtitle,
-    // iPad 上是导航栏下方的大标题（ios.md §3.3）。
-    largeTitle: CupertinoPadScope.fits(MediaQuery.sizeOf(context)),
+    largeTitle: false,
     leading: nativeBackButton(context),
     toolbarItems: [
       if (enabled || trailing.isNotEmpty)
@@ -483,6 +486,31 @@ class NativeSourceSearch {
       _presented = false;
       onExit();
     },
-    child: child,
+    // iPad 上是导航栏下方固定的大标题（ios.md §3.3）；系统的大标题在标签页里
+    // 刚打开时会贴到窗口左边。
+    child: !_pad(context)
+        ? child
+        : child.safeAreaBarVertical(
+            BloomNativeColumn(
+              spacing: 0,
+              children: [
+                nativeInset(
+                  nativeContentWidth(context),
+                  BloomNativeText(
+                    title,
+                    style: BloomNativeTextStyle.largeTitle,
+                    bold: true,
+                    maxLines: 1,
+                  ),
+                ),
+                BloomNativeSpacer(minLength: 0).frame(height: 8),
+              ],
+            ),
+            edge: BloomNativeSafeAreaBarVertical.top,
+            spacing: 0,
+          ),
   );
+
+  static bool _pad(BuildContext context) =>
+      CupertinoPadScope.fits(MediaQuery.sizeOf(context));
 }

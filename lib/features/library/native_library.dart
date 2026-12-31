@@ -129,6 +129,8 @@ class NativeLibraryPage extends NativeStackPage {
           if (recent.isNotEmpty) ...[
             nativeInset(
               width,
+              // 比大标题的间距再低 8（ios.md §5.1）。
+              top: nativeTitleInPage(context) ? 8 : 0,
               nativeSectionHeader(
                 large: true,
                 title: context.l10n.resume,

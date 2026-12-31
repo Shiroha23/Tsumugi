@@ -203,6 +203,9 @@ class NativeMePage extends NativeStackPage {
     return nativeListPage(context, [
       if (!_sidebar(context))
         BloomNativeSection(
+          margins: nativeTitleInPage(context)
+              ? const BloomNativeSectionMargins(top: 11)
+              : null,
           children: [
             link(
               Icons.history_rounded,

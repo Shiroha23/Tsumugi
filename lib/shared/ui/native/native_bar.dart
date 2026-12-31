@@ -60,8 +60,11 @@ class NativeBarActions extends StatelessWidget {
   static double _itemWidth(BuildContext context, NativeBarItem item, int n) =>
       switch (item.text) {
         final text? => nativeTextWidth(context, text) + 2 * _textInset,
-        null => n > 1 ? 48 : _height,
+        null => _iconWidth(n),
       };
+
+  /// 两个图标各宽 48；三个时收窄，居中的标题才不会贴着按钮。
+  static double _iconWidth(int n) => n == 2 ? 48 : _height;
 
   static double _titleWidth(BuildContext context, String text) =>
       nativeTextWidth(context, text, weight: FontWeight.w600);
@@ -70,7 +73,7 @@ class NativeBarActions extends StatelessWidget {
   static String fitTitle(BuildContext context, String title, int icons) {
     final media = MediaQuery.of(context);
     // 标题居中，两侧各留出按钮较多的一边。
-    final side = _edge(context) + (icons > 1 ? 48.0 * icons : _height) + _gap;
+    final side = _edge(context) + _iconWidth(icons) * icons + _gap;
     final room = media.size.width - media.padding.horizontal - 2 * side;
     if (_titleWidth(context, title) <= room) return title;
     final characters = title.characters;

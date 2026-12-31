@@ -178,9 +178,12 @@ class _NativeShellState extends ConsumerState<NativeShell> {
   }) {
     final media = MediaQuery.of(context);
     final rest = media.padding.bottom + (tabBar ? _tabBarHeight : 8);
+    // iPad 上与列表的卡片同宽。
+    final free = media.size.width - start - media.padding.horizontal - 648;
+    final inset = math.max(nativePageInset, free / 2);
     return Positioned(
-      left: start + media.padding.left + nativePageInset,
-      right: media.padding.right + nativePageInset,
+      left: start + media.padding.left + inset,
+      right: media.padding.right + inset,
       bottom: math.max(rest, media.viewInsets.bottom + 8),
       height: cupertinoSearchHeight(context, bottom: true),
       child: AnimatedSwitcher(
