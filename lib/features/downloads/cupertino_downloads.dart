@@ -3,13 +3,90 @@ part of 'downloads_view.dart';
 // iOS 的下载页与某部作品的章节页（docs/design/ios.md §5.5、§5.6）。
 
 /// 「我的 › 下载」：存储卡、正在下载、已下载与未完成（已暂停、有失败）。
-class CupertinoDownloadsPage extends ConsumerWidget {
-  const CupertinoDownloadsPage({super.key, required this.onClear});
-
-  final VoidCallback onClear;
+/// 「编辑」进入多选，标签栏换成工具栏。
+class CupertinoDownloadsPage extends ConsumerStatefulWidget {
+  const CupertinoDownloadsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CupertinoDownloadsPage> createState() =>
+      _CupertinoDownloadsPageState();
+}
+
+class _CupertinoDownloadsPageState
+    extends ConsumerState<CupertinoDownloadsPage> {
+  /// 正在编辑时选中的作品；不在编辑时为 null。
+  Set<(String, String)>? _selected;
+
+  static (String, String) _key(DownloadItem item) =>
+      (item.sourceId, item.itemId);
+
+  void _edit(bool value) {
+    setState(() => _selected = value ? {} : null);
+    CupertinoTabBarVisibility.setHidden(value);
+  }
+
+  void _toggle(DownloadItem item) => setState(() {
+    final key = _key(item);
+    if (!_selected!.remove(key)) _selected!.add(key);
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 用快捷键换到别的标签时结束编辑，否则那边没有标签栏。
+    if (!TickerMode.valuesOf(context).enabled && _selected != null) {
+      _selected = null;
+      _showTabBar();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_selected != null) _showTabBar();
+    super.dispose();
+  }
+
+  // 正在构建或销毁，等这一帧结束再通知标签栏。
+  void _showTabBar() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => CupertinoTabBarVisibility.setHidden(false),
+  );
+
+  Future<void> _delete(List<DownloadItem> items) async {
+    final l10n = context.l10n;
+    final ok = await showAppDialog<bool>(
+      context: context,
+      title: Text(l10n.deleteDownload),
+      content: Text(l10n.deleteSelectedDownloadsConfirm(items.length)),
+      actions: [
+        AppDialogAction(label: l10n.cancel, onPressed: () => false),
+        AppDialogAction(
+          label: l10n.delete,
+          onPressed: () => true,
+          isDestructive: true,
+        ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    final manager = ref.read(downloadManagerProvider);
+    _edit(false);
+    for (final item in items) {
+      await manager.deleteItem(item.sourceId, item.itemId);
+    }
+  }
+
+  Future<void> _each(
+    List<DownloadItem> items,
+    Future<void> Function(String sourceId, String itemId) action,
+  ) async {
+    _edit(false);
+    for (final item in items) {
+      await action(item.sourceId, item.itemId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final items = ref.watch(downloadItemsProvider);
     final units = ref.watch(allDownloadUnitsProvider).value ?? const [];
     final manager = ref.read(downloadManagerProvider);
@@ -30,34 +107,98 @@ class CupertinoDownloadsPage extends ConsumerWidget {
               : other)
           .add(item);
     }
-    return CupertinoGroupedPage.slivers(
-      title: context.l10n.downloads,
+    final all = [...active, ...done, ...other];
+    // 编辑期间全部删完（例如删除了源）就没有可编辑的了。
+    final selected = all.isEmpty ? null : _selected;
+    final chosen = [
+      for (final item in all)
+        if (selected?.contains(_key(item)) ?? false) item,
+    ];
+    bool has(DownloadItem item, bool Function(DownloadUnit) test) =>
+        (byItem[_key(item)] ?? const []).any(test);
+    final pausable = [
+      for (final item in chosen)
+        if (has(item, _isActive)) item,
+    ];
+    final resumable = [
+      for (final item in chosen)
+        if (has(
+          item,
+          (u) =>
+              u.status == DownloadStatus.paused ||
+              u.status == DownloadStatus.failed,
+        ))
+          item,
+    ];
+    final page = CupertinoGroupedPage.slivers(
+      title: selected == null
+          ? l10n.downloads
+          : chosen.isEmpty
+          ? l10n.selectItems
+          : l10n.selectedItems(chosen.length),
       sidebarRoot: true,
       gap: CupertinoGroup.titledGap,
+      leadingBar: selected == null
+          ? null
+          : AppBarItem(
+              label: chosen.length == all.length
+                  ? l10n.deselectAllItems
+                  : l10n.selectAllItems,
+              text: chosen.length == all.length
+                  ? l10n.deselectAllItems
+                  : l10n.selectAllItems,
+              onPressed: () => setState(
+                () => _selected = chosen.length == all.length
+                    ? {}
+                    : {for (final item in all) _key(item)},
+              ),
+            ),
       actions: [
-        if (units.any(_isActive))
-          AppPageAction(
-            label: context.l10n.pauseAll,
-            icon: Icons.pause_rounded,
-            onPressed: manager.pauseAll,
+        if (selected != null)
+          AppPageAction.bar(
+            AppBarItem(
+              label: l10n.done,
+              icon: Icons.check_rounded,
+              prominent: true,
+              onPressed: () => _edit(false),
+            ),
           )
-        else if (units.any((u) => u.status == DownloadStatus.paused))
-          AppPageAction(
-            label: context.l10n.resumeAll,
-            icon: Icons.play_arrow_rounded,
-            onPressed: () async {
-              for (final item in items.value ?? const <DownloadItem>[]) {
-                await manager.resumeItem(item.sourceId, item.itemId);
-              }
-            },
-          ),
-        if (units.isNotEmpty)
-          AppPageAction(
-            label: context.l10n.clearDownloads,
-            icon: Icons.delete_outline_rounded,
-            onPressed: onClear,
+        else if (all.isNotEmpty)
+          AppPageAction.bar(
+            AppBarItem(
+              label: l10n.edit,
+              text: l10n.edit,
+              onPressed: () => _edit(true),
+            ),
           ),
       ],
+      toolbar: selected == null
+          ? null
+          : CupertinoToolbar(
+              leading: [
+                AppBarItem(
+                  label: l10n.resume,
+                  icon: Icons.play_arrow_rounded,
+                  onPressed: resumable.isEmpty
+                      ? null
+                      : () => _each(resumable, manager.resumeItem),
+                ),
+                AppBarItem(
+                  label: l10n.pause,
+                  icon: Icons.pause_rounded,
+                  onPressed: pausable.isEmpty
+                      ? null
+                      : () => _each(pausable, manager.pauseItem),
+                ),
+              ],
+              trailing: [
+                AppBarItem(
+                  label: l10n.delete,
+                  icon: Icons.delete_outline_rounded,
+                  onPressed: chosen.isEmpty ? null : () => _delete(chosen),
+                ),
+              ],
+            ),
       status: switch (items) {
         AsyncData(:final value) when value.isEmpty => CupertinoStatusView(
           icon: Icons.download_rounded,
@@ -96,11 +237,58 @@ class CupertinoDownloadsPage extends ConsumerWidget {
                   item: group[i],
                   units:
                       byItem[(group[i].sourceId, group[i].itemId)] ?? const [],
+                  selected: selected?.contains(_key(group[i])),
+                  onToggle: () => _toggle(group[i]),
                 ),
               ),
       ],
     );
+    // 返回先结束编辑。
+    return PopScope(
+      canPop: selected == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && _selected != null) _edit(false);
+      },
+      child: page,
+    );
   }
+}
+
+/// 编辑时行首的圆圈，从左侧滑入。
+class _CupertinoSelectionMark extends StatelessWidget {
+  const _CupertinoSelectionMark(this.selected);
+
+  /// 不在编辑时为 null。
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : CupertinoMotion.settle,
+    curve: CupertinoMotion.curve,
+    width: selected == null ? 0 : 36,
+    height: 24,
+    clipBehavior: Clip.hardEdge,
+    decoration: const BoxDecoration(),
+    child: OverflowBox(
+      alignment: Alignment.centerRight,
+      minWidth: 36,
+      maxWidth: 36,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AppIcon(
+          selected ?? false
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
+          size: 24,
+          color: selected ?? false
+              ? AppColors.of(context).accent
+              : CupertinoColors.tertiaryLabel.resolveFrom(context),
+        ),
+      ),
+    ),
+  );
 }
 
 /// 存储卡：总占用、按类型分段的用量条与剩余空间。条的满量程为已占用加剩余。
@@ -263,10 +451,16 @@ class _CupertinoDownloadRow extends ConsumerWidget {
     super.key,
     required this.item,
     required this.units,
+    required this.selected,
+    required this.onToggle,
   });
 
   final DownloadItem item;
   final List<DownloadUnit> units;
+
+  /// 正在编辑时是否选中，不在编辑时为 null。
+  final bool? selected;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -330,16 +524,19 @@ class _CupertinoDownloadRow extends ConsumerWidget {
         ),
       ],
     );
-    return CupertinoSwipeAction(
-      key: ValueKey('swipe-${item.sourceId}-${item.itemId}'),
-      confirm: confirm,
-      onAction: delete,
-      child: AppActionRegion(
-        onContextMenu: showActions,
-        child: CupertinoGroupRow(
-          minHeight: 72,
-          trailingInset: active ? CupertinoGroupRow.iconInset : null,
-          leading: CoverImage(
+    final editing = selected != null;
+    final row = CupertinoGroupRow(
+      minHeight: 72,
+      trailingInset: !active
+          ? null
+          : editing
+          ? CupertinoGroup.inset - 8
+          : CupertinoGroupRow.iconInset,
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CupertinoSelectionMark(selected),
+          CoverImage(
             width: 56,
             aspectRatio: 1,
             blurFill: true,
@@ -348,27 +545,45 @@ class _CupertinoDownloadRow extends ConsumerWidget {
             url: item.item.cover,
             headers: item.item.coverHeaders,
           ),
-          title: Text(
-            item.item.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: _CupertinoDownloadState(
-            // 删除源时可保留下载（architecture §4.5）。
-            text: removed
-                ? context.l10n.sourceDeletedProgress(progress)
-                : progress,
-            progress: active ? (done.length + partial) / units.length : null,
-          ),
-          trailing: active
-              ? CupertinoGlyphButton.stop(
-                  label: context.l10n.pause,
-                  onPressed: pause,
-                )
-              : null,
-          disclosure: !active,
-          onTap: open,
-          onLongPress: showActions,
+        ],
+      ),
+      title: Text(
+        item.item.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: _CupertinoDownloadState(
+        // 删除源时可保留下载（architecture §4.5）。
+        text: removed ? context.l10n.sourceDeletedProgress(progress) : progress,
+        progress: active ? (done.length + partial) / units.length : null,
+      ),
+      trailing: !active
+          ? null
+          // 有没有行尾的控件会改变行的外层结构，圆圈的滑入动画接不上，所以留个空的。
+          : editing
+          ? const SizedBox.shrink()
+          : CupertinoGlyphButton.stop(
+              label: context.l10n.pause,
+              onPressed: pause,
+            ),
+      disclosure: !active && !editing,
+      onTap: editing ? onToggle : open,
+      onLongPress: editing ? null : showActions,
+    );
+    // 编辑时不能左滑，也没有长按菜单。
+    return Semantics(
+      selected: selected,
+      child: CupertinoSwipeAction(
+        key: ValueKey('swipe-${item.sourceId}-${item.itemId}'),
+        enabled: !editing,
+        confirm: confirm,
+        onAction: delete,
+        child: AppActionRegion(
+          // 传 null 会换掉外层结构，圆圈的滑入动画接不上。
+          onContextMenu: ([position]) {
+            if (!editing) showActions(position);
+          },
+          child: row,
         ),
       ),
     );

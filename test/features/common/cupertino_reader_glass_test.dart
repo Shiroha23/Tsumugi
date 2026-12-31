@@ -132,7 +132,7 @@ void main() {
           rects,
           containsAll([
             const Rect.fromLTWH(16, 58, 44, 44),
-            const Rect.fromLTWH(390 - 16 - 88, 58, 88, 44),
+            const Rect.fromLTWH(390 - 16 - 104, 58, 104, 44),
             const Rect.fromLTRB(16, 844 - 90, 374, 844 - 34),
           ]),
         );

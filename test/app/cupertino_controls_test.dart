@@ -529,11 +529,9 @@ void main() {
         ('chevron.backward', CNButtonStyle.glass),
       );
       expect(tester.getRect(buttons.at(0)), const Rect.fromLTWH(16, 0, 44, 44));
-      // 系统按钮没有角标，数量写进文字。
-      expect(
-        (manage.label, manage.config.style),
-        ('管理 · 2', CNButtonStyle.glass),
-      );
+      // 数量是叠在按钮右上角的角标，不写进文字。
+      expect(find.text('2'), findsOneWidget);
+      expect((manage.label, manage.config.style), ('管理', CNButtonStyle.glass));
       expect(tester.getSize(buttons.at(1)).height, 44);
       // 两个图标共用一块 104 × 44 的玻璃，自己不带玻璃；图标中心隔 56。
       final capsule = tester.getRect(
@@ -661,34 +659,62 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('iOS 26：只有图标的按钮有可更新的项目时改为文字', (tester) async {
+    testWidgets('iOS 26：图标按钮的角标在图标右上角；检查更新时转圈，不可点', (tester) async {
       _phone(tester);
-      for (final (badge, label, symbol) in [
-        (0, null, 'shippingbox'),
-        (3, '更新 · 3', null),
-      ]) {
-        await tester.pumpWidget(
-          _host(
-            AppPage(
-              title: '源管理',
-              actions: [
-                AppPageAction.bar(
-                  AppBarItem(
-                    label: '规则仓库',
-                    icon: Icons.inventory_2_outlined,
-                    badge: badge,
-                    onPressed: () {},
+      Future<void> pump(int badge, {bool busy = false, bool pair = false}) =>
+          tester.pumpWidget(
+            _host(
+              AppPage(
+                title: '源管理',
+                actions: [
+                  AppPageAction.bar(
+                    AppBarItem(
+                      label: '规则仓库',
+                      icon: Icons.inventory_2_outlined,
+                      badge: badge,
+                      busy: busy,
+                      onPressed: () {},
+                    ),
                   ),
-                ),
-              ],
-              body: const SizedBox(),
+                  if (pair)
+                    AppPageAction(
+                      label: '添加',
+                      icon: Icons.add,
+                      onPressed: () {},
+                    ),
+                ],
+                body: const SizedBox(),
+              ),
+              native: true,
             ),
-            native: true,
-          ),
-        );
-        final button = tester.widget<CNButton>(find.byType(CNButton));
-        expect((button.label, button.icon?.name), (label, symbol));
+          );
+      final button = find.byType(CNButton);
+      await pump(0);
+      expect(tester.widget<CNButton>(button).icon?.name, 'shippingbox');
+      expect(find.text('0'), findsNothing);
+
+      await pump(3);
+      expect(tester.widget<CNButton>(button).icon?.name, 'shippingbox');
+      final center = tester.getCenter(button);
+      expect(
+        tester.getCenter(find.text('3')),
+        within(distance: 3, from: center + const Offset(10, -10)),
+      );
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp('规则仓库.*3')), findsOneWidget);
+      semantics.dispose();
+
+      await pump(100, pair: true);
+      expect(find.text('99+'), findsOneWidget);
+
+      for (final pair in [false, true]) {
+        await pump(0, busy: true, pair: pair);
+        expect(find.byType(c.CupertinoActivityIndicator), findsOneWidget);
+        expect(button, pair ? findsOneWidget : findsNothing);
       }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 500));
     });
   });
 

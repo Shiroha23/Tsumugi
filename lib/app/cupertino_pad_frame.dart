@@ -340,7 +340,7 @@ class _PadSidebar extends ConsumerWidget {
                     ),
                   row(
                     PadItem.manage,
-                    Icons.grid_view_rounded,
+                    Icons.grid_view_outlined,
                     context.l10n.manageSources,
                     () => onPick(SourcesRoutes.manage),
                   ),
@@ -359,7 +359,7 @@ class _PadSidebar extends ConsumerWidget {
                   ),
                   row(
                     PadItem.me,
-                    Icons.settings_outlined,
+                    Icons.settings_rounded,
                     context.l10n.settings,
                     () => onPick(MeRoutes.root),
                   ),

@@ -60,9 +60,7 @@ class DownloadsPage extends ConsumerWidget {
         onClear: () => DownloadUsageTile._confirmClear(context, ref),
       );
     }
-    return CupertinoDownloadsPage(
-      onClear: () => DownloadUsageTile._confirmClear(context, ref),
-    );
+    return const CupertinoDownloadsPage();
   }
 }
 

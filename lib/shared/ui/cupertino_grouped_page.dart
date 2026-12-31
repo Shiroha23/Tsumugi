@@ -24,6 +24,8 @@ class CupertinoGroupedPage extends StatelessWidget {
     required List<Widget> this.children,
   }) : slivers = null,
        listSearch = null,
+       toolbar = null,
+       leadingBar = null,
        status = null;
 
   /// 行数可能很多的页面，每个 sliver 是一组（[CupertinoSliverGroup]）。
@@ -38,6 +40,8 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.top = 16,
     this.gap = CupertinoGroup.gap,
     this.listSearch,
+    this.toolbar,
+    this.leadingBar,
     this.slivers = const [],
   }) : children = null;
 
@@ -59,6 +63,10 @@ class CupertinoGroupedPage extends StatelessWidget {
 
   /// 见 [AppPage.listSearch]。
   final Widget? listSearch;
+
+  /// 见 [AppPage.toolbar]、[AppPage.leadingBar]。
+  final CupertinoToolbar? toolbar;
+  final AppBarItem? leadingBar;
 
   /// 空状态或出错提示，占满标题栏以下的空间并代替 [slivers]。
   final Widget? status;
@@ -117,6 +125,8 @@ class CupertinoGroupedPage extends StatelessWidget {
         actions: actions,
         underBar: true,
         listSearch: listSearch,
+        toolbar: toolbar,
+        leadingBar: leadingBar,
         body: status == null
             ? LayoutBuilder(
                 builder: (context, box) {

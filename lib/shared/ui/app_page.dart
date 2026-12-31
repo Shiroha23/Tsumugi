@@ -78,6 +78,8 @@ class AppPage extends StatelessWidget {
     this.underBar = false,
     this.ownEdges = false,
     this.listSearch,
+    this.toolbar,
+    this.leadingBar,
   }) : slivers = null;
   const AppPage.sliver({
     super.key,
@@ -98,6 +100,8 @@ class AppPage extends StatelessWidget {
        underBar = true,
        ownEdges = false,
        listSearch = null,
+       toolbar = null,
+       leadingBar = null,
        subtitle = null,
        refreshEnabled = true,
        onRefresh = null,
@@ -152,6 +156,12 @@ class AppPage extends StatelessWidget {
 
   /// iOS 筛选本页列表的搜索框：iPhone 浮在底部，iPad 在导航栏右侧（ios.md §4.5）。
   final Widget? listSearch;
+
+  /// iOS 页面底部的工具栏，代替标签栏（ios.md §3.5）；配合 [CupertinoTabBarVisibility]。
+  final CupertinoToolbar? toolbar;
+
+  /// iOS 导航栏左侧的按钮，代替返回。
+  final AppBarItem? leadingBar;
 
   /// Places the selector inside the title's trailing space.
   final Widget? fluentTitleSelector;
@@ -209,6 +219,7 @@ class AppPage extends StatelessWidget {
         ),
     ];
     final leadingItem = switch (leading) {
+      _ when leadingBar != null => leadingBar,
       _ when sidebarRoot && (pad?.sidebar ?? false) => null,
       final AppIconButton button => AppBarItem.fromButton(button),
       _
@@ -280,7 +291,11 @@ class AppPage extends StatelessWidget {
       title: heading,
       automaticallyImplyLeading: false,
       leading: leadingSlot,
-      leadingWidth: native ? NativeBarButtons.leadingWidth : null,
+      leadingWidth: leadingBar == null
+          ? (native ? NativeBarButtons.leadingWidth : null)
+          : native
+          ? NativeBarButtons.leadingWidthOf(context, leadingBar!)
+          : CupertinoBarButton.rowWidth(context, [leadingBar!]) + 8,
       actions: buttons,
       bottom: !native
           ? bottom
@@ -335,15 +350,20 @@ class AppPage extends StatelessWidget {
                 Expanded(child: content),
               ],
             )
-          : switch (listSearch) {
-              null => _edges(native, under, band, content),
-              final search => CupertinoBottomSearch(
-                field: search,
-                child: _edges(native, under, band, content),
-              ),
-            },
+          : _bottom(listSearch, _edges(native, under, band, content)),
     );
   }
+
+  /// 底部浮着 [toolbar] 或 [search]。
+  Widget _bottom(Widget? search, Widget child) => switch (toolbar ?? search) {
+    // 分组页的工具栏会出现和消失，外层结构要一直相同，否则列表会重建、回到顶部。
+    null when !grouped => child,
+    final field => CupertinoBottomSearch(
+      field: field,
+      height: toolbar == null ? null : CupertinoToolbar.height,
+      child: child,
+    ),
+  };
 
   /// 内容区加上滚动边缘效果；[under] 时导航栏的高度改由 [CupertinoBarInset] 给出。
   Widget _edges(
@@ -412,7 +432,11 @@ class AppPage extends StatelessWidget {
       ...items,
     ];
     final trailing = CupertinoPadScope.barEdge + itemsWidth(barItems);
-    final leadingEnd = leadingItem == null ? start : start + 44 + 12;
+    final leadingEnd = leadingItem == null
+        ? start
+        : leadingBar == null
+        ? start + 44 + 12
+        : start + itemsWidth([leadingItem]) + 4;
     final scaler = MediaQuery.textScalerOf(context);
     const titleSize = 34.0;
     final titleHeight = largeTitle && heading != null
@@ -583,15 +607,18 @@ class AppPage extends StatelessWidget {
       floatingActionButton: floatingActionButton,
       body: Padding(
         padding: EdgeInsets.only(left: pad.inset),
-        child: _edges(
-          native,
-          under,
-          band,
-          slivers == null
-              ? body!
-              : CustomScrollView(
-                  slivers: [const SliverBarInset(), ...slivers!],
-                ),
+        child: _bottom(
+          null,
+          _edges(
+            native,
+            under,
+            band,
+            slivers == null
+                ? body!
+                : CustomScrollView(
+                    slivers: [const SliverBarInset(), ...slivers!],
+                  ),
+          ),
         ),
       ),
     );

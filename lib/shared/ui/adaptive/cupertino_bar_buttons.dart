@@ -31,7 +31,7 @@ class AppBarItem {
   /// 大于 0 时提示有几个可更新。
   final int badge;
 
-  /// 正在进行：不可点；旧系统把图标换成活动指示器，iOS 26 只变灰。
+  /// 正在进行：不可点，图标换成活动指示器。
   final bool busy;
   final VoidCallback? onPressed;
 
@@ -64,6 +64,10 @@ class NativeBarButtons extends StatelessWidget {
   static const margin = 16.0;
   static const leadingWidth = margin + 44 + 8;
 
+  /// 左侧是文字按钮时，标题左边要留的宽度。
+  static double leadingWidthOf(BuildContext context, AppBarItem item) =>
+      margin + _width(context, item) + 8;
+
   /// 相邻图标合成的胶囊，尺寸照苹果 UI Kit：图标占 36，间隔 20，两端留 6。
   /// 每个图标的触控区宽 48，与图标同心。
   static const _groupTarget = 48.0;
@@ -72,17 +76,8 @@ class NativeBarButtons extends StatelessWidget {
   /// 文字按钮左右的内边距（苹果 UI Kit）。
   static const _textPadding = 14.0;
 
-  /// 系统玻璃按钮没有角标，数量改写在文字里；只有图标的按钮改为「更新 · N」。
-  static String? _title(AppBarItem item, AppLocalizations l10n) =>
-      switch (item) {
-        AppBarItem(:final text, badge: > 0) => l10n.updatesBadge(
-          text ?? l10n.update,
-          item.badge,
-        ),
-        AppBarItem(:final text) => text,
-      };
-
-  static bool _isText(AppBarItem item) => item.text != null || item.badge > 0;
+  /// 角标高 18，中心在图标的右上角；文字按钮的在胶囊的右上角（ios.md §3.2）。
+  static const _badgeHeight = 18.0;
 
   /// 文字按钮单独成一个胶囊，连着的图标合在一起。
   static List<List<AppBarItem>> _groups(List<AppBarItem> items) {
@@ -97,7 +92,7 @@ class NativeBarButtons extends StatelessWidget {
     return groups;
   }
 
-  static bool _single(AppBarItem item) => _isText(item) || item.prominent;
+  static bool _single(AppBarItem item) => item.text != null || item.prominent;
 
   static double trailingWidth(BuildContext context, List<AppBarItem> items) {
     if (items.isEmpty) return margin;
@@ -117,7 +112,7 @@ class NativeBarButtons extends StatelessWidget {
   static const _textWeight = FontWeight.w500;
 
   static double _width(BuildContext context, AppBarItem item) {
-    final title = _title(item, context.l10n);
+    final title = item.text;
     if (title == null) return 44;
     final painter = TextPainter(
       text: TextSpan(
@@ -139,7 +134,7 @@ class NativeBarButtons extends StatelessWidget {
   }
 
   /// 读屏用的节点，与系统按钮同位置；不接触摸，点按落到系统按钮上。
-  Widget _node(BuildContext context, AppBarItem item, double width) {
+  static Widget _node(BuildContext context, AppBarItem item, double width) {
     final menu = item.menu;
     final enabled = menu?.isNotEmpty ?? (item.onPressed != null && !item.busy);
     return Builder(
@@ -179,8 +174,24 @@ class NativeBarButtons extends StatelessWidget {
   }
 
   /// 一个系统按钮。[plain] 时不带玻璃，放在 [_group] 的底板上。
-  Widget _button(BuildContext context, AppBarItem item, {bool plain = false}) {
-    final title = _title(item, context.l10n);
+  static Widget _button(
+    BuildContext context,
+    AppBarItem item, {
+    bool plain = false,
+  }) {
+    // 系统按钮没有「正在进行」的样子，换成系统的活动指示器。
+    if (item.busy && item.text == null) {
+      return SizedBox.square(
+        dimension: rowHeight,
+        child: Stack(
+          children: [
+            if (!plain) _glass(context),
+            const Center(child: c.CupertinoActivityIndicator()),
+          ],
+        ),
+      );
+    }
+    final title = item.text;
     final style = plain
         ? n.CNButtonStyle.plain
         : item.prominent
@@ -248,22 +259,60 @@ class NativeBarButtons extends StatelessWidget {
     );
   }
 
+  static Widget _glass(BuildContext context) => Positioned.fill(
+    child: CupertinoGlassSurface(
+      radius: rowHeight / 2,
+      capsule: true,
+      // 图标的颜色跟随应用，玻璃也固定为应用的深浅色，免得看不清。
+      brightness: Theme.of(context).brightness,
+      hideOnModal: true,
+      child: const SizedBox.expand(),
+    ),
+  );
+
+  /// 数量角标。系统按钮没有公开的角标，叠在按钮上面画；数量已写进语义节点。
+  static Widget _badge(BuildContext context, AppBarItem item, double width) {
+    final (x, y) = item.text == null
+        ? (width / 2 + 10, 12.0)
+        : (width - 7, 5.0);
+    return Positioned(
+      left: x - _badgeHeight / 2,
+      top: y - _badgeHeight / 2,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: Container(
+            height: _badgeHeight,
+            constraints: const BoxConstraints(minWidth: _badgeHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: AppleColors.red.resolveFrom(context),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              item.badge > 99 ? '99+' : '${item.badge}',
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                fontFamily: appleSystemFont,
+                fontSize: 12,
+                height: 1,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 相邻的图标：一块玻璃胶囊，上面放没有底色的系统按钮，菜单仍从按钮处展开。
   ///
   /// 按钮不能放进底板的圆角裁剪里：Flutter 3.47 把圆角裁剪内的原生视图之后画的内容
   /// 画到原生视图下面，右滑返回时上一页的按钮与标签栏会浮在当前页上。
-  Widget _group(BuildContext context, List<AppBarItem> group) => Stack(
+  static Widget _group(BuildContext context, List<AppBarItem> group) => Stack(
     children: [
-      Positioned.fill(
-        child: CupertinoGlassSurface(
-          radius: rowHeight / 2,
-          capsule: true,
-          // 图标的颜色跟随应用，玻璃也固定为应用的深浅色，免得看不清。
-          brightness: Theme.of(context).brightness,
-          hideOnModal: true,
-          child: const SizedBox.expand(),
-        ),
-      ),
+      _glass(context),
       Row(
         mainAxisSize: MainAxisSize.min,
         spacing: _groupGap,
@@ -279,29 +328,38 @@ class NativeBarButtons extends StatelessWidget {
     ],
   );
 
+  static double _slot(BuildContext context, List<AppBarItem> group) =>
+      group.length == 1 ? _width(context, group.single) : _groupTarget;
+
   /// 按钮与同位置的语义节点。内容从导航栏下面滚过，读屏的命中测试先返回下面的列表，
   /// 系统按钮摸不到，改由语义节点代替（ios.md §8「原生控件的读屏」）。
-  Widget _withNodes(BuildContext context, List<AppBarItem> group) => Stack(
-    children: [
-      ExcludeSemantics(
-        child: group.length == 1
-            ? _button(context, group.single)
-            : _group(context, group),
-      ),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: _groupGap,
+  static Widget _withNodes(BuildContext context, List<AppBarItem> group) =>
+      Stack(
+        // 角标伸出文字按钮的胶囊。
+        clipBehavior: Clip.none,
         children: [
-          for (final item in group)
-            _node(
-              context,
-              item,
-              group.length == 1 ? _width(context, item) : _groupTarget,
-            ),
+          ExcludeSemantics(
+            child: group.length == 1
+                ? _button(context, group.single)
+                : _group(context, group),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: _groupGap,
+            children: [
+              for (final item in group)
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _node(context, item, _slot(context, group)),
+                    if (item.badge > 0)
+                      _badge(context, item, _slot(context, group)),
+                  ],
+                ),
+            ],
+          ),
         ],
-      ),
-    ],
-  );
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -325,6 +383,41 @@ class NativeBarButtons extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 页面底部的工具栏（ios.md §3.5）：操作在两端，iOS 26 起为与导航栏相同的玻璃按钮，
+/// 更早的系统为蓝色图标。交给 AppPage.toolbar 放置。
+class CupertinoToolbar extends StatelessWidget {
+  const CupertinoToolbar({
+    super.key,
+    required this.leading,
+    required this.trailing,
+  });
+
+  static const height = NativeBarButtons.rowHeight;
+
+  final List<AppBarItem> leading;
+  final List<AppBarItem> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final native = AppNativeControls.of(context);
+    Widget side(List<AppBarItem> items) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: native ? NativeBarButtons._groupSpacing : 0,
+      children: [
+        if (native)
+          for (final group in NativeBarButtons._groups(items))
+            NativeBarButtons._withNodes(context, group)
+        else
+          for (final item in items) CupertinoBarButton(item),
+      ],
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [side(leading), side(trailing)],
     );
   }
 }

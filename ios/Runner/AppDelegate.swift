@@ -35,6 +35,7 @@ import UIKit
     configureMediaSession(messenger: registrar.messenger())
     configureDisplay(messenger: registrar.messenger())
     configurePosture(messenger: registrar.messenger())
+    configureSymbols(messenger: registrar.messenger())
     configureVideoLevels(messenger: registrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/background_download",
@@ -60,6 +61,40 @@ import UIKit
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Flutter 绘制的界面用的 SF Symbols（docs/design/ios.md §1.5）：返回名称到 PNG 的表，
+  /// 字号 36、3 倍；这个系统版本没有的符号不返回。
+  private func configureSymbols(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "io.github.tsumugi/symbols", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "render", let args = call.arguments as? [String: Any],
+        let names = args["names"] as? [String]
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let weight: UIImage.SymbolWeight = args["bold"] as? Bool == true ? .bold : .medium
+      DispatchQueue.global(qos: .userInitiated).async {
+        let config = UIImage.SymbolConfiguration(pointSize: 36, weight: weight, scale: .medium)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = false
+        var images: [String: FlutterStandardTypedData] = [:]
+        for name in names {
+          guard
+            let symbol = UIImage(systemName: name, withConfiguration: config)?
+              .withTintColor(.black, renderingMode: .alwaysOriginal)
+          else { continue }
+          let data = UIGraphicsImageRenderer(size: symbol.size, format: format).pngData { _ in
+            symbol.draw(at: .zero)
+          }
+          images[name] = FlutterStandardTypedData(bytes: data)
+        }
+        DispatchQueue.main.async { result(images) }
       }
     }
   }

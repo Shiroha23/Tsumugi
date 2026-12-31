@@ -12,6 +12,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/page_refresh.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/ui/cupertino_scroll_edge.dart';
+import '../../shared/ui/scroll_to_top.dart';
 import '../../shared/widgets/content_switch_fade.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
@@ -227,17 +228,21 @@ class SourceAppPage extends ConsumerWidget {
     }
 
     final bottomTabs = showTabs && !topTabs
-        ? AppNavigationBar(
-            selectedIndex: selected,
-            onDestinationSelected: (index) => controller.selectTab(keys[index]),
-            destinations: [
-              for (final entry in tabs)
-                AppNavigationDestination(
-                  icon: Icon(_tabIcon(entry.icon)),
-                  selectedIcon: Icon(_tabIcon(entry.icon, selected: true)),
-                  label: entry.title,
-                ),
-            ],
+        ? Builder(
+            builder: (context) => AppNavigationBar(
+              selectedIndex: selected,
+              onDestinationSelected: (index) => cupertino && index == selected
+                  ? scrollVisibleToTop(Scaffold.of(context).context)
+                  : controller.selectTab(keys[index]),
+              destinations: [
+                for (final entry in tabs)
+                  AppNavigationDestination(
+                    icon: Icon(_tabIcon(entry.icon)),
+                    selectedIcon: Icon(_tabIcon(entry.icon, selected: true)),
+                    label: entry.title,
+                  ),
+              ],
+            ),
           )
         : null;
 

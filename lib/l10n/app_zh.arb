@@ -205,6 +205,26 @@
     }
   },
   "searchThisSourceHint": "输入关键词搜索此源",
+  "edit": "编辑",
+  "selectAllItems": "全选",
+  "deselectAllItems": "取消全选",
+  "selectedItems": "已选 {count} 项",
+  "@selectedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectItems": "选择项目",
+  "deleteSelectedDownloadsConfirm": "确定删除所选 {count} 部作品的全部下载吗？阅读进度会保留。",
+  "@deleteSelectedDownloadsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pauseAll": "全部暂停",
   "resumeAll": "全部继续",
   "clearDownloads": "清空下载",

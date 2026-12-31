@@ -133,7 +133,7 @@ class _CupertinoMePage extends ConsumerWidget {
               language.label(context.l10n),
             ),
             row(
-              Icons.play_arrow_rounded,
+              Icons.smart_display_outlined,
               AppleColors.orange,
               context.l10n.video,
               MeRoutes.video,

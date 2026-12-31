@@ -66,7 +66,7 @@ void main() {
           find.descendant(
             of: entry,
             matching: find.byIcon(
-              ios ? Icons.play_arrow_rounded : Icons.smart_display_rounded,
+              ios ? Icons.smart_display_outlined : Icons.smart_display_rounded,
             ),
           ),
           findsOneWidget,

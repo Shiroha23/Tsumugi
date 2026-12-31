@@ -27,18 +27,14 @@ final _old = find.byType(MePage);
 final _new = find.byType(AppearancePage);
 const _ios = TargetPlatformVariant({TargetPlatform.iOS});
 
-Future<AppHarness> _open(WidgetTester tester) async {
+Future<AppHarness> _open(WidgetTester tester, {double height = 800}) async {
   final app = AppHarness(
     FakeFactory(),
     style: AppPlatformStyle.cupertino,
     overrides: [repositoryUpdateSchedulerProvider.overrideWith((ref) {})],
   );
   app.router.go(MeRoutes.root);
-  await app.pump(
-    tester,
-    size: const Size(_width, 800),
-    app: const TsumugiApp(),
-  );
+  await app.pump(tester, size: Size(_width, height), app: const TsumugiApp());
   return app;
 }
 
@@ -104,6 +100,27 @@ void main() {
     app.router.pop();
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, '/library');
+    await app.dispose(tester);
+  }, variant: _ios);
+
+  testWidgets('在根页再点当前标签：滚到顶部；在下级页：回到根页', (tester) async {
+    final app = await _open(tester, height: 480);
+    AppNavigationBar bar() =>
+        tester.widget<AppNavigationBar>(find.byType(AppNavigationBar));
+    double top() => tester.getTopLeft(find.text('历史')).dy;
+    final start = top();
+    await tester.drag(find.byType(MePage), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(top(), lessThan(start));
+    bar().onDestinationSelected(2);
+    await tester.pumpAndSettle();
+    expect(top(), start);
+
+    await _push(tester, app);
+    await tester.pumpAndSettle();
+    bar().onDestinationSelected(2);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, MeRoutes.root);
     await app.dispose(tester);
   }, variant: _ios);
 
