@@ -472,6 +472,11 @@ void showAppMessage(
     );
     return;
   }
+  if (content case Text(:final data?)
+      when action == null && nativeShellOf(context)) {
+    showNativeMessage(context, data, duration ?? const Duration(seconds: 4));
+    return;
+  }
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (replace) messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(

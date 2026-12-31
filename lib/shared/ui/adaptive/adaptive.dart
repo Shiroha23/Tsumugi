@@ -38,6 +38,8 @@ import '../cupertino_motion.dart';
 import '../cupertino_pad.dart';
 import '../fluent_control_motion.dart';
 import '../fluent_layout.dart';
+import '../native/native_message.dart';
+import '../native/native_ui.dart' show nativeShellOf;
 import '../platform_style.dart';
 import '../system_symbols.dart';
 import 'tsumugi_styles.dart';
