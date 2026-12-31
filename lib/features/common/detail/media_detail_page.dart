@@ -25,6 +25,9 @@ import '../../../shared/ui/cupertino_pad.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
+import '../../../shared/ui/native/native_route.dart';
+import '../../../shared/ui/native/native_source_error.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
@@ -36,7 +39,9 @@ import '../../../sources/model/cover_shape.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/runtime/source_runtime.dart';
 import '../cover_action.dart';
+import '../native_items.dart';
 import '../reading_order.dart';
+import '../source_app_link.dart';
 import '../source_session.dart';
 import '../../source_home/source_home_routes.dart';
 import '../../video/player/video_playlist.dart' show formatPlaybackPosition;
@@ -47,6 +52,7 @@ import '../../../l10n/l10n.dart';
 
 part 'cupertino_media_detail.dart';
 part 'material_media_detail.dart';
+part 'native_media_detail.dart';
 
 /// 由章节 id 得到阅读器地址。[resume] 为该章节的最新进度（从“上次读到”的章节继续时），否则为 null。
 typedef ReaderLocationBuilder = String Function(
@@ -126,6 +132,15 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     final cupertino = !fluent && !material;
+    if (ref.watch(nativeShellProvider) && async is! AsyncData) {
+      return _NativeDetail(
+        title: title,
+        coverSize: _nativeCoverSize,
+        sourceId: widget.sourceId,
+        error: async.error,
+        onRetry: _retry,
+      );
+    }
     return switch (async) {
       AsyncData(:final value) => _buildDetail(context, value),
       AsyncError(:final error) => AppPage(
@@ -172,6 +187,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     };
   }
 
+  Size get _nativeCoverSize => cupertinoCoverSize(
+    _previewAspectRatio,
+    watchCoverShape(ref, widget.sourceId),
+    pad: false,
+  );
+
   Widget _buildDetail(BuildContext context, MediaDetailData data) {
     final detail = data.detail;
     final groups = unitGroupsOf(detail);
@@ -215,6 +236,27 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
           progress?.unitId == unit.id ? progress : null,
         ),
       );
+      if (ref.watch(nativeShellProvider)) {
+        return _NativeDetail(
+          title: detail.title,
+          coverSize: _nativeCoverSize,
+          sourceId: widget.sourceId,
+          content: _NativeDetailContent(
+            actions: actions,
+            menu: menu,
+            groups: groups,
+            group: index,
+            onGroup: onGroup,
+            units: ordered,
+            descending: _descending,
+            onToggleOrder: onToggleOrder,
+            progress: progress,
+            read: readUnits,
+            downloads: downloaded,
+            onOpen: onOpen,
+          ),
+        );
+      }
       return style == AppPlatformStyle.material
           ? _MaterialDetail(
               sourceId: widget.sourceId,
@@ -767,6 +809,34 @@ class _Actions extends ConsumerWidget {
     cover: detail.cover,
     coverHeaders: coverHeaders,
   );
+
+  /// 三个操作；不可用时为 null。
+  ({
+    bool inLibrary,
+    VoidCallback? read,
+    VoidCallback? toggle,
+    VoidCallback? download,
+  })
+  entry(BuildContext context, WidgetRef ref) {
+    final library = ref.watch(isInLibraryProvider(sourceId, itemId));
+    final inLibrary = library.value ?? false;
+    final progress = ref.watch(itemProgressProvider(sourceId, itemId)).value;
+    final first = readingOrder(detail).firstOrNull;
+    return (
+      inLibrary: inLibrary,
+      read: switch ((progress, first)) {
+        (final p?, _) => () => context.push(readerLocation(p.unitId, p)),
+        (null, final u?) => () => context.push(readerLocation(u.id, null)),
+        _ => null,
+      },
+      toggle: library.hasValue
+          ? () => toggleLibrary(context, ref, item: _item, inLibrary: inLibrary)
+          : null,
+      download: unitGroupsOf(detail).any((g) => g.units.isNotEmpty)
+          ? () => addToDownloads(context, item: _item, detail: detail)
+          : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

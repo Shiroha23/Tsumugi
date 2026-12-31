@@ -514,38 +514,40 @@ class _CupertinoDetail extends ConsumerWidget {
               : null,
         ),
       ),
-      value: _note(context.l10n, unit, current: current, grid: grid),
+      value: _unitNote(
+        context.l10n,
+        unit,
+        progress: progress,
+        status: downloads[unit.id],
+        grid: grid,
+      ),
       valueSize: grid ? 13 : 17,
       onTap: () => onOpen(unit),
     );
     return grid ? CupertinoCard(child: row) : row;
   }
+}
 
-  /// 右侧的说明：读到的位置、下载状态，其余为更新时间（iPad 的格子里放不下，不显示）。
-  String? _note(
-    AppLocalizations l10n,
-    Unit unit, {
-    required bool current,
-    required bool grid,
-  }) {
-    if (current) {
-      return [
-        _currentLabel(progress!, l10n),
-        // 加入下载后没有别的提示。
-        if (!grid &&
-            const {
-              DownloadStatus.queued,
-              DownloadStatus.running,
-            }.contains(downloads[unit.id]))
-          l10n.downloading,
-      ].join(' · ');
-    }
-    return switch (downloads[unit.id]) {
-      DownloadStatus.done => l10n.downloaded,
-      DownloadStatus.queued || DownloadStatus.running => l10n.downloading,
-      _ => grid ? null : unit.updatedAt,
-    };
+/// 章节右侧的说明：读到的位置、下载状态，其余为更新时间（iPad 的格子里放不下，不显示）。
+String? _unitNote(
+  AppLocalizations l10n,
+  Unit unit, {
+  required ItemProgress? progress,
+  required DownloadStatus? status,
+  required bool grid,
+}) {
+  final downloading =
+      status == DownloadStatus.queued || status == DownloadStatus.running;
+  if (progress != null && progress.unitId == unit.id) {
+    return [
+      _currentLabel(progress, l10n),
+      // 加入下载后没有别的提示。
+      if (!grid && downloading) l10n.downloading,
+    ].join(' · ');
   }
+  if (status == DownloadStatus.done) return l10n.downloaded;
+  if (downloading) return l10n.downloading;
+  return grid ? null : unit.updatedAt;
 }
 
 /// 加载中的详情：各部分的位置与加载后相同；从网格进入时先显示标题。

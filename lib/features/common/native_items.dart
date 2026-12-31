@@ -97,16 +97,41 @@ BloomNativeNode nativeChips(
 );
 
 /// 一组列表行，外观同系统的分组列表。
-BloomNativeNode nativeCard(BuildContext context, List<BloomNativeNode> rows) =>
-    BloomNativeColumn(
-      spacing: 0,
-      children: [
-        for (final (i, row) in rows.indexed) ...[
-          if (i > 0) BloomNativeDivider(key: 'divider-$i'),
-          row,
-        ],
-      ],
-    ).background(AppColors.of(context).card).clip(cornerRadius: 26);
+///
+/// [lazy] 给行数很多的列表：滚到附近才生成。
+BloomNativeNode nativeCard(
+  BuildContext context,
+  List<BloomNativeNode> rows, {
+  bool lazy = false,
+}) {
+  final children = [
+    for (final (i, row) in rows.indexed) ...[
+      if (i > 0) BloomNativeDivider(key: 'divider-$i'),
+      row,
+    ],
+  ];
+  return (lazy
+          ? BloomNativeLazyVStack(spacing: 0, children: children)
+          : BloomNativeColumn(spacing: 0, children: children))
+      .background(AppColors.of(context).card)
+      .clip(cornerRadius: 26);
+}
+
+/// [nativeCard] 里可点的一行。行自带底色：系统按钮只有画了东西的地方点得到，
+/// 没有底色时文字之间的空白点了没有反应。
+BloomNativeNode nativeCardButton(
+  BuildContext context, {
+  required String key,
+  required String label,
+  required VoidCallback onTap,
+  required BloomNativeNode child,
+}) => BloomNativeButton(
+  key: key,
+  label: label,
+  style: BloomNativeButtonStyle.plain,
+  onPressed: onTap,
+  child: child.padding(12).background(AppColors.of(context).card),
+);
 
 /// 条目的列表行；[rank] 为排名，从 1 开始。
 BloomNativeNode nativeItemRow(
@@ -117,11 +142,11 @@ BloomNativeNode nativeItemRow(
   required SearchItem item,
   required VoidCallback onTap,
   int? rank,
-}) => BloomNativeButton(
+}) => nativeCardButton(
+  context,
   key: key,
   label: item.title,
-  style: BloomNativeButtonStyle.plain,
-  onPressed: onTap,
+  onTap: onTap,
   child: nativeItemLabel(
     context,
     ref,
@@ -132,7 +157,7 @@ BloomNativeNode nativeItemRow(
     subtitle: item.subtitle ?? item.tags.join(' · '),
     rank: rank,
     chevron: true,
-  ).padding(12),
+  ),
 );
 
 /// 封面网格。

@@ -10,6 +10,7 @@ import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../sources/runtime/runtime_support.dart';
+import '../../native_tree.dart';
 import '../app_harness.dart';
 
 const _id = 'com.example.native';
@@ -22,50 +23,6 @@ Map<String, Object?> _rule(String name) => {
 
 /// iPhone 的源应用（docs/design/ios.md §13）：检查发给系统的描述与事件。
 void main() {
-  BloomNativeTree tree(WidgetTester tester) => BloomNativeTree(
-    tester.widget<BloomNativeView>(find.byType(BloomNativeView).last).child,
-  );
-
-  List<Map<String, Object?>> nodes(WidgetTester tester, String type) {
-    final found = <Map<String, Object?>>[];
-    void visit(Map<String, Object?> node) {
-      if (node['type'] == type) found.add(node);
-      for (final child in node['children']! as List) {
-        visit(child as Map<String, Object?>);
-      }
-      for (final slot in (node['slots']! as Map).values) {
-        visit(slot as Map<String, Object?>);
-      }
-    }
-
-    visit(tree(tester).root);
-    return found;
-  }
-
-  Object? prop(Map<String, Object?> node, String name) =>
-      (node['props']! as Map)[name];
-
-  Map<String, Object?> button(WidgetTester tester, String label) =>
-      nodes(tester, 'button').firstWhere(
-        (n) => prop(n, 'label') == label,
-        orElse: () => fail('没有按钮 $label'),
-      );
-
-  Future<void> send(
-    WidgetTester tester,
-    Map<String, Object?> node,
-    String event, [
-    Object? value,
-  ]) async {
-    expect(
-      tree(tester).dispatch({'id': node['id'], 'name': event, 'value': value}),
-      isTrue,
-    );
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 80));
-    }
-  }
-
   testWidgets('分区滚进画面才加载，标签与搜索由系统控件切换', (tester) async {
     final requests = <String>[];
     final app = AppHarness(
@@ -133,30 +90,43 @@ void main() {
 
     // 还没有报告可见，不请求。
     expect(requests, isEmpty);
-    final sections = nodes(tester, 'scrollTarget');
+    final sections = nativeNodes(tester, 'scrollTarget');
     expect(sections, hasLength(2));
-    await send(tester, sections.first, 'visibility', true);
+    await sendNative(tester, sections.first, 'visibility', true);
     expect(requests, ['/hot#1']);
-    expect(button(tester, '/hot 的条目'), isNotNull);
-    await send(tester, nodes(tester, 'scrollTarget').last, 'visibility', true);
+    expect(nativeButton(tester, '/hot 的条目'), isNotNull);
+    await sendNative(
+      tester,
+      nativeNodes(tester, 'scrollTarget').last,
+      'visibility',
+      true,
+    );
     expect(requests.last, '/rank#1');
 
     // 换标签：条目流先加载第一页，末尾的进度圈可见时再加载下一页。
-    await send(tester, nodes(tester, 'tabs').single, 'select', '1');
+    await sendNative(tester, nativeNodes(tester, 'tabs').single, 'select', '1');
     expect(requests.last, '/feed#1');
-    await send(tester, nodes(tester, 'scrollTarget').last, 'visibility', true);
+    await sendNative(
+      tester,
+      nativeNodes(tester, 'scrollTarget').last,
+      'visibility',
+      true,
+    );
     expect(requests.last, '/feed#2');
 
     // 第二组筛选在系统表单里，选择后重新加载。
-    await send(tester, button(tester, '筛选'), 'press');
+    await sendNative(tester, nativeButton(tester, '筛选'), 'press');
     expect(
-      nodes(tester, 'presentation').any((n) => prop(n, 'presented') == true),
+      nativeNodes(
+        tester,
+        'presentation',
+      ).any((n) => nativeProp(n, 'presented') == true),
       isTrue,
     );
     final count = requests.length;
-    await send(tester, nodes(tester, 'picker').last, 'select', 1);
+    await sendNative(tester, nativeNodes(tester, 'picker').last, 'select', 1);
     expect(requests.length, greaterThan(count));
-    expect(button(tester, '筛选 · 1'), isNotNull);
+    expect(nativeButton(tester, '筛选 · 1'), isNotNull);
 
     await tester.pumpWidget(const SizedBox());
     await app.dispose(tester);
