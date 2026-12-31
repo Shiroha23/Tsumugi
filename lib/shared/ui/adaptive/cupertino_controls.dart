@@ -55,7 +55,6 @@ class CupertinoActionButton extends StatelessWidget {
     final large = this.large || style == CupertinoActionStyle.prominent;
     final plain = style == CupertinoActionStyle.plain;
     final tinted = style == CupertinoActionStyle.tinted;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final enabled = onPressed != null;
     final bottom = plain ? false : CupertinoBottomAction._of(context);
     final expand = this.expand || bottom;
@@ -76,11 +75,7 @@ class CupertinoActionButton extends StatelessWidget {
         letterSpacing: 0,
         fontWeight: systemWeight(
           context,
-          plain
-              ? FontWeight.w400
-              : bottom
-              ? FontWeight.w500
-              : FontWeight.w600,
+          bottom ? FontWeight.w500 : FontWeight.w400,
         ),
         color: color,
       ),
@@ -118,7 +113,7 @@ class CupertinoActionButton extends StatelessWidget {
                 color: !enabled
                     ? c.CupertinoColors.tertiarySystemFill.resolveFrom(context)
                     : tinted
-                    ? colors.accent.withValues(alpha: dark ? .22 : .14)
+                    ? colors.accent.withValues(alpha: .14)
                     : colors.accent,
                 shape: const StadiumBorder(),
               ),
@@ -165,7 +160,6 @@ class CupertinoRoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.of(context).accent;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final enabled = onPressed != null;
     return _CupertinoPressable(
       onPressed: onPressed,
@@ -177,7 +171,7 @@ class CupertinoRoundButton extends StatelessWidget {
           height: diameter,
           decoration: ShapeDecoration(
             color: enabled
-                ? accent.withValues(alpha: dark ? .22 : .14)
+                ? accent.withValues(alpha: .14)
                 : c.CupertinoColors.tertiarySystemFill.resolveFrom(context),
             shape: const CircleBorder(),
           ),
@@ -658,14 +652,11 @@ class CupertinoEpisodeCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final cell = Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: ShapeDecoration(
-        color: selected
-            ? colors.accent.withValues(alpha: dark ? .22 : .14)
-            : colors.card,
+        color: selected ? colors.accent.withValues(alpha: .14) : colors.card,
         shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(10)),
         ),

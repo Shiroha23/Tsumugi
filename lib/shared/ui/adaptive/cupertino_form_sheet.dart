@@ -8,7 +8,7 @@ class CupertinoFloatingCard extends StatefulWidget {
 
   static const barrier = c.CupertinoDynamicColor.withBrightness(
     color: Color(0x33000000),
-    darkColor: Color(0x73000000),
+    darkColor: Color(0x7A000000),
   );
 
   static const _margin = 8.0;
@@ -335,7 +335,7 @@ class _PrimaryButton extends StatelessWidget {
       child: _CupertinoPressable(
         onPressed: onPressed,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
             label,
             maxLines: 1,
@@ -343,7 +343,7 @@ class _PrimaryButton extends StatelessWidget {
               fontSize: 17,
               height: 22 / 17,
               letterSpacing: 0,
-              fontWeight: systemWeight(context, FontWeight.w600),
+              fontWeight: systemWeight(context, FontWeight.w500),
               color: enabled ? Colors.white : colors.text,
             ),
           ),
