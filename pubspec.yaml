@@ -12,6 +12,8 @@ dependencies:
   crypto: ^3.0.8
   # 固定版本：更新频繁且小版本里改过行为，只在 lib/shared/ui/adaptive/ 引用（architecture §4.8.3）。
   cupertino_native_better: 2.26.1
+  # 固定版本：很新的包，只用它的系统列表，只在 lib/shared/ui/adaptive/ 引用（同上）。
+  cupertino_native_ui: 0.2.0
   cupertino_ui: ^1.1.8
   dio: ^5.11.1
   dio_cookie_manager: ^3.5.0

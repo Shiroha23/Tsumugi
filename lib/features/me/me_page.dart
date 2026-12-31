@@ -76,87 +76,83 @@ class _CupertinoMePage extends ConsumerWidget {
     );
     final sync = ref.watch(syncStatusProvider).value;
     final sidebar = CupertinoPadScope.of(context)?.sidebar ?? false;
-    Widget row(
+    CupertinoSettingsItem row(
       IconData icon,
       Color color,
       String title,
       String route, [
       String? value,
-    ]) => CupertinoGroupRow(
-      leading: CupertinoIconTile(icon: icon, color: color),
-      title: Text(title),
+    ]) => CupertinoSettingsItem(
+      icon: icon,
+      color: color,
+      title: title,
       value: value,
-      disclosure: true,
       onTap: () => context.push(route),
     );
-    return CupertinoGroupedPage(
+    return CupertinoGroupedPage.settings(
       // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
       title: sidebar ? context.l10n.settings : context.l10n.me,
       root: true,
-      children: [
+      groups: [
         if (!sidebar)
-          CupertinoGroup(
-            children: [
-              row(
-                Icons.history_rounded,
-                AppleColors.indigo,
-                context.l10n.history,
-                MeRoutes.history,
-              ),
-              row(
-                Icons.download_rounded,
-                AppleColors.green,
-                context.l10n.downloads,
-                MeRoutes.downloads,
-                bytes == null || bytes == 0 ? null : formatBytes(bytes),
-              ),
-            ],
-          ),
-        CupertinoGroup(
-          children: [
+          [
             row(
-              Icons.contrast_rounded,
-              AppleColors.blue,
-              context.l10n.appearance,
-              MeRoutes.appearance,
-              switch (theme) {
-                ThemeMode.system => context.l10n.automatic,
-                ThemeMode.light => context.l10n.lightTheme,
-                ThemeMode.dark => context.l10n.darkTheme,
-              },
+              Icons.history_rounded,
+              AppleColors.indigo,
+              context.l10n.history,
+              MeRoutes.history,
             ),
             row(
-              Icons.language_rounded,
-              AppleColors.blue,
-              context.l10n.language,
-              MeRoutes.language,
-              language.label(context.l10n),
-            ),
-            row(
-              Icons.smart_display_outlined,
-              AppleColors.orange,
-              context.l10n.video,
-              MeRoutes.video,
-            ),
-            row(
-              Icons.sync_rounded,
-              AppleColors.mint,
-              context.l10n.webdavSync,
-              MeRoutes.sync,
-              sync == null
-                  ? null
-                  : sync.configured && sync.enabled
-                  ? context.l10n.on
-                  : context.l10n.off,
-            ),
-            row(
-              Icons.info_outline_rounded,
-              CupertinoColors.systemGrey,
-              context.l10n.aboutTsumugi,
-              MeRoutes.about,
+              Icons.download_rounded,
+              AppleColors.green,
+              context.l10n.downloads,
+              MeRoutes.downloads,
+              bytes == null || bytes == 0 ? null : formatBytes(bytes),
             ),
           ],
-        ),
+        [
+          row(
+            Icons.contrast_rounded,
+            AppleColors.blue,
+            context.l10n.appearance,
+            MeRoutes.appearance,
+            switch (theme) {
+              ThemeMode.system => context.l10n.automatic,
+              ThemeMode.light => context.l10n.lightTheme,
+              ThemeMode.dark => context.l10n.darkTheme,
+            },
+          ),
+          row(
+            Icons.language_rounded,
+            AppleColors.blue,
+            context.l10n.language,
+            MeRoutes.language,
+            language.label(context.l10n),
+          ),
+          row(
+            Icons.smart_display_outlined,
+            AppleColors.orange,
+            context.l10n.video,
+            MeRoutes.video,
+          ),
+          row(
+            Icons.sync_rounded,
+            AppleColors.mint,
+            context.l10n.webdavSync,
+            MeRoutes.sync,
+            sync == null
+                ? null
+                : sync.configured && sync.enabled
+                ? context.l10n.on
+                : context.l10n.off,
+          ),
+          row(
+            Icons.info_outline_rounded,
+            CupertinoColors.systemGrey,
+            context.l10n.aboutTsumugi,
+            MeRoutes.about,
+          ),
+        ],
       ],
     );
   }

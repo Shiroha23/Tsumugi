@@ -23,6 +23,26 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.gap = CupertinoGroup.gap,
     required List<Widget> this.children,
   }) : slivers = null,
+       edgeToEdge = false,
+       listSearch = null,
+       toolbar = null,
+       leadingBar = null,
+       status = null;
+
+  /// 设置类页面：整页是一个 [CupertinoSettingsList]，边距由列表自己留。
+  CupertinoGroupedPage.settings({
+    super.key,
+    required this.title,
+    this.root = false,
+    required List<List<CupertinoSettingsItem>> groups,
+  }) : children = [CupertinoSettingsList(groups: groups)],
+       edgeToEdge = true,
+       actions = const [],
+       sidebarRoot = false,
+       onRefresh = null,
+       top = 0,
+       gap = CupertinoGroup.gap,
+       slivers = null,
        listSearch = null,
        toolbar = null,
        leadingBar = null,
@@ -43,7 +63,8 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.toolbar,
     this.leadingBar,
     this.slivers = const [],
-  }) : children = null;
+  }) : children = null,
+       edgeToEdge = false;
 
   final String title;
   final List<AppPageAction> actions;
@@ -58,6 +79,9 @@ class CupertinoGroupedPage extends StatelessWidget {
   /// 第一组上方与各组之间的间距。
   final double top;
   final double gap;
+
+  /// 内容占满页面宽度，不加分组的左右边距。
+  final bool edgeToEdge;
   final List<Widget>? children;
   final List<Widget>? slivers;
 
@@ -130,7 +154,9 @@ class CupertinoGroupedPage extends StatelessWidget {
         body: status == null
             ? LayoutBuilder(
                 builder: (context, box) {
-                  final inset = cupertinoGroupInset(box.maxWidth);
+                  final inset = edgeToEdge
+                      ? 0.0
+                      : cupertinoGroupInset(box.maxWidth);
                   return CustomScrollView(
                     physics: physics,
                     slivers: [

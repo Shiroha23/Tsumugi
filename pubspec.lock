@@ -217,6 +217,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.26.1"
+  cupertino_native_ui:
+    dependency: "direct main"
+    description:
+      name: cupertino_native_ui
+      sha256: "3ca62baef186ed0840c204f1a39284771f6cd5b22db8bf7c0106330b9ad4c1b6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   cupertino_ui:
     dependency: "direct main"
     description:

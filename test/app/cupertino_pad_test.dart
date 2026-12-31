@@ -209,8 +209,15 @@ void main() {
       await tester.tap(_tab(2));
       await tester.pumpAndSettle();
       expect(_path(app), MeRoutes.root);
-      expect(find.text('历史'), findsOneWidget);
-      await tester.tap(find.text('历史'));
+      // 系统列表里的文字不在 Flutter 里，直接触发「历史」这一行。
+      final list = find.byType(CupertinoSettingsList);
+      final history = tester
+          .widget<CupertinoSettingsList>(list)
+          .groups
+          .first
+          .first;
+      expect(history.title, '历史');
+      history.onTap();
       await tester.pumpAndSettle();
       expect(_path(app), MeRoutes.history);
       expect(_selected(tester, _tab(2)), isTrue);
@@ -276,10 +283,10 @@ void main() {
         await _shot(tester, 'pad-title-$native-$sidebar-0');
         final gesture = await tester.startGesture(tester.getCenter(list));
         await gesture.moveBy(const Offset(0, -30));
-        await gesture.moveBy(const Offset(0, -60));
+        await gesture.moveBy(const Offset(0, -30));
         await tester.pump();
         expect(inline, findsNothing);
-        await gesture.moveBy(const Offset(0, -80));
+        await gesture.moveBy(const Offset(0, -110));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         await _shot(tester, 'pad-title-$native-$sidebar-1');
