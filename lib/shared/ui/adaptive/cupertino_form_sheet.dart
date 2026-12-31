@@ -81,9 +81,9 @@ class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
         _margin + media.viewInsets.bottom,
       ),
       child: AppNativeControls.of(context)
-          // 系统的玻璃四个角只能同一个圆角，上面两角跟着下面的（§4.7）。
-          ? CupertinoGlassSurface(
-              radius: corner,
+          ? CupertinoSheetGlass(
+              topRadius: _radius,
+              bottomRadius: corner,
               // 空白处也要接住点按，否则会穿到遮罩上把表单关掉。
               child: MetaData(
                 behavior: HitTestBehavior.opaque,
@@ -124,6 +124,89 @@ class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
       ),
     );
   }
+}
+
+/// 表单的液态玻璃底板（ios.md §4.7）。控件包的玻璃四个角只能同一个圆角，这里用
+/// `ios/Runner/AppDelegate.swift` 里的原生视图，上下两边各用一个圆角。
+class CupertinoSheetGlass extends StatefulWidget {
+  const CupertinoSheetGlass({
+    super.key,
+    required this.topRadius,
+    required this.bottomRadius,
+    required this.child,
+  });
+
+  final double topRadius;
+  final double bottomRadius;
+  final Widget child;
+
+  @override
+  State<CupertinoSheetGlass> createState() => _CupertinoSheetGlassState();
+}
+
+class _CupertinoSheetGlassState extends State<CupertinoSheetGlass> {
+  static const _viewType = 'io.github.tsumugi/sheet_glass';
+
+  MethodChannel? _channel;
+  Map<String, Object>? _sent;
+
+  Map<String, Object> get _config => {
+    'top': widget.topRadius,
+    'bottom': widget.bottomRadius,
+    'dark': Theme.of(context).brightness == Brightness.dark,
+  };
+
+  void _sync() {
+    final channel = _channel;
+    final config = _config;
+    if (channel == null || mapEquals(config, _sent)) return;
+    _sent = config;
+    unawaited(channel.invokeMethod<void>('update', config));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(CupertinoSheetGlass oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      // 测试在别的系统上跑，没有这个原生视图。
+      if (Platform.isIOS)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CNSliceBridge(
+              child: UiKitView(
+                viewType: _viewType,
+                creationParams: _config,
+                creationParamsCodec: const StandardMessageCodec(),
+                onPlatformViewCreated: (id) {
+                  if (!mounted) return;
+                  _channel = OptionalMethodChannel('$_viewType/$id');
+                  _sync();
+                },
+              ),
+            ),
+          ),
+        ),
+      ClipRRect(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(widget.topRadius),
+          bottom: Radius.circular(widget.bottomRadius),
+        ),
+        child: widget.child,
+      ),
+    ],
+  );
 }
 
 /// iOS 的底部表单（docs/design/ios.md §4.7）：左上取消或返回，右上主按钮，

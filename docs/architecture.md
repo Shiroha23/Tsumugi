@@ -727,7 +727,7 @@ iOS / iPadOS 不按上表分档，以 [`design/ios.md`](design/ios.md) §2、§3
   - 选 `cupertino_native_better` 2.26.0（MIT，最低 iOS 15）：候选里控件最全、更新最勤。版本固定，只允许 `lib/shared/ui/adaptive/` 引用。
   - iOS 26 上，标签栏、导航栏按钮、警告框、操作表确实是系统的液态玻璃，深浅色、降低透明度、粗体文本、增强对比度都生效。
   - **只在 iOS 26 及以上使用**。更早的系统上，这个包退回自己用 Flutter 画的控件：主按钮的字看不见、分段控件是旧样式、最大字号时溢出、菜单的「取消」固定为英文。这些系统改用我们自己的 Cupertino 控件。
-  - 包里没有的：iPad 的 `tabSidebar`（自己排版，见 `design/ios.md` §3.3）。
+  - 包里没有的：iPad 的 `tabSidebar`（自己排版，见 `design/ios.md` §3.3）；上下圆角不同的玻璃底板（底部表单用，自己的原生视图在 `ios/Runner/AppDelegate.swift`，见 `design/ios.md` §4.7）。
   - 用户在 iPhone 上试用后确认：点按、菜单、长按菜单都有反应；滚动时最慢一帧 5.2 ms（控件打开）与 3.4 ms（控件关闭），这两个数的开关对应关系按试用步骤的顺序推定。机型与系统版本没有记录。
   - 仍未验证：VoiceOver 触摸浏览、iPad。
   - 读屏：包的说明写明，浮在 Flutter 滚动列表上的标签栏，用手指摸不到（引擎的读屏命中测试先返回列表）。处理办法见 `design/ios.md` §8「原生控件的读屏」。

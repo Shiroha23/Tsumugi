@@ -328,7 +328,16 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('iOS 26 起底板是不着色的系统玻璃，更早的系统是实底；都没有抓手，标题栏距上边 16', (tester) async {
+  testWidgets('iOS 26 起底板是上下圆角不同的系统玻璃，更早的系统是实底；都没有抓手，标题栏距上边 16', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const channel = MethodChannel('io.github.tsumugi/display');
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (_) async => 54.0);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     for (final native in [true, false]) {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
@@ -363,8 +372,8 @@ void main() {
       );
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle(const Duration(seconds: 1));
-      final glass = tester.widgetList<CupertinoGlassSurface>(
-        find.descendant(of: card, matching: find.byType(CupertinoGlassSurface)),
+      final glass = tester.widgetList<CupertinoSheetGlass>(
+        find.descendant(of: card, matching: find.byType(CupertinoSheetGlass)),
       );
       final solid = find.descendant(
         of: card,
@@ -376,8 +385,7 @@ void main() {
         ),
       );
       if (native) {
-        expect((glass.first.radius, glass.first.tint), (32.0, null));
-        expect(glass.first.clear, isFalse);
+        expect((glass.single.topRadius, glass.single.bottomRadius), (38, 54));
         expect(solid, findsNothing);
         // 点卡片空白处不会穿到遮罩上把它关掉。
         await tester.tapAt(tester.getRect(card).topCenter + const Offset(0, 8));

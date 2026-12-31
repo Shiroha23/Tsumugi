@@ -29,6 +29,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TsumugiBackgroundDownload")
     else { return }
+    registrar.register(
+      SheetGlassFactory(messenger: registrar.messenger()),
+      withId: SheetGlassFactory.viewType)
     configureMediaSession(messenger: registrar.messenger())
     configureDisplay(messenger: registrar.messenger())
     configurePosture(messenger: registrar.messenger())
@@ -651,5 +654,73 @@ private final class PlaybackMediaSession {
     loading = true
     error = nil
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+  }
+}
+
+/// 底部表单的液态玻璃底板（docs/design/ios.md §4.7），上下两边的圆角可以不同。
+final class SheetGlassFactory: NSObject, FlutterPlatformViewFactory {
+  static let viewType = "io.github.tsumugi/sheet_glass"
+
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?
+  ) -> FlutterPlatformView {
+    SheetGlassView(
+      frame: frame,
+      channel: FlutterMethodChannel(
+        name: "\(Self.viewType)/\(viewId)", binaryMessenger: messenger),
+      arguments: args)
+  }
+}
+
+final class SheetGlassView: NSObject, FlutterPlatformView {
+  private let glass: UIVisualEffectView
+  private let channel: FlutterMethodChannel
+
+  init(frame: CGRect, channel: FlutterMethodChannel, arguments: Any?) {
+    glass = UIVisualEffectView(frame: frame)
+    self.channel = channel
+    super.init()
+    glass.isUserInteractionEnabled = false
+    apply(arguments)
+    if #available(iOS 26.0, *) {
+      glass.effect = UIGlassEffect(style: .regular)
+    }
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "update" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.apply(call.arguments)
+      result(nil)
+    }
+  }
+
+  deinit {
+    channel.setMethodCallHandler(nil)
+  }
+
+  func view() -> UIView { glass }
+
+  private func apply(_ arguments: Any?) {
+    guard let config = arguments as? [String: Any] else { return }
+    glass.overrideUserInterfaceStyle = config["dark"] as? Bool == true ? .dark : .light
+    guard #available(iOS 26.0, *),
+      let top = (config["top"] as? NSNumber)?.doubleValue,
+      let bottom = (config["bottom"] as? NSNumber)?.doubleValue
+    else { return }
+    glass.cornerConfiguration = .corners(
+      topLeftRadius: .fixed(top), topRightRadius: .fixed(top),
+      bottomLeftRadius: .fixed(bottom), bottomRightRadius: .fixed(bottom))
   }
 }
