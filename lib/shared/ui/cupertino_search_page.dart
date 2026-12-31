@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
 import 'bold_text.dart';
+import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_motion.dart';
 import 'cupertino_scroll_edge.dart';
@@ -260,19 +261,31 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
                   SliverToBoxAdapter(child: SizedBox(height: safeTop)),
                   SliverToBoxAdapter(
                     child: AnimatedBuilder(
-                      animation: _search,
+                      animation: Listenable.merge([_search, _scroll]),
                       builder: (context, child) => ExcludeSemantics(
                         excluding: _active,
                         child: SizedBox(
                           height: _extent,
                           child: ClipRect(
+                            // 下拉放大时会超出这一行。
+                            clipBehavior: _offset < 0
+                                ? Clip.none
+                                : Clip.hardEdge,
                             child: OverflowBox(
                               alignment: Alignment.bottomLeft,
                               minHeight: _title,
                               maxHeight: _title,
                               child: Opacity(
                                 opacity: (1 - _search.value).clamp(0, 1),
-                                child: child,
+                                child: Transform.scale(
+                                  scale: cupertinoPulledTitleScale(
+                                    -_offset,
+                                    _title,
+                                  ),
+                                  alignment: Alignment.bottomLeft,
+                                  origin: Offset(insets.left, 0),
+                                  child: child,
+                                ),
                               ),
                             ),
                           ),

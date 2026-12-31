@@ -472,6 +472,109 @@ class AppPage extends StatelessWidget {
             ),
           );
     final margin = math.max(leadingEnd, trailing);
+    final row = Container(
+      height: CupertinoPadScope.barHeight,
+      padding: const EdgeInsets.only(
+        bottom: CupertinoPadScope.barHeight - NativeBarButtons.rowHeight,
+      ),
+      child: Stack(
+        // 系统工具栏自带的边距比 [CupertinoPadScope.barEdge] 宽，要伸出去。
+        clipBehavior: Clip.none,
+        children: [
+          if (inline != null)
+            pad.sidebar
+                ? Positioned.fill(
+                    left: margin,
+                    right: margin,
+                    child: Center(child: inline),
+                  )
+                : Positioned(
+                    left: leadingEnd,
+                    width: math.max(0, side - leadingEnd),
+                    top: 0,
+                    bottom: 0,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: inline,
+                    ),
+                  ),
+          if (native)
+            Positioned.fill(
+              left: start - NativeBarButtons.margin,
+              right: CupertinoPadScope.barEdge - NativeBarButtons.margin,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: NativeBarButtons(
+                  leading: leadingItem,
+                  items: barItems,
+                  toolbarHeight: NativeBarButtons.rowHeight,
+                ),
+              ),
+            )
+          else ...[
+            if (leadingItem != null)
+              Positioned(
+                left: start,
+                top: 0,
+                bottom: 0,
+                child: Center(child: CupertinoBarButton(leadingItem)),
+              ),
+            Positioned(
+              right: CupertinoPadScope.barEdge,
+              top: 0,
+              bottom: 0,
+              child: Row(
+                children: [
+                  for (final item in barItems) CupertinoBarButton(item),
+                ],
+              ),
+            ),
+          ],
+          if (search != null && roomy)
+            Positioned(
+              right: trailing,
+              width: CupertinoBarSearchEntry.width,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child:
+                    search.field ??
+                    CupertinoBarSearchEntry(
+                      label: search.label,
+                      onTap: search.onTap,
+                    ),
+              ),
+            ),
+        ],
+      ),
+    );
+    // 根页的大标题随内容收起；下面固定着分段控件或搜索框的页，标题也固定。
+    if (largeTitle &&
+        heading != null &&
+        titleWidget == null &&
+        slivers == null &&
+        below == null) {
+      return CupertinoLargeTitlePage(
+        title: heading,
+        pad: (
+          height: CupertinoPadScope.barHeight,
+          start: pad.inset,
+          inlineStart: pad.inset + (pad.sidebar ? margin : leadingEnd),
+          inlineEnd: pad.sidebar ? margin : width - side,
+          inlineAlignment: pad.sidebar
+              ? Alignment.center
+              : Alignment.centerLeft,
+          bar: Padding(
+            padding: EdgeInsets.only(left: pad.inset),
+            child: SafeArea(bottom: false, child: row),
+          ),
+        ),
+        band: band,
+        floatingActionButton: floatingActionButton,
+        body: body!,
+      );
+    }
     final bar = PreferredSize(
       preferredSize: Size.fromHeight(
         CupertinoPadScope.barHeight +
@@ -488,90 +591,7 @@ class AppPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  height: CupertinoPadScope.barHeight,
-                  padding: const EdgeInsets.only(
-                    bottom:
-                        CupertinoPadScope.barHeight -
-                        NativeBarButtons.rowHeight,
-                  ),
-                  child: Stack(
-                    // 系统工具栏自带的边距比 [CupertinoPadScope.barEdge] 宽，要伸出去。
-                    clipBehavior: Clip.none,
-                    children: [
-                      if (inline != null)
-                        pad.sidebar
-                            ? Positioned.fill(
-                                left: margin,
-                                right: margin,
-                                child: Center(child: inline),
-                              )
-                            : Positioned(
-                                left: leadingEnd,
-                                width: math.max(0, side - leadingEnd),
-                                top: 0,
-                                bottom: 0,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: inline,
-                                ),
-                              ),
-                      if (native)
-                        Positioned.fill(
-                          left: start - NativeBarButtons.margin,
-                          right:
-                              CupertinoPadScope.barEdge -
-                              NativeBarButtons.margin,
-                          child: MediaQuery.removePadding(
-                            context: context,
-                            removeTop: true,
-                            child: NativeBarButtons(
-                              leading: leadingItem,
-                              items: barItems,
-                              toolbarHeight: NativeBarButtons.rowHeight,
-                            ),
-                          ),
-                        )
-                      else ...[
-                        if (leadingItem != null)
-                          Positioned(
-                            left: start,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: CupertinoBarButton(leadingItem),
-                            ),
-                          ),
-                        Positioned(
-                          right: CupertinoPadScope.barEdge,
-                          top: 0,
-                          bottom: 0,
-                          child: Row(
-                            children: [
-                              for (final item in barItems)
-                                CupertinoBarButton(item),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (search != null && roomy)
-                        Positioned(
-                          right: trailing,
-                          width: CupertinoBarSearchEntry.width,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child:
-                                search.field ??
-                                CupertinoBarSearchEntry(
-                                  label: search.label,
-                                  onTap: search.onTap,
-                                ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                row,
                 if (titleHeight > 0)
                   Container(
                     height: titleHeight,
