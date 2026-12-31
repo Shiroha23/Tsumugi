@@ -274,7 +274,6 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
           : Icons.error_outline_rounded,
       title: info.needsVerification ? info.title : context.l10n.loadFailed,
       description: [description, ?_problem].join('\n'),
-      screenTop: 270,
       inline: widget.inline,
       primary: !verify
           ? null

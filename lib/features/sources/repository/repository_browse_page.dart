@@ -402,7 +402,6 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
             icon: Icons.error_outline_rounded,
             title: context.l10n.repositoriesLoadFailed,
             description: errorText(error, context.l10n),
-            screenTop: 270,
           ),
           _ => null,
         },

@@ -164,7 +164,6 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
               icon: Icons.error_outline_rounded,
               title: context.l10n.licensesLoadFailed,
               description: '${licenses.error}',
-              screenTop: 270,
             )
           : null,
       slivers: [

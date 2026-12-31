@@ -43,6 +43,7 @@ class FluentEmptyPosition extends SingleChildRenderObjectWidget {
     this.top = fluentEmptyIconTop,
     this.centerWhenShort = false,
     this.reserveTop = false,
+    this.centerOffset,
   });
 
   final double top;
@@ -53,23 +54,39 @@ class FluentEmptyPosition extends SingleChildRenderObjectWidget {
   /// 放在滚动内容里（高度不受限）时也空出 [top]，否则内容贴着上方。
   final bool reserveTop;
 
+  /// 不为 null 时代替 [top]：内容在本区域居中，再下移这个值的一半（负数为上移）。
+  final double? centerOffset;
+
   @override
   RenderShiftedBox createRenderObject(BuildContext context) =>
-      _EmptyLayout(top, centerWhenShort, reserveTop);
+      _EmptyLayout(top, centerWhenShort, reserveTop, centerOffset);
 
   @override
   void updateRenderObject(BuildContext context, RenderShiftedBox renderObject) {
     (renderObject as _EmptyLayout)
       ..top = top
       ..centerWhenShort = centerWhenShort
-      ..reserveTop = reserveTop;
+      ..reserveTop = reserveTop
+      ..centerOffset = centerOffset;
   }
 }
 
 // SliverFillRemaining queries the child's intrinsic height before laying it out.
 class _EmptyLayout extends RenderShiftedBox {
-  _EmptyLayout(this._top, this._centerWhenShort, this._reserveTop)
-    : super(null);
+  _EmptyLayout(
+    this._top,
+    this._centerWhenShort,
+    this._reserveTop,
+    this._centerOffset,
+  ) : super(null);
+
+  double? _centerOffset;
+
+  set centerOffset(double? value) {
+    if (value == _centerOffset) return;
+    _centerOffset = value;
+    markNeedsLayout();
+  }
 
   double _top;
 
@@ -119,12 +136,17 @@ class _EmptyLayout extends RenderShiftedBox {
     size = _viewportSize(constraints, childSize);
     if (content != null) {
       final spare = size.height - childSize.height;
+      final center = _centerOffset;
       (content.parentData! as BoxParentData).offset = Offset(
         (size.width - childSize.width) / 2,
-        _top.clamp(
-          0.0,
-          _centerWhenShort && constraints.hasBoundedHeight ? spare / 2 : spare,
-        ),
+        center != null
+            ? ((spare + center) / 2).clamp(0.0, spare)
+            : _top.clamp(
+                0.0,
+                _centerWhenShort && constraints.hasBoundedHeight
+                    ? spare / 2
+                    : spare,
+              ),
       );
     }
   }

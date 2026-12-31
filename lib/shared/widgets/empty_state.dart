@@ -83,7 +83,7 @@ class MaterialStatusView extends StatelessWidget {
 }
 
 /// iOS 的空状态与出错页（docs/design/ios.md §4.6）：图标 48、标题 22 Semibold、说明
-/// 22 Medium。图标顶部距屏幕顶 [screenTop]；高度不够时居中，再不够时可滚动。
+/// 22 Medium。在屏幕顶到底部按钮（没有时为内容区底边）之间居中，内容太高时可滚动。
 /// 手机上 [primary] 固定在底部。
 class CupertinoStatusView extends StatelessWidget {
   const CupertinoStatusView({
@@ -93,7 +93,7 @@ class CupertinoStatusView extends StatelessWidget {
     this.description,
     this.primary,
     this.actions = const [],
-    this.screenTop = 290,
+    this.areaTop,
     this.top,
     this.inline = false,
   });
@@ -107,9 +107,11 @@ class CupertinoStatusView extends StatelessWidget {
 
   /// 其余按钮，纯文字。有主按钮时排在它下面。
   final List<Widget> actions;
-  final double screenTop;
 
-  /// 上方还有其他内容时，图标到本区域顶部的距离，代替 [screenTop]。
+  /// 本区域顶部在屏幕上的位置，缺省为导航栏或大标题的下缘。
+  final double? areaTop;
+
+  /// 上方还有其他内容时，图标到本区域顶部的距离，不再按屏幕居中。
   final double? top;
 
   /// 放在高度不受限的列表里：主按钮跟在说明后面，不固定在底部。
@@ -132,22 +134,28 @@ class CupertinoStatusView extends StatelessWidget {
       color: color,
     );
     final below = pinned ? const <Widget>[] : [?primary, ...actions];
+    final above =
+        areaTop ??
+        CupertinoContentTop.of(context) ??
+        MediaQuery.viewPaddingOf(context).top + kToolbarHeight;
     final content = FluentEmptyPosition(
-      top:
-          top ??
-          screenTop -
-              (CupertinoContentTop.of(context) ??
-                  MediaQuery.viewPaddingOf(context).top + kToolbarHeight),
+      top: top ?? 0,
+      // 底部按钮上方留了 8；没有按钮时，内容区可能伸到标签栏下面。
+      centerOffset: top != null
+          ? null
+          : pinned
+          ? 8 - above
+          : -above - MediaQuery.paddingOf(context).bottom,
       centerWhenShort: true,
       reserveTop: top != null,
       child: SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 52),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AppIcon(icon, size: 48, color: colors.textSecondary),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,

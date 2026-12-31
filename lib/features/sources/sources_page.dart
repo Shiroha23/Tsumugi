@@ -254,7 +254,6 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
           icon: Icons.error_outline_rounded,
           title: context.l10n.sourcesLoadFailed,
           description: errorText(error, context.l10n),
-          screenTop: 270,
         ),
         _ => null,
       },

@@ -434,6 +434,47 @@ void main() {
     expect(tester.getTopLeft(find.byIcon(Icons.search)).dy, 64);
   });
 
+  testWidgets('空状态在屏幕顶到底部按钮之间居中，太高时从区域顶部开始', (tester) async {
+    Future<void> pump(Size size, String description) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.iOS),
+          home: Padding(
+            padding: const EdgeInsets.only(top: 100),
+            child: CupertinoStatusView(
+              icon: Icons.search,
+              title: '空',
+              description: description,
+              areaTop: 100,
+              primary: CupertinoActionButton(
+                label: '导入',
+                style: CupertinoActionStyle.prominent,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pump(_phone, '说明');
+    final top = tester.getTopLeft(find.byIcon(Icons.search)).dy;
+    final bottom = tester.getBottomLeft(find.text('说明')).dy;
+    final button = find.ancestor(
+      of: find.text('导入'),
+      matching: find.byType(CupertinoActionButton),
+    );
+    expect((top + bottom) / 2, tester.getTopLeft(button).dy / 2);
+
+    await pump(const Size(390, 500), '说明' * 60);
+    expect(tester.getTopLeft(find.byIcon(Icons.search)).dy, 100);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('搜索：没有已启用的源时，按钮直接打开源管理', (tester) async {
     final app = harness();
     app.router.go('/search?q=x');

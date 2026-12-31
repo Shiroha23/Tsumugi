@@ -726,7 +726,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               icon: Icons.block,
               title: context.l10n.loadingStopped,
               description: context.l10n.pageNotAllowed,
-              top: _statusTop,
+              areaTop: _statusTop,
               actions: [
                 CupertinoActionButton(
                   label: context.l10n.backToStart,
@@ -738,7 +738,7 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
               icon: Icons.error_outline_rounded,
               title: context.l10n.loadFailed,
               description: error.reason,
-              top: _statusTop,
+              areaTop: _statusTop,
               actions: [
                 CupertinoActionButton(
                   label: context.l10n.retry,
@@ -749,8 +749,8 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
     );
   }
 
-  /// 图标距屏幕顶约 270（§4.6）：网页区从约 174 开始。
-  static const _statusTop = 96.0;
+  /// 网页区在屏幕上大约从这里开始，空状态按整个屏幕居中（§4.6）。
+  static const _statusTop = 174.0;
 
   /// iOS（docs/design/ios.md §5.23，画板 `iOS-Final-1 / 2` 第 23 页）。
   Widget _buildCupertino(BuildContext context, String host, Widget webView) {

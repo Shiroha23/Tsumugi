@@ -437,7 +437,10 @@ void main() {
     expect(find.text('未能连接到服务器。'), findsOneWidget);
     expect(find.text('重试').hitTestable(), findsOneWidget);
     final icon = tester.getRect(find.byIcon(Icons.error_outline_rounded));
-    expect(icon.top, moreOrLessEquals(270, epsilon: 6));
+    // 整块在屏幕里居中（ios.md §4.6）。
+    final retry = tester.getRect(find.text('重试'));
+    final middle = (icon.top + retry.bottom) / 2;
+    expect(middle, moreOrLessEquals(844 / 2, epsilon: 12));
     await shot(tester, '加载失败');
     _params.onLoadStart!(controller, iaw.WebUri('https://example.com/login'));
     await tester.pump();
