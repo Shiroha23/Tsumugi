@@ -224,18 +224,13 @@ class NativeBarButtons extends StatelessWidget {
     };
     final glyph = symbol == null ? item.icon : null;
     if (item.menu case final menu? when menu.isNotEmpty) {
-      final native = _nativeMenu(menu);
-      return n.CNPopupMenuButton.icon(
-        buttonIcon: symbol,
-        buttonCustomIcon: glyph,
-        buttonCustomIconColor: glyph == null
-            ? null
-            : AppColors.of(context).text,
+      return _NativeMenuButton(
+        menu: menu,
+        symbol: symbol,
+        glyph: glyph,
         tint: tint,
         size: rowHeight,
-        buttonStyle: style,
-        items: native.entries,
-        onPathSelected: (path) => menu[native.indices[path.single]].value(),
+        style: style,
       );
     }
     return n.CNButton.icon(

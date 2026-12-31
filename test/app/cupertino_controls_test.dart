@@ -577,6 +577,70 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     });
 
+    testWidgets('iOS 26：菜单打开时点别处不会点到下面的内容', (tester) async {
+      _phone(tester);
+      var taps = 0;
+      await tester.pumpWidget(
+        _host(
+          AppPage(
+            title: '页面',
+            actions: [
+              AppPageAction(
+                label: '分享',
+                icon: Icons.share,
+                overflow: true,
+                onPressed: () {},
+              ),
+            ],
+            body: Center(
+              child: TextButton(
+                onPressed: () => taps++,
+                child: const Text('封面'),
+              ),
+            ),
+          ),
+          native: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final barrier = find.byKey(const ValueKey('menu-barrier'));
+      Future<void> tapCover() async {
+        await tester.tapAt(tester.getCenter(find.text('封面')));
+        await tester.pump();
+      }
+
+      CNPopupMenuButton menu() => tester.widget(find.byType(CNPopupMenuButton));
+      menu().onOpened!();
+      await tester.pump();
+      await tapCover();
+      expect(taps, 0);
+      // 没收到关闭的通知也只拦一次。
+      expect(barrier, findsNothing);
+      await tapCover();
+      expect(taps, 1);
+
+      menu().onOpened!();
+      await tester.pump();
+      expect(barrier, findsOneWidget);
+      menu().onClosed!();
+      await tester.pump();
+      await tapCover();
+      expect(taps, 2);
+
+      // 选中后马上撤掉，不挡住接着弹出的窗口。
+      menu().onOpened!();
+      await tester.pump();
+      menu().onPathSelected!([0]);
+      await tester.pump();
+      expect(barrier, findsNothing);
+
+      menu().onOpened!();
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
     testWidgets('iOS 26：读屏由同位置的语义节点代替系统按钮', (tester) async {
       _phone(tester);
       final handle = tester.ensureSemantics();
