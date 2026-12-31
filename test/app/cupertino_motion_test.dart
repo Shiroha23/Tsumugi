@@ -7,6 +7,8 @@ import 'package:tsumugi/app/app.dart';
 import 'package:tsumugi/app/shell.dart';
 import 'package:tsumugi/app/theme.dart';
 import 'package:tsumugi/features/library/history_page.dart';
+import 'package:tsumugi/features/library/library_page.dart';
+import 'package:tsumugi/features/library/library_routes.dart';
 import 'package:tsumugi/features/me/me_page.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
 import 'package:tsumugi/features/settings/appearance_page.dart';
@@ -82,6 +84,28 @@ void main() {
       }
     });
   }
+
+  testWidgets('收藏 → 全部历史：在收藏标签内推入，不经过「我的」', (tester) async {
+    final app = await _open(tester);
+    app.router.go('/library');
+    await tester.pumpAndSettle();
+    LibraryRoutes.openHistory(tester.element(find.byType(LibraryPage)));
+    await _start(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    // 转场中下面是收藏页，「我的」没有出现。
+    expect(find.byType(LibraryPage), findsOneWidget);
+    expect(find.byType(MePage), findsNothing);
+    expect(
+      _left(tester, find.byType(HistoryPage)),
+      inExclusiveRange(0, _width),
+    );
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, LibraryRoutes.history);
+    app.router.pop();
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/library');
+    await app.dispose(tester);
+  }, variant: _ios);
 
   testWidgets('切换标签直接换内容，没有淡入', (tester) async {
     Future<void> show(int tab) => tester.pumpWidget(

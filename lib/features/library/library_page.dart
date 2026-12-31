@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/download/providers.dart';
@@ -26,11 +25,11 @@ import '../../sources/model/common.dart';
 import '../common/cover_action.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
-import '../me/me_routes.dart';
 import '../search/search_entry.dart';
 import '../sources/labels.dart';
 import '../sources/import_source_dialog.dart';
 import 'history_page.dart';
+import 'library_routes.dart';
 import 'open_item.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/source_error_text.dart';
@@ -580,7 +579,7 @@ class _ContinueSection extends ConsumerWidget {
               ),
               AppButton(
                 variant: AppButtonVariant.text,
-                onPressed: () => context.go(MeRoutes.history),
+                onPressed: () => LibraryRoutes.openHistory(context),
                 child: Text(context.l10n.allHistory),
               ),
             ],
@@ -643,7 +642,7 @@ class _ContinueSection extends ConsumerWidget {
             title: context.l10n.resume,
             large: true,
             actionLabel: context.l10n.allHistory,
-            onAction: () => context.go(MeRoutes.history),
+            onAction: () => LibraryRoutes.openHistory(context),
           ),
         ),
         // 标题行高 44，比文字上下各多 8。
@@ -689,7 +688,7 @@ class _ContinueSection extends ConsumerWidget {
           style: AppTypography.of(context).sectionTitle,
           insets: insets + EdgeInsets.symmetric(horizontal: compact ? 4 : 0),
           actionLabel: context.l10n.allHistory,
-          onAction: () => context.go(MeRoutes.history),
+          onAction: () => LibraryRoutes.openHistory(context),
         ),
         const SizedBox(height: 4),
         LayoutBuilder(
