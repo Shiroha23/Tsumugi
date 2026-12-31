@@ -230,7 +230,7 @@ void main() {
       rects,
       containsAll([
         const Rect.fromLTWH(12, 4, 44, 44),
-        const Rect.fromLTRB(844 - 12 - 88, 4, 844 - 12, 48),
+        const Rect.fromLTRB(844 - 12 - 104, 4, 844 - 12, 48),
       ]),
     );
     final before = hiddenGlass.evaluate().toList();

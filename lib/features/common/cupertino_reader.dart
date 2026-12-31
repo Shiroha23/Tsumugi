@@ -297,7 +297,7 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
         onPressed: onPressed,
       );
 
-  /// 标题在屏幕正中，两侧各让出较宽一侧（目录与设置，88）的位置。
+  /// 标题在屏幕正中，两侧各让出较宽一侧（目录与设置，104）的位置。
   Widget _topBar(
     BuildContext context,
     CupertinoGlassStyle glass,
@@ -318,8 +318,7 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
           ),
           CupertinoGlass(
             style: glass,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: CupertinoControlIconGroup(
               children: [
                 CupertinoControlIcon(
                   label: context.l10n.contents,
@@ -349,7 +348,9 @@ class _CupertinoReaderFrameState extends State<CupertinoReaderFrame> {
       ),
       if (widget.title.isNotEmpty || widget.subtitle.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 88 + 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: CupertinoControlIconGroup.width(2) + 8,
+          ),
           child: CupertinoGlass(
             style: glass,
             child: _ReaderTitle(

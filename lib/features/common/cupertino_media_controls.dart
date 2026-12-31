@@ -226,6 +226,22 @@ class CupertinoGlass extends StatelessWidget {
   );
 }
 
+/// 同一个玻璃胶囊里相邻的图标：两个宽 104，图标中心隔 56，与导航栏相同（ios.md §3.2）。
+class CupertinoControlIconGroup extends StatelessWidget {
+  const CupertinoControlIconGroup({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// [count] 个图标的胶囊宽度。
+  static double width(int count) => count == 1 ? 44 : 48 + 56.0 * (count - 1);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: children.length > 1 ? 2 : 0),
+    child: Row(mainAxisSize: MainAxisSize.min, spacing: 12, children: children),
+  );
+}
+
 /// 浮动控件里的图标，触控区 44 见方。
 class CupertinoControlIcon extends StatelessWidget {
   const CupertinoControlIcon({

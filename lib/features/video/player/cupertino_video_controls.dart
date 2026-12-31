@@ -384,8 +384,7 @@ class CupertinoVideoInlineBar extends StatelessWidget {
           CupertinoGlass(
             style: CupertinoGlassStyle.video,
             clear: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: CupertinoControlIconGroup(
               children: [
                 for (final menu in menus)
                   _VideoMenuButton(

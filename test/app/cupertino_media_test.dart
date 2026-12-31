@@ -112,7 +112,7 @@ void main() {
       final glass = find.byType(CupertinoGlass);
       final rects = [for (var i = 0; i < 4; i++) tester.getRect(glass.at(i))];
       expect(rects[0], const Rect.fromLTWH(16, 58, 44, 44));
-      expect(rects[1], const Rect.fromLTWH(390 - 16 - 88, 58, 88, 44));
+      expect(rects[1], const Rect.fromLTWH(390 - 16 - 104, 58, 104, 44));
       expect(rects[2].top, 58);
       expect(rects[2].height, 44);
       expect(rects[2].center.dx, 195);
