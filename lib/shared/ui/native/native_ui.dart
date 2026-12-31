@@ -19,6 +19,7 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeAxis,
         BloomNativeButton,
         BloomNativeButtonRole,
+        BloomNativeButtonShape,
         BloomNativeButtonStyle,
         BloomNativeCollectionRow,
         BloomNativeColorScheme,
@@ -26,6 +27,7 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeContentUnavailable,
         BloomNativeContextAction,
         BloomNativeContextMenu,
+        BloomNativeDivider,
         BloomNativeDisclosureGroup,
         BloomNativeKeyboard,
         BloomNativeLabeledContent,
@@ -44,6 +46,9 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeNavigationLink,
         BloomNativeNavigationStack,
         BloomNativeNode,
+        BloomNativePage,
+        BloomNativePageView,
+        BloomNativePresentation,
         BloomNativePicker,
         BloomNativePickerStyle,
         BloomNativeProgress,
@@ -58,6 +63,8 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeText,
         BloomNativeTextStyle,
         BloomNativeToggle,
+        BloomNativeToolbarGroup,
+        BloomNativeToolbarPlacement,
         BloomNativeTree,
         BloomNativeView;
 
@@ -375,6 +382,21 @@ BloomNativeNode _edge(double spacing) =>
     BloomNativeSpacer(minLength: 0)
         .frame(width: nativePageInset - spacing, height: 1);
 
+/// 滚进画面时执行 [onVisible]。[id] 换了就算新的一项，看得见时会再执行一次。
+/// 高度为 0 的内容系统不报告。
+BloomNativeNode nativeOnVisible({
+  required String id,
+  required VoidCallback onVisible,
+  VoidCallback? onHidden,
+  required BloomNativeNode child,
+}) => BloomNativeScrollTarget(
+  key: id,
+  id: id,
+  visibilityThreshold: 0.01,
+  onVisibilityChanged: (visible) => visible ? onVisible() : onHidden?.call(),
+  child: child,
+);
+
 /// 纵向滚动的页面，[children] 占满宽度；需要边距的用 [nativeInset]。
 BloomNativeNode nativeScrollPage(List<BloomNativeNode> children) =>
     BloomNativeScrollView(
@@ -408,8 +430,15 @@ BloomNativeNode nativeItemLabel(
   double? progress,
   bool chevron = false,
   bool? selected,
+  int? rank,
 }) => BloomNativeRow(
   children: [
+    if (rank != null)
+      BloomNativeText(
+        '$rank',
+        style: BloomNativeTextStyle.headline,
+        secondary: rank > 3,
+      ).frame(width: rank < 100 ? 24 : 36),
     if (selected != null)
       BloomNativeSymbol(
         selected ? 'checkmark.circle.fill' : 'circle',

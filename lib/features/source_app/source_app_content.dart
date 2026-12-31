@@ -83,7 +83,7 @@ class SourceAppContent extends StatelessWidget {
       return _feed(context, contentInsets);
     }
 
-    final error = _commonVerificationError(page.sections, context.l10n);
+    final error = commonVerificationError(page.sections, context.l10n);
     if (error != null) {
       final message = SourceErrorView(
         error: error,
@@ -206,23 +206,8 @@ class SourceAppContent extends StatelessWidget {
     return _refreshable(context, list);
   }
 
-  /// 与其他内容分区同页的网格与排行也用一行封面，所有平台与宽度相同
-  /// （windows.md §5.8、android.md §5.7、ios.md §5.17）。
-  bool _isCoverRow(AppSection section) {
-    final sections = page.definition.sections;
-    return switch (section.type) {
-      AppSectionType.row => true,
-      AppSectionType.grid =>
-        sections.where((other) => other.type != AppSectionType.links).length >
-            1,
-      AppSectionType.ranking => sections.any(
-        (other) =>
-            other.type != AppSectionType.ranking &&
-            other.type != AppSectionType.links,
-      ),
-      _ => false,
-    };
-  }
+  bool _isCoverRow(AppSection section) =>
+      isCoverRowSection(page.definition.sections, section);
 
   Widget _sectionSliver(BuildContext context, int index) {
     final section = page.definition.sections[index];
@@ -243,7 +228,7 @@ class SourceAppContent extends StatelessWidget {
 
         final result = view.result;
         final items = result?.value;
-        final empty = items != null && _isEmpty(items);
+        final empty = items != null && isEmptyAppData(items);
         if (empty && section.switchConfig == null) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
         }
@@ -837,14 +822,14 @@ class SourceAppContent extends StatelessWidget {
   }
 }
 
-bool _isEmpty(AppDataResult result) => switch (result) {
+bool isEmptyAppData(AppDataResult result) => switch (result) {
   AppSearchItemsResult(:final items) => items.isEmpty,
   AppBannersResult(:final items) => items.isEmpty,
   AppLinksResult(:final items) => items.isEmpty,
   AppFilterOptionsResult(:final options) => options.isEmpty,
 };
 
-Object? _commonVerificationError(
+Object? commonVerificationError(
   List<AppSectionView> sections,
   AppLocalizations l10n,
 ) {
@@ -861,3 +846,19 @@ Object? _commonVerificationError(
       ? error
       : null;
 }
+
+/// 与其他内容分区同页的网格与排行也用一行封面，所有平台与宽度相同
+/// （windows.md §5.8、android.md §5.7、ios.md §5.17）。
+bool isCoverRowSection(List<AppSection> sections, AppSection section) =>
+    switch (section.type) {
+      AppSectionType.row => true,
+      AppSectionType.grid =>
+        sections.where((other) => other.type != AppSectionType.links).length >
+            1,
+      AppSectionType.ranking => sections.any(
+        (other) =>
+            other.type != AppSectionType.ranking &&
+            other.type != AppSectionType.links,
+      ),
+      _ => false,
+    };

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,9 @@ import '../../shared/ui/cupertino_layout.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/app_page.dart';
+import '../../shared/ui/native/native_route.dart';
+import '../../shared/ui/native/native_source_error.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/page_refresh.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/ui/cupertino_scroll_edge.dart';
@@ -18,21 +23,29 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/window_class.dart';
 import '../../sources/model/app_structure.dart' hide AppPage;
+import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
+import '../../sources/source.dart';
+import '../common/native_items.dart';
 import '../common/search_item_grid.dart';
+import '../common/search_item_tile.dart' show openSearchItem;
 import '../common/source_app_link.dart';
 import '../common/source_header.dart';
 import '../common/source_search.dart';
 import '../common/source_session.dart';
 import '../explore/explore_preferences.dart';
+import '../source_home/native_source_home.dart';
 import '../source_home/source_home_page.dart';
 import '../source_home/source_home_routes.dart';
+import '../sources/cleared_sessions.dart';
 import 'source_app_content.dart';
 import 'source_app_controller.dart';
 import 'source_app_filters.dart';
 import 'material_source_app.dart';
 import '../../l10n/l10n.dart';
+
+part 'native_source_app.dart';
 
 /// 路由入口按清单选择界面，打开记录归属于路由。
 class SourceEntryPage extends ConsumerStatefulWidget {
@@ -71,6 +84,15 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
         );
       });
     }
+    final native = ref.watch(nativeShellProvider);
+    if (native && source?.isUsable == true && source!.appStructure != null) {
+      return NativeSourceAppPage(
+        source: source,
+        session: widget.session,
+        query: widget.query,
+      );
+    }
+    if (native) return NativeSourceHomePage(sourceId: widget.sourceId);
     if (installed is AsyncLoading && !installed.hasValue) {
       final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
       return AppPage(
@@ -518,76 +540,95 @@ class _SourceAppSubpageState extends ConsumerState<SourceAppSubpage> {
                 'param.${entry.key}': entry.value,
             }),
           );
+    final native = ref.watch(nativeShellProvider);
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && _registered) _controller.cancelPage(_instance);
       },
-      child: PageRefresh(
-        onRefresh: page != null && source != null
-            ? () => _controller.refresh(_instance)
-            : null,
-        child: AppPage(
-          underBar: true,
-          leading: AppIconButton(
-            label: context.l10n.back,
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
-          ),
-          titleWidget: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            ?SourceAppFilters.action(
-              context,
+      child: native
+          ? _NativeSourceAppSubpage(
+              title: title,
               page: page,
-              controller: _controller,
               instance: _instance,
-            ),
-            if (page != null && source != null)
-              AppPageAction(
-                label: context.l10n.refresh,
-                icon: Icons.refresh,
-                onPressed: () => _controller.refresh(_instance),
+              source: source,
+              controller: _controller,
+              missing: _registered && installed is! AsyncLoading,
+              onLink: (link) => _followLink(
+                context,
+                source!,
+                view,
+                _controller,
+                link,
+                scope: widget.scope,
+                subpage: true,
               ),
-          ],
-          body: page == null || source == null
-              ? !_registered || installed is AsyncLoading
-                    ? SearchItemGridSkeleton(
-                        shape:
-                            source
-                                ?.appStructure
-                                ?.pages[widget.pageId]
-                                ?.coverShape ??
-                            source?.manifest?.coverShape ??
-                            CoverShape.portrait,
-                      )
-                    : CupertinoBelowBar(
-                        child: EmptyState(
-                          icon: Icons.article_outlined,
-                          message: context.l10n.pageNotFound,
-                        ),
-                      )
-              : SourceAppContent(
-                  key: ObjectKey(page.contentKey),
-                  page: page,
-                  instance: _instance,
-                  source: source,
-                  controller: _controller,
-                  active: current,
-                  onLink: (link) => _followLink(
-                    context,
-                    source,
-                    view,
-                    _controller,
-                    link,
-                    scope: widget.scope,
-                    subpage: true,
-                  ),
+            )
+          : PageRefresh(
+              onRefresh: page != null && source != null
+                  ? () => _controller.refresh(_instance)
+                  : null,
+              child: AppPage(
+                underBar: true,
+                leading: AppIconButton(
+                  label: context.l10n.back,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => context.pop(),
                 ),
-        ),
-      ),
+                titleWidget: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  ?SourceAppFilters.action(
+                    context,
+                    page: page,
+                    controller: _controller,
+                    instance: _instance,
+                  ),
+                  if (page != null && source != null)
+                    AppPageAction(
+                      label: context.l10n.refresh,
+                      icon: Icons.refresh,
+                      onPressed: () => _controller.refresh(_instance),
+                    ),
+                ],
+                body: page == null || source == null
+                    ? !_registered || installed is AsyncLoading
+                          ? SearchItemGridSkeleton(
+                              shape:
+                                  source
+                                      ?.appStructure
+                                      ?.pages[widget.pageId]
+                                      ?.coverShape ??
+                                  source?.manifest?.coverShape ??
+                                  CoverShape.portrait,
+                            )
+                          : CupertinoBelowBar(
+                              child: EmptyState(
+                                icon: Icons.article_outlined,
+                                message: context.l10n.pageNotFound,
+                              ),
+                            )
+                    : SourceAppContent(
+                        key: ObjectKey(page.contentKey),
+                        page: page,
+                        instance: _instance,
+                        source: source,
+                        controller: _controller,
+                        active: current,
+                        onLink: (link) => _followLink(
+                          context,
+                          source,
+                          view,
+                          _controller,
+                          link,
+                          scope: widget.scope,
+                          subpage: true,
+                        ),
+                      ),
+              ),
+            ),
     );
   }
 }
