@@ -877,7 +877,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 源管理、排序、规则仓库 | `List`、`EditButton` 与 `onMove`、`DisclosureGroup` | 已换 |
 | 源应用、源主页 | `TabView`、`searchable`、`refreshable`、分页 `TabView`（横幅）、筛选用 `sheet` | 已换 |
 | 作品详情 | `NavigationStack`、`LazyVStack` | 已换 |
-| 导入源、源设置、下载、仓库安装等弹窗 | — | 待换 |
+| 导入源、源设置、下载、仓库安装、导出等弹窗 | `sheet`、`List`、`Picker` | 已换 |
 | 阅读器与播放器的控件和设置面板 | — | 待换 |
 | 漫画、小说、视频的画面 | — | 最后评估：双指缩放没有现成组件，系统播放器放不了部分格式 |
 

@@ -14,7 +14,10 @@ import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/friendly_time.dart';
 import '../../../shared/ui/material_layout.dart';
+import '../../../shared/ui/native/native_sheet.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/ui/platform_style.dart';
+import '../native_source_preview.dart';
 import '../../../shared/widgets/app_route_page.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
@@ -747,11 +750,49 @@ class _AddRepositoryDialogState extends ConsumerState<AddRepositoryDialog> {
     if (mounted) Navigator.of(context).pop(repo);
   });
 
+  /// iOS 已在警告框里填好地址，这里只有读取与核对。
+  Widget _native(BuildContext context, String url) {
+    final l10n = context.l10n;
+    final index = _index;
+    return NativeSheet(
+      title: l10n.subscribeRepository,
+      // 读取仓库可能很久，随时可以取消。
+      cancelEnabled: !_busy || index == null,
+      dismissible: false,
+      busy: _busy,
+      action: (
+        label: index == null && _error != null ? l10n.retry : l10n.subscribe,
+        onPressed: index == null ? _fetch : _subscribe,
+      ),
+      children: [
+        if (_error case final error?) nativeErrors(context, [error]),
+        BloomNativeSection(
+          key: 'repository',
+          footer: index == null
+              ? null
+              : l10n.totalSources(index.entries.length),
+          children: [
+            if (index != null)
+              BloomNativeText(index.name, style: BloomNativeTextStyle.headline),
+            BloomNativeText(
+              index?.url.toString() ?? url,
+              key: 'url',
+              secondary: index != null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final index = _index;
     final theme = Theme.of(context);
     final given = widget.url;
+    if (given != null && ref.watch(nativeShellProvider)) {
+      return _native(context, given);
+    }
     final status = [
       if (_busy) ...[const SizedBox(height: 12), const AppProgressBar()],
       if (_error case final e?) ...[

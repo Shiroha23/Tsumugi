@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/native/native_sheet.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../sources/registry/providers.dart';
 import '../../../sources/repository/providers.dart';
 import '../labels.dart';
 import '../material_source_views.dart';
+import '../native_source_preview.dart';
 import '../source_message_box.dart';
 import '../source_permissions.dart';
 import '../../../l10n/l10n.dart';
@@ -35,11 +38,10 @@ Future<RepositoryInstallResult> showRepositoryInstallDialog(
   required RepositoryEntry entry,
   String? position,
 }) async =>
-    await showAppDialog<RepositoryInstallResult>(
+    await showAppForm<RepositoryInstallResult>(
       context: context,
       barrierDismissible: false,
       sheet: true,
-      form: true,
       builder: (_) => RepositoryInstallDialog(
         repository: repository,
         entry: entry,
@@ -127,8 +129,67 @@ class _RepositoryInstallDialogState
     }
   }
 
+  Widget _native(BuildContext context) {
+    final l10n = context.l10n;
+    final preview = _preview;
+    final upgrade = preview?.existing != null;
+    final title = upgrade ? l10n.updateSource : l10n.installSource;
+    final batch = widget.position != null;
+    void close(RepositoryInstallResult result) =>
+        Navigator.of(context).pop(result);
+    return NativeSheet(
+      title: batch ? l10n.titleWithPosition(title, widget.position!) : title,
+      cancelLabel: batch ? l10n.skip : null,
+      cancelEnabled: !_busy,
+      onCancel: () => close(RepositoryInstallResult.skipped),
+      dismissible: false,
+      busy: _busy,
+      action: preview == null
+          ? null
+          : (label: upgrade ? l10n.update : l10n.install, onPressed: _install),
+      children: [
+        if (_errors case final errors?) nativeErrors(context, errors),
+        if (preview != null) ...[
+          if (preview.needsPermissionConfirmation)
+            BloomNativeSection(
+              key: 'confirm',
+              children: [
+                nativeNotice(
+                  context,
+                  l10n.confirmNewPermissionsNote,
+                  error: true,
+                ),
+              ],
+            ),
+          ...nativeSourcePreview(
+            context,
+            preview,
+            extra: [
+              (l10n.repository, widget.repository.name),
+              (l10n.manifest, widget.entry.url.toString()),
+            ],
+          ),
+        ],
+        if (batch)
+          BloomNativeSection(
+            key: 'stop',
+            children: [
+              BloomNativeButton(
+                label: l10n.stop,
+                style: BloomNativeButtonStyle.automatic,
+                onPressed: _busy
+                    ? null
+                    : () => close(RepositoryInstallResult.stopped),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(nativeShellProvider)) return _native(context);
     final preview = _preview;
     final upgrade = preview?.existing != null;
     final title = upgrade

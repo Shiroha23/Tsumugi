@@ -6,6 +6,7 @@ import '../../../shared/source_error_text.dart';
 import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/friendly_time.dart';
+import '../../../shared/ui/native/native_sheet.dart';
 import '../../../shared/ui/native/native_ui.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/registry/providers.dart';
@@ -38,10 +39,9 @@ class NativeRepositories extends NativePage {
     );
     if (url == null || !context.mounted) return;
     _draft = url;
-    final added = await showAppDialog<SubscribedRepository>(
+    final added = await showAppForm<SubscribedRepository>(
       context: context,
       barrierDismissible: false,
-      form: true,
       builder: (_) => AddRepositoryDialog(url: url),
     );
     if (added != null) _draft = '';

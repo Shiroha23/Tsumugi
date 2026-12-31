@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/native/native_sheet.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/model/manifest.dart';
 import '../../sources/model/source_settings.dart';
@@ -16,9 +18,8 @@ import '../../l10n/l10n.dart';
 Future<bool?> showSourceSettingsDialog(
   BuildContext context,
   InstalledSource source,
-) => showAppDialog<bool>(
+) => showAppForm<bool>(
   context: context,
-  form: true,
   builder: (_) => SourceSettingsDialog(source: source),
 );
 
@@ -188,8 +189,69 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
     null => const SizedBox.shrink(),
   };
 
+  Widget _native(BuildContext context) {
+    final l10n = context.l10n;
+    void set(SourceSetting s, Object? value) => setState(() {
+      _values[s.key] = value;
+      _errors.remove(s.key);
+    });
+    return NativeSheet(
+      title: l10n.sourceSettings,
+      cancelEnabled: !_saving,
+      busy: _saving,
+      onCancel: () => Navigator.of(context).pop(false),
+      action: (label: l10n.save, onPressed: _save),
+      children: [
+        if (_problem case final problem?)
+          BloomNativeSection(
+            key: 'problem',
+            children: [nativeNotice(context, problem, error: true)],
+          ),
+        for (final s in _items)
+          BloomNativeSection(
+            key: s.key,
+            footer: _errors[s.key],
+            children: [
+              switch (s.kind) {
+                SourceSettingType.select => nativeOptionRow(
+                  label: s.label,
+                  options: s.options,
+                  selected: s.options.indexOf(_values[s.key] as String? ?? ''),
+                  onSelected: _saving ? null : (i) => set(s, s.options[i]),
+                ),
+                SourceSettingType.switchType => BloomNativeToggle(
+                  label: s.label,
+                  value: _values[s.key] == true,
+                  onChanged: _saving ? null : (v) => set(s, v),
+                ),
+                _ => nativeFieldRow(
+                  label: s.label,
+                  value: _values[s.key] as String? ?? '',
+                  onChanged: _saving
+                      ? null
+                      : (v) => set(s, v.replaceAll(settingTextForbidden, '')),
+                ),
+              },
+            ],
+          ),
+        BloomNativeSection(
+          key: 'reset',
+          footer: l10n.settingsApplyNote,
+          children: [
+            BloomNativeButton(
+              label: l10n.restoreDefaults,
+              style: BloomNativeButtonStyle.automatic,
+              onPressed: _saving ? null : _resetDefaults,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(nativeShellProvider)) return _native(context);
     return AppDialog<bool>(
       title: Text(context.l10n.sourceSettingsNamed(widget.source.name)),
       content: SizedBox(

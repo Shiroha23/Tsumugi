@@ -5,11 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/native/native_sheet.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../sources/registry/providers.dart';
 import 'labels.dart';
 import 'manifest_file_picker.dart';
 import 'material_source_views.dart';
+import 'native_source_preview.dart';
 import 'source_permissions.dart';
 import 'source_message_box.dart';
 import '../../l10n/l10n.dart';
@@ -83,10 +86,9 @@ Future<InstalledSource?> _importFrom(
     return null;
   }
   if (!context.mounted) return null;
-  return showAppDialog<InstalledSource>(
+  return showAppForm<InstalledSource>(
     context: context,
     barrierDismissible: false,
-    form: true,
     builder: (_) => ImportSourceDialog(preview: preview),
   );
 }
@@ -232,9 +234,41 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
     if (mounted) Navigator.of(context).pop(installed);
   });
 
+  String _installLabel(ImportPreview p) => switch (p.action) {
+    ImportAction.install => context.l10n.install,
+    ImportAction.upgrade => context.l10n.update,
+    ImportAction.reinstall => context.l10n.overwrite,
+  };
+
+  /// iOS 总是从菜单读到内容后才打开，只有核对这一步。
+  Widget _native(BuildContext context, ImportPreview preview) => NativeSheet(
+    title: _previewTitle(preview),
+    cancelEnabled: !_busy,
+    dismissible: false,
+    busy: _busy,
+    action: (label: _installLabel(preview), onPressed: _install),
+    children: [
+      if (_errors case final errors?) nativeErrors(context, errors),
+      ...nativeSourcePreview(context, preview),
+      BloomNativeSection(
+        key: 'note',
+        children: [
+          BloomNativeText(
+            context.l10n.importTrustNoteSheet,
+            style: BloomNativeTextStyle.footnote,
+            secondary: true,
+          ),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
+    if (preview != null && ref.watch(nativeShellProvider)) {
+      return _native(context, preview);
+    }
     final style = AppPlatformStyle.of(context);
     final material = style == AppPlatformStyle.material;
     final cupertino = style == AppPlatformStyle.cupertino;
@@ -300,11 +334,7 @@ class _ImportSourceDialogState extends ConsumerState<ImportSourceDialog> {
           AppDialogAction<InstalledSource>.stayOpen(
             isDefault: true,
             onPressed: _busy ? null : _install,
-            label: switch (preview.action) {
-              ImportAction.install => context.l10n.install,
-              ImportAction.upgrade => context.l10n.update,
-              ImportAction.reinstall => context.l10n.overwrite,
-            },
+            label: _installLabel(preview),
           ),
         ],
       ],

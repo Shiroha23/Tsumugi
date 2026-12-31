@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/native/native_sheet.dart';
+import '../../shared/ui/native/native_ui.dart';
 import '../../shared/ui/platform_style.dart';
 import '../../shared/download/providers.dart';
 import '../../shared/export/export_models.dart'
@@ -24,9 +26,8 @@ Future<int?> showDownloadDialog(
   BuildContext context, {
   required LibraryItem item,
   required Detail detail,
-}) => showAppDialog<int>(
+}) => showAppForm<int>(
   context: context,
-  form: true,
   builder: (_) => DownloadDialog(item: item, detail: detail),
 );
 
@@ -148,8 +149,88 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
     Navigator.of(context).pop(n);
   }
 
+  Widget _native(BuildContext context) {
+    final l10n = context.l10n;
+    final units = _units;
+    final qualities = {...?_qualities}.toList();
+    final count = _mode == _RangeMode.all
+        ? units.length
+        : (_end - _start).abs() + 1;
+    return NativeSheet(
+      title: l10n.download,
+      busy: _busy,
+      action: (
+        label: l10n.startDownload,
+        onPressed: units.isEmpty || (_video && _qualities == null)
+            ? null
+            : _download,
+      ),
+      children: [
+        if (_nothingNew)
+          BloomNativeSection(
+            key: 'notice',
+            children: [
+              nativeNotice(
+                context,
+                _video
+                    ? l10n.episodesAllQueuedSentence
+                    : l10n.chaptersAllQueuedSentence,
+                error: false,
+              ),
+            ],
+          ),
+        nativeUnitRange(
+          context,
+          groups: [
+            for (final g in _groups)
+              l10n.groupUnitCount(
+                unitKind(widget.item.mediaType),
+                groupText(l10n, g.name),
+                g.units.length,
+              ),
+          ],
+          group: _group,
+          onGroup: _selectGroup,
+          all: _video
+              ? l10n.allEpisodes(units.length)
+              : l10n.allChapters(units.length),
+          span: _video ? l10n.episodeRange : l10n.chapterRange,
+          spanning: _mode == _RangeMode.span,
+          onSpanning: (v) =>
+              setState(() => _mode = v ? _RangeMode.span : _RangeMode.all),
+          units: units,
+          start: _start,
+          end: _end,
+          onStart: (v) => setState(() => _start = v),
+          onEnd: (v) => setState(() => _end = v),
+          footer: _video
+              ? l10n.downloadEpisodesNote(count, _backgroundNote(l10n))
+              : l10n.downloadChaptersNote(count, _backgroundNote(l10n)),
+        ),
+        if (_video)
+          BloomNativeSection(
+            key: 'quality',
+            children: [
+              if (_qualities == null)
+                BloomNativeProgress()
+              else if (qualities.isEmpty)
+                BloomNativeText(l10n.qualityUnavailable, secondary: true)
+              else
+                nativeOptionRow(
+                  label: l10n.quality,
+                  options: qualities,
+                  selected: qualities.indexOf(_quality ?? ''),
+                  onSelected: (i) => setState(() => _quality = qualities[i]),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(nativeShellProvider)) return _native(context);
     final units = _units;
     final theme = Theme.of(context);
     final count = _mode == _RangeMode.all
@@ -308,6 +389,64 @@ class _DownloadDialogState extends ConsumerState<DownloadDialog> {
           ),
         ],
       );
+}
+
+/// 线路与章节范围，下载与导出共用。
+BloomNativeNode nativeUnitRange(
+  BuildContext context, {
+  required List<String> groups,
+  required int group,
+  required ValueChanged<int> onGroup,
+  required String all,
+  required String span,
+  required bool spanning,
+  required ValueChanged<bool> onSpanning,
+  required List<Unit> units,
+  required int start,
+  required int end,
+  required ValueChanged<int> onStart,
+  required ValueChanged<int> onEnd,
+  required String footer,
+}) {
+  final l10n = context.l10n;
+  final titles = [for (final (i, u) in units.indexed) '${i + 1}. ${u.title}'];
+  return BloomNativeSection(
+    key: 'range',
+    footer: footer,
+    children: [
+      if (groups.length > 1)
+        nativeOptionRow(
+          label: l10n.route,
+          options: groups,
+          selected: group,
+          onSelected: onGroup,
+        ),
+      for (final (label, value) in [(all, false), (span, true)])
+        nativeActionRow(
+          title: label,
+          label: nativeRowLabel(
+            context,
+            title: label,
+            checked: spanning == value,
+          ),
+          onTap: () => onSpanning(value),
+        ),
+      if (spanning && titles.isNotEmpty) ...[
+        nativeOptionRow(
+          label: l10n.from,
+          options: titles,
+          selected: start,
+          onSelected: onStart,
+        ),
+        nativeOptionRow(
+          label: l10n.to,
+          options: titles,
+          selected: end,
+          onSelected: onEnd,
+        ),
+      ],
+    ],
+  );
 }
 
 /// 切到后台后的下载行为只在手机上说明（architecture §4.5.1）；桌面没有这个限制。

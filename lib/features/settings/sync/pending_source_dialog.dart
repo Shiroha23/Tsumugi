@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/native/native_sheet.dart';
+import '../../../shared/ui/native/native_ui.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/sync/providers.dart';
 import '../../../sources/registry/providers.dart';
 import '../../sources/labels.dart';
 import '../../sources/material_source_views.dart';
+import '../../sources/native_source_preview.dart';
 import '../../sources/source_permissions.dart';
 import '../../../l10n/l10n.dart';
 import '../../../l10n/app_text_l10n.dart';
@@ -17,11 +20,10 @@ import '../../../shared/source_error_text.dart';
 Future<bool?> showPendingSourceDialog(
   BuildContext context,
   PendingSource pending,
-) => showAppDialog<bool>(
+) => showAppForm<bool>(
   context: context,
   barrierDismissible: false,
   sheet: true,
-  form: true,
   builder: (_) => PendingSourceDialog(pending: pending),
 );
 
@@ -91,6 +93,56 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     }
   }
 
+  Widget _native(BuildContext context, {required bool canInstall}) {
+    final l10n = context.l10n;
+    final preview = _preview;
+    final origin = widget.pending.originUrl ?? '';
+    final update = widget.pending.isUpdate;
+    return NativeSheet(
+      title: update ? l10n.updateSyncedSource : l10n.installSyncedSource,
+      cancelEnabled: !_busy,
+      onCancel: () => Navigator.of(context).pop(false),
+      dismissible: false,
+      busy: _busy,
+      action: (
+        label: update ? l10n.update : l10n.install,
+        onPressed: canInstall ? _install : null,
+      ),
+      children: [
+        if (_errors case final errors?) nativeErrors(context, errors),
+        BloomNativeSection(
+          key: 'warning',
+          children: [
+            nativeNotice(context, l10n.pendingSourceWarning, error: false),
+          ],
+        ),
+        if (preview != null) ...[
+          ...nativeSourcePreview(
+            context,
+            preview,
+            extra: [
+              if (origin.isNotEmpty)
+                (l10n.origin, l10n.syncedOriginUnverified(origin)),
+            ],
+          ),
+          if (preview.needsPermissionConfirmation)
+            BloomNativeSection(
+              key: 'confirm',
+              children: [
+                BloomNativeToggle(
+                  label: _confirmLabel(preview),
+                  value: _permissionsConfirmed,
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() => _permissionsConfirmed = v),
+                ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
@@ -98,6 +150,9 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
         preview != null &&
         !_busy &&
         (!preview.needsPermissionConfirmation || _permissionsConfirmed);
+    if (ref.watch(nativeShellProvider)) {
+      return _native(context, canInstall: canInstall);
+    }
     final material = AppPlatformStyle.of(context) == AppPlatformStyle.material;
     return AppDialog<bool>(
       sheet: true,
@@ -162,14 +217,14 @@ class _PendingSourceDialogState extends ConsumerState<PendingSourceDialog> {
     contentPadding: EdgeInsets.zero,
     value: _permissionsConfirmed,
     onChanged: _busy ? null : (v) => setState(() => _permissionsConfirmed = v),
-    title: Text(
-      p.newLoginStorageKeys.isEmpty
-          ? context.l10n.allowNewHosts(p.newHosts.length)
-          : p.newHosts.isEmpty
-          ? context.l10n.allowNewStorageKeys
-          : context.l10n.allowNewHostsAndKeys,
-    ),
+    title: Text(_confirmLabel(p)),
   );
+
+  String _confirmLabel(ImportPreview p) => p.newLoginStorageKeys.isEmpty
+      ? context.l10n.allowNewHosts(p.newHosts.length)
+      : p.newHosts.isEmpty
+      ? context.l10n.allowNewStorageKeys
+      : context.l10n.allowNewHostsAndKeys;
 
   List<Widget> _previewBody(ImportPreview p) {
     final added = p.newHosts.toSet();
