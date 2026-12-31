@@ -17,6 +17,7 @@ import 'package:tsumugi/sources/model/common.dart';
 
 import '../features/app_harness.dart';
 import '../sources/runtime/runtime_support.dart';
+import '../native_tree.dart' show findNative, sendNativeTo;
 
 /// iPhone 的 SwiftUI 外壳（docs/design/ios.md §13）。测试里没有系统视图，
 /// 检查发给系统的描述，并像系统那样发回事件。
@@ -340,7 +341,9 @@ void main() {
     expect(hasText(tester, '小说乙'), isTrue);
 
     await send(tester, node(tester, 'contextMenu'), 'select', 'remove');
-    expect(find.text('确认取消收藏'), findsOneWidget);
+    await sendNativeTo(tester, 'button', '确认取消收藏', 'press');
+    expect(findNative(tester, 'alert', (_) => true), isNull);
+    expect(hasText(tester, '小说乙'), isFalse);
     await app.dispose(tester);
   });
 

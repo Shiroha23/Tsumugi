@@ -297,6 +297,22 @@ Future<T?> _showCupertinoAlert<T>(
 }) async {
   assert(title is Text && content is Text?);
   assert(actions.every((a) => a._run == null));
+  if (nativeShellOf(context) && !nativeSheetOpen) {
+    final index = await showNativeAlert(
+      context,
+      title: (title as Text).data!,
+      message: (content as Text?)?.data,
+      actions: [
+        for (final action in actions)
+          (
+            label: action.label,
+            cancel: action.label == context.l10n.cancel,
+            enabled: action.onPressed != null,
+          ),
+      ],
+    );
+    return index == null ? null : actions[index].onPressed?.call();
+  }
   if (AppNativeControls.of(context)) {
     final result = await n.CNAlert.show<int>(
       context: context,
@@ -362,6 +378,16 @@ Future<String?> showCupertinoPrompt(
   String? placeholder,
   String initialText = '',
 }) async {
+  if (nativeShellOf(context) && !nativeSheetOpen) {
+    return showNativePrompt(
+      context,
+      title: title,
+      message: message,
+      confirm: confirm,
+      placeholder: placeholder,
+      initialText: initialText,
+    );
+  }
   if (!AppNativeControls.of(context)) {
     return c.showCupertinoDialog<String>(
       context: context,

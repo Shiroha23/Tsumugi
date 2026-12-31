@@ -18,6 +18,7 @@ import 'native_covers.dart';
 
 export 'package:bloom_native_ui/bloom_native_ui.dart'
     show
+        BloomNativeAlert,
         BloomNativeAlignment,
         BloomNativeAxis,
         BloomNativeButton,

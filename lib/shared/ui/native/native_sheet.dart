@@ -32,11 +32,27 @@ Future<T?> showAppForm<T>({
   return result;
 }
 
+/// 有系统表单打开着。从表单里弹出的警告框不能再用 SwiftUI 的：宿主在表单下面，弹不出来。
+bool get nativeSheetOpen => _openSheets > 0;
+int _openSheets = 0;
+
 /// 只是系统表单的宿主，自己什么都不画。关闭后多留一会儿，等系统收回表单。
 class _NativeSheetRoute<T> extends PopupRoute<T> {
   _NativeSheetRoute(this.builder);
 
   final WidgetBuilder builder;
+
+  @override
+  void install() {
+    super.install();
+    _openSheets++;
+  }
+
+  @override
+  void dispose() {
+    _openSheets--;
+    super.dispose();
+  }
 
   @override
   Color? get barrierColor => null;
