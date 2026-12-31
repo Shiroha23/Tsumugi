@@ -90,7 +90,7 @@ class _CupertinoGroupTitle extends StatelessWidget {
         style: TextStyle(
           fontSize: 17,
           height: 22 / 17,
-          letterSpacing: 0,
+          letterSpacing: appleTracking(context, 17),
           fontWeight: systemWeight(context, FontWeight.w600),
           color: AppColors.of(context).textSecondary,
         ),
@@ -297,6 +297,7 @@ class _CupertinoFieldRowState extends State<CupertinoFieldRow> {
         textAlign: stacked ? TextAlign.start : TextAlign.end,
         style: TextStyle(
           fontSize: 17,
+          letterSpacing: appleTracking(context, 17),
           height: 22 / 17,
           // 画板为 #3C3C43，即 secondaryLabel 去掉透明度。
           color: c.CupertinoColors.secondaryLabel
@@ -607,7 +608,12 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final onTap = row.enabled ? row.onTap : null;
     final onLongPress = row.enabled ? row.onLongPress : null;
     final pressed = _pressed && (onTap != null || onLongPress != null);
-    final body = TextStyle(fontSize: 17, height: 22 / 17, color: colors.text);
+    final body = TextStyle(
+      fontSize: 17,
+      letterSpacing: appleTracking(context, 17),
+      height: 22 / 17,
+      color: colors.text,
+    );
     final scope = _CupertinoGroupScope.maybeOf(context);
     final last = scope?.last ?? true;
     final plain = scope?.plain;
@@ -633,6 +639,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
             row.value!,
             style: body.copyWith(
               fontSize: row.valueSize,
+              letterSpacing: appleTracking(context, row.valueSize),
               color: colors.textSecondary,
             ),
             maxLines: stacked ? null : 1,

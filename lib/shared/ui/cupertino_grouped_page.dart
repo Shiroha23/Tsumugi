@@ -111,7 +111,7 @@ class CupertinoGroupedPage extends StatelessWidget {
               : theme.textTheme.titleLarge?.copyWith(
                   fontSize: 17,
                   height: 22 / 17,
-                  letterSpacing: 0,
+                  letterSpacing: appleTracking(context, 17),
                   fontWeight: systemWeight(context, FontWeight.w600),
                   color: theme.colorScheme.onSurface,
                 ),

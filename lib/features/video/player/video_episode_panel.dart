@@ -529,7 +529,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
         TextStyle(
           fontSize: 15,
           height: 20 / 15,
-          letterSpacing: 0,
+          letterSpacing: appleTracking(context, 15),
           fontWeight: systemWeight(context, FontWeight.w600),
         ),
       ),
@@ -573,7 +573,10 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 '${context.l10n.episodes} ${_units.length}',
                 titleStyle,
               ),
-              style: const TextStyle(fontSize: 17, letterSpacing: 0),
+              style: TextStyle(
+                fontSize: 17,
+                letterSpacing: appleTracking(context, 17),
+              ),
               orderExtra: 20,
               // 图标 16、间距 4 与左边的 20。
               lineExtra: widget.phone && lines.length > 1 ? 40 : null,
@@ -618,7 +621,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 style: TextStyle(
                   fontSize: 15,
                   height: 20 / 15,
-                  letterSpacing: 0,
+                  letterSpacing: appleTracking(context, 15),
                   color: colors.accent,
                 ),
               ),

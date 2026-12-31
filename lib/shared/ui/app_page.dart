@@ -459,7 +459,7 @@ class AppPage extends StatelessWidget {
               style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 15,
                 height: 20 / 15,
-                letterSpacing: 0,
+                letterSpacing: appleTracking(context, 15),
                 fontWeight: systemWeight(context, FontWeight.w600),
                 color: theme.colorScheme.onSurface,
               ),
@@ -603,7 +603,7 @@ class AppPage extends StatelessWidget {
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontSize: titleSize,
                           height: 41 / titleSize,
-                          letterSpacing: 0,
+                          letterSpacing: appleTracking(context, titleSize),
                           fontWeight: systemWeight(context, FontWeight.w700),
                           color: theme.colorScheme.onSurface,
                         ),

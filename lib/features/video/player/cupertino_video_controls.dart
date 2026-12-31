@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../common/cupertino_media_controls.dart';
@@ -198,7 +199,7 @@ class CupertinoVideoControls extends StatelessWidget {
                   color: Colors.white,
                   fontSize: 12,
                   height: 16 / 12,
-                  letterSpacing: 0,
+                  letterSpacing: appleTracking(context, 12),
                   fontWeight: systemWeight(context, FontWeight.w600),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -303,6 +304,7 @@ class CupertinoVideoTopBar extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontSize: 15,
+                          letterSpacing: appleTracking(context, 15),
                           height: 20 / 15,
                           fontWeight: systemWeight(context, FontWeight.w600),
                         ),
@@ -456,7 +458,7 @@ class CupertinoVideoPill extends StatelessWidget {
           maxLines: 1,
           style: TextStyle(
             fontSize: 15,
-            letterSpacing: 0,
+            letterSpacing: appleTracking(context, 15),
             fontWeight: systemWeight(context, FontWeight.w600),
           ),
         ),

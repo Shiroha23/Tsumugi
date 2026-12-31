@@ -72,7 +72,7 @@ class CupertinoActionButton extends StatelessWidget {
       style: TextStyle(
         fontSize: big ? 17 : 15,
         height: big ? 22 / 17 : 20 / 15,
-        letterSpacing: 0,
+        letterSpacing: appleTracking(context, big ? 17 : 15),
         fontWeight: systemWeight(
           context,
           bottom ? FontWeight.w500 : FontWeight.w400,
@@ -311,7 +311,7 @@ class _CupertinoChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   height: 20 / 15,
-                  letterSpacing: 0,
+                  letterSpacing: appleTracking(context, 15),
                   fontWeight: systemWeight(
                     context,
                     on ? FontWeight.w600 : FontWeight.w400,
@@ -674,7 +674,7 @@ class CupertinoEpisodeCell extends StatelessWidget {
         style: TextStyle(
           fontSize: 15,
           height: 20 / 15,
-          letterSpacing: 0,
+          letterSpacing: appleTracking(context, 15),
           fontWeight: systemWeight(
             context,
             selected ? FontWeight.w600 : FontWeight.w400,

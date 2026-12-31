@@ -49,6 +49,7 @@ class CupertinoAboutPage extends ConsumerWidget {
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
                     fontSize: 34,
+                    letterSpacing: appleTracking(context, 34),
                     fontWeight: systemWeight(context, FontWeight.w600),
                     color: colors.onAccent,
                   ),

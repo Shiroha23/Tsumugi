@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
+import '../theme/app_tokens.dart';
 import 'bold_text.dart';
 import 'cupertino_layout.dart';
 import 'cupertino_scroll_edge.dart';
@@ -377,7 +378,7 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: size,
               height: height / size,
-              letterSpacing: 0,
+              letterSpacing: appleTracking(context, size),
               fontWeight: systemWeight(context, weight),
               color: theme.colorScheme.onSurface,
             ),
