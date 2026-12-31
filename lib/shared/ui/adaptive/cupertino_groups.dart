@@ -719,15 +719,15 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
           if (row.checked ?? false)
             AppIcon(Icons.check_rounded, size: 18, color: colors.accent),
           if (row.disclosure)
-            // 图标字形在 24 的格子里偏小，放大到 20 才与画板的 14 等大。
+            // 尺寸 17.6 时箭头高 12.3，与系统「设置」相同（ios.md §4.2）。
             SizedBox.square(
               dimension: 14,
               child: OverflowBox(
-                maxWidth: 20,
-                maxHeight: 20,
+                maxWidth: 17.6,
+                maxHeight: 17.6,
                 child: AppIcon(
                   Icons.chevron_right_rounded,
-                  size: 20,
+                  size: 17.6,
                   color: c.CupertinoColors.tertiaryLabel.resolveFrom(context),
                 ),
               ),

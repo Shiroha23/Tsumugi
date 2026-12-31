@@ -358,7 +358,12 @@ class CupertinoIconTile extends StatelessWidget {
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
       ),
-      child: AppIcon(icon, size: 19, color: AppColors.of(context).onAccent),
+      child: AppIcon(
+        icon,
+        size: 21,
+        color: AppColors.of(context).onAccent,
+        followsBoldText: false,
+      ),
     ),
   );
 }

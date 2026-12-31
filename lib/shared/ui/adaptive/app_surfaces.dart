@@ -824,17 +824,22 @@ class AppIcon extends StatelessWidget {
     this.size,
     this.color,
     this.semanticLabel,
+    this.followsBoldText = true,
   });
   final IconData? icon;
   final double? size;
   final Color? color;
   final String? semanticLabel;
+
+  /// iOS「粗体文字」开启时是否变粗；彩色图标块里的图形不变（ios.md §1.3）。
+  final bool followsBoldText;
+
   @override
   Widget build(BuildContext context) {
     final glyph = _fluent(context) ? AppIcons.of(context, icon) : icon;
     if (SystemSymbols.available &&
         AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
-      final bold = SystemBoldText.of(context);
+      final bold = followsBoldText && SystemBoldText.of(context);
       if (bold) unawaited(SystemSymbols.load(bold: true));
       return ListenableBuilder(
         listenable: SystemSymbols.changes,
@@ -855,14 +860,16 @@ class AppIcon extends StatelessWidget {
   Widget _symbol(BuildContext context, ui.Image image) {
     final theme = IconTheme.of(context);
     final paint = color ?? theme.color ?? const Color(0xFF000000);
+    final dimension = size ?? theme.size ?? 24;
     return Semantics(
       label: semanticLabel,
       child: ExcludeSemantics(
         child: SizedBox.square(
-          dimension: size ?? theme.size ?? 24,
+          dimension: dimension,
           child: CustomPaint(
             painter: _SymbolPainter(
               image,
+              dimension,
               paint.withValues(alpha: paint.a * (theme.opacity ?? 1)),
             ),
           ),
@@ -872,7 +879,7 @@ class AppIcon extends StatelessWidget {
   }
 
   Widget _font(BuildContext context, IconData? glyph) {
-    if (!SystemBoldText.of(context)) {
+    if (!followsBoldText || !SystemBoldText.of(context)) {
       return Icon(
         glyph,
         size: size,
@@ -908,18 +915,21 @@ class AppIcon extends StatelessWidget {
 }
 
 class _SymbolPainter extends CustomPainter {
-  const _SymbolPainter(this.image, this.color);
+  const _SymbolPainter(this.image, this.dimension, this.color);
 
   /// 图标尺寸指 24 见方的格子，其中的符号字号是 18（即 0.75）：
   /// 与画板图标的可见大小一致，格子 22 时约等于导航栏的 17。
   static const _em = .75;
 
   final ui.Image image;
+
+  /// 图标尺寸。父级给的约束可能更大，图形不跟着放大，与 [Icon] 相同。
+  final double dimension;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.shortestSide * _em / SystemSymbols.pixelsPerEm;
+    final scale = dimension * _em / SystemSymbols.pixelsPerEm;
     final source =
         Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
     canvas.drawImageRect(
@@ -938,7 +948,7 @@ class _SymbolPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SymbolPainter old) =>
-      image != old.image || color != old.color;
+      image != old.image || dimension != old.dimension || color != old.color;
 }
 
 /// Windows：[child] 里的文字被截断时，鼠标停上去显示全文 [message]（windows.md §6）。
