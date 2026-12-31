@@ -832,6 +832,46 @@ class AppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glyph = _fluent(context) ? AppIcons.of(context, icon) : icon;
+    if (SystemSymbols.available &&
+        AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {
+      final bold = SystemBoldText.of(context);
+      if (bold) unawaited(SystemSymbols.load(bold: true));
+      return ListenableBuilder(
+        listenable: SystemSymbols.changes,
+        builder: (context, _) {
+          final name = appleIcons[icon];
+          final image = name == null
+              ? null
+              : SystemSymbols.of(name, bold: bold);
+          return image == null
+              ? _font(context, glyph)
+              : _symbol(context, image);
+        },
+      );
+    }
+    return _font(context, glyph);
+  }
+
+  Widget _symbol(BuildContext context, ui.Image image) {
+    final theme = IconTheme.of(context);
+    final paint = color ?? theme.color ?? const Color(0xFF000000);
+    return Semantics(
+      label: semanticLabel,
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size ?? theme.size ?? 24,
+          child: CustomPaint(
+            painter: _SymbolPainter(
+              image,
+              paint.withValues(alpha: paint.a * (theme.opacity ?? 1)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _font(BuildContext context, IconData? glyph) {
     if (!SystemBoldText.of(context)) {
       return Icon(
         glyph,
@@ -865,6 +905,40 @@ class AppIcon extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SymbolPainter extends CustomPainter {
+  const _SymbolPainter(this.image, this.color);
+
+  /// 图标尺寸指 24 见方的格子，其中的符号字号是 18（即 0.75）：
+  /// 与画板图标的可见大小一致，格子 22 时约等于导航栏的 17。
+  static const _em = .75;
+
+  final ui.Image image;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.shortestSide * _em / SystemSymbols.pixelsPerEm;
+    final source =
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
+    canvas.drawImageRect(
+      image,
+      source,
+      Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: source.width * scale,
+        height: source.height * scale,
+      ),
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SymbolPainter old) =>
+      image != old.image || color != old.color;
 }
 
 /// Windows：[child] 里的文字被截断时，鼠标停上去显示全文 [message]（windows.md §6）。
