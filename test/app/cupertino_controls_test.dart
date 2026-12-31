@@ -495,7 +495,7 @@ void main() {
       await tester.pumpWidget(page(native: false, log: log));
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle();
-      expect(find.byType(CNToolbar), findsNothing);
+      expect(find.byType(NativeBarButtons), findsNothing);
       for (final button in tester.widgetList(find.byType(CupertinoBarButton))) {
         final size = tester.getSize(find.byWidget(button));
         expect(size.shortestSide, greaterThanOrEqualTo(44));
@@ -513,30 +513,47 @@ void main() {
       expect(find.text('内容'), findsNothing);
     });
 
-    testWidgets('iOS 26：一页一个系统工具栏，返回在左，文字与图标分成两组', (tester) async {
+    testWidgets('iOS 26：44 的玻璃按钮，返回在左，文字单独一个，相邻图标合成一个胶囊', (tester) async {
       _phone(tester);
       final log = <String>[];
       await tester.pumpWidget(page(native: true, log: log));
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle();
-      final bar = tester.widget<CNToolbar>(find.byType(CNToolbar));
-      final [back, space, manage, gap, add, more] = bar.items;
-      expect((space as CNToolbarSpace).flexible, isTrue);
-      expect((gap as CNToolbarSpace).flexible, isFalse);
-      expect(
-        ((back as CNToolbarButton).label, back.icon?.name),
-        ('返回', 'chevron.backward'),
+      final buttons = find.byType(CNButton);
+      final [back, manage, add] = tester.widgetList<CNButton>(buttons).toList();
+      final more = tester.widget<CNPopupMenuButton>(
+        find.byType(CNPopupMenuButton),
       );
-      // 系统工具栏不显示角标，数量写进文字。
       expect(
-        ((manage as CNToolbarButton).label, manage.icon),
-        ('管理 · 2', null),
+        (back.icon?.name, back.config.style),
+        ('chevron.backward', CNButtonStyle.glass),
       );
-      expect(((add as CNToolbarButton).label, add.icon?.name), ('添加', 'plus'));
+      expect(tester.getRect(buttons.at(0)), const Rect.fromLTWH(16, 0, 44, 44));
+      // 系统按钮没有角标，数量写进文字。
+      expect(
+        (manage.label, manage.config.style),
+        ('管理 · 2', CNButtonStyle.glass),
+      );
+      expect(tester.getSize(buttons.at(1)).height, 44);
+      // 两个图标共用一块 104 × 44 的玻璃，自己不带玻璃；图标中心隔 56。
+      final capsule = tester.getRect(
+        find.descendant(
+          of: find.byType(NativeBarButtons),
+          matching: find.byType(LiquidGlassContainer),
+        ),
+      );
+      expect(capsule, const Rect.fromLTWH(390 - 16 - 104, 0, 104, 44));
+      expect(capsule.left - tester.getRect(buttons.at(1)).right, 12);
+      expect((add.icon?.name, add.config.style), ('plus', CNButtonStyle.plain));
+      expect(more.buttonStyle, CNButtonStyle.plain);
+      expect(tester.getCenter(buttons.at(2)).dx, capsule.left + 24);
+      expect(
+        tester.getCenter(find.byType(CNPopupMenuButton)).dx,
+        capsule.right - 24,
+      );
       manage.onPressed!();
       add.onPressed!();
-      (more as CNToolbarMenu).onSelected!([0]);
-      expect(more.label, '更多');
+      more.onPathSelected!([0]);
       expect(log, ['管理', '添加', '分享']);
 
       // 标题不与两侧的系统按钮重叠。
@@ -552,6 +569,7 @@ void main() {
       back.onPressed!();
       await tester.pumpAndSettle();
       expect(find.text('内容'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
     });
 
     testWidgets('iOS 26：读屏由同位置的语义节点代替系统按钮', (tester) async {
@@ -577,7 +595,7 @@ void main() {
     testWidgets('iOS 26：只有图标的按钮有可更新的项目时改为文字', (tester) async {
       _phone(tester);
       for (final (badge, label, symbol) in [
-        (0, '规则仓库', 'shippingbox'),
+        (0, null, 'shippingbox'),
         (3, '更新 · 3', null),
       ]) {
         await tester.pumpWidget(
@@ -599,9 +617,7 @@ void main() {
             native: true,
           ),
         );
-        final button =
-            tester.widget<CNToolbar>(find.byType(CNToolbar)).items.last
-                as CNToolbarButton;
+        final button = tester.widget<CNButton>(find.byType(CNButton));
         expect((button.label, button.icon?.name), (label, symbol));
       }
     });

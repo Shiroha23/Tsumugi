@@ -295,18 +295,19 @@ void main() {
     }
   }
 
-  testWidgets('iOS 26：取消与完成在一个系统工具栏里，完成是主操作', (tester) async {
+  testWidgets('iOS 26：取消与完成是系统玻璃按钮，完成是主操作', (tester) async {
     await pump(tester, native: true);
-    final [cancel, _, done] = tester
-        .widget<CNToolbar>(find.byType(CNToolbar))
-        .items;
+    final [cancel, done] = tester
+        .widgetList<CNButton>(find.byType(CNButton))
+        .toList();
     expect(
-      ((cancel as CNToolbarButton).label, cancel.icon?.name),
-      ('取消', 'xmark'),
+      (cancel.icon?.name, cancel.config.style),
+      ('xmark', CNButtonStyle.glass),
     );
-    expect(cancel.style, CNToolbarItemStyle.plain);
-    expect((done as CNToolbarButton).label, '完成');
-    expect(done.style, CNToolbarItemStyle.prominent);
+    expect(
+      (done.label, done.config.style),
+      ('完成', CNButtonStyle.prominentGlass),
+    );
     expect(done.tint?.toARGB32(), 0xFF0088FF);
     cancel.onPressed!();
     await tester.pumpAndSettle();

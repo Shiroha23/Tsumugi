@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show CNToolbar, CNScrollEdgeEffect, CNScrollEdgeStyle;
+    show CNButton, CNScrollEdgeEffect, CNScrollEdgeStyle;
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -330,7 +330,7 @@ void main() {
         ),
       ),
     );
-    final button = tester.getRect(find.byType(CNToolbar));
+    final button = tester.getRect(find.byType(CNButton));
     expect(button.top, _safeTop);
     expect(button.height, 44);
     expect(tester.getCenter(find.text('源')).dy, closeTo(_safeTop + 22, 1));

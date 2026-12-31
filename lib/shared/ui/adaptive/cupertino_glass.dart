@@ -10,6 +10,7 @@ class CupertinoGlassSurface extends StatelessWidget {
     this.capsule = false,
     this.brightness,
     this.clear = false,
+    this.hideOnModal = false,
     required this.child,
   });
 
@@ -26,6 +27,9 @@ class CupertinoGlassSurface extends StatelessWidget {
 
   /// 更透明的 clear，只用于视频画面上的控件（ios.md §1.2）。
   final bool clear;
+
+  /// 弹出层打开时连同内容一起收起；上面放系统按钮时用，与按钮同时收起。
+  final bool hideOnModal;
   final Widget child;
 
   @visibleForTesting
@@ -54,8 +58,8 @@ class CupertinoGlassSurface extends StatelessWidget {
             null => n.CNGlassAppearance.adaptive,
           },
         ),
-        // 弹出层打开时留着底板，否则侧边栏只剩文字。
-        autoHideOnModal: false,
+        // 缺省时弹出层打开也留着底板，否则侧边栏只剩文字。
+        autoHideOnModal: hideOnModal,
         child: ClipRRect(borderRadius: borderRadius, child: child),
       );
     }
