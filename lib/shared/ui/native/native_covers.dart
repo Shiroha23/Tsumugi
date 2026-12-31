@@ -33,7 +33,7 @@ final nativeCoversProvider = NotifierProvider<NativeCovers, Map<String, Uri>>(
 );
 
 class NativeCovers extends Notifier<Map<String, Uri>> {
-  static const _parallel = 3;
+  static const _parallel = 6;
   static const _maxBytes = 128 * 1024 * 1024;
 
   /// 已请求过的封面；失败的留在里面，本次运行不再重试，免得每次重建都发请求。
@@ -59,15 +59,18 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
     int width,
     int height, {
     double? shade,
+    bool shadow = false,
   }) => sha256
       .convert(
         '$sourceId\n$url\n${width}x$height${shade == null ? '' : '/$shade'}'
+                '${shadow ? '/shadow' : ''}'
             .codeUnits,
       )
       .toString();
 
   /// 准备一张 [width]×[height] 像素的封面；好了之后出现在 [state] 里，键见 [keyOf]。
-  /// [shade] 不为 null 时铺满裁切并在底部压暗，值为一点的像素数（横幅用）。
+  /// [shadow] 不为 null 时裁成圆角并带阴影（详情页用），图片四周多出
+  /// [nativeCoverShadowMargin]。[shade] 不为 null 时铺满裁切并在底部压暗，值为一点的像素数（横幅用）。
   void request({
     required String sourceId,
     required String url,
@@ -75,8 +78,16 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
     required int width,
     required int height,
     double? shade,
+    NativeCoverShadow? shadow,
   }) {
-    final key = keyOf(sourceId, url, width, height, shade: shade);
+    final key = keyOf(
+      sourceId,
+      url,
+      width,
+      height,
+      shade: shade,
+      shadow: shadow != null,
+    );
     if (!_requested.add(key)) return;
     _queue.add(() async {
       final directory = await (_directory ??= _open());
@@ -85,7 +96,13 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
         final bytes = await ref
             .read(sourceImageLoaderProvider)
             .load(sourceId, ImageRef(url: url, headers: headers));
-        final png = await renderNativeCover(bytes, width, height, shade: shade);
+        final png = await renderNativeCover(
+          bytes,
+          width,
+          height,
+          shade: shade,
+          shadow: shadow,
+        );
         // 先写临时文件再改名，中途退出不会留下半张图。
         final part = File('${file.path}.part');
         await part.writeAsBytes(png);
@@ -141,6 +158,12 @@ class NativeCovers extends Notifier<Map<String, Uri>> {
   }
 }
 
+/// 详情封面的阴影：一点的像素数与圆角。
+typedef NativeCoverShadow = ({double scale, double radius});
+
+/// 带阴影的封面四周的透明边：阴影向下 8、模糊 20。
+const nativeCoverShadowMargin = 28.0;
+
 /// 把图片画成 [width]×[height] 的 PNG：比例接近时铺满裁切；
 /// 横竖不同时完整显示，空处用同一张图铺满并模糊（与 `CoverImage` 相同）。
 /// 横幅总是铺满，底部 90 点渐变到 60% 黑，上面叠白字标题（ios.md §5.17）。
@@ -149,6 +172,7 @@ Future<Uint8List> renderNativeCover(
   int width,
   int height, {
   double? shade,
+  NativeCoverShadow? shadow,
 }) async {
   final target = Size(width.toDouble(), height.toDouble());
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
@@ -165,15 +189,37 @@ Future<Uint8List> renderNativeCover(
   );
   final image = (await codec.getNextFrame()).image;
   codec.dispose();
+  final margin = shadow == null
+      ? 0
+      : (nativeCoverShadowMargin * shadow.scale).round();
   final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, Offset.zero & target);
+  final canvas = Canvas(recorder);
+  if (shadow != null) {
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & target,
+      Radius.circular(shadow.radius * shadow.scale),
+    );
+    canvas
+      ..translate(margin.toDouble(), margin.toDouble())
+      // 0 8 20，18%（ios.md §5.6）。
+      ..drawRRect(
+        shape.shift(Offset(0, 8 * shadow.scale)),
+        BoxShadow(
+          color: const Color(0x2E000000),
+          blurRadius: 20 * shadow.scale,
+        ).toPaint(),
+      )
+      ..clipRRect(shape);
+  }
   final source = Size(image.width.toDouble(), image.height.toDouble());
-  void draw(BoxFit fit, Paint paint) {
+  void draw(BoxFit fit, Paint paint, {double outset = 0}) {
     final sizes = applyBoxFit(fit, source, target);
     canvas.drawImageRect(
       image,
       Alignment.center.inscribe(sizes.source, Offset.zero & source),
-      Alignment.center.inscribe(sizes.destination, Offset.zero & target),
+      Alignment.center
+          .inscribe(sizes.destination, Offset.zero & target)
+          .inflate(outset),
       paint..filterQuality = FilterQuality.medium,
     );
   }
@@ -192,6 +238,8 @@ Future<Uint8List> renderNativeCover(
           sigmaY: sigma,
           tileMode: TileMode.clamp,
         ),
+      // 模糊会让边缘变淡：多画出一圈，变淡的部分落在格子外面。
+      outset: 2 * sigma,
     );
     draw(BoxFit.contain, Paint());
   }
@@ -212,7 +260,7 @@ Future<Uint8List> renderNativeCover(
     );
   }
   final picture = recorder.endRecording();
-  final result = await picture.toImage(width, height);
+  final result = await picture.toImage(width + 2 * margin, height + 2 * margin);
   final data = await result.toByteData(format: ui.ImageByteFormat.png);
   picture.dispose();
   image.dispose();

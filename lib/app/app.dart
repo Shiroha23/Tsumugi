@@ -21,6 +21,7 @@ import 'app_shortcuts.dart';
 import 'back_navigation.dart';
 import 'reduce_motion.dart';
 import 'router.dart';
+import 'system_appearance.dart';
 import 'theme.dart';
 import 'window_chrome.dart';
 
@@ -101,7 +102,7 @@ class TsumugiApp extends ConsumerWidget {
         style == AppPlatformStyle.cupertino &&
         !systemBoldsFonts &&
         (MediaQuery.maybeBoldTextOf(context) ?? false);
-    return MaterialApp.router(
+    final app = MaterialApp.router(
       title: 'Tsumugi',
       localizationsDelegates: appLocalizations,
       locale: locale,
@@ -163,5 +164,8 @@ class TsumugiApp extends ConsumerWidget {
       scaffoldMessengerKey: ref.watch(rootMessengerKeyProvider),
       debugShowCheckedModeBanner: false,
     );
+    return defaultTargetPlatform == TargetPlatform.iOS
+        ? SystemAppearance(mode: appearance.themeMode, child: app)
+        : app;
   }
 }

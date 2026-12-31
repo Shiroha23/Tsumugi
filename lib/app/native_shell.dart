@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../features/sources/native_sources.dart';
 import '../features/sources/sources_routes.dart';
 import '../l10n/l10n.dart';
 import '../shared/ui/cupertino_pad.dart';
+import '../shared/ui/cupertino_search_bar.dart';
 import '../shared/ui/native/native_bar.dart';
 import '../shared/ui/native/native_ui.dart';
 import 'native_sidebar.dart';
@@ -33,11 +36,7 @@ class _NativeShellState extends ConsumerState<NativeShell> {
   /// 与路由分支的顺序相同。
   late final List<({String id, String icon, NativePage page})> _tabs = [
     (id: 'library', icon: 'bookmark.fill', page: NativeLibraryPage()),
-    (
-      id: 'sources',
-      icon: 'puzzlepiece.extension.fill',
-      page: NativeSourcesPage(),
-    ),
+    (id: 'sources', icon: 'square.stack.3d.up.fill', page: NativeSourcesPage()),
     (id: 'me', icon: 'person.fill', page: NativeMePage()),
     (id: 'search', icon: 'magnifyingglass', page: _search),
   ];
@@ -88,22 +87,25 @@ class _NativeShellState extends ConsumerState<NativeShell> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final pad = CupertinoPadScope.fits(media.size);
+    final sidebar = pad ? _sidebarWidth(media.size) : 0.0;
     final view = MediaQuery(
       // 页面按窗口宽度排版，侧边栏在旁边时换成剩下的宽度。
       data: media.copyWith(
-        size: Size(
-          media.size.width - (pad ? _sidebarWidth(media.size) : 0),
-          media.size.height,
-        ),
+        size: Size(media.size.width - sidebar, media.size.height),
       ),
-      child: Consumer(
-        builder: (context, ref, _) => BloomNativeView(
-          child: (pad ? _split(context, ref) : _tabBar(context, ref))
-              .colorScheme(
-                Theme.of(context).brightness == Brightness.dark
-                    ? BloomNativeColorScheme.dark
-                    : BloomNativeColorScheme.light,
-              ),
+      child: CupertinoPadScope(
+        sidebar: sidebar > 0,
+        inset: 0,
+        tabsWidth: 0,
+        child: Consumer(
+          builder: (context, ref, _) => BloomNativeView(
+            child: (pad ? _split(context, ref) : _tabBar(context, ref))
+                .colorScheme(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? BloomNativeColorScheme.dark
+                      : BloomNativeColorScheme.light,
+                ),
+          ),
         ),
       ),
     );
@@ -128,23 +130,67 @@ class _NativeShellState extends ConsumerState<NativeShell> {
           else
             view,
           Consumer(
-            builder: (context, ref, _) {
-              final tab = _tabs[widget.shell.currentIndex];
-              final path = switch (tab.page) {
-                final NativeStackPage page => page.path,
-                _ => const <String>[],
-              };
-              return NativeBarActions.overlay(
-                context,
-                page: [tab.id, ...path].join(' '),
-                groups: tab.page.bar(context, ref),
-              );
-            },
+            builder: (context, ref, _) => NativeBarActions.overlay(
+              context,
+              page: _pageId,
+              groups: _tabs[widget.shell.currentIndex].page.bar(context, ref),
+            ),
+          ),
+          Consumer(
+            builder: (context, ref, _) => _listSearch(
+              context,
+              _tabs[widget.shell.currentIndex].page.search(context, ref),
+              start: sidebar,
+              tabBar: !pad,
+            ),
           ),
         ],
       ),
     );
   }
+
+  /// 当前标签与其中打开的页面。
+  String get _pageId {
+    final tab = _tabs[widget.shell.currentIndex];
+    return [
+      tab.id,
+      if (tab.page case final NativeStackPage page) ...page.path,
+    ].join(' ');
+  }
+
+  /// 列表底部的搜索框（ios.md §4.5）：在标签栏上方，键盘弹出时在键盘上方。
+  /// 系统的搜索框不能加到标签内的下级页，这里用应用的玻璃搜索框叠上去。
+  Widget _listSearch(
+    BuildContext context,
+    NativeListSearch? search, {
+    required double start,
+    required bool tabBar,
+  }) {
+    final media = MediaQuery.of(context);
+    final rest = media.padding.bottom + (tabBar ? _tabBarHeight : 8);
+    return Positioned(
+      left: start + media.padding.left + nativePageInset,
+      right: media.padding.right + nativePageInset,
+      bottom: math.max(rest, media.viewInsets.bottom + 8),
+      height: cupertinoSearchHeight(context, bottom: true),
+      child: AnimatedSwitcher(
+        duration: media.disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        child: search == null
+            ? const SizedBox.shrink()
+            : CupertinoListSearch(
+                key: ValueKey(_pageId),
+                controller: search.controller,
+                hintText: search.placeholder,
+                onChanged: search.onChanged,
+              ),
+      ),
+    );
+  }
+
+  /// iOS 26 浮动标签栏从安全区往上占的高度（胶囊 48，加上与搜索框的间距 14）。
+  static const _tabBarHeight = 62.0;
 
   BloomNativeNode _tabBar(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;

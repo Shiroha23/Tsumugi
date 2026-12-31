@@ -71,6 +71,18 @@ class NativeSourcesPage extends NativeStackPage {
         _ => const [],
       };
 
+  @override
+  NativeListSearch? search(BuildContext context, WidgetRef ref) =>
+      path.lastOrNull == SourcesRoutes.repositoryBrowse
+      ? _browse.search(context, ref)
+      : null;
+
+  @override
+  void dispose() {
+    _browse.dispose();
+    super.dispose();
+  }
+
   bool _refreshing = false;
 
   Future<void> _refresh(WidgetRef ref) async {
@@ -116,26 +128,28 @@ class NativeSourcesPage extends NativeStackPage {
           () => _searchOnly(context, plain),
         ),
       },
-      root: BloomNativeRefreshable(
-        isRefreshing: _refreshing,
-        onRefreshingChanged: (value) {
-          if (value && !_refreshing) _refresh(ref).ignore();
-        },
-        child: nativeScrollPage(
-          loading
-              ? [BloomNativeProgress()]
-              : [
-                  ..._content(
-                    context,
-                    ref,
-                    launchable.value!,
-                    searchOnly.value!,
-                    preferences.value!,
-                    width,
-                  ),
-                ],
+      root: titled(
+        context,
+        context.l10n.sources,
+        barRow: true,
+        wrap: (page) => BloomNativeRefreshable(
+          isRefreshing: _refreshing,
+          onRefreshingChanged: (value) {
+            if (value && !_refreshing) _refresh(ref).ignore();
+          },
+          child: page,
         ),
-      ).navigationTitle(context.l10n.sources),
+        children: loading
+            ? [BloomNativeProgress()]
+            : _content(
+                context,
+                ref,
+                launchable.value!,
+                searchOnly.value!,
+                preferences.value!,
+                width,
+              ),
+      ),
     );
   }
 
@@ -151,13 +165,21 @@ class NativeSourcesPage extends NativeStackPage {
     label: title,
     style: BloomNativeButtonStyle.plain,
     onPressed: () => push(route),
-    child: nativeRowLabel(
-      context,
-      title: title,
-      subtitle: subtitle,
-      value: value,
-      chevron: true,
-    ).padding(16).background(AppColors.of(context).card).clip(cornerRadius: 12),
+    // 上下 10，左右 16；包里的内边距四边只能相同。
+    child: BloomNativeRow(
+      spacing: 0,
+      children: [
+        BloomNativeSpacer(minLength: 0).frame(width: 6, height: 0),
+        nativeRowLabel(
+          context,
+          title: title,
+          subtitle: subtitle,
+          value: value,
+          chevron: true,
+        ),
+        BloomNativeSpacer(minLength: 0).frame(width: 6, height: 0),
+      ],
+    ).padding(10).background(AppColors.of(context).card).clip(cornerRadius: 12),
   );
 
   List<BloomNativeNode> _content(
@@ -173,7 +195,7 @@ class NativeSourcesPage extends NativeStackPage {
         BloomNativeContentUnavailable(
           title: context.l10n.noEnabledSources,
           description: context.l10n.noEnabledSourcesInstall,
-          systemImage: 'puzzlepiece.extension',
+          systemImage: 'square.stack.3d.up',
           actions: BloomNativeColumn(
             alignment: BloomNativeAlignment.center,
             children: [

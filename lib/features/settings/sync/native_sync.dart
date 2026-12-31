@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -159,6 +161,13 @@ class NativeSyncPage extends NativePage {
     if (!loaded.hasValue && !loaded.hasError) return BloomNativeProgress();
     final status = loaded.value ?? const SyncStatus();
     _seed(status);
+    final width = nativeContentWidth(context);
+    final labelWidth = [
+      l10n.address,
+      l10n.userName,
+      l10n.password,
+      l10n.remoteFolder,
+    ].map((label) => nativeTextWidth(context, label)).reduce(math.max);
     BloomNativeNode field(
       String label,
       String value,
@@ -168,6 +177,9 @@ class NativeSyncPage extends NativePage {
       BloomNativeKeyboard keyboard = BloomNativeKeyboard.text,
       BloomNativeTextInputContentType? contentType,
     }) => nativeFieldRow(
+      context,
+      width: width,
+      labelWidth: labelWidth,
       label: label,
       value: value,
       placeholder: placeholder,
@@ -188,7 +200,6 @@ class NativeSyncPage extends NativePage {
           _state(context, ref, status),
           BloomNativeSection(
             key: 'auto',
-            footer: l10n.autoSyncOnSentence,
             children: [
               BloomNativeToggle(
                 label: l10n.autoSync,
@@ -315,6 +326,7 @@ class NativeSyncPage extends NativePage {
 
     return BloomNativeSection(
       key: 'state',
+      footer: l10n.autoSyncOnSentence,
       children: [
         nativeRowLabel(
           context,

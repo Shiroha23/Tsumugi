@@ -111,6 +111,7 @@ BloomNativeNode _nativeHistoryRow(
           title: p.item.title,
           subtitle: [?source, fluentHistoryProgressLabel(p, l10n)].join(' · '),
           subtitleLines: 1,
+          listRow: true,
           value: _clock(p.updatedAt),
         ),
         onTap: open,

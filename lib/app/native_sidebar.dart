@@ -94,7 +94,7 @@ BloomNativeNode nativeSidebar(
         key: 'sources',
         title: l10n.sources,
         children: [
-          entry('puzzlepiece.extension', l10n.sources, 'sources'),
+          entry('square.stack.3d.up', l10n.sources, 'sources'),
           for (final source in fluentSidebarSources(all, all.length))
             row(
               'source/${source.id}',

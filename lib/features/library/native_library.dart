@@ -120,51 +120,49 @@ class NativeLibraryPage extends NativeStackPage {
           () => nativeHistory(context, ref),
         ),
       },
-      // 只有空状态时不滚动，提示由系统放在页面中间。
-      root:
-          (all != null && all.isEmpty && recent.isEmpty
-                  ? content
-                  : nativeScrollPage([
-                      if (recent.isNotEmpty) ...[
-                        nativeInset(
-                          width,
-                          nativeSectionHeader(
-                            title: context.l10n.resume,
-                            actionLabel: context.l10n.allHistory,
-                            onAction: () => push(LibraryRoutes.history),
-                          ),
-                        ),
-                        nativeShelf(
-                          spacing: 12,
-                          children: [
-                            for (final p in recent) _continue(context, ref, p),
-                          ],
-                        ),
-                      ],
-                      if (all != null && all.isNotEmpty)
-                        nativeInset(
-                          width,
-                          // 类型用枚举本身，「全部」为 false、「已下载」为 true。
-                          nativeSegments<Object>(
-                            label: context.l10n.library,
-                            options: [
-                              (false, context.l10n.all),
-                              for (final t in MediaType.values.where(
-                                types.contains,
-                              ))
-                                (t, t.label(context.l10n)),
-                              (true, context.l10n.downloaded),
-                            ],
-                            selected: selected,
-                            onSelected: (value) => update(() {
-                              _type = value is MediaType ? value : null;
-                              _downloaded = value == true;
-                            }),
-                          ),
-                        ),
-                      content,
-                    ]))
-              .navigationTitle(context.l10n.library),
+      root: titled(
+        context,
+        context.l10n.library,
+        // 只有空状态时不滚动，提示由系统放在页面中间。
+        fixed: all != null && all.isEmpty && recent.isEmpty ? content : null,
+        children: [
+          if (recent.isNotEmpty) ...[
+            nativeInset(
+              width,
+              nativeSectionHeader(
+                large: true,
+                title: context.l10n.resume,
+                actionLabel: context.l10n.allHistory,
+                onAction: () => push(LibraryRoutes.history),
+              ),
+            ),
+            nativeShelf(
+              spacing: 12,
+              children: [for (final p in recent) _continue(context, ref, p)],
+            ),
+          ],
+          if (all != null && all.isNotEmpty)
+            nativeInset(
+              width,
+              // 类型用枚举本身，「全部」为 false、「已下载」为 true。
+              nativeSegments<Object>(
+                label: context.l10n.library,
+                options: [
+                  (false, context.l10n.all),
+                  for (final t in MediaType.values.where(types.contains))
+                    (t, t.label(context.l10n)),
+                  (true, context.l10n.downloaded),
+                ],
+                selected: selected,
+                onSelected: (value) => update(() {
+                  _type = value is MediaType ? value : null;
+                  _downloaded = value == true;
+                }),
+              ),
+            ),
+          content,
+        ],
+      ),
     );
   }
 
@@ -288,6 +286,8 @@ class NativeLibraryPage extends NativeStackPage {
                           BloomNativeProgress(value: fraction),
                       ],
                     ).frame(
+                      // 与封面同高，免得进度条把卡片撑高。
+                      height: MediaQuery.textScalerOf(context).scale(56),
                       expandWidth: true,
                       alignment: BloomNativeAlignment.leading,
                     ),

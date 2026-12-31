@@ -15,6 +15,8 @@ import 'package:material_ui/material_ui.dart' show Theme;
 import '../../../sources/model/common.dart';
 import '../../theme/app_tokens.dart';
 import '../adaptive/adaptive.dart';
+import '../cupertino_pad.dart';
+import '../cupertino_search_bar.dart' show cupertinoSearchHeight;
 import '../platform_style.dart';
 import 'native_bar.dart';
 import 'native_covers.dart';
@@ -90,10 +92,12 @@ export 'package:bloom_native_ui/bloom_native_ui.dart'
         BloomNativeTab,
         BloomNativeTabs,
         BloomNativeText,
+        BloomNativeTextSpan,
         BloomNativeTextStyle,
         BloomNativeToggle,
         BloomNativeToolbarGroup,
         BloomNativeToolbarPlacement,
+        BloomNativeVerticalAlignment,
         BloomNativeTree,
         BloomNativeView;
 
@@ -153,8 +157,18 @@ abstract class NativePage {
   List<List<NativeBarItem>> bar(BuildContext context, WidgetRef ref) =>
       const [];
 
+  /// 叠在列表底部、筛选本页内容的搜索框；没有时为 null。
+  NativeListSearch? search(BuildContext context, WidgetRef ref) => null;
+
   void dispose() {}
 }
+
+/// 底部搜索框的提示、文字与变化。
+typedef NativeListSearch = ({
+  String placeholder,
+  TextEditingController controller,
+  ValueChanged<String> onChanged,
+});
 
 /// 标签页里用系统导航换页的一页。
 abstract class NativeStackPage extends NativePage {
@@ -162,6 +176,85 @@ abstract class NativeStackPage extends NativePage {
   final _visited = <String>{};
 
   List<String> get path => _path;
+
+  /// 页面里的大标题已经滚出画面。
+  bool _titleGone = false;
+
+  /// 根页：大标题与内容。[children] 随标题一起滚动；没有时 [fixed] 自己处理滚动，
+  /// 标题停在上面。[barRow] 为标题与右侧按钮同一行。
+  BloomNativeNode titled(
+    BuildContext context,
+    String title, {
+    List<BloomNativeNode>? children,
+    BloomNativeNode? fixed,
+    bool barRow = false,
+    BloomNativeNode Function(BloomNativeNode page)? wrap,
+  }) {
+    BloomNativeNode wrapped(BloomNativeNode page) => wrap?.call(page) ?? page;
+    if (!nativeTitleInPage(context)) {
+      return wrapped(fixed ?? nativeScrollPage(children!))
+          .navigationTitle(title);
+    }
+    final scaler = MediaQuery.textScalerOf(context);
+    // 有按钮的一行高 44，下面 12；没有按钮时标题 41，下面 8。
+    final height = math.max(barRow ? 44.0 : 41.0, scaler.scale(41));
+    final gap = barRow ? 12.0 : 8.0;
+    final large = BloomNativeColumn(
+      key: 'large-title',
+      spacing: 0,
+      children: [
+        nativeInset(
+          nativeContentWidth(context),
+          BloomNativeText(
+            title,
+            style: BloomNativeTextStyle.largeTitle,
+            bold: true,
+            maxLines: 1,
+          ),
+        ).frame(height: height),
+        BloomNativeSpacer(minLength: 0).frame(height: gap),
+      ],
+    );
+    if (fixed != null) {
+      return wrapped(fixed).safeAreaBarVertical(
+        large,
+        edge: BloomNativeSafeAreaBarVertical.top,
+        spacing: 0,
+      );
+    }
+    return wrapped(
+      BloomNativeScrollView(
+        child: BloomNativeColumn(
+          spacing: 0,
+          alignment: BloomNativeAlignment.center,
+          children: [
+            nativeOnVisible(
+              id: 'title/$title',
+              onVisible: () {
+                if (_titleGone) update(() => _titleGone = false);
+              },
+              onHidden: () {
+                if (!_titleGone) update(() => _titleGone = true);
+              },
+              child: large,
+            ),
+            _pageColumn(children!),
+          ],
+        ).frame(expandWidth: true),
+      ),
+    ).safeAreaBarVertical(
+      // 外层的组件不能增减，否则系统会重建滚动视图，回到顶部。
+      _titleGone
+          ? BloomNativeText(
+              title,
+              style: BloomNativeTextStyle.headline,
+              maxLines: 1,
+            ).frame(height: 44).frame(expandWidth: true)
+          : BloomNativeSpacer(minLength: 0).frame(height: 0),
+      edge: BloomNativeSafeAreaBarVertical.top,
+      spacing: 0,
+    );
+  }
 
   /// 换到 [value]，系统按推入或返回播放动画。
   void go(List<String> value) => update(() {
@@ -193,6 +286,76 @@ abstract class NativeStackPage extends NativePage {
   );
 }
 
+/// 根页的大标题由页面自己画：系统导航栏在大标题上面总要空出一行（用户要求四个标签页
+/// 都不留）。iPad 那一行有侧边栏按钮，横屏手机只有小标题，仍用系统的（ios.md §3.2）。
+bool nativeTitleInPage(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.height >= 480 && !CupertinoPadScope.fits(size);
+}
+
+/// 文字的宽度，按应用当前的字号设置。
+double nativeTextWidth(
+  BuildContext context,
+  String text, {
+  double size = 17,
+  FontWeight weight = FontWeight.w400,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style
+          .copyWith(fontSize: size, fontWeight: weight),
+    ),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width.ceilToDouble();
+  painter.dispose();
+  return width;
+}
+
+/// [text] 按宽 [width] 排成 [maxLines] 行放得下的部分，后面还要接 [more]；全放得下时为 null。
+/// 多留两个字：系统的换行与这里算的可能差一点。
+String? nativeClippedText(
+  BuildContext context,
+  String text, {
+  required String more,
+  required double width,
+  required double size,
+  required int maxLines,
+}) {
+  final base = DefaultTextStyle.of(context).style.copyWith(fontSize: size);
+  final painter = TextPainter(
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+    maxLines: maxLines,
+  );
+  bool fits(String value) {
+    painter
+      ..text = TextSpan(text: value, style: base)
+      ..layout(maxWidth: width);
+    return !painter.didExceedMaxLines;
+  }
+
+  String? result;
+  if (!fits(text)) {
+    final chars = text.characters;
+    var (low, high) = (0, chars.length);
+    while (low < high) {
+      final middle = (low + high + 1) ~/ 2;
+      if (fits('${chars.take(middle)}… $more\u3000\u3000|')) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
+    }
+    result = chars.take(low).string.trimRight();
+  }
+  painter.dispose();
+  return result;
+}
+
 /// 系统表单里的内容宽度。iPad 的表单在窗口中间，宽 540（UIKit `formSheet`）。
 double nativeSheetWidth(BuildContext context) =>
     math.min(MediaQuery.sizeOf(context).width, 540) - 2 * nativePageInset;
@@ -213,6 +376,8 @@ BloomNativeNode nativeRowLabel(
   bool external = false,
   bool checked = false,
 }) => BloomNativeRow(
+  // 图标块到文字 14（ios.md §4.2）。
+  spacing: icon == null ? 12 : 14,
   children: [
     if (icon != null)
       nativeIconTile(context, icon, iconColor ?? CupertinoColors.systemBlue),
@@ -249,7 +414,8 @@ BloomNativeNode nativeRowLabel(
   ],
 );
 
-/// 列表行前的彩色图标块，28 见方（ios.md §4.2）。
+/// 列表行前的彩色图标块，28 见方（ios.md §4.2）。只占 22 高，行高由文字决定：
+/// 系统列表行的高是内容加上下各 15。
 BloomNativeNode nativeIconTile(
   BuildContext context,
   IconData icon,
@@ -262,7 +428,8 @@ BloomNativeNode nativeIconTile(
         )
         .frame(width: 28, height: 28)
         .background(CupertinoDynamicColor.resolve(color, context))
-        .clip(cornerRadius: 8);
+        .clip(cornerRadius: 8)
+        .frame(width: 28, height: 22);
 
 /// 源的首字块：列表行 32，源页的图块 64（ios.md §5.7、§5.8）。
 BloomNativeNode nativeMonogram(
@@ -270,13 +437,22 @@ BloomNativeNode nativeMonogram(
   String name,
   double size,
 ) =>
-    BloomNativeText(
-          name.trim().isEmpty ? '?' : name.trim().characters.first,
-          style: size > 48
-              ? BloomNativeTextStyle.title
-              : BloomNativeTextStyle.subheadline,
-          bold: true,
-          color: AppColors.of(context).accent,
+    // 画在画布上：系统会把列表的分隔线对齐到行里第一段文字，首字不能算。
+    BloomNativeCanvas(
+          width: size,
+          height: size,
+          commands: [
+            BloomNativeCanvasTextCommand(
+              text: name.trim().isEmpty ? '?' : name.trim().characters.first,
+              x: size / 2,
+              y: size / 2,
+              // 32 的字号 15，64 的 26（ios.md §5.7、§5.8）。
+              fontSize: size > 48 ? 26 : 15,
+              weight: 'semibold',
+              anchor: BloomNativeCanvasTextAnchor.center,
+              color: AppColors.of(context).accent,
+            ),
+          ],
         )
         .frame(width: size, height: size)
         // 列表行在分组卡片上，深色时要比卡片再亮一级。
@@ -304,24 +480,15 @@ BloomNativeNode nativeMenu({
   children: children,
 );
 
-/// 列表底部筛选本页内容的搜索框（ios.md §4.5）。包里的输入框自带圆角方框，
-/// 去不掉，所以不再垫玻璃；后面的模糊由系统的底栏效果提供。
-BloomNativeNode nativeListSearch(
-  BloomNativeNode list, {
-  required String placeholder,
-  required String value,
-  required ValueChanged<String> onChanged,
-}) => list.safeAreaBarVertical(
-  BloomNativeTextField(
-    key: 'filter',
-    placeholder: placeholder,
-    value: value,
-    autocorrect: false,
-    capitalization: BloomNativeTextCapitalization.none,
-    submitLabel: BloomNativeSubmitLabel.search,
-    onChanged: onChanged,
-  ).padding(nativePageInset),
+/// 给叠在列表底部的搜索框（[NativePage.search]）留出位置，最后一行能完整滚出来。
+BloomNativeNode nativeListSearchSpace(
+  BuildContext context,
+  BloomNativeNode list,
+) => list.safeAreaBarVertical(
+  BloomNativeSpacer(minLength: 0)
+      .frame(height: cupertinoSearchHeight(context, bottom: true) + 8),
   edge: BloomNativeSafeAreaBarVertical.bottom,
+  spacing: 0,
 );
 
 /// 行尾的开关。放在一个内容恰好放得下的横向滚动视图里：开关自带一个空标题，系统会把
@@ -418,6 +585,7 @@ BloomNativeNode nativeCover(
   required double height,
   double radius = 10,
   bool shade = false,
+  bool shadow = false,
 }) {
   final scale = MediaQuery.devicePixelRatioOf(context);
   final (w, h) = ((width * scale).round(), (height * scale).round());
@@ -432,6 +600,7 @@ BloomNativeNode nativeCover(
           width: w,
           height: h,
           shade: shade ? scale : null,
+          shadow: shadow ? (scale: scale, radius: radius) : null,
         );
     final key = NativeCovers.keyOf(
       sourceId,
@@ -439,6 +608,7 @@ BloomNativeNode nativeCover(
       w,
       h,
       shade: shade ? scale : null,
+      shadow: shadow,
     );
     file = ref.watch(nativeCoversProvider.select((covers) => covers[key]));
   }
@@ -448,17 +618,22 @@ BloomNativeNode nativeCover(
     size: math.min(width, height) / 4,
     color: CupertinoColors.tertiaryLabel.resolveFrom(context),
   ).frame(width: width, height: height);
+  // 阴影画在图片里，四周多出一圈透明边（包里没有阴影）。
+  final margin = shadow ? 2 * nativeCoverShadowMargin : 0;
   // 包里的 `BloomNativeImage` 只收 http(s) 地址，系统组件本身能读本地文件。
   BloomNativeNode image(BloomNativeNode error) => BloomNativeNode(
     type: 'asyncImage',
     props: {
       'url': file.toString(),
-      'width': width,
-      'height': height,
+      'width': width + margin,
+      'height': height + margin,
       'resizable': true,
     },
     slots: {'loading': loading, 'error': error},
   );
+  if (shadow && file != null) {
+    return image(image(image(missing))).frame(width: width, height: height);
+  }
   return (url == null || url.isEmpty
           ? missing
           : file == null
@@ -524,7 +699,8 @@ BloomNativeNode nativeCoverCell(
               BloomNativeSpacer(minLength: 0),
             ],
           ),
-        ).frame(width: width, height: titleHeight),
+          // 网格的行距比列距多 4，包里的网格只能给一个间距。
+        ).frame(width: width, height: titleHeight + (titleLines > 1 ? 4 : 0)),
       ],
     ),
   );
@@ -539,14 +715,31 @@ BloomNativeNode _rank(BuildContext context, int rank) => BloomNativeText(
   maxLines: 1,
 );
 
-/// 分组标题，右侧可带一个文字按钮。
+/// 分组标题（Title 3 Semibold，[large] 为 Title 2 Bold），[count] 为后面次要色的数量，右侧可带一个文字按钮。
 BloomNativeNode nativeSectionHeader({
   required String title,
+  int? count,
+  bool large = false,
   String? actionLabel,
   VoidCallback? onAction,
 }) => BloomNativeRow(
   children: [
-    BloomNativeText(title, style: BloomNativeTextStyle.title3, bold: true),
+    // 富文本的加粗按系统的强调字重，Title 3 为 Semibold；普通文字的加粗是 Bold。
+    BloomNativeText.rich([
+      BloomNativeTextSpan(
+        text: title,
+        style: large
+            ? BloomNativeTextStyle.title2
+            : BloomNativeTextStyle.title3,
+        bold: true,
+      ),
+      if (count != null)
+        BloomNativeTextSpan(
+          text: '  $count',
+          style: BloomNativeTextStyle.subheadline,
+          color: CupertinoColors.systemGrey,
+        ),
+    ]),
     BloomNativeSpacer(),
     if (actionLabel != null && onAction != null)
       BloomNativeButton(
@@ -599,13 +792,14 @@ BloomNativeNode nativeOnVisible({
 
 /// 纵向滚动的页面，[children] 占满宽度；需要边距的用 [nativeInset]。
 BloomNativeNode nativeScrollPage(List<BloomNativeNode> children) =>
-    BloomNativeScrollView(
-      child: BloomNativeColumn(
-        spacing: 16,
-        alignment: BloomNativeAlignment.center,
-        children: children,
-      ).frame(expandWidth: true),
-    );
+    BloomNativeScrollView(child: _pageColumn(children));
+
+BloomNativeNode _pageColumn(List<BloomNativeNode> children) =>
+    BloomNativeColumn(
+      spacing: 16,
+      alignment: BloomNativeAlignment.center,
+      children: children,
+    ).frame(expandWidth: true);
 
 /// 占满去掉左右边距后的宽度，不满时靠左。
 BloomNativeNode nativeInset(double contentWidth, BloomNativeNode child) =>
@@ -623,6 +817,7 @@ double nativeContentWidth(BuildContext context) =>
     2 * nativePageInset;
 
 /// 带方形封面的列表行：作品名、一行说明，右侧可有值；[progress] 为进度条。
+/// [listRow] 为系统列表里的行：封面只占 42 高，加上系统的上下各 15，行高 72（ios.md §5.4）。
 BloomNativeNode nativeItemLabel(
   BuildContext context,
   WidgetRef ref, {
@@ -637,7 +832,7 @@ BloomNativeNode nativeItemLabel(
   bool chevron = false,
   bool? selected,
   int? rank,
-  BloomNativeNode? trailing,
+  bool listRow = false,
 }) => BloomNativeRow(
   children: [
     if (rank != null) _rank(context, rank).frame(width: rank < 100 ? 20 : 32),
@@ -660,9 +855,9 @@ BloomNativeNode nativeItemLabel(
       width: 56,
       height: 56,
       radius: 6,
-    ),
+    ).frame(width: 56, height: listRow ? 42 : 56),
     BloomNativeColumn(
-      spacing: 3,
+      spacing: 2,
       children: [
         BloomNativeText(title, maxLines: 1),
         if (subtitle.isNotEmpty)
@@ -685,29 +880,48 @@ BloomNativeNode nativeItemLabel(
         maxLines: 1,
       ),
     if (chevron) nativeChevron(context),
-    ?trailing,
   ],
 );
 
-/// 表单里的输入行：左侧为名称，右侧输入。
-BloomNativeNode nativeFieldRow({
+/// 表单里的输入行：左侧为名称，右侧输入。[width] 为表单的内容宽度，[labelWidth] 为名称
+/// 一列的宽度，几行一起时各行的输入对齐。
+///
+/// 包里的输入框总带圆角方框：把它画大一圈，再裁掉边缘。
+BloomNativeNode nativeFieldRow(
+  BuildContext context, {
   required String label,
+  required double width,
+  double? labelWidth,
   required String value,
   required ValueChanged<String>? onChanged,
   String placeholder = '',
   bool secure = false,
   BloomNativeKeyboard keyboard = BloomNativeKeyboard.text,
   BloomNativeTextInputContentType? contentType,
-}) => BloomNativeLabeledContent(
-  title: label,
-  child: BloomNativeTextField(
-    placeholder: placeholder,
-    value: value,
-    onChanged: onChanged,
-    secure: secure,
-    autocorrect: false,
-    keyboard: keyboard,
-    capitalization: BloomNativeTextCapitalization.none,
-    contentType: contentType,
-  ),
-);
+}) {
+  final name = labelWidth ?? nativeTextWidth(context, label);
+  // 减去系统列表行的左右内边距（最多 20）与中间的 16。
+  final field = math.max(80.0, width - 2 * 20 - name - 16);
+  final height = MediaQuery.textScalerOf(context).scale(22);
+  return BloomNativeRow(
+    spacing: 16,
+    children: [
+      _leading(BloomNativeText(label, maxLines: 1)).frame(width: name),
+      BloomNativeTextField(
+            placeholder: placeholder,
+            value: value,
+            onChanged: onChanged,
+            secure: secure,
+            autocorrect: false,
+            keyboard: keyboard,
+            capitalization: BloomNativeTextCapitalization.none,
+            contentType: contentType,
+          )
+          .frame(width: field + 12, height: height + 12)
+          .accessibility(label: label)
+          .frame(width: field, height: height)
+          .clip(cornerRadius: 0),
+      BloomNativeSpacer(minLength: 0),
+    ],
+  );
+}

@@ -38,8 +38,28 @@ class NativeSearchPage extends NativePage {
   BloomNativeNode build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(sourceSearchControllerProvider);
     final search = ref.read(sourceSearchControllerProvider.notifier);
+    // 标题放在系统导航栏那一行里，搜索框紧跟在下面；点开搜索框后系统会收起这一行。
+    final inPage = nativeTitleInPage(context);
     return BloomNativeNavigation(
-      title: context.l10n.search,
+      title: inPage ? '' : context.l10n.search,
+      largeTitle: !inPage,
+      toolbarItems: [
+        if (inPage)
+          BloomNativeToolbarGroup(
+            placement: BloomNativeToolbarPlacement.principal,
+            children: [
+              nativeInset(
+                nativeContentWidth(context),
+                BloomNativeText(
+                  context.l10n.search,
+                  style: BloomNativeTextStyle.largeTitle,
+                  bold: true,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+      ],
       searchText: _text,
       searchPrompt: context.l10n.searchLibraryAndSources,
       searchPresented: _presented,
@@ -130,7 +150,7 @@ class NativeSearchPage extends NativePage {
             ),
           },
           description: context.l10n.noEnabledSourcesHint,
-          systemImage: 'puzzlepiece.extension',
+          systemImage: 'square.stack.3d.up',
           actions: BloomNativeButton(
             label: context.l10n.openSourceManager,
             style: BloomNativeButtonStyle.glassProminent,

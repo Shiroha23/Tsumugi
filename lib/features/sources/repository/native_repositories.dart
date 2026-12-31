@@ -275,7 +275,20 @@ class NativeRepositoryBrowse extends NativePage {
   MediaType? _type;
   String? _lang;
   bool _hideNsfw = false;
-  String _query = '';
+  final _query = TextEditingController();
+
+  @override
+  void dispose() => _query.dispose();
+
+  @override
+  NativeListSearch? search(BuildContext context, WidgetRef ref) =>
+      _repo(ref)?.entries.isNotEmpty ?? false
+      ? (
+          placeholder: context.l10n.searchThisRepository,
+          controller: _query,
+          onChanged: (_) => update(() {}),
+        )
+      : null;
 
   /// 换一个仓库看：条件重新开始。
   void show(String url) {
@@ -284,7 +297,7 @@ class NativeRepositoryBrowse extends NativePage {
     _type = null;
     _lang = null;
     _hideNsfw = false;
-    _query = '';
+    _query.clear();
   }
 
   SubscribedRepository? _repo(WidgetRef ref) => ref
@@ -365,7 +378,7 @@ class NativeRepositoryBrowse extends NativePage {
     // 刷新后索引里可能不再有所选的类型或语言：视为没有筛选，避免无法清除。
     final type = types.contains(_type) ? _type : null;
     final lang = langs.contains(_lang) ? _lang : null;
-    final query = _query.trim().toLowerCase();
+    final query = _query.text.trim().toLowerCase();
     final visible = [
       for (final e in repo.entries)
         if ((type == null || e.type == type) &&
@@ -409,14 +422,7 @@ class NativeRepositoryBrowse extends NativePage {
         ),
       ],
     );
-    return repo.entries.isEmpty
-        ? list
-        : nativeListSearch(
-            list,
-            placeholder: l10n.searchThisRepository,
-            value: _query,
-            onChanged: (value) => update(() => _query = value),
-          );
+    return repo.entries.isEmpty ? list : nativeListSearchSpace(context, list);
   }
 
   BloomNativeNode _entry(

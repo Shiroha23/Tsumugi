@@ -102,21 +102,44 @@ BloomNativeNode nativeChips(
   ],
 );
 
-/// 不能点的标签（详情的题材）：高 28、字号 13（ios.md §4.4）。
-BloomNativeNode nativeTags(BuildContext context, List<String> tags) =>
-    nativeShelf(
-      spacing: 8,
-      children: [
-        for (final (i, tag) in tags.indexed)
-          _pill(
-            context,
-            tag,
-            height: 28,
-            inset: 12,
-            style: BloomNativeTextStyle.footnote,
-          ).accessibility(label: tag, identifier: 'tag-$i'),
-      ],
+/// 不能点的标签（详情的题材）：高 28、字号 13、间距 6，一行放不下时换行（ios.md §4.4）。
+/// 包里没有会换行的容器，按文字宽度先分好行。
+BloomNativeNode nativeTags(
+  BuildContext context,
+  List<String> tags, {
+  required double width,
+}) {
+  final rows = <List<BloomNativeNode>>[];
+  var used = 0.0;
+  for (final (i, tag) in tags.indexed) {
+    final size = nativeTextWidth(context, tag, size: 13) + 2 * 12;
+    if (rows.isEmpty || used + 6 + size > width) {
+      rows.add([]);
+      used = size;
+    } else {
+      used += 6 + size;
+    }
+    rows.last.add(
+      _pill(
+        context,
+        tag,
+        height: 28,
+        inset: 12,
+        style: BloomNativeTextStyle.footnote,
+      ).accessibility(label: tag, identifier: 'tag-$i'),
     );
+  }
+  return nativeInset(
+    width,
+    BloomNativeColumn(
+      spacing: 6,
+      children: [
+        for (final (i, row) in rows.indexed)
+          BloomNativeRow(key: '$i', spacing: 6, children: row),
+      ],
+    ),
+  );
+}
 
 BloomNativeNode _pill(
   BuildContext context,
@@ -381,7 +404,11 @@ List<BloomNativeNode> nativeSourceSearch(
 class NativeSourceSearch {
   String text = '';
 
-  /// 带搜索框的一页。[searching] 时内容应为结果。
+  /// [persistent] 的页里搜索框是否点开。
+  bool _presented = false;
+
+  /// 带搜索的一页。[searching] 时内容应为结果。平时只在导航栏里有放大镜按钮，点了才出现
+  /// 搜索框（ios.md §5.17）；[persistent] 时搜索框一直在，不自动点开。
   BloomNativeNode page(
     BuildContext context, {
     required String title,
@@ -389,11 +416,13 @@ class NativeSourceSearch {
     required BloomNativeNode child,
     required bool enabled,
     required bool searching,
+    bool persistent = false,
     required String keyword,
     required VoidCallback onEnter,
     required VoidCallback onExit,
     required ValueChanged<String> onSubmit,
     required VoidCallback onChanged,
+    List<BloomNativeNode> leadingItems = const [],
     required List<BloomNativeNode> trailing,
   }) => BloomNativeNavigation(
     title: title,
@@ -401,15 +430,30 @@ class NativeSourceSearch {
     largeTitle: false,
     leading: nativeBackButton(context),
     toolbarItems: [
-      if (trailing.isNotEmpty)
+      if (enabled || trailing.isNotEmpty)
         BloomNativeToolbarGroup(
           placement: BloomNativeToolbarPlacement.trailing,
-          children: trailing,
+          children: [
+            ...leadingItems,
+            if (enabled && !searching)
+              BloomNativeButton(
+                key: 'search',
+                label: '',
+                icon: 'magnifyingglass',
+                style: BloomNativeButtonStyle.automatic,
+                onPressed: onEnter,
+              ).accessibility(label: context.l10n.searchThisSource),
+            ...trailing,
+          ],
         ),
     ],
-    searchText: enabled ? text : null,
+    searchText: enabled && searching ? text : null,
     searchPrompt: context.l10n.searchThisSource,
-    searchPresented: enabled ? searching : null,
+    searchPresented: !enabled || !searching
+        ? null
+        : persistent
+        ? _presented
+        : true,
     onSearchChanged: (value) {
       text = value;
       // 提交过再点「取消」，系统只报告文字被清空。
@@ -417,6 +461,12 @@ class NativeSourceSearch {
       onChanged();
     },
     onSearchPresentedChanged: (value) {
+      if (persistent) {
+        if (_presented == value) return;
+        _presented = value;
+        onChanged();
+        return;
+      }
       if (value && !searching) onEnter();
       if (!value && searching && keyword.isEmpty) onExit();
     },
@@ -426,6 +476,7 @@ class NativeSourceSearch {
     },
     onSearchCancelled: () {
       text = '';
+      _presented = false;
       onExit();
     },
     child: child,

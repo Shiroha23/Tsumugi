@@ -33,6 +33,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../shared/widgets/window_class.dart';
+import '../../../features/common/search_item_grid.dart';
 import '../../../sources/model/common.dart';
 import '../../../sources/model/content.dart';
 import '../../../sources/model/cover_shape.dart';
@@ -190,7 +191,7 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   Size get _nativeCoverSize => cupertinoCoverSize(
     _previewAspectRatio,
     watchCoverShape(ref, widget.sourceId),
-    pad: false,
+    pad: WindowClass.of(context) != WindowClass.compact,
   );
 
   Widget _buildDetail(BuildContext context, MediaDetailData data) {

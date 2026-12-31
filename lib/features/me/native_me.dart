@@ -9,6 +9,7 @@ import '../../shared/download/providers.dart';
 import '../../shared/sync/providers.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/theme/cupertino_tokens.dart';
+import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/native/native_bar.dart';
 import '../../shared/ui/native/native_ui.dart';
 import '../../shared/video/video_settings.dart';
@@ -77,6 +78,18 @@ class NativeMePage extends NativeStackPage {
         _ => const [],
       };
 
+  @override
+  NativeListSearch? search(BuildContext context, WidgetRef ref) =>
+      path.lastOrNull == MeRoutes.licenses
+      ? _licenses.search(context, ref)
+      : null;
+
+  @override
+  void dispose() {
+    _licenses.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadVideo(WidgetRef ref) async {
     final settings = await ref.read(videoSettingsStoreProvider).load();
     if (ref.context.mounted) update(() => _video = settings);
@@ -119,7 +132,12 @@ class NativeMePage extends NativeStackPage {
   BloomNativeNode build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return stack(
-      root: _root(context, ref).navigationTitle(l10n.me),
+      // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
+      root: titled(
+        context,
+        _sidebar(context) ? l10n.settings : l10n.me,
+        fixed: _root(context, ref),
+      ),
       onPath: (path) {
         if (path.contains(MeRoutes.video)) _loadVideo(ref).ignore();
       },
@@ -147,6 +165,9 @@ class NativeMePage extends NativeStackPage {
       },
     );
   }
+
+  bool _sidebar(BuildContext context) =>
+      CupertinoPadScope.of(context)?.sidebar ?? false;
 
   BloomNativeNode _root(BuildContext context, WidgetRef ref) {
     // 本页一直保留，下载增删后要重新统计。
@@ -176,23 +197,24 @@ class NativeMePage extends NativeStackPage {
     );
     return BloomNativeList(
       children: [
-        BloomNativeSection(
-          children: [
-            link(
-              Icons.history_rounded,
-              AppleColors.indigo,
-              context.l10n.history,
-              MeRoutes.history,
-            ),
-            link(
-              Icons.download_rounded,
-              AppleColors.green,
-              context.l10n.downloads,
-              MeRoutes.downloads,
-              bytes == null || bytes == 0 ? null : formatBytes(bytes),
-            ),
-          ],
-        ),
+        if (!_sidebar(context))
+          BloomNativeSection(
+            children: [
+              link(
+                Icons.history_rounded,
+                AppleColors.indigo,
+                context.l10n.history,
+                MeRoutes.history,
+              ),
+              link(
+                Icons.download_rounded,
+                AppleColors.green,
+                context.l10n.downloads,
+                MeRoutes.downloads,
+                bytes == null || bytes == 0 ? null : formatBytes(bytes),
+              ),
+            ],
+          ),
         BloomNativeSection(
           children: [
             link(

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/features/library/history_page.dart';
@@ -10,6 +11,7 @@ import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
 import 'package:tsumugi/shared/history/providers.dart';
 import 'package:tsumugi/shared/library/providers.dart';
+import 'package:tsumugi/shared/ui/cupertino_search_bar.dart';
 import 'package:tsumugi/shared/ui/native/native_bar.dart';
 import 'package:tsumugi/shared/ui/native/native_covers.dart';
 import 'package:tsumugi/shared/ui/native/native_ui.dart';
@@ -376,7 +378,14 @@ void main() {
 
   testWidgets('搜索：提交后开始，取消后清空', (tester) async {
     final app = await pump(tester);
-    Map<String, Object?> page() => node(tester, 'navigation', 'title', '搜索');
+    Map<String, Object?> page() => nodes(tester).firstWhere(
+      (n) =>
+          n['type'] == 'navigation' &&
+          (n['props']! as Map)['searchPrompt'] != null,
+    );
+    // 大标题在导航栏那一行里，不另占一行。
+    expect((page()['props']! as Map)['title'], '');
+    expect(hasText(tester, '搜索'), isTrue);
     await send(tester, page(), 'search', '关键词');
     await send(tester, page(), 'searchSubmit', '关键词');
     expect(app.container.read(sourceSearchControllerProvider).keyword, '关键词');
@@ -386,6 +395,80 @@ void main() {
     await send(tester, page(), 'searchCancelled');
     expect(app.container.read(sourceSearchControllerProvider).started, isFalse);
     expect((page()['props']! as Map)['searchText'], '');
+    await app.dispose(tester);
+  });
+
+  testWidgets('根页的大标题在页面里，滚走后显示小标题；iPad 仍用系统的', (tester) async {
+    Future<AppHarness> open(Size size) => pump(
+      tester,
+      size: size,
+      seed: (app) => app.container
+          .read(libraryRepositoryProvider)
+          .add(
+            const LibraryItem(
+              sourceId: 'example',
+              itemId: 'a',
+              mediaType: MediaType.comic,
+              title: '漫画甲',
+            ),
+          ),
+    );
+    Iterable<Object?> titles() => nodes(tester)
+        .where(
+          (n) => n['type'] == 'text' && (n['props']! as Map)['text'] == '收藏',
+        )
+        .map((n) => (n['props']! as Map)['style']);
+    bool system() => nodes(tester).any(
+      (n) =>
+          n['type'] == 'navigationTitle' &&
+          (n['props']! as Map)['title'] == '收藏',
+    );
+
+    var app = await open(const Size(402, 874));
+    expect(titles(), ['largeTitle']);
+    expect(system(), isFalse);
+    final title = nodes(tester).firstWhere((n) => n['type'] == 'scrollTarget');
+    await send(tester, title, 'visibility', true);
+    await send(tester, title, 'visibility', false);
+    expect(titles(), containsAll(['largeTitle', 'headline']));
+    await send(tester, title, 'visibility', true);
+    expect(titles(), ['largeTitle']);
+    await tester.pumpWidget(const SizedBox());
+    await app.dispose(tester);
+
+    app = await open(const Size(1194, 834));
+    expect(titles(), isNot(contains('largeTitle')));
+    expect(system(), isTrue);
+    await app.dispose(tester);
+  });
+
+  testWidgets('许可证的搜索框叠在列表底部，离开这一页就没有', (tester) async {
+    LicenseRegistry.addLicense(
+      () => Stream.value(
+        const LicenseEntryWithLineBreaks(['example_package'], '许可证'),
+      ),
+    );
+    final app = await pump(tester);
+    app.router.go('/me');
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoListSearch), findsNothing);
+    await send(tester, stackOf(tester, '/me/history'), 'path', [
+      '/me/about',
+      '/me/about/licenses',
+    ]);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byType(CupertinoListSearch);
+    expect(field, findsOneWidget);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(874 - 62));
+    expect(hasText(tester, 'example_package'), isTrue);
+    await tester.enterText(find.byType(EditableText), '没有这个包');
+    await tester.pumpAndSettle();
+    expect(hasText(tester, 'example_package'), isFalse);
+    await send(tester, stackOf(tester, '/me/history'), 'path', <String>[]);
+    expect(field, findsNothing);
     await app.dispose(tester);
   });
 
@@ -422,6 +505,42 @@ void main() {
             expect(pixels.getUint8(at + 3), greaterThan(250));
           }
         }
+      });
+    });
+
+    testWidgets('模糊铺底的边缘不发白；带阴影的四周留透明边', (tester) async {
+      await tester.runAsync(() async {
+        // 横图放进方格：上下是模糊的底，边缘仍不透明。
+        final square = await renderNativeCover(await picture(400, 200), 80, 80);
+        final codec = await ui.instantiateImageCodec(square);
+        final image = (await codec.getNextFrame()).image;
+        final pixels = (await image.toByteData())!;
+        for (final (x, y) in [(0, 0), (79, 0), (0, 79), (40, 0)]) {
+          expect(pixels.getUint8((y * 80 + x) * 4 + 3), greaterThan(250));
+        }
+
+        final shadowed = await renderNativeCover(
+          await picture(300, 400),
+          90,
+          120,
+          shadow: (scale: 1, radius: 10),
+        );
+        final framed = (await (await ui.instantiateImageCodec(
+          shadowed,
+        )).getNextFrame()).image;
+        const margin = nativeCoverShadowMargin;
+        expect(framed.width, 90 + 2 * margin);
+        expect(framed.height, 120 + 2 * margin);
+        final data = (await framed.toByteData())!;
+        int alpha(int x, int y) =>
+            data.getUint8((y * framed.width + x) * 4 + 3);
+        expect(alpha(0, 0), lessThan(3));
+        expect(alpha(margin.toInt() + 45, margin.toInt() + 60), 255);
+        // 下面的阴影。
+        expect(
+          alpha(margin.toInt() + 45, margin.toInt() + 124),
+          inInclusiveRange(10, 60),
+        );
       });
     });
 

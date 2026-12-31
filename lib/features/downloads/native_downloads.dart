@@ -371,6 +371,8 @@ class NativeDownloads extends NativePage {
         title: item.item.title,
         // 删除源时可保留下载（architecture §4.5）。
         subtitle: removed ? l10n.sourceDeletedProgress(progress) : progress,
+        subtitleLines: 1,
+        listRow: true,
         progress: active ? (done.length + partial) / units.length : null,
         chevron: selected == null && !active,
         selected: selected,
@@ -472,9 +474,10 @@ BloomNativeNode _glyph(
   onPressed: onPressed,
   child: BloomNativeSymbol(
     symbol,
-    size: 22,
+    size: 28,
     color: AppColors.of(context).accent,
-  ).frame(width: 44, height: 44).background(const Color(0x05808080)),
+    // 高度不超过行里的文字，免得把行撑高。
+  ).frame(width: 44, height: 42).background(const Color(0x05808080)),
 );
 
 /// 某部作品导航栏右侧的「···」：全部暂停、继续与删除。

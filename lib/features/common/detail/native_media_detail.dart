@@ -112,34 +112,100 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
               sourceId: widget.sourceId,
               onRetry: widget.onRetry!,
             )
-          else ...[
-            nativeCover(
-              context,
-              ref,
-              sourceId: widget.sourceId,
-              url: content?.actions.detail.cover,
-              headers: content?.actions.coverHeaders,
-              width: widget.coverSize.width,
-              height: widget.coverSize.height,
-              radius: AppTokens.coverRadius(context),
+          else
+            BloomNativeColumn(
+              spacing: 0,
+              alignment: BloomNativeAlignment.center,
+              children: [
+                _gap(8),
+                ...(_pad ? _beside(content, width) : _stacked(content, width)),
+                if (content != null) ..._units(content, width),
+              ],
             ),
-            if (content == null) ...[
-              if (widget.title.isNotEmpty) _title(widget.title),
-              BloomNativeProgress(),
-            ] else ...[
-              _info(content.actions.detail),
-              nativeInset(width, _buttons(content)),
-              ..._about(content.actions.detail, width),
-              ..._units(content, width),
-            ],
-          ],
         ]),
       ),
     );
   }
 
-  static BloomNativeNode _title(String title) =>
-      BloomNativeText(title, style: BloomNativeTextStyle.title2, bold: true);
+  /// 够宽的窗口：封面在左，信息在右，章节排成网格（ios.md §5.24）。
+  bool get _pad => WindowClass.of(context) != WindowClass.compact;
+
+  static BloomNativeNode _gap(double height) =>
+      BloomNativeSpacer(minLength: 0).frame(height: height);
+
+  BloomNativeNode _cover(_NativeDetailContent? content) => nativeCover(
+    context,
+    ref,
+    sourceId: widget.sourceId,
+    url: content?.actions.detail.cover,
+    headers: content?.actions.coverHeaders,
+    width: widget.coverSize.width,
+    height: widget.coverSize.height,
+    radius: AppTokens.coverRadius(context),
+    shadow: true,
+  );
+
+  /// 手机：封面、标题居中，按钮一行，下面是简介与标签（ios.md §5.3 的间距）。
+  List<BloomNativeNode> _stacked(_NativeDetailContent? content, double width) =>
+      [
+        _cover(content),
+        _gap(14),
+        if (content == null) ...[
+          if (widget.title.isNotEmpty) _title(widget.title),
+          _gap(20),
+          BloomNativeProgress(),
+        ] else ...[
+          _info(content.actions.detail),
+          _gap(10),
+          nativeInset(width, _buttons(content)),
+          for (final part in _about(content.actions.detail, width)) ...[
+            _gap(10),
+            part,
+          ],
+        ],
+      ];
+
+  List<BloomNativeNode> _beside(_NativeDetailContent? content, double width) {
+    final cover = widget.coverSize;
+    final side = math.max(0.0, width - cover.width - 24);
+    return [
+      BloomNativeLazyHStack(
+        spacing: 24,
+        alignment: BloomNativeVerticalAlignment.top,
+        children: [
+          _cover(content),
+          nativeInset(
+            side,
+            BloomNativeColumn(
+              spacing: 0,
+              children: [
+                if (content == null) ...[
+                  if (widget.title.isNotEmpty) _title(widget.title),
+                  _gap(20),
+                  BloomNativeProgress(),
+                ] else ...[
+                  _info(content.actions.detail),
+                  for (final part in _about(content.actions.detail, side)) ...[
+                    _gap(8),
+                    part,
+                  ],
+                  _gap(12),
+                  _buttons(content),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      _gap(10),
+    ];
+  }
+
+  BloomNativeNode _title(String title) => BloomNativeText(
+    title,
+    style: _pad ? BloomNativeTextStyle.title : BloomNativeTextStyle.title2,
+    bold: true,
+  );
 
   BloomNativeNode _info(Detail detail) {
     final l10n = context.l10n;
@@ -169,7 +235,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
           child: BloomNativeText(
             sourceName,
             style: BloomNativeTextStyle.subheadline,
-            color: AppColors.of(context).accent,
+            secondary: true,
             maxLines: 1,
           ),
         ),
@@ -177,8 +243,10 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
         text(status),
     ];
     return BloomNativeColumn(
-      spacing: 6,
-      alignment: BloomNativeAlignment.center,
+      spacing: 4,
+      alignment: _pad
+          ? BloomNativeAlignment.leading
+          : BloomNativeAlignment.center,
       children: [
         _title(detail.title),
         if (facts.isNotEmpty)
@@ -224,6 +292,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
     return BloomNativeRow(
       spacing: 8,
       children: [
+        // iPad 上按文字取宽。
         BloomNativeButton(
           key: 'read',
           label: content.progress == null
@@ -235,7 +304,9 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
           style: BloomNativeButtonStyle.borderedProminent,
           shape: BloomNativeButtonShape.capsule,
           size: BloomNativeControlSize.large,
-          sizing: BloomNativeButtonSizing.flexible,
+          sizing: _pad
+              ? BloomNativeButtonSizing.fitted
+              : BloomNativeButtonSizing.flexible,
           onPressed: entry.read,
         ),
         round(
@@ -243,7 +314,7 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
           entry.inLibrary ? 'bookmark.fill' : 'bookmark',
           entry.toggle,
         ),
-        round(l10n.download, 'arrow.down', entry.download),
+        round(l10n.download, 'arrow.down.circle', entry.download),
       ],
     );
   }
@@ -261,21 +332,9 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
     ];
     return [
       if (description.isNotEmpty)
-        nativeInset(
-          width,
-          BloomNativeButton(
-            key: 'description',
-            label: description,
-            style: BloomNativeButtonStyle.plain,
-            onPressed: () => setState(() => _expanded = !_expanded),
-            child: BloomNativeText(
-              description,
-              secondary: true,
-              maxLines: _expanded ? null : 3,
-            ),
-          ),
-        ),
-      if (detail.tags.isNotEmpty) nativeTags(context, detail.tags),
+        nativeInset(width, _description(description, width)),
+      if (detail.tags.isNotEmpty)
+        nativeTags(context, detail.tags, width: width),
       if (links.isNotEmpty)
         nativeChips(context, [
           for (final item in links)
@@ -288,22 +347,69 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
     ];
   }
 
+  /// 收起时三行，末尾是「更多」；整段都能点。放得下时只是文字。
+  BloomNativeNode _description(String description, double width) {
+    // #3C3C43，即 secondaryLabel 去掉透明度（画板）。
+    final color = CupertinoColors.secondaryLabel
+        .resolveFrom(context)
+        .withValues(alpha: 1);
+    final more = context.l10n.more;
+    final clipped = nativeClippedText(
+      context,
+      description,
+      more: more,
+      width: width,
+      size: 15,
+      maxLines: 3,
+    );
+    BloomNativeText full(String? key) => BloomNativeText(
+      description,
+      key: key,
+      style: BloomNativeTextStyle.subheadline,
+      color: color,
+    );
+    if (clipped == null) return full('description');
+    return BloomNativeButton(
+      key: 'description',
+      label: description,
+      style: BloomNativeButtonStyle.plain,
+      onPressed: () => setState(() => _expanded = !_expanded),
+      child: _expanded
+          ? full(null)
+          : BloomNativeText.rich(
+              [
+                BloomNativeTextSpan(text: '$clipped… '),
+                BloomNativeTextSpan(
+                  text: more,
+                  color: AppColors.of(context).accent,
+                ),
+              ],
+              style: BloomNativeTextStyle.subheadline,
+              color: color,
+              maxLines: 3,
+            ),
+    );
+  }
+
   List<BloomNativeNode> _units(_NativeDetailContent content, double width) {
     final l10n = context.l10n;
     final units = content.units;
     final type = content.actions.mediaType;
     return [
+      _gap(4),
       nativeInset(
         width,
         nativeSectionHeader(
-          title:
-              '${type._video ? l10n.episodes : l10n.chapters}'
-              '  ${units.length}',
+          title: type._video ? l10n.episodes : l10n.chapters,
+          count: units.length,
           actionLabel: content.descending ? l10n.descending : l10n.ascending,
           onAction: content.onToggleOrder,
+        ).frame(
+          height: math.max(44, MediaQuery.textScalerOf(context).scale(26)),
         ),
       ),
-      if (content.groups.length > 1)
+      _gap(2),
+      if (content.groups.length > 1) ...[
         nativeChips(context, [
           for (final (i, group) in content.groups.indexed)
             (
@@ -312,11 +418,15 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
               onTap: () => content.onGroup(i),
             ),
         ]),
+        _gap(10),
+      ],
       if (units.isEmpty)
         BloomNativeContentUnavailable(
           title: type._empty(l10n),
           systemImage: 'list.bullet',
         )
+      else if (_pad)
+        _unitGrid(content, units, width)
       else
         nativeInset(
           width,
@@ -331,6 +441,72 @@ class _NativeDetailState extends ConsumerState<_NativeDetail> {
           child: BloomNativeProgress().padding(12),
         ),
     ];
+  }
+
+  /// iPad 的章节：三列的卡片，放大字号后减少列数（ios.md §5.24、§8）。
+  BloomNativeNode _unitGrid(
+    _NativeDetailContent content,
+    List<Unit> units,
+    double width,
+  ) {
+    final l10n = context.l10n;
+    final colors = AppColors.of(context);
+    final type = content.actions.mediaType;
+    final columns = cupertinoLargeText(context) ? math.max(1, width ~/ 400) : 3;
+    final cell = gridColumnWidth(width, columns, 8);
+    final height = 26 + MediaQuery.textScalerOf(context).scale(22);
+    return nativeInset(
+      width,
+      BloomNativeLazyGrid(
+        count: columns,
+        spacing: 8,
+        children: [
+          for (final unit in units.take(_shown))
+            () {
+              final current = content.progress?.unitId == unit.id;
+              final seen = !current && content.read.contains(unit.id);
+              final note = _unitNote(
+                l10n,
+                unit,
+                progress: content.progress,
+                status: content.downloads[unit.id],
+                grid: true,
+              );
+              return BloomNativeButton(
+                key: unit.id,
+                label: seen ? type._doneLabel(l10n, unit.title) : unit.title,
+                style: BloomNativeButtonStyle.plain,
+                onPressed: () => content.onOpen(unit),
+                child:
+                    BloomNativeRow(
+                          spacing: 8,
+                          children: [
+                            BloomNativeText(
+                              unit.title,
+                              maxLines: 1,
+                              bold: current,
+                              secondary: seen,
+                              color: current ? colors.accent : null,
+                            ),
+                            BloomNativeSpacer(minLength: 0),
+                            if (note != null)
+                              BloomNativeText(
+                                note,
+                                style: BloomNativeTextStyle.footnote,
+                                secondary: true,
+                                maxLines: 1,
+                              ),
+                          ],
+                        )
+                        .frame(width: cell - 32, height: height)
+                        .frame(width: cell)
+                        .background(colors.card)
+                        .clip(cornerRadius: 12),
+              );
+            }(),
+        ],
+      ),
+    );
   }
 
   BloomNativeNode _unit(_NativeDetailContent content, Unit unit) {

@@ -59,26 +59,12 @@ class NativeBarActions extends StatelessWidget {
 
   static double _itemWidth(BuildContext context, NativeBarItem item, int n) =>
       switch (item.text) {
-        final text? =>
-          _measure(context, text, FontWeight.w400) + 2 * _textInset,
+        final text? => nativeTextWidth(context, text) + 2 * _textInset,
         null => n > 1 ? 48 : _height,
       };
 
-  static double _measure(BuildContext context, String text, FontWeight w) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: DefaultTextStyle.of(context).style
-            .copyWith(fontSize: 17, fontWeight: w),
-      ),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width.ceilToDouble();
-    painter.dispose();
-    return width;
-  }
+  static double _titleWidth(BuildContext context, String text) =>
+      nativeTextWidth(context, text, weight: FontWeight.w600);
 
   /// 有 [icons] 个图标按钮时放得下的标题：系统不知道右侧叠了按钮，不会自己让开。
   static String fitTitle(BuildContext context, String title, int icons) {
@@ -86,15 +72,13 @@ class NativeBarActions extends StatelessWidget {
     // 标题居中，两侧各留出按钮较多的一边。
     final side = _edge(context) + (icons > 1 ? 48.0 * icons : _height) + _gap;
     final room = media.size.width - media.padding.horizontal - 2 * side;
-    if (_measure(context, title, FontWeight.w600) <= room) return title;
+    if (_titleWidth(context, title) <= room) return title;
     final characters = title.characters;
     var (low, high) = (0, characters.length);
     while (low < high) {
       final middle = (low + high + 1) ~/ 2;
       final text = '${characters.take(middle)}…';
-      _measure(context, text, FontWeight.w600) <= room
-          ? low = middle
-          : high = middle - 1;
+      _titleWidth(context, text) <= room ? low = middle : high = middle - 1;
     }
     return '${characters.take(low)}…';
   }

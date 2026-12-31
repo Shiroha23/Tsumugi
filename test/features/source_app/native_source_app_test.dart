@@ -128,6 +128,59 @@ void main() {
     expect(requests.length, greaterThan(count));
     expect(nativeButton(tester, '筛选 · 1'), isNotNull);
 
+    // 平时没有搜索框，点导航栏的放大镜才出现并点开，取消后收起。
+    Object? search() => nativeProp(
+      nativeNodes(
+        tester,
+        'navigation',
+      ).firstWhere((n) => nativeProp(n, 'searchPrompt') != null),
+      'searchText',
+    );
+    expect(search(), isNull);
+    await sendNative(
+      tester,
+      nativeNodes(
+        tester,
+        'button',
+      ).lastWhere((n) => nativeProp(n, 'icon') == 'magnifyingglass'),
+      'press',
+    );
+    final opened = nativeNodes(
+      tester,
+      'navigation',
+    ).firstWhere((n) => nativeProp(n, 'searchText') != null);
+    expect(nativeProp(opened, 'searchPresented'), isTrue);
+    await sendNative(tester, opened, 'searchCancelled');
+    expect(
+      nativeNodes(
+        tester,
+        'navigation',
+      ).where((n) => nativeProp(n, 'searchText') != null),
+      isEmpty,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await app.dispose(tester);
+  });
+
+  testWidgets('只能搜索的源：搜索框一直在，但不自动点开键盘', (tester) async {
+    final app = AppHarness(
+      FakeFactory(FakeSource.new),
+      style: AppPlatformStyle.cupertino,
+      nativeControls: true,
+      overrides: [nativeShellProvider.overrideWithValue(true)],
+    );
+    await app.install(tester, [fakeManifestJson(_id, name: '搜索样例')]);
+    await app.pump(tester, size: const Size(402, 874));
+    app.router.go(SourceHomeRoutes.path(_id));
+    await nativeFrames(tester);
+    Map<String, Object?> page() => nativeNodes(
+      tester,
+      'navigation',
+    ).firstWhere((n) => nativeProp(n, 'searchText') != null);
+    expect(nativeProp(page(), 'searchPresented'), isFalse);
+    await sendNative(tester, page(), 'searchPresented', true);
+    expect(nativeProp(page(), 'searchPresented'), isTrue);
     await tester.pumpWidget(const SizedBox());
     await app.dispose(tester);
   });

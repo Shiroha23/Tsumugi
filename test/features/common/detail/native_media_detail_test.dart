@@ -14,6 +14,7 @@ import '../../../native_tree.dart';
 import '../../app_harness.dart';
 
 const _source = 'com.example.a';
+final _long = '简介' * 100;
 const _item = LibraryItem(
   sourceId: _source,
   itemId: '1',
@@ -52,7 +53,7 @@ void main() {
         id: '1',
         title: '星之栖处',
         author: '示例作者',
-        description: '简介',
+        description: _long,
         status: SeriesStatus.ongoing,
         units: [
           for (var i = 1; i <= 230; i++) Unit(id: 'c$i', title: '第 $i 话'),
@@ -84,22 +85,15 @@ void main() {
     expect(labels(), contains('第 230 话'));
     expect(labels(), isNot(contains('第 1 话')));
 
+    // 收起时三行，末尾是「更多」。
     final description = nativeNodes(
       tester,
       'text',
-    ).firstWhere((n) => nativeProp(n, 'text') == '简介');
+    ).firstWhere((n) => '${nativeProp(n, 'text')}'.startsWith('简介'));
     expect(nativeProp(description, 'maxLines'), 3);
-    await sendNative(tester, nativeButton(tester, '简介'), 'press');
-    expect(
-      nativeProp(
-        nativeNodes(
-          tester,
-          'text',
-        ).firstWhere((n) => nativeProp(n, 'text') == '简介'),
-        'maxLines',
-      ),
-      isNull,
-    );
+    expect(nativeProp(description, 'text'), endsWith('… 更多'));
+    await sendNative(tester, nativeButton(tester, _long), 'press');
+    expect(texts(), contains(_long));
 
     await sendNative(tester, nativeButton(tester, '收藏'), 'press');
     await tester.runAsync(

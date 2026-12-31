@@ -110,7 +110,7 @@ class NativeManageSources extends NativePage {
       return BloomNativeContentUnavailable(
         title: l10n.noSources,
         description: l10n.noSourcesHint,
-        systemImage: 'puzzlepiece.extension',
+        systemImage: 'square.stack.3d.up',
         actions: nativeImportMenu(context),
       );
     }
@@ -234,7 +234,7 @@ class NativeManageSources extends NativePage {
                             color: usable
                                 ? null
                                 : AppleColors.red.resolveFrom(context),
-                            maxLines: 1,
+                            maxLines: 2,
                           ),
                         ],
                       ),

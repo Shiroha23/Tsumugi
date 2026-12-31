@@ -410,7 +410,7 @@ List<BloomNativeNode> nativeVideoDetail(
         width,
         BloomNativeText(description, key: 'description', secondary: true),
       ),
-    if (detail.tags.isNotEmpty) nativeTags(context, detail.tags),
+    if (detail.tags.isNotEmpty) nativeTags(context, detail.tags, width: width),
     if (links.isNotEmpty)
       nativeChips(context, [
         for (final item in links)

@@ -102,6 +102,20 @@ import UIKit
     let channel = FlutterMethodChannel(
       name: "io.github.tsumugi/display", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
+      // 应用里选的深浅色也用于系统控件；跟随系统时不指定。
+      if call.method == "interfaceStyle" {
+        let style: UIUserInterfaceStyle
+        switch call.arguments as? String {
+        case "light": style = .light
+        case "dark": style = .dark
+        default: style = .unspecified
+        }
+        for scene in UIApplication.shared.connectedScenes {
+          (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+        }
+        result(nil)
+        return
+      }
       guard call.method == "concentricRadius" else {
         result(FlutterMethodNotImplemented)
         return

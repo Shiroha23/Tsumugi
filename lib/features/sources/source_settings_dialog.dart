@@ -225,6 +225,8 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
                   onChanged: _saving ? null : (v) => set(s, v),
                 ),
                 _ => nativeFieldRow(
+                  context,
+                  width: nativeSheetWidth(context),
                   label: s.label,
                   value: _values[s.key] as String? ?? '',
                   onChanged: _saving

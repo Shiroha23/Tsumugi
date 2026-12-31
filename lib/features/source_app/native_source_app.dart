@@ -322,11 +322,12 @@ class _NativeAppContent {
         for (final (i, item) in items.indexed)
           BloomNativePage(
             id: '$i',
-            child: BloomNativeButton(
-              label: item.title ?? context.l10n.openBanner,
-              style: BloomNativeButtonStyle.plain,
-              onPressed: item.link == null ? null : () => onLink(item.link!),
-              child: BloomNativeStack(
+            // 不能点的横幅不用按钮：系统会把停用的按钮画淡。
+            child: _linked(
+              context,
+              item,
+              onLink,
+              BloomNativeStack(
                 children: [
                   nativeCover(
                     context,
@@ -375,6 +376,21 @@ class _NativeAppContent {
       // 与图片同高，页点落在图片底部（ios.md §5.17）。
     ).frame(width: width, height: _bannerHeight);
   }
+
+  static BloomNativeNode _linked(
+    BuildContext context,
+    BannerItem item,
+    ValueChanged<Link> onLink,
+    BloomNativeNode child,
+  ) => switch (item.link) {
+    null => child,
+    final link => BloomNativeButton(
+      label: item.title ?? context.l10n.openBanner,
+      style: BloomNativeButtonStyle.plain,
+      onPressed: () => onLink(link),
+      child: child,
+    ),
+  };
 
   static const _bannerHeight = 180.0;
 
@@ -692,8 +708,10 @@ class _NativeSourceAppPageState extends ConsumerState<NativeSourceAppPage> {
           controller.search(keyword).ignore();
         },
         onChanged: _changed,
-        trailing: [
+        leadingItems: [
           if (!searching) ...?state?.filterButton(context, content),
+        ],
+        trailing: [
           nativeSourceMenu(
             context,
             ref,
