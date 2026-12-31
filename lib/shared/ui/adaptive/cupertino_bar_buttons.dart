@@ -224,18 +224,13 @@ class NativeBarButtons extends StatelessWidget {
     };
     final glyph = symbol == null ? item.icon : null;
     if (item.menu case final menu? when menu.isNotEmpty) {
-      final native = _nativeMenu(menu);
-      return n.CNPopupMenuButton.icon(
-        buttonIcon: symbol,
-        buttonCustomIcon: glyph,
-        buttonCustomIconColor: glyph == null
-            ? null
-            : AppColors.of(context).text,
+      return _NativeMenuButton(
+        menu: menu,
+        symbol: symbol,
+        glyph: glyph,
         tint: tint,
         size: rowHeight,
-        buttonStyle: style,
-        items: native.entries,
-        onPathSelected: (path) => menu[native.indices[path.single]].value(),
+        style: style,
       );
     }
     return n.CNButton.icon(
@@ -254,26 +249,35 @@ class NativeBarButtons extends StatelessWidget {
   }
 
   /// 相邻的图标：一块玻璃胶囊，上面放没有底色的系统按钮，菜单仍从按钮处展开。
-  Widget _group(BuildContext context, List<AppBarItem> group) =>
-      CupertinoGlassSurface(
-        radius: rowHeight / 2,
-        capsule: true,
-        // 图标的颜色跟随应用，玻璃也固定为应用的深浅色，免得看不清。
-        brightness: Theme.of(context).brightness,
-        hideOnModal: true,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _groupGap,
-          children: [
-            for (final item in group)
-              SizedBox(
-                width: _groupTarget,
-                height: rowHeight,
-                child: Center(child: _button(context, item, plain: true)),
-              ),
-          ],
+  ///
+  /// 按钮不能放进底板的圆角裁剪里：Flutter 3.47 把圆角裁剪内的原生视图之后画的内容
+  /// 画到原生视图下面，右滑返回时上一页的按钮与标签栏会浮在当前页上。
+  Widget _group(BuildContext context, List<AppBarItem> group) => Stack(
+    children: [
+      Positioned.fill(
+        child: CupertinoGlassSurface(
+          radius: rowHeight / 2,
+          capsule: true,
+          // 图标的颜色跟随应用，玻璃也固定为应用的深浅色，免得看不清。
+          brightness: Theme.of(context).brightness,
+          hideOnModal: true,
+          child: const SizedBox.expand(),
         ),
-      );
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _groupGap,
+        children: [
+          for (final item in group)
+            SizedBox(
+              width: _groupTarget,
+              height: rowHeight,
+              child: Center(child: _button(context, item, plain: true)),
+            ),
+        ],
+      ),
+    ],
+  );
 
   /// 按钮与同位置的语义节点。内容从导航栏下面滚过，读屏的命中测试先返回下面的列表，
   /// 系统按钮摸不到，改由语义节点代替（ios.md §8「原生控件的读屏」）。

@@ -25,6 +25,87 @@ part of 'adaptive.dart';
   return (entries: entries, indices: indices);
 }
 
+/// 系统菜单打开时盖住整个应用：点菜单外面由系统收起菜单，但触摸也会传给 Flutter，
+/// 没有它就会同时点开下面的内容。
+class _MenuBarrier {
+  OverlayEntry? _entry;
+
+  void show(BuildContext context) {
+    hide();
+    final entry = _entry = OverlayEntry(
+      builder: (_) => Listener(
+        key: const ValueKey('menu-barrier'),
+        behavior: HitTestBehavior.opaque,
+        // 只拦一次：点过之后菜单已在收起，没收到关闭的通知也不会一直挡着。
+        onPointerUp: (_) => hide(),
+        onPointerCancel: (_) => hide(),
+      ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(entry);
+  }
+
+  void hide() {
+    _entry
+      ?..remove()
+      ..dispose();
+    _entry = null;
+  }
+}
+
+/// 点击弹出系统菜单的图标按钮。
+class _NativeMenuButton extends StatefulWidget {
+  const _NativeMenuButton({
+    required this.menu,
+    required this.symbol,
+    required this.glyph,
+    required this.tint,
+    required this.size,
+    required this.style,
+  });
+
+  final List<AppMenuItem<VoidCallback>> menu;
+  final n.CNSymbol? symbol;
+  final IconData? glyph;
+  final Color? tint;
+  final double size;
+  final n.CNButtonStyle style;
+
+  @override
+  State<_NativeMenuButton> createState() => _NativeMenuButtonState();
+}
+
+class _NativeMenuButtonState extends State<_NativeMenuButton> {
+  final _barrier = _MenuBarrier();
+
+  @override
+  void dispose() {
+    _barrier.hide();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final native = _nativeMenu(widget.menu);
+    return n.CNPopupMenuButton.icon(
+      buttonIcon: widget.symbol,
+      buttonCustomIcon: widget.glyph,
+      buttonCustomIconColor: widget.glyph == null
+          ? null
+          : AppColors.of(context).text,
+      tint: widget.tint,
+      size: widget.size,
+      buttonStyle: widget.style,
+      items: native.entries,
+      onOpened: () => _barrier.show(context),
+      onClosed: _barrier.hide,
+      onPathSelected: (path) {
+        _barrier.hide();
+        widget.menu[native.indices[path.single]].value();
+      },
+    );
+  }
+}
+
 /// 长按 [child] 弹出的系统菜单，[child] 浮起作预览（ios.md §4.7）。
 class CupertinoPreviewMenu extends StatelessWidget {
   const CupertinoPreviewMenu({
@@ -123,11 +204,17 @@ Future<T?> _showCupertinoMenu<T>(
   final anchor = position.toRect(Offset.zero & box.size);
   if (AppNativeControls.of(context)) {
     final native = _nativeMenu(items);
-    final path = await showNativeContextMenu(
-      context,
-      items: native.entries,
-      globalPosition: box.localToGlobal(anchor.center),
-    );
+    final barrier = _MenuBarrier()..show(context);
+    final List<int>? path;
+    try {
+      path = await showNativeContextMenu(
+        context,
+        items: native.entries,
+        globalPosition: box.localToGlobal(anchor.center),
+      );
+    } finally {
+      barrier.hide();
+    }
     return path == null ? null : items[native.indices[path.single]].value;
   }
   // 浮层不在按钮下面，按钮处的主题（如播放画面上固定的深色）要带过去。

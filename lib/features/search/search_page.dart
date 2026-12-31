@@ -17,6 +17,7 @@ import '../../shared/ui/cupertino_search_page.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
+import '../../shared/widgets/app_route_page.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fluent_selector_transition.dart';
 import '../../shared/widgets/source_error_view.dart';
@@ -32,7 +33,7 @@ import '../library/history_page.dart'
 import '../library/open_item.dart';
 import '../source_home/source_home_routes.dart';
 import '../sources/labels.dart';
-import '../sources/sources_routes.dart';
+import '../sources/sources_page.dart';
 import 'search_controller.dart';
 import '../../l10n/l10n.dart';
 
@@ -342,7 +343,12 @@ class _CupertinoResultsState extends State<_CupertinoResults> {
           primary: CupertinoActionButton(
             style: CupertinoActionStyle.prominent,
             label: context.l10n.openSourceManager,
-            onPressed: () => context.go(SourcesRoutes.manage),
+            // 在搜索里推入，不切换到「源」标签。
+            onPressed: () => Navigator.of(context).push(
+              AppPageRoute<void>.imperative(
+                builder: (_) => const SourcesPage(),
+              ),
+            ),
           ),
           inline: true,
           top: 64,

@@ -9,6 +9,7 @@ import '../features/downloads/download_routes.dart';
 import '../features/downloads/downloads_page.dart';
 import '../features/library/history_page.dart';
 import '../features/library/library_page.dart';
+import '../features/library/library_routes.dart';
 import '../features/me/me_page.dart';
 import '../features/me/me_routes.dart';
 import '../features/novel/detail/novel_detail_page.dart';
@@ -49,7 +50,7 @@ import 'window_chrome.dart';
 part 'router.g.dart';
 
 abstract final class Routes {
-  static const library = '/library';
+  static const library = LibraryRoutes.root;
   static const search = SearchRoutes.path;
   static const sources = SourcesRoutes.launcher;
   static const me = MeRoutes.root;
@@ -123,6 +124,14 @@ GoRouter router(Ref ref) {
               path: Routes.library,
               pageBuilder: (_, state) =>
                   _page(state, const LibraryPage(), inFrame: fluent),
+              routes: [
+                if (!fluent)
+                  GoRoute(
+                    path: LibraryRoutes.historyPattern,
+                    pageBuilder: (_, state) =>
+                        _page(state, const HistoryPage()),
+                  ),
+              ],
             ),
           ],
         ),

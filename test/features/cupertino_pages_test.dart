@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/features/me/me_routes.dart';
+import 'package:tsumugi/features/sources/sources_page.dart';
 import 'package:tsumugi/features/sources/sources_routes.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/history/providers.dart';
@@ -482,7 +483,9 @@ void main() {
     expect(find.text('没有已启用的源'), findsOneWidget);
     await tester.tap(find.text('管理源'));
     await tester.pumpAndSettle();
-    expect(app.router.state.uri.path, SourcesRoutes.manage);
+    expect(find.byType(SourcesPage), findsOneWidget);
+    // 在搜索里推入，返回仍是搜索。
+    expect(app.router.state.uri.path, '/search');
     await app.dispose(tester);
   });
 
