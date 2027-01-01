@@ -33,7 +33,8 @@ class LibraryEntry {
 
 /// 书架（表 `library_entries`）。条目以 (sourceId, itemId) 唯一。
 ///
-/// 列表顺序：[LibraryEntry.sortOrder] 升序，相同时按 [LibraryEntry.updatedAt] 倒序。
+/// 列表顺序：[LibraryEntry.sortOrder] 升序，相同时按 [LibraryEntry.addedAt] 倒序，
+/// 各设备同步后顺序相同。
 /// 数据库中类型未知（未来版本写入）的行会被跳过。
 class LibraryRepository {
   LibraryRepository(this._db, {DateTime Function()? clock})
@@ -141,7 +142,7 @@ class LibraryRepository {
       })
       ..orderBy([
         (t) => OrderingTerm.asc(t.sortOrder),
-        (t) => OrderingTerm.desc(t.updatedAt),
+        (t) => OrderingTerm.desc(t.addedAt),
         (t) => OrderingTerm.asc(t.title),
       ]);
     return q.watch().map((rows) => [for (final r in rows) ?_toEntry(r)]);

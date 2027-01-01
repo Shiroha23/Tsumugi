@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsumugi/core/text/app_text.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/shared/library/library_item.dart';
+import 'package:tsumugi/shared/library/library_repository.dart';
 import 'package:tsumugi/shared/sync/sync_document.dart';
 import 'package:tsumugi/shared/sync/sync_exception.dart';
 import 'package:tsumugi/shared/sync/sync_merge.dart' show tombstoneRetention;
@@ -70,6 +71,21 @@ void main() {
 
   SyncDocument remoteDoc() =>
       SyncDocument.decode(server.dav.files[_remotePath]!.bytes);
+
+  test('同步到另一台设备后，收藏的顺序不变', () async {
+    var now = DateTime.utc(2026, 11, 1);
+    final library = LibraryRepository(a.db, clock: () => now);
+    for (final (id, title) in [('1', 'A'), ('2', 'C'), ('3', 'B')]) {
+      await library.add(_item(id, title: title));
+      now = now.add(const Duration(days: 1));
+    }
+    await a.service.sync();
+    await b.service.sync();
+    for (final device in [a, b]) {
+      final entries = await device.library.watchEntries().first;
+      expect([for (final e in entries) e.itemId], ['3', '2', '1']);
+    }
+  });
 
   test('first sync creates the directory and the file', () async {
     await a.library.add(_item('/book/1'));

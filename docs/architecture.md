@@ -162,7 +162,8 @@ docs/
 
 - **书架表** `library_entries`：主键 `(sourceId, itemId)`（`itemId` 即 `SearchItem.id`）；保存加入时的
   标题 / 封面 / 封面请求头（JSON 文本）/ `mediaType` 快照，以及加入时间、元数据更新时间、可选分类与手动排序值。
-  源被删除或失效后书架仍可展示。列表顺序：`sortOrder` 升序，再按 `updatedAt` 倒序。
+  源被删除或失效后书架仍可展示。列表顺序：`sortOrder` 升序，再按加入时间 `addedAt` 倒序（最近收藏的在前）。
+  不用 `updatedAt`：它不参与同步，另一台设备上是同步进来的时间，顺序会不同。
 - **条目进度表** `item_progress_entries`：主键 `(sourceId, itemId)`，每个条目只保留**最新**一条进度
   （unit id / 标题、漫画页码（从 0 开始）与总页数、预留给小说 / 视频 / 音乐的 `position`、更新时间），
   并带一份标题 / 封面快照。

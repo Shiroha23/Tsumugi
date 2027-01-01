@@ -99,12 +99,15 @@ void main() {
     expect(e.item.cover, 'c.jpg');
   });
 
-  test('watchEntries filters by type and orders by updatedAt desc', () async {
+  test('watchEntries filters by type and orders by addedAt desc', () async {
     await repo.add(item('old'));
     now = now.add(const Duration(minutes: 1));
     await repo.add(item('novel', type: MediaType.novel));
     now = now.add(const Duration(minutes: 1));
     await repo.add(item('new'));
+    // 刷新元数据不改变顺序。
+    now = now.add(const Duration(minutes: 1));
+    await repo.updateMetadata(item('old', title: 'Renamed'));
 
     final all = await repo.watchEntries().first;
     expect([for (final e in all) e.itemId], ['new', 'novel', 'old']);
