@@ -294,10 +294,10 @@ class FlyoutListTile extends StatelessWidget {
           states = {WidgetState.hovered};
         }
 
-        final foregroundColor = ButtonThemeData.buttonForegroundColor(
-          context,
-          states,
-        );
+        // Tsumugi patch: a pressed WinUI menu item keeps its text color.
+        final foregroundColor = states.isDisabled
+            ? theme.resources.textFillColorDisabled
+            : theme.resources.textFillColorPrimary;
 
         Widget content = Stack(
           children: [
@@ -311,17 +311,20 @@ class FlyoutListTile extends StatelessWidget {
                 borderRadius: radius,
               ),
               padding: const EdgeInsetsDirectional.only(
+                // Tsumugi patch: MenuFlyoutItemThemePaddingNarrow, the padding
+                // WinUI uses for a menu opened with the mouse.
                 top: 4,
-                bottom: 4,
-                start: 10,
-                end: 8,
+                bottom: 5,
+                start: 11,
+                end: 11,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null)
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 10),
+                      // Tsumugi patch: WinUI places the text 28 from the icon.
+                      padding: const EdgeInsetsDirectional.only(end: 12),
                       child: IconTheme.merge(
                         data: IconThemeData(size: 16, color: foregroundColor),
                         child: icon!,
@@ -329,13 +332,11 @@ class FlyoutListTile extends StatelessWidget {
                     ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 10),
+                      padding: EdgeInsetsDirectional.only(
+                        end: trailing == null ? 0 : 10,
+                      ),
                       child: DefaultTextStyle.merge(
-                        style: TextStyle(
-                          fontSize: 14,
-                          letterSpacing: -0.15,
-                          color: foregroundColor,
-                        ),
+                        style: TextStyle(fontSize: 14, color: foregroundColor),
                         child: text,
                       ),
                     ),

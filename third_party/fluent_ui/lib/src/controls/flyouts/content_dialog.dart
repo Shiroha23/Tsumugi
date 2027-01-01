@@ -150,9 +150,14 @@ class ContentDialog extends StatelessWidget {
                   data: style.actionThemeData ?? const ButtonThemeData(),
                   child: () {
                     if (actions!.length == 1) {
-                      return Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: actions!.first,
+                      // Tsumugi patch: WinUI gives a single button the right
+                      // half of the command space.
+                      return Row(
+                        children: [
+                          const Spacer(),
+                          SizedBox(width: style.actionsSpacing ?? 3),
+                          Expanded(child: actions!.first),
+                        ],
                       );
                     }
                     return Row(

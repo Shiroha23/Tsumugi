@@ -341,7 +341,12 @@ class _SliderState extends State<Slider> {
       builder: (context, states) => m.Material(
         type: m.MaterialType.transparency,
         child: TweenAnimationBuilder<double>(
-          duration: theme.fastAnimationDuration,
+          // Tsumugi patch: WinUI scales the inner thumb over 250 ms when hovered
+          // or pressed and back over 167 ms.
+          duration: states.isHovered || states.isPressed || _sliding
+              ? theme.mediumAnimationDuration
+              : theme.fastAnimationDuration,
+          curve: const Cubic(0, 0, 0, 1),
           tween: Tween<double>(
             begin: 1,
             end:
@@ -473,7 +478,8 @@ class _CustomTrackShape extends m.RoundedRectSliderTrackShape {
     Offset? secondaryOffset,
     bool isDiscrete = false,
     bool isEnabled = false,
-    double additionalActiveTrackHeight = 2,
+    // Tsumugi patch: WinUI draws both parts of the track at the same height.
+    double additionalActiveTrackHeight = 0,
   }) {
     return super.paint(
       context,

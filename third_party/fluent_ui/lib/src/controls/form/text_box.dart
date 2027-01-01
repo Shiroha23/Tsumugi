@@ -1531,7 +1531,7 @@ class _TextBoxState extends State<TextBox>
                                   themeData
                                       .resources
                                       .controlStrongStrokeColorDefault,
-                              width: 1.25,
+                              // Tsumugi patch: TextControlBorderThemeThickness is 1.
                             ),
                           ),
                         );

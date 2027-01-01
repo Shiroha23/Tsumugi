@@ -36,6 +36,18 @@
 
 [`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中，显示模式由 `expanded` 直接换成 `compact` 且 `compactPaneUsesOverlay` 为 `false` 时，收窄期间保留展开的导航项布局，由窗格逐帧裁剪，宽度动画结束后再换成图标条；内容区跟着窗格变宽。原版在第一帧就换成图标条。`compactPaneUsesOverlay` 改变时（窗口跨过 1008），临时展开的窗格随之关闭。对应 [Windows 设计文档 §3](../../docs/design/windows.md#3-外壳) 宽窗口的导航切换按钮。
 
+## 控件数值照 WinUI 3
+
+库里写死、主题改不到的数值，照 WinUI 3 源码改（核对日期 2027-01-01，代码里标 `Tsumugi patch`；取值见 [Windows 设计文档 §4](../../docs/design/windows.md)）：
+
+- [`combo_box.dart`](lib/src/controls/form/combo_box.dart)：下拉项高 32、外边距 5,2、内边距 11,5,11,7、圆角 3，列表上下 4，弹出层圆角 8；选中项用底色和 3×16 竖条表示，没有对勾；悬停不改文字色，按下为次要色；箭头 12。
+- [`text_box.dart`](lib/src/controls/form/text_box.dart)：未聚焦时底边 1（原为 1.25）。
+- [`content_dialog.dart`](lib/src/controls/flyouts/content_dialog.dart)：只有一个按钮时占右半边。
+- [`flyout_content.dart`](lib/src/controls/flyouts/flyout_content.dart)、[`menu_flyout.dart`](lib/src/controls/flyouts/menu_flyout.dart)：菜单项内边距 11,4,11,5，图标后 12，按下时文字色不变，分隔线上下各 1。
+- [`slider.dart`](lib/src/controls/inputs/slider.dart)：已选段与轨道同粗，内圈缩放的时长与曲线。
+- [`radio_button.dart`](lib/src/controls/inputs/radio_button.dart)：文字距圆圈 8。
+- [`pane_items.dart`](lib/src/controls/navigation/navigation_view/pane_items.dart)：导航项左右外边距 4。
+
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。
