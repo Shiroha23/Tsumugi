@@ -219,6 +219,7 @@ class _SourcesPageState extends ConsumerState<_SourcesView> {
     return CupertinoGroupedPage.slivers(
       title: context.l10n.manageSources,
       sidebarRoot: true,
+      top: CupertinoGroup.titledGap,
       gap: CupertinoGroup.titledGap,
       onRefresh: () async {
         ref.invalidate(installedSourcesProvider());

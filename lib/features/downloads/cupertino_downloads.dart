@@ -631,6 +631,7 @@ class _CupertinoDownloadItemPage extends StatelessWidget {
     ].where((g) => g.$2.isNotEmpty).toList();
     return CupertinoGroupedPage.slivers(
       title: title,
+      top: pausing == null ? CupertinoGroup.titledGap : CupertinoGroup.gap,
       gap: CupertinoGroup.titledGap,
       actions: actions,
       slivers: [

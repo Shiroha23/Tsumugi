@@ -151,6 +151,7 @@ class _CupertinoLicensesPageState extends ConsumerState<CupertinoLicensesPage> {
     ];
     return CupertinoGroupedPage.slivers(
       title: context.l10n.thirdPartyLicenses,
+      top: 16,
       gap: 12,
       listSearch: licenses.hasError
           ? null

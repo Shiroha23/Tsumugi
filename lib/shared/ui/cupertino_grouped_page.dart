@@ -19,7 +19,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.root = false,
     this.sidebarRoot = false,
     this.onRefresh,
-    this.top = 16,
+    this.top = CupertinoGroup.gap,
     this.gap = CupertinoGroup.gap,
     required List<Widget> this.children,
   }) : slivers = null,
@@ -37,7 +37,7 @@ class CupertinoGroupedPage extends StatelessWidget {
     this.sidebarRoot = false,
     this.onRefresh,
     this.status,
-    this.top = 16,
+    this.top = CupertinoGroup.gap,
     this.gap = CupertinoGroup.gap,
     this.listSearch,
     this.toolbar,
@@ -55,7 +55,8 @@ class CupertinoGroupedPage extends StatelessWidget {
   /// 见 [AppPage.sidebarRoot]。
   final bool sidebarRoot;
 
-  /// 第一组上方与各组之间的间距。
+  /// 第一组上方与各组之间的间距。第一组带标题时 [top] 用
+  /// [CupertinoGroup.titledGap]（ios.md §4.2）。
   final double top;
   final double gap;
   final List<Widget>? children;

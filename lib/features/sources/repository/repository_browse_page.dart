@@ -392,6 +392,7 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     if (repo == null) {
       return CupertinoGroupedPage.slivers(
         title: context.l10n.repositoryDetails,
+        top: CupertinoGroup.titledGap,
         status: switch (repositories) {
           AsyncValue(value: _?) => CupertinoStatusView(
             icon: Icons.inventory_2_outlined,
@@ -440,6 +441,9 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
     );
     return CupertinoGroupedPage.slivers(
       title: repo.name,
+      top: repo.lastError == null
+          ? CupertinoGroup.titledGap
+          : CupertinoGroup.gap,
       gap: CupertinoGroup.titledGap,
       listSearch: repo.entries.isEmpty
           ? null

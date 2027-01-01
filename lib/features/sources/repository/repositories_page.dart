@@ -171,6 +171,9 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
     List<SourceUpdateAvailable> updates,
   ) => CupertinoGroupedPage.slivers(
     title: context.l10n.ruleRepositories,
+    top: _problem == null && updates.isEmpty
+        ? CupertinoGroup.titledGap
+        : CupertinoGroup.gap,
     gap: CupertinoGroup.titledGap,
     onRefresh: _refresh,
     actions: [

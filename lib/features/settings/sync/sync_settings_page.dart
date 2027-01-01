@@ -61,6 +61,7 @@ class SyncSettingsPage extends ConsumerWidget {
     }
     return CupertinoGroupedPage(
       title: context.l10n.webdavSync,
+      top: status.configured ? CupertinoGroup.gap : CupertinoGroup.titledGap,
       gap: CupertinoGroup.titledGap,
       children: [
         if (status.configured)

@@ -72,6 +72,8 @@ void main() {
           home: CupertinoGroupedPage.slivers(
             title: '源',
             root: true,
+            // 与「我的」相同，第一组紧跟大标题（ios.md §5.11）。
+            top: 0,
             onRefresh: onRefresh,
             actions: [
               if (actions)
@@ -122,14 +124,14 @@ void main() {
     final button = find.byType(CupertinoBarButton);
     expect(tester.getCenter(button).dy, tester.getCenter(large()).dy);
     expect(tester.getRect(large()).overlaps(tester.getRect(button)), isFalse);
-    // 导航栏那一行 52，再加分组上方的 16。
-    expect(firstRow(tester), _safeTop + 52 + 16);
+    // 第一组紧跟导航栏那一行 52。
+    expect(firstRow(tester), _safeTop + 52);
   });
 
   testWidgets('没有按钮的根页紧跟状态栏', (tester) async {
     await pump(tester, actions: false);
     expect(tester.getTopLeft(large()), const Offset(16, _safeTop));
-    expect(firstRow(tester), _safeTop + 49 + 16);
+    expect(firstRow(tester), _safeTop + 49);
   });
 
   testWidgets('下拉时大标题跟着内容往下走并略微放大，松手后回到原处', (tester) async {
