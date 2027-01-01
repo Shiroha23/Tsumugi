@@ -9,6 +9,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:tsumugi/features/video/player/video_player_page.dart';
 import 'package:tsumugi/shared/download/providers.dart';
 import 'package:tsumugi/shared/history/providers.dart';
+import 'package:tsumugi/shared/image/image_providers.dart';
+import 'package:tsumugi/shared/image/source_image_loader.dart';
 import 'package:tsumugi/shared/library/providers.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/video/media_proxy_providers.dart';
@@ -27,28 +29,30 @@ const videoTitle = '砂糖城的纸船';
 /// 地址里的特殊字符要原样还原。
 String unitId(int line, int episode) => '线$line/集$episode?x=%';
 
-Detail videoDetail({int lines = 2, int episodes = 12, bool rich = true}) =>
-    Detail(
-      id: videoItem,
-      title: videoTitle,
-      author: rich ? '白鹭工作室' : null,
-      cover: rich ? 'https://example.com/cover.png' : null,
-      description: rich
-          ? '月光下的砂糖城每年只下一场雨。纸船从屋檐出发，绕过七扇门，把写给远方的信送到海边。' * 4
-          : null,
-      tags: rich ? const ['奇幻', '冒险', '日常', '原创'] : const [],
-      status: rich ? SeriesStatus.ongoing : SeriesStatus.unknown,
-      groups: [
-        for (var l = 1; l <= lines; l++)
-          UnitGroup(
-            name: '线路 $l',
-            units: [
-              for (var i = 1; i <= episodes; i++)
-                Unit(id: unitId(l, i), title: '第$i集'),
-            ],
-          ),
-      ],
-    );
+Detail videoDetail({
+  int lines = 2,
+  int episodes = 12,
+  bool rich = true,
+  String cover = 'https://example.com/cover.png',
+}) => Detail(
+  id: videoItem,
+  title: videoTitle,
+  author: rich ? '白鹭工作室' : null,
+  cover: rich ? cover : null,
+  description: rich ? '月光下的砂糖城每年只下一场雨。纸船从屋檐出发，绕过七扇门，把写给远方的信送到海边。' * 4 : null,
+  tags: rich ? const ['奇幻', '冒险', '日常', '原创'] : const [],
+  status: rich ? SeriesStatus.ongoing : SeriesStatus.unknown,
+  groups: [
+    for (var l = 1; l <= lines; l++)
+      UnitGroup(
+        name: '线路 $l',
+        units: [
+          for (var i = 1; i <= episodes; i++)
+            Unit(id: unitId(l, i), title: '第$i集'),
+        ],
+      ),
+  ],
+);
 
 const videoContent = VideoContent(
   streams: [
@@ -187,6 +191,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
   DownloadLibrary? downloads,
   List<DownloadUnit> downloaded = const [],
   bool videoControls = false,
+  SourceImageLoader? images,
   Widget? app,
 }) async {
   final players = <FakeVideoPlayer>[];
@@ -214,6 +219,7 @@ Future<(AppHarness, List<FakeVideoPlayer>)> videoApp(
       videoSettingsStoreProvider.overrideWithValue(MemoryVideoSettingsStore()),
       openProxiedStreamProvider.overrideWithValue((_, _) async => _Proxy()),
       openLocalVideoProvider.overrideWithValue((_) async => _Proxy()),
+      if (images != null) sourceImageLoaderProvider.overrideWithValue(images),
       if (downloads != null)
         downloadLibraryProvider.overrideWithValue(downloads),
       if (downloaded.isNotEmpty)

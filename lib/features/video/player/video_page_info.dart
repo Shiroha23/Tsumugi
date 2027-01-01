@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/platform_style.dart';
 import '../../../shared/widgets/skeleton.dart';
+import '../../../sources/model/cover_shape.dart';
 import '../../common/detail/detail_cover_size.dart';
 import '../../common/detail/detail_parts.dart';
 import 'video_page_data.dart';
@@ -18,8 +21,20 @@ import 'video_player_layout.dart' show videoFluentMargin;
 bool _isMaterial(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.material;
 
-/// 手机详情里的封面。
-const _coverSize = Size(96, 128);
+/// 手机详情里的封面：竖版格子 96×128；横版图片仍为横版，宽 160，
+/// 最多占 [available] 的一半，高度随图片比例。
+Size _phoneCoverSize(
+  double? aspectRatio,
+  CoverShape declared,
+  double available,
+) {
+  final ratio = aspectRatio ?? declared.aspectRatio;
+  if (coverShapeForAspectRatio(ratio) != CoverShape.landscape) {
+    return const Size(96, 128);
+  }
+  final width = math.min(160.0, available * .5);
+  return Size(width, (width / math.min(ratio, 2.4)).roundToDouble());
+}
 
 /// 手机与平板右栏的作品名、收藏与下载；[onDetails] 非空时点作品名或下面一行打开详情面板。
 class VideoWorkRow extends StatelessWidget {
@@ -342,19 +357,17 @@ double _coverRadius(BuildContext context) =>
     };
 
 class _Cover extends StatelessWidget {
-  const _Cover(this.data, {this.sizeOf});
+  const _Cover(this.data, {required this.sizeOf});
 
   final VideoPageData data;
 
-  /// 按图片的真实比例取尺寸；为 null 时固定为 [_coverSize]。
-  final Size Function(double? aspectRatio)? sizeOf;
+  final Size Function(double? aspectRatio) sizeOf;
 
   @override
   Widget build(BuildContext context) => CoverImage(
     sourceId: data.sourceId,
     url: data.cover,
     headers: data.coverHeaders,
-    width: sizeOf == null ? _coverSize.width : null,
     sizeOf: sizeOf,
     borderRadius: BorderRadius.circular(_coverRadius(context)),
   );
@@ -371,6 +384,31 @@ TextStyle _descriptionStyle(BuildContext context) {
   return AppTypography.of(context).body.copyWith(
     height: 22 / 15,
     color: AppColors.of(context).textSecondary.withValues(alpha: 1),
+  );
+}
+
+/// 手机详情里，封面在左、[child] 在右。
+class _BesidePhoneCover extends StatelessWidget {
+  const _BesidePhoneCover({required this.data, required this.child});
+
+  final VideoPageData data;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        if (data.cover != null)
+          _Cover(
+            data,
+            sizeOf: (ratio) =>
+                _phoneCoverSize(ratio, data.coverShape, constraints.maxWidth),
+          ),
+        if (child case final child?) Expanded(child: child),
+      ],
+    ),
   );
 }
 
@@ -396,14 +434,7 @@ class VideoInlineDetail extends StatelessWidget {
         spacing: 16,
         children: [
           if (data.cover != null)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                _Cover(data),
-                if (text != null) Expanded(child: text),
-              ],
-            )
+            _BesidePhoneCover(data: data, child: text)
           else
             ?text,
           ..._tagsAndLinks(data),
@@ -455,45 +486,39 @@ class VideoDetailContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 16,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    if (data.cover != null) _Cover(data),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 4,
-                        children: [
-                          Text(
-                            data.title ?? '',
-                            style: material
-                                ? theme.textTheme.titleMedium!.copyWith(
-                                    fontSize: 18,
-                                    height: 24 / 18,
-                                    letterSpacing: 0,
-                                  )
-                                : type.groupTitle.copyWith(
-                                    fontWeight: systemWeight(
-                                      context,
-                                      FontWeight.w600,
-                                    ),
-                                  ),
-                          ),
-                          if (data.author case final author?)
-                            Text(author, style: fact),
-                          if (data.sourceName case final name?)
-                            _SourceLink(
-                              name: name,
-                              style: fact,
-                              onTap: data.onSource,
-                              chevron: true,
-                            ),
-                          if (status.isNotEmpty) Text(status, style: fact),
-                        ],
+                _BesidePhoneCover(
+                  data: data,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        data.title ?? '',
+                        style: material
+                            ? theme.textTheme.titleMedium!.copyWith(
+                                fontSize: 18,
+                                height: 24 / 18,
+                                letterSpacing: 0,
+                              )
+                            : type.groupTitle.copyWith(
+                                fontWeight: systemWeight(
+                                  context,
+                                  FontWeight.w600,
+                                ),
+                              ),
                       ),
-                    ),
-                  ],
+                      if (data.author case final author?)
+                        Text(author, style: fact),
+                      if (data.sourceName case final name?)
+                        _SourceLink(
+                          name: name,
+                          style: fact,
+                          onTap: data.onSource,
+                          chevron: true,
+                        ),
+                      if (status.isNotEmpty) Text(status, style: fact),
+                    ],
+                  ),
                 ),
                 if (data.description case final description?)
                   Text(description, style: _descriptionStyle(context)),

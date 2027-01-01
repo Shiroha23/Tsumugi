@@ -36,6 +36,7 @@ import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/source.dart';
 
 import '../../app/android_test_host.dart' show shot, springAt;
+import '../../shared/image/cover_shape_support.dart';
 import '../../shot_fonts.dart';
 import '../../tooltip_finder.dart';
 import '../app_harness.dart';
@@ -1118,6 +1119,51 @@ void main() {
       await closeVideoApp(tester, app);
     }
   });
+
+  // 横版图片在详情里仍是横版，竖版与方形用 96×128 的竖版格子。
+  for (final style in _phones) {
+    for (final (image, size) in const [
+      ('640x360', Size(160, 90)),
+      ('300x400', Size(96, 128)),
+      ('400x400', Size(96, 128)),
+    ]) {
+      for (final single in [false, true]) {
+        final where = single ? '页面内详情' : '详情面板';
+        testWidgets('${style.name}：$where的封面 $image', (tester) async {
+          final (app, _) = await videoApp(
+            tester,
+            style: style,
+            app: styledVideoApp(style, Brightness.light, 1),
+            images: SizedImageLoader(patterned: true),
+            onDetail: (_) async => videoDetail(
+              lines: single ? 1 : 2,
+              episodes: single ? 1 : 12,
+              cover: coverUrl(image),
+            ),
+          );
+          openItem(app);
+          await pumpFrames(tester);
+          if (!single) {
+            await tester.tap(find.text('详情 ›'));
+            await pumpFrames(tester, 20);
+          }
+          await decodeImages(tester);
+          final cover = find.descendant(
+            of: find.byType(single ? VideoInlineDetail : VideoDetailContent),
+            matching: find.byType(CoverImage),
+          );
+          expect(tester.getSize(cover), size);
+          expect(tester.takeException(), isNull);
+          await shot(
+            tester,
+            find.byKey(videoShotBoundary),
+            'cover-${style.name}-$image-${single ? 'inline' : 'sheet'}',
+          );
+          await closeVideoApp(tester, app);
+        });
+      }
+    }
+  }
 
   testWidgets('视频没有「查看详情」', (tester) async {
     final (app, players) = await videoApp(
