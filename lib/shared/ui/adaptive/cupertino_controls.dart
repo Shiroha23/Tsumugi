@@ -75,7 +75,8 @@ class CupertinoActionButton extends StatelessWidget {
         letterSpacing: appleTracking(context, big ? 17 : 15),
         fontWeight: systemWeight(
           context,
-          bottom ? FontWeight.w500 : FontWeight.w400,
+          // 有底的按钮与 App Store 的「打开」一样粗（ios.md §4.1）。
+          plain ? FontWeight.w400 : FontWeight.w600,
         ),
         color: color,
       ),

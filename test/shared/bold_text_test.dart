@@ -343,6 +343,39 @@ void main() {
     }
   });
 
+  testWidgets('有底的按钮用 Semibold，纯文字按钮不加粗', (tester) async {
+    debugSystemBoldsFonts = false;
+    addTearDown(() => debugSystemBoldsFonts = null);
+    for (final bold in [false, true]) {
+      await pump(
+        tester,
+        bold: bold,
+        home: Column(
+          children: [
+            for (final value in CupertinoActionStyle.values)
+              CupertinoActionButton(
+                label: value.name,
+                style: value,
+                onPressed: () {},
+              ),
+            CupertinoBottomAction(
+              child: CupertinoActionButton(
+                label: '底部',
+                style: CupertinoActionStyle.prominent,
+                onPressed: () {},
+              ),
+            ),
+          ],
+        ),
+      );
+      final add = bold ? 200 : 0;
+      for (final label in ['prominent', 'filled', 'tinted', '底部']) {
+        expect(style(tester, label).fontWeight?.value, 600 + add);
+      }
+      expect(style(tester, 'plain').fontWeight?.value, 400 + add);
+    }
+  });
+
   testWidgets('「我的」页的行标题：iOS 27 起只有中文再粗一档', (tester) async {
     addTearDown(() => debugSystemBoldsFonts = null);
     Future<Map<String, FontWeight?>> weights({

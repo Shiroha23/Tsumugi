@@ -113,7 +113,8 @@ class NativeBarButtons extends StatelessWidget {
   /// 两组按钮的间隔（苹果 UI Kit）。
   static const _groupSpacing = 12.0;
 
-  static const _textWeight = FontWeight.w500;
+  static FontWeight _textWeight(AppBarItem item) =>
+      item.prominent ? FontWeight.w600 : FontWeight.w500;
 
   static double _width(BuildContext context, AppBarItem item) {
     final title = item.text;
@@ -127,8 +128,8 @@ class NativeBarButtons extends StatelessWidget {
           letterSpacing: appleTracking(context, 17),
           // 系统会随「粗体文字」加粗按钮的字。
           fontWeight: SystemBoldText.of(context)
-              ? boldTextWeight(_textWeight)
-              : _textWeight,
+              ? boldTextWeight(_textWeight(item))
+              : _textWeight(item),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -230,7 +231,7 @@ class NativeBarButtons extends StatelessWidget {
               horizontal: 8,
             ),
             labelFontSize: 17,
-            labelFontWeight: _textWeight,
+            labelFontWeight: _textWeight(item),
           ),
         ),
       );
