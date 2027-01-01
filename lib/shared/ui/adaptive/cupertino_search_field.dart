@@ -30,6 +30,7 @@ class CupertinoSearchField extends StatelessWidget {
     final colors = AppColors.of(context);
     final body = AppTypography.of(context).body.copyWith(
       fontSize: 17,
+      fontWeight: systemWeight(context, FontWeight.w500),
       letterSpacing: appleTracking(context, 17),
       height: 22 / 17,
     );

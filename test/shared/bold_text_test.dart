@@ -148,7 +148,8 @@ void main() {
     expect(weights[true]!.skip(3), [
       FontWeight.w400,
       FontWeight.w500,
-      FontWeight.w400,
+      // 搜索框照苹果 UI Kit 用 Medium（docs/design/ios.md §4.5）。
+      FontWeight.w500,
     ]);
   });
 
@@ -338,9 +339,8 @@ void main() {
       expect(style(tester, text).fontWeight, FontWeight.w800, reason: text);
     }
     expect(style(tester, '换个关键词再试。').fontWeight, FontWeight.w700);
-    for (final text in ['第三方许可证', '搜索收藏和所有源']) {
-      expect(style(tester, text).fontWeight, FontWeight.w600, reason: text);
-    }
+    expect(style(tester, '第三方许可证').fontWeight, FontWeight.w600);
+    expect(style(tester, '搜索收藏和所有源').fontWeight, FontWeight.w700);
   });
 
   testWidgets('有底的按钮用 Semibold，纯文字按钮不加粗', (tester) async {

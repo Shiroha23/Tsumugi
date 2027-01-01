@@ -142,6 +142,7 @@ class CupertinoBarSearchEntry extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 17,
+                      fontWeight: systemWeight(context, FontWeight.w500),
                       letterSpacing: appleTracking(context, 17),
                       color: color,
                     ),
