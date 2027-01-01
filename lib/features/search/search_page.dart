@@ -25,7 +25,9 @@ import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
+import '../common/adaptive_cover_shape.dart';
 import '../common/cover_action.dart';
+import '../common/cover_shape_records.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
 import '../library/history_page.dart'
@@ -777,7 +779,19 @@ class _GroupSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final error = group.error;
-    final shape = watchCoverShape(ref, group.sourceId);
+    final cards = AdaptiveCoverShape(
+      sourceId: group.sourceId,
+      list: coverShapeSearchList,
+      revision: keyword,
+      hint: watchCoverShape(ref, group.sourceId),
+      hasItems: group.items.isNotEmpty,
+      builder: (context, shape) => _CardRow(
+        sourceId: group.sourceId,
+        items: group.items,
+        type: type,
+        shape: shape,
+      ),
+    );
     void retry() => ref
         .read(sourceSearchControllerProvider.notifier)
         .loadMore(group.sourceId);
@@ -803,13 +817,7 @@ class _GroupSection extends ConsumerWidget {
                       child: Text(context.l10n.viewAll),
                     ),
             ),
-            if (group.loading || group.items.isNotEmpty)
-              _CardRow(
-                sourceId: group.sourceId,
-                items: group.items,
-                type: type,
-                shape: shape,
-              ),
+            if (group.loading || group.items.isNotEmpty) cards,
             if (error != null)
               SourceErrorView(
                 error: error,
@@ -837,13 +845,7 @@ class _GroupSection extends ConsumerWidget {
               SourceHomeRoutes.path(group.sourceId, search: keyword),
             ),
           ),
-          if (group.loading || group.items.isNotEmpty)
-            _CardRow(
-              sourceId: group.sourceId,
-              items: group.items,
-              type: type,
-              shape: shape,
-            ),
+          if (group.loading || group.items.isNotEmpty) cards,
           if (error != null)
             Padding(
               padding: EdgeInsets.only(
@@ -878,13 +880,7 @@ class _GroupSection extends ConsumerWidget {
             ),
           ),
         ),
-        if (group.loading || group.items.isNotEmpty)
-          _CardRow(
-            sourceId: group.sourceId,
-            items: group.items,
-            type: type,
-            shape: shape,
-          ),
+        if (group.loading || group.items.isNotEmpty) cards,
         if (error != null)
           Padding(
             padding: insets.copyWith(top: group.items.isEmpty ? 0 : 12),

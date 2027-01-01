@@ -12,6 +12,8 @@ import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/model/manifest.dart';
 import 'paged_feed.dart';
+import 'adaptive_cover_shape.dart';
+import 'cover_shape_records.dart';
 import 'search_item_grid.dart';
 import '../../l10n/l10n.dart';
 
@@ -107,6 +109,8 @@ class SourceSearchResults extends StatelessWidget {
   final PagedFeed feed;
   final VoidCallback onLoadMore;
   final bool active;
+
+  /// 源提示的封面格子。
   final CoverShape shape;
 
   /// 圆角 12 的列表（docs/design/ios.md §5.19）。
@@ -150,15 +154,21 @@ class SourceSearchResults extends StatelessWidget {
       ? _cupertino(context)
       : KeyedSubtree(
           key: ValueKey(keyword),
-          child: SearchItemGrid(
-            key: const ValueKey('source-home-search-grid'),
+          child: AdaptiveCoverShape(
             sourceId: sourceId,
-            type: type,
-            feed: feed,
-            onLoadMore: onLoadMore,
-            active: active,
-            emptyMessage: context.l10n.noSearchResults,
-            shape: shape,
+            list: coverShapeSearchList,
+            hint: shape,
+            hasItems: feed.items.isNotEmpty,
+            builder: (context, shape) => SearchItemGrid(
+              key: const ValueKey('source-home-search-grid'),
+              sourceId: sourceId,
+              type: type,
+              feed: feed,
+              onLoadMore: onLoadMore,
+              active: active,
+              emptyMessage: context.l10n.noSearchResults,
+              shape: shape,
+            ),
           ),
         );
 }

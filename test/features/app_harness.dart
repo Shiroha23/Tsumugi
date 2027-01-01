@@ -8,6 +8,7 @@ import 'package:tsumugi/app/router.dart';
 import 'package:tsumugi/core/network/source_http_client.dart';
 import 'package:tsumugi/core/storage/app_database.dart';
 import 'package:tsumugi/features/comic/reader/reader_preferences.dart';
+import 'package:tsumugi/features/common/cover_shape_records.dart';
 import 'package:tsumugi/features/explore/explore_preferences.dart';
 import 'package:tsumugi/features/novel/reader/novel_reader_preferences.dart';
 import 'package:tsumugi/shared/appearance/appearance_preferences.dart';
@@ -59,6 +60,9 @@ class AppHarness {
   /// 发现页筛选、打开记录与源主页分类（内存）。
   final MemoryExplorePreferencesStore explorePreferences;
 
+  /// 各列表的封面格子（内存）。
+  final coverShapes = MemoryCoverShapeStore();
+
   /// 外观设置（内存）。
   final appearancePreferences = MemoryAppearancePreferencesStore();
   final AppDatabase db = openTestDatabase();
@@ -78,6 +82,7 @@ class AppHarness {
       sourceVerificationProvider.overrideWithValue(verification),
       novelReaderPreferencesStoreProvider.overrideWithValue(novelPreferences),
       explorePreferencesStoreProvider.overrideWithValue(explorePreferences),
+      coverShapeStoreProvider.overrideWithValue(coverShapes),
       // 外观设置默认存文件（path_provider），测试中用内存。
       appearancePreferencesStoreProvider.overrideWithValue(
         appearancePreferences,
