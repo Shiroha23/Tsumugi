@@ -46,7 +46,7 @@ void _expectLayerEdges(
   );
   expect(scrollable, findsOneWidget);
   expect(tester.getRect(scrollable).right, layerRect.right);
-  expect(tester.getTopLeft(firstContent).dx, layerRect.left + 36);
+  expect(tester.getTopLeft(firstContent).dx, layerRect.left + 24);
   if (scrolls) {
     expect(
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
@@ -71,7 +71,7 @@ void main() {
       firstContent: firstRow,
       scrolls: false,
     );
-    expect(tester.getSize(firstRow).width, 900);
+    expect(tester.getSize(firstRow).width, 912);
     await app.dispose(tester);
   });
 
@@ -108,9 +108,9 @@ void main() {
       page: find.byType(DownloadsPage),
       firstContent: firstRow,
     );
-    expect(tester.getSize(firstRow).width, 900);
+    expect(tester.getSize(firstRow).width, 912);
     final usage = find.byType(DownloadUsageTile);
-    expect(tester.getSize(usage).width, 900);
+    expect(tester.getSize(usage).width, 912);
     expect(tester.getTopLeft(usage).dx, tester.getTopLeft(firstRow).dx);
     await app.dispose(tester);
   });

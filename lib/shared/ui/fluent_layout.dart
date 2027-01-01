@@ -11,14 +11,18 @@ f.PaneDisplayMode fluentPaneMode(BuildContext context) =>
       _ => f.PaneDisplayMode.expanded,
     };
 
-const fluentHeaderHeight = 36.0;
+/// 页面标题行高（WinUI NavigationView 的 Header）与标题行到内容的间距。
+const fluentHeaderHeight = 52.0;
+const fluentHeaderGap = 24.0;
 const fluentEmptyIconTop = 236.0;
-const fluentContentMaxWidth = 900.0;
+const fluentContentMaxWidth = 1000.0;
 const fluentRepositionCurve = Cubic(.55, .55, 0, 1);
 
+/// 内容边距照 WinUI NavigationView：24，Minimal 时 12。[EdgeInsets.top] 用于没有标题行的页面，
+/// 有标题行时标题行贴着内容区顶部。
 EdgeInsets fluentPageInsets(BuildContext context) =>
-    fluentPaneMode(context) == f.PaneDisplayMode.expanded
-    ? const EdgeInsets.fromLTRB(36, 28, 36, 0)
+    fluentPaneMode(context) == f.PaneDisplayMode.minimal
+    ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
     : const EdgeInsets.fromLTRB(24, 24, 24, 0);
 
 class FluentContentWidth extends StatelessWidget {

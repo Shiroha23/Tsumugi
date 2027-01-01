@@ -147,10 +147,10 @@ void main() {
       final firstRow = find.widgetWithText(FluentCardRow, '作品 0');
       final rowBounds = tester.getRect(firstRow);
       final listBounds = tester.getRect(list);
-      expect(rowBounds.width, 900);
+      expect(rowBounds.width, 1000);
       expect(rowBounds.left, tester.getRect(heading).left);
       // 页面内边距在滚动区域里面（docs/design/windows.md §7「滚动」）。
-      expect(rowBounds.left, listBounds.left + 36);
+      expect(rowBounds.left, listBounds.left + 24);
       expect(tester.getRect(scrollbar).right, listBounds.right);
       expect(listBounds.right, greaterThan(rowBounds.right));
     } finally {

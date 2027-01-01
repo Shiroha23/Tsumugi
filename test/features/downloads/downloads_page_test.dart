@@ -155,7 +155,7 @@ void main() {
     expect(tester.widget<FluentCardRow>(doneRow).listRow, isTrue);
     expect(tester.widget<FluentCardRow>(doneRow).onPressed, isNotNull);
     expect(tester.getSize(doneRow).height, 68);
-    expect(tester.getSize(doneRow).width, lessThanOrEqualTo(900));
+    expect(tester.getSize(doneRow).width, lessThanOrEqualTo(1000));
     expect(tester.getTopLeft(doneRow).dx, tester.getTopLeft(breadcrumb).dx);
     expect(
       find.descendant(of: doneRow, matching: find.text('已下载 · 1.0 KB')),

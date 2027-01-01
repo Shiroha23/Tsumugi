@@ -1147,10 +1147,10 @@ Widget _buildPaneSearchReplacement(
 ) {
   return SizedBox(
     height: _paneSearchHeight,
-    // PaneItem includes a 2 px bottom gap, so its visible center is 1 px
-    // above the row center, matching the field's 6 / 8 px padding.
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
+    // The 36 px item starts at 4 so its center matches the 32 px field at 6.
+    child: Container(
+      alignment: AlignmentDirectional.topStart,
+      padding: const EdgeInsets.only(top: 4),
       child:
           PaneItem(
             title: Text(FluentLocalizations.of(context).clickToSearch),

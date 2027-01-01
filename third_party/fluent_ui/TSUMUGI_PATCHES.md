@@ -18,7 +18,7 @@
 
 ## Windows 控件细节
 
-导航项间隔为 2，展开窗格搜索框使用上 6、框高 32、下 8 的布局。滚动条默认隐藏拇指，继续使用 Flutter 的悬停、滚动与淡出行为。滑块可用 `showTickMarks` 控制刻度绘制，分段步长照常生效。尺寸及取舍见 [Windows 设计文档](../../docs/design/windows.md)。
+导航项间隔为 4（WinUI 上下外边距各 2），展开窗格搜索框使用上 6、框高 32、下 8 的布局。滚动条默认隐藏拇指，继续使用 Flutter 的悬停、滚动与淡出行为。滑块可用 `showTickMarks` 控制刻度绘制，分段步长照常生效。尺寸及取舍见 [Windows 设计文档](../../docs/design/windows.md)。
 
 ## Compact 窗格覆盖展开
 

@@ -534,8 +534,8 @@ class PaneItem extends NavigationPaneItem {
       isSelected: selected,
       depth: depth,
       child: Padding(
-        // Tsumugi patch: the final board uses a 2 px gap between items.
-        padding: const EdgeInsetsDirectional.only(bottom: 2),
+        // Tsumugi patch: WinUI's 2 px vertical margins leave a 4 px gap.
+        padding: const EdgeInsetsDirectional.only(bottom: 4),
         child: () {
           if (maybeView.pane?.indicator != null) {
             return Stack(

@@ -160,7 +160,7 @@ class AppSidebar extends ConsumerStatefulWidget {
   /// 安卓收起的导航轨选中第几个顶层分支；缺省时按 [onSelect] 处理。
   final ValueChanged<int>? onSelectRoot;
 
-  static const fluentWidth = 280.0;
+  static const fluentWidth = 320.0;
   static const fluentCompactWidth = 48.0;
 
   @override
