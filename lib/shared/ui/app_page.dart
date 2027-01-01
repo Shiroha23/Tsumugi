@@ -838,7 +838,7 @@ class AppPage extends StatelessWidget {
       const selectorTopGap = 1.0;
       // The canvas puts the first section right under the SelectorBar; the
       // section itself brings its own top spacing.
-      const selectorBottomGap = 2.0;
+      const selectorBottomGap = 0.0;
       final selector = fluentTitleSelector;
       return Scaffold(
         floatingActionButton: floatingActionButton,

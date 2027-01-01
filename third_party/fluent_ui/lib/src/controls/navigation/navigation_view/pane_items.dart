@@ -475,7 +475,8 @@ class PaneItem extends NavigationPaneItem {
           selected: selected,
           child: Container(
             // TODO(bdlukaa): Put this into the theme
-            margin: const EdgeInsetsDirectional.symmetric(horizontal: 6),
+            // Tsumugi patch: NavigationViewItemButtonMargin 4,2.
+            margin: const EdgeInsetsDirectional.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               color: () {
                 final tileColor =

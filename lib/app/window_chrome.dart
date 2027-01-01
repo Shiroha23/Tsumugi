@@ -15,6 +15,7 @@ import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/window_pip.dart';
 import '../shared/ui/platform_style.dart';
 import 'fluent_global_search_box.dart';
+import 'window_back_history.dart';
 import 'window_buttons.dart';
 import 'theme.dart' show buildFluentTheme;
 import '../l10n/l10n.dart';
@@ -132,6 +133,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   double _windowWidth = 0;
   List<Rect> _captionRects = const [];
   String? backdrop;
+  late final WindowBackHistory _history;
   bool captionRegistered = false;
   bool canPop = false;
   bool? dark;
@@ -148,6 +150,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     binding.addObserver(this);
     binding.deferFirstFrame();
     _prepare().whenComplete(binding.allowFirstFrame);
+    _history = WindowBackHistory.of(widget.router);
     widget.router.routerDelegate.addListener(_syncBack);
     _caption.addListener(_onCaption);
     _search.addListener(_onCaption);
@@ -204,17 +207,10 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !captionRegistered || backdrop == null) return;
       final uri = widget.router.state.uri;
-      final segments = uri.pathSegments;
-      // 验证 / 登录等任务页直接推入根 Navigator，路由地址不变；它们会声明标题栏内容，
-      // 此时看到的不是源主页面，仍要显示返回。
-      final sourceRoot =
-          _caption.value == null &&
-          segments.length == 2 &&
-          segments.first == 'source' &&
-          segments.last.isNotEmpty;
       final enabled =
-          !sourceRoot &&
-          (widget.router.canPop() || _captionBackTarget(uri.path) != null);
+          widget.router.canPop() ||
+          _captionBackTarget(uri.path) != null ||
+          _history.canGoBack;
       if (enabled != canPop) {
         setState(() => canPop = enabled);
         _syncBack();
@@ -271,25 +267,37 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
         }[path];
 
   void _goBack() {
-    if (_captionBackTarget(widget.router.state.uri.path) case final target?) {
-      widget.router.go(target);
+    final target = _captionBackTarget(widget.router.state.uri.path);
+    if (target == null || widget.router.canPop() || _history.canGoBack) {
+      _history.back();
     } else {
-      widget.router.routerDelegate.popRoute();
+      _history.goUp(target);
     }
   }
 
   Rect _hamburgerRect(bool hasBack) => hasBack ? back.translate(44, 0) : back;
 
-  /// 搜索框的左边与宽度，以及是否还放得下应用标志和名称。
+  /// 应用标志的左边。WinUI TitleBar 的 LeftHeaderPaddingColumn：返回与导航切换按钮都在或都不在时
+  /// 为 14，只有一个时为 2；按钮右边另有外边距 2，没有按钮时左边留 2。
+  double _titleLeft(bool hasBack, bool hasToggle) => hasBack && hasToggle
+      ? 104
+      : hasBack || hasToggle
+      ? 48
+      : 16;
+
+  /// 搜索框的左边与宽度，以及是否还放得下应用名称。
   ///
-  /// 优先相对窗口居中；两侧放不下时照 WinUI TitleBar 的紧凑状态收起标志和名称，改为靠左。
+  /// 优先相对窗口居中；两侧放不下时照 WinUI TitleBar 的紧凑状态收起名称，
+  /// 改为靠左接在应用标志后，右边留 16。
   ({double left, double width, bool compact}) _searchLayout(
     double width,
     double titleLeft,
     double titleWidth,
   ) {
     final right = width - WindowButtons.width - _minDragWidth;
-    final titleEnd = titleLeft + 16 + 16 + titleWidth + 16;
+    // 标志宽 16、后 16，名称后 8（TitleBarIconMargin、TitleBarTitleMargin）。
+    final contentLeft = titleLeft + 16 + 16;
+    final titleEnd = contentLeft + titleWidth + 8;
     final centered = math.min<double>(
       _searchMaxWidth,
       2 * math.min(width / 2 - titleEnd, right - width / 2),
@@ -298,11 +306,21 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       return (left: (width - centered) / 2, width: centered, compact: false);
     }
     return (
-      left: titleLeft,
-      width: (right - titleLeft).clamp(0.0, _searchMaxWidth),
+      left: contentLeft,
+      width: (right - contentLeft - 16).clamp(0.0, _searchMaxWidth),
       compact: true,
     );
   }
+
+  /// WinUI TitleBar 失焦时返回与导航切换按钮为 `TitleBarDeactivatedForegroundBrush`。
+  f.ButtonStyle? _captionButtonStyle(f.ResourceDictionary resources) =>
+      _windowFocused
+      ? null
+      : f.ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(
+            resources.textFillColorTertiary,
+          ),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -361,14 +379,13 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                         if (canPop)
                           Positioned.fromRect(
                             rect: back,
-                            child: captionElement(
-                              f.IconButton(
-                                onPressed: _goBack,
-                                icon: Icon(
-                                  f.WindowsIcons.back,
-                                  size: 16,
-                                  semanticLabel: context.l10n.back,
-                                ),
+                            child: f.IconButton(
+                              style: _captionButtonStyle(fluent.resources),
+                              onPressed: _goBack,
+                              icon: Icon(
+                                f.WindowsIcons.back,
+                                size: 16,
+                                semanticLabel: context.l10n.back,
                               ),
                             ),
                           ),
@@ -380,10 +397,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                             final togglePane = paneActions?.enabled == true
                                 ? paneActions!.toggle
                                 : null;
-                            final titleLeft =
-                                16.0 +
-                                (canPop ? 44 : 0) +
-                                (showToggle ? 44 : 0);
+                            final titleLeft = _titleLeft(canPop, showToggle);
                             final search = _showSearch ? _search.value : null;
                             // 与下面的标题文字同一样式，量出来的宽度才放得下整个名称。
                             final titleStyle = DefaultTextStyle.of(context)
@@ -434,17 +448,16 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                       // 与窗格内的切换按钮相同的访问键 Alt+Z。
                                       child: Builder(
                                         builder: (context) {
-                                          final button = captionElement(
-                                            f.IconButton(
-                                              onPressed: togglePane,
-                                              icon: Icon(
-                                                f
-                                                    .WindowsIcons
-                                                    .global_nav_button,
-                                                size: 16,
-                                                semanticLabel:
-                                                    context.l10n.navigationMenu,
-                                              ),
+                                          final button = f.IconButton(
+                                            style: _captionButtonStyle(
+                                              fluent.resources,
+                                            ),
+                                            onPressed: togglePane,
+                                            icon: Icon(
+                                              f.WindowsIcons.global_nav_button,
+                                              size: 16,
+                                              semanticLabel:
+                                                  context.l10n.navigationMenu,
                                             ),
                                           );
                                           return togglePane == null
@@ -459,12 +472,28 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
-                                if (searchLayout?.compact != true)
+                                if (searchLayout?.compact == true)
+                                  Positioned(
+                                    left: titleLeft,
+                                    top: 0,
+                                    bottom: 0,
+                                    child: Center(
+                                      child: captionElement(
+                                        f.FluentTheme(
+                                          data: fluent,
+                                          child: const FluentAppMark(
+                                            compact: true,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
                                   Positioned.fill(
                                     left: titleLeft,
                                     right: searchLayout == null
                                         ? WindowButtons.width
-                                        : width - searchLayout.left + 16,
+                                        : width - searchLayout.left + 8,
                                     child: ValueListenableBuilder(
                                       valueListenable: _caption,
                                       builder: (context, caption, _) {

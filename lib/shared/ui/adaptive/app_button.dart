@@ -107,8 +107,11 @@ class AppButton extends StatelessWidget {
                   : switch (variant) {
                       AppButtonVariant.dangerText =>
                         resources.systemFillColorCritical,
+                      AppButtonVariant.subtle when states.isPressed =>
+                        resources.textFillColorSecondary,
                       AppButtonVariant.subtle => resources.textFillColorPrimary,
-                      _ => accent,
+                      // HyperlinkButton 的 AccentTextFillColor 各档在主题里。
+                      _ => null,
                     },
             ),
           ),

@@ -16,6 +16,9 @@ const fluentHeaderHeight = 52.0;
 const fluentHeaderGap = 24.0;
 const fluentEmptyIconTop = 236.0;
 const fluentContentMaxWidth = 1000.0;
+
+/// WinUI 的 `FlyoutContentPadding`。
+const fluentFlyoutPadding = EdgeInsets.fromLTRB(16, 15, 16, 17);
 const fluentRepositionCurve = Cubic(.55, .55, 0, 1);
 
 /// 内容边距照 WinUI NavigationView：24，Minimal 时 12。[EdgeInsets.top] 用于没有标题行的页面，
@@ -24,6 +27,125 @@ EdgeInsets fluentPageInsets(BuildContext context) =>
     fluentPaneMode(context) == f.PaneDisplayMode.minimal
     ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
     : const EdgeInsets.fromLTRB(24, 24, 24, 0);
+
+/// WinUI ListViewItem 与 NavigationViewItem 的底色：选中后悬停变浅，按下再恢复。
+Color fluentListItemFill(
+  f.ResourceDictionary colors,
+  Set<WidgetState> states, {
+  bool selected = false,
+  Color? rest,
+}) => states.isPressed
+    ? selected
+          ? colors.subtleFillColorSecondary
+          : colors.subtleFillColorTertiary
+    : states.isHovered
+    ? selected
+          ? colors.subtleFillColorTertiary
+          : colors.subtleFillColorSecondary
+    : selected
+    ? colors.subtleFillColorSecondary
+    : rest ?? colors.subtleFillColorTransparent;
+
+/// WinUI ListViewItem 的选中竖条：3×16。选中时 83 ms 淡入、167 ms 从中间拉开，取消选中时
+/// 83 ms 淡出；按下缩到 10，松开恢复，各 167 ms（ListViewBaseItemPresenter_Partial.cpp）。
+class FluentSelectionIndicator extends StatefulWidget {
+  const FluentSelectionIndicator({
+    super.key,
+    required this.selected,
+    required this.pressed,
+  });
+
+  final bool selected;
+  final bool pressed;
+
+  @override
+  State<FluentSelectionIndicator> createState() =>
+      _FluentSelectionIndicatorState();
+}
+
+class _FluentSelectionIndicatorState extends State<FluentSelectionIndicator>
+    with TickerProviderStateMixin {
+  static const _height = 16.0;
+  static const _pressedHeight = 10.0;
+
+  double get _target => widget.pressed ? _pressedHeight : _height;
+
+  late final _opacity = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 83),
+    value: widget.selected ? 1 : 0,
+  );
+  late final _stretch = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 167),
+    value: 1,
+  );
+  late Animation<double> _extent = AlwaysStoppedAnimation(_target);
+
+  @override
+  void didUpdateWidget(FluentSelectionIndicator old) {
+    super.didUpdateWidget(old);
+    final appeared = widget.selected && !old.selected;
+    if (!appeared &&
+        widget.selected == old.selected &&
+        widget.pressed == old.pressed) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _extent = AlwaysStoppedAnimation(_target);
+      _opacity.value = widget.selected ? 1 : 0;
+      return;
+    }
+    if (widget.selected) {
+      _extent = Tween(begin: appeared ? 0.0 : _extent.value, end: _target)
+          .animate(
+            CurvedAnimation(
+              parent: _stretch,
+              curve: appeared
+                  ? const Cubic(.167, .167, 0, 1)
+                  : const Cubic(0, 0, 0, 1),
+            ),
+          );
+      _stretch.forward(from: 0);
+      _opacity.forward();
+    } else {
+      _opacity.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    _stretch.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    return IgnorePointer(
+      child: FadeTransition(
+        opacity: _opacity,
+        child: SizedBox(
+          width: 3,
+          height: _height,
+          child: AnimatedBuilder(
+            animation: _stretch,
+            builder: (context, child) => Center(
+              child: SizedBox(width: 3, height: _extent.value, child: child),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.accentColor.defaultBrushFor(theme.brightness),
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class FluentContentWidth extends StatelessWidget {
   const FluentContentWidth({super.key, required this.child});
@@ -394,27 +516,43 @@ class _FluentCardRowState extends State<FluentCardRow> {
             : f.HoverButton(onPressed: onPressed, builder: (_, _) => content),
       );
     }
-    final card = f.Card(
-      backgroundColor: theme.resources.cardBackgroundFillColorDefault,
+    final colors = theme.resources;
+    Widget surface(Color fill, Color border) => f.Card(
+      backgroundColor: fill,
+      borderColor: border,
       borderRadius: BorderRadius.circular(radius),
       padding: EdgeInsets.zero,
-      child: onPressed == null
-          ? content
-          : f.HoverButton(
-              onPressed: onPressed,
-              builder: (context, states) => DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(radius),
-                  color: states.isPressed
-                      ? theme.resources.subtleFillColorTertiary
-                      : states.isHovered
-                      ? theme.resources.subtleFillColorSecondary
-                      : null,
-                ),
-                child: content,
-              ),
-            ),
+      child: content,
     );
+    // SettingsCard：悬停、按下换成控件的底色与描边，按下时文字为次要色。
+    final card = onPressed == null
+        ? surface(
+            colors.cardBackgroundFillColorDefault,
+            colors.cardStrokeColorDefault,
+          )
+        : f.HoverButton(
+            onPressed: onPressed,
+            builder: (context, states) => states.isPressed
+                ? DefaultTextStyle.merge(
+                    style: TextStyle(color: colors.textFillColorSecondary),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: colors.textFillColorSecondary),
+                      child: surface(
+                        colors.controlFillColorTertiary,
+                        colors.controlStrokeColorDefault,
+                      ),
+                    ),
+                  )
+                : states.isHovered
+                ? surface(
+                    colors.controlFillColorSecondary,
+                    colors.controlStrokeColorDefault,
+                  )
+                : surface(
+                    colors.cardBackgroundFillColorDefault,
+                    colors.cardStrokeColorDefault,
+                  ),
+          );
     if (!revealTrailingAction) return card;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),

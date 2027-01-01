@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/sources/source_message_box.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 Future<void> _pump(WidgetTester tester, AppPlatformStyle style, Widget box) =>
     tester.pumpWidget(
@@ -27,7 +28,7 @@ void main() {
       AppPlatformStyle.fluent,
       const SourceMessageBox(messages: ['甲', '乙'], error: false),
     );
-    var bar = tester.widget<f.InfoBar>(find.byType(f.InfoBar));
+    var bar = tester.widget<FluentInfoBar>(find.byType(FluentInfoBar));
     expect(bar.severity, f.InfoBarSeverity.warning);
     expect(bar.onClose, isNull);
     expect(find.text('甲\n乙'), findsOneWidget);
@@ -37,7 +38,7 @@ void main() {
       AppPlatformStyle.fluent,
       const SourceMessageBox(messages: ['校验失败'], error: true),
     );
-    bar = tester.widget<f.InfoBar>(find.byType(f.InfoBar));
+    bar = tester.widget<FluentInfoBar>(find.byType(FluentInfoBar));
     expect(bar.severity, f.InfoBarSeverity.error);
   });
 
@@ -47,7 +48,7 @@ void main() {
       AppPlatformStyle.material,
       const SourceMessageBox(messages: ['甲'], error: true),
     );
-    expect(find.byType(f.InfoBar), findsNothing);
+    expect(find.byType(FluentInfoBar), findsNothing);
     expect(find.text('甲'), findsOneWidget);
   });
 }

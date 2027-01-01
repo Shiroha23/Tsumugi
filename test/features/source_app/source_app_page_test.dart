@@ -265,7 +265,7 @@ void main() {
     (false, true),
     (false, false),
   ]) {
-    testWidgets('历史侧栏进入源不显示返回（app=$hasApp，原生标题栏=$nativeCaption）', (
+    testWidgets('历史侧栏进入源显示返回（app=$hasApp，原生标题栏=$nativeCaption）', (
       tester,
     ) async {
       const channel = MethodChannel('tsumugi/window');
@@ -329,13 +329,17 @@ void main() {
         final pageBack = find.byWidgetPredicate(
           (widget) => widget is AppIconButton && widget.label == '返回',
         );
+        void expectBack() {
+          expect(captionBack, nativeCaption ? findsOneWidget : findsNothing);
+          expect(pageBack, nativeCaption ? findsNothing : findsOneWidget);
+        }
+
         Future<void> openSource() async {
           await tester.tap(source);
           await tester.pumpAndSettle();
           expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
           expect(app.router.canPop(), isTrue);
-          expect(captionBack, findsNothing);
-          expect(pageBack, findsNothing);
+          expectBack();
         }
 
         await openSource();
@@ -349,8 +353,7 @@ void main() {
           await tester.enterText(find.byKey(_search), '作品');
           await tester.testTextInput.receiveAction(TextInputAction.search);
           await tester.pumpAndSettle();
-          expect(captionBack, findsNothing);
-          expect(pageBack, findsNothing);
+          expectBack();
         }
         await _tap(tester, '源作品0');
         expect(
@@ -362,11 +365,9 @@ void main() {
         await tester.tap(detailBack);
         await tester.pumpAndSettle();
         expect(app.router.state.uri.path, SourceHomeRoutes.path(_id));
-        expect(captionBack, findsNothing);
-        expect(pageBack, findsNothing);
+        expectBack();
 
         if (!hasApp) {
-          // 没有返回箭头时，只用鼠标也能退出搜索。
           expect(find.byType(SourceSearchField), findsOneWidget);
           await tester.tap(find.byType(SourceMenu));
           await tester.pumpAndSettle();
@@ -402,8 +403,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('源不存在'), findsOneWidget);
-          expect(captionBack, findsNothing);
-          expect(pageBack, findsNothing);
+          expectBack();
         }
       } finally {
         await app.dispose(tester);
@@ -411,7 +411,7 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
-  testWidgets('Fluent 压栈的源应用主页面各状态都不显示返回，子页可以返回', (tester) async {
+  testWidgets('Fluent 压栈的源应用主页面各状态都能返回，旧标题栏下页头有箭头', (tester) async {
     final installed = Completer<List<InstalledSource>>();
     final app = AppHarness(
       FakeFactory(
@@ -495,7 +495,7 @@ void main() {
     recordHeader('子页返回后');
 
     await app.dispose(tester);
-    expect(backCounts, {'加载中': 0, '加载后': 0, '源菜单打开': 0, '源内搜索': 0, '子页返回后': 0});
+    expect(backCounts, {'加载中': 1, '加载后': 1, '源菜单打开': 1, '源内搜索': 1, '子页返回后': 1});
     expect(titlePositions, everyElement(titlePositions.first));
   });
 
@@ -1531,7 +1531,7 @@ void main() {
     );
     expect(
       DefaultTextStyle.of(tester.element(home)).style.fontWeight,
-      FontWeight.w600,
+      FontWeight.w400,
     );
 
     expect(find.byType(SearchItemCard), findsNothing);

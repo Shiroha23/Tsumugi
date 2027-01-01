@@ -2,7 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
-
+import '../../../shared/ui/fluent_info_bar.dart';
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../l10n/l10n.dart';
 
@@ -56,33 +56,17 @@ class FluentPlaybackErrorBar extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     child: Align(
       alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: double.infinity,
-        child: f.InfoBar(
-          severity: f.InfoBarSeverity.error,
-          title: LayoutBuilder(
-            builder: (context, constraints) => SizedBox(
-              width: constraints.maxWidth,
-              child: Row(
-                spacing: 12,
-                children: [
-                  Text(context.l10n.playbackError),
-                  Expanded(
-                    child: DefaultTextStyle.merge(
-                      style: const TextStyle(fontWeight: FontWeight.w400),
-                      child: Text(message),
-                    ),
-                  ),
-                  AppButton(
-                    variant: AppButtonVariant.secondary,
-                    onPressed: onRetry,
-                    child: Text(context.l10n.retry),
-                  ),
-                ],
-              ),
-            ),
+      child: FluentInfoBar(
+        severity: f.InfoBarSeverity.error,
+        title: context.l10n.playbackError,
+        message: message,
+        actions: [
+          AppButton(
+            variant: AppButtonVariant.secondary,
+            onPressed: onRetry,
+            child: Text(context.l10n.retry),
           ),
-        ),
+        ],
       ),
     ),
   );

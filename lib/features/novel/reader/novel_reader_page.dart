@@ -1755,7 +1755,10 @@ class _SettingsSheet extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: prefs.theme == theme
-                              ? f.FluentTheme.of(context).accentColor.normal
+                              ? f.FluentTheme.of(context).accentColor
+                                    .defaultBrushFor(
+                                      f.FluentTheme.of(context).brightness,
+                                    )
                               : f.FluentTheme.of(context)
                                     .resources
                                     .controlStrokeColorDefault,

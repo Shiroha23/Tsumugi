@@ -37,8 +37,8 @@ class FluentGlobalSearchBox extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : f.IconButton(
                       icon: Icon(
-                        f.WindowsIcons.chrome_close,
-                        size: 10,
+                        f.WindowsIcons.cancel,
+                        size: 12,
                         semanticLabel: context.l10n.clearSearch,
                       ),
                       onPressed: () {
@@ -52,7 +52,7 @@ class FluentGlobalSearchBox extends StatelessWidget {
               child: f.IconButton(
                 icon: Icon(
                   f.WindowsIcons.search,
-                  size: 16,
+                  size: 12,
                   semanticLabel: context.l10n.search,
                 ),
                 onPressed: data.enabled ? submit : null,

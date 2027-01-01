@@ -21,6 +21,7 @@ import '../ui/adaptive/adaptive.dart';
 import '../theme/app_tokens.dart';
 import '../theme/cupertino_tokens.dart';
 import '../ui/cupertino_layout.dart';
+import '../ui/fluent_info_bar.dart';
 import '../ui/platform_style.dart';
 import '../ui/app_page.dart';
 import '../widgets/app_route_page.dart';
@@ -1138,16 +1139,11 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: f.InfoBar(
-                        title: Text(
-                          _req.doneWhenUrlMatches == null
-                              ? context.l10n.verifyInstructionManual
-                              : context.l10n.verifyInstructionAuto,
-                          style: const TextStyle(fontWeight: FontWeight.w400),
-                        ),
-                      ),
+                    child: FluentInfoBar(
+                      severity: f.InfoBarSeverity.info,
+                      message: _req.doneWhenUrlMatches == null
+                          ? context.l10n.verifyInstructionManual
+                          : context.l10n.verifyInstructionAuto,
                     ),
                   ),
                   if (_storageWarning case final warning?)
@@ -1161,14 +1157,11 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   if (_blockedHost case final blocked?)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: f.InfoBar(
-                          severity: f.InfoBarSeverity.warning,
-                          title: Text(context.l10n.navigationBlocked),
-                          content: Text(context.l10n.blockedAddress(blocked)),
-                          onClose: () => setState(() => _blockedHost = null),
-                        ),
+                      child: FluentInfoBar(
+                        severity: f.InfoBarSeverity.warning,
+                        title: context.l10n.navigationBlocked,
+                        message: context.l10n.blockedAddress(blocked),
+                        onClose: () => setState(() => _blockedHost = null),
                       ),
                     ),
                   Expanded(

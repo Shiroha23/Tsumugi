@@ -429,9 +429,7 @@ class _HistoryTile extends ConsumerWidget {
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
-                  color: states.isHovered
-                      ? theme.resources.subtleFillColorSecondary
-                      : null,
+                  color: fluentListItemFill(theme.resources, states),
                 ),
                 child: IgnorePointer(
                   child: CoverImage(

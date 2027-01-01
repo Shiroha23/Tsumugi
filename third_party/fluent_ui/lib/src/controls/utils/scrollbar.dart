@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -20,8 +21,10 @@ class Scrollbar extends RawScrollbar {
     // Tsumugi patch: reveal the indicator on scroll or mouse hover.
     super.thumbVisibility = false,
     this.style,
-    super.fadeDuration = const Duration(milliseconds: 300),
-    super.timeToFade = const Duration(milliseconds: 600),
+    // Tsumugi patch: WinUI ScrollBarOpacityChangeDuration and
+    // ScrollViewerSeparatorContractDelay.
+    super.fadeDuration = const Duration(milliseconds: 83),
+    super.timeToFade = const Duration(seconds: 2),
     super.interactive,
     super.notificationPredicate,
     super.scrollbarOrientation,
@@ -37,67 +40,66 @@ class Scrollbar extends RawScrollbar {
   RawScrollbarState<Scrollbar> createState() => _ScrollbarState();
 }
 
+// Tsumugi patch: the state follows WinUI ScrollBar_themeresources.xaml. The bar
+// expands 0.4 s after the pointer reaches it and contracts 0.5 s after it
+// leaves; the track and the arrow buttons fade in 83 ms while the thumb widens.
 class _ScrollbarState extends RawScrollbarState<Scrollbar> {
-  late AnimationController _hoverAnimationController;
-  late ScrollbarThemeData _scrollbarTheme;
-  bool _dragIsActive = false;
-  bool _hoverIsActive = false;
+  /// ScrollBarSize: the width of the expanded bar and of each arrow button.
+  static const _barSize = 12.0;
+  static const _expandDelay = Duration(milliseconds: 400);
+  static const _trackFade = Duration(milliseconds: 83);
+  static const _thumbCurve = Cubic(0, 0, 0, 1);
 
-  late Tween<double> _thicknessTween;
-  late Tween<double> _crossAxisMarginTween;
-  late Tween<double> _mainAxisMarginTween;
+  /// ScrollViewerLineDelta, and the RepeatButton delay and interval.
+  static const _lineDelta = 16.0;
+  static const _repeatDelay = Duration(milliseconds: 500);
+  static const _repeatInterval = Duration(milliseconds: 50);
+
+  late AnimationController _expand;
+  late ScrollbarThemeData _scrollbarTheme;
+  Timer? _expandTimer;
+  Timer? _repeatTimer;
+  bool _dragIsActive = false;
+  bool _pointerOverBar = false;
+
+  /// The arrow under the pointer and the pressed one: -1 is the leading arrow.
+  final _hoveredArrow = ValueNotifier<int?>(null);
+  final _pressedArrow = ValueNotifier<int?>(null);
 
   @override
   void initState() {
     super.initState();
-    _hoverAnimationController = AnimationController(
+    _expand = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 90),
-    );
-    _hoverAnimationController.addListener(updateScrollbarPainter);
+      duration: const Duration(milliseconds: 167),
+    )..addListener(updateScrollbarPainter);
   }
 
   @override
   void didChangeDependencies() {
     assert(debugCheckHasFluentTheme(context));
     _scrollbarTheme = ScrollbarTheme.of(context).merge(widget.style);
-    _hoverAnimationController.duration =
-        _scrollbarTheme.expandContractAnimationDuration ?? Duration.zero;
-    _thicknessTween = Tween<double>(
-      begin: _scrollbarTheme.thickness ?? 2.0,
-      end: _scrollbarTheme.hoveringThickness ?? 16.0,
-    );
-    _crossAxisMarginTween = Tween<double>(
-      begin: _scrollbarTheme.crossAxisMargin ?? 0.0,
-      end: _scrollbarTheme.hoveringCrossAxisMargin ?? 0.0,
-    );
-    _mainAxisMarginTween = Tween<double>(
-      begin: _scrollbarTheme.mainAxisMargin ?? 6.0,
-      end: _scrollbarTheme.hoveringMainAxisMargin ?? 0.0,
-    );
+    _expand.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _scrollbarTheme.expandContractAnimationDuration ?? Duration.zero;
     super.didChangeDependencies();
   }
 
-  Set<WidgetState> get _currentState {
-    return {
-      if (_dragIsActive) WidgetState.pressed,
-      if (_hoverIsActive) WidgetState.hovered,
-    };
-  }
+  bool get _contracting =>
+      _expand.status == AnimationStatus.reverse ||
+      _expand.status == AnimationStatus.dismissed;
 
-  Color _trackColor(Set<WidgetState> state) {
-    if (state.isAllOf({WidgetState.hovered, WidgetState.pressed})) {
-      return _scrollbarTheme.backgroundColor ?? Colors.transparent;
-    }
-    return Colors.transparent;
-  }
+  /// Both storyboards run their own ease-out instead of reversing each other.
+  double get _thumbProgress => _contracting
+      ? 1 - _thumbCurve.transform(1 - _expand.value)
+      : _thumbCurve.transform(_expand.value);
 
-  Color _thumbColor(Set<WidgetState> state) {
-    Color? color;
-    if (state.isPressed) {
-      color = _scrollbarTheme.scrollbarPressingColor;
-    }
-    return color ?? _scrollbarTheme.scrollbarColor ?? Colors.transparent;
+  double get _trackOpacity {
+    final total = (_expand.duration ?? Duration.zero).inMicroseconds;
+    final scale = total / _trackFade.inMicroseconds;
+    return _contracting
+        ? 1 - ((1 - _expand.value) * scale).clamp(0.0, 1.0)
+        : (_expand.value * scale).clamp(0.0, 1.0);
   }
 
   @override
@@ -105,26 +107,41 @@ class _ScrollbarState extends RawScrollbarState<Scrollbar> {
     assert(debugCheckHasDirectionality(context));
     assert(debugCheckHasMediaQuery(context));
     final direction = Directionality.of(context);
-    final viewPadding = MediaQuery.viewPaddingOf(context);
-    final animation = _hoverAnimationController;
+    final t = _thumbProgress;
+    final track = _scrollbarTheme.backgroundColor ?? Colors.transparent;
     scrollbarPainter
-      ..color = _thumbColor(_currentState)
-      ..trackColor = _trackColor(_currentState)
+      ..color =
+          (_dragIsActive ? _scrollbarTheme.scrollbarPressingColor : null) ??
+          _scrollbarTheme.scrollbarColor ??
+          Colors.transparent
+      ..trackColor = track.withValues(alpha: track.a * _trackOpacity)
       ..trackBorderColor =
           Color.lerp(
             _scrollbarTheme.trackBorderColor,
             _scrollbarTheme.hoveringTrackBorderColor,
-            animation.value,
+            t,
           ) ??
           Colors.transparent
       ..trackRadius = const Radius.circular(6)
       ..textDirection = direction
-      ..thickness = _thicknessTween.evaluate(animation)
-      ..radius = _hoverAnimationController.status != AnimationStatus.dismissed
-          ? _scrollbarTheme.hoveringRadius
-          : _scrollbarTheme.radius
-      ..crossAxisMargin = _crossAxisMarginTween.evaluate(animation)
-      ..mainAxisMargin = _mainAxisMarginTween.evaluate(animation)
+      ..thickness = lerpDouble(
+        _scrollbarTheme.thickness ?? 2.0,
+        _scrollbarTheme.hoveringThickness ?? 6.0,
+        t,
+      )!
+      ..radius = _expand.isDismissed
+          ? _scrollbarTheme.radius
+          : _scrollbarTheme.hoveringRadius
+      ..crossAxisMargin = lerpDouble(
+        _scrollbarTheme.crossAxisMargin ?? 0.0,
+        _scrollbarTheme.hoveringCrossAxisMargin ?? 0.0,
+        t,
+      )!
+      ..mainAxisMargin = lerpDouble(
+        _scrollbarTheme.mainAxisMargin ?? 0.0,
+        _scrollbarTheme.hoveringMainAxisMargin ?? 0.0,
+        t,
+      )!
       ..minLength = _scrollbarTheme.minThumbLength ?? 48.0
       ..minOverscrollLength =
           widget.minOverscrollLength ?? _scrollbarTheme.minThumbLength ?? 48.0
@@ -133,74 +150,294 @@ class _ScrollbarState extends RawScrollbarState<Scrollbar> {
             _scrollbarTheme.padding?.resolve(direction) ?? EdgeInsets.zero,
             _scrollbarTheme.hoveringPadding?.resolve(direction) ??
                 EdgeInsets.zero,
-            animation.value,
+            t,
           )! +
-          viewPadding;
+          MediaQuery.viewPaddingOf(context);
   }
 
-  Future<void> get contractDelay =>
-      Future<void>.delayed(_scrollbarTheme.contractDelay ?? Duration.zero);
+  ScrollbarOrientation? get _orientation =>
+      widget.scrollbarOrientation ??
+      switch (getScrollbarDirection()) {
+        null => null,
+        Axis.horizontal => ScrollbarOrientation.bottom,
+        Axis.vertical =>
+          Directionality.of(context) == TextDirection.ltr
+              ? ScrollbarOrientation.right
+              : ScrollbarOrientation.left,
+      };
+
+  /// The strip of the expanded bar, in this widget's coordinates.
+  Rect? get _barRect {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    final view = MediaQuery.viewPaddingOf(
+      context,
+    ).deflateRect(Offset.zero & box.size);
+    return switch (_orientation) {
+      null => null,
+      ScrollbarOrientation.left => Rect.fromLTWH(
+        view.left,
+        view.top,
+        _barSize,
+        view.height,
+      ),
+      ScrollbarOrientation.right => Rect.fromLTWH(
+        view.right - _barSize,
+        view.top,
+        _barSize,
+        view.height,
+      ),
+      ScrollbarOrientation.top => Rect.fromLTWH(
+        view.left,
+        view.top,
+        view.width,
+        _barSize,
+      ),
+      ScrollbarOrientation.bottom => Rect.fromLTWH(
+        view.left,
+        view.bottom - _barSize,
+        view.width,
+        _barSize,
+      ),
+    };
+  }
+
+  Offset _toLocal(Offset global) =>
+      (context.findRenderObject()! as RenderBox).globalToLocal(global);
+
+  /// -1 and 1 for the leading and trailing arrow button.
+  int? _arrowAt(Offset local) {
+    final bar = _barRect;
+    if (bar == null || !bar.contains(local)) return null;
+    final vertical = getScrollbarDirection() == Axis.vertical;
+    final leading = vertical ? local.dy - bar.top : local.dx - bar.left;
+    final trailing = vertical ? bar.bottom - local.dy : bar.right - local.dx;
+    return leading < _barSize
+        ? -1
+        : trailing <= _barSize
+        ? 1
+        : null;
+  }
+
+  @override
+  bool isPointerOverScrollbar(
+    Offset position,
+    PointerDeviceKind kind, {
+    bool forHover = false,
+  }) {
+    final bar = _barRect;
+    if (bar == null || !bar.contains(_toLocal(position))) return false;
+    // The painted track is narrower than the bar while it is contracted.
+    final center = (context.findRenderObject()! as RenderBox).localToGlobal(
+      bar.center,
+    );
+    return super.isPointerOverScrollbar(center, kind, forHover: true);
+  }
 
   @override
   void handleThumbPressStart(Offset localPosition) {
     super.handleThumbPressStart(localPosition);
-    if (mounted) {
-      setState(() => _dragIsActive = true);
-      _updateAnimation();
-    }
+    if (mounted) setState(() => _dragIsActive = true);
   }
 
   @override
   void handleThumbPressEnd(Offset localPosition, Velocity velocity) {
     super.handleThumbPressEnd(localPosition, velocity);
-    if (mounted) {
-      setState(() => _dragIsActive = false);
-      _updateAnimation();
-    }
+    if (!mounted) return;
+    setState(() => _dragIsActive = false);
+    if (!_pointerOverBar) _scheduleExpansion(false);
   }
 
   @override
-  Future<void> handleHover(PointerHoverEvent event) async {
+  void handleHover(PointerHoverEvent event) {
     super.handleHover(event);
-    // Check if the position of the pointer falls over the painted scrollbar
-    if (isPointerOverScrollbar(event.position, event.kind, forHover: true)) {
-      // Pointer is hovering over the scrollbar
-      await contractDelay;
-      if (mounted) {
-        setState(() => _hoverIsActive = true);
-        _updateAnimation();
-      }
-    } else if (_hoverIsActive) {
-      await contractDelay;
-      if (mounted) {
-        // Pointer was, but is no longer over painted scrollbar.
-        setState(() => _hoverIsActive = false);
-        _updateAnimation();
-      }
-    }
+    final over = isPointerOverScrollbar(event.position, event.kind);
+    if (!over) _revealIndicator(event);
+    _hoveredArrow.value = over ? _arrowAt(_toLocal(event.position)) : null;
+    _setPointerOverBar(over);
+  }
+
+  /// ScrollViewer.OnPointerMoved shows the indicator for mouse input.
+  void _revealIndicator(PointerHoverEvent event) {
+    final box = context.findRenderObject();
+    final bar = _barRect;
+    if (box is! RenderBox || bar == null) return;
+    super.handleHover(
+      PointerHoverEvent(
+        kind: event.kind,
+        position: box.localToGlobal(bar.center),
+      ),
+    );
+    super.handleHoverExit(PointerExitEvent(kind: event.kind));
   }
 
   @override
   void handleHoverExit(PointerExitEvent event) {
     super.handleHoverExit(event);
-    if (mounted) {
-      setState(() => _hoverIsActive = false);
-      _updateAnimation();
+    _hoveredArrow.value = null;
+    _setPointerOverBar(false);
+  }
+
+  void _setPointerOverBar(bool value) {
+    if (!mounted || _pointerOverBar == value) return;
+    _pointerOverBar = value;
+    _scheduleExpansion(value);
+  }
+
+  void _scheduleExpansion(bool expand) {
+    _expandTimer?.cancel();
+    final delay = expand
+        ? _expandDelay
+        : _scrollbarTheme.contractDelay ?? Duration.zero;
+    _expandTimer = Timer(delay, () {
+      if (!mounted) return;
+      if (expand) {
+        _expand.forward();
+      } else if (!_dragIsActive) {
+        _expand.reverse();
+      }
+    });
+  }
+
+  @override
+  void handleTrackTapDown(TapDownDetails details) {
+    if (_arrowAt(details.localPosition) == null) {
+      super.handleTrackTapDown(details);
     }
+  }
+
+  void _pressArrow(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.mouse ||
+        event.buttons != kPrimaryButton ||
+        _expand.isDismissed) {
+      return;
+    }
+    final arrow = _arrowAt(event.localPosition);
+    if (arrow == null) return;
+    _pressedArrow.value = arrow;
+    _scrollLine(arrow);
+    _repeatTimer?.cancel();
+    _repeatTimer = Timer(_repeatDelay, () {
+      _repeatTimer = Timer.periodic(_repeatInterval, (_) => _scrollLine(arrow));
+    });
+  }
+
+  void _releaseArrow() {
+    _repeatTimer?.cancel();
+    _repeatTimer = null;
+    _pressedArrow.value = null;
+  }
+
+  void _scrollLine(int arrow) {
+    final controller =
+        widget.controller ?? PrimaryScrollController.maybeOf(context);
+    if (controller == null || controller.positions.length != 1) return;
+    final position = controller.position;
+    if (!position.physics.shouldAcceptUserOffset(position)) return;
+    final delta = axisDirectionIsReversed(position.axisDirection)
+        ? -arrow * _lineDelta
+        : arrow * _lineDelta;
+    position.jumpTo(
+      (position.pixels + delta).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+  }
+
+  Widget _arrow(int arrow, Rect bar) {
+    final vertical = getScrollbarDirection() == Axis.vertical;
+    final leading = arrow < 0;
+    return Positioned.fromRect(
+      rect: vertical
+          ? Rect.fromLTWH(
+              bar.left,
+              leading ? bar.top : bar.bottom - _barSize,
+              _barSize,
+              _barSize,
+            )
+          : Rect.fromLTWH(
+              leading ? bar.left : bar.right - _barSize,
+              bar.top,
+              _barSize,
+              _barSize,
+            ),
+      child: Padding(
+        // ScrollBarVerticalDecreaseMargin 0,4,0,0 and its counterparts.
+        padding: vertical
+            ? EdgeInsets.only(top: leading ? 4 : 0, bottom: leading ? 0 : 4)
+            : EdgeInsets.only(left: leading ? 4 : 0, right: leading ? 0 : 4),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_hoveredArrow, _pressedArrow]),
+          builder: (context, _) {
+            final pressed = _pressedArrow.value == arrow;
+            return Transform.scale(
+              scale: pressed ? .875 : 1,
+              child: Icon(
+                vertical
+                    ? leading
+                          ? WindowsIcons.caret_up_solid8
+                          : WindowsIcons.caret_down_solid8
+                    : leading
+                    ? WindowsIcons.caret_left_solid8
+                    : WindowsIcons.caret_right_solid8,
+                size: 8,
+                color: pressed || _hoveredArrow.value == arrow
+                    ? FluentTheme.of(context).resources.textFillColorSecondary
+                    : _scrollbarTheme.scrollbarColor,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: _pressArrow,
+      onPointerUp: (_) => _releaseArrow(),
+      onPointerCancel: (_) => _releaseArrow(),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          super.build(context),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                  animation: _expand,
+                  builder: (context, _) {
+                    final bar = _expand.isDismissed ? null : _barRect;
+                    if (bar == null) return const SizedBox.shrink();
+                    return FadeTransition(
+                      opacity: scrollbarPainter.fadeoutOpacityAnimation,
+                      child: Opacity(
+                        opacity: _trackOpacity,
+                        child: Stack(
+                          children: [_arrow(-1, bar), _arrow(1, bar)],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _hoverAnimationController.dispose();
+    _expandTimer?.cancel();
+    _repeatTimer?.cancel();
+    _hoveredArrow.dispose();
+    _pressedArrow.dispose();
+    _expand.dispose();
     super.dispose();
-  }
-
-  void _updateAnimation() {
-    if (_currentState.isEmpty) {
-      _hoverAnimationController.reverse();
-    } else {
-      _hoverAnimationController.forward();
-    }
   }
 }
 

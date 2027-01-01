@@ -103,7 +103,7 @@ class AppListTile extends StatelessWidget {
               selected: selected,
               enabled: enabled,
               child: f.ListTile(
-                title: title,
+                title: title == null ? null : _fluentTileTitle(context, title!),
                 subtitle: subtitle,
                 leading: leading == null
                     ? null
@@ -281,6 +281,13 @@ class AppTooltip extends StatelessWidget {
       : Tooltip(message: message, child: child);
 }
 
+/// 列表行标题照 WinUI 用正文 14；fluent_ui 的 ListTile 写死 16。
+Widget _fluentTileTitle(BuildContext context, Widget title) =>
+    DefaultTextStyle.merge(
+      style: f.FluentTheme.of(context).typography.body,
+      child: title,
+    );
+
 class AppProgressRing extends StatelessWidget {
   const AppProgressRing({super.key, this.value, this.color, this.strokeWidth});
   final double? value;
@@ -291,7 +298,7 @@ class AppProgressRing extends StatelessWidget {
       ? f.ProgressRing(
           value: value == null ? null : value! * 100,
           activeColor: color,
-          strokeWidth: strokeWidth ?? 4.5,
+          strokeWidth: strokeWidth ?? 4,
         )
       : value == null && _material(context)
       ? _LoadingIndicator(color: color ?? Theme.of(context).colorScheme.primary)

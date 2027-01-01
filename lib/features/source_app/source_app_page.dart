@@ -74,7 +74,6 @@ class _SourceEntryPageState extends ConsumerState<SourceEntryPage> {
     if (installed is AsyncLoading && !installed.hasValue) {
       final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
       return AppPage(
-        fluentCaptionBackOnly: true,
         leading: fluent
             ? null
             : AppIconButton(
@@ -263,7 +262,6 @@ class SourceAppPage extends ConsumerWidget {
         child: AppPage(
           underBar: true,
           ownEdges: true,
-          fluentCaptionBackOnly: true,
           leading: fluent || rail
               ? null
               : AppIconButton(

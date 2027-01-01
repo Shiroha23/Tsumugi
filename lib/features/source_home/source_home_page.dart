@@ -77,7 +77,6 @@ class SourceHomePage extends ConsumerWidget {
         onRefresh: state.hasExplore ? controller.reload : null,
         refreshEnabled: !searching,
         toolbarHeight: SourceTitle.toolbarHeightOf(context),
-        fluentCaptionBackOnly: true,
         leading: fluent
             ? null
             : AppIconButton(

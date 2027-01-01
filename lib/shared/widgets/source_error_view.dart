@@ -7,6 +7,7 @@ import '../theme/app_tokens.dart';
 import '../theme/cupertino_tokens.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
+import '../ui/fluent_info_bar.dart';
 import '../ui/platform_style.dart';
 import 'empty_state.dart';
 import '../../l10n/l10n.dart';
@@ -17,9 +18,6 @@ import '../../sources/source.dart';
 /// `E_CHALLENGE` / `E_LOGIN_REQUIRED` 且给出 [sourceId] 时额外显示「打开验证页」：在 WebView 中让用户
 /// **手动**完成验证或登录（architecture §5.3），完成后 Cookie 写回该源并调用 [onVerified] 或 [onRetry]。
 /// 客户端不做任何自动绕过。
-/// InfoBar 内容区窄于此宽度时上下排列（WinUI `IsLong`）。
-const _longInfoBarWidth = 600.0;
-
 class SourceErrorView extends ConsumerStatefulWidget {
   const SourceErrorView({
     super.key,
@@ -108,15 +106,6 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
     final verify = info.needsVerification && widget.sourceId != null;
     final description = info.description;
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      final title = Text(
-        info.needsVerification
-            ? context.l10n.verificationRequired
-            : context.l10n.loadFailed,
-      );
-      final message = DefaultTextStyle.merge(
-        style: const TextStyle(fontWeight: FontWeight.w400),
-        child: Text(description),
-      );
       final buttons = [
         if (verify)
           f.Button(
@@ -132,45 +121,17 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
             child: Text(context.l10n.retry),
           ),
       ];
-      // WinUI 的 InfoBar 撑满所在内容区，没有最大宽。
       return Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: double.infinity,
-          // fluent_ui 的 InfoBar 把按钮紧跟在文字后面；定稿画板要求按钮靠右，
-          // 所以标题、说明与按钮放进同一行，说明占满剩余宽度。窄于 600 时
-          // 按 WinUI 的 IsLong 上下排列，按钮换到下方（windows.md §4 InfoBar）。
-          child: f.InfoBar(
-            title: LayoutBuilder(
-              builder: (context, constraints) => SizedBox(
-                width: constraints.maxWidth,
-                child: constraints.maxWidth < _longInfoBarWidth
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          title,
-                          const SizedBox(height: 4),
-                          message,
-                          if (buttons.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Wrap(spacing: 8, runSpacing: 8, children: buttons),
-                          ],
-                        ],
-                      )
-                    : Row(
-                        spacing: 12,
-                        children: [
-                          title,
-                          Expanded(child: message),
-                          ...buttons,
-                        ],
-                      ),
-              ),
-            ),
-            severity: info.needsVerification
-                ? f.InfoBarSeverity.warning
-                : f.InfoBarSeverity.error,
-          ),
+        child: FluentInfoBar(
+          severity: info.needsVerification
+              ? f.InfoBarSeverity.warning
+              : f.InfoBarSeverity.error,
+          title: info.needsVerification
+              ? context.l10n.verificationRequired
+              : context.l10n.loadFailed,
+          message: description,
+          actions: buttons,
         ),
       );
     }

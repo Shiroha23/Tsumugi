@@ -385,7 +385,8 @@ class MenuFlyoutSeparator extends MenuFlyoutItemBase {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsetsDirectional.only(bottom: 5),
+      // Tsumugi patch: MenuFlyoutSeparatorThemePadding -4,1,-4,1.
+      padding: EdgeInsetsDirectional.symmetric(vertical: 1),
       child: Divider(
         style: DividerThemeData(horizontalMargin: EdgeInsetsDirectional.zero),
       ),

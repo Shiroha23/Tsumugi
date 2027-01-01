@@ -21,6 +21,7 @@ import 'package:tsumugi/sources/repository/providers.dart';
 import 'package:tsumugi/features/sources/material_source_views.dart';
 import 'package:tsumugi/features/sources/repository/repositories_page.dart';
 import 'package:tsumugi/features/sources/repository/repository_browse_page.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 import '../../tooltip_finder.dart';
 
@@ -218,8 +219,11 @@ void main() {
       repositories: [repository],
       installed: [_installed(update), _installed(installed)],
     );
-    final infoBar = find.byType(f.InfoBar);
-    expect(tester.widget<f.InfoBar>(infoBar).severity, f.InfoBarSeverity.info);
+    final infoBar = find.byType(FluentInfoBar);
+    expect(
+      tester.widget<FluentInfoBar>(infoBar).severity,
+      f.InfoBarSeverity.info,
+    );
     expect(find.text('1 个源可更新。'), findsOneWidget);
     expect(
       find.descendant(
@@ -248,7 +252,10 @@ void main() {
     expect(_captionBack, findsOneWidget);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(find.widgetWithText(f.HyperlinkButton, '规则仓库'), findsOneWidget);
-    expect(tester.widget<f.InfoBar>(infoBar).severity, f.InfoBarSeverity.error);
+    expect(
+      tester.widget<FluentInfoBar>(infoBar).severity,
+      f.InfoBarSeverity.error,
+    );
     expect(find.textContaining('以下为上次成功取得的列表。'), findsOneWidget);
 
     void expectButton(

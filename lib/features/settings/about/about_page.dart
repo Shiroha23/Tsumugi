@@ -64,7 +64,7 @@ class AboutPage extends ConsumerWidget {
           title: Text(context.l10n.thirdPartyLicenses),
           subtitle: Text(context.l10n.thirdPartyLicensesHint),
           // 应用内页面（画板 17），不是外部链接。
-          trailing: const Icon(f.WindowsIcons.chevron_right, size: 12),
+          trailing: const Icon(f.WindowsIcons.chevron_right, size: 13),
           onPressed: () => context.go(MeRoutes.licenses),
         ),
         _LinkTile(

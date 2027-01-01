@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/theme/app_tokens.dart';
 import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
+import '../../shared/ui/fluent_info_bar.dart';
 import '../../shared/ui/platform_style.dart';
 
 /// 源的导入 / 安装对话框与规则仓库页里的提示（多条消息逐行列出）。
@@ -24,13 +25,9 @@ class SourceMessageBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
-      return f.InfoBar(
+      return FluentInfoBar(
         severity: error ? f.InfoBarSeverity.error : f.InfoBarSeverity.warning,
-        isLong: true,
-        title: Text(
-          messages.join('\n'),
-          style: const TextStyle(fontWeight: FontWeight.w400),
-        ),
+        message: messages.join('\n'),
       );
     }
     if (AppPlatformStyle.of(context) == AppPlatformStyle.material) {

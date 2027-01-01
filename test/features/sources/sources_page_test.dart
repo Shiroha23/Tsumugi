@@ -134,10 +134,10 @@ void main() {
       tester.getCenter(all).dy - tester.getCenter(title).dy,
       closeTo(43, 0.5),
     );
-    expect(selected.fontWeight, FontWeight.w600);
+    expect(selected.fontWeight, FontWeight.w400);
     expect(selected.color, resources.textFillColorPrimary);
     expect(unselected.fontWeight, FontWeight.w400);
-    expect(unselected.color, resources.textFillColorSecondary);
+    expect(unselected.color, resources.textFillColorPrimary);
     expect(
       tester.getSize(find.byKey(const ValueKey('manage-source-filter'))).width,
       200,

@@ -108,11 +108,17 @@ bool _cupertino(BuildContext context) =>
 bool _fluent(BuildContext context) =>
     AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
 
-/// WinUI 表单控件的 `Header`：正文字号、主文字色，在控件上方，间距 8
-/// （TextBoxTopHeaderMargin / ComboBoxTopHeaderMargin / ToggleSwitchTopHeaderMargin 均为 0,0,0,8）。
+/// WinUI 表单控件的 `Header`：正文字号、主文字色，在控件上方。[gap] 对 TextBox 与
+/// ComboBox 为 8，对 ToggleSwitch 与 Slider 为 4（各控件的 `*TopHeaderMargin`）。
 class AppFieldHeader extends StatelessWidget {
-  const AppFieldHeader({super.key, required this.label, required this.child});
+  const AppFieldHeader({
+    super.key,
+    required this.label,
+    required this.child,
+    this.gap = 8,
+  });
 
+  final double gap;
   final String label;
   final Widget child;
 
@@ -124,7 +130,7 @@ class AppFieldHeader extends StatelessWidget {
       ExcludeSemantics(
         child: Text(label, style: f.FluentTheme.of(context).typography.body),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: gap),
       Semantics(label: label, child: child),
     ],
   );

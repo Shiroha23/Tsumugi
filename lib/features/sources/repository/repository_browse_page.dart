@@ -9,6 +9,7 @@ import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
 import '../../../shared/ui/cupertino_search_bar.dart';
+import '../../../shared/ui/fluent_info_bar.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/material_layout.dart';
 import '../../../shared/ui/platform_style.dart';
@@ -201,15 +202,13 @@ class _RepositoryBrowsePageState extends ConsumerState<RepositoryBrowsePage> {
           : null,
       children: [
         if (repo.lastError != null)
-          f.InfoBar(
+          FluentInfoBar(
             severity: f.InfoBarSeverity.error,
-            title: Text(context.l10n.lastCheckFailed),
-            content: Text(
-              [
-                repositoryErrorText(repo, context.l10n),
-                if (repo.index != null) context.l10n.showingLastList,
-              ].join('\n'),
-            ),
+            title: context.l10n.lastCheckFailed,
+            message: [
+              repositoryErrorText(repo, context.l10n),
+              if (repo.index != null) context.l10n.showingLastList,
+            ].join('\n'),
           ),
         for (final entry in visible)
           _entryTile(repo, entry, installed[entry.id]),

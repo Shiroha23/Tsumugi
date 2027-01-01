@@ -165,7 +165,8 @@ class _RadioButtonState<T> extends State<RadioButton<T>> {
             mainAxisSize: MainAxisSize.min,
             children: [
               child,
-              const SizedBox(width: 6),
+              // Tsumugi patch: RadioButton Padding 8,6,0,0.
+              const SizedBox(width: 8),
               Flexible(
                 child: DefaultTextStyle.merge(
                   style: TextStyle(

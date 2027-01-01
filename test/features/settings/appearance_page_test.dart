@@ -14,7 +14,11 @@ import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
 
 void main() {
-  const fakeAccent = (light: Color(0xFF008574), dark: Color(0xFF8BE3D9));
+  const fakeAccent = (
+    light: Color(0xFF008574),
+    dark: Color(0xFF8BE3D9),
+    shades: null,
+  );
   const switchKey = ValueKey('appearance-follow-system-accent');
 
   testWidgets('外观 aligns its groups with the 24px page inset at width 1200', (

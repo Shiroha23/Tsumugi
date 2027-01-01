@@ -236,6 +236,7 @@ class AppDialog<T> extends StatelessWidget {
             constraints: const BoxConstraints(
               minWidth: 320,
               maxWidth: 548,
+              minHeight: 184,
               maxHeight: 756,
             ),
             title: title,
@@ -703,6 +704,7 @@ Future<T?> showAppSheet<T>({
         size,
       ),
       (context) => f.FlyoutContent(
+        padding: fluentFlyoutPadding,
         child: ConstrainedBox(
           constraints: constraints ?? const BoxConstraints(maxWidth: 480),
           child: builder(context),

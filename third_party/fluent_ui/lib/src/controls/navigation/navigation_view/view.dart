@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 part 'body.dart';
@@ -670,7 +671,16 @@ class NavigationViewState extends State<NavigationView> {
   bool _isTransitioning = false;
   void _animationEndCallback([bool notify = true]) {
     _isTransitioning = false;
-    if (mounted && notify) setState(() {});
+    if (!mounted || !notify) return;
+    // Tsumugi patch: zero-length animations end while the tree is building.
+    if (WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
   }
 
   void _compactOverlayAnimationEnd() {

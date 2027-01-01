@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/ui/platform_style.dart';
 import '../shared/widgets/app_route_page.dart';
+import 'window_back_history.dart';
 
 /// 记录根与各分支导航器的顶层路由，涵盖同一导航器内的弹层。
 class BackRouteObserver extends NavigatorObserver {
@@ -121,11 +122,21 @@ class _BackNavigationState extends State<BackNavigation> {
     }
   }
 
-  void _back() => unawaited(widget.router.routerDelegate.popRoute());
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 从启动就开始记，没有自定义标题栏时也一样。
+    if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
+      WindowBackHistory.of(widget.router);
+    }
+  }
+
+  void _back() => WindowBackHistory.of(widget.router).back();
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (_altBack.accepts(event, HardwareKeyboard.instance) &&
-        widget.router.canPop()) {
+        (widget.router.canPop() ||
+            WindowBackHistory.of(widget.router).canGoBack)) {
       _back();
       return KeyEventResult.handled;
     }

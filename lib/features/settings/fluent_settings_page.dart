@@ -57,14 +57,21 @@ class FluentSettingsPage extends StatelessWidget {
           : Wrap(
               key: const ValueKey('settings-breadcrumb'),
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
               children: [
                 for (final (label, route)
                     in parents ?? [(context.l10n.settings, MeRoutes.root)]) ...[
+                  // WinUI BreadcrumbBarItem：没有底色，悬停、按下只改文字颜色。
                   f.HyperlinkButton(
                     style: f.ButtonStyle(
-                      foregroundColor: WidgetStatePropertyAll(
-                        theme.resources.textFillColorSecondary,
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.isPressed
+                            ? theme.resources.textFillColorTertiary
+                            : states.isHovered
+                            ? theme.resources.textFillColorSecondary
+                            : theme.resources.textFillColorPrimary,
+                      ),
+                      backgroundColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
                       ),
                       padding: const WidgetStatePropertyAll(EdgeInsets.zero),
                       textStyle: WidgetStatePropertyAll(theme.typography.title),
@@ -72,10 +79,13 @@ class FluentSettingsPage extends StatelessWidget {
                     onPressed: () => context.go(route),
                     child: Text(label),
                   ),
-                  Icon(
-                    f.WindowsIcons.chevron_right,
-                    size: 12,
-                    color: theme.resources.textFillColorTertiary,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(
+                      f.FluentIcons.chevron_right_med,
+                      size: 12,
+                      color: theme.resources.textFillColorPrimary,
+                    ),
                   ),
                 ],
                 Text(

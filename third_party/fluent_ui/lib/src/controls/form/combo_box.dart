@@ -11,11 +11,17 @@ part 'editable_combo_box.dart';
 
 const Duration _kComboBoxMenuDuration = Duration(milliseconds: 300);
 const Duration _kComboBoxSearchDuration = Duration(milliseconds: 500);
-const double _kMenuItemBottomPadding = 6;
-const EdgeInsets _kMenuItemPadding = EdgeInsets.symmetric(horizontal: 12);
+// Tsumugi patch: the metrics below follow WinUI ComboBox_themeresources.xaml:
+// items are 32 high with a 5,2 margin and 11,5,11,7 padding, the list has a
+// 0,4 margin, and the closed control pads its text by 12 and glyph by 14.
+const double _kMenuItemBottomPadding = 4;
+
+/// The closed control is 32 high including its 1 px border.
+const double _kControlContentHeight = kPickerHeight - 2;
+const EdgeInsets _kMenuItemPadding = EdgeInsets.symmetric(horizontal: 11);
 const EdgeInsetsGeometry _kAlignedButtonPadding = EdgeInsetsDirectional.only(
   start: 11,
-  end: 15,
+  end: 13,
 );
 const EdgeInsetsDirectional _kListPadding = EdgeInsetsDirectional.only(
   top: _kMenuItemBottomPadding,
@@ -35,7 +41,7 @@ double _comboBoxEstimatedItemHeight(BuildContext context, TextStyle style) {
 const double kComboBoxItemHeight = kPickerHeight + _kMenuItemBottomPadding;
 
 /// The default corner radius for combo box elements.
-const kComboBoxRadius = Radius.circular(4);
+const kComboBoxRadius = Radius.circular(8);
 
 /// A builder to customize combo box buttons.
 ///
@@ -63,33 +69,31 @@ class _ComboBoxItemContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
-    final hasPadding = _ContainerWithoutPadding.of(context) == null;
+    final isItem = _ContainerWithoutPadding.of(context) == null;
     final states = HoverButton.maybeOf(context)?.states ?? <WidgetState>{};
     final foregroundColor = states.isDisabled
         ? theme.resources.textFillColorDisabled
         : states.isPressed
-        ? theme.resources.textFillColorTertiary
-        : states.isHovered
         ? theme.resources.textFillColorSecondary
         : theme.resources.textFillColorPrimary;
     final densityAdjustment = theme.visualDensity.baseSizeAdjustment.dy;
     final minimumHeight = math.max<double>(
       0,
-      (hasPadding
-              ? kComboBoxItemHeight
-              : kComboBoxItemHeight - _kMenuItemBottomPadding) +
-          densityAdjustment,
+      isItem ? kPickerHeight : _kControlContentHeight + densityAdjustment,
     );
 
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minimumHeight),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: foregroundColor),
-          child: IconTheme.merge(
-            data: IconThemeData(color: foregroundColor),
-            child: child,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: 2),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: foregroundColor),
+            child: IconTheme.merge(
+              data: IconThemeData(color: foregroundColor),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -367,10 +371,6 @@ class _ComboBoxPopupState<T> extends State<_ComboBoxPopup<T>> {
     final isSelected = widget.selectedIndex == index;
     final isKeyboardActive = widget.keyboardActiveIndex == index;
     final showSelectionIndicator = isSelected || isKeyboardActive;
-    final foregroundColor = isActive
-        ? FluentTheme.of(context).resources.textFillColorPrimary
-        : null;
-
     final semantics = Semantics(
       button: true,
       enabled: item.enabled,
@@ -386,64 +386,70 @@ class _ComboBoxPopupState<T> extends State<_ComboBoxPopup<T>> {
         onPressed: item.enabled ? () => widget.onSelected(index) : null,
         builder: (context, states) {
           final theme = FluentTheme.of(context);
-          final visualStates = <WidgetState>{
-            ...states,
-            if (isActive) WidgetState.focused,
-          };
-          final background = ButtonThemeData.uncheckedInputColor(
-            theme,
-            visualStates,
-            transparentWhenNone: true,
-          );
+          final resources = theme.resources;
+          final highlighted = states.isHovered || (isActive && !isSelected);
+          final background = states.isPressed
+              ? isSelected
+                    ? resources.subtleFillColorSecondary
+                    : resources.subtleFillColorTertiary
+              : highlighted
+              ? isSelected
+                    ? resources.subtleFillColorTertiary
+                    : resources.subtleFillColorSecondary
+              : isSelected
+              ? resources.subtleFillColorSecondary
+              : resources.subtleFillColorTransparent;
           return Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 5,
+              vertical: 2,
+            ),
             child: Stack(
               children: [
                 Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: background,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                   padding: EdgeInsetsDirectional.only(
                     start: widget.itemPadding.left,
-                    end: widget.itemPadding.right + (isSelected ? 24 : 0),
+                    end: widget.itemPadding.right,
                   ),
                   child: DefaultTextStyle.merge(
-                    style: widget.style.copyWith(color: foregroundColor),
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: foregroundColor),
-                      child: _ComboBoxItemContainer(child: item.child),
-                    ),
+                    style: widget.style,
+                    child: _ComboBoxItemContainer(child: item.child),
                   ),
                 ),
                 if (showSelectionIndicator)
                   PositionedDirectional(
-                    top: states.isPressed ? 10 : 8,
-                    bottom: states.isPressed ? 10 : 8,
-                    start: 0,
-                    child: Container(
-                      key: const ValueKey('combo-box-selection-indicator'),
-                      width: 3,
-                      decoration: BoxDecoration(
-                        color: theme.accentColor.defaultBrushFor(
-                          theme.brightness,
-                        ),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                    ),
-                  ),
-                if (isSelected)
-                  PositionedDirectional(
-                    end: 8,
                     top: 0,
                     bottom: 0,
+                    start: 0,
                     child: Center(
-                      child: WindowsIcon(
-                        WindowsIcons.check_mark,
-                        fallbackIcon: FluentIcons.check_mark,
-                        size: 10,
-                        color: theme.resources.textFillColorPrimary,
+                      // ComboBoxItemPillMinScale and
+                      // ComboBoxItemScaleAnimationDuration; releasing snaps.
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: states.isPressed ? .625 : 1),
+                        duration:
+                            states.isPressed &&
+                                !MediaQuery.disableAnimationsOf(context)
+                            ? const Duration(milliseconds: 167)
+                            : Duration.zero,
+                        curve: const Cubic(0, 0, 0, 1),
+                        builder: (context, scale, child) =>
+                            Transform.scale(scaleY: scale, child: child),
+                        child: Container(
+                          key: const ValueKey('combo-box-selection-indicator'),
+                          width: 3,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: theme.accentColor.defaultBrushFor(
+                              theme.brightness,
+                            ),
+                            borderRadius: BorderRadius.circular(1.5),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -526,9 +532,14 @@ class _ComboBoxRevealClipper extends CustomClipper<Rect> {
   final ScrollController scrollController;
   final double estimatedItemHeight;
 
+  // Tsumugi patch: leave room for the popup shadow once it is revealed.
+  static const _shadowExtent = 32.0;
+
   @override
   Rect getClip(Size size) {
-    if (selectedIndex == null) return Offset.zero & size;
+    if (selectedIndex == null) {
+      return (Offset.zero & size).inflate(_shadowExtent);
+    }
     final selectedTop = clampDouble(
       _kListPadding.top +
           selectedIndex! * estimatedItemHeight -
@@ -541,12 +552,15 @@ class _ComboBoxRevealClipper extends CustomClipper<Rect> {
       selectedTop + estimatedItemHeight,
     );
     return Rect.fromLTRB(
-      0,
-      Tween<double>(begin: selectedTop, end: 0).evaluate(animation),
-      size.width,
+      -_shadowExtent,
+      Tween<double>(
+        begin: selectedTop,
+        end: -_shadowExtent,
+      ).evaluate(animation),
+      size.width + _shadowExtent,
       Tween<double>(
         begin: selectedBottom,
-        end: size.height,
+        end: size.height + _shadowExtent,
       ).evaluate(animation),
     );
   }
@@ -584,7 +598,7 @@ class ComboBox<T> extends StatefulWidget {
     ),
     this.iconDisabledColor,
     this.iconEnabledColor,
-    this.iconSize = 8.0,
+    this.iconSize = 12.0,
     this.isExpanded = false,
     this.focusColor,
     this.focusNode,
@@ -686,7 +700,7 @@ class ComboBox<T> extends StatefulWidget {
         ),
       )
       ..add(IntProperty('elevation', elevation, defaultValue: 8))
-      ..add(DoubleProperty('iconSize', iconSize, defaultValue: 8))
+      ..add(DoubleProperty('iconSize', iconSize, defaultValue: 12))
       ..add(
         FlagProperty(
           'isExpanded',
@@ -1117,10 +1131,7 @@ class ComboBoxState<T> extends State<ComboBox<T>>
       return widget.iconDisabledColor ?? resources.textFillColorDisabled;
     }
     if (widget.iconEnabledColor != null) return widget.iconEnabledColor!;
-    final states = HoverButton.maybeOf(context)?.states ?? <WidgetState>{};
-    return states.isPressed
-        ? resources.textFillColorTertiary
-        : resources.textFillColorSecondary;
+    return resources.textFillColorSecondary;
   }
 
   double _preferredPopupWidth(
@@ -1143,7 +1154,7 @@ class ComboBoxState<T> extends State<ComboBox<T>>
       )..layout();
       width = math.max<double>(
         width,
-        painter.width + _kMenuItemPadding.horizontal + 12 + 24,
+        painter.width + _kMenuItemPadding.horizontal + 12,
       );
     }
     return width;
@@ -1288,9 +1299,7 @@ class ComboBoxState<T> extends State<ComboBox<T>>
         : _ContainerWithoutPadding(child: items[displayIndex]);
     final minimumControlHeight = math.max<double>(
       0,
-      kComboBoxItemHeight -
-          _kMenuItemBottomPadding +
-          theme.visualDensity.baseSizeAdjustment.dy,
+      _kControlContentHeight + theme.visualDensity.baseSizeAdjustment.dy,
     );
     final result = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minimumControlHeight),
@@ -1311,7 +1320,7 @@ class ComboBoxState<T> extends State<ComboBox<T>>
               else
                 innerItems,
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8),
+                padding: const EdgeInsetsDirectional.only(start: 12),
                 child: IconTheme.merge(
                   data: IconThemeData(
                     color: _iconColor(context),
