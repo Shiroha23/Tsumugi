@@ -134,17 +134,17 @@ Future<void> _shot(
 }
 
 void _assertFluentPage(WidgetTester tester, String page, Size size) {
-  final (paneWidth, horizontalInset, topInset) = switch (size.width) {
-    <= 640 => (0.0, 24.0, 24.0),
-    < 1008 => (48.0, 24.0, 24.0),
-    _ => (280.0, 36.0, 28.0),
+  final (paneWidth, horizontalInset) = switch (size.width) {
+    <= 640 => (0.0, 12.0),
+    < 1008 => (48.0, 24.0),
+    _ => (320.0, 24.0),
   };
   switch (page) {
     case 'library':
       final view = tester.widget<f.NavigationView>(
         find.byType(f.NavigationView),
       );
-      expect(view.pane?.size?.openWidth, 280);
+      expect(view.pane?.size?.openWidth, 320);
       expect(view.pane?.size?.compactWidth, 48);
       expect(view.pane?.displayMode, switch (size.width) {
         <= 640 => f.PaneDisplayMode.minimal,
@@ -157,7 +157,7 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
       final pageBounds = tester.getRect(library);
       expect(pageBounds.left, paneWidth);
       expect(tester.getTopLeft(heading).dx, paneWidth + horizontalInset);
-      expect(tester.getCenter(heading).dy, pageBounds.top + topInset + 18);
+      expect(tester.getCenter(heading).dy, pageBounds.top + 26);
       expect(tester.getTopLeft(selector).dx, paneWidth + horizontalInset);
       expect(
         tester.getTopRight(selector).dx,
@@ -187,7 +187,7 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
       }
     case 'downloads':
       final bounds = tester.getRect(find.byType(AppPage));
-      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 900);
+      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 1000);
       final rows = find.byType(FluentCardRow);
       expect(rows, findsWidgets);
       for (var i = 0; i < rows.evaluate().length; i++) {
@@ -205,7 +205,7 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
       );
       expect(view.pane!.selectedItem.key, const ValueKey('sidebar-sources'));
       final bounds = tester.getRect(find.byType(AppPage));
-      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 900);
+      final expectedWidth = (bounds.width - horizontalInset * 2).clamp(0, 1000);
       final row = find.byType(FluentCardRow).first;
       expect(tester.getSize(row).width, expectedWidth);
     case 'search':

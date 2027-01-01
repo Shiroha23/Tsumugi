@@ -832,7 +832,9 @@ class AppPage extends StatelessWidget {
               ),
             ]
           : buttons ?? const <Widget>[];
-      const headerGap = 20.0;
+      // 标题行高 52：控件行至少 36，上下各 8。选择栏的点击区伸进标题行底部，
+      // 让两行文字的中线相差 43（画板）。
+      const headerPadding = 8.0;
       const selectorTopGap = 1.0;
       // The canvas puts the first section right under the SelectorBar; the
       // section itself brings its own top spacing.
@@ -845,7 +847,10 @@ class AppPage extends StatelessWidget {
           children: [
             Padding(
               padding: insets.copyWith(
-                bottom: selector != null ? selectorTopGap : headerGap,
+                top: headerPadding,
+                bottom: selector != null
+                    ? selectorTopGap
+                    : headerPadding + fluentHeaderGap,
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -857,7 +862,7 @@ class AppPage extends StatelessWidget {
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(
-                          minHeight: fluentHeaderHeight,
+                          minHeight: fluentHeaderHeight - 2 * headerPadding,
                         ),
                         child: Row(
                           spacing: 8,

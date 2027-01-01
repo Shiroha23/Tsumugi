@@ -224,11 +224,7 @@ class EmptyState extends StatelessWidget {
     if (AppPlatformStyle.of(context) == AppPlatformStyle.fluent) {
       final theme = f.FluentTheme.of(context);
       return FluentEmptyPosition(
-        top:
-            fluentEmptyIconTop -
-            fluentPageInsets(context).top -
-            fluentHeaderHeight -
-            20,
+        top: fluentEmptyIconTop - fluentHeaderHeight - fluentHeaderGap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(

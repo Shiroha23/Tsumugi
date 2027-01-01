@@ -132,7 +132,8 @@ class _ReducedPaneState extends State<_ReducedPane>
                 ),
               if (compact && pane.autoSuggestBoxReplacement != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  // 放大镜项中线与搜索框相同（22），整行高 46。
+                  padding: const EdgeInsets.only(top: 4, bottom: 2),
                   child:
                       f.PaneItem(
                         icon: pane.autoSuggestBoxReplacement!,

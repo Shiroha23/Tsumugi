@@ -548,7 +548,7 @@ void main() {
         AppPlatformStyle.fluent,
         declared: 'landscape',
         image: '640x360',
-        window: 407,
+        window: 383,
       );
       expect(landscape.width, lessThan(150));
       expect(_ratio(landscape), closeTo(16 / 9, .02));
@@ -556,7 +556,7 @@ void main() {
         tester,
         AppPlatformStyle.fluent,
         image: '300x400',
-        window: 407,
+        window: 383,
       );
       expect(portrait, const Size(92, 123));
     });

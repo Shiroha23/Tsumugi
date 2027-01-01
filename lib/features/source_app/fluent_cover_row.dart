@@ -178,15 +178,20 @@ class _FluentCoverRowState extends State<FluentCoverRow>
                             scrollCacheExtent: const ScrollCacheExtent.viewport(
                               1,
                             ),
-                            // 固定步长，尾端内边距扣除末张自带的列距。
-                            padding: EdgeInsetsDirectional.only(
-                              start: widget.gutter,
-                              end: widget.gutter - gap,
+                            // 固定步长，末张不带列距。
+                            padding: EdgeInsets.symmetric(
+                              horizontal: widget.gutter,
                             ),
-                            itemExtent: step,
+                            itemExtentBuilder: (index, _) => index >= count
+                                ? null
+                                : index == count - 1
+                                ? cardWidth
+                                : step,
                             itemCount: count,
                             itemBuilder: (context, index) => Padding(
-                              padding: EdgeInsetsDirectional.only(end: gap),
+                              padding: EdgeInsetsDirectional.only(
+                                end: index == count - 1 ? 0 : gap,
+                              ),
                               child: widget.itemBuilder(context, index),
                             ),
                           ),

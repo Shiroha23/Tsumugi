@@ -140,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Fluent 对话框宽度随内容：短文字为最小 420，长文字到最大 548', (tester) async {
+  testWidgets('Fluent 对话框宽度随内容：短文字为最小 320，长文字到最大 548', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 800);
     addTearDown(tester.view.reset);
@@ -174,7 +174,7 @@ void main() {
       return width;
     }
 
-    expect(await widthFor('确定删除吗？'), 420);
+    expect(await widthFor('确定删除吗？'), 320);
     expect(await widthFor('很长的说明' * 40), 548);
   });
 
@@ -286,7 +286,7 @@ void main() {
     });
   }
 
-  testWidgets('Fluent 页头保留 24 epx 顶距，命令与标题垂直居中', (tester) async {
+  testWidgets('Fluent 页头高 52，命令与标题垂直居中', (tester) async {
     await tester.pumpWidget(
       _host(
         AppPage(
@@ -303,7 +303,7 @@ void main() {
     );
     final heading = find.text('页头');
     final command = find.byType(AppButton);
-    expect(tester.getTopLeft(heading).dy, greaterThanOrEqualTo(24));
+    expect(tester.getCenter(heading).dy, 26);
     expect(
       tester.getCenter(heading).dy,
       closeTo(tester.getCenter(command).dy, .5),
@@ -392,8 +392,8 @@ void main() {
           width: 1600,
         ),
       );
-      expect(tester.getSize(find.byKey(key)).width, 900);
-      expect(tester.getTopLeft(find.byKey(key)).dx, 36);
+      expect(tester.getSize(find.byKey(key)).width, 1000);
+      expect(tester.getTopLeft(find.byKey(key)).dx, 24);
     },
   );
 

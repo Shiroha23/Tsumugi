@@ -500,9 +500,10 @@ void main() {
   });
 
   for (final (width, columns, peek) in [
-    (1280.0, 6, 20.0),
+    (1280.0, 6, 8.0),
     (900.0, 6, 8.0),
-    (600.0, 4, 8.0),
+    // 最窄一档页边距 12 小于列距 16，下一张不露出。
+    (600.0, 4, null),
   ]) {
     testWidgets('Fluent $width 三种封面行与独立网格共用列宽和内容边缘', (tester) async {
       final app = await _open(
@@ -555,10 +556,14 @@ void main() {
       for (var row = 0; row < _coverSections.length; row++) {
         final prefix = _coverSections[row].$1;
         final viewport = tester.getRect(_rowViewport(row));
-        expect(
-          viewport.right - tester.getRect(_cover('$prefix$columns')).left,
-          closeTo(peek, .01),
-        );
+        if (peek != null) {
+          expect(
+            viewport.right - tester.getRect(_cover('$prefix$columns')).left,
+            closeTo(peek, .01),
+          );
+        } else {
+          expect(_cover('$prefix$columns'), findsNothing);
+        }
         final position = _rowPosition(tester, row);
         position.jumpTo(position.maxScrollExtent);
         await tester.pumpAndSettle();
@@ -743,7 +748,7 @@ void main() {
       final viewport = tester.getRect(_rowViewport(0));
       expect(last.top, top);
       expect(last.left, greaterThanOrEqualTo(viewport.left));
-      expect(last.right, closeTo(viewport.right - 24, .01));
+      expect(last.right, closeTo(viewport.right - 12, .01));
       expect(last.bottom, lessThanOrEqualTo(viewport.bottom));
       await mouse.removePointer();
       await app.dispose(tester);
@@ -847,7 +852,7 @@ void main() {
     await tester.pump();
     expect(_forwardArrow, findsNothing);
     final skeletons = find.byType(SearchItemCardSkeleton);
-    expect(skeletons, findsNWidgets(5));
+    expect(skeletons, findsNWidgets(4));
     final skeletonSize = tester.getSize(skeletons.first);
     final skeletonRow = tester.getRect(_rowViewport(0));
     await tester.drag(_rowViewport(0), const Offset(-200, 0));
@@ -1212,8 +1217,8 @@ void main() {
     );
     final rowCard = find.widgetWithText(SearchItemCard, 'Row item 0');
     final gridCard = find.widgetWithText(SearchItemCard, 'Grid item 0');
-    _expectFluentScrollEdge(tester, rowCard, firstItemX: 316);
-    _expectFluentScrollEdge(tester, gridCard, firstItemX: 316);
+    _expectFluentScrollEdge(tester, rowCard, firstItemX: 344);
+    _expectFluentScrollEdge(tester, gridCard, firstItemX: 344);
     await app.dispose(tester);
   });
 
@@ -1246,9 +1251,9 @@ void main() {
       _expectFluentScrollEdge(
         tester,
         firstItem,
-        firstItemX: layout == 'grid' ? 316 : 304,
+        firstItemX: layout == 'grid' ? 344 : 332,
       );
-      expect(tester.getTopLeft(find.text('Sort')).dx, 316);
+      expect(tester.getTopLeft(find.text('Sort')).dx, 344);
       await app.dispose(tester);
     });
   }
@@ -1278,7 +1283,7 @@ void main() {
     _expectFluentScrollEdge(
       tester,
       find.widgetWithText(SearchItemCard, 'Search result 0'),
-      firstItemX: 292,
+      firstItemX: 332,
     );
     await app.dispose(tester);
   });

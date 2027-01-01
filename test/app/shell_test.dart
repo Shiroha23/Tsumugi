@@ -454,7 +454,7 @@ void main() {
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(width(), 280);
+      expect(width(), 320);
 
       await tester.tap(toggle);
       await tester.pump();
@@ -465,7 +465,7 @@ void main() {
       var previousWidth = width();
       const frame = Duration(milliseconds: 8);
       await tester.pump(frame);
-      expect(width(), allOf(lessThan(280), greaterThan(48)));
+      expect(width(), allOf(lessThan(320), greaterThan(48)));
       for (var ms = 8; ms <= 320; ms += 8) {
         final paneWidth = width();
         expect(paneWidth, lessThanOrEqualTo(previousWidth), reason: '$ms ms');
@@ -638,7 +638,7 @@ void main() {
         expect(
           tester.getCenter(_sidebar(SidebarItem.settings)).dy -
               tester.getCenter(manage).dy,
-          38,
+          40,
         );
         if (size == _medium) {
           final tooltip = tester.widget<f.Tooltip>(
@@ -872,7 +872,7 @@ void main() {
     expect(sidebarSourceOf('/library'), isNull);
   });
 
-  testWidgets('展开和 Compact 的导航项高 36，行距 38', (tester) async {
+  testWidgets('展开和 Compact 的导航项高 36，行距 40', (tester) async {
     final app = AppHarness(
       FakeFactory(FakeSource.new),
       style: AppPlatformStyle.fluent,
@@ -906,11 +906,11 @@ void main() {
         expect(tester.getSize(item).height, 36);
       }
       double y(Finder item) => tester.getCenter(item).dy;
-      expect(y(history) - y(library), 38);
-      expect(y(downloads) - y(history), 38);
+      expect(y(history) - y(library), 40);
+      expect(y(downloads) - y(history), 40);
       final sourceCenters = [y(sourceA), y(sourceB)]..sort();
-      expect(sourceCenters.last - sourceCenters.first, 38);
-      expect(y(settings) - y(sources), 38);
+      expect(sourceCenters.last - sourceCenters.first, 40);
+      expect(y(settings) - y(sources), 40);
     }
     await app.dispose(tester);
   });

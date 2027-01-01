@@ -228,13 +228,13 @@ class AppDialog<T> extends StatelessWidget {
         ...actions.where((a) => !primary(a) && a.label != context.l10n.cancel),
         ...actions.where((a) => !primary(a) && a.label == context.l10n.cancel),
       ];
-      // 宽度随内容（同 WinUI ContentDialog），最小 420 照画板、最大 548 照 WinUI；
+      // 宽度随内容（同 WinUI ContentDialog），最小 320、最大 548；
       // fluent_ui 的按钮行用 Expanded，会把对话框撑到最大宽，所以先按内容的固有宽度定宽。
       return Center(
         child: IntrinsicWidth(
           child: f.ContentDialog(
             constraints: const BoxConstraints(
-              minWidth: 420,
+              minWidth: 320,
               maxWidth: 548,
               maxHeight: 756,
             ),

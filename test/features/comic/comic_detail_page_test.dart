@@ -70,7 +70,7 @@ void main() {
     (widget) => widget is AppIconButton && widget.label == '返回',
   );
 
-  for (final (width, coverWidth) in [(1280.0, 160.0), (407.0, 92.0)]) {
+  for (final (width, coverWidth) in [(1280.0, 160.0), (383.0, 92.0)]) {
     final size = Size(width, 1200);
     final cover = find.byType(CoverImage);
     final actions = find.byKey(_fluentActions);

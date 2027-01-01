@@ -9,7 +9,7 @@ import '../../../l10n/l10n.dart';
 
 /// Windows 播放器加载出错（docs/design/windows.md「视频播放」，画板 19）。
 ///
-/// 视频区保持黑色；InfoBar 内嵌在顶部，四周留 16（同控件卡片），最大宽 900、靠左。
+/// 视频区保持黑色；InfoBar 内嵌在顶部，四周留 16（同控件卡片），最大宽 1000、靠左。
 class FluentPlayerError extends StatelessWidget {
   const FluentPlayerError({
     super.key,
