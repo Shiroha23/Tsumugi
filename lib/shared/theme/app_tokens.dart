@@ -150,6 +150,24 @@ class AppColors extends ThemeExtension<AppColors> {
   }
 }
 
+/// HIG「Typography › Tracking values」里 SF Pro 的字距（pt），从 11 号到 34 号。
+const _sfTracking = [
+  0.06, 0.0, -0.08, -0.15, -0.23, -0.31, -0.43, -0.44, -0.45, -0.45, -0.36, //
+  -0.26, -0.10, 0.07, 0.15, 0.22, 0.29, 0.38, 0.40, 0.40, 0.39, 0.41, 0.40, //
+  0.40,
+];
+
+/// iOS 上字号 [size] 的字距（docs/design/ios.md §1.3），其他平台为 0。
+///
+/// 系统给 SF Pro 的字距 Flutter 不会加。中文界面取一半：系统的中文没有英文收得紧，
+/// 而 Flutter 不能给同一段文字里的中文与英文设不同的字距。
+double appleTracking(BuildContext context, double size) {
+  if (AppPlatformStyle.of(context) != AppPlatformStyle.cupertino) return 0;
+  final sf = _sfTracking[(size.round() - 11).clamp(0, _sfTracking.length - 1)];
+  final latin = Localizations.maybeLocaleOf(context)?.languageCode == 'en';
+  return latin ? sf : sf / 2;
+}
+
 /// 页面内的字号层级（architecture §4.8「字体与字号」）。导航栏标题仍按平台。
 @immutable
 class AppTypography extends ThemeExtension<AppTypography> {
@@ -166,7 +184,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
   /// iOS 的 Dynamic Type 文本样式，Large 档（docs/design/ios.md §1.3）。
   /// [weightOf] 用于「粗体文字」。
-  /// 字距不设：HIG 的字距表只针对 SF Pro，界面以中文为主（本项目决定）。
+  /// 字距由 [of] 按语言加上，见 [appleTracking]。
   factory AppTypography.cupertino(
     AppColors colors, {
     FontWeight Function(FontWeight weight)? weightOf,
@@ -179,6 +197,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
     ]) => TextStyle(
       fontSize: size,
       height: line / size,
+      letterSpacing: 0,
       fontWeight: weightOf?.call(weight) ?? weight,
       color: color ?? colors.text,
     );
@@ -219,9 +238,24 @@ class AppTypography extends ThemeExtension<AppTypography> {
   /// 列表副文字与元数据：安卓为 13 次要色，其他平台同 [caption]。
   TextStyle get supporting => _supporting ?? caption;
 
-  static AppTypography of(BuildContext context) =>
-      Theme.of(context).extension<AppTypography>() ??
-      AppTypography.cupertino(AppColors.of(context));
+  static AppTypography of(BuildContext context) {
+    final type =
+        Theme.of(context).extension<AppTypography>() ??
+        AppTypography.cupertino(AppColors.of(context));
+    if (AppPlatformStyle.of(context) != AppPlatformStyle.cupertino) return type;
+    TextStyle track(TextStyle style) =>
+        style.copyWith(letterSpacing: appleTracking(context, style.fontSize!));
+    return AppTypography(
+      display: type.display,
+      pageTitle: track(type.pageTitle),
+      groupTitle: track(type.groupTitle),
+      coverTitle: track(type.coverTitle),
+      body: track(type.body),
+      caption: track(type.caption),
+      sectionTitle: track(type.sectionTitle),
+      supporting: track(type.supporting),
+    );
+  }
 
   @override
   AppTypography copyWith({

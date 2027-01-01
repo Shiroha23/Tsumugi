@@ -389,6 +389,7 @@ class _ReaderTitle extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 15,
+              letterSpacing: appleTracking(context, 15),
               height: 20 / 15,
               fontWeight: systemWeight(context, FontWeight.w600),
             ),

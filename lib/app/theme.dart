@@ -177,29 +177,31 @@ ThemeData buildTheme(
     ),
     useMaterial3: true,
   );
+  // Material 的文字样式自带字距（正文 0.25），iOS 上不要。
   TextStyle? weighted(TextStyle? style) => style?.copyWith(
-    fontWeight: weightOf(style.fontWeight ?? FontWeight.w400),
+    letterSpacing: 0,
+    fontWeight: boldText
+        ? boldTextWeight(style.fontWeight ?? FontWeight.w400)
+        : null,
   );
   final plain = base.textTheme;
-  final text = !boldText
-      ? plain
-      : TextTheme(
-          displayLarge: weighted(plain.displayLarge),
-          displayMedium: weighted(plain.displayMedium),
-          displaySmall: weighted(plain.displaySmall),
-          headlineLarge: weighted(plain.headlineLarge),
-          headlineMedium: weighted(plain.headlineMedium),
-          headlineSmall: weighted(plain.headlineSmall),
-          titleLarge: weighted(plain.titleLarge),
-          titleMedium: weighted(plain.titleMedium),
-          titleSmall: weighted(plain.titleSmall),
-          bodyLarge: weighted(plain.bodyLarge),
-          bodyMedium: weighted(plain.bodyMedium),
-          bodySmall: weighted(plain.bodySmall),
-          labelLarge: weighted(plain.labelLarge),
-          labelMedium: weighted(plain.labelMedium),
-          labelSmall: weighted(plain.labelSmall),
-        );
+  final text = TextTheme(
+    displayLarge: weighted(plain.displayLarge),
+    displayMedium: weighted(plain.displayMedium),
+    displaySmall: weighted(plain.displaySmall),
+    headlineLarge: weighted(plain.headlineLarge),
+    headlineMedium: weighted(plain.headlineMedium),
+    headlineSmall: weighted(plain.headlineSmall),
+    titleLarge: weighted(plain.titleLarge),
+    titleMedium: weighted(plain.titleMedium),
+    titleSmall: weighted(plain.titleSmall),
+    bodyLarge: weighted(plain.bodyLarge),
+    bodyMedium: weighted(plain.bodyMedium),
+    bodySmall: weighted(plain.bodySmall),
+    labelLarge: weighted(plain.labelLarge),
+    labelMedium: weighted(plain.labelMedium),
+    labelSmall: weighted(plain.labelSmall),
+  );
   final surface = tsumugiSurface(c, brightness);
   // 填充式输入框用 UnderlineInputBorder：浮动标签留在框内，不会压到上一个输入框的辅助文字。
   const fieldBorder = UnderlineInputBorder(

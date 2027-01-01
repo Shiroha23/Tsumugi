@@ -129,7 +129,7 @@ class CupertinoStatusView extends StatelessWidget {
     TextStyle style(FontWeight weight, Color color) => TextStyle(
       fontSize: 22,
       height: 26 / 22,
-      letterSpacing: 0,
+      letterSpacing: appleTracking(context, 22),
       fontWeight: systemWeight(context, weight),
       color: color,
     );

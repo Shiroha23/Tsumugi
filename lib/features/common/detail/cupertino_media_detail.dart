@@ -90,7 +90,11 @@ class _CupertinoDetailFrame extends StatelessWidget {
           DefaultTextStyle.merge(
             style: compact
                 ? type.pageTitle
-                : type.pageTitle.copyWith(fontSize: 28, height: 34 / 28),
+                : type.pageTitle.copyWith(
+                    fontSize: 28,
+                    letterSpacing: appleTracking(context, 28),
+                    height: 34 / 28,
+                  ),
             child: title,
           ),
           ...meta,

@@ -435,7 +435,7 @@ class _FilterGroup extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 17,
                   height: 22 / 17,
-                  letterSpacing: 0,
+                  letterSpacing: appleTracking(context, 17),
                   fontWeight: systemWeight(context, FontWeight.w600),
                   color: AppColors.of(context).textSecondary,
                 ),

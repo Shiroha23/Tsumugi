@@ -124,6 +124,7 @@ class NativeBarButtons extends StatelessWidget {
         style: TextStyle(
           fontFamily: appleSystemFont,
           fontSize: 17,
+          letterSpacing: appleTracking(context, 17),
           // 系统会随「粗体文字」加粗按钮的字。
           fontWeight: SystemBoldText.of(context)
               ? boldTextWeight(_textWeight)
@@ -441,6 +442,7 @@ class CupertinoBarButton extends StatelessWidget {
   static TextStyle _textStyle(BuildContext context, AppBarItem item) =>
       TextStyle(
         fontSize: 17,
+        letterSpacing: appleTracking(context, 17),
         fontWeight: systemWeight(
           context,
           item.prominent ? FontWeight.w600 : null,

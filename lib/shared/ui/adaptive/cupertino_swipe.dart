@@ -271,7 +271,7 @@ class _CupertinoSwipeActionState extends State<CupertinoSwipeAction>
                                 style: TextStyle(
                                   fontSize: 13,
                                   height: 15 / 13,
-                                  letterSpacing: 0,
+                                  letterSpacing: appleTracking(context, 13),
                                   fontWeight: systemWeight(
                                     context,
                                     FontWeight.w500,

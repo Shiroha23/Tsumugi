@@ -326,7 +326,11 @@ class _CupertinoStorageCard extends ConsumerWidget {
       _ => AppleColors.indigo,
     }.resolveFrom(context);
     final type = AppTypography.of(context);
-    final body = type.body.copyWith(fontSize: 17, height: 22 / 17);
+    final body = type.body.copyWith(
+      fontSize: 17,
+      letterSpacing: appleTracking(context, 17),
+      height: 22 / 17,
+    );
     final device = MediaQuery.sizeOf(context).shortestSide < 600
         ? 'iPhone'
         : 'iPad';

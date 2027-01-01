@@ -350,6 +350,7 @@ class _PadSidebar extends ConsumerWidget {
           text,
           style: TextStyle(
             fontSize: 17,
+            letterSpacing: appleTracking(context, 17),
             height: 22 / 17,
             color: AppleColors.secondaryLabel.resolveFrom(context),
           ),
@@ -524,6 +525,7 @@ class _PadRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 17,
+                    letterSpacing: appleTracking(context, 17),
                     height: 22 / 17,
                     color: AppColors.of(context).text,
                   ),
@@ -535,6 +537,7 @@ class _PadRow extends StatelessWidget {
                     '$count',
                     style: TextStyle(
                       fontSize: 17,
+                      letterSpacing: appleTracking(context, 17),
                       height: 22 / 17,
                       color: AppleColors.secondaryLabel.resolveFrom(context),
                     ),
@@ -564,6 +567,7 @@ class _PadTabs extends StatelessWidget {
 
   static TextStyle _style(BuildContext context, bool selected) => TextStyle(
     fontSize: 15,
+    letterSpacing: appleTracking(context, 15),
     height: 20 / 15,
     fontWeight: systemWeight(
       context,

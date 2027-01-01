@@ -28,8 +28,11 @@ class CupertinoSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final body = AppTypography.of(context).body
-        .copyWith(fontSize: 17, height: 22 / 17);
+    final body = AppTypography.of(context).body.copyWith(
+      fontSize: 17,
+      letterSpacing: appleTracking(context, 17),
+      height: 22 / 17,
+    );
     final field = c.CupertinoSearchTextField(
       controller: controller,
       focusNode: focusNode,

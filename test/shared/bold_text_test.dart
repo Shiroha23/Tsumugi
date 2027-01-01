@@ -198,6 +198,107 @@ void main() {
     expect(find.byIcon(Icons.search_rounded), findsNothing);
   });
 
+  testWidgets('字距照 HIG：英文界面用原值，中文取一半，不带 Material 的 0.25', (tester) async {
+    for (final (locale, factor) in [('en', 1.0), ('zh', .5)]) {
+      await pump(
+        tester,
+        bold: false,
+        home: Builder(
+          builder: (context) => Localizations.override(
+            context: context,
+            locale: Locale(locale),
+            child: const Column(
+              children: [
+                CupertinoGroupRow(title: Text('行'), subtitle: Text('副')),
+                CupertinoSectionHeader(title: '区块'),
+                Text('默认'),
+              ],
+            ),
+          ),
+        ),
+      );
+      double? spacing(String text) => style(tester, text).letterSpacing;
+      expect(spacing('行'), -.43 * factor);
+      expect(spacing('副'), -.23 * factor);
+      expect(spacing('区块'), -.45 * factor);
+      expect(spacing('默认') ?? 0, 0);
+    }
+  });
+
+  testWidgets('彩色图标块里的图形不随粗体文字变粗，也不被图标块撑大', (tester) async {
+    const tile = CupertinoIconTile(
+      icon: Icons.history_rounded,
+      color: Colors.blue,
+    );
+    const home = Center(
+      child: Row(
+        children: [
+          tile,
+          AppIcon(Icons.history_rounded, key: ValueKey('plain')),
+        ],
+      ),
+    );
+    // 没有取到系统图形时画字体图标。
+    await pump(tester, bold: true, home: home);
+    final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
+    expect(icons.first.shadows, isNull);
+    expect(icons.last.shadows, hasLength(8));
+
+    // 不清掉的话，const 的图标不会按新的状态重建。
+    await tester.pumpWidget(const SizedBox());
+    SystemSymbols.debugAvailable = true;
+    addTearDown(SystemSymbols.debugReset);
+    // 平时的图形宽 108、粗的宽 54，以此区分画的是哪一套。
+    final png = <bool, Uint8List>{};
+    await tester.runAsync(() async {
+      for (final bold in [false, true]) {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawPaint(Paint()..color = Colors.black);
+        final image = await recorder.endRecording().toImage(
+          bold ? 54 : 108,
+          108,
+        );
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        png[bold] = data!.buffer.asUint8List();
+      }
+    });
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel(SystemSymbols.channelName),
+      (call) async => {'clock': png[(call.arguments as Map)['bold']]!},
+    );
+    await tester.runAsync(() async {
+      await SystemSymbols.load();
+      await SystemSymbols.load(bold: true);
+    });
+    await pump(tester, bold: true, home: home);
+    Finder symbol(Finder of) => find.descendant(
+      of: of,
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter != null,
+      ),
+    );
+    // 图标块 28，图形字号 21 × 0.75 = 15.75，居中。
+    expect(
+      symbol(find.byType(CupertinoIconTile)),
+      paints..something((method, arguments) {
+        if (method != #drawImageRect) return false;
+        expect(arguments[1], const Rect.fromLTWH(0, 0, 108, 108));
+        expect(
+          arguments[2],
+          rectMoreOrLessEquals(
+            const Rect.fromLTWH(6.125, 6.125, 15.75, 15.75),
+            epsilon: .001,
+          ),
+        );
+        return true;
+      }),
+    );
+    expect(
+      symbol(find.byKey(const ValueKey('plain'))),
+      paints..drawImageRect(source: const Rect.fromLTWH(0, 0, 54, 108)),
+    );
+  });
+
   testWidgets('控件库写死字体名的弹窗仍强制加粗', (tester) async {
     await pump(
       tester,

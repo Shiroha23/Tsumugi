@@ -5,6 +5,7 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive/adaptive.dart';
+import '../theme/app_tokens.dart';
 import 'bold_text.dart';
 import 'cupertino_large_title.dart';
 import 'cupertino_layout.dart';
@@ -234,7 +235,7 @@ class _CupertinoSearchScaffoldState extends State<CupertinoSearchScaffold>
         style: theme.textTheme.titleLarge?.copyWith(
           fontSize: 34,
           height: 41 / 34,
-          letterSpacing: 0,
+          letterSpacing: appleTracking(context, 34),
           fontWeight: systemWeight(context, FontWeight.w700),
           color: theme.colorScheme.onSurface,
         ),
