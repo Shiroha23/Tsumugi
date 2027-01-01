@@ -58,6 +58,10 @@ const _allowed = {
     '^[\\s\u3000\u00a0\ufeff]+',
     '[\\s\u3000\u00a0\ufeff]+\$',
   },
+  // 识别中文字符的范围，不是界面文字。
+  'lib/shared/ui/bold_text.dart': {
+    r'[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+',
+  },
   // 量行高用的字。
   'lib/features/novel/reader/novel_reader_page.dart': {'章'},
   // 程序错误与日志。
