@@ -1255,13 +1255,18 @@ class _CupertinoNotice extends StatelessWidget {
       color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
         context,
       ),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: const BorderRadius.all(CupertinoGroup.radius),
     ),
     child: Row(
       children: [
         Expanded(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 4, 10),
+            padding: EdgeInsets.fromLTRB(
+              CupertinoGroup.inset,
+              14,
+              action == null ? CupertinoGroup.inset : 4,
+              14,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 10,
@@ -1279,7 +1284,8 @@ class _CupertinoNotice extends StatelessWidget {
           ),
         ),
         if (action case final action?)
-          Padding(padding: const EdgeInsets.only(right: 4), child: action),
+          // 图标按钮比图标宽，少留一些，图标右缘与列表行的右内边距对齐。
+          Padding(padding: const EdgeInsets.only(right: 10), child: action),
       ],
     ),
   );
