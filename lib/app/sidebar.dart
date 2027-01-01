@@ -88,6 +88,11 @@ final railCollapsedProvider = NotifierProvider<RailCollapsed, bool>(
   RailCollapsed.new,
 );
 
+/// Windows ≥ 1008 时用户是否把导航窗格收成了图标条；只在本次运行内有效。
+final fluentPaneCollapsedProvider = NotifierProvider<RailCollapsed, bool>(
+  RailCollapsed.new,
+);
+
 class RailCollapsed extends Notifier<bool> {
   @override
   bool build() => false;
@@ -176,15 +181,27 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       _useReducedPane ? _fadeView : _nativeView;
   final _paneScroll = ScrollController();
   final _indicatorAnchors = <Key, GlobalKey>{};
-  void _togglePane() => _view.currentState?.togglePane();
+  void _togglePane() {
+    if (fluentPaneMode(context) == f.PaneDisplayMode.expanded) {
+      ref.read(fluentPaneCollapsedProvider.notifier).toggle();
+    } else {
+      _view.currentState?.togglePane();
+    }
+  }
+
   bool _dismissPane() {
     final view = _view.currentState;
-    if (view == null || !view.isPaneOpen) return false;
+    if (view == null ||
+        view.displayMode == f.PaneDisplayMode.expanded ||
+        !view.isPaneOpen) {
+      return false;
+    }
     view.closePane();
     return true;
   }
 
-  late final _captionActions = (toggle: _togglePane, dismiss: _dismissPane);
+  WindowPaneActions _captionActions(bool enabled) =>
+      (toggle: _togglePane, dismiss: _dismissPane, enabled: enabled);
   WindowPaneToggleController? _captionToggle;
   WindowSearchController? _captionSearch;
   late final _search = TextEditingController(
@@ -207,7 +224,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final ownFocus = _ownFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (captionToggle?.attached == true &&
-          captionToggle!.value == _captionActions) {
+          captionToggle!.value?.toggle == _togglePane) {
         captionToggle.value = null;
       }
       if (captionSearch?.attached == true &&
@@ -455,27 +472,30 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final selectedSource = sidebarSourceOf(location);
     final sources = ref.watch(exploreSourcesProvider).value ?? const [];
 
-    final mode = fluentPaneMode(context);
+    final wide = fluentPaneMode(context) == f.PaneDisplayMode.expanded;
+    final captionScope = WindowCaptionScope.maybeOf(context);
+    final captionToggle = captionScope?.paneToggle;
+    final toggleInCaption = captionToggle != null;
+    // 没有自定义标题栏时窗格里不放切换按钮，宽窗口始终展开。
+    final mode =
+        wide && toggleInCaption && ref.watch(fluentPaneCollapsedProvider)
+        ? f.PaneDisplayMode.compact
+        : fluentPaneMode(context);
     final fluent = f.FluentTheme.of(context);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    _useReducedPane = reduce && mode != f.PaneDisplayMode.expanded;
+    _useReducedPane = reduce && !wide;
     final indicatorColor = fluent.accentColor.defaultBrushFor(
       fluent.brightness,
     );
-    final captionScope = WindowCaptionScope.maybeOf(context);
-    final captionToggle = captionScope?.paneToggle;
     final captionSearch = _captionSearch = captionScope?.search;
-    final toggleInCaption =
-        captionToggle != null && mode != f.PaneDisplayMode.expanded;
     final current = ModalRoute.isCurrentOf(context) ?? true;
     if (captionToggle != null) {
       _captionToggle = captionToggle;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !captionToggle.attached) return;
-        if (current && toggleInCaption) {
-          captionToggle.value = _captionActions;
-        } else if (captionToggle.value == _captionActions) {
-          captionToggle.value = null;
+        // 对话框打开时按钮停用但仍显示；被别的页面盖住时由那个页面的侧栏接手。
+        if (current || captionToggle.value?.toggle == _togglePane) {
+          captionToggle.value = _captionActions(current);
         }
       });
     }
@@ -658,7 +678,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             color: indicatorColor,
             child: f.NavigationView(
               key: _view,
-              compactPaneUsesOverlay: true,
+              compactPaneUsesOverlay: !wide,
               contentShape: const RoundedRectangleBorder(),
               onOpenSearch: _openSearch,
               paneBodyBuilder: (_, _) => Focus(
@@ -690,9 +710,8 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                 selected: index,
                 items: items,
                 footerItems: footer,
-                toggleable: mode != f.PaneDisplayMode.expanded,
-                toggleButton:
-                    toggleInCaption || mode == f.PaneDisplayMode.expanded
+                toggleable: !wide,
+                toggleButton: toggleInCaption || wide
                     ? null
                     : KeyTipScope.wrap(
                         context,

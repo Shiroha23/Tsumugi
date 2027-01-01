@@ -87,7 +87,12 @@ class WindowCaptionScope extends InheritedWidget {
       caption != oldWidget.caption;
 }
 
-typedef WindowPaneActions = ({VoidCallback toggle, bool Function() dismiss});
+/// [enabled] 为假时（对话框打开）按钮仍显示，但停用。
+typedef WindowPaneActions = ({
+  VoidCallback toggle,
+  bool Function() dismiss,
+  bool enabled,
+});
 
 class WindowPaneToggleController extends ValueNotifier<WindowPaneActions?> {
   WindowPaneToggleController() : super(null);

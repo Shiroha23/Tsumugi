@@ -486,6 +486,15 @@ class NavigationViewState extends State<NavigationView> {
   @override
   void didUpdateWidget(NavigationView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.compactPaneUsesOverlay != oldWidget.compactPaneUsesOverlay) {
+      // Tsumugi: a pane opened as a temporary overlay does not stay open as an
+      // inline pane, and the other way around.
+      _compactOverlayOpen = false;
+      _compactOverlayClosing = false;
+      PageStorage.of(
+        context,
+      ).writeState(context, false, identifier: 'compactOverlayOpen');
+    }
     if (widget.pane?.scrollController != oldWidget.pane?.scrollController) {
       if (widget.pane?.scrollController != null) {
         _paneScrollController?.dispose();
@@ -738,7 +747,24 @@ class NavigationViewState extends State<NavigationView> {
     } else {
       _displayMode = paneDisplayMode;
     }
-    if (_displayMode != previousMode) _compactOverlayClosing = false;
+    if (_displayMode != previousMode) {
+      _compactOverlayClosing = false;
+      // Tsumugi: collapsing an inline expanded pane to the icon strip keeps the
+      // expanded items until the width animation ends, like the overlay does.
+      if (previousMode == PaneDisplayMode.expanded &&
+          _displayMode == PaneDisplayMode.compact &&
+          !widget.compactPaneUsesOverlay &&
+          pane?.customPane == null) {
+        _compactOverlayOpen = false;
+        PageStorage.of(
+          context,
+        ).writeState(context, false, identifier: 'compactOverlayOpen');
+        _compactOverlayClosing =
+            (NavigationPaneTheme.of(context).animationDuration ??
+                Duration.zero) >
+            Duration.zero;
+      }
+    }
   }
 
   /// Builds the navigation view with adaptive layout based on display mode.
@@ -970,7 +996,6 @@ class NavigationViewState extends State<NavigationView> {
         !widget.compactPaneUsesOverlay && constraints.maxWidth / 2.5 > openSize;
 
     if (noOverlayRequired) {
-      _compactOverlayClosing = false;
       return Column(
         children: [
           ?widget.titleBar,
@@ -981,15 +1006,23 @@ class NavigationViewState extends State<NavigationView> {
                   controller: paneScrollController,
                   hasTitleBar: widget.titleBar != null,
                   child: () {
-                    if (_compactOverlayOpen) {
+                    if (_compactOverlayOpen || _compactOverlayClosing) {
                       return Mica(
                         key: _overlayKey,
                         backgroundColor: theme.backgroundColor,
-                        child: _OpenNavigationPane(
-                          theme: theme,
-                          pane: pane,
-                          initiallyOpen: true,
-                          onAnimationEnd: _animationEndCallback,
+                        // Tsumugi: the overlay is clipped by its Acrylic; the
+                        // inline pane needs its own clip while it narrows.
+                        child: ClipRect(
+                          clipBehavior: _compactOverlayClosing
+                              ? Clip.hardEdge
+                              : Clip.none,
+                          child: _OpenNavigationPane(
+                            theme: theme,
+                            pane: pane,
+                            initiallyOpen: true,
+                            closing: _compactOverlayClosing,
+                            onAnimationEnd: _compactOverlayAnimationEnd,
+                          ),
                         ),
                       );
                     } else {

@@ -264,7 +264,7 @@ void main() {
           '导航菜单',
         );
         final bounds = tester.getRect(toggle);
-        expect(bounds, const Rect.fromLTWH(4, 0, 40, 48));
+        expect(bounds, const Rect.fromLTWH(4, 2, 40, 44));
         // ☰ 与标志、标题同在 48 高标题栏的竖直中线上。
         expect(
           tester.getCenter(find.byIcon(f.WindowsIcons.global_nav_button)).dy,
@@ -276,7 +276,7 @@ void main() {
           _ltrb(tester.getRect(search)),
         ]);
         final mark = find.byType(FluentAppMark);
-        expect(tester.getTopLeft(mark).dx, 56);
+        expect(tester.getTopLeft(mark).dx, 60);
         expect(find.byType(f.PaneToggleButton), findsNothing);
         // 搜索只在标题栏，图标条里没有放大镜。
         expect(find.byIcon(f.WindowsIcons.search), findsOneWidget);
@@ -315,9 +315,12 @@ void main() {
 
         tester.view.physicalSize = const Size(1280, 800);
         await tester.pumpAndSettle();
-        expect(toggle, findsNothing);
-        expect(tester.getTopLeft(mark).dx, 16);
-        expect(interactiveRects(), [_ltrb(tester.getRect(search))]);
+        expect(tester.getRect(toggle), bounds);
+        expect(tester.getTopLeft(mark).dx, 60);
+        expect(interactiveRects(), [
+          _ltrb(bounds),
+          _ltrb(tester.getRect(search)),
+        ]);
         expect(find.byType(f.PaneToggleButton), findsNothing);
         await app.dispose(tester);
       },
@@ -391,8 +394,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(mark, findsNothing);
     final box = tester.getRect(search);
-    expect(box.left, greaterThanOrEqualTo(44));
+    expect(box.left, 60);
     expect(box.right, 420 - 138 - 48);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('宽窗口的导航切换按钮把窗格收成图标条，内容区跟着变宽，本次运行内保留', (tester) async {
+    final app = await _pump(tester, const Size(1280, 800), captionCalls: []);
+    final toggle = _captionToggle();
+    final label = find.descendant(
+      of: _sidebar(SidebarItem.library),
+      matching: find.text('收藏'),
+    );
+    final icon = find.descendant(
+      of: _sidebar(SidebarItem.library),
+      matching: find.byType(Icon),
+    );
+    double left() => tester.getTopLeft(find.byType(WindowLayer).first).dx;
+    final iconLeft = tester.getTopLeft(icon).dx;
+    expect(toggle, findsOneWidget);
+    expect(left(), 320);
+
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    // 收窄途中内容区贴着窗格，文字由窗格裁剪，图标不动。
+    expect(left(), inExclusiveRange(48, 320));
+    expect(label, findsOneWidget);
+    expect(tester.getTopLeft(icon).dx, iconLeft);
+    final clip = find
+        .ancestor(
+          of: label,
+          matching: find.byWidgetPredicate(
+            (w) => w is ClipRect && w.clipBehavior == Clip.hardEdge,
+          ),
+        )
+        .evaluate()
+        .map((e) => tester.getRect(find.byWidget(e.widget)).right);
+    expect(clip, contains(left()));
+    await tester.pumpAndSettle();
+    expect(left(), 48);
+    expect(label, findsNothing);
+    expect(tester.getTopLeft(icon).dx, iconLeft);
+
+    // Esc 与切换页面不会改变收起状态；窗口变窄再变宽也保留。
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(_sidebar(SidebarItem.history));
+    await tester.pumpAndSettle();
+    expect(left(), 48);
+    tester.view.physicalSize = const Size(900, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(left(), 48);
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+    expect(left(), 48);
+
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(left(), inExclusiveRange(48, 320));
+    await tester.pumpAndSettle();
+    expect(left(), 320);
+    expect(label, findsOneWidget);
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 

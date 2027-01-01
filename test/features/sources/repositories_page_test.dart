@@ -144,7 +144,7 @@ void main() {
   testWidgets('Fluent 从源管理进入仓库空页，标题栏返回源管理', (tester) async {
     final router = await _pumpFluent(tester);
     expect(router.state.uri.path, '/sources/manage/repositories');
-    expect(tester.getTopLeft(_captionBack).dy, 0);
+    expect(tester.getTopLeft(_captionBack).dy, 2);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(find.widgetWithText(f.HyperlinkButton, '源管理'), findsOneWidget);
     expect(find.widgetWithText(f.Button, '检查更新'), findsOneWidget);

@@ -32,6 +32,10 @@
 
 [`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 和 [`pane.dart`](lib/src/controls/navigation/navigation_view/pane.dart) 在 Compact 浮层收起时保留 Acrylic、阴影、描边和展开的导航项布局。浮层宽度逐帧缩到 48 px，超出当前宽度的内容由浮层裁剪，搜索行按展开宽度布局、保持搜索框，不在收起中途换成放大镜。宽度动画结束后切换到同宽的 Mica 图标条。零时长时立即切换。对应 [Windows 设计文档 §7](../../docs/design/windows.md#7-动效) 的 `OpenCompactOverlayLeft` → `ClosedCompactLeft`。
 
+## 常驻展开窗格收成图标条
+
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中，显示模式由 `expanded` 直接换成 `compact` 且 `compactPaneUsesOverlay` 为 `false` 时，收窄期间保留展开的导航项布局，由窗格逐帧裁剪，宽度动画结束后再换成图标条；内容区跟着窗格变宽。原版在第一帧就换成图标条。`compactPaneUsesOverlay` 改变时（窗口跨过 1008），临时展开的窗格随之关闭。对应 [Windows 设计文档 §3](../../docs/design/windows.md#3-外壳) 宽窗口的导航切换按钮。
+
 ## 升级步骤
 
 1. 从新版 pub 缓存重新复制 `lib/`、`assets/`、`fonts/`、`LICENSE`、`pubspec.yaml` 和 `l10n.yaml`，并检查包是否新增了运行所需的资源。

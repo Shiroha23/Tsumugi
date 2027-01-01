@@ -20,6 +20,12 @@ constexpr DWORD kBackdrop = 38;  // DWMWA_SYSTEMBACKDROP_TYPE
 constexpr DWORD kDarkMode = 20;  // DWMWA_USE_IMMERSIVE_DARK_MODE
 constexpr int kMain = 2;        // DWMSBT_MAINWINDOW
 
+constexpr double kButtonWidth = 46;  // Effective pixels, as in lib/app.
+
+bool IsButton(WPARAM hit) {
+  return hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE;
+}
+
 bool ForceLegacy() {
 #ifdef TSUMUGI_BACKDROP_OVERRIDE
   wchar_t value[7] = {};
@@ -87,6 +93,12 @@ WindowChrome::WindowChrome(HWND window, HWND child,
       if (!dark) return result->Error("arguments", "Expected bool");
       dark_ = *dark;
       ApplyDarkMode();
+    } else if (method == "pressButton") {
+      const auto* button = std::get_if<int32_t>(call.arguments());
+      if (!button || !IsButton(*button)) {
+        return result->Error("arguments", "Expected window button");
+      }
+      PressButton(*button);
     } else if (method == "setCaption") {
       const auto* args = std::get_if<EncodableMap>(call.arguments());
       if (!args || !args->count(Value("height")) ||
@@ -143,15 +155,92 @@ void WindowChrome::SetCaption(double height,
   if (height_ > 0) {
     DwmSetWindowAttribute(window_, kBackdrop, &kMain, sizeof(kMain));
   }
+  // DWM draws its buttons at a fixed height. Without a system menu it draws none;
+  // WM_STYLECHANGING keeps the style off while the custom title bar is in use.
+  // The system menu must exist before that, or Windows never creates it.
+  GetSystemMenu(window_, FALSE);
+  const LONG_PTR style = GetWindowLongPtr(window_, GWL_STYLE);
+  SetWindowLongPtr(window_, GWL_STYLE,
+                   height_ > 0 ? style & ~WS_SYSMENU : style | WS_SYSMENU);
   const MARGINS margins = height_ > 0 ? MARGINS{-1, -1, -1, -1} : MARGINS{};
   if (FAILED(DwmExtendFrameIntoClientArea(window_, &margins))) {
     legacy_ = true;
     height_ = 0;
+    SetWindowLongPtr(window_, GWL_STYLE,
+                     GetWindowLongPtr(window_, GWL_STYLE) | WS_SYSMENU);
   }
   ApplyDarkMode();
   SetWindowPos(window_, nullptr, 0, 0, 0, 0,
                SWP_FRAMECHANGED | SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER |
                    SWP_NOACTIVATE);
+  hover_ = pressed_ = 0;
+  SendButtons();
+}
+
+int WindowChrome::ButtonAt(POINT screen) const {
+  if (pip_.active() || !PassToFrame(screen)) return 0;
+  RECT client{};
+  GetClientRect(window_, &client);
+  ScreenToClient(window_, &screen);
+  const double from_right =
+      (client.right - screen.x) / (GetDpiForWindow(window_) / 96.0);
+  if (from_right <= 0) return 0;
+  if (from_right <= kButtonWidth) return HTCLOSE;
+  if (from_right <= 2 * kButtonWidth) return HTMAXBUTTON;
+  if (from_right <= 3 * kButtonWidth) return HTMINBUTTON;
+  return 0;
+}
+
+void WindowChrome::SetButtons(int hover, int pressed) {
+  if (hover_ == hover && pressed_ == pressed) return;
+  hover_ = hover;
+  pressed_ = pressed;
+  SendButtons();
+}
+
+void WindowChrome::SendButtons() {
+  channel_.InvokeMethod(
+      "windowButtons",
+      std::make_unique<Value>(EncodableMap{
+          {Value("hover"), Value(hover_)},
+          {Value("pressed"), Value(pressed_)},
+          {Value("maximized"), Value(IsZoomed(window_) != FALSE)}}));
+}
+
+void WindowChrome::PressButton(int button) {
+  if (button == HTCLOSE) {
+    PostMessage(window_, WM_CLOSE, 0, 0);
+  } else if (button == HTMINBUTTON) {
+    PostMessage(window_, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+  } else {
+    PostMessage(window_, WM_SYSCOMMAND,
+                IsZoomed(window_) ? SC_RESTORE : SC_MAXIMIZE, 0);
+  }
+}
+
+void WindowChrome::ShowSystemMenu(POINT screen) {
+  const HMENU menu = GetSystemMenu(window_, FALSE);
+  if (!menu) return;
+  const bool zoomed = IsZoomed(window_) != FALSE;
+  const auto enable = [menu](UINT command, bool enabled) {
+    EnableMenuItem(menu, command,
+                   MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));
+  };
+  enable(SC_RESTORE, zoomed);
+  enable(SC_MOVE, !zoomed);
+  enable(SC_SIZE, !zoomed);
+  enable(SC_MINIMIZE, true);
+  enable(SC_MAXIMIZE, !zoomed);
+  enable(SC_CLOSE, true);
+  SetMenuDefaultItem(menu, SC_CLOSE, FALSE);
+  const int command =
+      TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y,
+                     0, window_, nullptr);
+  if (command == SC_CLOSE) {
+    PressButton(HTCLOSE);
+  } else if (command) {
+    PostMessage(window_, WM_SYSCOMMAND, command, 0);
+  }
 }
 
 bool WindowChrome::PassToFrame(POINT screen) const {
@@ -207,15 +296,58 @@ std::optional<LRESULT> WindowChrome::Handle(UINT message, WPARAM wp, LPARAM lp) 
     ApplyDarkMode();
     return 0;
   }
-  LRESULT hit = 0;
-  const BOOL handled = DwmDefWindowProc(window_, message, wp, lp, &hit);
-  if (message == WM_NCHITTEST) {
-    if (handled && !pip_.active() &&
-        (hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE)) {
-      return hit;
+  if (message == WM_STYLECHANGING && wp == static_cast<WPARAM>(GWL_STYLE)) {
+    // Leaving full screen restores all styles of an ordinary window.
+    reinterpret_cast<STYLESTRUCT*>(lp)->styleNew &= ~WS_SYSMENU;
+    return 0;
+  }
+  if (message == WM_SIZE) {
+    hover_ = pressed_ = 0;
+    SendButtons();
+    return std::nullopt;
+  }
+  if (message == WM_NCMOUSEMOVE) {
+    const int button = IsButton(wp) ? static_cast<int>(wp) : 0;
+    SetButtons(button, pressed_ == button ? pressed_ : 0);
+    if (!button) return std::nullopt;
+    TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE | TME_NONCLIENT, window_, 0};
+    TrackMouseEvent(&track);
+    return 0;
+  }
+  if (message == WM_NCMOUSELEAVE) {
+    SetButtons(0, 0);
+    return std::nullopt;
+  }
+  if (IsButton(wp)) {
+    // The default handling would draw the classic buttons.
+    if (message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) {
+      SetButtons(static_cast<int>(wp), static_cast<int>(wp));
+      return 0;
     }
-    // The system buttons are still there, hidden behind the picture.
+    if (message == WM_NCLBUTTONUP) {
+      const bool click = pressed_ == static_cast<int>(wp);
+      SetButtons(static_cast<int>(wp), 0);
+      if (click) PressButton(static_cast<int>(wp));
+      return 0;
+    }
+  }
+  if (!pip_.active()) {
+    if (wp == HTCAPTION && message == WM_NCRBUTTONDOWN) return 0;
+    if (wp == HTCAPTION && message == WM_NCRBUTTONUP) {
+      ShowSystemMenu(ScreenPoint(lp));
+      return 0;
+    }
+    if (message == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_KEYMENU &&
+        lp == VK_SPACE) {
+      POINT point{0, std::lround(height_ * GetDpiForWindow(window_) / 96.0)};
+      ClientToScreen(window_, &point);
+      ShowSystemMenu(point);
+      return 0;
+    }
+  }
+  if (message == WM_NCHITTEST) {
     POINT point = ScreenPoint(lp);
+    if (const int button = ButtonAt(point)) return button;
     const LRESULT edge = DefWindowProc(window_, message, wp, lp);
     if (edge >= HTLEFT && edge <= HTBOTTOMRIGHT) return edge;
     if (pip_.active()) return pip_.HitTestTop(point);
@@ -224,6 +356,5 @@ std::optional<LRESULT> WindowChrome::Handle(UINT message, WPARAM wp, LPARAM lp) 
     if (!IsZoomed(window_) && point.y < ResizeHeight(window_)) return HTTOP;
     return HTCAPTION;
   }
-  if (handled) return hit;
   return std::nullopt;
 }
