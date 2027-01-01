@@ -282,7 +282,6 @@ class FluentSidebarHeader extends StatefulWidget {
 class _FluentSidebarHeaderState extends State<FluentSidebarHeader> {
   static const _height = 40.0;
   bool? _shown;
-  bool _reduced = false;
 
   @override
   void didChangeDependencies() {
@@ -302,14 +301,17 @@ class _FluentSidebarHeaderState extends State<FluentSidebarHeader> {
     final shown = widget.compact
         ? view.isCompactOverlayOpen
         : view.displayMode != f.PaneDisplayMode.compact;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    // 减弱动态效果期间不动动画；关掉它以后要先对齐到当前状态。
-    final first = _shown == null || (_reduced && !reduced);
-    _reduced = reduced;
-    if (shown == _shown && !first) return;
+    if (shown == _shown) return;
+    final first = _shown == null;
     _shown = shown;
-    if (reduced) return;
     final motion = widget.motion;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // 此时不用动画值，但要先对齐：运行中关掉「减弱动态效果」后会直接用它。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) motion.value = _shown! ? 1 : 0;
+      });
+      return;
+    }
     if (first) {
       motion.value = shown ? 1 : 0;
     } else if (shown) {

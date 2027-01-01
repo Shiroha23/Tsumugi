@@ -34,7 +34,7 @@
 
 ## 常驻展开窗格收成图标条
 
-[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中，显示模式由 `expanded` 直接换成 `compact` 且 `compactPaneUsesOverlay` 为 `false` 时，收窄期间保留展开的导航项布局，由窗格逐帧裁剪，宽度动画结束后再换成图标条；内容区跟着窗格变宽。原版在第一帧就换成图标条。`compactPaneUsesOverlay` 改变时（窗口跨过 1008），临时展开的窗格随之关闭。对应 [Windows 设计文档 §3](../../docs/design/windows.md#3-外壳) 宽窗口的导航切换按钮。
+[`view.dart`](lib/src/controls/navigation/navigation_view/view.dart) 中，显示模式由 `expanded` 直接换成 `compact` 且 `compactPaneUsesOverlay` 为 `false` 时，收窄期间保留展开的导航项布局，由窗格逐帧裁剪，宽度动画结束后再换成图标条；内容区跟着窗格变宽。原版在第一帧就换成图标条。`compactPaneUsesOverlay` 改变时（窗口跨过 1008），临时展开的窗格随之关闭。对应 [Windows 设计文档 §3](../../docs/design/windows.md#3-外壳) 宽窗口的导航切换按钮。动画时长为零（减弱动态效果）时，结束回调在构建途中触发，改为下一帧再重建。
 
 ## 控件数值照 WinUI 3
 
