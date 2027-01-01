@@ -11,6 +11,7 @@ import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
 import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
+import '../../shared/ui/cupertino_large_title.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
 import '../downloads/downloads_view.dart' show formatBytes, listenDownloadUsage;
@@ -76,7 +77,8 @@ class _CupertinoMePage extends ConsumerWidget {
       ),
     );
     final sync = ref.watch(syncStatusProvider).value;
-    final sidebar = CupertinoPadScope.of(context)?.sidebar ?? false;
+    final pad = CupertinoPadScope.of(context);
+    final sidebar = pad?.sidebar ?? false;
     Widget row(
       IconData icon,
       Color color,
@@ -94,6 +96,8 @@ class _CupertinoMePage extends ConsumerWidget {
       // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
       title: sidebar ? context.l10n.settings : context.l10n.me,
       root: true,
+      // 大标题下方已有 8，第一组紧跟其后，与系统「设置」首页一样（ios.md §5.11）。
+      top: pad == null && CupertinoLargeTitlePage.fits(context) ? 0 : 16,
       children: [
         if (!sidebar)
           CupertinoGroup(
