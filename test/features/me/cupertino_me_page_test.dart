@@ -12,6 +12,8 @@ void main() {
   // 出处见 docs/design/ios.md §5.11。
   for (final (name, size, gap) in [
     ('竖屏：第一组紧跟大标题下方的 8', const Size(390, 844), 8.0),
+    ('iPad 竖屏：与 iPhone 相同', const Size(820, 1180), 8.0),
+    ('iPad 横屏：与 iPhone 相同', const Size(1180, 820), 8.0),
     ('横屏没有大标题：第一组距导航栏 16', const Size(844, 390), null),
   ]) {
     testWidgets(name, (tester) async {
@@ -28,7 +30,7 @@ void main() {
       final group = tester.getRect(inPage(find.byType(CupertinoGroup)).first);
       if (gap != null) {
         final title = tester
-            .widgetList<Text>(inPage(find.text('我的')))
+            .widgetList<Text>(inPage(find.textContaining(RegExp('我的|设置'))))
             .firstWhere((text) => (text.style?.fontSize ?? 34) >= 34);
         final bottom = tester.getRect(find.byWidget(title)).bottom;
         expect(group.top - bottom, closeTo(gap, .5));

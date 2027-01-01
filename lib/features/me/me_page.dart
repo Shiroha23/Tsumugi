@@ -77,8 +77,7 @@ class _CupertinoMePage extends ConsumerWidget {
       ),
     );
     final sync = ref.watch(syncStatusProvider).value;
-    final pad = CupertinoPadScope.of(context);
-    final sidebar = pad?.sidebar ?? false;
+    final sidebar = CupertinoPadScope.of(context)?.sidebar ?? false;
     Widget row(
       IconData icon,
       Color color,
@@ -97,7 +96,7 @@ class _CupertinoMePage extends ConsumerWidget {
       title: sidebar ? context.l10n.settings : context.l10n.me,
       root: true,
       // 大标题下方已有 8，第一组紧跟其后，与系统「设置」首页一样（ios.md §5.11）。
-      top: pad == null && CupertinoLargeTitlePage.fits(context) ? 0 : 16,
+      top: CupertinoLargeTitlePage.fits(context) ? 0 : 16,
       children: [
         if (!sidebar)
           CupertinoGroup(
