@@ -105,6 +105,14 @@ import 'package:flutter/widgets.dart';
 /// until the app restarted (flutter/flutter#190357, flutter/flutter#194541).
 /// So the portal shows only while it draws, and with semantics on, only
 /// while the native view is where the semantics tree reaches it.
+///
+/// **One per route (Tsumugi patch).** The engine checks what follows a native
+/// view against every native view before it. So one empty native view that
+/// covers the screen, before the first native view a route paints, does for
+/// the whole route what one before each did. The hairline isn't needed then
+/// either, and without it a native view that no Flutter content follows needs
+/// no overlay (TSUMUGI_PATCHES.md). Which one is first is decided as each
+/// frame is put together ([_LeadingSentinelLayer]), which goes in paint order.
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
   const CNSliceBridge({super.key, required this.child});
@@ -175,7 +183,28 @@ class CNSliceBridge extends StatefulWidget {
     for (final count in clips.values) {
       if (count > most) most = count;
     }
+    // Tsumugi patch: two more, for the one before the next route's native
+    // views and the one after this route's content.
+    most += 2;
     return most > _spareCap ? _spareCap : most;
+  }
+
+  /// Tsumugi patch: a spare, if one is ready, so a transition has its empty
+  /// native view from its first frame.
+  static UiKitViewController? _takeSpare() {
+    if (_spareExits.isEmpty) return null;
+    scheduleMicrotask(_fillSpares);
+    return _spareExits.removeLast();
+  }
+
+  /// Tsumugi patch: lets go of one taken with [_takeSpare] or created.
+  static void _release(UiKitViewController? controller) {
+    if (controller == null) return;
+    if (_roundedClipEngine) {
+      _giveBackExits([controller]);
+    } else {
+      controller.dispose();
+    }
   }
 
   static void _fillSpares() {
@@ -249,8 +278,83 @@ class CNSliceBridge extends StatefulWidget {
   State<CNSliceBridge> createState() => _CNSliceBridgeState();
 }
 
+/// Tsumugi patch: the empty native view the views of one route share while
+/// they bridge. It goes before the first of them that is painted.
+class _RouteLead {
+  _RouteLead._(this._route);
+
+  static final Map<ModalRoute<dynamic>, _RouteLead> _byRoute = {};
+
+  final ModalRoute<dynamic> _route;
+  final Set<_CNSliceBridgeState> _users = {};
+
+  /// Null until it is ready: the hairlines cover the frames until then.
+  UiKitViewController? sentinel;
+  bool _requested = false;
+
+  /// The scene it was last placed in.
+  ui.SceneBuilder? _scene;
+
+  static _RouteLead? join(
+    ModalRoute<dynamic>? route,
+    _CNSliceBridgeState user,
+  ) {
+    if (route == null) return null;
+    return _byRoute.putIfAbsent(route, () => _RouteLead._(route))
+      .._users.add(user);
+  }
+
+  void leave(_CNSliceBridgeState user) {
+    if (!_users.remove(user) || _users.isNotEmpty) return;
+    _byRoute.remove(_route);
+    CNSliceBridge._release(sentinel);
+    sentinel = null;
+    _scene = null;
+  }
+
+  void request() {
+    if (_requested) return;
+    _requested = true;
+    sentinel = CNSliceBridge._takeSpare();
+    if (sentinel == null) scheduleMicrotask(_create);
+  }
+
+  void _create() {
+    PlatformViewsService.initUiKitView(
+          id: platformViewsRegistry.getNextPlatformViewId(),
+          viewType: 'CNSliceSentinel',
+          layoutDirection: TextDirection.ltr,
+        )
+        .then((controller) {
+          if (_users.isEmpty) {
+            controller.dispose();
+            return;
+          }
+          sentinel = controller;
+          for (final user in _users) {
+            user._onChanged();
+          }
+        })
+        .catchError((Object _) {
+          // No native side (a test, an older build): the hairlines alone.
+        });
+  }
+
+  /// Whether the layer asking is the first of this route in the scene
+  /// [builder] makes. Layers are added to a scene in paint order, so that is
+  /// the one before every other native view of the route.
+  bool claim(ui.SceneBuilder builder) {
+    if (identical(builder, _scene)) return false;
+    _scene = builder;
+    return true;
+  }
+}
+
 class _CNSliceBridgeState extends State<CNSliceBridge> {
   ModalRoute<dynamic>? _route;
+
+  /// Tsumugi patch: shared by the views of [_route].
+  _RouteLead? _lead;
 
   /// The route's own animation: while it runs, an opaque route shows the
   /// page under it too (a push, a pop, a back swipe), so the bridge is
@@ -348,7 +452,11 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 
   /// Whether the portal would draw if the semantics tree reached the view.
-  bool get _wouldDraw => _bridges || _covered;
+  bool get _wouldDraw => _needsHairline || _covered;
+
+  /// Tsumugi patch: whether the view bridges before the empty native view of
+  /// its route is ready.
+  bool get _needsHairline => _bridges && _lead?.sentinel == null;
 
   /// Whether the semantics tree reaches the view from the overlay its portal
   /// draws in: not in a hidden tab, not faded out, not scrolled away. True
@@ -383,11 +491,6 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     }
     return true;
   }
-
-  /// The empty native view placed before the view while it bridges,
-  /// created the first time it does.
-  UiKitViewController? _sentinel;
-  bool _sentinelRequested = false;
 
   /// The empty native view placed after the route's content while a route
   /// over it shows, created the first time one does.
@@ -434,11 +537,6 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     return count;
   }
 
-  void _createSentinel() {
-    _sentinelRequested = true;
-    _createSentinelView((controller) => _sentinel = controller);
-  }
-
   void _createRouteSentinel() {
     _routeSentinelRequested = true;
     _createSentinelView((controller) => _routeSentinel = controller);
@@ -475,6 +573,10 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     final route = ModalRoute.of(context);
     if (!CNSliceBridge._live.containsKey(this) || route != _route) {
       _route = route;
+      // Tsumugi patch.
+      final left = _lead;
+      _lead = _RouteLead.join(route, this);
+      left?.leave(this);
       _watchAnimations(route);
       CNSliceBridge._live[this] = route;
       CNSliceBridge._changed();
@@ -503,13 +605,14 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
 
   @override
   void dispose() {
-    _sentinel?.dispose();
-    _sentinel = null;
-    _routeSentinel?.dispose();
-    _routeSentinel = null;
     _watchAnimations(null);
     CNSliceBridge._changes.removeListener(_onChanged);
     CNSliceBridge._live.remove(this);
+    // Tsumugi patch: given back as the ones after clips are.
+    _lead?.leave(this);
+    _lead = null;
+    CNSliceBridge._release(_routeSentinel);
+    _routeSentinel = null;
     CNSliceBridge._giveBackExits(_exits);
     _exits.clear();
     CNSliceBridge._changed();
@@ -521,9 +624,16 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 
   bool get _bridges {
-    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
     final route = _route;
     if (route == null || (route.opaque && !_routeInTransition)) return false;
+    return _overLiveViews;
+  }
+
+  /// Whether the view bridges whenever its route shows the routes under it.
+  bool get _overLiveViews {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
+    final route = _route;
+    if (route == null) return false;
     var below = 0;
     for (final other in CNSliceBridge._live.values) {
       if (other != route && ++below >= 2) return true;
@@ -555,17 +665,20 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     final screen = view == null
         ? Size.zero
         : view.physicalSize / view.devicePixelRatio;
-    final bridges = _bridges && !screen.isEmpty;
-    if (bridges && !_sentinelRequested) {
-      _sentinelRequested = true;
-      scheduleMicrotask(_createSentinel);
+    // Tsumugi patch: asked for before the route slides, so the first back
+    // swipe doesn't wait for it. A first route never slides over another.
+    if (_bridges || (_overLiveViews && !(_route?.isFirst ?? true))) {
+      _lead?.request();
     }
+    final sentinelId = _bridges && !screen.isEmpty ? _lead?.sentinel?.id : null;
+    final hairline = _needsHairline && !screen.isEmpty;
     final closesClips = _closesClips && !screen.isEmpty;
     if (closesClips) _takeExits();
     final Widget child = _SliceBridge(
-      bridges: bridges,
+      bridges: hairline,
       screen: screen,
-      sentinelId: bridges ? _sentinel?.id : null,
+      lead: _lead,
+      sentinelId: sentinelId,
       exitIds: closesClips ? [for (final exit in _exits) exit.id] : null,
       onExitsNeeded: (count) => scheduleMicrotask(() => _needExits(count)),
       child: widget.child,
@@ -576,9 +689,11 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     final covers = _covered && _ownsRouteSentinel;
     if (covers && !_routeSentinelRequested) {
       _routeSentinelRequested = true;
-      scheduleMicrotask(_createRouteSentinel);
+      // Tsumugi patch: a spare first.
+      _routeSentinel = CNSliceBridge._takeSpare();
+      if (_routeSentinel == null) scheduleMicrotask(_createRouteSentinel);
     }
-    _portalDraws = (bridges || covers) && !_outOfSemantics;
+    _portalDraws = (hairline || covers) && !_outOfSemantics;
     if (_portalDraws && !portal.isShowing) {
       // In this frame: a controller can't be shown during a build once it is
       // attached, but the portal takes over the state of a new one.
@@ -588,7 +703,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     return OverlayPortal(
       controller: portal,
       overlayChildBuilder: (_) => _OverlayBridge(
-        bridges: bridges,
+        bridges: hairline,
         covers: covers && !screen.isEmpty,
         screen: screen,
         sentinelId: covers ? _routeSentinel?.id : null,
@@ -634,14 +749,20 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   const _SliceBridge({
     required this.bridges,
     required this.screen,
+    required this.lead,
     required this.sentinelId,
     required this.exitIds,
     required this.onExitsNeeded,
     required super.child,
   });
 
+  /// Whether to draw the hairline: the view bridges, and [sentinelId] isn't
+  /// ready.
   final bool bridges;
   final Size screen;
+  final _RouteLead? lead;
+
+  /// The empty native view of the route, while the view bridges.
   final int? sentinelId;
 
   /// The empty native views to place after the rounded clips around the
@@ -655,6 +776,7 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderSliceBridge(
     bridges: bridges,
     screen: screen,
+    lead: lead,
     sentinelId: sentinelId,
     exitIds: exitIds,
     onExitsNeeded: onExitsNeeded,
@@ -668,9 +790,37 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
     renderObject
       ..bridges = bridges
       ..screen = screen
+      ..lead = lead
       ..sentinelId = sentinelId
       ..exitIds = exitIds
       ..onExitsNeeded = onExitsNeeded;
+  }
+}
+
+/// Tsumugi patch: left before each native view of a route that bridges. Only
+/// the first one added to a scene places the empty native view of the route.
+///
+/// Decided then, not when painted: views behind repaint boundaries are
+/// painted separately, and not in the order they show in.
+class _LeadingSentinelLayer extends PlatformViewLayer {
+  _LeadingSentinelLayer(
+    this._lead, {
+    required super.rect,
+    required super.viewId,
+  });
+
+  final _RouteLead _lead;
+
+  /// Whether it placed the view in the last scene, for tests.
+  bool placed = false;
+
+  @override
+  bool get alwaysNeedsAddToScene => true;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    placed = _lead.claim(builder);
+    if (placed) super.addToScene(builder);
   }
 }
 
@@ -739,11 +889,13 @@ class _RenderSliceBridge extends RenderProxyBox {
   _RenderSliceBridge({
     required bool bridges,
     required Size screen,
+    required _RouteLead? lead,
     required int? sentinelId,
     required List<int>? exitIds,
     required this.onExitsNeeded,
   }) : _bridges = bridges,
        _screen = screen,
+       _lead = lead,
        _sentinelId = sentinelId,
        _exitIds = exitIds;
 
@@ -753,6 +905,13 @@ class _RenderSliceBridge extends RenderProxyBox {
   set exitIds(List<int>? value) {
     if (listEquals(value, _exitIds)) return;
     _exitIds = value;
+    markNeedsPaint();
+  }
+
+  _RouteLead? _lead;
+  set lead(_RouteLead? value) {
+    if (value == _lead) return;
+    _lead = value;
     markNeedsPaint();
   }
 
@@ -777,24 +936,31 @@ class _RenderSliceBridge extends RenderProxyBox {
   set screen(Size value) {
     if (value == _screen) return;
     _screen = value;
-    if (_bridges) markNeedsPaint();
+    if (_bridges || _sentinelId != null) markNeedsPaint();
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
     final sentinel = _sentinelId;
-    if (_bridges && sentinel != null && child != null) {
+    final lead = _lead;
+    if (sentinel != null && lead != null && child != null) {
       // Right before the native view, covering the screen whatever clips
-      // it: everything painted after it touches it.
+      // it: everything painted after it touches it. Tsumugi patch: placed by
+      // the first view of the route only.
       final rect = _screenRectIn(this, _screen);
       if (rect != null) {
         context.addLayer(
-          PlatformViewLayer(rect: rect.shift(offset), viewId: sentinel),
+          _LeadingSentinelLayer(
+            lead,
+            rect: rect.shift(offset),
+            viewId: sentinel,
+          ),
         );
       }
     }
     super.paint(context, offset);
-    // After the native view: in the content painted after it.
+    // After the native view: in the content painted after it. Tsumugi patch:
+    // only until the empty native view of the route is ready.
     if (_bridges) _drawScreenBridge(this, context, offset, _screen);
     _watchClips(context, offset);
   }
