@@ -1,10 +1,15 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
 import 'dart:async';
-import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/rendering.dart'
-    show RenderClipPath, RenderClipRRect, RenderClipRect, RenderStack;
+    show
+        RenderClipPath,
+        RenderClipRRect,
+        RenderClipRect,
+        RenderStack,
+        RenderParagraph;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +78,8 @@ Future<AppHarness> _pump(
 
 Finder _sidebar(SidebarItem item) =>
     find.byKey(ValueKey('sidebar-${item.name}'));
+
+List<double> _ltrb(Rect r) => [r.left, r.top, r.right, r.bottom];
 
 Finder _captionToggle() =>
     find.widgetWithIcon(f.IconButton, f.WindowsIcons.global_nav_button);
@@ -235,8 +242,7 @@ void main() {
           captionCalls: calls,
         );
         final toggle = _captionToggle();
-        final stripSearch = find.byIcon(f.WindowsIcons.search);
-        final paneSearch = find.byKey(const ValueKey('sidebar-search'));
+        final search = find.byKey(const ValueKey('sidebar-search'));
         final libraryLabel = find.descendant(
           of: _sidebar(SidebarItem.library),
           matching: find.text('收藏'),
@@ -258,20 +264,22 @@ void main() {
           '导航菜单',
         );
         final bounds = tester.getRect(toggle);
-        expect(bounds, const Rect.fromLTWH(4, 0, 40, 32));
-        // ☰ 与标志、标题同在 32 高标题栏的竖直中线上。
+        expect(bounds, const Rect.fromLTWH(4, 0, 40, 48));
+        // ☰ 与标志、标题同在 48 高标题栏的竖直中线上。
         expect(
           tester.getCenter(find.byIcon(f.WindowsIcons.global_nav_button)).dy,
-          16,
+          24,
         );
-        expect(tester.getCenter(find.byType(FluentAppMark)).dy, 16);
+        expect(tester.getCenter(find.byType(FluentAppMark)).dy, 24);
         expect(interactiveRects(), [
           [bounds.left, bounds.top, bounds.right, bounds.bottom],
+          _ltrb(tester.getRect(search)),
         ]);
         final mark = find.byType(FluentAppMark);
         expect(tester.getTopLeft(mark).dx, 56);
         expect(find.byType(f.PaneToggleButton), findsNothing);
-        expect(tester.getCenter(stripSearch).dy, lessThan(bounds.bottom + 36));
+        // 搜索只在标题栏，图标条里没有放大镜。
+        expect(find.byIcon(f.WindowsIcons.search), findsOneWidget);
         expect(libraryLabel, findsNothing);
 
         for (final dismiss in [
@@ -285,10 +293,8 @@ void main() {
           expect(view.isMinimalPaneOpen, isFalse);
           expect(libraryLabel, findsOneWidget);
           expect(find.byType(f.PaneToggleButton), findsNothing);
-          expect(
-            tester.getTopLeft(paneSearch).dy,
-            closeTo(bounds.bottom + 6, 1),
-          );
+          expect(search, findsOneWidget);
+          expect(tester.getTopLeft(search).dy, 8);
           expect(tester.getCenter(content), contentPosition);
 
           await dismiss();
@@ -311,7 +317,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(toggle, findsNothing);
         expect(tester.getTopLeft(mark).dx, 16);
-        expect(interactiveRects(), isEmpty);
+        expect(interactiveRects(), [_ltrb(tester.getRect(search))]);
         expect(find.byType(f.PaneToggleButton), findsNothing);
         await app.dispose(tester);
       },
@@ -358,6 +364,129 @@ void main() {
       }
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
+
+  testWidgets('标题栏搜索框相对窗口居中、随窗口缩短，放不下时收起标志并靠左', (tester) async {
+    final app = await _pump(tester, const Size(1280, 800), captionCalls: []);
+    final search = find.byKey(const ValueKey('sidebar-search'));
+    final mark = find.byType(FluentAppMark);
+    for (final width in [1280.0, 1008.0, 900.0, 640.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpAndSettle();
+      final box = tester.getRect(search);
+      expect(box.center, Offset(width / 2, 24), reason: '$width');
+      expect(box.height, 32);
+      expect(box.width, lessThanOrEqualTo(580));
+      expect(box.right, lessThanOrEqualTo(width - 138 - 48));
+      expect(mark, findsOneWidget);
+      expect(
+        tester.getTopRight(find.text('Tsumugi')).dx,
+        lessThanOrEqualTo(box.left),
+      );
+    }
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(search).width, 580);
+
+    tester.view.physicalSize = const Size(420, 800);
+    await tester.pumpAndSettle();
+    expect(mark, findsNothing);
+    final box = tester.getRect(search);
+    expect(box.left, greaterThanOrEqualTo(44));
+    expect(box.right, 420 - 138 - 48);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('标题栏搜索：Ctrl+K 聚焦、回车搜索、Esc 清空并把焦点还给页面', (tester) async {
+    final app = await _pump(tester, const Size(900, 800), captionCalls: []);
+    final search = find.byKey(const ValueKey('sidebar-search'));
+    bool focused() => tester.widget<f.TextBox>(search).focusNode!.hasFocus;
+    Future<void> ctrlK() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    expect(focused(), isFalse);
+    await ctrlK();
+    expect(focused(), isTrue);
+    await tester.enterText(search, '星');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('“星”的搜索结果'), findsOneWidget);
+    expect(focused(), isFalse);
+    expect(tester.widget<f.TextBox>(search).controller!.text, '星');
+
+    // 返回与汉堡按钮同时在时，名称仍显示完整。
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Tsumugi'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
+    expect(
+      name.size.width,
+      greaterThanOrEqualTo(name.getMaxIntrinsicWidth(99)),
+    );
+
+    // 焦点已还给页面，快捷键仍然有效。
+    await ctrlK();
+    expect(focused(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(focused(), isFalse);
+    expect(tester.widget<f.TextBox>(search).controller!.text, isEmpty);
+    expect(find.byType(SearchPage), findsOneWidget);
+    await ctrlK();
+    expect(focused(), isTrue);
+
+    // 右键菜单要用到标题栏自己的 Overlay。
+    await tester.enterText(search, '夜');
+    await tester.tap(search, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('对话框打开时停用标题栏搜索；占满窗口的页面没有搜索，标题栏回到 32', (tester) async {
+    final calls = <MethodCall>[];
+    final app = await _pump(tester, const Size(1280, 800), captionCalls: calls);
+    final search = find.byKey(const ValueKey('sidebar-search'));
+    double height() =>
+        (calls.lastWhere((c) => c.method == 'setCaption').arguments
+                as Map)['height']
+            as double;
+    expect(height(), 48);
+    final navigator = app.router.routerDelegate.navigatorKey.currentState!;
+    navigator.push(
+      f.FluentDialogRoute<void>(
+        context: navigator.context,
+        builder: (_) => const f.ContentDialog(title: Text('对话框')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<f.TextBox>(search).enabled, isFalse);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(tester.widget<f.TextBox>(search).enabled, isTrue);
+
+    navigator.push(
+      f.FluentPageRoute<void>(
+        builder: (_) =>
+            const WindowCaptionContent(title: '阅读', child: SizedBox.expand()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    expect(height(), 32);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(search, findsOneWidget);
+    expect(height(), 48);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('Compact pane keeps its vertical layout through the animation', (
     tester,
@@ -529,8 +658,6 @@ void main() {
         FluentSourceIcon,
       );
       final settings = iconIn(_sidebar(SidebarItem.settings), Icon);
-      final search = find.byIcon(f.WindowsIcons.search);
-      final field = find.byKey(const ValueKey('sidebar-search'));
       final toggle = _captionToggle();
       final view = tester.state<f.NavigationViewState>(
         find.byType(f.NavigationView),
@@ -558,14 +685,10 @@ void main() {
       for (var ms = 0; ms <= 320; ms += 8) {
         final frame = 'at $ms ms into collapse';
         expectIconPositions(frame);
-        if (field.evaluate().isEmpty) {
-          expect(x(search), closeTo(18, 0.5), reason: 'Search $frame');
-        }
         if (ms < 320) await tester.pump(const Duration(milliseconds: 8));
       }
       await tester.pumpAndSettle();
       expectIconPositions('in the settled rail');
-      expect(x(search), closeTo(18, 0.5));
 
       await tester.tap(toggle);
       await tester.pump();

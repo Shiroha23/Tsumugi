@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:fluent_ui/fluent_ui.dart' as f;
@@ -13,6 +14,7 @@ import '../shared/ui/fluent_layout.dart';
 import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/window_pip.dart';
 import '../shared/ui/platform_style.dart';
+import 'fluent_global_search_box.dart';
 import 'theme.dart' show buildFluentTheme;
 import '../l10n/l10n.dart';
 
@@ -84,9 +86,21 @@ class WindowFrame extends StatefulWidget {
 }
 
 class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
-  static const height = 32.0;
-  static const back = Rect.fromLTWH(4, 0, 40, 32);
   static const _systemButtonsWidth = 138.0;
+
+  // WinUI TitleBar：有内容时高 48，否则 32；内容右侧至少留 48 供拖动。
+  // 搜索框最宽 580 照 WinUI Gallery，位置见 docs/design/windows.md §3。
+  static const _searchMaxWidth = 580.0;
+  static const _searchMinCenteredWidth = 200.0;
+  static const _minDragWidth = 48.0;
+  final _searchBox = GlobalKey();
+  final _search = WindowSearchController();
+  double _captionHeight = 32;
+
+  /// 阅读器、播放页等占满窗口的页面会提供自己的标题，那时不显示全局搜索。
+  bool get _showSearch => _search.value != null && _caption.value == null;
+  double get height => _showSearch ? 48 : 32;
+  Rect get back => Rect.fromLTWH(4, 0, 40, height);
   static const _escape = SingleActivator(
     LogicalKeyboardKey.escape,
     includeRepeats: false,
@@ -114,7 +128,8 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     binding.deferFirstFrame();
     _prepare().whenComplete(binding.allowFirstFrame);
     widget.router.routerDelegate.addListener(_syncBack);
-    _caption.addListener(_syncBack);
+    _caption.addListener(_onCaption);
+    _search.addListener(_onCaption);
     _paneToggle.addListener(_syncBack);
     windowFullscreen.addListener(_onFullscreen);
     windowPip.addListener(_onFullscreen);
@@ -148,6 +163,11 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   /// 全屏与画中画小窗都不显示标题栏。
   bool get _captionHidden => windowFullscreen.value || windowPip.value;
 
+  void _onCaption() {
+    setState(() {});
+    _syncBack();
+  }
+
   void _onFullscreen() {
     setState(() {});
     _syncBack();
@@ -180,12 +200,13 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
               if (enabled) back,
               if (_paneToggle.value != null && _captionHasPaneToggle)
                 _hamburgerRect(enabled),
-              for (final key in [_detailButton, _settingsButton])
+              for (final key in [_detailButton, _settingsButton, _searchBox])
                 if (key.currentContext?.findRenderObject()
                     case final RenderBox button when button.hasSize)
                   button.localToGlobal(Offset.zero) & button.size,
             ];
-      if (listEquals(_captionRects, rects)) return;
+      if (_captionHeight == height && listEquals(_captionRects, rects)) return;
+      _captionHeight = height;
       _captionRects = rects;
       WindowChrome.setCaption(height, rects);
     });
@@ -200,6 +221,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     windowPip.removeListener(_onFullscreen);
     _caption.dispose();
     _paneToggle.dispose();
+    _search.dispose();
     if (captionRegistered) WindowChrome.setCaption(0, const []);
     super.dispose();
   }
@@ -234,6 +256,30 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   Rect _hamburgerRect(bool hasBack) =>
       Rect.fromLTWH(hasBack ? back.right : 4, 0, 40, height);
 
+  /// 搜索框的左边与宽度，以及是否还放得下应用标志和名称。
+  ///
+  /// 优先相对窗口居中；两侧放不下时照 WinUI TitleBar 的紧凑状态收起标志和名称，改为靠左。
+  ({double left, double width, bool compact}) _searchLayout(
+    double width,
+    double titleLeft,
+    double titleWidth,
+  ) {
+    final right = width - _systemButtonsWidth - _minDragWidth;
+    final titleEnd = titleLeft + 16 + 16 + titleWidth + 16;
+    final centered = math.min<double>(
+      _searchMaxWidth,
+      2 * math.min(width / 2 - titleEnd, right - width / 2),
+    );
+    if (centered >= _searchMinCenteredWidth) {
+      return (left: (width - centered) / 2, width: centered, compact: false);
+    }
+    return (
+      left: titleLeft,
+      width: (right - titleLeft).clamp(0.0, _searchMaxWidth),
+      compact: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -262,196 +308,241 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
       hasBack: canPop,
       caption: _caption,
       paneToggle: _paneToggle,
+      search: _search,
       mica: showMica,
-      child: ColoredBox(
-        color: showMica ? Colors.transparent : base,
-        child: Column(
-          children: [
-            if (!_captionHidden)
-              SizedBox(
-                height: height,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Stack(
-                    children: [
-                      if (canPop)
-                        Positioned.fromRect(
-                          rect: back,
-                          child: captionElement(
-                            f.IconButton(
-                              onPressed: _goBack,
-                              icon: Icon(
-                                f.WindowsIcons.back,
-                                size: 16,
-                                semanticLabel: context.l10n.back,
+      // 搜索框的右键菜单与提示需要 Overlay；标题栏在 Navigator 之外，没有现成的。
+      child: Overlay.wrap(
+        child: ColoredBox(
+          color: showMica ? Colors.transparent : base,
+          child: Column(
+            children: [
+              if (!_captionHidden)
+                SizedBox(
+                  height: height,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Stack(
+                      children: [
+                        if (canPop)
+                          Positioned.fromRect(
+                            rect: back,
+                            child: captionElement(
+                              f.IconButton(
+                                onPressed: _goBack,
+                                icon: Icon(
+                                  f.WindowsIcons.back,
+                                  size: 16,
+                                  semanticLabel: context.l10n.back,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ValueListenableBuilder(
-                        valueListenable: _paneToggle,
-                        builder: (context, paneActions, _) {
-                          final showToggle =
-                              paneActions != null && _captionHasPaneToggle;
-                          final titleLeft =
-                              (canPop ? 48.0 : 16.0) + (showToggle ? 40 : 0);
-                          return Stack(
-                            children: [
-                              if (showToggle)
-                                Positioned.fromRect(
-                                  rect: _hamburgerRect(canPop),
-                                  child: Focus(
-                                    canRequestFocus: false,
-                                    onKeyEvent: (_, event) =>
-                                        _escape.accepts(
-                                              event,
-                                              HardwareKeyboard.instance,
-                                            ) &&
-                                            paneActions.dismiss()
-                                        ? KeyEventResult.handled
-                                        : KeyEventResult.ignored,
-                                    // 与窗格内的切换按钮相同的访问键 Alt+Z。
-                                    child: KeyTipScope.wrap(
-                                      context,
-                                      'Z',
-                                      paneActions.toggle,
-                                      captionElement(
-                                        f.IconButton(
-                                          onPressed: paneActions.toggle,
-                                          icon: Icon(
-                                            f.WindowsIcons.global_nav_button,
-                                            size: 16,
-                                            semanticLabel:
-                                                context.l10n.navigationMenu,
+                        ValueListenableBuilder(
+                          valueListenable: _paneToggle,
+                          builder: (context, paneActions, _) {
+                            final showToggle =
+                                paneActions != null && _captionHasPaneToggle;
+                            final titleLeft =
+                                (canPop ? 48.0 : 16.0) + (showToggle ? 40 : 0);
+                            final search = _showSearch ? _search.value : null;
+                            // 与下面的标题文字同一样式，量出来的宽度才放得下整个名称。
+                            final titleStyle = DefaultTextStyle.of(context)
+                                .style
+                                .merge(fluent.typography.caption);
+                            final searchLayout = search == null
+                                ? null
+                                : _searchLayout(
+                                    width,
+                                    titleLeft,
+                                    TextPainter.computeWidth(
+                                      text: TextSpan(
+                                        text: 'Tsumugi',
+                                        style: titleStyle,
+                                      ),
+                                      textDirection: TextDirection.ltr,
+                                      textScaler: MediaQuery.textScalerOf(
+                                        context,
+                                      ),
+                                    ),
+                                  );
+                            return Stack(
+                              children: [
+                                if (search != null && searchLayout!.width >= 72)
+                                  Positioned(
+                                    key: _searchBox,
+                                    left: searchLayout.left,
+                                    width: searchLayout.width,
+                                    top: 8,
+                                    height: 32,
+                                    child: captionElement(
+                                      FluentGlobalSearchBox(data: search),
+                                    ),
+                                  ),
+                                if (showToggle)
+                                  Positioned.fromRect(
+                                    rect: _hamburgerRect(canPop),
+                                    child: Focus(
+                                      canRequestFocus: false,
+                                      onKeyEvent: (_, event) =>
+                                          _escape.accepts(
+                                                event,
+                                                HardwareKeyboard.instance,
+                                              ) &&
+                                              paneActions.dismiss()
+                                          ? KeyEventResult.handled
+                                          : KeyEventResult.ignored,
+                                      // 与窗格内的切换按钮相同的访问键 Alt+Z。
+                                      child: KeyTipScope.wrap(
+                                        context,
+                                        'Z',
+                                        paneActions.toggle,
+                                        captionElement(
+                                          f.IconButton(
+                                            onPressed: paneActions.toggle,
+                                            icon: Icon(
+                                              f.WindowsIcons.global_nav_button,
+                                              size: 16,
+                                              semanticLabel:
+                                                  context.l10n.navigationMenu,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              Positioned.fill(
-                                left: titleLeft,
-                                right: _systemButtonsWidth,
-                                child: ValueListenableBuilder(
-                                  valueListenable: _caption,
-                                  builder: (context, caption, _) {
-                                    final showDetail =
-                                        width >= windowDetailMinWidth &&
-                                        caption?.onDetail != null;
-                                    final showSettings =
-                                        caption?.onSettings != null;
-                                    final title = Text(
-                                      caption?.title ?? 'Tsumugi',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: fluent.typography.caption
-                                          ?.copyWith(
-                                            color: _windowFocused
-                                                ? fluent
-                                                      .resources
-                                                      .textFillColorPrimary
-                                                : fluent
-                                                      .resources
-                                                      .textFillColorTertiary,
-                                          ),
-                                    );
-                                    return Row(
-                                      spacing: 16,
-                                      children: [
-                                        Expanded(
-                                          child: LayoutBuilder(
-                                            builder: (context, constraints) =>
-                                                constraints.maxWidth < 48
-                                                ? title
-                                                : Row(
-                                                    spacing: 16,
-                                                    children: [
-                                                      captionElement(
-                                                        f.FluentTheme(
-                                                          data: fluent,
-                                                          child:
-                                                              const FluentAppMark(
-                                                                compact: true,
-                                                              ),
+                                if (searchLayout?.compact != true)
+                                  Positioned.fill(
+                                    left: titleLeft,
+                                    right: searchLayout == null
+                                        ? _systemButtonsWidth
+                                        : width - searchLayout.left + 16,
+                                    child: ValueListenableBuilder(
+                                      valueListenable: _caption,
+                                      builder: (context, caption, _) {
+                                        final showDetail =
+                                            width >= windowDetailMinWidth &&
+                                            caption?.onDetail != null;
+                                        final showSettings =
+                                            caption?.onSettings != null;
+                                        final title = Text(
+                                          caption?.title ?? 'Tsumugi',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: fluent.typography.caption
+                                              ?.copyWith(
+                                                color: _windowFocused
+                                                    ? fluent
+                                                          .resources
+                                                          .textFillColorPrimary
+                                                    : fluent
+                                                          .resources
+                                                          .textFillColorTertiary,
+                                              ),
+                                        );
+                                        return Row(
+                                          spacing: 16,
+                                          children: [
+                                            Expanded(
+                                              child: LayoutBuilder(
+                                                builder: (context, constraints) =>
+                                                    constraints.maxWidth < 48
+                                                    ? title
+                                                    : Row(
+                                                        spacing: 16,
+                                                        children: [
+                                                          captionElement(
+                                                            f.FluentTheme(
+                                                              data: fluent,
+                                                              child:
+                                                                  const FluentAppMark(
+                                                                    compact:
+                                                                        true,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                          Expanded(
+                                                            child: title,
+                                                          ),
+                                                        ],
+                                                      ),
+                                              ),
+                                            ),
+                                            if (showDetail || showSettings)
+                                              ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth:
+                                                      (width -
+                                                              titleLeft -
+                                                              _systemButtonsWidth -
+                                                              16)
+                                                          .clamp(
+                                                            0.0,
+                                                            double.infinity,
+                                                          ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  spacing: 8,
+                                                  children: [
+                                                    if (showDetail)
+                                                      if (caption?.onDetail
+                                                          case final action?)
+                                                        Flexible(
+                                                          child: captionElement(
+                                                            WindowCaptionButton(
+                                                              key:
+                                                                  _detailButton,
+                                                              label: context
+                                                                  .l10n
+                                                                  .details,
+                                                              onPressed: action,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                    if (caption?.onSettings
+                                                        case final action?)
+                                                      Flexible(
+                                                        flex: 2,
+                                                        child: captionElement(
+                                                          WindowReadingSettingsButton(
+                                                            key:
+                                                                _settingsButton,
+                                                            onPressed: action,
+                                                            selected: caption!
+                                                                .settingsSelected,
+                                                          ),
                                                         ),
                                                       ),
-                                                      Expanded(child: title),
-                                                    ],
-                                                  ),
-                                          ),
-                                        ),
-                                        if (showDetail || showSettings)
-                                          ConstrainedBox(
-                                            constraints: BoxConstraints(
-                                              maxWidth:
-                                                  (width -
-                                                          titleLeft -
-                                                          _systemButtonsWidth -
-                                                          16)
-                                                      .clamp(
-                                                        0.0,
-                                                        double.infinity,
-                                                      ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              spacing: 8,
-                                              children: [
-                                                if (showDetail)
-                                                  if (caption?.onDetail
-                                                      case final action?)
-                                                    Flexible(
-                                                      child: captionElement(
-                                                        WindowCaptionButton(
-                                                          key: _detailButton,
-                                                          label: context
-                                                              .l10n
-                                                              .details,
-                                                          onPressed: action,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                if (caption?.onSettings
-                                                    case final action?)
-                                                  Flexible(
-                                                    flex: 2,
-                                                    child: captionElement(
-                                                      WindowReadingSettingsButton(
-                                                        key: _settingsButton,
-                                                        onPressed: action,
-                                                        selected: caption!
-                                                            .settingsSelected,
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            Expanded(
-              child: Theme(
-                data: theme.copyWith(
-                  scaffoldBackgroundColor: Colors.transparent,
-                  appBarTheme: theme.appBarTheme.copyWith(
-                    backgroundColor: Colors.transparent,
+              Expanded(
+                child: Theme(
+                  data: theme.copyWith(
+                    scaffoldBackgroundColor: Colors.transparent,
+                    appBarTheme: theme.appBarTheme.copyWith(
+                      backgroundColor: Colors.transparent,
+                    ),
                   ),
+                  child: widget.child,
                 ),
-                child: widget.child,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

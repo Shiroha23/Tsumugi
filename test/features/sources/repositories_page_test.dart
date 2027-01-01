@@ -181,7 +181,7 @@ void main() {
                 ),
               )
               .dy -
-          32,
+          48,
       fluentEmptyIconTop,
     );
 

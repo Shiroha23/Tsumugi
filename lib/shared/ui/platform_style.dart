@@ -70,12 +70,14 @@ class WindowCaptionScope extends InheritedWidget {
     this.mica = false,
     this.caption,
     this.paneToggle,
+    this.search,
     required super.child,
   });
   final bool hasBack;
   final bool mica;
   final WindowCaptionController? caption;
   final WindowPaneToggleController? paneToggle;
+  final WindowSearchController? search;
   static WindowCaptionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WindowCaptionScope>();
   @override
@@ -89,6 +91,21 @@ typedef WindowPaneActions = ({VoidCallback toggle, bool Function() dismiss});
 
 class WindowPaneToggleController extends ValueNotifier<WindowPaneActions?> {
   WindowPaneToggleController() : super(null);
+
+  bool get attached => hasListeners;
+}
+
+/// 标题栏里的全局搜索框；输入内容与焦点由导航窗格持有。
+typedef WindowSearchData = ({
+  TextEditingController controller,
+  FocusNode focusNode,
+  ValueChanged<String> onSubmitted,
+  VoidCallback onEscape,
+  bool enabled,
+});
+
+class WindowSearchController extends ValueNotifier<WindowSearchData?> {
+  WindowSearchController() : super(null);
 
   bool get attached => hasListeners;
 }

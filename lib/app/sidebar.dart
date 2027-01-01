@@ -19,6 +19,7 @@ import '../shared/ui/platform_style.dart';
 import '../shared/widgets/window_class.dart';
 import '../sources/registry/providers.dart';
 import 'back_navigation.dart';
+import 'fluent_global_search_box.dart';
 import 'fluent_sidebar_motion.dart';
 import '../l10n/l10n.dart';
 
@@ -185,6 +186,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   late final _captionActions = (toggle: _togglePane, dismiss: _dismissPane);
   WindowPaneToggleController? _captionToggle;
+  WindowSearchController? _captionSearch;
   late final _search = TextEditingController(
     text:
         widget.location == SearchRoutes.path &&
@@ -200,15 +202,26 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   @override
   void dispose() {
     final captionToggle = _captionToggle;
+    final captionSearch = _captionSearch;
+    final search = _search;
+    final ownFocus = _ownFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (captionToggle?.attached == true &&
           captionToggle!.value == _captionActions) {
         captionToggle.value = null;
       }
+      if (captionSearch?.attached == true &&
+          captionSearch!.value?.controller == search) {
+        captionSearch.value = null;
+      }
+      // 标题栏这一帧还在用它们，等它放手后再释放。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        search.dispose();
+        ownFocus?.dispose();
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
     });
-    _search.dispose();
     _paneScroll.dispose();
-    _ownFocus?.dispose();
     super.dispose();
   }
 
@@ -243,6 +256,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   void _submit(String query) {
     if (query.trim().isEmpty) return;
     _view.currentState?.closePane();
+    if (_captionSearch != null) _leaveCaptionSearch();
     final location = SearchRoutes.location(query);
     // 已在搜索页时替换它，不叠加多层搜索页。
     if (widget.location == SearchRoutes.path) {
@@ -255,6 +269,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   void _clear() {
     _search.clear();
     _focus.unfocus();
+  }
+
+  /// 标题栏在页面之外，离开搜索框时把焦点还给页面。
+  void _leaveCaptionSearch() =>
+      _focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+
+  void _escapeCaptionSearch() {
+    _search.clear();
+    _leaveCaptionSearch();
   }
 
   String _fluentSelectionLocation() {
@@ -280,6 +303,15 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
   }
 
   void _openSearch() {
+    if (_captionSearch != null) {
+      _view.currentState?.closePane();
+      if (_focus.context != null) {
+        _focus.requestFocus();
+      } else {
+        openSearchPage(context, widget.location);
+      }
+      return;
+    }
     _view.currentState?.openPane();
     if (_focus.context != null) {
       _focus.requestFocus();
@@ -430,7 +462,9 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     final indicatorColor = fluent.accentColor.defaultBrushFor(
       fluent.brightness,
     );
-    final captionToggle = WindowCaptionScope.maybeOf(context)?.paneToggle;
+    final captionScope = WindowCaptionScope.maybeOf(context);
+    final captionToggle = captionScope?.paneToggle;
+    final captionSearch = _captionSearch = captionScope?.search;
     final toggleInCaption =
         captionToggle != null && mode != f.PaneDisplayMode.expanded;
     final current = ModalRoute.isCurrentOf(context) ?? true;
@@ -443,6 +477,19 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         } else if (captionToggle.value == _captionActions) {
           captionToggle.value = null;
         }
+      });
+    }
+    if (captionSearch != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !captionSearch.attached) return;
+        captionSearch.value = (
+          controller: _search,
+          focusNode: _focus,
+          onSubmitted: _submit,
+          onEscape: _escapeCaptionSearch,
+          // 对话框或菜单打开时与页面一起停用。
+          enabled: current,
+        );
       });
     }
     final entries = fluentSidebarSources(sources, sidebarSourceLimit);
@@ -657,63 +704,28 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                   openWidth: AppSidebar.fluentWidth,
                   compactWidth: AppSidebar.fluentCompactWidth,
                 ),
-                autoSuggestBoxReplacement: f.Tooltip(
-                  message: context.l10n.searchWithShortcut,
-                  child: Icon(
-                    f.WindowsIcons.search,
-                    size: 16,
-                    semanticLabel: context.l10n.search,
-                  ),
-                ),
-                autoSuggestBox: CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): _clear,
-                    const SingleActivator(LogicalKeyboardKey.enter): () =>
-                        _submit(_search.text),
-                    const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
-                        _submit(_search.text),
-                  },
-                  child: f.TextBox(
-                    key: const ValueKey('sidebar-search'),
-                    controller: _search,
-                    focusNode: _focus,
-                    placeholder: context.l10n.searchLibraryAndSources,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _submit,
-                    suffix: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ValueListenableBuilder(
-                          valueListenable: _search,
-                          builder: (context, value, _) => value.text.isEmpty
-                              ? const SizedBox.shrink()
-                              : f.IconButton(
-                                  icon: Icon(
-                                    f.WindowsIcons.chrome_close,
-                                    size: 10,
-                                    semanticLabel: context.l10n.clearSearch,
-                                  ),
-                                  onPressed: () {
-                                    _search.clear();
-                                    _focus.requestFocus();
-                                  },
-                                ),
+                // 有自定义标题栏时搜索框在标题栏（windows.md §3）。
+                autoSuggestBoxReplacement: captionSearch != null
+                    ? null
+                    : f.Tooltip(
+                        message: context.l10n.searchWithShortcut,
+                        child: Icon(
+                          f.WindowsIcons.search,
+                          size: 16,
+                          semanticLabel: context.l10n.search,
                         ),
-                        f.Tooltip(
-                          message: context.l10n.searchWithShortcut,
-                          child: f.IconButton(
-                            icon: Icon(
-                              f.WindowsIcons.search,
-                              size: 16,
-                              semanticLabel: context.l10n.search,
-                            ),
-                            onPressed: () => _submit(_search.text),
-                          ),
+                      ),
+                autoSuggestBox: captionSearch != null
+                    ? null
+                    : FluentGlobalSearchBox(
+                        data: (
+                          controller: _search,
+                          focusNode: _focus,
+                          onSubmitted: _submit,
+                          onEscape: _clear,
+                          enabled: true,
                         ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
               ),
             ),
           ),
