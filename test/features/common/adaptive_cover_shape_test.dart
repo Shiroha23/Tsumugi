@@ -193,6 +193,62 @@ void main() {
       expect(shapes.last, CoverShape.landscape);
     });
 
+    for (final (name, scroll, top, expected) in [
+      ('整页没有滚动时照常换', 0.0, 100.0, CoverShape.landscape),
+      ('整页滚动后，看得见的分区只记录', 60.0, 100.0, CoverShape.portrait),
+      ('整页滚动后，视口下方的分区照常换', 60.0, 700.0, CoverShape.landscape),
+    ]) {
+      testWidgets(name, (tester) async {
+        late CoverShape shape;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              coverShapeStoreProvider.overrideWithValue(store),
+              sourceImageLoaderProvider.overrideWithValue(loader),
+            ],
+            child: MaterialApp(
+              home: ListView(
+                children: [
+                  SizedBox(height: top),
+                  AdaptiveCoverShape(
+                    sourceId: _id,
+                    list: const ['section'],
+                    hint: CoverShape.portrait,
+                    hasItems: true,
+                    builder: (_, value) {
+                      shape = value;
+                      return Row(
+                        children: [
+                          for (final item in _items([_wide], count: 3))
+                            CoverImage(
+                              sourceId: _id,
+                              url: item.cover,
+                              width: 90,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 2000),
+                ],
+              ),
+            ),
+          ),
+        );
+        if (scroll > 0) {
+          tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .jumpTo(scroll);
+          await tester.pump();
+        }
+        expect(shape, CoverShape.portrait);
+        await decodeImages(tester);
+        expect(shape, expected);
+        expect(store.value.values, [CoverShape.landscape]);
+      });
+    }
+
     testWidgets('换筛选后重新判断，各记各的，切回时直接用记录', (tester) async {
       await pump(tester, [_wide]);
       await pump(tester, [_square], filter: 'week');

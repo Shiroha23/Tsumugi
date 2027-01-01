@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,12 +59,24 @@ class _AdaptiveCoverShapeState extends ConsumerState<AdaptiveCoverShape>
   bool _scrolled = false;
   bool _scheduled = false;
 
+  /// 列表外面的整页滚动（源应用的分区、搜索页的分组）；列表自己就是整页时为 null。
+  ScrollPosition? _page;
+
+  /// 第一张封面开始加载时整页的滚动位置。
+  double? _pageStart;
+
   String get _recordKey => coverShapeRecordKey(widget.sourceId, widget.list);
 
   @override
   void initState() {
     super.initState();
     _start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _page = Scrollable.maybeOf(context)?.position;
   }
 
   @override
@@ -99,6 +112,9 @@ class _AdaptiveCoverShapeState extends ConsumerState<AdaptiveCoverShape>
 
   @override
   void coverLoading(Object cover) {
+    if (_pending.isEmpty && _loaded.isEmpty) {
+      _pageStart = _page?.hasPixels == true ? _page!.pixels : null;
+    }
     _loaded.remove(cover);
     _pending.add(cover);
   }
@@ -116,6 +132,22 @@ class _AdaptiveCoverShapeState extends ConsumerState<AdaptiveCoverShape>
   void coverRemoved(Object cover) {
     _loaded.remove(cover);
     if (_pending.remove(cover)) _schedule();
+  }
+
+  /// 整页滚动后，换格子是否会让看得见的内容移位；还在视口下方的列表不会。
+  bool get _pageScrolled {
+    final page = _page;
+    if (page == null || !page.hasPixels) return false;
+    final box = context.findRenderObject()! as RenderBox;
+    final top = box
+        .localToGlobal(
+          Offset.zero,
+          ancestor: RenderAbstractViewport.maybeOf(box),
+        )
+        .dy;
+    if (top >= page.viewportDimension - .5) return false;
+    // 滚出上方并保留状态的列表算不出位置（NaN），同样不换。
+    return !(top >= 0) || page.pixels != _pageStart;
   }
 
   /// 等本帧的封面都登记完再判断。
@@ -153,7 +185,7 @@ class _AdaptiveCoverShapeState extends ConsumerState<AdaptiveCoverShape>
           .remember(_key, best.key, widget.hint),
     );
     // 正在往下看时不换，留到下次打开。
-    if (_scrolled) return;
+    if (_scrolled || _pageScrolled) return;
     _judged = true;
     if (best.key != _shape) setState(() => _shape = best.key);
   }
