@@ -124,14 +124,14 @@ void main() {
     final button = find.byType(CupertinoBarButton);
     expect(tester.getCenter(button).dy, tester.getCenter(large()).dy);
     expect(tester.getRect(large()).overlaps(tester.getRect(button)), isFalse);
-    // 导航栏那一行 52，再加分组上方的 16。
-    expect(firstRow(tester), _safeTop + 52 + 16);
+    // 大标题下方 18，再加分组上方的 16。
+    expect(firstRow(tester), _safeTop + 5.5 + 41 + 18 + 16);
   });
 
   testWidgets('没有按钮的根页紧跟状态栏', (tester) async {
     await pump(tester, actions: false);
     expect(tester.getTopLeft(large()), const Offset(16, _safeTop));
-    expect(firstRow(tester), _safeTop + 49 + 16);
+    expect(firstRow(tester), _safeTop + 41 + 18 + 16);
   });
 
   testWidgets('下拉时大标题跟着内容往下走并略微放大，松手后回到原处', (tester) async {
@@ -148,7 +148,7 @@ void main() {
       expect(pulled, i == 0 ? greaterThanOrEqualTo(0) : greaterThan(0));
       expect(rect.left, moreOrLessEquals(16, epsilon: 0.01));
       expect(rect.width, greaterThanOrEqualTo(width));
-      // 按整行的下缘放大，字的下缘与内容的距离几乎不变。
+      // 按字的下缘放大，与内容的距离不变。
       expect(rect.bottom, moreOrLessEquals(title.bottom + pulled, epsilon: 1));
       width = rect.width;
       await shot(tester, 'pull_$i');
@@ -205,8 +205,8 @@ void main() {
   });
 
   testWidgets('停在半途时归到较近的一端', (tester) async {
-    // 大字号时收起的行程才明显：标题最高 60 × 41/34，收起后 48。
-    const range = 60 * 41 / 34 - 48;
+    // 大字号时收起的行程才明显：标题最高 60 × 41/34，下方 18，收起后 48。
+    const range = 60 * 41 / 34 + 18 - 48;
     await pump(tester, textScale: 2);
     final top = firstRow(tester);
     // 先挪 20（过了触发滚动的距离），再挪 [dy]（为负时往回）。
@@ -234,7 +234,7 @@ void main() {
 
     await release(-12);
     expect(firstRow(tester), top);
-    await release(-4);
+    await release(4);
     expect(firstRow(tester), moreOrLessEquals(top - range, epsilon: .5));
     expect(inline, findsOneWidget);
   });

@@ -625,7 +625,7 @@ class SourceAppContent extends StatelessWidget {
         children: [
           if (titled && cupertino)
             Padding(
-              padding: insets.copyWith(bottom: 2),
+              padding: insets,
               child: CupertinoSectionHeader(
                 title: section.title ?? '',
                 actionLabel: section.more == null ? null : context.l10n.more,

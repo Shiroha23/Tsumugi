@@ -11,9 +11,9 @@ import '../app_harness.dart';
 void main() {
   // 出处见 docs/design/ios.md §5.11。
   for (final (name, size, gap) in [
-    ('竖屏：第一组距大标题 24', const Size(390, 844), 24.0),
-    ('iPad 竖屏：与 iPhone 相同', const Size(820, 1180), 24.0),
-    ('iPad 横屏：与 iPhone 相同', const Size(1180, 820), 24.0),
+    ('竖屏：第一组距大标题 26', const Size(390, 844), 26.0),
+    ('iPad 竖屏：与 iPhone 相同', const Size(820, 1180), 26.0),
+    ('iPad 横屏：与 iPhone 相同', const Size(1180, 820), 26.0),
     ('横屏没有大标题：第一组距导航栏 35', const Size(844, 390), null),
   ]) {
     testWidgets(name, (tester) async {

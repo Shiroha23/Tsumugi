@@ -155,7 +155,7 @@ class _CupertinoDetailFrame extends StatelessWidget {
         ),
         // 标题行的触控区高 44，比文字高出的部分算在间距里。
         SliverPadding(
-          padding: insets.copyWith(top: compact ? 4 : 14, bottom: 2),
+          padding: insets.copyWith(top: compact ? 4 : 14),
           sliver: SliverToBoxAdapter(child: heading),
         ),
         if (groups case final groups?)

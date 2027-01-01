@@ -71,7 +71,7 @@ void main() {
     // 标题 17 / 22 Semibold、上 12 下 6；脚注 13 / 16、上 8（iOS 27「设置」）。
     final title = tester.getRect(find.text('标题'));
     expect((title.top, title.height), (12, 22));
-    expect(card.top - title.bottom, 6);
+    expect(card.top - title.bottom, 10);
     final style = tester.widget<Text>(find.text('标题')).style!;
     expect((style.fontSize, style.fontWeight), (17, FontWeight.w600));
     final footer = tester.getRect(find.text('脚注'));
@@ -92,7 +92,7 @@ void main() {
           tester.getTopLeft(find.byWidget(e.widget)).dx - card.left,
     ];
     expect(lines, [20 + 30 + 12, 20]);
-    expect(card.top - tester.getBottomLeft(find.text('标题')).dy, 6);
+    expect(card.top - tester.getBottomLeft(find.text('标题')).dy, 10);
     expect(tester.getTopLeft(find.text('脚注')).dy - card.bottom, 8);
     expect(tester.getTopLeft(find.text('脚注')).dx - card.left, 20);
   });

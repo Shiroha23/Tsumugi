@@ -661,12 +661,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                   ),
           );
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        widget.horizontal,
-        4,
-        widget.horizontal,
-        picker == null ? 4 : 0,
-      ),
+      padding: EdgeInsets.fromLTRB(widget.horizontal, 4, widget.horizontal, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

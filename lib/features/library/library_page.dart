@@ -645,8 +645,8 @@ class _ContinueSection extends ConsumerWidget {
             onAction: () => LibraryRoutes.openHistory(context),
           ),
         ),
-        // 标题行高 44，比文字上下各多 8。
-        const SizedBox(height: 6),
+        // 标题行高 44，比文字上下各多 8；文字到卡片 10（ios.md §4.3）。
+        const SizedBox(height: 2),
         SizedBox(
           height: height,
           child: CupertinoPadBleed(

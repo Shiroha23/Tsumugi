@@ -95,8 +95,8 @@ class _CupertinoMePage extends ConsumerWidget {
       // 有侧边栏时，历史与下载在侧边栏里（ios.md §3.3）。
       title: sidebar ? context.l10n.settings : context.l10n.me,
       root: true,
-      // 大标题下方已有 8，再加 16（ios.md §5.11）。
-      top: CupertinoLargeTitlePage.fits(context) ? 16 : CupertinoGroup.gap,
+      // 大标题下方已有 18，再加 8（ios.md §3.2）。
+      top: CupertinoLargeTitlePage.fits(context) ? 8 : CupertinoGroup.gap,
       children: [
         if (!sidebar)
           CupertinoGroup(

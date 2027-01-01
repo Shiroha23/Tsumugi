@@ -67,6 +67,9 @@ class CupertinoLargeTitlePage extends StatefulWidget {
   final Widget? floatingActionButton;
   final Widget body;
 
+  /// 大标题下方的留白；各页再补足到看得见的内容相距 26（ios.md §3.2）。
+  static const titleGap = 18.0;
+
   /// 竖屏手机才有大标题：高度紧凑（横屏）时 UIKit 只显示小标题。
   static bool fits(BuildContext context) =>
       MediaQuery.sizeOf(context).height >= 480;
@@ -83,7 +86,7 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
   /// 没有按钮的页收起后只剩一行小标题。
   static const _bareHeight = 44.0;
 
-  /// 标题与按钮同一行时收起的行程。
+  /// iOS 26 以前，标题与按钮同一行时收起后比导航栏矮的部分。
   static const _inRowTravel = 4.0;
 
   final _nested = GlobalKey<NestedScrollViewState>();
@@ -195,9 +198,7 @@ class _CupertinoLargeTitlePageState extends State<CupertinoLargeTitlePage> {
             : bare
             ? _bareHeight
             : bar);
-    final expanded = inRow
-        ? safeTop + math.max(native ? bar + _inRowTravel : bar, textHeight)
-        : titleTop + textHeight + 8;
+    final expanded = titleTop + textHeight + CupertinoLargeTitlePage.titleGap;
     _range = expanded - collapsed;
     return Scaffold(
       floatingActionButton: widget.floatingActionButton,
@@ -365,9 +366,11 @@ class _TitleDelegate extends SliverPersistentHeaderDelegate {
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
     final theme = Theme.of(context);
     final range = expanded - collapsed;
-    // 下方 8 是留白：字被遮住就换成小标题。
+    // 标题下方是留白：字被遮住就换成小标题。
     final pad = this.inline;
-    final inline = shrinkOffset >= math.max(range - 8, range / 2);
+    final inline =
+        shrinkOffset >=
+        math.max(range - CupertinoLargeTitlePage.titleGap, range / 2);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 200);
@@ -498,7 +501,8 @@ class _PulledTitle extends StatelessWidget {
           child: Transform.scale(
             scale: scale,
             alignment: Alignment.bottomLeft,
-            origin: Offset(start, 0),
+            // 以字的左下角为准，不含下方的留白。
+            origin: Offset(start, -CupertinoLargeTitlePage.titleGap),
             child: child,
           ),
         ),

@@ -427,7 +427,7 @@ class _FilterGroup extends StatelessWidget {
         if (wrap)
           Padding(
             // 与分组列表的小标题相同；标签自己上方还有 5 的触控区。
-            padding: insets.copyWith(top: 16, bottom: 1),
+            padding: insets.copyWith(top: 16, bottom: 5),
             child: Semantics(
               header: true,
               child: Text(

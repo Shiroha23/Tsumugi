@@ -83,7 +83,7 @@ class _CupertinoGroupTitle extends StatelessWidget {
       CupertinoGroup.inset,
       CupertinoGroup._titleTop,
       CupertinoGroup.inset,
-      6,
+      10,
     ),
     child: Semantics(
       header: true,

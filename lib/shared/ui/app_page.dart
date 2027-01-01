@@ -439,8 +439,11 @@ class AppPage extends StatelessWidget {
         : start + itemsWidth([leadingItem]) + 4;
     final scaler = MediaQuery.textScalerOf(context);
     const titleSize = 34.0;
+    // 下面固定的分段控件自己上方有 6，合起来相距 26（ios.md §3.2）。
     final titleHeight = largeTitle && heading != null
-        ? scaler.scale(titleSize) * 41 / titleSize + 8
+        ? scaler.scale(titleSize) * 41 / titleSize +
+              CupertinoLargeTitlePage.titleGap +
+              (bottom == null ? 0 : 2)
         : 0.0;
     final below = search?.field != null && !roomy
         ? PreferredSize(
