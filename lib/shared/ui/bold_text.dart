@@ -29,7 +29,7 @@ FontWeight? systemWeight(BuildContext context, FontWeight? weight) =>
     ? boldTextWeight(weight ?? FontWeight.w400)
     : weight;
 
-/// 「我的」页的行标题：iOS 27 起开启「粗体文字」时，中文再粗一档，与系统「设置」
+/// 「我的」页的行标题：iOS 27 起开启「粗体文字」时，中文用 800，与系统「设置」
 /// 首页一致；英文与数字不变（docs/design/ios.md §1.3）。
 class SettingsRowTitle extends StatelessWidget {
   const SettingsRowTitle(this.text, {super.key});
@@ -48,7 +48,7 @@ class SettingsRowTitle extends StatelessWidget {
         spans.add(
           TextSpan(
             text: match[0],
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
         );
         return '';

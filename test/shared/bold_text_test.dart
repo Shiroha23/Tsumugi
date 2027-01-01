@@ -376,7 +376,7 @@ void main() {
     }
   });
 
-  testWidgets('「我的」页的行标题：iOS 27 起只有中文再粗一档', (tester) async {
+  testWidgets('「我的」页的行标题：iOS 27 起只有中文用 800', (tester) async {
     addTearDown(() => debugSystemBoldsFonts = null);
     Future<Map<String, FontWeight?>> weights({
       required bool bold,
@@ -422,7 +422,7 @@ void main() {
     }
 
     expect(await weights(bold: true, systemBolds: false), {
-      '关于': FontWeight.w700,
+      '关于': FontWeight.w800,
       ' Tsumugi': FontWeight.w600,
       'value': FontWeight.w600,
     });
