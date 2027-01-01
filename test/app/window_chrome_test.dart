@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsumugi/app/window_buttons.dart';
 import 'package:tsumugi/app/window_chrome.dart';
+import 'package:tsumugi/l10n/l10n.dart';
 import 'package:tsumugi/features/settings/fluent_settings_page.dart';
 import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/fluent_layout.dart';
@@ -32,8 +34,8 @@ void main() {
 
   test('拖放按顺序只导入 JSON 清单', () async {
     final opened = <String>[];
-    WindowChrome.listenForDrops((path) async => opened.add(path));
-    addTearDown(() => WindowChrome.listenForDrops(null));
+    WindowChrome.listen((path) async => opened.add(path));
+    addTearDown(() => WindowChrome.listen(null));
     await messenger.handlePlatformMessage(
       channel.name,
       channel.codec.encodeMethodCall(
@@ -219,6 +221,7 @@ void main() {
     WindowCaptionScope.maybeOf(content)!.paneToggle!.value = (
       toggle: () {},
       dismiss: () => false,
+      enabled: true,
     );
 
     final back = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
@@ -236,7 +239,9 @@ void main() {
           for (final r in rects) [r.left, r.top, r.right, r.bottom],
         ],
       });
-      expect(rects.every((r) => r.height == 32 && r.top == 0), isTrue);
+      // 返回按钮上下各留 2，其余与标题栏同高。
+      expect(rects.first, const Rect.fromLTWH(4, 2, 40, 28));
+      expect(rects.skip(1).every((r) => r.height == 32 && r.top == 0), isTrue);
     }
 
     for (final width in [1280.0, 600.0, 400.0, 360.0, 400.0]) {
@@ -244,12 +249,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(tester.getRect(settings).right, width - 138);
-      checkRects([
-        back,
-        if (menu.evaluate().isNotEmpty) menu,
-        if (width >= 400) detail,
-        settings,
-      ]);
+      checkRects([back, if (width >= 400) detail, settings]);
+      // 页面自己有标题栏内容时没有导航窗格。
+      expect(menu, findsNothing);
       if (width >= 400) {
         expect(tester.getRect(settings).left - tester.getRect(detail).right, 8);
         final title = find.text('纸船经过了很多扇门' * 20);
@@ -264,9 +266,11 @@ void main() {
     showDetail.value = false;
     await tester.pumpAndSettle();
     expect(detail, findsNothing);
-    checkRects([back, menu, settings]);
+    checkRects([back, settings]);
     router.pop();
     await tester.pumpAndSettle();
+    // 回到有导航窗格的页面，切换按钮出现在最左边。
+    expect(tester.getRect(menu), const Rect.fromLTWH(4, 2, 40, 28));
     checkRects([menu]);
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -509,8 +513,7 @@ void main() {
       await tester.pumpAndSettle();
       final button = find.widgetWithIcon(f.IconButton, f.WindowsIcons.back);
       final r = tester.getRect(button);
-      expect(r.size, const Size(40, 32));
-      expect(r.top, 0);
+      expect(r, const Rect.fromLTWH(4, 2, 40, 28));
       expect(rects(), [
         [r.left, r.top, r.right, r.bottom],
       ]);
@@ -522,6 +525,74 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets('窗口按钮与标题栏同高，照原生侧发来的状态显示', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const SizedBox())],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      f.FluentApp.router(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+        builder: (_, child) => WindowFrame(router: router, child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> send(int hover, int pressed, {bool maximized = false}) async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          MethodCall('windowButtons', {
+            'hover': hover,
+            'pressed': pressed,
+            'maximized': maximized,
+          }),
+        ),
+        null,
+      );
+      await tester.pump();
+    }
+
+    final buttons = find.byType(WindowButtons);
+    final width = tester.getSize(find.byType(WindowFrame)).width;
+    expect(tester.getRect(buttons), Rect.fromLTWH(width - 138, 0, 138, 32));
+    final resources = f.FluentTheme.of(tester.element(buttons)).resources;
+    Finder box(IconData icon) => find
+        .ancestor(
+          of: find.byWidgetPredicate(
+            (w) => w is Icon && w.icon?.codePoint == icon.codePoint,
+          ),
+          matching: find.byType(ColoredBox),
+        )
+        .first;
+    Color fill(IconData icon) => tester.widget<ColoredBox>(box(icon)).color;
+    const maximize = IconData(0xe922);
+    expect(tester.getCenter(box(maximize)).dy, 16);
+    expect(fill(maximize), const Color(0x00000000));
+
+    await send(9, 0);
+    expect(fill(maximize), resources.subtleFillColorSecondary);
+    await send(9, 9);
+    expect(fill(maximize), resources.subtleFillColorTertiary);
+    await send(20, 0);
+    expect(fill(f.WindowsIcons.chrome_close), const Color(0xffc42b1c));
+    expect(fill(maximize), const Color(0x00000000));
+    await send(0, 0, maximized: true);
+    expect(box(f.WindowsIcons.chrome_restore), findsOneWidget);
+
+    // 读屏触发时交给原生侧执行。
+    for (final (label, hit) in [('最小化', 8), ('还原', 9), ('关闭', 20)]) {
+      tester.semantics.tap(find.semantics.byLabel(label));
+      await tester.pump();
+      expect(calls.last.method, 'pressButton');
+      expect(calls.last.arguments, hit);
+    }
+    semantics.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('设置四个子页由标题栏返回，面包屑使用三个文字层级', (tester) async {
     const sections = {

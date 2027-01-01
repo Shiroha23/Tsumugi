@@ -88,7 +88,7 @@
 
 | 窗口宽度 | 模式 | 窗格 |
 |---|---|---|
-| ≥ 1008 | LeftExpanded | 展开宽 **320**（WinUI `OpenPaneLength`） |
+| ≥ 1008 | LeftExpanded | 展开宽 **320**（WinUI `OpenPaneLength`）；点标题栏的导航切换按钮收成 48 图标条（§3） |
 | 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；汉堡按钮在标题栏（照画板，同 LeftMinimal），点开以覆盖方式临时展开，浮出的窗格为 Acrylic（同 LeftMinimal） |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格（Acrylic） |
 
@@ -118,8 +118,10 @@
 
 ## 3. 外壳
 
-- **标题栏**（Learn「Title bar」）：高 48（有全局搜索框时）；阅读器、播放页、验证页等占满窗口的页面没有搜索框，高 32。延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。返回、汉堡按钮、标志、标题与搜索框都垂直居中。左起：返回按钮（需要时才出现；图标 16，距左边 16、距下一元素 16）、LeftCompact 与 LeftMinimal 时的汉堡按钮（使用自定义标题栏时，Learn 的做法就是把菜单按钮放在标题栏，见 §9）、应用标志 16×16（圆角 4、字号 10 粗体；无返回时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是系统的最小化 / 最大化 / 关闭按钮，尺寸由系统决定。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
-- **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。标题栏没有显示返回按钮、而页面自己能返回时（如系统不支持自定义标题栏），页头补一个箭头；只看页面自己能否返回，打开菜单或对话框时不出现。源应用主页面（`/source/:id`）是窗格的一级目标：从收藏、历史等页面点进来时虽然能返回，标题栏与页头也都不放返回按钮；`Alt+←`、鼠标侧键与 `Esc` 仍可返回。源应用的下级页、详情等照常显示。
+- **标题栏**（Learn「Title bar」）：高 48（有全局搜索框时）；阅读器、播放页、验证页等占满窗口的页面没有搜索框，高 32。延伸到内容（`ExtendsContentIntoTitleBar` 的做法）。返回、汉堡按钮、标志、标题与搜索框都垂直居中。左起：返回按钮（能返回时才出现）、导航切换按钮（汉堡图标，一直显示），第一个距左边 4、两个之间 4，宽 40、上下各留 2、图标 16（WinUI `TitleBar`）；应用标志 16×16（圆角 4、字号 10 粗体；距前一个按钮 16，没有按钮时距左边 16）、标题文字（Caption 字阶，距图标 16）；右侧是最小化 / 最大化（还原）/ 关闭按钮，由应用画，与标题栏同高（见下条）。窗口失去焦点时标题栏所有元素变为半透明（文字用 `textFillColorTertiary`）。标题栏中按钮以外的部分可拖动窗口。
+- **窗口按钮**（用户 2027-01-01 决定照 WinUI Gallery）：宽 46，高等于标题栏（48 或 32），背板铺满，图标在背板中居中、大小 10，所以与搜索框在同一条水平线上。图标为 `ChromeMinimize` E921、`ChromeMaximize` E922、`ChromeRestore` E923、`ChromeClose` E8BB（Segoe Fluent Icons）。悬停底 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary` 且图标用次要文字色；关闭按钮悬停底 `#C42B1C`、图标白色，按下时底 90%、图标 70% 不透明。失去焦点时图标用 `textFillColorDisabled`。状态切换没有动画。鼠标停在最大化上弹出系统的贴靠布局；右键标题栏空白处或 `Alt+Space` 打开系统菜单。读屏名称为「最小化」「最大化」「还原」「关闭」，不进入 `Tab` 顺序。
+- **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件（用户 2027-01-01 决定照 WinUI Gallery，能返回时才出现）：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。不出现时不占位置，导航切换按钮、标志和标题左移。标题栏没有显示返回按钮、而页面自己能返回时（如系统不支持自定义标题栏），页头补一个箭头；只看页面自己能否返回，打开菜单或对话框时不出现。源应用主页面（`/source/:id`）是窗格的一级目标：从收藏、历史等页面点进来时虽然能返回，标题栏与页头也都不放返回按钮；`Alt+←`、鼠标侧键与 `Esc` 仍可返回。源应用的下级页、详情等照常显示。
+- **导航切换按钮**（用户 2027-01-01 决定常驻，与 WinUI Gallery 相同）：所有宽度都在标题栏。≥ 1008 时点它把 320 的窗格收成 48 图标条、再点展开，内容区跟着变宽变窄，不覆盖；收起状态在本次运行内保留，窗口变窄再变宽也不会自动展开（WinUI `m_wasForceClosed`）。≤ 1007 时照 §2.1 临时展开。对话框打开时停用。阅读器、播放页等没有窗格，不显示。没有自定义标题栏时，宽窗口没有这个按钮，窗格始终展开。
 - **导航项**：高 36、相邻项间隔 4（行距 40，WinUI 上下外边距各 2），Compact 图标项使用相同行距，图标 16。展开窗格与 Compact 图标条用同一个图标列：宽 40、距窗格左缘 4，图标在列中居中（16 的图标左缘在 x = 16，20 的源图标在 x = 14）；文字距窗格左缘 48（图标列后 4）。两种状态图标位置相同，收起时图标不横向移动（照 WinUI，见 §9）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
 - **分隔线**：收藏 / 历史 / 下载与常用源之间，1 px `dividerStrokeColorDefault`，左右各缩进 16、上下各 6（照画板）。不再有「源」分组标题和「管理」链接。
@@ -398,7 +400,7 @@
 | 展开窗格宽度 | WinUI `OpenPaneLength` 默认 320（源码） | 320 | 320 | 320 |
 | Compact 图标条宽度 | WinUI `CompactPaneLength` 默认 48（源码） | 48 | 50 | 48（覆盖 `fluent_ui` 默认） |
 | 导航项图标与文字位置 | WinUI 图标列宽 `CompactPaneLength` − 8 = 40、项外边距 4、文字前 4（源码），展开与 Compact 相同 | 展开时图标 22、文字 52；Compact 图标 16 | — | **照 WinUI**：图标 16、文字 48，展开与 Compact 一致，避免收起时图标跳动（用户确认，2026-12-18） |
-| Compact 汉堡按钮位置 | Learn「Title bar」：使用自定义标题栏时菜单按钮放在标题栏，隐藏 `NavigationView` 自带的 | 标题栏，与 Minimal 相同 | 窗格顶部 | 标题栏 |
+| 导航切换（汉堡）按钮 | Learn「Title bar」：使用自定义标题栏时菜单按钮放在标题栏，隐藏 `NavigationView` 自带的 | 标题栏，与 Minimal 相同 | 窗格顶部 | 标题栏 |
 | Caption 字重 | Learn 字阶表为「Small」字形；最小字号规则写「12px Regular」 | Regular | `w300` | Regular（覆盖 `fluent_ui` 默认） |
 | 选择栏 | WinUI 3 `SelectorBar` | 文字 + 短条 | 无此控件 | 控件层自行实现（§4.3） |
 | 设置与列表页内容最大宽 | Learn「App settings」约 1000–1100 | 1000 | — | 1000 |
@@ -484,6 +486,10 @@
 | 导航项最小高 36、外边距 4,2、图标列宽 40（`SmallerIconWidth`）、文字外边距 4,-1,8,-1（`NavigationViewItemContentPresenterMargin`）、选中竖条 3×16 圆角 2、颜色 `AccentFillColorDefault`；覆盖式窗格为 Acrylic、常驻展开窗格透明 | WinUI `NavigationView/NavigationView_themeresources.xaml`（`NavigationViewDefaultPaneBackground`、`NavigationViewExpandedPaneBackground`） |
 | 标题栏高 32、有搜索框时 48、返回与图标的位置和间距、失焦半透明、标题用 Caption | Learn「Title bar」 |
 | 标题栏「详情」按钮高 32、与「Aa 阅读设置」相隔 8 | 画板「全部页面」13–15、「补充页面」18、「窄窗口（补充页面）」视频播放；相邻按钮间距 8 见 Learn「Content layout and spacing」 |
+| 窗口按钮的图标、背板铺满、五种状态、失焦半透明，右键标题栏打开系统菜单 | Learn「Title bar」 |
+| 窗口按钮与标题栏同高、图标居中 | [Learn「Title bar customization」](https://learn.microsoft.com/windows/apps/develop/title-bar)：`PreferredHeightOption` 设为 `Tall`；WinUI Gallery `MainWindow.xaml.cs` 也这样设置 |
+| 窗口按钮宽 46、图标 10、关闭按钮的红色 | Learn 没有给数值；宽照本机 Windows 11 系统按钮的实际间距，图标与颜色由本文决定，接近系统按钮 |
+| 最大化按钮弹出贴靠布局（`HTMAXBUTTON`） | [Learn「Support snap layouts」](https://learn.microsoft.com/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) |
 | 返回按钮放在标题栏 | Learn「Navigation history and backwards navigation」 |
 | 选择栏的用途与外观 | Learn「Selector bar」；WinUI `SelectorBar/SelectorBar_themeresources.xaml`、`SelectorBar.xaml` |
 | 字阶 | Learn「Typography」 |

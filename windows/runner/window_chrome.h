@@ -23,11 +23,20 @@ class WindowChrome {
   bool PassToFrame(POINT screen) const;
   void ApplyDarkMode() const;
   void SetCaption(double height, std::vector<std::array<double, 4>> rects);
+  // HTMINBUTTON, HTMAXBUTTON or HTCLOSE, or 0 outside the window buttons. The
+  // Dart side draws them as tall as the title bar.
+  int ButtonAt(POINT screen) const;
+  void SetButtons(int hover, int pressed);
+  void SendButtons();
+  void PressButton(int button);
+  void ShowSystemMenu(POINT screen);
 
   HWND window_;
   HWND child_;
   flutter::MethodChannel<flutter::EncodableValue> channel_;
   double height_ = 0;
+  int hover_ = 0;
+  int pressed_ = 0;
   std::vector<std::array<double, 4>> rects_;
   bool legacy_ = false;
   BOOL dark_ = FALSE;

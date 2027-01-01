@@ -15,6 +15,7 @@ import '../shared/ui/window_fullscreen.dart';
 import '../shared/ui/window_pip.dart';
 import '../shared/ui/platform_style.dart';
 import 'fluent_global_search_box.dart';
+import 'window_buttons.dart';
 import 'theme.dart' show buildFluentTheme;
 import '../l10n/l10n.dart';
 
@@ -26,13 +27,26 @@ abstract final class WindowChrome {
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-  static void listenForDrops(Future<void> Function(String)? open) {
+  /// 接收原生侧的消息：拖入的文件，以及窗口按钮的状态。[open] 为 null 时停止接收。
+  static void listen(
+    Future<void> Function(String)? open, {
+    ValueChanged<WindowButtonsState>? onButtons,
+  }) {
     if (open == null) {
       _channel.setMethodCallHandler(null);
       return;
     }
     Future<void> queue = Future.value();
     _channel.setMethodCallHandler((call) async {
+      if (call.method == 'windowButtons') {
+        final state = call.arguments as Map<Object?, Object?>;
+        onButtons?.call((
+          hover: WindowButton.fromHit(state['hover']),
+          pressed: WindowButton.fromHit(state['pressed']),
+          maximized: state['maximized'] == true,
+        ));
+        return;
+      }
       if (call.method != 'dropFiles') throw MissingPluginException();
       if (call.arguments case final List<Object?> paths) {
         for (final path in paths.whereType<String>()) {
@@ -62,6 +76,10 @@ abstract final class WindowChrome {
     if (supported) await _channel.invokeMethod<void>('setDark', dark);
   }
 
+  static Future<void> pressButton(WindowButton button) async {
+    if (supported) await _channel.invokeMethod<void>('pressButton', button.hit);
+  }
+
   static Future<void> setCaption(
     double height,
     List<Rect> interactiveRects,
@@ -86,7 +104,7 @@ class WindowFrame extends StatefulWidget {
 }
 
 class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
-  static const _systemButtonsWidth = 138.0;
+  WindowButtonsState _buttons = (hover: null, pressed: null, maximized: false);
 
   // WinUI TitleBar：有内容时高 48，否则 32；内容右侧至少留 48 供拖动。
   // 搜索框最宽 580 照 WinUI Gallery，位置见 docs/design/windows.md §3。
@@ -100,7 +118,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   /// 阅读器、播放页等占满窗口的页面会提供自己的标题，那时不显示全局搜索。
   bool get _showSearch => _search.value != null && _caption.value == null;
   double get height => _showSearch ? 48 : 32;
-  Rect get back => Rect.fromLTWH(4, 0, 40, height);
+
+  // WinUI TitleBar：左边留 2，按钮宽 40、四周外边距 2。
+  Rect get back => Rect.fromLTWH(4, 2, 40, height - 4);
   static const _escape = SingleActivator(
     LogicalKeyboardKey.escape,
     includeRepeats: false,
@@ -117,8 +137,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   bool? dark;
   bool _windowFocused = true;
 
-  bool get _captionHasPaneToggle =>
-      _windowWidth < f.kExpandedModeThresholdWidth;
+  /// 阅读器、播放页等没有导航窗格，那时窗格还在它们下面。
+  bool get _showPaneToggle =>
+      _paneToggle.value != null && _caption.value == null;
 
   @override
   void initState() {
@@ -133,14 +154,19 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     _paneToggle.addListener(_syncBack);
     windowFullscreen.addListener(_onFullscreen);
     windowPip.addListener(_onFullscreen);
-    WindowChrome.listenForDrops((path) async {
-      if (!mounted || windowPip.value) return;
-      final overlay =
-          widget.router.routerDelegate.navigatorKey.currentState?.overlay;
-      if (overlay != null) {
-        await showImportSourceDialog(overlay.context, droppedPath: path);
-      }
-    });
+    WindowChrome.listen(
+      (path) async {
+        if (!mounted || windowPip.value) return;
+        final overlay =
+            widget.router.routerDelegate.navigatorKey.currentState?.overlay;
+        if (overlay != null) {
+          await showImportSourceDialog(overlay.context, droppedPath: path);
+        }
+      },
+      onButtons: (state) {
+        if (mounted && state != _buttons) setState(() => _buttons = state);
+      },
+    );
     _syncBack();
   }
 
@@ -198,8 +224,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
           ? [Rect.fromLTWH(0, 0, _windowWidth, height)]
           : [
               if (enabled) back,
-              if (_paneToggle.value != null && _captionHasPaneToggle)
-                _hamburgerRect(enabled),
+              if (_showPaneToggle) _hamburgerRect(enabled),
               for (final key in [_detailButton, _settingsButton, _searchBox])
                 if (key.currentContext?.findRenderObject()
                     case final RenderBox button when button.hasSize)
@@ -215,7 +240,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    WindowChrome.listenForDrops(null);
+    WindowChrome.listen(null);
     widget.router.routerDelegate.removeListener(_syncBack);
     windowFullscreen.removeListener(_onFullscreen);
     windowPip.removeListener(_onFullscreen);
@@ -253,8 +278,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     }
   }
 
-  Rect _hamburgerRect(bool hasBack) =>
-      Rect.fromLTWH(hasBack ? back.right : 4, 0, 40, height);
+  Rect _hamburgerRect(bool hasBack) => hasBack ? back.translate(44, 0) : back;
 
   /// 搜索框的左边与宽度，以及是否还放得下应用标志和名称。
   ///
@@ -264,7 +288,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     double titleLeft,
     double titleWidth,
   ) {
-    final right = width - _systemButtonsWidth - _minDragWidth;
+    final right = width - WindowButtons.width - _minDragWidth;
     final titleEnd = titleLeft + 16 + 16 + titleWidth + 16;
     final centered = math.min<double>(
       _searchMaxWidth,
@@ -323,6 +347,17 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                     type: MaterialType.transparency,
                     child: Stack(
                       children: [
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: WindowButtons(
+                            state: _buttons,
+                            active: _windowFocused,
+                            resources: fluent.resources,
+                            onPressed: WindowChrome.pressButton,
+                          ),
+                        ),
                         if (canPop)
                           Positioned.fromRect(
                             rect: back,
@@ -341,9 +376,14 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                           valueListenable: _paneToggle,
                           builder: (context, paneActions, _) {
                             final showToggle =
-                                paneActions != null && _captionHasPaneToggle;
+                                paneActions != null && _showPaneToggle;
+                            final togglePane = paneActions?.enabled == true
+                                ? paneActions!.toggle
+                                : null;
                             final titleLeft =
-                                (canPop ? 48.0 : 16.0) + (showToggle ? 40 : 0);
+                                16.0 +
+                                (canPop ? 44 : 0) +
+                                (showToggle ? 44 : 0);
                             final search = _showSearch ? _search.value : null;
                             // 与下面的标题文字同一样式，量出来的宽度才放得下整个名称。
                             final titleStyle = DefaultTextStyle.of(context)
@@ -392,21 +432,30 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                           ? KeyEventResult.handled
                                           : KeyEventResult.ignored,
                                       // 与窗格内的切换按钮相同的访问键 Alt+Z。
-                                      child: KeyTipScope.wrap(
-                                        context,
-                                        'Z',
-                                        paneActions.toggle,
-                                        captionElement(
-                                          f.IconButton(
-                                            onPressed: paneActions.toggle,
-                                            icon: Icon(
-                                              f.WindowsIcons.global_nav_button,
-                                              size: 16,
-                                              semanticLabel:
-                                                  context.l10n.navigationMenu,
+                                      child: Builder(
+                                        builder: (context) {
+                                          final button = captionElement(
+                                            f.IconButton(
+                                              onPressed: togglePane,
+                                              icon: Icon(
+                                                f
+                                                    .WindowsIcons
+                                                    .global_nav_button,
+                                                size: 16,
+                                                semanticLabel:
+                                                    context.l10n.navigationMenu,
+                                              ),
                                             ),
-                                          ),
-                                        ),
+                                          );
+                                          return togglePane == null
+                                              ? button
+                                              : KeyTipScope.wrap(
+                                                  context,
+                                                  'Z',
+                                                  togglePane,
+                                                  button,
+                                                );
+                                        },
                                       ),
                                     ),
                                   ),
@@ -414,7 +463,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                   Positioned.fill(
                                     left: titleLeft,
                                     right: searchLayout == null
-                                        ? _systemButtonsWidth
+                                        ? WindowButtons.width
                                         : width - searchLayout.left + 16,
                                     child: ValueListenableBuilder(
                                       valueListenable: _caption,
@@ -473,7 +522,8 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                                   maxWidth:
                                                       (width -
                                                               titleLeft -
-                                                              _systemButtonsWidth -
+                                                              WindowButtons
+                                                                  .width -
                                                               16)
                                                           .clamp(
                                                             0.0,
@@ -531,14 +581,19 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                   ),
                 ),
               Expanded(
-                child: Theme(
-                  data: theme.copyWith(
-                    scaffoldBackgroundColor: Colors.transparent,
-                    appBarTheme: theme.appBarTheme.copyWith(
-                      backgroundColor: Colors.transparent,
+                // 页面路由会让读屏忽略排在它前面的内容；自成一个节点，标题栏才读得到。
+                child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Theme(
+                    data: theme.copyWith(
+                      scaffoldBackgroundColor: Colors.transparent,
+                      appBarTheme: theme.appBarTheme.copyWith(
+                        backgroundColor: Colors.transparent,
+                      ),
                     ),
+                    child: widget.child,
                   ),
-                  child: widget.child,
                 ),
               ),
             ],
