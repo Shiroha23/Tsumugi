@@ -661,8 +661,9 @@ class _ShelfMatchTile extends ConsumerWidget {
         radius: 8,
         contentCard: true,
         leading: SizedBox(
-          width: 42,
+          width: 56,
           child: CoverImage(
+            aspectRatio: 1,
             sourceId: item.sourceId,
             url: item.cover,
             headers: item.coverHeaders,
@@ -721,7 +722,8 @@ class _ShelfMatchTile extends ConsumerWidget {
         inset: 10,
         trailingInset: 10,
         leading: CoverImage(
-          width: 42,
+          width: 56,
+          aspectRatio: 1,
           borderRadius: BorderRadius.circular(6),
           sourceId: item.sourceId,
           url: item.cover,

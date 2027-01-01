@@ -204,14 +204,14 @@ void main() {
         of: content,
         matching: find.byType(CoverImage),
       );
-      expect(tester.getSize(cover), const Size(42, 56));
+      expect(tester.getSize(cover), const Size.square(56));
       final fill = find.descendant(
         of: cover,
         matching: find.byWidgetPredicate(
           (w) => w is ColoredBox && w.color == colors.subtleFillColorSecondary,
         ),
       );
-      expect(tester.getSize(fill), const Size(42, 56));
+      expect(tester.getSize(fill), const Size.square(56));
       final icon = find.descendant(of: fill, matching: find.byType(Icon));
       expect(tester.getCenter(icon), tester.getCenter(fill));
       expect(

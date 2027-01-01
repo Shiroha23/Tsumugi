@@ -82,7 +82,7 @@ void main() {
           of: card,
           matching: find.byType(CoverImage),
         );
-        expect(tester.getSize(cover), const Size(42, 56));
+        expect(tester.getSize(cover), const Size.square(56));
       }
       await shot(tester, find.byKey(videoShotBoundary), 'library-empty-$name');
       final import = find.text('导入源');

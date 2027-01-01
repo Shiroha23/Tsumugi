@@ -75,7 +75,7 @@ void main() {
       final cover = find.descendant(of: row, matching: find.byType(CoverImage));
       expect(tester.widget<FluentCardRow>(row).listRow, isTrue);
       expect(tester.getSize(row).height, 68);
-      expect(tester.getSize(cover), const Size(36, 48));
+      expect(tester.getSize(cover), const Size.square(48));
       expect(
         tester.getRect(find.text(item.item.title)).left -
             tester.getRect(cover).right,

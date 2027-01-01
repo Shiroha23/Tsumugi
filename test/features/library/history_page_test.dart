@@ -70,7 +70,7 @@ void main() {
       expect(headingStyle?.fontWeight, FontWeight.w600);
       expect(headingStyle?.color, theme.resources.textFillColorPrimary);
       expect(tester.getSize(row).height, 68);
-      expect(tester.getSize(cover), const Size(36, 48));
+      expect(tester.getSize(cover), const Size.square(48));
       final clip = find.descendant(of: cover, matching: find.byType(ClipRRect));
       expect(
         tester.widget<ClipRRect>(clip).borderRadius,

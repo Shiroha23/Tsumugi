@@ -350,7 +350,7 @@ void main() {
     try {
       final cover = find.byType(CoverImage);
       final button = find.bySemanticsLabel('查看详情：$_title');
-      expect(tester.getSize(cover), const Size(36, 48));
+      expect(tester.getSize(cover), const Size.square(48));
       await tester.tapAt(
         tester.getCenter(cover),
         kind: PointerDeviceKind.mouse,
@@ -368,7 +368,7 @@ void main() {
       focus.requestFocus();
       await tester.pump();
       expect(button, findsOneWidget);
-      expect(tester.getRect(hover).size, const Size(36, 48));
+      expect(tester.getRect(hover).size, const Size.square(48));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(app.router.state.uri.toString(), _detailLocation(MediaType.comic));

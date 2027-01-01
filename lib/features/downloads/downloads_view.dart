@@ -76,7 +76,7 @@ class DownloadsList extends ConsumerWidget {
       _ => SkeletonList(
         padding: insets + const EdgeInsets.symmetric(vertical: 8),
         tile: const SkeletonTile(
-          leading: SkeletonCover(width: 42),
+          leading: SkeletonCover(width: 48, aspectRatio: 1),
           subtitleLines: 1,
         ),
       ),
@@ -128,7 +128,8 @@ class DownloadsList extends ConsumerWidget {
         child: FluentCardRow(
           listRow: true,
           leading: CoverImage(
-            width: 36,
+            width: 48,
+            aspectRatio: 1,
             sourceId: item.sourceId,
             url: item.item.cover,
             headers: item.item.coverHeaders,

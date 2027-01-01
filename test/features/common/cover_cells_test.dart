@@ -34,7 +34,7 @@ void main() {
     (AppPlatformStyle.cupertino, Size(390, 844)),
     (AppPlatformStyle.fluent, Size(1280, 800)),
   ]) {
-    testWidgets('${style.name} 的小封面都是竖版，空处模糊', (tester) async {
+    testWidgets('${style.name} 的小封面尺寸，空处模糊', (tester) async {
       final now = DateTime(2026, 12, 16, 9, 5);
       final loader = SizedImageLoader(patterned: true);
       final library = [
@@ -149,8 +149,8 @@ void main() {
       }
 
       final list = style == AppPlatformStyle.fluent
-          ? const Size(36, 48)
-          : const Size(42, 56);
+          ? const Size.square(48)
+          : const Size.square(56);
       await check(
         'library',
         find.byWidgetPredicate(
@@ -161,7 +161,7 @@ void main() {
         ),
         style == AppPlatformStyle.material
             ? const Size(48, 64)
-            : const Size(42, 56),
+            : const Size.square(56),
       );
       app.router.go(MeRoutes.history);
       await check('history', find.byType(Scaffold), list);
@@ -173,7 +173,7 @@ void main() {
         find.byKey(const ValueKey('search-shelf')),
         style == AppPlatformStyle.material
             ? Size(40, 40 / 3 * 4)
-            : const Size(42, 56),
+            : const Size.square(56),
       );
       expect(tester.takeException(), isNull);
       await app.dispose(tester);
