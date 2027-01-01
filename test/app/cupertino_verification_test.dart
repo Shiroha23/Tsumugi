@@ -256,7 +256,7 @@ void main() {
           FontWeight.w600,
         );
 
-        final inset = size.width < 600 ? 16.0 : (size.width - 648) / 2;
+        final inset = size.width < 600 ? 20.0 : (size.width - 648) / 2;
         final card = cardOf(tester, '手动完成验证');
         expect(card.topLeft, Offset(inset, top + 56 + 4));
         expect(card.right, size.width - inset);

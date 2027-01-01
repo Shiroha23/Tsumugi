@@ -292,6 +292,7 @@ class CupertinoBottomSearch extends StatefulWidget {
     super.key,
     required this.field,
     this.height,
+    this.grouped = false,
     required this.child,
   });
 
@@ -300,6 +301,9 @@ class CupertinoBottomSearch extends StatefulWidget {
 
   /// 缺省为搜索框的高度；放工具栏时给出。
   final double? height;
+
+  /// 内容是分组列表：左右与卡片对齐（ios.md §4.2），缺省为页面边距。
+  final bool grouped;
   final Widget child;
 
   /// 与键盘、主屏指示条的距离。标签栏自己上方已有留白，不再另加。
@@ -366,7 +370,11 @@ class _CupertinoBottomSearchState extends State<CupertinoBottomSearch>
     final height =
         widget.height ?? cupertinoSearchHeight(context, bottom: true);
     final bottom = media.padding.bottom + below;
-    final page = cupertinoPageInsets(context);
+    final page = widget.grouped
+        ? EdgeInsets.symmetric(
+            horizontal: cupertinoGroupInset(media.size.width),
+          )
+        : cupertinoPageInsets(context);
     final insets = screen
         ? EdgeInsets.lerp(
             const EdgeInsets.symmetric(

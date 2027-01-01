@@ -1304,8 +1304,8 @@ void main() {
         await pumpFrames(tester, 20);
         expect(tester.getRect(sheet), area(tester));
         if (style == AppPlatformStyle.cupertino) {
-          // 浮动卡片：四周各留 8，标题栏距上边 16，关闭在左。
-          final card = area(tester).deflate(8);
+          // 浮动卡片：四周各留 6，标题栏距上边 16，关闭在左。
+          final card = area(tester).deflate(6);
           expect(
             tester.getRect(
               find

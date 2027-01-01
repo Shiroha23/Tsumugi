@@ -13,9 +13,8 @@ EdgeInsets cupertinoPageInsets(BuildContext context) => EdgeInsets.symmetric(
 bool cupertinoLargeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(17) >= 28;
 
-/// 分组列表的左右边距：iPad 上分组最宽 648，居中（§5.24）。
-double cupertinoGroupInset(double width) =>
-    width < 600 ? 16 : math.max(20, (width - 648) / 2);
+/// 分组列表的左右边距：20（§4.2）；iPad 上分组最宽 648，居中（§5.24）。
+double cupertinoGroupInset(double width) => math.max(20, (width - 648) / 2);
 
 /// 有下拉刷新的滚动视图：内容不足一屏也能拉动，并回弹。
 const cupertinoRefreshPhysics = BouncingScrollPhysics(

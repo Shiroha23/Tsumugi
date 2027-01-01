@@ -348,23 +348,20 @@ class CupertinoIconTile extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(end: 2),
-    child: Container(
-      width: 28,
-      height: 28,
-      decoration: ShapeDecoration(
-        color: c.CupertinoDynamicColor.resolve(color, context),
-        shape: const RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
-        ),
+  Widget build(BuildContext context) => Container(
+    width: 30,
+    height: 30,
+    decoration: ShapeDecoration(
+      color: c.CupertinoDynamicColor.resolve(color, context),
+      shape: const RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.all(Radius.circular(7)),
       ),
-      child: AppIcon(
-        icon,
-        size: 21,
-        color: AppColors.of(context).onAccent,
-        followsBoldText: false,
-      ),
+    ),
+    child: AppIcon(
+      icon,
+      size: 22.5,
+      color: AppColors.of(context).onAccent,
+      followsBoldText: false,
     ),
   );
 }

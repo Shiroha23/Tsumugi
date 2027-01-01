@@ -68,19 +68,19 @@ void main() {
       [52, 52, 68],
     );
     final card = tester.getRect(find.byType(ClipRSuperellipse));
-    // 标题 17 / 22 Semibold、上 12 下 6；脚注 13 / 16、上 8（iOS 27「设置」）。
+    // 标题 17 / 22 Semibold、下 10；脚注 13 / 18、上 8（苹果 UI Kit）。
     final title = tester.getRect(find.text('标题'));
     expect((title.top, title.height), (12, 22));
     expect(card.top - title.bottom, 10);
     final style = tester.widget<Text>(find.text('标题')).style!;
     expect((style.fontSize, style.fontWeight), (17, FontWeight.w600));
     final footer = tester.getRect(find.text('脚注'));
-    expect((footer.top - card.bottom, footer.height), (8, 16));
-    // 前置图：左 20 + 30 + 12。
-    expect(tester.getTopLeft(find.text('历史')).dx - card.left, 20 + 30 + 12);
-    expect(tester.getTopLeft(find.text('下载')).dx - card.left, 20);
-    // 值距右边 20，中间隔着 14 的箭头与 8 的间距。
-    expect(card.right - tester.getTopRight(find.text('自动')).dx, 20 + 14 + 8);
+    expect((footer.top - card.bottom, footer.height), (8, 18));
+    // 前置图：左 16 + 30 + 8。
+    expect(tester.getTopLeft(find.text('历史')).dx - card.left, 16 + 30 + 8);
+    expect(tester.getTopLeft(find.text('下载')).dx - card.left, 16);
+    // 箭头距右边 16、宽 8，与值相距 16。
+    expect(card.right - tester.getTopRight(find.text('自动')).dx, 16 + 8 + 16);
     final lines = [
       for (final e
           in find
@@ -91,10 +91,10 @@ void main() {
         ))
           tester.getTopLeft(find.byWidget(e.widget)).dx - card.left,
     ];
-    expect(lines, [20 + 30 + 12, 20]);
+    expect(lines, [16 + 30 + 8, 16]);
     expect(card.top - tester.getBottomLeft(find.text('标题')).dy, 10);
     expect(tester.getTopLeft(find.text('脚注')).dy - card.bottom, 8);
-    expect(tester.getTopLeft(find.text('脚注')).dx - card.left, 20);
+    expect(tester.getTopLeft(find.text('脚注')).dx - card.left, 16);
   });
 
   testWidgets('按下立即变为 systemGray4，松开后淡出；减弱动态效果时直接恢复', (tester) async {

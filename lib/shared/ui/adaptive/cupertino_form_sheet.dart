@@ -1,6 +1,6 @@
 part of 'adaptive.dart';
 
-/// 浮在页面上的卡片（docs/design/ios.md §4.7）：底部表单与视频的详情面板。距屏幕边 8、
+/// 浮在页面上的卡片（docs/design/ios.md §4.7）：底部表单与视频的详情面板。距屏幕边 6、
 /// 圆角 38（iPad 32），贴着屏幕角时与屏幕圆角同心，键盘弹出时停在键盘上方。iOS 26 起底板是液态玻璃，
 /// 更早的系统是 [color] 实底。
 class CupertinoFloatingCard extends StatefulWidget {
@@ -11,7 +11,7 @@ class CupertinoFloatingCard extends StatefulWidget {
     darkColor: Color(0x7A000000),
   );
 
-  static const _margin = 8.0;
+  static const _margin = 6.0;
 
   /// iOS 26 以前的底色，缺省为 `systemGroupedBackground`。
   final Color? color;
@@ -63,7 +63,7 @@ class _CupertinoFloatingCardState extends State<CupertinoFloatingCard> {
     final media = MediaQuery.of(context);
     final corner = _bottomRadius(media, width);
     final content = MediaQuery(
-      // 内容自己在底部留 24；卡片又高出 8，只补安全区多出的部分。
+      // 内容自己在底部留 24；卡片又离屏幕底 [_margin]，只补安全区多出的部分。
       data: media
           .removeViewInsets(removeBottom: true)
           .copyWith(

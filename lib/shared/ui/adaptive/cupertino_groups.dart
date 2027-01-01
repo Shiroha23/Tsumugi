@@ -16,13 +16,13 @@ class CupertinoGroup extends StatelessWidget {
     required this.children,
   });
 
-  /// 尺寸照 iOS 27「设置」的截图（ios.md §4.2）。
+  /// 尺寸照苹果 UI Kit（ios.md §4.2）。
   static const radius = Radius.circular(26);
   static const rowHeight = 52.0;
 
   /// 带副标题的行：上下各 13，标题 22、副标题 20。
   static const subtitleRowHeight = 68.0;
-  static const inset = 20.0;
+  static const inset = 16.0;
 
   /// 与上一组的间距；上一组有脚注时用 [footerGap]，自己带标题时用 [titledGap]。
   static const gap = 35.0;
@@ -116,7 +116,7 @@ class _CupertinoGroupFooter extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: AppTypography.of(context).supporting.copyWith(height: 16 / 13),
+      style: AppTypography.of(context).supporting.copyWith(height: 18 / 13),
     ),
   );
 }
@@ -464,7 +464,7 @@ class _CupertinoGroupScope extends InheritedWidget {
   /// 非空时是内容页列表里的行，值为页面边距：内容与分隔线都到边距为止。
   final EdgeInsets? plain;
 
-  /// [CupertinoCard] 里的行：圆角小，左右内边距也小。
+  /// [CupertinoCard] 里的行：行高 48。
   final bool card;
 
   static _CupertinoGroupScope? maybeOf(BuildContext context) =>
@@ -567,11 +567,11 @@ class CupertinoGroupRow extends StatefulWidget {
   /// 行尾是触控区 44 的小图标时的右内边距，让图标右缘仍与别的行对齐。
   static const iconInset = CupertinoGroup.inset - 7;
 
-  /// 左内边距，缺省为 [CupertinoGroup.inset]，图标块少 2，卡片里为 16。
+  /// 左内边距，缺省为 [CupertinoGroup.inset]。
   /// 内容页列表里左右都改用页面边距。
   final double? inset;
 
-  /// 右内边距，缺省为 [CupertinoGroup.inset]，卡片里为 16。
+  /// 右内边距，缺省为 [CupertinoGroup.inset]。
   final double? trailingInset;
 
   /// 分隔线从 [leading] 的左端开始（排行），缺省从文字开始。
@@ -624,7 +624,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
     final last = scope?.last ?? true;
     final plain = scope?.plain;
     final card = scope?.card ?? false;
-    final side = card ? 16.0 : CupertinoGroup.inset;
+    const side = CupertinoGroup.inset;
     final height = card
         ? 48.0
         : row.subtitle == null
@@ -732,16 +732,26 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
           if (row.checked ?? false)
             AppIcon(Icons.check_rounded, size: 18, color: colors.accent),
           if (row.disclosure)
-            // 尺寸 17.6 时箭头高 12.3，与系统「设置」相同（ios.md §4.2）。
-            SizedBox.square(
-              dimension: 14,
-              child: OverflowBox(
-                maxWidth: 17.6,
-                maxHeight: 17.6,
-                child: AppIcon(
-                  Icons.chevron_right_rounded,
-                  size: 17.6,
-                  color: c.CupertinoColors.tertiaryLabel.resolveFrom(context),
+            // 箭头占宽 8，前面有值或控件时相距 16（ios.md §4.2）。
+            Padding(
+              padding: EdgeInsetsDirectional.only(
+                start:
+                    (!stacked && value != null) ||
+                        (!below && row.trailing != null)
+                    ? 8
+                    : 0,
+              ),
+              child: SizedBox(
+                width: 8,
+                height: 14,
+                child: OverflowBox(
+                  maxWidth: 17.6,
+                  maxHeight: 17.6,
+                  child: AppIcon(
+                    Icons.chevron_right_rounded,
+                    size: 17.6,
+                    color: c.CupertinoColors.tertiaryLabel.resolveFrom(context),
+                  ),
                 ),
               ),
             ),
@@ -756,7 +766,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
 
     if (!row.fullDivider) content = divided(content);
     Widget main = Row(
-      spacing: 12,
+      spacing: 8,
       children: [
         if (row.leading case final leading?) dim(leading),
         Expanded(child: content),
@@ -779,13 +789,7 @@ class _CupertinoGroupRowState extends State<CupertinoGroupRow> {
               ),
             )
           : null,
-      padding:
-          plain ??
-          EdgeInsetsDirectional.only(
-            start:
-                row.inset ??
-                (row.leading is CupertinoIconTile ? side - 2 : side),
-          ),
+      padding: plain ?? EdgeInsetsDirectional.only(start: row.inset ?? side),
       child: main,
     );
     if (onTap != null || onLongPress != null) {

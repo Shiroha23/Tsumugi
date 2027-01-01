@@ -337,7 +337,7 @@ void main() {
     expect(effect(tester, top).height, _bar);
   });
 
-  testWidgets('分组列表的尺寸与 iOS 27「设置」相同', (tester) async {
+  testWidgets('分组列表的尺寸与苹果 UI Kit 相同', (tester) async {
     await pump(
       tester,
       CupertinoGroupedPage(
@@ -365,25 +365,26 @@ void main() {
     );
     final groups = find.byType(CupertinoGroup);
     final group = tester.getRect(groups.first);
+    expect(group.left, 20);
     expect(group.height, 52 * 2);
     expect(tester.getRect(groups.last).top - group.bottom, 35);
     final tile = find.byType(CupertinoIconTile).first;
     final icon = tester.getRect(
       find.descendant(of: tile, matching: find.byType(Container)),
     );
-    expect(icon.size, const Size(28, 28));
-    expect(icon.left - group.left, 18);
-    expect(tester.getRect(find.text('0-0')).left - group.left, 60);
+    expect(icon.size, const Size(30, 30));
+    expect(icon.left - group.left, 16);
+    expect(tester.getRect(find.text('0-0')).left - group.left, 54);
     expect(
       group.right - tester.getRect(find.byKey(const ValueKey('end-0-0'))).right,
-      20,
+      16,
     );
-    // 每组只有第一行有分隔线，从文字开始，右端留 20。
+    // 每组只有第一行有分隔线，从文字开始，右端留 16。
     final dividers = find.byKey(const ValueKey('group-divider'));
     expect(dividers, findsNWidgets(2));
     final divider = tester.getRect(dividers.first);
-    expect(divider.left - group.left, 60);
-    expect(group.right - divider.right, 20);
+    expect(divider.left - group.left, 54);
+    expect(group.right - divider.right, 16);
     expect(divider.bottom - group.top, 52);
   });
 

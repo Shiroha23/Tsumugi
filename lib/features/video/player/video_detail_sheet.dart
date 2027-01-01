@@ -199,7 +199,7 @@ class _VideoDetailSheetState extends State<VideoDetailSheet>
                       onHorizontalDragEnd: right ? _dragDone : null,
                       onHorizontalDragCancel: right ? _dragCancel : null,
                       child: Padding(
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.only(top: 6),
                         child: CupertinoFloatingCard(
                           color: Theme.of(context).scaffoldBackgroundColor,
                           child: right

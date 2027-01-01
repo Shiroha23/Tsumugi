@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('浮在标签栏上方，一直是玻璃；滚动时不动，列表末尾不被挡住', (tester) async {
     await pump(tester);
-    const rest = Rect.fromLTRB(16, 844 - tabBar - 48, 374, 844 - tabBar);
+    const rest = Rect.fromLTRB(20, 844 - tabBar - 48, 370, 844 - tabBar);
     expect(tester.getRect(field), rest);
     expect(glass, findsOneWidget);
     expect(tester.widget<CupertinoSearchField>(input).fill, 0);
@@ -191,7 +191,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tester.getRect(field).bottom, 844 - 336 - 8);
-    expect(tester.getRect(field).left, 16);
+    expect(tester.getRect(field).left, 20);
     await shot(tester, 'keyboard-no-bar');
 
     tester.view.viewInsets = FakeViewPadding.zero;
@@ -207,9 +207,9 @@ void main() {
     final cancel = find.byType(CupertinoSearchCancel);
     expect(
       tester.getRect(find.bySemanticsLabel('取消')).center.dx,
-      closeTo(374 - 24, .5),
+      closeTo(370 - 24, .5),
     );
-    expect(tester.getRect(input).right, closeTo(374 - 58, .5));
+    expect(tester.getRect(input).right, closeTo(370 - 58, .5));
 
     await tester.enterText(find.byType(EditableText), 'abc');
     FocusManager.instance.primaryFocus!.unfocus();
@@ -220,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, ['abc', '']);
     expect(cancel, findsNothing);
-    expect(tester.getRect(input).right, 374);
+    expect(tester.getRect(input).right, 370);
   });
 
   testWidgets('没有文字时点别处就退出', (tester) async {

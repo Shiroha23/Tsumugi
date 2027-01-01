@@ -1285,7 +1285,7 @@ class _CupertinoNotice extends StatelessWidget {
         ),
         if (action case final action?)
           // 图标按钮比图标宽，少留一些，图标右缘与列表行的右内边距对齐。
-          Padding(padding: const EdgeInsets.only(right: 10), child: action),
+          Padding(padding: const EdgeInsets.only(right: 6), child: action),
       ],
     ),
   );

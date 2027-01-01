@@ -191,7 +191,7 @@ void main() {
     final body = tester.getRect(
       find.descendant(of: card, matching: find.byType(ClipRSuperellipse)).first,
     );
-    expect((body.left, body.right, body.bottom), (8, 382, 836));
+    expect((body.left, body.right, body.bottom), (6, 384, 838));
     expect(tester.getRect(button('安装')).top, body.top + 16);
     expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
     await shot(tester, 'import-preview');
@@ -218,7 +218,7 @@ void main() {
     final sheet = tester.getRect(find.byType(BottomSheet));
     final save = tester.getRect(button('保存'));
     expect(save.top, sheet.top + 16);
-    expect(save.right, 366);
+    expect(save.right, 368);
     expect(tester.getRect(find.bySemanticsLabel('取消')).left, lessThan(60));
     expect(
       tester.getTopLeft(find.text('恢复默认')).dy,
@@ -492,7 +492,7 @@ void main() {
     final app = await open(tester);
     form(tester).ignore();
     await tester.pumpAndSettle();
-    expect(calls, [8.0]);
+    expect(calls, [6.0]);
     expect(
       corners(),
       const BorderRadius.vertical(

@@ -361,6 +361,7 @@ class AppPage extends StatelessWidget {
     final field => CupertinoBottomSearch(
       field: field,
       height: toolbar == null ? null : CupertinoToolbar.height,
+      grouped: grouped && toolbar == null,
       child: child,
     ),
   };

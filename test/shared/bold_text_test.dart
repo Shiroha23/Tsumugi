@@ -278,7 +278,7 @@ void main() {
         (w) => w is CustomPaint && w.painter != null,
       ),
     );
-    // 图标块 28，图形字号 21 × 0.75 = 15.75，居中。
+    // 图标块 30，图形字号 22.5 × 0.75 = 16.875，居中。
     expect(
       symbol(find.byType(CupertinoIconTile)),
       paints..something((method, arguments) {
@@ -287,7 +287,7 @@ void main() {
         expect(
           arguments[2],
           rectMoreOrLessEquals(
-            const Rect.fromLTWH(6.125, 6.125, 15.75, 15.75),
+            const Rect.fromLTWH(6.5625, 6.5625, 16.875, 16.875),
             epsilon: .001,
           ),
         );
