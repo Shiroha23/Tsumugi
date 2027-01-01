@@ -7,7 +7,6 @@ import '../theme/app_tokens.dart';
 import '../theme/cupertino_tokens.dart';
 import '../webview/providers.dart';
 import '../ui/adaptive/adaptive.dart';
-import '../ui/fluent_layout.dart';
 import '../ui/platform_style.dart';
 import 'empty_state.dart';
 import '../../l10n/l10n.dart';
@@ -133,7 +132,9 @@ class _SourceErrorViewState extends ConsumerState<SourceErrorView> {
             child: Text(context.l10n.retry),
           ),
       ];
-      return FluentContentWidth(
+      // WinUI 的 InfoBar 撑满所在内容区，没有最大宽。
+      return Align(
+        alignment: Alignment.topLeft,
         child: SizedBox(
           width: double.infinity,
           // fluent_ui 的 InfoBar 把按钮紧跟在文字后面；定稿画板要求按钮靠右，

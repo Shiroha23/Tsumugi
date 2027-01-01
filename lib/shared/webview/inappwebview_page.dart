@@ -1138,17 +1138,14 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 900),
-                        child: f.InfoBar(
-                          title: Text(
-                            _req.doneWhenUrlMatches == null
-                                ? context.l10n.verifyInstructionManual
-                                : context.l10n.verifyInstructionAuto,
-                            style: const TextStyle(fontWeight: FontWeight.w400),
-                          ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: f.InfoBar(
+                        title: Text(
+                          _req.doneWhenUrlMatches == null
+                              ? context.l10n.verifyInstructionManual
+                              : context.l10n.verifyInstructionAuto,
+                          style: const TextStyle(fontWeight: FontWeight.w400),
                         ),
                       ),
                     ),
@@ -1164,16 +1161,13 @@ class _SourceWebViewPageState extends State<SourceWebViewPage> {
                   if (_blockedHost case final blocked?)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 900),
-                          child: f.InfoBar(
-                            severity: f.InfoBarSeverity.warning,
-                            title: Text(context.l10n.navigationBlocked),
-                            content: Text(context.l10n.blockedAddress(blocked)),
-                            onClose: () => setState(() => _blockedHost = null),
-                          ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: f.InfoBar(
+                          severity: f.InfoBarSeverity.warning,
+                          title: Text(context.l10n.navigationBlocked),
+                          content: Text(context.l10n.blockedAddress(blocked)),
+                          onClose: () => setState(() => _blockedHost = null),
                         ),
                       ),
                     ),

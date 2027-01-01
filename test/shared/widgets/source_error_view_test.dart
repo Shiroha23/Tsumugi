@@ -21,9 +21,7 @@ void main() {
     retries = 0;
   });
 
-  testWidgets('Fluent InfoBar is left aligned and capped at 1000', (
-    tester,
-  ) async {
+  testWidgets('Fluent InfoBar 撑满内容宽，没有最大宽', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 720);
     addTearDown(tester.view.reset);
@@ -41,7 +39,7 @@ void main() {
     );
     final infoBar = find.byType(f.InfoBar);
     expect(tester.getTopLeft(infoBar).dx, 0);
-    expect(tester.renderObject<RenderBox>(infoBar).constraints.maxWidth, 1000);
+    expect(tester.getSize(infoBar).width, 1280);
   });
 
   testWidgets('Fluent InfoBar 在窄列里上下排列，按钮完整可点', (tester) async {
