@@ -7,7 +7,7 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/source.dart';
 
 void main() {
-  testWidgets('播放器出错照画板 19：黑底，InfoBar 在顶部、四周留 16、最大宽 1000', (tester) async {
+  testWidgets('播放器出错照画板 19：黑底，InfoBar 在顶部、四周留 16、撑满宽度', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1400, 720);
     addTearDown(tester.view.reset);
@@ -45,7 +45,7 @@ void main() {
     );
     final infoBar = tester.getRect(find.byType(f.InfoBar));
     expect(infoBar.topLeft, const Offset(16, 16));
-    expect(infoBar.width, 1000);
+    expect(infoBar.width, 1400 - 32);
   });
 
   testWidgets('播放中途出错：画面不换黑底，错误色 InfoBar 叠在顶部，重试靠右', (tester) async {
@@ -78,7 +78,7 @@ void main() {
     expect(tester.widget<f.InfoBar>(bar).severity, f.InfoBarSeverity.error);
     final rect = tester.getRect(bar);
     expect(rect.topLeft, const Offset(16, 16));
-    expect(rect.width, 1000);
+    expect(rect.width, 1400 - 32);
     expect(find.text('播放出错'), findsOneWidget);
     expect(find.text('示例解码错误'), findsOneWidget);
     final retry = find.text('重试');

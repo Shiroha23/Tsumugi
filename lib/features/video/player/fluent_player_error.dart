@@ -2,14 +2,13 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/adaptive/adaptive.dart';
-import '../../../shared/ui/fluent_layout.dart' show fluentContentMaxWidth;
 
 import '../../../shared/widgets/source_error_view.dart';
 import '../../../l10n/l10n.dart';
 
 /// Windows 播放器加载出错（docs/design/windows.md「视频播放」，画板 19）。
 ///
-/// 视频区保持黑色；InfoBar 内嵌在顶部，四周留 16（同控件卡片），最大宽 1000、靠左。
+/// 视频区保持黑色；InfoBar 内嵌在顶部，四周留 16（同控件卡片），撑满宽度。
 class FluentPlayerError extends StatelessWidget {
   const FluentPlayerError({
     super.key,
@@ -57,8 +56,8 @@ class FluentPlaybackErrorBar extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     child: Align(
       alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: fluentContentMaxWidth),
+      child: SizedBox(
+        width: double.infinity,
         child: f.InfoBar(
           severity: f.InfoBarSeverity.error,
           title: LayoutBuilder(

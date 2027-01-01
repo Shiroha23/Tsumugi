@@ -121,8 +121,9 @@ void main() {
     );
     final warning = find.widgetWithText(f.InfoBar, '需要验证');
     final error = find.widgetWithText(f.InfoBar, '加载失败');
-    expect(tester.getSize(warning).width, 1000);
-    expect(tester.getSize(error).width, 1000);
+    // 内容区 1600 − 窗格 320，左右内边距各 24。
+    expect(tester.getSize(warning).width, 1600 - 320 - 48);
+    expect(tester.getSize(error).width, 1600 - 320 - 48);
     expect(find.text('站点要求人机验证，请打开验证页手动完成后重试。'), findsOneWidget);
     expect(find.text('服务器返回错误（HTTP 502）'), findsOneWidget);
     expect(find.widgetWithText(f.Button, '打开验证页'), findsOneWidget);

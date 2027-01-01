@@ -71,6 +71,7 @@ void main() {
     final info = find.byType(f.InfoBar);
     expect(tester.widget<f.InfoBar>(info).severity, f.InfoBarSeverity.info);
     expect(tester.getTopLeft(info), const Offset(16, 56 + 12));
+    expect(tester.getSize(info).width, 1200 - 32);
     expect(find.textContaining('然后点「完成」'), findsOneWidget);
   });
 }
