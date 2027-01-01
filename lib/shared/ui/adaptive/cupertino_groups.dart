@@ -38,7 +38,7 @@ class CupertinoGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final group = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -54,6 +54,8 @@ class CupertinoGroup extends StatelessWidget {
         if (footer case final footer?) _CupertinoGroupFooter(footer),
       ],
     );
+    // 换页期间整组只占一个叠加层（ios.md §7）。
+    return AppNativeControls.of(context) ? CNSliceGroup(child: group) : group;
   }
 }
 
@@ -169,7 +171,7 @@ class CupertinoSliverGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = c.CupertinoColors.secondarySystemGroupedBackground
         .resolveFrom(context);
-    return SliverMainAxisGroup(
+    final group = SliverMainAxisGroup(
       slivers: [
         if (title case final title?)
           SliverToBoxAdapter(child: _CupertinoGroupTitle(title)),
@@ -202,6 +204,10 @@ class CupertinoSliverGroup extends StatelessWidget {
           SliverToBoxAdapter(child: _CupertinoGroupFooter(footer)),
       ],
     );
+    // 换页期间整组只占一个叠加层，不随行数增加（ios.md §7）。
+    return AppNativeControls.of(context)
+        ? CNSliverSliceGroup(sliver: group)
+        : group;
   }
 }
 

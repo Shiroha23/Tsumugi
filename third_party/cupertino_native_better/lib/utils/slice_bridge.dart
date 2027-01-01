@@ -115,7 +115,16 @@ import 'package:flutter/widgets.dart';
 /// frame is put together ([_LeadingSentinelLayer]), which goes in paint order.
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
-  const CNSliceBridge({super.key, required this.child});
+  const CNSliceBridge({
+    super.key,
+    this.transparent = false,
+    required this.child,
+  });
+
+  /// Tsumugi patch: whether the native view shows nothing, only takes
+  /// touches, so that a [CNSliceGroup.transparentOnly] can move it over
+  /// anything.
+  final bool transparent;
 
   /// The platform view.
   final Widget child;
@@ -676,6 +685,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     if (closesClips) _takeExits();
     final Widget child = _SliceBridge(
       bridges: hairline,
+      transparent: widget.transparent,
       screen: screen,
       lead: _lead,
       sentinelId: sentinelId,
@@ -748,6 +758,7 @@ final Paint _bridgePaint = Paint()
 class _SliceBridge extends SingleChildRenderObjectWidget {
   const _SliceBridge({
     required this.bridges,
+    required this.transparent,
     required this.screen,
     required this.lead,
     required this.sentinelId,
@@ -759,6 +770,7 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   /// Whether to draw the hairline: the view bridges, and [sentinelId] isn't
   /// ready.
   final bool bridges;
+  final bool transparent;
   final Size screen;
   final _RouteLead? lead;
 
@@ -775,6 +787,7 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderSliceBridge(
     bridges: bridges,
+    transparent: transparent,
     screen: screen,
     lead: lead,
     sentinelId: sentinelId,
@@ -789,11 +802,245 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..bridges = bridges
+      ..transparent = transparent
       ..screen = screen
       ..lead = lead
       ..sentinelId = sentinelId
       ..exitIds = exitIds
       ..onExitsNeeded = onExitsNeeded;
+  }
+}
+
+/// Tsumugi patch: rows with native views in them, such as a list with a switch
+/// in each row.
+///
+/// What a row paints follows the native view of the row before it, so while
+/// the route bridges each row needed an overlay. Then, the native views in
+/// [child] are added to the scene after everything [child] paints: no content
+/// is left between them, and all of it goes in one overlay. They keep their
+/// place, transform and clips.
+///
+/// Nothing in [child] may paint over a native view in it: it would go under.
+/// With [transparentOnly] that doesn't matter: only native views that show
+/// nothing ([CNSliceBridge.transparent]) are moved. The nearest group around
+/// a native view is the one that moves it.
+class CNSliceGroup extends SingleChildRenderObjectWidget {
+  const CNSliceGroup({
+    super.key,
+    this.transparentOnly = false,
+    required super.child,
+  });
+
+  final bool transparentOnly;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSliceGroup(transparentOnly);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) => (renderObject as _RenderSliceGroup).transparentOnly = transparentOnly;
+}
+
+/// [CNSliceGroup] for a sliver.
+class CNSliverSliceGroup extends SingleChildRenderObjectWidget {
+  const CNSliverSliceGroup({super.key, required Widget sliver})
+    : super(child: sliver);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSliverSliceGroup();
+}
+
+class _RenderSliceGroup extends RenderProxyBox {
+  _RenderSliceGroup(this._transparentOnly);
+
+  bool _transparentOnly;
+  set transparentOnly(bool value) {
+    if (value == _transparentOnly) return;
+    _transparentOnly = value;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) => context.pushLayer(
+    _GroupLayer(transparentOnly: _transparentOnly),
+    super.paint,
+    offset,
+  );
+}
+
+class _RenderSliverSliceGroup extends RenderProxySliver {
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      context.pushLayer(_GroupLayer(), super.paint, offset);
+}
+
+/// Tsumugi patch: adds the native views its descendants hand over after
+/// everything else in it.
+class _GroupLayer extends ContainerLayer {
+  _GroupLayer({this.transparentOnly = false});
+
+  final bool transparentOnly;
+
+  /// Those of the last scene, in paint order.
+  final List<_DeferLayer> deferred = [];
+
+  /// The empty native view after them, if one is rounded by a clip (#256).
+  PlatformViewLayer? exit;
+
+  bool _collecting = false;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    deferred.clear();
+    exit = null;
+    _collecting = true;
+    addChildrenToScene(builder);
+    _collecting = false;
+    for (final layer in deferred) {
+      layer._addDeferred(builder);
+      if (exit == null && layer._rounded && layer._exitId != null) {
+        exit = PlatformViewLayer(
+          rect: MatrixUtils.transformRect(layer.toGroup, layer._screen),
+          viewId: layer._exitId,
+        );
+      }
+    }
+    exit?.addToScene(builder);
+  }
+}
+
+/// Tsumugi patch: a native view of a route that bridges, and the
+/// [_LeadingSentinelLayer] before it.
+class _DeferLayer extends ContainerLayer {
+  _DeferLayer(
+    this._screen, {
+    required bool transparent,
+    required bool closesClips,
+    required int? exitId,
+  }) : _transparent = transparent,
+       _closesClips = closesClips,
+       _exitId = exitId;
+
+  /// The screen, in this layer's coordinates.
+  final Rect _screen;
+
+  final bool _transparent;
+
+  /// Whether the engine needs an empty native view after a rounded clip, and
+  /// the one to use.
+  final bool _closesClips;
+  final int? _exitId;
+
+  /// Whether a [_GroupLayer] added it in the last scene.
+  bool deferred = false;
+
+  /// From this layer's coordinates to those of the group.
+  Matrix4 toGroup = Matrix4.identity();
+
+  bool _rounded = false;
+
+  /// From the group down to this layer.
+  List<ContainerLayer> _path = const [];
+
+  @override
+  bool get alwaysNeedsAddToScene => true;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    final group = _findGroup();
+    deferred = group != null;
+    if (group == null) {
+      addChildrenToScene(builder);
+    } else {
+      group.deferred.add(this);
+    }
+  }
+
+  /// The group to hand over to, or null when what is around this layer can't
+  /// be repeated there.
+  _GroupLayer? _findGroup() {
+    final path = <ContainerLayer>[];
+    var rounded = false;
+    var layer = parent;
+    while (layer != null && layer is! _GroupLayer) {
+      if (_isRoundedClip(layer)) {
+        // One that shows nothing needs no rounded corners, and then no empty
+        // native view after them either.
+        if (!_transparent) {
+          rounded = true;
+          path.add(layer);
+        }
+      } else if (_repeats(layer)) {
+        path.add(layer);
+      } else {
+        return null;
+      }
+      layer = layer.parent;
+    }
+    if (layer is! _GroupLayer || !layer._collecting) return null;
+    if (layer.transparentOnly && !_transparent) return null;
+    if (rounded && _closesClips && _exitId == null) return null;
+    // Inside a rounded clip, the clip itself needs its empty native view.
+    for (var outer = layer.parent; outer != null; outer = outer.parent) {
+      if (outer.parent != null && _isRoundedClip(outer)) return null;
+    }
+    _path = path.reversed.toList();
+    _rounded = rounded;
+    return layer;
+  }
+
+  static bool _repeats(ContainerLayer layer) => switch (layer) {
+    OpacityLayer(:final alpha) => alpha == null || alpha == 255,
+    TransformLayer() ||
+    ClipRectLayer() ||
+    AnnotatedRegionLayer<Object>() => true,
+    _ =>
+      layer.runtimeType == OffsetLayer || layer.runtimeType == ContainerLayer,
+  };
+
+  /// Adds it with the transforms and clips around it in the group.
+  void _addDeferred(ui.SceneBuilder builder) {
+    toGroup = Matrix4.identity();
+    for (final (i, layer) in _path.indexed) {
+      switch (layer) {
+        case ClipRectLayer(:final clipRect, :final clipBehavior):
+          builder.pushClipRect(clipRect!, clipBehavior: clipBehavior);
+        case ClipRRectLayer(:final clipRRect, :final clipBehavior):
+          builder.pushClipRRect(clipRRect!, clipBehavior: clipBehavior);
+        case ClipRSuperellipseLayer(
+          :final clipRSuperellipse,
+          :final clipBehavior,
+        ):
+          builder.pushClipRSuperellipse(
+            clipRSuperellipse!,
+            clipBehavior: clipBehavior,
+          );
+        case ClipPathLayer(:final clipPath, :final clipBehavior):
+          builder.pushClipPath(clipPath!, clipBehavior: clipBehavior);
+        default:
+          final step = Matrix4.identity();
+          layer.applyTransform(
+            i + 1 < _path.length ? _path[i + 1] : this,
+            step,
+          );
+          toGroup.multiply(step);
+          builder.pushTransform(step.storage);
+      }
+    }
+    addChildrenToScene(builder);
+    for (final _ in _path) {
+      builder.pop();
+    }
   }
 }
 
@@ -888,12 +1135,14 @@ bool _clipsRounded(RenderObject ro) => switch (ro) {
 class _RenderSliceBridge extends RenderProxyBox {
   _RenderSliceBridge({
     required bool bridges,
+    required bool transparent,
     required Size screen,
     required _RouteLead? lead,
     required int? sentinelId,
     required List<int>? exitIds,
     required this.onExitsNeeded,
   }) : _bridges = bridges,
+       _transparent = transparent,
        _screen = screen,
        _lead = lead,
        _sentinelId = sentinelId,
@@ -905,6 +1154,13 @@ class _RenderSliceBridge extends RenderProxyBox {
   set exitIds(List<int>? value) {
     if (listEquals(value, _exitIds)) return;
     _exitIds = value;
+    markNeedsPaint();
+  }
+
+  bool _transparent;
+  set transparent(bool value) {
+    if (value == _transparent) return;
+    _transparent = value;
     markNeedsPaint();
   }
 
@@ -943,27 +1199,41 @@ class _RenderSliceBridge extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     final sentinel = _sentinelId;
     final lead = _lead;
+    _defer = null;
     if (sentinel != null && lead != null && child != null) {
       // Right before the native view, covering the screen whatever clips
       // it: everything painted after it touches it. Tsumugi patch: placed by
       // the first view of the route only.
       final rect = _screenRectIn(this, _screen);
       if (rect != null) {
-        context.addLayer(
-          _LeadingSentinelLayer(
-            lead,
-            rect: rect.shift(offset),
-            viewId: sentinel,
+        final screen = rect.shift(offset);
+        final exits = _exitIds;
+        context.pushLayer(
+          _defer = _DeferLayer(
+            screen,
+            transparent: _transparent,
+            closesClips: exits != null,
+            exitId: exits?.firstOrNull,
           ),
+          (context, offset) {
+            context.addLayer(
+              _LeadingSentinelLayer(lead, rect: screen, viewId: sentinel),
+            );
+            super.paint(context, offset);
+          },
+          offset,
         );
       }
     }
-    super.paint(context, offset);
+    if (_defer == null) super.paint(context, offset);
     // After the native view: in the content painted after it. Tsumugi patch:
     // only until the empty native view of the route is ready.
     if (_bridges) _drawScreenBridge(this, context, offset, _screen);
     _watchClips(context, offset);
   }
+
+  /// Tsumugi patch: the layer with the native view while the route bridges.
+  _DeferLayer? _defer;
 
   /// The layer left after the native view while [exitIds] is set.
   _ClipWatchLayer? _watch;
@@ -990,6 +1260,12 @@ class _RenderSliceBridge extends RenderProxyBox {
   void _closeClips(_ClipWatchLayer watch) {
     final ids = _exitIds;
     if (ids == null || watch != _watch || !attached) return;
+    if (_defer?.deferred ?? false) {
+      // Tsumugi patch: the group adds the view, and one after it, instead.
+      _removeExits();
+      if (ids.isEmpty && !_transparent) onExitsNeeded(1);
+      return;
+    }
     final kept = <_ClipExitLayer>{};
     final open = <({ContainerLayer clip, Rect rect})>[];
     // From the coordinates the view paints in to those of each layer's

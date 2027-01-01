@@ -496,6 +496,8 @@ class CNContextMenuState extends State<CNContextMenu> {
         RepaintBoundary(key: _previewKey, child: widget.child),
         Positioned.fill(
           child: CNSliceBridge(
+            // Tsumugi patch: it shows nothing until its menu opens.
+            transparent: true,
             child: UiKitView(
               viewType: 'CNContextMenuPreview',
               // The child under it keeps its taps; only a long press, once it

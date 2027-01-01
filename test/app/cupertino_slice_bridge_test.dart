@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/app/theme.dart';
+import 'package:tsumugi/shared/ui/adaptive/adaptive.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/widgets/app_route_page.dart';
 
@@ -64,6 +65,11 @@ void main() {
     final out = <({int id, Rect rect, bool followed})>[];
     void walk(Layer? first, Matrix4 transform) {
       for (var layer = first; layer != null; layer = layer.nextSibling) {
+        final type = '${layer.runtimeType}';
+        // 挪到整组内容之后的控件，在组的末尾列出。
+        if (type == '_DeferLayer' && (layer as dynamic).deferred as bool) {
+          continue;
+        }
         if (layer is PictureLayer && out.isNotEmpty) {
           out.last = (id: out.last.id, rect: out.last.rect, followed: true);
         }
@@ -84,6 +90,22 @@ void main() {
           final inner = transform.clone();
           layer.applyTransform(layer.firstChild, inner);
           walk(layer.firstChild, inner);
+          if (type == '_GroupLayer') {
+            final group = layer as dynamic;
+            for (final moved in group.deferred as List<ContainerLayer>) {
+              walk(
+                moved.firstChild,
+                inner.clone()..multiply((moved as dynamic).toGroup as Matrix4),
+              );
+            }
+            if (group.exit case final PlatformViewLayer exit) {
+              out.add((
+                id: exit.viewId,
+                rect: MatrixUtils.transformRect(inner, exit.rect),
+                followed: false,
+              ));
+            }
+          }
         }
       }
     }
@@ -129,7 +151,8 @@ void main() {
       )
       .length;
 
-  Widget native(int id) => CNSliceBridge(
+  Widget native(int id, {bool transparent = false}) => CNSliceBridge(
+    transparent: transparent,
     child: SizedBox(width: 44, height: 44, child: _FakeNativeView(id)),
   );
 
@@ -183,13 +206,16 @@ void main() {
     await tester.pumpWidget(
       AppPlatformStyleScope(
         style: AppPlatformStyle.cupertino,
-        child: MaterialApp(
-          navigatorKey: navigator,
-          theme: buildTheme(
-            Brightness.light,
-            style: AppPlatformStyle.cupertino,
-          ).copyWith(platform: TargetPlatform.iOS),
-          home: home(),
+        child: AppNativeControlsScope(
+          enabled: true,
+          child: MaterialApp(
+            navigatorKey: navigator,
+            theme: buildTheme(
+              Brightness.light,
+              style: AppPlatformStyle.cupertino,
+            ).copyWith(platform: TargetPlatform.iOS),
+            home: home(),
+          ),
         ),
       ),
     );
@@ -389,6 +415,233 @@ void main() {
     expectStill(tester, pushed.take(4).toList());
     await close(tester);
     expect(disposed, created);
+  }, variant: ios);
+
+  /// 源管理那样的页：真实的分组列表，每行一个开关，行里的文字画在上一行的开关之后。
+  const firstRow = fake + 100;
+  Widget switches(int count) => AppNativeControlsScope(
+    enabled: true,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: CustomScrollView(
+            slivers: [
+              CupertinoSliverGroup(
+                itemCount: count,
+                itemBuilder: (_, i) => CupertinoGroupRow(
+                  title: Text('第 $i 行'),
+                  trailing: native(firstRow + i),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(top: 0, child: native(pushed[0])),
+        const Positioned(top: 10, left: 100, child: Text('标题')),
+      ],
+    ),
+  );
+
+  Map<int, Rect> controls(WidgetTester tester) => {
+    for (final v in scene(tester))
+      if (v.id >= firstRow) v.id: v.rect,
+  };
+
+  /// [after] 是画在换页的这一页后面的系统控件（标签栏）。
+  void expectMerged(
+    WidgetTester tester,
+    int count, {
+    List<int> after = const [],
+  }) {
+    final views = scene(tester);
+    expect(
+      [for (final v in views) v.id < fake ? null : v.id],
+      [
+        ...under,
+        null, // 旧页后面
+        null, // 第一个控件前面
+        for (var i = 0; i < count; i++) firstRow + i,
+        null, // 整组后面（首行、末行在圆角裁剪里）
+        pushed[0],
+        ...after,
+      ],
+    );
+    expect(sentinels(tester), [2, 3, 4 + count]);
+    expect(lines('_SliceBridge'), 0);
+    // 开关之间没有内容：整组的文字和页面底色在同一层。
+    expect([
+      for (final v in views)
+        if (v.followed) v.id,
+    ], isNot(contains(greaterThanOrEqualTo(firstRow))));
+  }
+
+  for (final count in [3, 12]) {
+    testWidgets('一页 $count 个开关：换页期间的空视图与叠加层不随开关数增加', (tester) async {
+      CNSliceBridge.debugRoundedClipEngineOverride = true;
+      await pumpHome(tester);
+      push(switches(count));
+      await midway(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+      expectMerged(tester, count);
+      await tester.pumpAndSettle();
+
+      // 静止时照旧：开关在各自的行里，没有空视图。
+      expectStill(tester, [
+        for (var i = 0; i < count; i++) firstRow + i,
+        pushed[0],
+      ]);
+      final still = controls(tester);
+
+      final route =
+          ModalRoute.of(tester.element(find.text('标题')))!
+              as AppPageRoute<dynamic>;
+      route.startEdgeBack();
+      for (var i = 0; i < 4; i++) {
+        route.updateEdgeBack(.15);
+        await tester.pump(const Duration(milliseconds: 16));
+        expectMerged(tester, count);
+        // 每个开关都跟着自己的行走。
+        final moved = controls(tester);
+        for (final MapEntry(key: id, value: rect) in still.entries) {
+          final to = moved[id]!;
+          expect(to.left, closeTo(rect.left + 390 * .15 * (i + 1), .1));
+          expect(to.top, closeTo(rect.top, .1));
+          expect(to.size, within(distance: .1, from: rect.size));
+        }
+      }
+      route.endEdgeBack();
+      await tester.pumpAndSettle();
+      expectStill(tester, under);
+      await close(tester);
+      expect(disposed, created);
+    }, variant: ios);
+  }
+
+  for (final count in [2, 24]) {
+    testWidgets('一页 $count 张封面：透明的长按视图不各占一个叠加层', (tester) async {
+      CNSliceBridge.debugRoundedClipEngineOverride = true;
+      await pumpHome(tester);
+      push(
+        Stack(
+          children: [
+            Positioned.fill(
+              child: GridView.count(
+                crossAxisCount: 4,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    // 圆角裁剪里的卡片也一样，不必在裁剪后面放空视图。
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Stack(
+                        children: [
+                          Text('封面 $i'),
+                          Positioned.fill(
+                            child: native(firstRow + i, transparent: true),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Positioned(top: 0, child: native(pushed[0])),
+            const Positioned(top: 10, left: 100, child: Text('标题')),
+          ],
+        ),
+      );
+      await midway(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+      final order = [pushed[0], for (var i = 0; i < count; i++) firstRow + i];
+      // 看得见的控件仍在标题下面，透明的在整页之后；后面只剩换页的压暗层。
+      expectMoving(tester, order: order, overlays: 2);
+      await tester.pumpAndSettle();
+      expectStill(tester, [...order.skip(1), order.first]);
+      final still = controls(tester);
+
+      navigator.currentState!.pop();
+      await midway(tester);
+      expectMoving(tester, order: order, overlays: 2);
+      final left = tester.getTopLeft(find.byType(GridView)).dx;
+      expect(left, greaterThan(0));
+      for (final MapEntry(key: id, value: rect) in controls(tester).entries) {
+        expect(rect.left, closeTo(still[id]!.left + left, .1));
+        expect(rect.top, closeTo(still[id]!.top, .1));
+      }
+      await tester.pumpAndSettle();
+      await close(tester);
+    }, variant: ios);
+  }
+
+  testWidgets('标签内的导航器里换页（标签栏不动）也一样', (tester) async {
+    CNSliceBridge.debugRoundedClipEngineOverride = true;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final tab = GlobalKey<NavigatorState>();
+    const bar = [fake + 50];
+    await tester.pumpWidget(
+      AppPlatformStyleScope(
+        style: AppPlatformStyle.cupertino,
+        child: MaterialApp(
+          theme: buildTheme(
+            Brightness.light,
+            style: AppPlatformStyle.cupertino,
+          ).copyWith(platform: TargetPlatform.iOS),
+          home: Stack(
+            children: [
+              Navigator(
+                key: tab,
+                onGenerateRoute: (_) =>
+                    AppPageRoute<void>.imperative(builder: (_) => home()),
+              ),
+              Positioned(bottom: 0, child: native(bar.single)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expectStill(tester, [...under, ...bar]);
+
+    unawaited(
+      tab.currentState!.push(
+        AppPageRoute<void>.imperative(builder: (_) => switches(12)),
+      ),
+    );
+    await midway(tester);
+    await tester.pump(const Duration(milliseconds: 16));
+    expectMerged(tester, 12, after: bar);
+    await tester.pumpAndSettle();
+
+    tab.currentState!.pop();
+    await midway(tester);
+    expectMerged(tester, 12, after: bar);
+    await tester.pumpAndSettle();
+    expectStill(tester, [...under, ...bar]);
+    await close(tester);
+  }, variant: ios);
+
+  testWidgets('组里半透明的控件不挪动，仍按原来的次序', (tester) async {
+    CNSliceBridge.debugRoundedClipEngineOverride = true;
+    await pumpHome(tester);
+    push(
+      CNSliceGroup(
+        child: Column(
+          children: [
+            Opacity(opacity: .5, child: native(pushed[0])),
+            const Text('中间'),
+            native(pushed[1]),
+            const Text('末尾'),
+          ],
+        ),
+      ),
+    );
+    await midway(tester);
+    expectMoving(tester, order: [pushed[0], pushed[1]], overlays: 2);
+    final views = scene(tester);
+    expect(views.firstWhere((v) => v.id == pushed[0]).followed, isTrue);
+    await tester.pumpAndSettle();
+    await close(tester);
   }, variant: ios);
 
   testWidgets('透出下层页面的弹出层打开期间，自己只有一个空视图', (tester) async {
