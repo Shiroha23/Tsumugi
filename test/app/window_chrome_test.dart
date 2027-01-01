@@ -380,7 +380,7 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
-  testWidgets('源主页面上推入的任务页显示返回，返回后又不显示', (tester) async {
+  testWidgets('源主页面与上面推入的任务页都显示返回', (tester) async {
     final router = GoRouter(
       initialLocation: '/history',
       routes: [
@@ -398,7 +398,7 @@ void main() {
     router.push<void>('/source/com.example.a').ignore();
     await tester.pumpAndSettle();
     final back = find.byIcon(f.WindowsIcons.back);
-    expect(back, findsNothing);
+    expect(back, findsOneWidget);
 
     // 与验证 / 登录页相同：直接推入根 Navigator，路由地址不变。
     const task = Key('task');
@@ -440,7 +440,7 @@ void main() {
     expect(cancelled, 1);
     expect(find.byKey(task), findsNothing);
     expect(router.state.uri.path, '/source/com.example.a');
-    expect(back, findsNothing);
+    expect(back, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 

@@ -295,7 +295,8 @@ void main() {
           _ltrb(tester.getRect(search)),
         ]);
         final mark = find.byType(FluentAppMark);
-        expect(tester.getTopLeft(mark).dx, 60);
+        // 只有一个按钮：按钮右外边距 2、LeftHeaderPaddingColumn 2。
+        expect(tester.getTopLeft(mark).dx, 48);
         expect(find.byType(f.PaneToggleButton), findsNothing);
         // 搜索只在标题栏，图标条里没有放大镜。
         expect(find.byIcon(f.WindowsIcons.search), findsOneWidget);
@@ -335,7 +336,8 @@ void main() {
         tester.view.physicalSize = const Size(1280, 800);
         await tester.pumpAndSettle();
         expect(tester.getRect(toggle), bounds);
-        expect(tester.getTopLeft(mark).dx, 60);
+        // 只有一个按钮：按钮右外边距 2、LeftHeaderPaddingColumn 2。
+        expect(tester.getTopLeft(mark).dx, 48);
         expect(interactiveRects(), [
           _ltrb(bounds),
           _ltrb(tester.getRect(search)),
@@ -387,7 +389,7 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
-  testWidgets('标题栏搜索框相对窗口居中、随窗口缩短，放不下时收起标志并靠左', (tester) async {
+  testWidgets('标题栏搜索框相对窗口居中、随窗口缩短，放不下时收起名称并靠左', (tester) async {
     final app = await _pump(tester, const Size(1280, 800), captionCalls: []);
     final search = find.byKey(const ValueKey('sidebar-search'));
     final mark = find.byType(FluentAppMark);
@@ -411,10 +413,45 @@ void main() {
 
     tester.view.physicalSize = const Size(420, 800);
     await tester.pumpAndSettle();
-    expect(mark, findsNothing);
+    expect(find.text('Tsumugi'), findsNothing);
+    expect(tester.getTopLeft(mark).dx, 48);
     final box = tester.getRect(search);
-    expect(box.left, 60);
-    expect(box.right, 420 - 138 - 48);
+    expect(box.left, 48 + 16 + 16);
+    expect(box.right, 420 - 138 - 48 - 16);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('窗口失焦时标志、搜索框只变淡一次，按钮换成三级色', (tester) async {
+    final app = await _pump(tester, _expanded, captionCalls: []);
+    double opacity(Finder finder) => tester
+        .widgetList<Opacity>(
+          find.ancestor(of: finder, matching: find.byType(Opacity)),
+        )
+        .fold(1, (value, widget) => value * widget.opacity);
+    final mark = find.byType(FluentAppMark);
+    final search = find.byKey(const ValueKey('sidebar-search'));
+    final toggle = find.byIcon(f.WindowsIcons.global_nav_button);
+    expect([opacity(mark), opacity(search), opacity(toggle)], [1, 1, 1]);
+
+    void focus(ui.ViewFocusState state) =>
+        tester.binding.handleViewFocusChanged(
+          ui.ViewFocusEvent(
+            viewId: tester.view.viewId,
+            state: state,
+            direction: ui.ViewFocusDirection.undefined,
+          ),
+        );
+    focus(ui.ViewFocusState.unfocused);
+    await tester.pumpAndSettle();
+    expect([opacity(mark), opacity(search), opacity(toggle)], [.5, .5, 1]);
+    final element = tester.element(toggle);
+    expect(
+      IconTheme.of(element).color,
+      f.FluentTheme.of(element).resources.textFillColorTertiary,
+    );
+    focus(ui.ViewFocusState.focused);
+    await tester.pumpAndSettle();
+    expect([opacity(mark), opacity(search), opacity(toggle)], [1, 1, 1]);
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
@@ -837,6 +874,37 @@ void main() {
     await expectFrames(closing: false);
     await app.dispose(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  for (final size in [_medium, _expanded]) {
+    testWidgets('${size.width} 收起的窗格在运行中关掉「减弱动态效果」后仍不显示「源」标题', (tester) async {
+      final platform = tester.platformDispatcher;
+      platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(platform.clearAccessibilityFeaturesTestValue);
+      final app = await _pump(
+        tester,
+        size,
+        captionCalls: [],
+        sources: [fakeManifestJson('com.example.badge', explore: true)],
+      );
+      if (size == _expanded) {
+        await tester.tap(_captionToggle());
+        await tester.pumpAndSettle();
+      }
+      final header = find.byKey(const ValueKey('sidebar-source-header'));
+      expect(tester.getSize(header).height, 0);
+      platform.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pumpAndSettle();
+      expect(tester.getSize(header).height, 0);
+
+      await tester.tap(_captionToggle());
+      await tester.pumpAndSettle();
+      expect(tester.getSize(header).height, 40);
+      await app.dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
 
   for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
     testWidgets('$mode 窗格的「源」标题和源管理 footer', (tester) async {
