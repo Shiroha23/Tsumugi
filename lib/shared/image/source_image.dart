@@ -13,6 +13,7 @@ import '../ui/adaptive/adaptive.dart';
 import '../ui/platform_style.dart';
 import '../widgets/skeleton.dart';
 import 'image_providers.dart';
+import 'cover_ratio_observer.dart';
 import 'source_image_provider.dart';
 import '../../l10n/l10n.dart';
 
@@ -269,6 +270,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   late final _listener = ImageStreamListener(_onImage, onError: _onError);
   SourceImageProvider? _provider;
   ImageStream? _stream;
+  CoverRatioObserver? _observer;
   bool _failed = false;
 
   /// 当前图片的宽高比；首帧前与失败时为 null。
@@ -280,6 +282,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     // 与 Image 依赖相同的环境：它在这些变化时会自动重试失败的图片。
     TickerMode.valuesOf(context);
     createLocalImageConfiguration(context);
+    _observer = CoverRatioScope.maybeOf(context);
     _resolve(force: _failed);
   }
 
@@ -292,6 +295,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   @override
   void dispose() {
     _stopListening();
+    _observer?.coverRemoved(this);
     _scrollAwareContext.dispose();
     super.dispose();
   }
@@ -310,7 +314,11 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     _provider = provider;
     _aspectRatio = null;
     _failed = false;
-    if (provider == null) return;
+    if (provider == null) {
+      _observer?.coverRemoved(this);
+      return;
+    }
+    _observer?.coverLoading(this);
     // 听之前先赋值：图片已在缓存里时会同步回调。
     final stream = _stream = ScrollAwareImageProvider(
       context: _scrollAwareContext,
@@ -328,6 +336,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     final aspectRatio = _aspectRatioOf(info);
     info.dispose();
     _stopListening();
+    _observer?.coverLoaded(this, aspectRatio);
     if (synchronous) {
       _aspectRatio = aspectRatio;
     } else {
@@ -337,6 +346,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
 
   void _onError(Object _, StackTrace? _) {
     _stopListening();
+    _observer?.coverLoaded(this, null);
     _failed = true;
   }
 

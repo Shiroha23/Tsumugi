@@ -15,6 +15,7 @@ import '../../shared/widgets/window_class.dart';
 import '../../sources/model/common.dart';
 import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
+import '../common/adaptive_cover_shape.dart';
 import '../common/search_item_grid.dart';
 import '../common/source_header.dart';
 import '../common/source_search.dart';
@@ -256,7 +257,7 @@ class _Categories extends StatelessWidget {
         );
       case AsyncData(:final value):
         final selected = value.indexWhere((c) => c.id == state.categoryId);
-        final grid = KeyedSubtree(
+        Widget grid(CoverShape shape) => KeyedSubtree(
           key: ValueKey(state.categoryId),
           child: SearchItemGrid(
             key: const ValueKey('source-home-grid'),
@@ -265,7 +266,7 @@ class _Categories extends StatelessWidget {
             feed: state.categoryFeed,
             onLoadMore: controller.loadMoreCategories,
             active: !state.searching,
-            shape: source.manifest!.coverShape,
+            shape: shape,
           ),
         );
         return _CategoryLayout(
@@ -293,7 +294,16 @@ class _Categories extends StatelessWidget {
             selected: selected,
             onSelected: (index) => controller.selectCategory(value[index].id),
           ),
-          grid: ContentSwitchFade(selection: state.categoryId, child: grid),
+          grid: AdaptiveCoverShape(
+            sourceId: source.id,
+            list: ['category', state.categoryId],
+            hint: source.manifest!.coverShape,
+            hasItems: state.categoryFeed.items.isNotEmpty,
+            builder: (context, shape) => ContentSwitchFade(
+              selection: state.categoryId,
+              child: grid(shape),
+            ),
+          ),
         );
       case _:
         return _CategorySkeleton(shape: source.manifest!.coverShape);

@@ -24,6 +24,7 @@ import '../../sources/model/cover_shape.dart';
 import '../../sources/registry/providers.dart';
 import '../../shared/source_error_text.dart';
 import '../../sources/source.dart';
+import '../common/adaptive_cover_shape.dart';
 import '../common/search_item_card.dart';
 import '../common/search_item_grid.dart';
 import '../common/search_item_tile.dart';
@@ -188,19 +189,33 @@ class SourceAppContent extends StatelessWidget {
         contentInsets: contentInsets,
         onRefresh: onRefresh,
       ),
-      _ => SearchItemGrid(
-        shape: page.definition.coverShape ?? _sourceShape,
+      _ => AdaptiveCoverShape(
         sourceId: source.id,
-        type: source.type,
-        feed: page.feed,
-        onLoadMore: loadMore,
-        emptyMessage: emptyMessage,
-        active: active,
-        onItemTap: tap,
-        header: header,
-        waiting: waiting,
-        contentInsets: contentInsets,
-        onRefresh: onRefresh,
+        list: [
+          'feed',
+          page.definition.id,
+          page.params,
+          {
+            for (final filter in page.filters)
+              filter.definition.key: filter.selected.lastOrNull?.value,
+          },
+        ],
+        hint: page.definition.coverShape ?? _sourceShape,
+        hasItems: page.feed.items.isNotEmpty,
+        builder: (context, shape) => SearchItemGrid(
+          shape: shape,
+          sourceId: source.id,
+          type: source.type,
+          feed: page.feed,
+          onLoadMore: loadMore,
+          emptyMessage: emptyMessage,
+          active: active,
+          onItemTap: tap,
+          header: header,
+          waiting: waiting,
+          contentInsets: contentInsets,
+          onRefresh: onRefresh,
+        ),
       ),
     };
     return _refreshable(context, list);
@@ -249,8 +264,27 @@ class SourceAppContent extends StatelessWidget {
         }
         return SliverList.builder(
           itemCount: 1,
-          itemBuilder: (context, _) =>
-              _section(context, section, view, index, empty),
+          itemBuilder: (context, _) {
+            final hint = section.coverShape ?? _sourceShape;
+            // 其余类型没有封面格子。
+            if (section.type != AppSectionType.grid && !_isCoverRow(section)) {
+              return _section(context, section, view, index, empty, hint);
+            }
+            return AdaptiveCoverShape(
+              sourceId: source.id,
+              list: [
+                'section',
+                page.definition.id,
+                page.params,
+                index,
+                view.selected,
+              ],
+              hint: hint,
+              hasItems: items != null && !result!.isLoading,
+              builder: (context, shape) =>
+                  _section(context, section, view, index, empty, shape),
+            );
+          },
         );
       },
     );
@@ -262,9 +296,10 @@ class SourceAppContent extends StatelessWidget {
     AppSectionView view,
     int index,
     bool empty,
+    CoverShape shape,
   ) {
     if (AppPlatformStyle.of(context) != AppPlatformStyle.fluent) {
-      return _touchSection(context, section, view, index, empty);
+      return _touchSection(context, section, view, index, empty, shape);
     }
     final theme = Theme.of(context);
     final config = section.switchConfig;
@@ -325,7 +360,6 @@ class SourceAppContent extends StatelessWidget {
     if (coverRow && (loading || (data is AppSearchItemsResult && !empty))) {
       final items = loading ? null : (data as AppSearchItemsResult).items;
       final ranking = section.type == AppSectionType.ranking;
-      final shape = section.coverShape ?? _sourceShape;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: FluentCoverRow(
@@ -355,7 +389,7 @@ class SourceAppContent extends StatelessWidget {
         children: [
           ...header,
           if (loading)
-            _sectionSkeleton(context, section)
+            _sectionSkeleton(context, section, shape)
           else if (result.hasError)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: gutter - 12),
@@ -374,7 +408,7 @@ class SourceAppContent extends StatelessWidget {
               child: Text(context.l10n.noContent),
             )
           else
-            _data(context, section, result.requireValue),
+            _data(context, section, result.requireValue, shape),
         ],
       ),
     );
@@ -388,6 +422,7 @@ class SourceAppContent extends StatelessWidget {
     AppSectionView view,
     int index,
     bool empty,
+    CoverShape shape,
   ) {
     final compact = WindowClass.of(context) == WindowClass.compact;
     final cupertino =
@@ -472,7 +507,6 @@ class SourceAppContent extends StatelessWidget {
       final items = (data as AppSearchItemsResult?)?.items
           .take(section.displayLimit)
           .toList();
-      final shape = section.coverShape ?? _sourceShape;
       final ranking = section.type == AppSectionType.ranking;
       Widget card(int index, {int titleLines = 2, bool ranked = false}) =>
           items == null
@@ -645,7 +679,11 @@ class SourceAppContent extends StatelessWidget {
     );
   }
 
-  Widget _sectionSkeleton(BuildContext context, AppSection section) {
+  Widget _sectionSkeleton(
+    BuildContext context,
+    AppSection section,
+    CoverShape shape,
+  ) {
     return switch (section.type) {
       AppSectionType.banner => const SourceAppBannerSkeleton(),
       AppSectionType.links => const Padding(
@@ -659,11 +697,16 @@ class SourceAppContent extends StatelessWidget {
           ],
         ),
       ),
-      _ => _items(context, section, const []),
+      _ => _items(context, section, const [], shape),
     };
   }
 
-  Widget _data(BuildContext context, AppSection section, AppDataResult result) {
+  Widget _data(
+    BuildContext context,
+    AppSection section,
+    AppDataResult result,
+    CoverShape shape,
+  ) {
     switch (result) {
       case AppBannersResult(:final items):
         return SourceAppBanner(
@@ -692,6 +735,7 @@ class SourceAppContent extends StatelessWidget {
           context,
           section,
           items.take(section.displayLimit).toList(),
+          shape,
         );
       case AppFilterOptionsResult():
         return const SizedBox.shrink();
@@ -703,10 +747,10 @@ class SourceAppContent extends StatelessWidget {
     BuildContext context,
     AppSection section,
     List<SearchItem> items,
+    CoverShape shape,
   ) {
     final loading = items.isEmpty;
     final count = loading ? section.displayLimit.clamp(1, 4) : items.length;
-    final shape = section.coverShape ?? _sourceShape;
     Widget card(int index) {
       if (loading) return SearchItemCardSkeleton(shape: shape);
       final item = items[index];
