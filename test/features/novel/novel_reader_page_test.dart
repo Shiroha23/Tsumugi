@@ -191,6 +191,33 @@ void main() {
     await _dispose(tester, r.app);
   });
 
+  // docs/design/ios.md §5.22：正文连同页边距最宽 688，居中；点击仍按整页宽。
+  for (final mode in NovelReaderMode.values) {
+    testWidgets('iPad ${mode.name}：正文限宽居中，两侧空白仍能点', (tester) async {
+      final r = await _open(
+        tester,
+        style: AppPlatformStyle.cupertino,
+        size: const Size(1180, 820),
+        prefs: NovelReaderPreferences(mode: mode, margin: 24),
+      );
+      final area = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(RichText).hitTestable().at(1),
+              matching: find.byType(Column),
+            )
+            .first,
+      );
+      expect((area.left, area.right), (270, 910));
+
+      final before = r.last.position;
+      await tester.tapAt(const Offset(1160, 760));
+      await tester.pumpAndSettle();
+      expect(r.last.position, greaterThan(before));
+      await _dispose(tester, r.app);
+    });
+  }
+
   testWidgets('滚动模式：打开时恢复到记录的字符偏移', (tester) async {
     final target = _offsetOf(30) + 5;
     final r = await _open(tester, position: target);

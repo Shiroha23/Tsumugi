@@ -1114,6 +1114,14 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     };
   }
 
+  /// iPad 上正文连同页边距最宽 688，居中（docs/design/ios.md §5.22）。点击与滑动
+  /// 仍是整页宽，所以加在内边距上。Windows 在外层限制。
+  EdgeInsets _pagePadding(NovelTextStyles styles, double width) =>
+      AppPlatformStyle.of(context) == AppPlatformStyle.cupertino
+      ? styles.padding +
+            EdgeInsets.symmetric(horizontal: math.max(0, (width - 688) / 2))
+      : styles.padding;
+
   Widget _buildScroll(
     NovelTextStyles styles,
     NovelChapter chapter,
@@ -1138,7 +1146,13 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         }
         _scrollLayout = layout;
         _applyScrollPending(chapter);
-        return _scrollView(styles, chapter, heading, gap);
+        return _scrollView(
+          styles,
+          chapter,
+          heading,
+          gap,
+          _pagePadding(styles, constraints.maxWidth),
+        );
       },
     );
   }
@@ -1148,6 +1162,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     NovelChapter chapter,
     String heading,
     double gap,
+    EdgeInsets padding,
   ) {
     return NotificationListener<ScrollNotification>(
       onNotification: (n) => _onScroll(n, chapter),
@@ -1156,7 +1171,7 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
         controller: _scrollController,
         child: Padding(
           key: _contentKey,
-          padding: styles.padding,
+          padding: padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1191,12 +1206,12 @@ class _NovelReaderPageState extends ConsumerState<NovelReaderPage> {
     NovelChapter chapter,
     String heading,
   ) {
-    final pad = styles.padding;
     final muted = TextStyle(color: styles.paper.muted, fontSize: 12);
     final headerExtent = _marginExtent(context, styles.titleStyle ?? muted);
     final footerExtent = _marginExtent(context, muted);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final pad = _pagePadding(styles, constraints.maxWidth);
         final area = Size(
           constraints.maxWidth - pad.horizontal,
           constraints.maxHeight - pad.vertical - headerExtent - footerExtent,
