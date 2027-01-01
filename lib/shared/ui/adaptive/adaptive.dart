@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart' as n;
 import 'package:cupertino_native_better/utils/native_context_menu.dart'
     show showNativeContextMenu;
+import 'package:cupertino_native_better/utils/slice_bridge.dart'
+    show CNSliceBridge;
 import 'package:cupertino_ui/cupertino_ui.dart' as c;
 import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart'
