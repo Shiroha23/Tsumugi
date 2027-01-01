@@ -23,6 +23,7 @@ class SearchItemCard extends ConsumerWidget {
     this.onTap,
     this.rank,
     this.shape = CoverShape.portrait,
+    this.blurFill = false,
     this.titleLines = 2,
   });
 
@@ -55,6 +56,9 @@ class SearchItemCard extends ConsumerWidget {
   final VoidCallback? onTap;
   final int? rank;
   final CoverShape shape;
+
+  /// 见 [CoverImage.blurFill]；源应用里为 false。
+  final bool blurFill;
   final int titleLines;
 
   Widget _title(BuildContext context) {
@@ -137,6 +141,7 @@ class SearchItemCard extends ConsumerWidget {
       url: item.cover,
       headers: item.coverHeaders,
       expand: true,
+      blurFill: blurFill,
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -147,6 +152,7 @@ class SearchItemCard extends ConsumerWidget {
           url: item.cover,
           headers: item.coverHeaders,
           aspectRatio: shape.aspectRatio,
+          blurFill: blurFill,
         ),
         const SizedBox(height: titleGap),
         Flexible(

@@ -867,9 +867,7 @@ class _ContinueCard extends ConsumerWidget {
             spacing: 12,
             children: [
               CoverImage(
-                width: cupertino ? 56 : 48,
-                aspectRatio: cupertino ? 1 : 3 / 4,
-                blurFill: cupertino,
+                width: cupertino ? 42 : 48,
                 borderRadius: BorderRadius.circular(cupertino ? 6 : 10),
                 sourceId: p.sourceId,
                 url: p.item.cover,

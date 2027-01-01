@@ -246,7 +246,12 @@ void main() {
   testWidgets('CoverImage：首帧前保持同尺寸骨架，解码后原位显示', (tester) async {
     await pumpApp(
       tester,
-      const CoverImage(sourceId: _source, url: _url, width: 90),
+      const CoverImage(
+        sourceId: _source,
+        url: _url,
+        width: 90,
+        blurFill: false,
+      ),
     );
     final cover = find.byType(CoverImage);
     final placeholder = find.byType(SkeletonBox);

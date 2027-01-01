@@ -541,9 +541,7 @@ class _CupertinoDownloadRow extends ConsumerWidget {
         children: [
           _CupertinoSelectionMark(selected),
           CoverImage(
-            width: 56,
-            aspectRatio: 1,
-            blurFill: true,
+            width: 42,
             borderRadius: BorderRadius.circular(6),
             sourceId: item.sourceId,
             url: item.item.cover,

@@ -215,7 +215,7 @@ double _aspectRatioOf(ImageInfo info) => info.image.width / info.image.height;
 
 /// 封面：固定比例（默认 3:4）、圆角、无地址时显示占位。用于书架 / 搜索 / 详情。
 ///
-/// 图片与格子是同一类比例时铺满裁切，否则完整显示、空处为缺图占位的底色
+/// 图片与格子是同一类比例时铺满裁切，否则完整显示、空处见 [blurFill]
 /// （architecture §4.8.4「封面比例」）。
 ///
 /// [expand] 为 true 时不固定比例，填满父组件给的空间，按竖版格子判断，用于高度受限的网格单元。
@@ -230,7 +230,7 @@ class CoverImage extends ConsumerStatefulWidget {
     this.borderRadius,
     this.expand = false,
     this.alwaysFill = false,
-    this.blurFill = false,
+    this.blurFill = true,
     this.outlined = true,
     this.sizeOf,
   });
@@ -250,7 +250,7 @@ class CoverImage extends ConsumerStatefulWidget {
   /// 无论图片是什么比例都铺满裁切（横幅）。
   final bool alwaysFill;
 
-  /// 完整显示时，空处用同一张图铺满并模糊，代替底色（列表里的方格小封面）。
+  /// 完整显示时，空处用同一张图铺满并模糊；为 false 时只有底色（源应用的封面）。
   final bool blurFill;
 
   /// 沿 [borderRadius] 描一圈细边。
@@ -347,22 +347,29 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       fit: StackFit.expand,
       children: [
         if (contained)
-          RepaintBoundary(
-            key: const ValueKey('cover-blur'),
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: 8,
-                sigmaY: 8,
-                tileMode: TileMode.clamp,
-              ),
-              child: SourceImage(
-                sourceId: widget.sourceId,
-                image: cover,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                placeholder: const SizedBox.expand(),
-                errorWidget: (_, _, _) => const SizedBox.expand(),
+          // 往外多铺两倍模糊半径，再由格子裁掉：模糊后最外圈会变淡。
+          Positioned.fill(
+            left: -16,
+            top: -16,
+            right: -16,
+            bottom: -16,
+            child: RepaintBoundary(
+              key: const ValueKey('cover-blur'),
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 8,
+                  sigmaY: 8,
+                  tileMode: TileMode.clamp,
+                ),
+                child: SourceImage(
+                  sourceId: widget.sourceId,
+                  image: cover,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  placeholder: const SizedBox.expand(),
+                  errorWidget: (_, _, _) => const SizedBox.expand(),
+                ),
               ),
             ),
           ),

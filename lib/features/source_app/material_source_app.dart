@@ -78,6 +78,7 @@ class MaterialRankTile extends StatelessWidget {
                     url: item.cover,
                     headers: item.coverHeaders,
                     width: 39,
+                    blurFill: false,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 Expanded(

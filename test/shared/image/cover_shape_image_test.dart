@@ -70,6 +70,7 @@ void main() {
           CoverImage(
             sourceId: _source,
             url: coverUrl(size),
+            blurFill: false,
             width: 120,
             aspectRatio: cell.aspectRatio,
           ),
@@ -114,7 +115,12 @@ void main() {
     ]) {
       await pump(
         tester,
-        CoverImage(sourceId: _source, url: coverUrl('640x360'), width: 90),
+        CoverImage(
+          sourceId: _source,
+          url: coverUrl('640x360'),
+          width: 90,
+          blurFill: false,
+        ),
         style: style,
       );
       await decodeImages(tester);
@@ -134,6 +140,7 @@ void main() {
     Widget cover(String size) => CoverImage(
       sourceId: _source,
       url: coverUrl(size),
+      blurFill: false,
       width: 160,
       borderRadius: BorderRadius.circular(8),
     );
@@ -157,13 +164,23 @@ void main() {
   testWidgets('内存缓存里的图片第一帧就显示且比例正确', (tester) async {
     await pump(
       tester,
-      CoverImage(sourceId: _source, url: coverUrl('640x360'), width: 90),
+      CoverImage(
+        sourceId: _source,
+        url: coverUrl('640x360'),
+        width: 90,
+        blurFill: false,
+      ),
     );
     await decodeImages(tester);
     await tester.pumpWidget(const SizedBox());
     await pump(
       tester,
-      CoverImage(sourceId: _source, url: coverUrl('640x360'), width: 90),
+      CoverImage(
+        sourceId: _source,
+        url: coverUrl('640x360'),
+        width: 90,
+        blurFill: false,
+      ),
     );
     expect(find.byType(SkeletonBox), findsNothing);
     expect(raw(tester).fit, BoxFit.contain);
@@ -178,7 +195,12 @@ void main() {
     ]) {
       await pump(
         tester,
-        CoverImage(sourceId: _source, url: coverUrl(size), width: 90),
+        CoverImage(
+          sourceId: _source,
+          url: coverUrl(size),
+          width: 90,
+          blurFill: false,
+        ),
       );
       await decodeImages(tester);
       expect(raw(tester).fit, fit, reason: size);
@@ -190,7 +212,12 @@ void main() {
     loader.fail = true;
     await pump(
       tester,
-      CoverImage(sourceId: _source, url: coverUrl('640x360'), width: 90),
+      CoverImage(
+        sourceId: _source,
+        url: coverUrl('640x360'),
+        width: 90,
+        blurFill: false,
+      ),
     );
     await decodeImages(tester);
     expect(find.byType(ImageErrorPlaceholder), findsOneWidget);
@@ -211,6 +238,7 @@ void main() {
       child: CoverImage(
         sourceId: _source,
         url: coverUrl('640x360'),
+        blurFill: false,
         expand: true,
         alwaysFill: fill,
       ),
@@ -229,7 +257,6 @@ void main() {
       url: coverUrl(size),
       width: 56,
       aspectRatio: 1,
-      blurFill: true,
     );
     final blur = find.byType(ImageFiltered);
     for (final size in ['300x400', '640x360']) {
@@ -257,6 +284,7 @@ void main() {
           CoverImage(
             sourceId: _source,
             url: coverUrl(size),
+            blurFill: false,
             sizeOf: (ratio) {
               ratios.add(ratio);
               final limited = (ratio ?? 1).clamp(.5, 2.4);

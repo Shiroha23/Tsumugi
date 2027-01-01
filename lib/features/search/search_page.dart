@@ -721,9 +721,7 @@ class _ShelfMatchTile extends ConsumerWidget {
         inset: 10,
         trailingInset: 10,
         leading: CoverImage(
-          width: 56,
-          aspectRatio: 1,
-          blurFill: true,
+          width: 42,
           borderRadius: BorderRadius.circular(6),
           sourceId: item.sourceId,
           url: item.cover,
@@ -925,6 +923,7 @@ class _CardRow extends StatelessWidget {
             item: items[i],
             type: type,
             shape: shape,
+            blurFill: true,
           );
     if (compact) {
       final width = shape == CoverShape.landscape ? 200.0 : 104.0;
@@ -991,6 +990,7 @@ class _CardRow extends StatelessWidget {
                       item: items[index],
                       type: type,
                       shape: shape,
+                      blurFill: true,
                     ),
             ),
           );
@@ -1040,6 +1040,7 @@ class _CardRow extends StatelessWidget {
                       item: items[i],
                       type: type,
                       shape: shape,
+                      blurFill: true,
                     ),
             ),
           ),

@@ -257,6 +257,11 @@ void main() {
       );
       final loaded = covers(cards);
       expect(loaded.first, loading.first);
+      // 源应用的封面空处不模糊。
+      expect(
+        tester.widgetList<CoverImage>(cards).any((w) => w.blurFill),
+        isFalse,
+      );
       expect(
         {for (final rect in loaded) _ratio(rect.size).toStringAsFixed(2)},
         {'1.78', '1.00'},
@@ -399,6 +404,12 @@ void main() {
               .first,
         );
         expect(_ratio(cover), closeTo(ratio, .001), reason: id);
+        expect(
+          tester
+              .widgetList<CoverImage>(find.byType(CoverImage))
+              .every((w) => w.blurFill),
+          isTrue,
+        );
         switch (style) {
           case AppPlatformStyle.fluent:
             break;

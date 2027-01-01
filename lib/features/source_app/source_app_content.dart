@@ -763,6 +763,7 @@ class SourceAppContent extends StatelessWidget {
                             sourceId: source.id,
                             url: items[index].cover,
                             headers: items[index].coverHeaders,
+                            blurFill: false,
                           ),
                         ),
                       ],

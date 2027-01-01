@@ -74,7 +74,6 @@ class SearchItemTile extends StatelessWidget {
       headers: item.coverHeaders,
       width: 56,
       aspectRatio: 1,
-      blurFill: true,
       borderRadius: BorderRadius.circular(6),
     );
     final supporting = [?item.subtitle, ...item.tags].join(' · ');
@@ -139,6 +138,7 @@ class SearchItemTile extends StatelessWidget {
         headers: item.coverHeaders,
         width: coverWidth,
         aspectRatio: coverAspectRatio,
+        blurFill: false,
       ),
       title: TruncationTooltip(
         message: item.title,
