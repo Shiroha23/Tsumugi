@@ -857,14 +857,21 @@ f.FluentThemeData buildFluentTheme(
                 : .86),
       ),
     ),
-    // WinUI ScrollBar：总宽 12，滑块静止宽 2、展开宽 6，最小长 30，167 ms。
+    // WinUI ScrollBar：总宽 12，滑块静止宽 2、展开宽 6，都在 12 的正中，167 ms。两端各留 12 给
+    // 箭头；滑块四周有 3 的透明边（描边 6 的一半），所以最小长 30 画出来是 24。
     scrollbarTheme: f.ScrollbarThemeData(
       scrollbarColor: resources.controlStrongFillColorDefault,
       scrollbarPressingColor: resources.controlStrongFillColorDefault,
       backgroundColor: dark ? const Color(0xff2c2c2c) : const Color(0xfff9f9f9),
       radius: const Radius.circular(3),
       hoveringRadius: const Radius.circular(3),
-      minThumbLength: 30,
+      minThumbLength: 24,
+      crossAxisMargin: 3,
+      hoveringCrossAxisMargin: 3,
+      mainAxisMargin: 15,
+      hoveringMainAxisMargin: 15,
+      padding: EdgeInsets.zero,
+      hoveringPadding: EdgeInsets.zero,
       expandContractAnimationDuration: const Duration(milliseconds: 167),
     ),
     // WinUI CheckBox：圆角 4。

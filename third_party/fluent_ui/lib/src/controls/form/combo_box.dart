@@ -427,15 +427,28 @@ class _ComboBoxPopupState<T> extends State<_ComboBoxPopup<T>> {
                     bottom: 0,
                     start: 0,
                     child: Center(
-                      child: Container(
-                        key: const ValueKey('combo-box-selection-indicator'),
-                        width: 3,
-                        height: states.isPressed ? 10 : 16,
-                        decoration: BoxDecoration(
-                          color: theme.accentColor.defaultBrushFor(
-                            theme.brightness,
+                      // ComboBoxItemPillMinScale and
+                      // ComboBoxItemScaleAnimationDuration; releasing snaps.
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: states.isPressed ? .625 : 1),
+                        duration:
+                            states.isPressed &&
+                                !MediaQuery.disableAnimationsOf(context)
+                            ? const Duration(milliseconds: 167)
+                            : Duration.zero,
+                        curve: const Cubic(0, 0, 0, 1),
+                        builder: (context, scale, child) =>
+                            Transform.scale(scaleY: scale, child: child),
+                        child: Container(
+                          key: const ValueKey('combo-box-selection-indicator'),
+                          width: 3,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: theme.accentColor.defaultBrushFor(
+                              theme.brightness,
+                            ),
+                            borderRadius: BorderRadius.circular(1.5),
                           ),
-                          borderRadius: BorderRadius.circular(1.5),
                         ),
                       ),
                     ),
@@ -519,9 +532,14 @@ class _ComboBoxRevealClipper extends CustomClipper<Rect> {
   final ScrollController scrollController;
   final double estimatedItemHeight;
 
+  // Tsumugi patch: leave room for the popup shadow once it is revealed.
+  static const _shadowExtent = 32.0;
+
   @override
   Rect getClip(Size size) {
-    if (selectedIndex == null) return Offset.zero & size;
+    if (selectedIndex == null) {
+      return (Offset.zero & size).inflate(_shadowExtent);
+    }
     final selectedTop = clampDouble(
       _kListPadding.top +
           selectedIndex! * estimatedItemHeight -
@@ -534,12 +552,15 @@ class _ComboBoxRevealClipper extends CustomClipper<Rect> {
       selectedTop + estimatedItemHeight,
     );
     return Rect.fromLTRB(
-      0,
-      Tween<double>(begin: selectedTop, end: 0).evaluate(animation),
-      size.width,
+      -_shadowExtent,
+      Tween<double>(
+        begin: selectedTop,
+        end: -_shadowExtent,
+      ).evaluate(animation),
+      size.width + _shadowExtent,
       Tween<double>(
         begin: selectedBottom,
-        end: size.height,
+        end: size.height + _shadowExtent,
       ).evaluate(animation),
     );
   }

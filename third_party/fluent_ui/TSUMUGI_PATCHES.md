@@ -40,7 +40,8 @@
 
 库里写死、主题改不到的数值，照 WinUI 3 源码改（核对日期 2027-01-01，代码里标 `Tsumugi patch`；取值见 [Windows 设计文档 §4](../../docs/design/windows.md)）：
 
-- [`combo_box.dart`](lib/src/controls/form/combo_box.dart)：下拉项高 32、外边距 5,2、内边距 11,5,11,7、圆角 3，列表上下 4，弹出层圆角 8；选中项用底色和 3×16 竖条表示，没有对勾；悬停不改文字色，按下为次要色；箭头 12。
+- [`combo_box.dart`](lib/src/controls/form/combo_box.dart)：下拉项高 32、外边距 5,2、内边距 11,5,11,7、圆角 3，列表上下 4，弹出层圆角 8；选中项用底色和 3×16 竖条表示，没有对勾；悬停不改文字色，按下为次要色，竖条 167 ms 缩到 10；箭头 12；展开动画的裁剪区给阴影留 32，原来阴影会被裁掉。
+- [`scrollbar.dart`](lib/src/controls/utils/scrollbar.dart)：两端加箭头按钮（点一下滚 16，按住重复）；进入 400 ms 后展开、离开 500 ms 后收起，轨道与箭头 83 ms 淡入淡出；整条停 2 s 后 83 ms 淡出；鼠标在内容上移动就显示。
 - [`text_box.dart`](lib/src/controls/form/text_box.dart)：未聚焦时底边 1（原为 1.25）。
 - [`content_dialog.dart`](lib/src/controls/flyouts/content_dialog.dart)：只有一个按钮时占右半边。
 - [`flyout_content.dart`](lib/src/controls/flyouts/flyout_content.dart)、[`menu_flyout.dart`](lib/src/controls/flyouts/menu_flyout.dart)：菜单项内边距 11,4,11,5，图标后 12，按下时文字色不变，分隔线上下各 1。
