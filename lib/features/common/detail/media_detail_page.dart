@@ -361,15 +361,10 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   ],
                 ),
               ),
-              if (current)
-                Container(
-                  width: 3,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: theme.accentColor.defaultBrushFor(theme.brightness),
-                    borderRadius: BorderRadius.circular(1.5),
-                  ),
-                ),
+              FluentSelectionIndicator(
+                selected: current,
+                pressed: states.isPressed,
+              ),
             ],
           ),
         ),

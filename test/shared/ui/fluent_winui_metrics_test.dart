@@ -52,6 +52,32 @@ void main() {
     expect(tester.getSize(pill), const Size(3, 16));
     expect(first.left - tester.getRect(pill).left, 11);
     expect(find.byIcon(f.WindowsIcons.check_mark), findsNothing);
+
+    // 展开后裁剪区要留出阴影。
+    final reveal = find.byKey(const Key('combo-box-popup-reveal'));
+    final size = tester.getSize(reveal);
+    expect(
+      tester.widget<ClipRect>(reveal).clipper!.getClip(size),
+      (Offset.zero & size).inflate(32),
+    );
+
+    // 按下 167 ms 缩到 10。
+    final press = await tester.startGesture(
+      tester.getCenter(find.text('选项 1').last),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      tester.getRect(pill).height,
+      closeTo(16 - 6 * const Cubic(0, 0, 0, 1).transform(50 / 167), .2),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pill).height, closeTo(10, .01));
+    await press.cancel();
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(pill).height, closeTo(16, .01));
   });
 
   testWidgets('对话框只有一个按钮时占右半边', (tester) async {
@@ -91,5 +117,67 @@ void main() {
     expect(fill({}, true), colors.subtleFillColorSecondary);
     expect(fill({WidgetState.hovered}, true), colors.subtleFillColorTertiary);
     expect(fill({WidgetState.pressed}, true), colors.subtleFillColorSecondary);
+  });
+
+  testWidgets('列表选中竖条：选中时淡入并从中间拉开，按下缩到 10', (tester) async {
+    Future<void> show({required bool selected, bool pressed = false}) => pump(
+      tester,
+      FluentSelectionIndicator(selected: selected, pressed: pressed),
+    );
+    final bar = find.descendant(
+      of: find.byType(FluentSelectionIndicator),
+      matching: find.byType(DecoratedBox),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(FluentSelectionIndicator),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+    const appear = Cubic(.167, .167, 0, 1);
+    const press = Cubic(0, 0, 0, 1);
+
+    await show(selected: false);
+    expect(opacity(), 0);
+    await show(selected: true);
+    await tester.pump();
+    for (final ms in [40, 83, 167]) {
+      await tester.pump(
+        Duration(
+          milliseconds: ms == 40
+              ? 40
+              : ms == 83
+              ? 43
+              : 84,
+        ),
+      );
+      expect(opacity(), closeTo((ms / 83).clamp(0, 1), .01), reason: '$ms');
+      expect(
+        tester.getSize(bar).height,
+        closeTo(16 * appear.transform(ms / 167), .1),
+        reason: '$ms',
+      );
+    }
+    await show(selected: true, pressed: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      tester.getSize(bar).height,
+      closeTo(16 - 6 * press.transform(50 / 167), .1),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(bar), const Size(3, 10));
+    await show(selected: true);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(bar), const Size(3, 16));
+    await show(selected: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 42));
+    expect(opacity(), closeTo(.5, .02));
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
   });
 }

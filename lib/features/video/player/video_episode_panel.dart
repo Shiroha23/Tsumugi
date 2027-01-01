@@ -840,15 +840,10 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 ],
               ),
             ),
-            if (playing)
-              Container(
-                width: 3,
-                height: 16,
-                decoration: BoxDecoration(
-                  color: theme.accentColor.defaultBrushFor(theme.brightness),
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
-              ),
+            FluentSelectionIndicator(
+              selected: playing,
+              pressed: states.isPressed,
+            ),
           ],
         ),
       ),

@@ -46,6 +46,107 @@ Color fluentListItemFill(
     ? colors.subtleFillColorSecondary
     : rest ?? colors.subtleFillColorTransparent;
 
+/// WinUI ListViewItem 的选中竖条：3×16。选中时 83 ms 淡入、167 ms 从中间拉开，取消选中时
+/// 83 ms 淡出；按下缩到 10，松开恢复，各 167 ms（ListViewBaseItemPresenter_Partial.cpp）。
+class FluentSelectionIndicator extends StatefulWidget {
+  const FluentSelectionIndicator({
+    super.key,
+    required this.selected,
+    required this.pressed,
+  });
+
+  final bool selected;
+  final bool pressed;
+
+  @override
+  State<FluentSelectionIndicator> createState() =>
+      _FluentSelectionIndicatorState();
+}
+
+class _FluentSelectionIndicatorState extends State<FluentSelectionIndicator>
+    with TickerProviderStateMixin {
+  static const _height = 16.0;
+  static const _pressedHeight = 10.0;
+
+  double get _target => widget.pressed ? _pressedHeight : _height;
+
+  late final _opacity = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 83),
+    value: widget.selected ? 1 : 0,
+  );
+  late final _stretch = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 167),
+    value: 1,
+  );
+  late Animation<double> _extent = AlwaysStoppedAnimation(_target);
+
+  @override
+  void didUpdateWidget(FluentSelectionIndicator old) {
+    super.didUpdateWidget(old);
+    final appeared = widget.selected && !old.selected;
+    if (!appeared &&
+        widget.selected == old.selected &&
+        widget.pressed == old.pressed) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _extent = AlwaysStoppedAnimation(_target);
+      _opacity.value = widget.selected ? 1 : 0;
+      return;
+    }
+    if (widget.selected) {
+      _extent = Tween(begin: appeared ? 0.0 : _extent.value, end: _target)
+          .animate(
+            CurvedAnimation(
+              parent: _stretch,
+              curve: appeared
+                  ? const Cubic(.167, .167, 0, 1)
+                  : const Cubic(0, 0, 0, 1),
+            ),
+          );
+      _stretch.forward(from: 0);
+      _opacity.forward();
+    } else {
+      _opacity.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    _stretch.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    return IgnorePointer(
+      child: FadeTransition(
+        opacity: _opacity,
+        child: SizedBox(
+          width: 3,
+          height: _height,
+          child: AnimatedBuilder(
+            animation: _stretch,
+            builder: (context, child) => Center(
+              child: SizedBox(width: 3, height: _extent.value, child: child),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.accentColor.defaultBrushFor(theme.brightness),
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class FluentContentWidth extends StatelessWidget {
   const FluentContentWidth({super.key, required this.child});
 
