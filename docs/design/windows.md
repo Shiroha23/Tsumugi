@@ -7,9 +7,9 @@
 
 冲突时按下列顺序取舍，上面的优先：
 
-1. **定稿画板**：画布「第六轮：Windows 完整设计（定稿）」决定页面结构和数值。
-2. **Fluent 2 / WinUI 3 规范**：画板未覆盖的状态、动效和令牌参考 Microsoft Learn、WinUI 3 源码与 Windows Community Toolkit。出处见 §12。
-3. **本文**：记录规范未规定的实现决定，以及画板与规范的取舍（§9）。
+1. **WinUI 3**（用户 2027-01-01 决定完全照 WinUI 3）：控件的尺寸、字重、颜色、各状态与动画照 WinUI 3 源码，设置卡片照 Windows Community Toolkit，用法照 Microsoft Learn。出处见 §12。
+2. **定稿画板**：画布「第六轮：Windows 完整设计（定稿）」决定 WinUI 没有规定的部分：页面结构、封面网格、阅读器、视频页等。
+3. **本文**：记录两者都没有规定的实现决定，以及用户定过、与 WinUI 默认不同的取舍（§9）。
 
 `fluent_ui` 的令牌和度量以项目实际依赖的 4.18.1 源码为准（`lib/src/styles/color_resources.dart`、`typography.dart`、`controls/navigation/navigation_view/pane.dart` 等），不以 GitHub 上的最新代码为准。`fluent_ui` 与 WinUI 不一致的地方见 §9。§12 标「本文决定」的项目没有规范出处，是本文的取舍。
 
@@ -38,10 +38,11 @@
 | 标准控件悬停 / 按下 | `controlFillColorSecondary` / `controlFillColorTertiary` | `#80F9F9F9` / `#4DF9F9F9` | `#15FFFFFF` / `#08FFFFFF` |
 | 控件描边 | `controlStrokeColorDefault` | `#0F000000` | `#12FFFFFF` |
 | 强调色（主按钮、选中竖条、开关、链接） | `accentColor`（系统强调色，经 `dynamic_color` 读取） | 强调色的 `.dark` 档 | 强调色的 `.lighter` 档 |
+| 强调色文字（超链接按钮；悬停、按下） | `AccentTextFillColorPrimary`（`Secondary`、`Tertiary`） | `.darker`（`.darkest`、`.dark`） | `.lightest`（`.lightest`、`.lighter`） |
 | 警告（InfoBar） | `systemFillColorCaution` / `systemFillColorCautionBackground` | `#9D5D00` / `#FFF4CE` | `#FCE100` / `#433519` |
 | 错误（InfoBar、危险操作文字） | `systemFillColorCritical` / `systemFillColorCriticalBackground` | `#C42B1C` / `#FDE7E9` | `#FF99A4` / `#442726` |
 
-- 强调色跟随 Windows 设置中的强调色（§4.8.2），不提供应用内选色。读取失败时用 Windows 默认蓝 `#0078D4` 生成 `AccentColor`。
+- 强调色跟随 Windows 设置中的强调色（§4.8.2），不提供应用内选色。深浅各档用 Windows 自己算好的 `AccentPalette`（注册表，与 WinUI 的 `SystemAccentColorLight1`–`Dark3` 相同），不自行插值；读取失败时用 Windows 默认蓝 `#0078D4` 及其系统色阶。
 - 封面、源图标块等「内容色」不是令牌：源图标块底色用 `controlFillColorSecondary`，文字用 `textFillColorPrimary`。
 
 ### 1.2 材质与层级
@@ -62,7 +63,7 @@
 |---|---|---|---|
 | Caption | 12 / 16 | Regular（Segoe UI Variable Small 字形；见 §9） | 说明文字、元数据、徽标 |
 | Body | 14 / 20 | Regular | 正文、列表行、控件文字 |
-| Body Strong | 14 / 20 | Semibold | 选中的选择栏项、分组标题 |
+| Body Strong | 14 / 20 | Semibold | 分组标题、InfoBar 标题、窗格的「源」标题 |
 | Body Large | 18 / 24 | Regular | 不用 |
 | Subtitle | 20 / 28 | Semibold | 区块标题（「继续」「章节（N）」「收藏中」） |
 | Title | 28 / 36 | Semibold | 页面标题、面包屑 |
@@ -92,7 +93,7 @@
 | 641–1007 | LeftCompact | 图标条宽 48（WinUI `CompactPaneLength`）；汉堡按钮在标题栏（照画板，同 LeftMinimal），点开以覆盖方式临时展开，浮出的窗格为 Acrylic（同 LeftMinimal） |
 | ≤ 640 | LeftMinimal | 只有标题栏里的汉堡按钮，点开为覆盖式窗格（Acrylic） |
 
-窗格内容自上而下：收藏 / 历史 / 下载 → 分隔线（`NavigationViewItemSeparator`）→ 源（按用户排序，最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。窗格里的源由用户排序：顺序与源管理页相同（在源管理页拖动调整），取前 8 个；不按最近打开排序，点击某个源不会改变它的位置（照画板评论：源列表的排序由用户决定）。Compact 模式：源图标块接在分隔线后，「源管理」图标在底部「设置」上方。全局搜索框在标题栏（§3），窗格里不放。
+窗格内容自上而下：收藏 / 历史 / 下载 → 分组标题「源」（`NavigationViewItemHeader`，没有源时不显示）→ 源（按用户排序，最多 8 个）→ 弹性空白 → 底部（`FooterMenuItems`）「源管理」、「设置」（照画板）。窗格里的源由用户排序：顺序与源管理页相同（在源管理页拖动调整），取前 8 个；不按最近打开排序，点击某个源不会改变它的位置（照画板评论：源列表的排序由用户决定）。Compact 模式：分组标题整行消失，源图标块直接接在「下载」后，「源管理」图标在底部「设置」上方。全局搜索框在标题栏（§3），窗格里不放。
 
 ### 2.2 内容区
 
@@ -122,9 +123,9 @@
 - **窗口按钮**（用户 2027-01-01 决定照 WinUI Gallery）：宽 46，高等于标题栏（48 或 32），背板铺满，图标在背板中居中、大小 10，所以与搜索框在同一条水平线上。图标为 `ChromeMinimize` E921、`ChromeMaximize` E922、`ChromeRestore` E923、`ChromeClose` E8BB（Segoe Fluent Icons）。悬停底 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary` 且图标用次要文字色；关闭按钮悬停底 `#C42B1C`、图标白色，按下时底 90%、图标 70% 不透明。失去焦点时图标用 `textFillColorDisabled`。状态切换没有动画。鼠标停在最大化上弹出系统的贴靠布局；右键标题栏空白处或 `Alt+Space` 打开系统菜单。读屏名称为「最小化」「最大化」「还原」「关闭」，不进入 `Tab` 顺序。
 - **返回**：只在标题栏，不放在页面内（Learn「Navigation history」：自定义标题栏时返回按钮放在标题栏）。出现条件（用户 2027-01-01 决定照 WinUI Gallery，能返回时才出现）：当前页不是窗格的一级目标（详情、设置子页、源应用的下级页、阅读器、播放页）。不出现时不占位置，导航切换按钮、标志和标题左移。标题栏没有显示返回按钮、而页面自己能返回时（如系统不支持自定义标题栏），页头补一个箭头；只看页面自己能否返回，打开菜单或对话框时不出现。源应用主页面（`/source/:id`）是窗格的一级目标：从收藏、历史等页面点进来时虽然能返回，标题栏与页头也都不放返回按钮；`Alt+←`、鼠标侧键与 `Esc` 仍可返回。源应用的下级页、详情等照常显示。
 - **导航切换按钮**（用户 2027-01-01 决定常驻，与 WinUI Gallery 相同）：所有宽度都在标题栏。≥ 1008 时点它把 320 的窗格收成 48 图标条、再点展开，内容区跟着变宽变窄，不覆盖；收起状态在本次运行内保留，窗口变窄再变宽也不会自动展开（WinUI `m_wasForceClosed`）。≤ 1007 时照 §2.1 临时展开。对话框打开时停用。阅读器、播放页等没有窗格，不显示。没有自定义标题栏时，宽窗口没有这个按钮，窗格始终展开。
-- **导航项**：高 36、相邻项间隔 4（行距 40，WinUI 上下外边距各 2），Compact 图标项使用相同行距，图标 16。展开窗格与 Compact 图标条用同一个图标列：宽 40、距窗格左缘 4，图标在列中居中（16 的图标左缘在 x = 16，20 的源图标在 x = 14）；文字距窗格左缘 48（图标列后 4）。两种状态图标位置相同，收起时图标不横向移动（照 WinUI，见 §9）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中）+ 文字 Body Strong（本文决定）。
+- **导航项**：高 36、相邻项间隔 4（行距 40，WinUI 上下外边距各 2），Compact 图标项使用相同行距，图标 16。展开窗格与 Compact 图标条用同一个图标列：宽 40、距窗格左缘 4，图标在列中居中（16 的图标左缘在 x = 16，20 的源图标在 x = 14）；文字距窗格左缘 48（图标列后 4）。两种状态图标位置相同，收起时图标不横向移动（照 WinUI，见 §9）。悬停 `subtleFillColorSecondary`，按下 `subtleFillColorTertiary`；选中为 `subtleFillColorSecondary` 底 + 左侧 3×16、圆角 2 的竖条（`accentFillColorDefault`，垂直居中，距窗格左缘 4），悬停换 `subtleFillColorTertiary`、按下换回 `subtleFillColorSecondary`；文字选中与否都是 Body Regular，按下时为次要色。底色左右距窗格边 4（`NavigationViewItemButtonMargin` 4,2）。
 - **源图标块**：20×20、圆角 4，底 `subtleFillColorSecondary`（画板为 #E8E8E8；`controlFillColorSecondary` 在 Mica 上几乎看不出），源名首字 11 / Semibold。
-- **分隔线**：收藏 / 历史 / 下载与常用源之间，1 px `dividerStrokeColorDefault`，左右各缩进 16、上下各 6（照画板）。不再有「源」分组标题和「管理」链接。
+- **分组标题**（用户 2027-01-01 决定，取代原来的分隔线）：「源」，照 WinUI `NavigationViewItemHeader`：高 40，左右 16，14 SemiBold、`textFillColorSecondary`，不换行；只是文字，不能点击和聚焦，不进读屏。窗格收成图标条时整行消失，不留空位也不留线，动画见 §7。不放「管理」链接。
 - **搜索框**（全局搜索，用户 2027-01-01 决定照 WinUI 3）：放在标题栏，相对窗口居中（Learn「Title bar」）。高 32、最大宽 580，随窗口缩短（WinUI Gallery 主窗口），右侧到系统按钮至少留 48 供拖动（WinUI `TitleBarMinDragRegionWidth`）。居中后宽不足 200 时（本文决定）照 WinUI `TitleBar` 的紧凑状态：收起应用标志和名称，搜索框靠左、接在返回 / 汉堡按钮后。占位「搜索收藏和所有源」，放大镜在右；聚焦时底边 2 epx 强调色。搜索时关键词留在框内，有内容时显示清除按钮（同 `TextBox`），窗格不选中任何项。`Ctrl+K` 聚焦，`Enter` 搜索，`Esc` 清空并把焦点还给页面；快捷键写在 `ToolTip` 里，不写在框内。对话框打开时停用。系统不支持自定义标题栏时，搜索框放回窗格顶部（上 6、高 32、下 8），Compact 图标条里收成放大镜。
 
 ## 4. 组件
@@ -137,8 +138,8 @@
 |---|---|---|---|---|---|
 | 主按钮 `FilledButton` | 每页最多一个：继续阅读、导入源、立即同步、保存 | 强调色底、`textOnAccentFillColorPrimary` 字 | 强调色 90% 不透明 | 强调色 80%、字 `textOnAccentFillColorSecondary` | `accentFillColorDisabled` |
 | 标准按钮 `Button` | 次要操作：已收藏、下载、测试连接、打开验证页、规则仓库 | `controlFillColorDefault` + 描边 | `controlFillColorSecondary` | `controlFillColorTertiary`、字次要色 | `controlFillColorDisabled` |
-| 文字按钮（Subtle） | 页面头命令、「···」、清除全部 | 透明 | `subtleFillColorSecondary` | `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
-| 超链接按钮 | 全部历史、查看全部、倒序、管理 | 强调色文字 | 底 `subtleFillColorSecondary` | 底 `subtleFillColorTertiary` | 字 `textFillColorDisabled` |
+| 文字按钮（Subtle） | 页面头命令、「···」、清除全部 | 透明 | `subtleFillColorSecondary` | `subtleFillColorTertiary`、字次要色 | 底透明、字 `textFillColorDisabled` |
+| 超链接按钮 | 全部历史、查看全部、倒序、管理 | `AccentTextFillColorPrimary` | 底 `subtleFillColorSecondary`、字 `AccentTextFillColorSecondary` | 底 `subtleFillColorTertiary`、字 `AccentTextFillColorTertiary` | 字 `accentTextFillColorDisabled` |
 | 危险操作 | 删除配置、清除全部、清空 | 页面头命令（清除全部、清空）与其他文字按钮相同，用默认文字色（照画板）；页面内删除单个对象的按钮（删除配置）用 `systemFillColorCritical` 字。点击后都必须经 `ContentDialog` 确认 | 同文字按钮 | 同文字按钮 | 同文字按钮 |
 
 按钮内边距 11,5,11,6、圆角 4，图标与文字间距 8；相邻按钮间距 8。
@@ -146,7 +147,7 @@
 ### 4.2 卡片与列表行
 
 - **内容卡片**（「继续」卡片、搜索的「收藏中」）：圆角 8、内边距 10；整卡可点击，悬停换 `cardBackgroundFillColorSecondary`。「继续」卡片宽 200：封面 42×56（圆角 4）、标题 Body Strong 一行、进度文字 Caption 次要色、3 epx `ProgressBar`。
-- **设置卡片行**（设置各页、源管理）：照 Community Toolkit `SettingsCard`。最小高 68、内边距 16、圆角 4、描边 1；图标最大 20，图标与文字间距 20；标题 Body + 说明 12 次要色；右侧控件最小宽 120，可点击时末尾 `›` 图标 13；同组卡片间距 4；整行可点击时悬停换色。
+- **设置卡片行**（设置各页、源管理）：照 Community Toolkit `SettingsCard`。最小高 68、内边距 16、圆角 4、描边 1；图标最大 20，图标与文字间距 20；标题 Body + 说明 12 次要色；右侧控件最小宽 120，可点击时末尾 `›` 图标 13；同组卡片间距 4；整行可点击时，悬停换为 `controlFillColorSecondary` 底与 `controlStrokeColorDefault` 描边，按下换为 `controlFillColorTertiary` 底、文字与图标次要色。
 - **列表行**（历史、下载）：设置卡片行的变体，最小高 68（同 `SettingsCard`，与画板一致）、内边距 16，左侧为封面 36×48（圆角 4）代替图标，封面与文字间距 16；标题 Body、说明 Caption 次要色；右侧时间 Caption 次要色，再右为 32×32 的删除按钮 ✕（一直显示，照画板）。
 - **封面**：3:4（源声明了比例时见 §2.3）、圆角 4，无描边；图片与格子不是同一类比例时完整显示（§2.3）；缺图或加载失败时，保留封面尺寸，使用 `subtleFillColorSecondary` 底、圆角 4 及居中图标（含「继续」卡片的 42×56 封面）；悬停时叠 `subtleFillColorSecondary`；右键与长按弹出 `MenuFlyout`（同 `AppActionRegion`）。
 
@@ -154,29 +155,34 @@
 
 对应 WinUI 3 的 `SelectorBar`（Learn「Selector bar」）。`fluent_ui` 4.18.1 没有这个控件，按 WinUI 源码（`SelectorBar_themeresources.xaml`）在控件层实现（`FluentSelectorBar`）；不用 `ToggleButton` 或 `TabView` 代替。
 
-- 文字项 Body，项内边距 12,10,12,7，项圆角 4（悬停底 `subtleFillColorSecondary`），整栏上下内边距 4，左对齐；紧跟页面标题时按 §2.2 定位。
-- 未选项 Body Regular、`textFillColorSecondary`，选中项 Body Strong（600）、`textFillColorPrimary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），圆角 1；切换时短条不在项之间移动，而是在新选中项上长出，见 §7。
+- 文字项 Body，项内边距 12,10,12,7，没有底色和描边；短条在文字下方自成一行，项高 40，整栏上下内边距 4、高 48，左对齐；紧跟页面标题时按 §2.2 定位。
+- 选中与未选中的文字相同：Body Regular、`textFillColorPrimary`；悬停 `textFillColorSecondary`、按下 `textFillColorTertiary`；选中项底部为高 3 的 `accentFillColorDefault` 短条，宽约 16（WinUI 为宽 4 的短条横向放大 4 倍），横向 0.5、纵向 1 的圆角，停用时为 `accentFillColorDisabled`；切换时短条不在项之间移动，而是在新选中项上长出，见 §7。
 - 键盘：整栏是一个 Tab 停靠点，左右方向键切换。
 
 ### 4.4 输入与选择
 
 - `TextBox` / `AutoSuggestBox`：高 32、圆角 4；静止时底边 1 epx `controlStrongStrokeColorDefault`，聚焦时 2 epx 强调色；清除按钮只在聚焦且有内容时显示，失焦后即使有内容也隐藏（WinUI `TextBox` 的 `CanInvokeDeleteButton`）。
-- `ComboBox`：最小宽 160、高 32；下拉为 Acrylic 弹出层。
+- `ComboBox`：最小宽 160、高 32，文字左 12，箭头 12、距右 14、次要色；下拉为 Acrylic 弹出层，圆角 8，上下留 4；下拉项高 32、外边距 5,2、圆角 3，选中项为 `subtleFillColorSecondary` 底加左侧 3×16 强调色竖条，没有对勾，按下时文字次要色。
 - `ToggleSwitch`：轨道 40×20，拇指 12（悬停 14）；显示「开 / 关」文字（Learn「Toggle switches」：尽量用默认的 On / Off 文字）。WinUI 默认文字在开关右侧；放在设置卡片行右端时文字在开关左侧（本文决定，照 Windows 11 设置）。
-- `Slider`：轨道 4、拇指 20（内圈强调色）；数值显示在标签行右侧，不用悬停气泡。
-- `RadioButton` / `Checkbox`：20，与文字间距 8。
+- `Slider`：控件高 32，轨道 4（已选段同高），滑块 18，内圈强调色直径 12 × 0.86，悬停与停用 × 1.167、按下 × 0.71（回到静止 167 ms，悬停、按下 250 ms，曲线 (0, 0, 0, 1)）；数值显示在标签行右侧，不用悬停气泡。
+- `RadioButton`：外圈 20，选中的圆点 12（悬停、停用 14，按下 10），与文字间距 8。
+- `CheckBox`：20、圆角 4，与文字间距 8。
+- `ToolTip`：内边距 9,6,9,8、描边 1 `surfaceStrokeColorFlyout`、圆角 4、最大宽 320、字号 12；底为应用内 Acrylic 的回退色（浅色 `#F9F9F9`、深色 `#2C2C2C`）。
+- `MenuFlyoutItem`：内边距 11,4,11,5（鼠标）、外边距 4,2、圆角 4，图标 16、图标后 12；分隔线上下各 1。
+- 搜索框的放大镜与清除字形 12。
+- 滚动条：总宽 12，滑块静止宽 2、展开宽 6，最小长 30，`controlStrongFillColorDefault`，展开、收起 167 ms。
 - 小号切换按钮（源应用 · 分类的筛选项）：`ToggleButton`，高 28、左右内边距 10、圆角 4、项间距 6。选中为 `accentFillColorDefault` 底、`textOnAccentFillColorPrimary` 字，未选中为标准按钮样式。
 
 ### 4.5 反馈
 
-- **InfoBar**（Learn「InfoBar」）：内嵌在布局里，不浮在内容上；圆角 4，撑满所在内容区，没有最大宽（WinUI `InfoBar.xaml`：`HorizontalAlignment="Stretch"`；2026-12 曾照列表页限 1000，用户 2027-01-01 决定去掉）；在列表页里与列表同宽。用于应用状态，不用来直接回应用户刚做的操作。Warning 显示「需要验证」和手动完成验证的说明，提供标准按钮「打开验证页」及文字按钮「重试」；Error 显示「加载失败」和具体原因，提供标准按钮「重试」；不可忽略的状态设为不可关闭。标题、说明与按钮在同一行，按钮靠右（照画板）；InfoBar 可用宽度小于 600 时改为 WinUI 的 `IsLong` 排法：标题、说明上下排列，按钮换到下方一行，保证窄列里按钮仍完整可点。「测试连接」这类操作的结果不用 InfoBar，在按钮行旁以带图标的 Caption 文字显示。源的导入 / 安装对话框和规则仓库页里的提示也用 InfoBar（不用 Material 的彩色容器）：清单校验失败、安装失败、仓库检查失败、更新需要再次确认权限为 Error；清单里有客户端不支持的设置等提示为 Warning；不可关闭，多条消息逐行列出。
+- **InfoBar**（Learn「InfoBar」）：内嵌在布局里，不浮在内容上；圆角 4，撑满所在内容区，没有最大宽（WinUI `InfoBar.xaml`：`HorizontalAlignment="Stretch"`；2026-12 曾照列表页限 1000，用户 2027-01-01 决定去掉）；在列表页里与列表同宽。用于应用状态，不用来直接回应用户刚做的操作。Warning 显示「需要验证」和手动完成验证的说明，提供标准按钮「打开验证页」及文字按钮「重试」；Error 显示「加载失败」和具体原因，提供标准按钮「重试」；不可忽略的状态设为不可关闭。排法照 WinUI `InfoBarPanel`：最小高 48，图标 16 距左 16、与文字相距 14；标题、说明与按钮放得下时在同一行（说明距标题 12，按钮靠右，照画板；WinUI 的操作按钮可设 `HorizontalAlignment`），放不下、只有一项或文字多于一行时上下排列，上 14 下 18，说明距标题 4、按钮距说明 12；关闭按钮 38。「测试连接」这类操作的结果不用 InfoBar，在按钮行旁以带图标的 Caption 文字显示。源的导入 / 安装对话框和规则仓库页里的提示也用 InfoBar（不用 Material 的彩色容器）：清单校验失败、安装失败、仓库检查失败、更新需要再次确认权限为 Error；清单里有客户端不支持的设置等提示为 Warning；不可关闭，多条消息逐行列出。
 - **临时提示**（复制成功等直接回应用户操作的一句话反馈，照定稿画板「状态与弹出层」第 9 个窗口）：不用 InfoBar（上一条：InfoBar 内嵌、不回应用户操作；其信息底色 `systemFillColorAttentionBackground` 半透明，浮在内容上会透出阴影而发灰）。改用与 `MenuFlyout` 相同的浮出层表面：Acrylic、圆角 8、1 px 浮出层描边与浮出层阴影，深色同样沿用 `MenuFlyout` 的深色表面。位置在内容区底部水平居中、距底 24；高 48，左 16 右 8，内容依次为 16 的强调色信息图标、Body Strong 文字、32×32 的关闭按钮（✕）。显示 3 秒后自动消失，也可点 ✕ 关闭；出现与消失用 §7「浮出层」的动画。同一时刻只显示一条，新的替换旧的。
 - **骨架**：与成品同尺寸、同圆角，底 `subtleFillColorSecondary`，透明度 1.2 s 呼吸；「减弱动态效果」开启时静止。
 - **ProgressRing**：页面级刷新放在页面标题右侧，16；按钮内的等待替换按钮图标，16。
 - **ProgressBar**（WinUI 源码 `ProgressBar_themeresources.xaml`）：进度条高 3（`ProgressBarMinHeight`）、圆角 1.5，强调色；底轨是一条居中的 1 px 细线（`ProgressBarTrackHeight`，圆角 0.5），颜色 `ControlStrongStrokeColorDefault`（浅色 #72000000、深色 #8BFFFFFF）。底轨不与进度条同粗。
 - **空状态**：内容区水平居中、图标顶部距内容 Layer 顶部约 236（照画板）：48 线性图标（`textFillColorSecondary`）、Subtitle 标题、Body 次要色说明、主按钮。
-- **ContentDialog**（Learn「Dialogs」与 WinUI 源码）：用于确认用户操作。宽度随内容，最小 320、最大 548（WinUI 源码），内边距 24、按钮间距 8。按钮顺序照 WinUI：主按钮（强调色）在左、文字写明动作（如「删除配置」），次按钮（如「恢复默认」）在中，关闭按钮「取消」在右；危险操作不设 `DefaultButton`，回车不会触发删除。
-- **表单字段的标题**（WinUI TextBox / ComboBox / ToggleSwitch 的 `Header`）：三种控件用同一种标题，正文字号、主文字色、标题在控件上方、间距 8；ToggleSwitch 在开关右侧显示状态文字「开」/「关」。对话框里的设置项（如源设置）按此排列；设置页的卡片行仍用 SettingsCard。
+- **ContentDialog**（Learn「Dialogs」与 WinUI 源码）：用于确认用户操作。宽度随内容，最小 320、最大 548，高最小 184、最大 756（WinUI 源码），内边距 24、按钮间距 8。按钮顺序照 WinUI：主按钮（强调色）在左、文字写明动作（如「删除配置」），次按钮（如「恢复默认」）在中，关闭按钮「取消」在右；只有一个按钮时占右半边；危险操作不设 `DefaultButton`，回车不会触发删除。
+- **表单字段的标题**（WinUI TextBox / ComboBox / ToggleSwitch 的 `Header`）：三种控件用同一种标题，正文字号、主文字色、标题在控件上方，间距 TextBox 与 ComboBox 为 8、ToggleSwitch 为 4；ToggleSwitch 在开关右侧显示状态文字「开」/「关」。对话框里的设置项（如源设置）按此排列；设置页的卡片行仍用 SettingsCard。
 
 ## 5. 页面
 
@@ -213,7 +219,7 @@
 **某部作品的已下载章节**（「已下载」或「正在下载」行进入；画板没有这一页，以下为本文决定，沿用本节和 §5.7 已有的组件）：
 
 - 留在外壳里：显示导航窗格，「下载」保持选中；返回用标题栏的返回键，页面内不放返回箭头。不占满窗口（占满窗口只用于播放页与阅读器，§5.9、§5.10）。
-- 标题：面包屑「下载 › 作品名」，与 §5.7 子页标题同一组件（Title 字阶；「下载」次要色、可点击回到下载页，「›」三级文字色，作品名主文字色）。
+- 标题：面包屑「下载 › 作品名」，与 §5.7 子页标题同一组件（「下载」可点击回到下载页）。
 - 标题行右侧文字按钮（同下载页）：有排队或下载中的章节时「全部暂停」，有已暂停或失败的章节时「全部继续」，以及「删除全部」（需确认，阅读进度保留）。
 - 内容最大宽 1000、左对齐（§2.2 列表页）。整个源因验证或源不可用而暂停时，列表上方一条 InfoBar 说明原因，验证类错误带「打开验证页」按钮。
 - 每章 / 每集一张 §4.2 列表行（最小高 68、内边距 16、行间距 4），没有封面：标题 Body（章名），说明 Caption 次要色：已下载为「已下载 · 大小」，其余为状态（下载中 · 文件数 · 大小 / 排队中 / 已暂停 / 失败：原因）；同一作品有多个分组（线路）时说明前加「分组名 · 」。下载中且多于一个文件时，说明下方为进度条（随行内空间伸展、最大宽 360，同下载页）。
@@ -234,7 +240,7 @@
 ### 5.7 设置（根页 r5-5；外观 r4-2；WebDAV 同步 r6-4；关于 r6-5）
 
 - **根页**：标题「设置」；卡片行从上到下为外观（主题与颜色）、语言、WebDAV 同步、关于 Tsumugi；除语言外右侧为 `›`。没有「视频」：Android / iOS 上它是「后台播放」开关，Windows 上始终在后台继续播放、没有系统媒体控件，没有可设置的内容；WinUI 设置页只列用户能改的项，所以 Windows 不显示这个入口，`/me/video` 也不再从这里进入。
-- **子页标题**：`BreadcrumbBar`「设置 › 外观」，Title 字阶；「设置」为次要色、可点击返回，「›」为三级文字色，当前页为主文字色。页面内不放返回箭头（标题栏的返回仍在）。
+- **子页标题**：`BreadcrumbBar`「设置 › 外观」，Title 字阶；各级与分隔符「›」（12）都是主文字色，父级可点击返回，悬停次要色、按下三级文字色，没有底色（WinUI `BreadcrumbBar`）。页面内不放返回箭头（标题栏的返回仍在）。
 - **外观**：卡片行「主题」，说明「更改应用的浅色或深色外观」，右侧 `ComboBox`（使用系统设置 / 浅色 / 深色）。
 - **语言**：不放在外观里（用户 2026-12-31 决定）。只有一个选项，不另开子页，直接是根页的卡片行：说明「更改应用界面的显示语言」，右侧 `ComboBox`（跟随系统 / 简体中文 / 繁體中文 / English）；三种语言的名称始终用它自己的文字写。确定语言的规则见 architecture §4.9。
 - **WebDAV 同步**：状态卡片（同步图标、「上次同步：…」、说明「启动、回到前台、以及本地有改动后 2 分钟内自动同步」、右侧主按钮「立即同步」）；「自动同步」卡片（同步图标、说明「启动、回到前台、以及本地有改动后 2 分钟内」、右侧 `ToggleSwitch`）；「服务器」卡片（左侧标签宽 100 + `TextBox` 最大宽 460：WebDAV 地址（下方 Caption 次要色「只支持 https」）、用户名、密码（已配置时留空，下方说明「留空则保留已保存的密码（仅限同一服务器与用户名）」）、远端目录；下方按钮行从卡片左边开始：标准按钮「测试连接」、主按钮「保存」、危险文字按钮「删除配置」）；底部 Caption 次要色三行：同步的内容、不同步的内容、同步文件不加密的说明（照画板）。现有页面的全部字段、校验与提示保留，只改排布。
@@ -374,6 +380,7 @@
 | 控件 | 动画 | 出处 |
 |---|---|---|
 | 导航选中竖条 | 共 600 ms。0–200 ms 竖条从旧位置拉长到覆盖新位置，曲线 (0.9, 0.1, 1, 0.2)；200–600 ms 收缩到新位置的 3×16，曲线 (0.1, 0.9, 0.2, 1)；WinUI 里旧竖条与新竖条同步拉长、收缩（同一位置、同一长度），并在 200 ms 后淡出、600 ms 时为 0，曲线 (0.1, 0.9, 0.2, 1)；因为它始终叠在新竖条上，看上去只有一根竖条伸过去再缩回，旧项原位不能留下正在淡出的竖条。只要两项缩进相同（本应用窗格没有子项，包括页脚「设置」在内都属此类）都用这个动画；缩进不同时 WinUI 改为旧竖条缩到 0、新竖条从 0 长出，各 600 ms | WinUI `NavigationView/NavigationView.cpp`（`PlayIndicatorAnimations`、`PlayIndicatorNonSameLevelAnimations`） |
+| 窗格的「源」标题 | 收起：标题文字 100 ms 淡出，标题高 40 → 0、下方各项 200 ms 滑到新位置；展开：200 ms 滑开，标题在后 100 ms 淡入；曲线都是 (0, 0.35, 0.15, 1) | WinUI `NavigationView/NavigationView.xaml`（`NavigationViewItemHeader`）；高度渐变代替布局改变后的位移动画，效果相同（本文决定） |
 | 选择栏短条 | 不在项之间移动。新选中项的短条横向放大 1 → 4（宽 4 → 16）并由透明到不透明，167 ms，曲线 (0, 0, 0, 1)；原选中项的短条立即消失 | WinUI `SelectorBar/SelectorBar.xaml`；时长 `ComboBoxItemScaleAnimationDuration`（`ComboBox_themeresources.xaml`） |
 | 选择栏切换内容（收藏、搜索、源管理、源应用） | 照 Learn「Selector bar」示例的 `SlideNavigationTransitionInfo`，方向按新旧项的左右：切到右侧的项时新内容从右滑入（FromRight），切到左侧的项时从左滑入（FromLeft）。只动选择栏下方的内容，标题、选择栏和「继续」等其上方的区块不动。旧内容 0–150 ms 向反方向平移 150，曲线 (0.7, 0, 1, 0.5)，150 ms 时透明度由 1 直接变 0；新内容 0–150 ms 隐藏，150 ms 起透明度直接为 1，同时从切换方向一侧 200 处于 150–450 ms 平移到 0，曲线 (0.1, 0.9, 0.2, 1)。动画中再次切换：立即结束当前转场，从当前画面开始下一次（同页面转场）。「减弱动态效果」时只保留线性 83 ms 淡入淡出 | WinUI `dxaml/phone/lib/ThemeTransitions.cpp`（`SlideNavigationTransitionInfo::CreateStoryboards`）；用法见 Learn「Selector bar」 |
 | 窗格展开 / 收起（紧凑与最小模式） | 展开 200 ms、收起 100 ms，曲线 (0, 0.35, 0.15, 1)。收起到 Compact 图标条时只有窗格宽度变化，图标不横向移动：图标条每项的图标列宽 40（`CompactPaneLength` 48 − 8）、居中，项外边距左 4，图标左缘固定在 x = 16（同画板 Compact 图标条），收起动画中各帧都在此位置。Compact 浮层收起时，整个动画中浮层仍是展开时的样子（Acrylic 背景、阴影、文字与搜索框），只是右缘向左裁到 48；动画结束后才换成 Mica 图标条，不能在第一帧就换掉 | WinUI `SplitView/SplitView_themeresources.xaml`（`OpenCompactOverlayLeft` → `ClosedCompactLeft`：`PaneRoot` 保持可见，`PaneClipRectangleTransform.TranslateX` 由 0 到 −(展开宽 − 图标条宽)）；图标列见 `NavigationView/NavigationView_themeresources.xaml`（`IconColumn`、`NavigationViewItemButtonMargin` 4,2）与 `NavigationViewItemPresenter.cpp`（`SmallerIconWidth` = 图标条宽 − 8） |
@@ -411,7 +418,6 @@
 | 页面标题行 | Learn「NavigationView」Header 高 52（源码默认样式为外边距 56,44,0,0，与文档不同，按文档） | 高 52、下方 24 | — | 52 + 24 |
 | 导航项行距 | WinUI 最小高 36、外边距 4,2（源码） | 项高 36、间隔 4、行距 40 | `kPaneItemMinHeight` 40 | 展开及 Compact 均按 40 排列 |
 | 全局搜索框 | Learn「Title bar」：放标题栏、相对窗口居中、标题栏高 48；WinUI Gallery `MainWindow.xaml`：最大宽 580、随可用宽度伸缩；WinUI `TitleBar`（源码）：右侧留 48、放不下时收起标志与标题并靠左 | 同左，1200 宽时为 580 | — | 照 WinUI 3；窗口内没有自定义标题栏时放窗格顶部 |
-| 选择栏字重 | WinUI `SelectorBar`（§12） | 选中 600、未选中 Regular 次要色 | 无 | 按选中状态应用字重和颜色（照画板） |
 | 标题与选择栏 | WinUI `SelectorBar` 由页面布局定位 | 文字中线相差 43 | 无 | 源管理、源应用、搜索均为 43（照画板） |
 | 滚动条 | [Learn「Scroll viewer controls」](https://learn.microsoft.com/en-us/windows/uwp/controls-and-patterns/scroll-controls) 说明平移指示条及悬停滚动条 | 静止隐藏，滚动或鼠标靠近时显示 | 静止可见细线 | 仅交互时显示（照画板） |
 | 源管理页头 | WinUI 提供标准 `Button`；输入框宽由应用决定 | 标准「规则仓库」按钮、筛选宽 200 | — | 标准按钮、筛选宽 200（照画板） |
@@ -428,7 +434,7 @@
 | 缺图封面占位 | 应用决定封面占位 | 原封面尺寸、`subtleFillColorSecondary`、圆角 4、居中图标 | — | 保留封面尺寸与底色（照画板） |
 | 选择栏 | WinUI 项内边距 12,10,12,7，短条高 3 | 项间距 20、短条 16×3 | 无 | 按 WinUI |
 | 测试连接结果 | Learn：InfoBar 不用于直接回应用户操作 | — | — | 按钮旁的 Caption 文字 |
-| 窗格的源 | WinUI `NavigationView` 支持 `MenuItems` 分隔线与 `FooterMenuItems`；导航项顺序由应用决定 | 去掉「源」标题与「管理」，分隔线后接常用源，「源管理」在底部「设置」上方 | — | 照画板；源按用户在源管理页的排序，取前 8 个，点击不重排 |
+| 窗格的源 | WinUI `NavigationView` 支持 `NavigationViewItemHeader` 与 `FooterMenuItems`；导航项顺序由应用决定 | 「源」标题后接常用源，「源管理」在底部「设置」上方 | — | 照画板；源按用户在源管理页的排序，取前 8 个，点击不重排 |
 | 临时提示（如「已复制」） | Learn：InfoBar 不用于直接回应用户操作；WinUI 无应用内浮动通知控件 | 内容区底部居中、距底 24，浮出层表面，圆角 8，3 秒后消失 | `displayInfoBar` 把半透明 InfoBar 浮在内容上，外包无圆角的 `PhysicalModel(elevation: 8)` | 照画板 |
 | 标题栏应用标志 | [Learn「Title bar customization」](https://learn.microsoft.com/windows/apps/develop/title-bar) 示例为 16×16 应用图标 | 强调色 T 标志，16×16、圆角 4、字号 10 粗体 | — | 共用应用标志（照画板） |
 | 内容卡片 | [Learn「Layering」](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) 的 Card elevation 8 | 1 epx 描边、圆角 8、无阴影 | — | 无阴影（照画板） |
@@ -437,7 +443,7 @@
 | 下载行进度条 | 规范未指定应用内进度条长度 | 最大宽 360 | — | 最大宽 360（照画板） |
 | 进度条底轨 | WinUI 源码：`ProgressBarTrackHeight` 1、`ProgressBarMinHeight` 3、底轨色 `ControlStrongStrokeColorDefault` | 1 px 细线，进度 3 | 底轨与进度同粗，底色 `inactiveBackgroundColor` | 按 WinUI（覆盖 `fluent_ui` 默认） |
 | 设置根页 | 规范由应用决定入口及顺序；WinUI 设置页只列可设置的项 | 外观、WebDAV 同步、关于 Tsumugi | — | 三项依画板顺序排列（照画板） |
-| 设置子页面包屑 | WinUI 提供 BreadcrumbBar；应用决定文字层级 | 父级次要色、分隔符三级色、当前页主色，Title 28/600 | — | Title 与三段颜色（照画板） |
+| 设置子页面包屑 | WinUI `BreadcrumbBar` 默认 14 / Regular、分隔符左右 2，字号由应用设置 | Title 28/600、分隔符左右 8 | — | 颜色照 WinUI，字号与间距照画板 |
 | InfoBar | [Learn「InfoBar」](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/infobar) 提供内嵌标题、说明及操作 | 撑满最大 1000，按状态显示说明与操作 | — | 撑满，不限最大宽（WinUI） |
 | 分类筛选按钮 | WinUI ToggleButton 的选中态使用强调色资源 | 28 高、左右 10、圆角 4、间距 6、组名宽 44 | — | 紧凑尺寸与选中态（照画板） |
 | 详情头部 | 规范未指定应用详情头部构图 | 160×213 封面，操作行贴信息列底部；小于 360 的内容宽沿用窄屏封面宽 92 | — | 与封面底边对齐（照画板） |
@@ -445,7 +451,7 @@
 | 浅色视频浮层 | WinUI MediaTransportControls 提供控件与动画 | rgba(249,249,249,.92)，圆角 8，阴影 0 8 24 rgba(0,0,0,.25)，边距 16，圆形播放键 40 | — | 浅色浮层尺寸与颜色（照画板） |
 | 空状态位置 | 规范未指定图标垂直偏移 | 图标距内容区顶约 236 | — | 图标顶距 236（照画板） |
 
-以上取值 2026-12-15 曾按规范取值；2026-12-17 用户决定**画板与规范不一致时以画板为准**，已改为画板的值，并同步 `architecture.md` §4.8.2 的「关键尺寸」。规范只用于画板没画到的部分（状态、动效、深色令牌等）。
+以上取值 2026-12-15 曾按规范取值；2026-12-17 用户决定画板与规范不一致时以画板为准；**2027-01-01 用户改为完全照 WinUI 3**：WinUI 有规定的以 WinUI 为准，画板同步改；表中「照画板」的项目是 WinUI 没有规定，或用户单独确认过的。
 
 ## 10. 验收
 
@@ -504,6 +510,12 @@
 | 设置卡片行 | Windows Community Toolkit `SettingsControls/src/SettingsCard/SettingsCard.xaml` |
 | 设置页最大宽、单列、分组标题 Body Strong、开关优先 | Learn「Guidelines for app settings」 |
 | InfoBar 用法 | Learn「InfoBar」 |
+| InfoBar 的间距、图标与两种排法 | WinUI `InfoBar/InfoBar_themeresources.xaml`、`InfoBar.xaml`、`InfoBarPanel.cpp` |
+| 面包屑的颜色与分隔符 | WinUI `BreadcrumbBar/BreadcrumbBar_themeresources.xaml` |
+| 窗格分组标题 | WinUI `NavigationView/NavigationView.xaml`（`NavigationViewItemHeader`）、`NavigationView_themeresources.xaml`（核对日期 2027-01-01，下同） |
+| 滑块、单选、复选、提示框、菜单项、滚动条、超链接与 Subtle 按钮 | WinUI `CommonStyles` 下各控件的 `*_themeresources.xaml` |
+| 列表选中行 | WinUI `CommonStyles/ListViewItem_themeresources.xaml` |
+| 强调色各档 | WinUI `CommonStyles/Common_themeresources_any.xaml`；系统 `AccentPalette` 的顺序见 §1.1 |
 | 对话框尺寸、按钮位置、默认按钮 | Learn「Dialogs」；WinUI `CommonStyles/ContentDialog_themeresources.xaml` |
 | 封面行箭头的尺寸、图标、颜色、按下缩放、不参与 `Tab` | WinUI `CommonStyles/FlipView_themeresources.xaml`（`PreviousButtonHorizontal` / `NextButtonHorizontal`，核对日期 2026-12-23） |
 | 动画时长与曲线、页面转场种类 | Learn「Motion」「Timing and easing」「Page transitions」 |
@@ -518,4 +530,4 @@
 | 拖边缘时保持比例；换到不同缩放的显示器 | Learn「WM_SIZING」「WM_DPICHANGED」 |
 | 小窗按钮的字形 | Learn「Segoe Fluent Icons font」（EE47、EE49、E8BB） |
 
-**本文决定**（规范未规定）：封面网格公式与尺寸、封面比例的分类与各比例的尺寸、封面行与网格同宽、多分区页的网格改为一行、名次样式、内容卡片圆角 8 与尺寸、同组设置卡片间距 4 与组间距 28、导航项文字间距与选中字重、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、「详情」按钮在窄于 400 时隐藏、减弱动态效果的处理、各页面的结构（来自画板）。
+**本文决定**（规范未规定）：封面网格公式与尺寸、封面比例的分类与各比例的尺寸、封面行与网格同宽、多分区页的网格改为一行、名次样式、内容卡片圆角 8 与尺寸、同组设置卡片间距 4 与组间距 28、导航项文字间距、设置卡片内开关文字在左、空状态位置、骨架样式、键盘快捷键、「详情」按钮在窄于 400 时隐藏、减弱动态效果的处理、各页面的结构（来自画板）。
