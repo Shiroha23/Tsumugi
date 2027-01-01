@@ -138,22 +138,19 @@ class _FluentSelectorBarState<T extends Object>
                                       12,
                                       7,
                                     ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(4),
-                                      color: states.isHovered
-                                          ? colors.subtleFillColorSecondary
-                                          : null,
-                                    ),
+                                    // 短条在文字下方自成一行，高 3。
+                                    margin: const EdgeInsets.only(bottom: 3),
+                                    // 选中与否字重、颜色都相同，没有底色，
+                                    // 悬停和按下只改文字颜色。
                                     child: DefaultTextStyle.merge(
                                       style: theme.typography.body?.copyWith(
-                                        fontWeight: active
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                        color: widget.onChanged == null
+                                        color: states.isDisabled
                                             ? colors.textFillColorDisabled
-                                            : active
-                                            ? colors.textFillColorPrimary
-                                            : colors.textFillColorSecondary,
+                                            : states.isPressed
+                                            ? colors.textFillColorTertiary
+                                            : states.isHovered
+                                            ? colors.textFillColorSecondary
+                                            : colors.textFillColorPrimary,
                                       ),
                                       child: segment.label,
                                     ),
@@ -186,13 +183,15 @@ class _FluentSelectorBarState<T extends Object>
                                       height: 3,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            1,
+                                          borderRadius: const BorderRadius.all(
+                                            Radius.elliptical(.5, 1),
                                           ),
-                                          color: theme.accentColor
-                                              .defaultBrushFor(
-                                                theme.brightness,
-                                              ),
+                                          color: widget.onChanged == null
+                                              ? colors.accentFillColorDisabled
+                                              : theme.accentColor
+                                                    .defaultBrushFor(
+                                                      theme.brightness,
+                                                    ),
                                         ),
                                       ),
                                     ),

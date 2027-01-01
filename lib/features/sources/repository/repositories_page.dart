@@ -9,8 +9,8 @@ import '../../../shared/theme/cupertino_tokens.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/app_page.dart';
 import '../../../shared/ui/page_refresh.dart';
-import '../../../shared/ui/bold_text.dart';
 import '../../../shared/ui/cupertino_grouped_page.dart';
+import '../../../shared/ui/fluent_info_bar.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/friendly_time.dart';
 import '../../../shared/ui/material_layout.dart';
@@ -534,32 +534,17 @@ class _RepositoriesPageState extends ConsumerState<_RepositoriesView> {
         AsyncValue(:final value?) when value.isEmpty => const [],
         AsyncValue(:final value?) => [
           if (updates.isNotEmpty)
-            f.InfoBar(
+            FluentInfoBar(
               severity: f.InfoBarSeverity.info,
-              title: LayoutBuilder(
-                builder: (context, constraints) => SizedBox(
-                  width: constraints.maxWidth,
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      Text(context.l10n.hasUpdates),
-                      Expanded(
-                        child: Text(
-                          context.l10n.updatesAvailableSentence(updates.length),
-                          style: TextStyle(
-                            fontWeight: systemWeight(context, FontWeight.w400),
-                          ),
-                        ),
-                      ),
-                      AppButton(
-                        variant: AppButtonVariant.secondary,
-                        onPressed: _updating ? null : () => _updateAll(updates),
-                        child: Text(context.l10n.updateAll),
-                      ),
-                    ],
-                  ),
+              title: context.l10n.hasUpdates,
+              message: context.l10n.updatesAvailableSentence(updates.length),
+              actions: [
+                AppButton(
+                  variant: AppButtonVariant.secondary,
+                  onPressed: _updating ? null : () => _updateAll(updates),
+                  child: Text(context.l10n.updateAll),
                 ),
-              ),
+              ],
             ),
           for (final repo in value)
             _RepositoryTile(
@@ -666,7 +651,7 @@ class _RepositoryTile extends StatelessWidget {
       onPressed: onTap,
       trailingAction: menu,
       trailingActionAlwaysVisible: true,
-      trailing: const Icon(f.WindowsIcons.chevron_right, size: 12),
+      trailing: const Icon(f.WindowsIcons.chevron_right, size: 13),
     );
   }
 }

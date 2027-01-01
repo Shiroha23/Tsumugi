@@ -9,6 +9,7 @@ import 'package:tsumugi/shared/webview/providers.dart';
 import 'package:tsumugi/shared/widgets/source_error_view.dart';
 import 'package:tsumugi/sources/source.dart';
 import 'package:tsumugi/sources/source_call.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 import '../webview/webview_fakes.dart';
 
@@ -37,7 +38,7 @@ void main() {
         ),
       ),
     );
-    final infoBar = find.byType(f.InfoBar);
+    final infoBar = find.byType(FluentInfoBar);
     expect(tester.getTopLeft(infoBar).dx, 0);
     expect(tester.getSize(infoBar).width, 1280);
   });
@@ -68,7 +69,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    final bar = tester.getRect(find.byType(f.InfoBar));
+    final bar = tester.getRect(find.byType(FluentInfoBar));
     final verify = find.text('打开验证页');
     final retry = find.text('重试');
     expect(bar.contains(tester.getCenter(verify)), isTrue);

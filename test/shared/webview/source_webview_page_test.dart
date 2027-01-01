@@ -6,6 +6,7 @@ import 'package:tsumugi/core/network/host_policy.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/shared/webview/inappwebview_page.dart';
 import 'package:tsumugi/shared/webview/webview_models.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 /// 测试里没有原生 WebView：用一块白底代替，只验证外围布局。
 class _FakeWebViewPlatform extends iaw.InAppWebViewPlatform {
@@ -68,8 +69,8 @@ void main() {
     expect(find.text('login.example.com'), findsOneWidget);
     expect(find.widgetWithText(f.Button, '刷新'), findsOneWidget);
     expect(find.widgetWithText(f.FilledButton, '完成'), findsOneWidget);
-    final info = find.byType(f.InfoBar);
-    expect(tester.widget<f.InfoBar>(info).severity, f.InfoBarSeverity.info);
+    final info = find.byType(FluentInfoBar);
+    expect(tester.widget<FluentInfoBar>(info).severity, f.InfoBarSeverity.info);
     expect(tester.getTopLeft(info), const Offset(16, 56 + 12));
     expect(tester.getSize(info).width, 1200 - 32);
     expect(find.textContaining('然后点「完成」'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ui/app_page.dart';
+import '../../../shared/ui/adaptive/adaptive.dart';
 import '../../../shared/ui/fluent_layout.dart';
 import '../../me/me_routes.dart';
 import '../fluent_settings_page.dart';
@@ -88,7 +89,7 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
                           color: theme.resources.textFillColorSecondary,
                         ),
                       ),
-                      const Icon(f.WindowsIcons.chevron_right, size: 12),
+                      const Icon(f.WindowsIcons.chevron_right, size: 13),
                     ],
                   ),
                   onPressed: () => context.go(MeRoutes.license(name)),
@@ -97,7 +98,7 @@ class _FluentLicensesPageState extends ConsumerState<FluentLicensesPage> {
           AsyncError(:final error) => [
             Text(context.l10n.licensesLoadFailedReason(error)),
           ],
-          _ => [const Center(child: f.ProgressRing())],
+          _ => [const Center(child: AppProgressRing())],
         },
       ],
     );
@@ -125,7 +126,7 @@ class FluentLicenseDetailPage extends ConsumerWidget {
       section: package,
       children: [
         if (entries == null)
-          const Center(child: f.ProgressRing())
+          const Center(child: AppProgressRing())
         else ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

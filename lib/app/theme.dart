@@ -673,6 +673,37 @@ ThemeData _materialTheme(ColorScheme scheme, AppColors colors) {
   );
 }
 
+/// 系统默认蓝色的各档（Windows 的 `AccentPalette`）。由深到浅插值算出来的与系统不同，
+/// 尤其是深色主题用的 Light2。
+const defaultAccentShades = {
+  'lightest': Color(0xff99ebff),
+  'lighter': Color(0xff4cc2ff),
+  'light': Color(0xff0091f8),
+  'normal': Color(0xff0078d4),
+  'dark': Color(0xff0067c0),
+  'darker': Color(0xff003e92),
+  'darkest': Color(0xff001a68),
+};
+
+/// WinUI 的强调色文字（`AccentTextFillColor*Brush`）：浅色依次用 Dark2、Dark3、Dark1，
+/// 深色用 Light3、Light3、Light2，与填充用的 `AccentFillColorDefault` 不是同一档。
+WidgetStateProperty<Color> fluentAccentText(
+  f.AccentColor accent,
+  f.ResourceDictionary resources,
+  Brightness brightness,
+) {
+  final dark = brightness == Brightness.dark;
+  return WidgetStateProperty.resolveWith(
+    (states) => states.isDisabled
+        ? resources.accentTextFillColorDisabled
+        : states.isPressed
+        ? (dark ? accent.lighter : accent.dark)
+        : states.isHovered
+        ? (dark ? accent.lightest : accent.darkest)
+        : (dark ? accent.lightest : accent.darker),
+  );
+}
+
 f.FluentThemeData buildFluentTheme(
   Brightness brightness,
   AccentColorPair? accent,
@@ -682,8 +713,14 @@ f.FluentThemeData buildFluentTheme(
   final dark = brightness == Brightness.dark;
   final foreground = dark ? Colors.white : Colors.black;
   final background = dark ? Colors.black : Colors.white;
-  final systemAccent =
-      (dark ? accent?.dark : accent?.light) ?? const Color(0xff0078d4);
+  final accentColor = f.AccentColor.swatch(
+    accent == null
+        ? defaultAccentShades
+        : accent.shades ??
+              f.ColorExtension(dark ? accent.dark : accent.light)
+                  .toAccentColor()
+                  .swatch,
+  );
   final resources = highContrast
       ? (dark
             ? f.ResourceDictionary.dark(
@@ -711,6 +748,51 @@ f.FluentThemeData buildFluentTheme(
       : (dark
             ? const f.ResourceDictionary.dark()
             : const f.ResourceDictionary.light());
+  final accentFill = accentColor.defaultBrushFor(brightness);
+  // WinUI 的 Subtle 按钮（SubtleButton*）：按下时图标变为次要色，停用时没有底色。
+  final subtleButton = f.ButtonStyle(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.isDisabled
+          ? resources.subtleFillColorTransparent
+          : states.isPressed
+          ? resources.subtleFillColorTertiary
+          : states.isHovered
+          ? resources.subtleFillColorSecondary
+          : resources.subtleFillColorTransparent,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.isDisabled
+          ? resources.textFillColorDisabled
+          : states.isPressed
+          ? resources.textFillColorSecondary
+          : null,
+    ),
+  );
+  // 选中的填充色：强调色，悬停 90%，按下 80%（AccentFillColorSecondary / Tertiary）。
+  Color checkedFill(Set<WidgetState> states) => states.isDisabled
+      ? resources.accentFillColorDisabled
+      : accentFill.withValues(
+          alpha: states.isPressed
+              ? .8
+              : states.isHovered
+              ? .9
+              : 1,
+        );
+  // CheckBox 与 RadioButton 未选中时的底色与描边。
+  BoxDecoration unchecked(Set<WidgetState> states) => BoxDecoration(
+    color: states.isDisabled
+        ? resources.controlAltFillColorDisabled
+        : states.isPressed
+        ? resources.controlAltFillColorQuarternary
+        : states.isHovered
+        ? resources.controlAltFillColorTertiary
+        : resources.controlAltFillColorSecondary,
+    border: Border.all(
+      color: states.isDisabled || states.isPressed
+          ? resources.controlStrongStrokeColorDisabled
+          : resources.controlStrongStrokeColorDefault,
+    ),
+  );
   TextStyle style(double size, double line, {bool strong = false}) => TextStyle(
     fontFamily: 'Segoe UI Variable',
     fontFamilyFallback: windowsCjkFontFallback(locale),
@@ -722,7 +804,7 @@ f.FluentThemeData buildFluentTheme(
   return f.FluentThemeData(
     brightness: brightness,
     resources: resources,
-    accentColor: f.ColorExtension(systemAccent).toAccentColor(),
+    accentColor: accentColor,
     toggleSwitchTheme: const f.ToggleSwitchThemeData(
       animationCurve: fluentControlEntranceCurve,
     ),
@@ -731,6 +813,95 @@ f.FluentThemeData buildFluentTheme(
         textStyle: const WidgetStatePropertyAll(
           TextStyle(fontWeight: FontWeight.w400, letterSpacing: 0),
         ),
+        foregroundColor: fluentAccentText(accentColor, resources, brightness),
+      ),
+      iconButtonStyle: subtleButton,
+      smallIconButtonStyle: subtleButton,
+    ),
+    // WinUI ToolTip：内边距 9,6,9,8 另加描边 1，最大宽 320，圆角 4。底色是应用内
+    // Acrylic，这里用它的回退色（AcrylicInAppFillColorDefaultBrush）。
+    tooltipTheme: f.TooltipThemeData(
+      maxWidth: 320,
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? background
+            : dark
+            ? const Color(0xff2c2c2c)
+            : const Color(0xfff9f9f9),
+        border: Border.all(
+          color: highContrast ? foreground : resources.surfaceStrokeColorFlyout,
+        ),
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24000000),
+            offset: Offset(0, 2),
+            blurRadius: 4,
+          ),
+        ],
+      ),
+    ),
+    // WinUI Slider：滑块 18，内圈 12 再缩放 0.86（悬停、停用 1.167，按下 0.71）；轨道 4。
+    sliderTheme: f.SliderThemeData(
+      thumbRadius: const WidgetStatePropertyAll(9),
+      trackHeight: const WidgetStatePropertyAll(4),
+      thumbBallInnerFactor: WidgetStateProperty.resolveWith(
+        (states) =>
+            12 /
+            18 *
+            (states.isPressed
+                ? .71
+                : states.isHovered || states.isDisabled
+                ? 1.167
+                : .86),
+      ),
+    ),
+    // WinUI ScrollBar：总宽 12，滑块静止宽 2、展开宽 6，最小长 30，167 ms。
+    scrollbarTheme: f.ScrollbarThemeData(
+      scrollbarColor: resources.controlStrongFillColorDefault,
+      scrollbarPressingColor: resources.controlStrongFillColorDefault,
+      backgroundColor: dark ? const Color(0xff2c2c2c) : const Color(0xfff9f9f9),
+      radius: const Radius.circular(3),
+      hoveringRadius: const Radius.circular(3),
+      minThumbLength: 30,
+      expandContractAnimationDuration: const Duration(milliseconds: 167),
+    ),
+    // WinUI CheckBox：圆角 4。
+    checkboxTheme: f.CheckboxThemeData(
+      icon: f.WindowsIcons.accept,
+      checkedDecoration: WidgetStateProperty.resolveWith(
+        (states) => BoxDecoration(
+          color: checkedFill(states),
+          border: Border.all(color: checkedFill(states)),
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ),
+      uncheckedDecoration: WidgetStateProperty.resolveWith(
+        (states) =>
+            unchecked(states).copyWith(borderRadius: BorderRadius.circular(4)),
+      ),
+    ),
+    // WinUI RadioButton：外圈 20，选中的圆点 12，悬停与停用 14，按下 10。
+    radioButtonTheme: f.RadioButtonThemeData(
+      checkedDecoration: WidgetStateProperty.resolveWith(
+        (states) => BoxDecoration(
+          shape: BoxShape.circle,
+          color: resources.textOnAccentFillColorPrimary,
+          border: Border.all(
+            width: states.isDisabled
+                ? 3
+                : states.isPressed
+                ? 5
+                : states.isHovered
+                ? 3
+                : 4,
+            color: checkedFill(states),
+          ),
+        ),
+      ),
+      uncheckedDecoration: WidgetStateProperty.resolveWith(
+        (states) => unchecked(states).copyWith(shape: BoxShape.circle),
       ),
     ),
     // WinUI ContentDialog：标题与正文区叠 LayerFillColorAlt（TopOverlay），

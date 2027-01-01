@@ -121,7 +121,7 @@ void main() {
           brightness,
           style: AppPlatformStyle.cupertino,
           accent: accent,
-          customAccent: (light: Colors.teal, dark: Colors.teal),
+          customAccent: (light: Colors.teal, dark: Colors.teal, shades: null),
         );
         expect(theme.colorScheme.primary, colors.accent);
         expect(theme.extension<AppColors>()!.accent, colors.accent);

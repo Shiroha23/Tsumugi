@@ -1531,7 +1531,7 @@ void main() {
     );
     expect(
       DefaultTextStyle.of(tester.element(home)).style.fontWeight,
-      FontWeight.w600,
+      FontWeight.w400,
     );
 
     expect(find.byType(SearchItemCard), findsNothing);

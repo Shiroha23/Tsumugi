@@ -15,6 +15,7 @@ import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/model/manifest.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 import '../../sources/runtime/runtime_support.dart';
 import '../app_harness.dart';
@@ -107,7 +108,7 @@ void main() {
     );
     expect(
       DefaultTextStyle.of(tester.element(selector)).style.fontWeight,
-      FontWeight.w600,
+      FontWeight.w400,
     );
 
     final contentCard = find.byType(FluentContentCard);
@@ -119,8 +120,8 @@ void main() {
       find.descendant(of: contentCard, matching: find.byType(CustomPaint)),
       findsNothing,
     );
-    final warning = find.widgetWithText(f.InfoBar, '需要验证');
-    final error = find.widgetWithText(f.InfoBar, '加载失败');
+    final warning = find.widgetWithText(FluentInfoBar, '需要验证');
+    final error = find.widgetWithText(FluentInfoBar, '加载失败');
     // 内容区 1600 − 窗格 320，左右内边距各 24。
     expect(tester.getSize(warning).width, 1600 - 320 - 48);
     expect(tester.getSize(error).width, 1600 - 320 - 48);

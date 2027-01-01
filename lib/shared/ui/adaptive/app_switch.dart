@@ -122,7 +122,7 @@ class AppSwitchTile extends StatelessWidget {
       }
       return MergeSemantics(
         child: f.ListTile(
-          title: title,
+          title: _fluentTileTitle(context, title),
           subtitle: subtitle,
           contentPadding: contentPadding ?? const EdgeInsets.all(12),
           onPressed: onChanged == null ? null : () => onChanged!(!value),

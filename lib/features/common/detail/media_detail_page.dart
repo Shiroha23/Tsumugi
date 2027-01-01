@@ -329,9 +329,12 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
-                  color: current || states.isHovered
-                      ? theme.resources.subtleFillColorSecondary
-                      : theme.resources.cardBackgroundFillColorDefault,
+                  color: fluentListItemFill(
+                    theme.resources,
+                    states,
+                    selected: current,
+                    rest: theme.resources.cardBackgroundFillColorDefault,
+                  ),
                 ),
                 child: Row(
                   spacing: 6,
@@ -363,8 +366,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
                   width: 3,
                   height: 16,
                   decoration: BoxDecoration(
-                    color: theme.accentColor.normal,
-                    borderRadius: BorderRadius.circular(2),
+                    color: theme.accentColor.defaultBrushFor(theme.brightness),
+                    borderRadius: BorderRadius.circular(1.5),
                   ),
                 ),
             ],

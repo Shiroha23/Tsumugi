@@ -72,6 +72,20 @@ WindowChrome::WindowChrome(HWND window, HWND child,
       result->Success(Value(legacy_ ? "legacy" : "mica"));
       return;
     }
+    if (method == "accentPalette") {
+      // The shades Windows derives from the accent color, as RGBA quads.
+      std::vector<uint8_t> palette(32);
+      DWORD size = static_cast<DWORD>(palette.size());
+      if (RegGetValueW(
+              HKEY_CURRENT_USER,
+              L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+              L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette.data(),
+              &size) != ERROR_SUCCESS ||
+          size != palette.size()) {
+        return result->Success();
+      }
+      return result->Success(Value(std::move(palette)));
+    }
     if (method == "enterPip" || method == "setPipAspect") {
       const auto* aspect = std::get_if<double>(call.arguments());
       if (!aspect || !std::isfinite(*aspect) || *aspect <= 0) {

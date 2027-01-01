@@ -304,6 +304,16 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
     );
   }
 
+  /// WinUI TitleBar 失焦时返回与导航切换按钮为 `TitleBarDeactivatedForegroundBrush`。
+  f.ButtonStyle? _captionButtonStyle(f.ResourceDictionary resources) =>
+      _windowFocused
+      ? null
+      : f.ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(
+            resources.textFillColorTertiary,
+          ),
+        );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -363,6 +373,7 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                             rect: back,
                             child: captionElement(
                               f.IconButton(
+                                style: _captionButtonStyle(fluent.resources),
                                 onPressed: _goBack,
                                 icon: Icon(
                                   f.WindowsIcons.back,
@@ -415,7 +426,12 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                     top: 8,
                                     height: 32,
                                     child: captionElement(
-                                      FluentGlobalSearchBox(data: search),
+                                      Opacity(
+                                        opacity: _windowFocused ? 1 : .5,
+                                        child: FluentGlobalSearchBox(
+                                          data: search,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 if (showToggle)
@@ -436,6 +452,9 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                         builder: (context) {
                                           final button = captionElement(
                                             f.IconButton(
+                                              style: _captionButtonStyle(
+                                                fluent.resources,
+                                              ),
                                               onPressed: togglePane,
                                               icon: Icon(
                                                 f
@@ -502,11 +521,17 @@ class _WindowFrameState extends State<WindowFrame> with WidgetsBindingObserver {
                                                           captionElement(
                                                             f.FluentTheme(
                                                               data: fluent,
-                                                              child:
-                                                                  const FluentAppMark(
-                                                                    compact:
-                                                                        true,
-                                                                  ),
+                                                              child: Opacity(
+                                                                opacity:
+                                                                    _windowFocused
+                                                                    ? 1
+                                                                    : .5,
+                                                                child:
+                                                                    const FluentAppMark(
+                                                                      compact:
+                                                                          true,
+                                                                    ),
+                                                              ),
                                                             ),
                                                           ),
                                                           Expanded(

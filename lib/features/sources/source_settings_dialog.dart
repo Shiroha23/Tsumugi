@@ -144,6 +144,7 @@ class _SourceSettingsDialogState extends ConsumerState<SourceSettingsDialog> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: AppFieldHeader(
           label: s.label,
+          gap: 4,
           child: Row(
             spacing: 12,
             children: [

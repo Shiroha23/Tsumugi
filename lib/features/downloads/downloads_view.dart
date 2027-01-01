@@ -16,6 +16,7 @@ import '../../shared/ui/app_page.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/cupertino_motion.dart';
 import '../../shared/ui/cupertino_tab_bar_visibility.dart';
+import '../../shared/ui/fluent_info_bar.dart';
 import '../../shared/ui/fluent_layout.dart';
 import '../../shared/ui/material_layout.dart';
 import '../../shared/ui/platform_style.dart';
@@ -169,7 +170,7 @@ class DownloadsList extends ConsumerWidget {
                   ],
                 ),
           trailing: running.isEmpty
-              ? const AppIcon(Icons.chevron_right, size: 12)
+              ? const AppIcon(Icons.chevron_right, size: 13)
               : AppButton(
                   variant: AppButtonVariant.secondary,
                   onPressed: () async {
@@ -426,15 +427,17 @@ class _SourcePausedBanner extends ConsumerWidget {
     final fluent = AppPlatformStyle.of(context) == AppPlatformStyle.fluent;
     if (code == null) {
       if (fluent) {
-        return f.InfoBar(
-          title: Text(context.l10n.sourceUnavailablePaused),
-          content: Text(context.l10n.sourceUnavailablePausedHint),
+        return FluentInfoBar(
           severity: f.InfoBarSeverity.warning,
-          action: AppButton(
-            variant: AppButtonVariant.secondary,
-            onPressed: resume,
-            child: Text(context.l10n.resume),
-          ),
+          title: context.l10n.sourceUnavailablePaused,
+          message: context.l10n.sourceUnavailablePausedHint,
+          actions: [
+            AppButton(
+              variant: AppButtonVariant.secondary,
+              onPressed: resume,
+              child: Text(context.l10n.resume),
+            ),
+          ],
         );
       }
       if (AppPlatformStyle.of(context) == AppPlatformStyle.cupertino) {

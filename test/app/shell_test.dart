@@ -1,9 +1,12 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart'
     show
+        OffsetLayer,
         RenderClipPath,
         RenderClipRRect,
         RenderClipRect,
@@ -46,11 +49,13 @@ Future<AppHarness> _pump(
   WidgetTester tester,
   Size size, {
   List<MethodCall>? captionCalls,
+  List<String> sources = const [],
 }) async {
   final app = AppHarness(
     FakeFactory(FakeSource.new),
     style: AppPlatformStyle.fluent,
   );
+  if (sources.isNotEmpty) await app.install(tester, sources);
   if (captionCalls == null) {
     await app.pump(tester, size: size);
   } else {
@@ -89,6 +94,20 @@ f.NavigationPane _pane(WidgetTester tester) =>
 
 bool _selected(WidgetTester tester, SidebarItem item) =>
     _pane(tester).selectedItem.key == ValueKey('sidebar-${item.name}');
+
+const _frameDir = String.fromEnvironment('CONTROL_MOTION_FRAMES');
+
+Future<void> _headerFrame(WidgetTester tester, String name) async {
+  if (_frameDir.isEmpty) return;
+  await tester.runAsync(() async {
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(const Rect.fromLTWH(0, 0, 340, 340));
+    final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+    image.dispose();
+    await File('$_frameDir/header-$name.png')
+        .writeAsBytes(bytes.buffer.asUint8List());
+  });
+}
 
 void main() {
   test('按宽度分三档', () {
@@ -769,8 +788,58 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('「源」标题收起与展开：200 ms 变高度，文字前 100 ms 淡出、后 100 ms 淡入', (
+    tester,
+  ) async {
+    const id = 'com.example.badge';
+    final app = await _pump(
+      tester,
+      _expanded,
+      captionCalls: [],
+      sources: [fakeManifestJson(id, explore: true)],
+    );
+    final header = find.byKey(const ValueKey('sidebar-source-header'));
+    final item = find.byKey(const ValueKey('sidebar-source-$id'));
+    final opacity = find.descendant(of: header, matching: find.byType(Opacity));
+    const curve = Cubic(0, .35, .15, 1);
+    final top = tester.getTopLeft(item).dy;
+
+    Future<void> expectFrames({required bool closing}) async {
+      app.container.read(fluentPaneCollapsedProvider.notifier).toggle();
+      await tester.pump();
+      await tester.pump();
+      var last = 0;
+      for (final ms in [0, 50, 100, 150, 200]) {
+        await tester.pump(Duration(milliseconds: ms - last));
+        last = ms;
+        await _headerFrame(tester, '${closing ? 'close' : 'open'}-$ms');
+        final done = curve.transform(ms / 200);
+        final height = closing ? 40 * (1 - done) : 40 * done;
+        expect(
+          tester.getSize(header).height,
+          closeTo(height, .5),
+          reason: '$ms',
+        );
+        expect(tester.getTopLeft(item).dy, closeTo(top - 40 + height, .5));
+        final fade = closing
+            ? 1 - curve.transform((ms / 100).clamp(0, 1))
+            : curve.transform(((ms - 100) / 100).clamp(0, 1));
+        expect(
+          tester.widget<Opacity>(opacity).opacity,
+          closeTo(fade, .01),
+          reason: '$ms',
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await expectFrames(closing: true);
+    await expectFrames(closing: false);
+    await app.dispose(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final (mode, size) in [('Expanded', _expanded), ('Compact', _medium)]) {
-    testWidgets('$mode 窗格的分隔线和源管理 footer', (tester) async {
+    testWidgets('$mode 窗格的「源」标题和源管理 footer', (tester) async {
       final app = AppHarness(
         FakeFactory(FakeSource.new),
         style: AppPlatformStyle.fluent,
@@ -779,44 +848,34 @@ void main() {
         const id = 'com.example.badge';
         await app.install(tester, [fakeManifestJson(id, explore: true)]);
         await app.pump(tester, size: size);
-        expect(find.text('源'), findsNothing);
         expect(find.text('管理'), findsNothing);
         expect(find.byKey(const ValueKey('sidebar-manage')), findsNothing);
 
-        final separator = find.byKey(
-          const ValueKey('sidebar-source-separator'),
-        );
-        final line = find.descendant(
-          of: separator,
-          matching: find.byType(DecoratedBox),
-        );
-        final paneWidth = size == _medium
-            ? AppSidebar.fluentCompactWidth
-            : AppSidebar.fluentWidth;
-        final separatorBounds = tester.getRect(separator);
-        final lineBounds = tester.getRect(line);
-        expect(separatorBounds.size, Size(paneWidth, 13));
-        expect(lineBounds.size, Size(paneWidth - 32, 1));
-        expect(
-          lineBounds.topLeft - separatorBounds.topLeft,
-          const Offset(16, 6),
-        );
-        expect(
-          (tester.widget<DecoratedBox>(line).decoration as BoxDecoration).color,
-          f.FluentTheme.of(tester.element(separator))
-              .resources
-              .dividerStrokeColorDefault,
-        );
-        expect(
-          tester.getBottomLeft(_sidebar(SidebarItem.downloads)).dy,
-          lessThanOrEqualTo(separatorBounds.top),
-        );
+        // 展开时为 40 高的分组标题；图标条里整行消失，不留空位。
+        final open = size == _expanded;
+        final header = find.byKey(const ValueKey('sidebar-source-header'));
+        final bounds = tester.getRect(header);
+        expect(bounds.height, open ? 40 : 0);
         expect(
           tester
-              .getTopLeft(find.byKey(const ValueKey('sidebar-source-$id')))
-              .dy,
-          greaterThanOrEqualTo(separatorBounds.bottom),
+                  .getCenter(find.byKey(const ValueKey('sidebar-source-$id')))
+                  .dy -
+              tester.getCenter(_sidebar(SidebarItem.downloads)).dy,
+          open ? 80 : 40,
         );
+        if (open) {
+          final label = find.descendant(of: header, matching: find.text('源'));
+          final style = tester.widget<Text>(label).style!;
+          expect(tester.getTopLeft(label).dx, 16);
+          expect(style.fontSize, 14);
+          expect(style.fontWeight, FontWeight.w600);
+          expect(
+            style.color,
+            f.FluentTheme.of(tester.element(header))
+                .resources
+                .textFillColorSecondary,
+          );
+        }
 
         final manage = _sidebar(SidebarItem.sources);
         expect(_pane(tester).footerItems.map((item) => item.key), const [

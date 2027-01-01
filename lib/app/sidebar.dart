@@ -173,7 +173,8 @@ class AppSidebar extends ConsumerStatefulWidget {
   ConsumerState<AppSidebar> createState() => _AppSidebarState();
 }
 
-class _AppSidebarState extends ConsumerState<AppSidebar> {
+class _AppSidebarState extends ConsumerState<AppSidebar>
+    with SingleTickerProviderStateMixin {
   final _nativeView = GlobalKey<f.NavigationViewState>();
   final _fadeView = GlobalKey<f.NavigationViewState>();
   bool _useReducedPane = false;
@@ -181,6 +182,11 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
       _useReducedPane ? _fadeView : _nativeView;
   final _paneScroll = ScrollController();
   final _indicatorAnchors = <Key, GlobalKey>{};
+  late final _headerMotion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
   void _togglePane() {
     if (fluentPaneMode(context) == f.PaneDisplayMode.expanded) {
       ref.read(fluentPaneCollapsedProvider.notifier).toggle();
@@ -218,6 +224,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
 
   @override
   void dispose() {
+    _headerMotion.dispose();
     final captionToggle = _captionToggle;
     final captionSearch = _captionSearch;
     final search = _search;
@@ -519,10 +526,10 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
     const iconColumnInset = 4.0;
     const iconColumnWidth = AppSidebar.fluentCompactWidth - 2 * iconColumnInset;
     const titleStart = iconColumnInset + iconColumnWidth + 4;
-    // Fluent's 6 px item margins leave a 36 px slot with the same center
-    // as the 40 px icon column. Use that slot in both pane states.
-    const itemMargin = 6.0;
-    const iconSlotWidth = iconColumnWidth - 2 * (itemMargin - iconColumnInset);
+    // NavigationViewItemButtonMargin 4,2: the item background starts at the icon
+    // column, so the icon keeps its 40 px slot in both pane states.
+    const itemMargin = iconColumnInset;
+    const iconSlotWidth = iconColumnWidth;
     var count = 0;
     f.PaneItem paneItem(
       String id,
@@ -552,7 +559,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: active ? fluent.typography.bodyStrong : fluent.typography.body,
+          style: fluent.typography.body,
         ),
         icon: KeyTipScope.wrap(context, letter, activate, icon),
         contentBuilder: (_, data) => ConstrainedBox(
@@ -607,22 +614,16 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
         context.l10n.downloads,
         Icons.download_outlined,
       ),
-      f.PaneItemWidgetAdapter(
-        applyPadding: false,
-        child: f.Divider(
-          key: const ValueKey('sidebar-source-separator'),
-          style: f.DividerThemeData(
-            thickness: 1,
-            horizontalMargin: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: fluent.resources.dividerStrokeColorDefault,
-            ),
+      if (entries.isNotEmpty)
+        f.PaneItemWidgetAdapter(
+          applyPadding: false,
+          child: FluentSidebarHeader(
+            context.l10n.sources,
+            key: const ValueKey('sidebar-source-header'),
+            compact: mode == f.PaneDisplayMode.compact && !_useReducedPane,
+            motion: _headerMotion,
           ),
         ),
-      ),
       for (final (i, source) in entries.indexed)
         paneItem(
           'source-${source.id}',
@@ -675,6 +676,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
             anchors: _indicatorAnchors,
             selection: reduce ? null : selection,
             scroll: _paneScroll,
+            header: _headerMotion,
             color: indicatorColor,
             child: f.NavigationView(
               key: _view,

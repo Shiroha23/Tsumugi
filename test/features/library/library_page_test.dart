@@ -185,7 +185,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Fluent 继续卡片保留封面占位，收藏选择栏加粗选中项', (tester) async {
+  testWidgets('Fluent 继续卡片保留封面占位，收藏选择栏不加粗', (tester) async {
     await tester.runAsync(() async {
       await library.add(item('a'));
       await history.recordProgress(item('b'), unitId: 'u1', unitTitle: '第 1 话');
@@ -216,7 +216,7 @@ void main() {
       expect(tester.getCenter(icon), tester.getCenter(fill));
       expect(
         DefaultTextStyle.of(tester.element(find.text('全部'))).style.fontWeight,
-        FontWeight.w600,
+        FontWeight.w400,
       );
       expect(
         find.descendant(of: content, matching: find.byType(CustomPaint)),

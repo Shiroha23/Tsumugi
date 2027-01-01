@@ -254,6 +254,126 @@ class _ReducedPaneState extends State<_ReducedPane>
   }
 }
 
+/// WinUI 的 `NavigationViewItemHeader`：高 40，左右 16，14 SemiBold、次要色。
+///
+/// 窗格收成图标条时整行消失，不留空位：文字 0.1 s 淡出，下面的项 0.2 s 滑到新位置；
+/// 展开时先滑开，文字在后 0.1 s 淡入。它只是文字，不能聚焦，也不进读屏。
+class FluentSidebarHeader extends StatefulWidget {
+  const FluentSidebarHeader(
+    this.label, {
+    super.key,
+    required this.compact,
+    required this.motion,
+  });
+
+  final String label;
+
+  /// 侧栏为图标条（未打开覆盖层时隐藏标题）。[FluentReducedMotionPane] 分别画收起与展开的
+  /// 两份内容，传 false，由各份内容的显示方式决定。
+  final bool compact;
+
+  /// 与 [FluentSidebarIndicator] 共用的动画，1 为展开。
+  final AnimationController motion;
+
+  @override
+  State<FluentSidebarHeader> createState() => _FluentSidebarHeaderState();
+}
+
+class _FluentSidebarHeaderState extends State<FluentSidebarHeader> {
+  static const _height = 40.0;
+  bool? _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(FluentSidebarHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final view = f.NavigationView.dataOf(context);
+    // 收起动画期间 view.displayMode 仍为 expanded，所以用侧栏自己的显示方式判断。
+    final shown = widget.compact
+        ? view.isCompactOverlayOpen
+        : view.displayMode != f.PaneDisplayMode.compact;
+    if (shown == _shown) return;
+    final first = _shown == null;
+    _shown = shown;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final motion = widget.motion;
+    if (first) {
+      motion.value = shown ? 1 : 0;
+    } else if (shown) {
+      motion.forward();
+    } else {
+      motion.reverse();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = f.FluentTheme.of(context);
+    final motion = widget.motion;
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          widget.label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: theme.typography.bodyStrong?.copyWith(
+            color: theme.resources.textFillColorSecondary,
+          ),
+        ),
+      ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _shown!
+          ? ExcludeSemantics(
+              child: SizedBox(height: _height, child: text),
+            )
+          : const SizedBox.shrink();
+    }
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: motion,
+        builder: (context, child) {
+          final t = motion.value;
+          final closing = motion.status == AnimationStatus.reverse;
+          final extent = closing
+              ? 1 - _paneCurve.transform(1 - t)
+              : _paneCurve.transform(t);
+          final fade = (2 * t - 1).clamp(0.0, 1.0);
+          return ClipRect(
+            child: SizedBox(
+              height: _height * extent,
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: _height,
+                maxHeight: _height,
+                child: Opacity(
+                  opacity: closing
+                      ? 1 - _paneCurve.transform(1 - fade)
+                      : _paneCurve.transform(fade),
+                  child: child,
+                ),
+              ),
+            ),
+          );
+        },
+        child: text,
+      ),
+    );
+  }
+}
+
 /// Registers the actual item bounds. The painter can stretch across list items
 /// and the footer even though Fluent lays those out in separate scroll views.
 class FluentSidebarIndicatorAnchor extends f.NavigationIndicator {
@@ -282,7 +402,7 @@ class _FluentSidebarIndicatorAnchorState
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 6),
+            padding: const EdgeInsetsDirectional.only(start: 4),
             child: isSelected
                 ? DecoratedBox(
                     decoration: BoxDecoration(
@@ -306,6 +426,7 @@ class FluentSidebarIndicator extends StatefulWidget {
     required this.anchors,
     required this.selection,
     required this.scroll,
+    required this.header,
     required this.color,
     required this.child,
   });
@@ -313,6 +434,9 @@ class FluentSidebarIndicator extends StatefulWidget {
   final Map<Key, GlobalKey> anchors;
   final Key? selection;
   final ScrollController scroll;
+
+  /// 分组标题收起、展开时下方的项会移动，竖条跟着重画。
+  final Listenable header;
   final Color color;
   final Widget child;
 
@@ -357,6 +481,7 @@ class _FluentSidebarIndicatorState extends State<FluentSidebarIndicator>
       target: widget.anchors[widget.selection],
       progress: _progress,
       scroll: widget.scroll,
+      header: widget.header,
       color: widget.color,
       rtl: Directionality.of(context) == TextDirection.rtl,
     ),
@@ -371,9 +496,10 @@ class _IndicatorPainter extends CustomPainter {
     required this.target,
     required this.progress,
     required ScrollController scroll,
+    required Listenable header,
     required this.color,
     required this.rtl,
-  }) : super(repaint: Listenable.merge([progress, scroll]));
+  }) : super(repaint: Listenable.merge([progress, scroll, header]));
 
   static const _stretch = Cubic(.9, .1, 1, .2);
   static const _contract = Cubic(.1, .9, .2, 1);
@@ -399,7 +525,7 @@ class _IndicatorPainter extends CustomPainter {
       if (!(Offset.zero & viewportBox.size).overlaps(rendered)) return null;
     }
     final center = box.localToGlobal(
-      Offset(rtl ? box.size.width - 7.5 : 7.5, box.size.height / 2),
+      Offset(rtl ? box.size.width - 5.5 : 5.5, box.size.height / 2),
       ancestor: surfaceBox,
     );
     return Rect.fromCenter(center: center, width: 3, height: 16);

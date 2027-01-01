@@ -44,6 +44,7 @@ import 'package:tsumugi/sources/model/content.dart';
 import 'package:tsumugi/sources/model/common.dart';
 import 'package:tsumugi/sources/repository/providers.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 import '../test/features/app_harness.dart';
 import '../test/fixtures/sources/screenshot_source.dart';
@@ -230,7 +231,7 @@ void _assertFluentPage(WidgetTester tester, String page, Size size) {
     case 'source-categories':
       expect(find.text('题材'), findsOneWidget);
     case 'source-challenge':
-      expect(find.byType(f.InfoBar), findsOneWidget);
+      expect(find.byType(FluentInfoBar), findsOneWidget);
       expect(find.text('打开验证页'), findsOneWidget);
     case 'novel-reader':
       expect(

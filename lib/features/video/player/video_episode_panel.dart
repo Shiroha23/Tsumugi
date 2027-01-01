@@ -809,9 +809,7 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                color: playing || states.isHovered
-                    ? resources.subtleFillColorSecondary
-                    : null,
+                color: fluentListItemFill(resources, states, selected: playing),
               ),
               child: Row(
                 spacing: 8,
@@ -824,9 +822,6 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontWeight: playing
-                              ? FontWeight.w600
-                              : FontWeight.w400,
                           color:
                               !playing && widget.readUnitIds.contains(unit.id)
                               ? resources.textFillColorSecondary
@@ -850,8 +845,8 @@ class _VideoEpisodePanelState extends State<VideoEpisodePanel> {
                 width: 3,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(2),
+                  color: theme.accentColor.defaultBrushFor(theme.brightness),
+                  borderRadius: BorderRadius.circular(1.5),
                 ),
               ),
           ],

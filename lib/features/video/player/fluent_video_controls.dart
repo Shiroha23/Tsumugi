@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/ui/adaptive/adaptive.dart';
+import '../../../shared/ui/fluent_layout.dart';
 import '../../../shared/ui/fluent_control_motion.dart';
 import 'video_menu.dart';
 import 'video_playback.dart';
@@ -87,6 +88,8 @@ Widget fluentVideoButtons(f.ResourceDictionary resources, Widget child) {
   final foreground = WidgetStateProperty.resolveWith<Color>(
     (states) => states.isDisabled
         ? resources.textFillColorDisabled
+        : states.isPressed
+        ? resources.textFillColorSecondary
         : resources.textFillColorPrimary,
   );
   const shape = WidgetStatePropertyAll<ShapeBorder>(
@@ -242,6 +245,7 @@ class _FluentVideoControlsState extends State<FluentVideoControls> {
         await _volumeFlyout.showFlyout<void>(
           builder: (_) => FluentVideoDarkTheme(
             child: f.FlyoutContent(
+              padding: fluentFlyoutPadding,
               // Material Slider 在有界高度里会拉满可用高度；照 WinUI SliderHorizontalHeight 给 32。
               child: SizedBox(
                 height: 32,

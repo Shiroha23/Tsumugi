@@ -167,13 +167,13 @@ void main() {
       final origin = tester.getTopLeft(view);
       final crop = origin & const Size(320, 620);
       Future<int> length() =>
-          _accentRun(tester, accent, origin + const Offset(7, 0));
+          _accentRun(tester, accent, origin + const Offset(5, 0));
       expect(await length(), closeTo(16, 1));
       await _frame(tester, 'indicator-$reduce-000', crop);
       final library = tester.getRect(
         find.byKey(const ValueKey('sidebar-library')),
       );
-      final oldBar = Offset(origin.dx + 7, library.center.dy);
+      final oldBar = Offset(origin.dx + 5, library.center.dy);
       location.value = '/me';
       await tester.pump();
       final oldBarFrames = <int>[];
@@ -203,7 +203,7 @@ void main() {
       final footerPixels = await _accentRun(
         tester,
         accent,
-        Offset(origin.dx + 7, footer.center.dy - 8),
+        Offset(origin.dx + 5, footer.center.dy - 8),
       );
       expect(footerPixels, closeTo(16, 1));
       await _frame(tester, 'indicator-$reduce-600', crop);

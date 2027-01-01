@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsumugi/features/video/player/fluent_player_error.dart';
 import 'package:tsumugi/shared/ui/platform_style.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 void main() {
   testWidgets('播放器出错照画板 19：黑底，InfoBar 在顶部、四周留 16、撑满宽度', (tester) async {
@@ -43,7 +44,7 @@ void main() {
       tester.getSize(find.byType(FluentPlayerError)),
       const Size(1400, 720),
     );
-    final infoBar = tester.getRect(find.byType(f.InfoBar));
+    final infoBar = tester.getRect(find.byType(FluentInfoBar));
     expect(infoBar.topLeft, const Offset(16, 16));
     expect(infoBar.width, 1400 - 32);
   });
@@ -74,8 +75,8 @@ void main() {
         ),
       ),
     );
-    final bar = find.byType(f.InfoBar);
-    expect(tester.widget<f.InfoBar>(bar).severity, f.InfoBarSeverity.error);
+    final bar = find.byType(FluentInfoBar);
+    expect(tester.widget<FluentInfoBar>(bar).severity, f.InfoBarSeverity.error);
     final rect = tester.getRect(bar);
     expect(rect.topLeft, const Offset(16, 16));
     expect(rect.width, 1400 - 32);

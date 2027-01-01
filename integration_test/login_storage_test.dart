@@ -19,6 +19,7 @@ import 'package:tsumugi/sources/declarative/declarative_source_factory.dart';
 import 'package:tsumugi/sources/network_error_mapping.dart';
 import 'package:tsumugi/sources/registry/manifest_import.dart';
 import 'package:tsumugi/sources/source.dart';
+import 'package:tsumugi/shared/ui/fluent_info_bar.dart';
 
 import '../test/core/network/mock_support.dart' show mockLoginToken;
 import '../test/features/video/video_page_app.dart' show hostApp;
@@ -245,7 +246,10 @@ void main() {
             )
           : defaultTargetPlatform == TargetPlatform.windows
           ? find.descendant(
-              of: find.ancestor(of: notice, matching: find.byType(f.InfoBar)),
+              of: find.ancestor(
+                of: notice,
+                matching: find.byType(FluentInfoBar),
+              ),
               matching: find.byType(f.IconButton),
             )
           : find.text('知道了'),
