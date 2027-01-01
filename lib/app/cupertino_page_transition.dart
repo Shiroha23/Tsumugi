@@ -1,6 +1,9 @@
+import 'package:cupertino_native_better/utils/slice_bridge.dart'
+    show CNSliceGroup;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/theme/app_tokens.dart';
+import '../shared/ui/adaptive/adaptive.dart';
 import '../shared/ui/cupertino_motion.dart';
 
 /// iOS 的推入 / 返回与全屏模态（docs/design/ios.md §7）。
@@ -46,10 +49,15 @@ class _PageMotion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = ColoredBox(
+    Widget page = ColoredBox(
       color: AppColors.of(context).background,
       child: Material(type: MaterialType.transparency, child: child),
     );
+    // 每张封面上都有一个透明的系统长按菜单视图。换页期间它们合成在整页内容之后，
+    // 不再各占一个叠加层（ios.md §7）。
+    if (AppNativeControls.of(context)) {
+      page = CNSliceGroup(transparentOnly: true, child: page);
+    }
     // 减弱动态效果时淡入淡出，但手指拖动的页面仍跟手。
     if (MediaQuery.disableAnimationsOf(context) && !dragging) {
       return FadeTransition(opacity: animation, child: page);

@@ -85,7 +85,7 @@ ANGLE 包来自 [alexmercerind/flutter-windows-ANGLE-OpenGL-ES](https://github.c
 
 ## iOS：原生控件包的依赖
 
-`cupertino_native_better` 2.26.1（MIT，许可证由 Flutter 自动收集）经 Swift Package Manager 引入下面两个库。
+`cupertino_native_better` 2.26.1（MIT，许可证由 Flutter 自动收集；本仓库使用 `third_party/cupertino_native_better` 中的修改版，改动见 [TSUMUGI_PATCHES.md](third_party/cupertino_native_better/TSUMUGI_PATCHES.md)）经 Swift Package Manager 引入下面两个库。
 版本取自 2026-12-25 CI 构建解析出的 `Package.resolved`；仓库没有锁定，升级该包或版本变化时同步更新。
 同时解析到的 swift-log 与 swift-collections 只供 CocoaLumberjack 的可选模块使用，应用没有引用那个模块。
 

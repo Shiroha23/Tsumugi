@@ -701,6 +701,13 @@ HIG「Scroll views」：滚动的内容从工具栏等浮动控件下面经过�
 | 列表行高亮 | 按下立即变色，松开后淡出 | 按下 0 ms；淡出 0.5 s，ease-in-out（两个系统相同） |
 | 应用自己的动画（阅读器控件显示 / 隐藏、简介展开、筛选后的网格变化） | 弹簧，无回弹，可被下一次操作打断 | 时长 0.5 s、bounce 0：UIKit `UIView.animate(springDuration:bounce:…)` 的默认值 |
 
+- **换页期间的叠加层**（iOS 26 起，2027-01-02）：Flutter 画在系统控件上面的内容，由引擎放进单独的叠加层，每层各取一张全屏大小的画面、各渲染一遍。换页时两页同时在屏幕上，控件包要保证新页的内容不被旧页的系统控件切掉，原来的做法让新页每个系统控件后面都多出一层。要求：
+  - 一页在换页期间放两个盖住全屏的空视图：自己是滑动的那页时，在**最先绘制**的系统控件前放一个；被别的页盖着时，在整页内容后放一个。圆角裁剪里有系统控件时，裁剪后面另有一个。
+  - 分组列表（§4.2）每行可能都有系统控件（源管理每个源一个开关）。换页期间，一组里的系统控件排到整组内容之后合成，整组只占一个叠加层，空视图与叠加层都不随行数增加。行里不能有画在系统控件上面的 Flutter 内容。只改合成次序，位置、裁剪与外观不变；静止时次序照旧。
+  - 空视图就绪后，滑动的那页不再画屏幕外的细线；还没就绪的几帧用细线兜底。空视图提前备好，不等第一次滑动才创建。
+  - 每张封面上都有一个透明的系统视图，用来接长按菜单（§4.7）。换页期间它们排到整页内容之后合成，叠加层不随封面数增加；它们什么都不显示，所以画在哪里都不影响外观。
+  - 静止时，页面上没有为换页而放的空视图和细线。底部表单等透出下层页面的弹出层，打开期间一直算「换页期间」。
+  - 做法与原因见 [TSUMUGI_PATCHES.md](../../third_party/cupertino_native_better/TSUMUGI_PATCHES.md)。用户在 iPhone 上反馈从源应用、源管理右滑返回掉帧；**叠加层过多是主因属于推测**，没有真机帧率数据，以真机对比为准。
 - 阅读器与播放器的控件只改变透明度，不移动位置（本文决定）：控件贴着安全区，移动距离短，且「减弱动态效果」下不必另做一套。背景模糊随透明度一起变化，避免最后一帧突然变清楚。
 - 自定义动画要短，经常发生的操作不另加动画，用户不必等动画结束才能操作（HIG「Motion」）。
 - **减弱动态效果**开启时：Flutter 绘制的推入与模态改为淡入淡出；取消位移、缩放和视差，跟手拖动仍保留。淡入淡出为 250 ms（本文决定，系统的未测到）：只开「减弱动态效果」时，两个系统的推入与模态仍照常滑动；系统改为淡入淡出要另开「首选交叉淡出过渡」，Flutter 读不到这个设置，这里按 HIG「Motion」处理。横幅停止自动轮播。
@@ -844,6 +851,7 @@ HIG 允许默认不达标、但在「增强对比度」开启时达标，所以�
 | 进度条与活动指示器 | HIG「Progress indicators」「Loading」；UIKit `UIRefreshControl` |
 | 页码点 | HIG「Page controls」 |
 | 视频宽高比、系统播放器 | HIG「Playing video」 |
+| 换页期间每个系统控件后面的内容各占一个叠加层，每层的画面为全屏大小 | Flutter 3.47 引擎 `flow/view_slicer.cc` 的 `SliceViews`、`FlutterPlatformViewsController.mm` 的 `submitFrame`（2027-01-02 核对） |
 | 返回手势 | UIKit `interactivePopGestureRecognizer`、`interactiveContentPopGestureRecognizer` |
 | 左滑划到底、点状态栏回顶 | UIKit `UISwipeActionsConfiguration.performsFirstActionWithFullSwipe`、`UIScrollView.scrollsToTop` |
 | 触感类型 | HIG「Playing haptics」；UIKit `UINotificationFeedbackGenerator`、`UISelectionFeedbackGenerator` |
