@@ -29,6 +29,39 @@ FontWeight? systemWeight(BuildContext context, FontWeight? weight) =>
     ? boldTextWeight(weight ?? FontWeight.w400)
     : weight;
 
+/// 「我的」页的行标题：iOS 27 起开启「粗体文字」时，中文再粗一档，与系统「设置」
+/// 首页一致；英文与数字不变（docs/design/ios.md §1.3）。
+class SettingsRowTitle extends StatelessWidget {
+  const SettingsRowTitle(this.text, {super.key});
+
+  final String text;
+
+  static final _chinese = RegExp(r'[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+');
+
+  @override
+  Widget build(BuildContext context) {
+    if (!SystemBoldText.explicitOf(context)) return Text(text);
+    final spans = <TextSpan>[];
+    text.splitMapJoin(
+      _chinese,
+      onMatch: (match) {
+        spans.add(
+          TextSpan(
+            text: match[0],
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        );
+        return '';
+      },
+      onNonMatch: (other) {
+        if (other.isNotEmpty) spans.add(TextSpan(text: other));
+        return '';
+      },
+    );
+    return Text.rich(TextSpan(children: spans));
+  }
+}
+
 /// 系统「粗体文字」在 iOS 上的处理（docs/design/ios.md §1.3）。
 ///
 /// [Text] 见到 [MediaQueryData.boldText] 会把所有文字强制成 700，标题与正文分不开，

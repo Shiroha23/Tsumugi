@@ -9,6 +9,7 @@ import '../../shared/sync/providers.dart';
 import '../../shared/theme/cupertino_tokens.dart';
 import '../../shared/ui/adaptive/adaptive.dart';
 import '../../shared/ui/app_icons.dart';
+import '../../shared/ui/bold_text.dart';
 import '../../shared/ui/cupertino_grouped_page.dart';
 import '../../shared/ui/cupertino_pad.dart';
 import '../../shared/ui/platform_style.dart';
@@ -84,7 +85,7 @@ class _CupertinoMePage extends ConsumerWidget {
       String? value,
     ]) => CupertinoGroupRow(
       leading: CupertinoIconTile(icon: icon, color: color),
-      title: Text(title),
+      title: SettingsRowTitle(title),
       value: value,
       disclosure: true,
       onTap: () => context.push(route),

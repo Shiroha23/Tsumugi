@@ -343,6 +343,64 @@ void main() {
     }
   });
 
+  testWidgets('「我的」页的行标题：iOS 27 起只有中文再粗一档', (tester) async {
+    addTearDown(() => debugSystemBoldsFonts = null);
+    Future<Map<String, FontWeight?>> weights({
+      required bool bold,
+      required bool systemBolds,
+    }) async {
+      debugSystemBoldsFonts = systemBolds;
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        bold: bold,
+        home: CupertinoGroupedPage(
+          title: '我的',
+          root: true,
+          children: [
+            CupertinoGroup(
+              children: [
+                CupertinoGroupRow(
+                  title: const SettingsRowTitle('关于 Tsumugi'),
+                  value: '关',
+                  disclosure: true,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      final result = <String, FontWeight?>{
+        'value': style(tester, '关').fontWeight,
+      };
+      void visit(InlineSpan span, TextStyle? parent) {
+        if (span is! TextSpan) return;
+        final merged = parent?.merge(span.style) ?? span.style;
+        if (span.text case final text?) result[text] = merged?.fontWeight;
+        span.children?.forEach((child) => visit(child, merged));
+      }
+
+      visit(
+        tester.renderObject<RenderParagraph>(find.text('关于 Tsumugi')).text,
+        null,
+      );
+      return result;
+    }
+
+    expect(await weights(bold: true, systemBolds: false), {
+      '关于': FontWeight.w700,
+      ' Tsumugi': FontWeight.w600,
+      'value': FontWeight.w600,
+    });
+    for (final (bold, systemBolds) in [(false, false), (true, true)]) {
+      expect(await weights(bold: bold, systemBolds: systemBolds), {
+        '关于 Tsumugi': FontWeight.w400,
+        'value': FontWeight.w400,
+      });
+    }
+  });
+
   testWidgets('iOS 27 起没开粗体时字重不变', (tester) async {
     debugSystemBoldsFonts = false;
     addTearDown(() => debugSystemBoldsFonts = null);
