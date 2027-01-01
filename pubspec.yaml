@@ -72,6 +72,8 @@ dev_dependencies:
 dependency_overrides:
   fluent_ui:
     path: third_party/fluent_ui
+  cupertino_native_better:
+    path: third_party/cupertino_native_better
 
 flutter:
   uses-material-design: true
