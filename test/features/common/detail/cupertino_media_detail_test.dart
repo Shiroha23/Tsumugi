@@ -222,7 +222,12 @@ void main() {
       final text = find.text(_longText);
       final box = find.ancestor(of: text, matching: find.byType(AnimatedSize));
       final from = tester.getSize(box).height;
-      expect(from, closeTo(15 * 1.45 * 3, 1));
+      expect(from, closeTo(25 * 3, 1));
+      // 与 App Store 的应用介绍一样用主要文字色。
+      expect(
+        tester.widget<Text>(text).style!.color,
+        AppColors.of(tester.element(text)).text,
+      );
       expect(find.text('更多'), findsOneWidget);
 
       await tester.tap(text);

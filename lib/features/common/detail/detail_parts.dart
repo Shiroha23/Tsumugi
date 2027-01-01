@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -124,6 +123,11 @@ class DetailLinks extends ConsumerWidget {
   }
 }
 
+/// iOS 的简介：15 / 25，与 App Store 的应用介绍一致（ios.md §5.3）。
+TextStyle cupertinoDescriptionStyle(BuildContext context) =>
+    AppTypography.of(context).body
+        .copyWith(height: 25 / 15, color: AppColors.of(context).text);
+
 /// 最多 3 行的简介；放不下时行尾显示「更多」，点一下展开或收起。
 class CupertinoDescription extends StatefulWidget {
   const CupertinoDescription(this.text, {super.key});
@@ -141,13 +145,7 @@ class _CupertinoDescriptionState extends State<CupertinoDescription> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTypography.of(context).body.copyWith(
-      height: 1.45,
-      // 画板为 #3C3C43，即 secondaryLabel 去掉透明度。
-      color: CupertinoColors.secondaryLabel
-          .resolveFrom(context)
-          .withValues(alpha: 1),
-    );
+    final style = cupertinoDescriptionStyle(context);
     final background = Theme.of(context).scaffoldBackgroundColor;
     final text = Text(
       widget.text,

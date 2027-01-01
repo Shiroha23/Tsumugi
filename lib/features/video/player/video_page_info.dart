@@ -381,10 +381,7 @@ TextStyle _descriptionStyle(BuildContext context) {
       color: theme.colorScheme.onSurfaceVariant,
     );
   }
-  return AppTypography.of(context).body.copyWith(
-    height: 22 / 15,
-    color: AppColors.of(context).textSecondary.withValues(alpha: 1),
-  );
+  return cupertinoDescriptionStyle(context);
 }
 
 /// 手机详情里，封面在左、[child] 在右。
